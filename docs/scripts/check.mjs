@@ -80,6 +80,42 @@ function checkFrontmatter() {
     }
 
     pass("every page has a title, description, and status", `${pages.length} pages`);
+
+    let badgePages = 0;
+
+    for (const file of pages) {
+        const relativePath = relative(contentRoot, file).split(sep).join("/").replace(/\.(md|mdx)$/, "");
+        const slug = relativePath === "index" ? "" : relativePath.replace(/\/index$/, "");
+        const built = join(dist, slug === "" ? "index.html" : join(slug, "index.html"));
+
+        if (!existsSync(built)) {
+            fail(`status: ${relativePath} has no built page`);
+            continue;
+        }
+
+        const data = YAML.parse(/^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(file, "utf8"))[1]);
+        const html = readFileSync(built, "utf8");
+
+        if (slug === "") {
+            continue;
+        }
+
+        badgePages++;
+
+        if (!html.includes(`class="page-status" data-status="${data.status}"`)) {
+            fail(`status: ${relativePath} does not show its status badge on the page`);
+        }
+
+        if (data.status !== "available") {
+            const anchor = html.indexOf(`<a href="${basePath}/${slug}"`);
+
+            if (anchor < 0 || !html.slice(anchor, anchor + 500).includes(`status-badge status-${data.status}`)) {
+                fail(`status: ${relativePath} does not show its status badge in the sidebar`);
+            }
+        }
+    }
+
+    pass("every page shows its status badge, and the sidebar shows it when the status is not available", `${badgePages} pages`);
 }
 
 function checkCliFences(manifestPath) {
@@ -219,7 +255,9 @@ function checkGeneratedLanguages() {
         return;
     }
 
-    pass("api and runtime-config examples match the OpenAPI schemas", output.stdout.trim().replace(/^Checked \d+ example fences /, ""));
+    const detail = /Checked (\d+)/.exec(output.stdout)?.[1] ?? "";
+
+    pass("api and runtime-config examples match the OpenAPI schemas", `${detail} examples`);
 }
 
 function htmlFiles(directory) {

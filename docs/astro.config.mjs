@@ -29,6 +29,7 @@ export default defineConfig({
             credits: false,
             customCss: ["./src/styles/custom.css"],
             expressiveCode: {
+                themes: ["min-dark", "min-light"],
                 shiki: {
                     langAlias: {
                         "runtime-config": "yaml",

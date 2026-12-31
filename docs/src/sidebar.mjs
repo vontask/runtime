@@ -109,14 +109,14 @@ export function buildSidebar(apiGroup) {
         const items = scanDirectory(directory);
 
         if (section.directory !== "reference") {
-            return { label: section.label, items };
+            return { label: section.label, collapsed: true, items };
         }
 
         const overview = items.filter((item) => !item.items && !item.badge && item.slug === "reference");
         const pages = items.filter((item) => !item.items && item.slug !== "reference");
         const groups = items.filter((item) => item.items);
 
-        return { label: section.label, items: [...overview, apiGroup, ...groups, ...pages] };
+        return { label: section.label, collapsed: true, items: [...overview, apiGroup, ...groups, ...pages] };
     }).filter((group) => group.items.length > 0);
 }
 

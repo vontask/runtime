@@ -213,6 +213,25 @@ textarea:focus-visible,
     }
 }
 
+/* Hero actions follow the angular Vontask buttons rather than Starlight's rounded pills. */
+
+.sl-link-button {
+    border-radius: 2px;
+    font-weight: 600;
+}
+
+.sl-link-button.primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.sl-link-button.primary:hover {
+    border-color: var(--accent-strong);
+    background: var(--accent-strong);
+    color: var(--on-accent);
+}
+
 /* Header */
 
 .header {
@@ -226,6 +245,19 @@ textarea:focus-visible,
     font-weight: 600;
     font-size: 1.0625rem;
     letter-spacing: -0.012em;
+}
+
+site-search button[data-open-modal] {
+    justify-content: flex-start;
+    gap: 0.6rem;
+}
+
+site-search button[data-open-modal] svg {
+    flex: none;
+}
+
+site-search button[data-open-modal] > :last-child {
+    margin-inline-start: 0;
 }
 
 .site-title .site-mark {
@@ -578,6 +610,7 @@ textarea:focus-visible,
 
 .sl-markdown-content table {
     display: block;
+    width: fit-content;
     max-width: 100%;
     overflow-x: auto;
     border: 1px solid var(--rule);
@@ -598,6 +631,11 @@ textarea:focus-visible,
     border-color: var(--rule);
     padding: 0.55rem 0.8rem;
     vertical-align: top;
+}
+
+.sl-markdown-content :is(th, td) code {
+    white-space: nowrap;
+    overflow-wrap: normal;
 }
 
 .sl-markdown-content tr:nth-child(even) td {
@@ -792,8 +830,34 @@ site-search .pagefind-ui__result-excerpt {
 }
 
 site-search mark {
-    background: var(--accent-low, #0b2a4b);
+    background: var(--sl-color-accent-low);
     color: var(--ink);
+}
+
+/* OpenAPI method badges use azure for the read methods and a neutral outline for the rest. */
+
+.sidebar [class*="sl-openapi-method-"] {
+    border: 1px solid var(--rule) !important;
+    background: transparent !important;
+    color: var(--soft) !important;
+}
+
+.sidebar .sl-openapi-method-get {
+    border-color: var(--accent) !important;
+    background: var(--accent) !important;
+    color: var(--on-accent) !important;
+}
+
+.sl-openapi-operation-method-badge {
+    border: 1px solid var(--edge) !important;
+    background: transparent !important;
+    color: var(--ink) !important;
+}
+
+.sl-openapi-operation-method-badge.get {
+    border-color: var(--accent) !important;
+    background: var(--accent) !important;
+    color: var(--on-accent) !important;
 }
 
 /* Links to the standard Starlight components remain usable on any page. */

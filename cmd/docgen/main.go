@@ -109,7 +109,7 @@ func renderPage(cmd *cobra.Command, order int) string {
 		fmt.Fprintf(page, "%s\n\n", strings.TrimSpace(cmd.Long))
 	}
 
-	writeCommandBody(page, cmd, 2)
+	writeCommandBody(page, cmd, 1)
 
 	if hasFlags(cmd.InheritedFlags()) {
 		fmt.Fprintln(page, "### Global flags")
@@ -117,11 +117,16 @@ func renderPage(cmd *cobra.Command, order int) string {
 		writeFlags(page, cmd.InheritedFlags())
 	}
 
-	for _, child := range visibleChildren(cmd) {
-		writeCommand(page, child, 2)
-	}
+	writeDescendants(page, cmd)
 
 	return page.String()
+}
+
+func writeDescendants(page *strings.Builder, cmd *cobra.Command) {
+	for _, child := range visibleChildren(cmd) {
+		writeCommand(page, child, 2)
+		writeDescendants(page, child)
+	}
 }
 
 func writeCommand(page *strings.Builder, cmd *cobra.Command, level int) {
@@ -214,6 +219,9 @@ func writeFrontmatter(page *strings.Builder, title, description string, order in
 	fmt.Fprintln(page, "sidebar:")
 	fmt.Fprintf(page, "    label: %s\n", labelJSON)
 	fmt.Fprintf(page, "    order: %d\n", order)
+	fmt.Fprintln(page, "tableOfContents:")
+	fmt.Fprintln(page, "    minHeadingLevel: 2")
+	fmt.Fprintln(page, "    maxHeadingLevel: 2")
 	fmt.Fprintln(page, "---")
 	fmt.Fprintln(page)
 }

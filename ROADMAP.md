@@ -598,18 +598,19 @@ capabilities they describe, so this milestone advances with every other one.
 
 **Infrastructure**
 
-- [ ] A documentation site built from `docs/` with search, navigation, both themes, and the Vontask design
+- [x] A documentation site built from `docs/` with search, navigation, both themes, and the Vontask design
 - [ ] Publication at `vontask.com/docs/runtime` from a checked commit on `main`
 - [ ] Documentation of each release beside that of the development version
-- [ ] Visible status for available, experimental, and planned capabilities
+- [x] Visible status for available, experimental, and planned capabilities
 
 **Reference and checks**
 
-- [ ] API reference generated from `api/openapi.yaml`
-- [ ] CLI reference generated from the command definitions
+- [x] API reference generated from `api/openapi.yaml`
+- [x] CLI reference generated from the command definitions
 - [ ] Reference for configuration schemas, permissions, events, metrics, limits, and error codes from their sources
-- [ ] Examples of configuration, requests, and commands checked against their schemas
-- [ ] Checks for links, anchors, descriptions, and accessibility in continuous integration
+- [x] Examples of configuration, requests, and commands checked against their schemas
+- [ ] Checks for links, anchors, descriptions, and accessibility in continuous integration. **Implemented:** `task
+  docs:check` passes locally and the `docs` job runs it; the job has not run in continuous integration yet
 - [ ] Published compatibility rules for the API, CLI, agents, and stored data
 
 **Content**
