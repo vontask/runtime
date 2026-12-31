@@ -398,7 +398,17 @@ Depends on phase A and milestones 5, 9, 10, and 11.
   `internal/agent/docker_procedures_test.go::TestDockerProcedureHonoursCommandUserAndCPU`,
   `internal/egg/egg_test.go::TestInstallationSettingsAreMappedOrReported`, and `web/tests/unit/procedure.test.ts`
 - [x] Operations that name the source of a taken-over volume, and mark which of their output comes from a procedure
-- [ ] Files that Egg configuration changes in formats without semantic patches, and wildcards in the others
+- [ ] **Partial:** Egg configuration changes in formats with semantic patches convert to settings, including TOML and
+  bounded wildcard file paths such as `*.yml` and `config/*.properties`. Verified by
+  `internal/egg/egg_test.go::TestSemanticFormatsWildcardTargetsAndUnsupportedFiles`,
+  `internal/release/glob_test.go`, `internal/resolve/setting_test.go::TestSettingsAcceptBoundedWildcards` and
+  `::TestWildcardSettingsDoNotTouchManagedFilesOrVolumes`,
+  `internal/deploy/pattern_test.go::TestAdjustAppliesWildcardSettingsDeterministically` and
+  `::TestAdjustRefusesTraversalAndSymlinkedDirectories`, and
+  `internal/control/templates/templates_test.go::TestImportReportsWildcardTargetsAndUnsupportedFormats`. Changes in
+  formats without semantic patches, including the `file` parser, plain text, scripts, and files with unknown or
+  missing parsers, remain unsupported and are reported with the reason; wildcard mapping keys and list positions
+  remain unsupported too
 - [ ] Placement constraints, affinity, and dynamic scaling
 - [x] Instance cloning, and migration between machines with one writer at all times, using the
   [transfer core](#large-file-transfers). Real two-agent integration tests run the control plane, agent operation

@@ -3,6 +3,7 @@ package resolve
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/vontask/runtime/internal/patch"
 	"github.com/vontask/runtime/internal/release"
@@ -10,8 +11,6 @@ import (
 
 func checkSettingRules(settings []release.Setting) []string {
 	var problems []string
-
-	paths := map[string]bool{}
 
 	if len(settings) > release.SettingLimit {
 		problems = append(problems, fmt.Sprintf("settings must have at most %d items", release.SettingLimit))
@@ -22,15 +21,19 @@ func checkSettingRules(settings []release.Setting) []string {
 			problems = append(problems, fmt.Sprintf("settings.%d %s", index, reason))
 		}
 
-		folded := foldPathCase(setting.Path)
+		valid := release.CheckSettingPath(setting.Path) == nil
 
-		if release.CheckPath(setting.Path) != nil {
+		if !valid {
 			report("needs a path that can be written on every supported filesystem")
-		} else if paths[folded] {
-			report("repeats the path of another item")
-		}
+		} else {
+			for _, earlier := range settings[:index] {
+				if release.SettingPathsOverlap(setting.Path, earlier.Path) {
+					report("repeats or overlaps the path of another item")
 
-		paths[folded] = true
+					break
+				}
+			}
+		}
 
 		if _, err := selectFormat(setting); err != nil {
 			report("needs the format yaml, json, toml, or properties")
@@ -81,20 +84,18 @@ func selectFormat(setting release.Setting) (patch.Format, error) {
 
 // adjust checks settings against everything else in the release, and adds the variables that they name.
 func (resolver *resolver) adjust(paths []string, workload release.Workload, references map[string][]string) {
-	managed := make(map[string]bool, len(paths))
-
-	for _, path := range paths {
-		managed[foldPathCase(path)] = true
-	}
-
 	for index, setting := range workload.Settings {
 		place := fmt.Sprintf("workload:settings.%d", index)
 
-		if managed[foldPathCase(setting.Path)] {
-			resolver.report(Violation{
-				Code: CodeCollision, Path: setting.Path, Paths: []string{setting.Path},
-				Message: "This file belongs to the release, so change it with a patch entry instead of a setting.",
-			})
+		for _, path := range paths {
+			if release.SettingPathsOverlap(setting.Path, path) {
+				resolver.report(Violation{
+					Code: CodeCollision, Path: setting.Path, Paths: []string{path, setting.Path},
+					Message: "This file belongs to the release, so change it with a patch entry instead of a setting.",
+				})
+
+				break
+			}
 		}
 
 		// Expanding never fails here, because the rules have already accepted the patch or named the problem.
@@ -116,15 +117,21 @@ func (resolver *resolver) adjust(paths []string, workload release.Workload, refe
 		})
 	}
 
-	hidden := release.Manifest{Workload: workload}
+	for _, volume := range workload.Volumes {
+		inside, found := strings.CutPrefix(volume.Mount, workload.Mount+"/")
 
-	for _, setting := range workload.Settings {
-		hidden.Files = append(hidden.Files, release.File{Path: setting.Path})
-	}
+		if workload.Mount == "" || !found {
+			continue
+		}
 
-	if path, volume := hidden.FindHidden(); path != "" {
-		message := "The volume " + volume + " is mounted over the file of this setting."
+		for _, setting := range workload.Settings {
+			if !release.SettingPathMayMatchBelow(setting.Path, inside) {
+				continue
+			}
 
-		resolver.report(Violation{Code: CodeCollision, Path: path, Paths: []string{path}, Message: message})
+			message := "The volume " + volume.Name + " is mounted over the file of this setting."
+
+			resolver.report(Violation{Code: CodeCollision, Path: setting.Path, Paths: []string{setting.Path}, Message: message})
+		}
 	}
 }

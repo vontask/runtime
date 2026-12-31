@@ -1,0 +1,29 @@
+{
+  "meta": {"version": "PTDL_v2"},
+  "name": "Semantic Config Server",
+  "description": "Uses TOML, wildcards, and formats without semantic patches.",
+  "docker_images": {"Java": "registry.example.com/java:21"},
+  "startup": "java -jar server.jar",
+  "config": {
+    "files": {
+      "server.toml": {"parser": "toml", "find": {"server.port": "{{server.build.default.port}}", "server.enabled": true, "server.name": "{{server.build.env.WORKER_NAME}}", "a.b~0c": "value"}},
+      "config/*.properties": {"parser": "properties", "find": {"server-port": "{{server.build.default.port}}", "motd": "{{server.build.env.WORKER_NAME}}"}},
+      "*.yml": {"parser": "yaml", "find": {"listener.port": "25565", "flag": true, "a.b~1c": "25565"}},
+      "plugins/*/settings.json": {"parser": "json", "find": {"enabled": true, "gateway.port": "25565"}},
+      "../escape/*.toml": {"parser": "toml", "find": {"port": "25565"}},
+      "notes.txt": {"parser": "file", "find": {"old": "new"}},
+      "mystery.conf": {"parser": "ini", "find": {"a": "b"}},
+      "unparsed.yml": {"find": {"a": "b"}},
+      "**/*.json": {"parser": "json", "find": {"a": "b"}},
+      "overlap.yml": {"parser": "yaml", "find": {"x": "y"}},
+      "core.cfg": {"parser": "yaml", "find": {"listed[0].name": "x", "servers.*.address": "x"}}
+    },
+    "startup": {"done": "Done"},
+    "stop": "stop"
+  },
+  "scripts": {"installation": {"script": "echo hi", "container": "alpine:3.22", "entrypoint": "/bin/ash"}},
+  "variables": [
+    {"name": "Worker Name", "env_variable": "WORKER_NAME", "default_value": "worker", "rules": "required|string|max:20"},
+    {"name": "Mode", "env_variable": "MODE", "default_value": "easy", "rules": "required|in:easy,hard"}
+  ]
+}

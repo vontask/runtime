@@ -10,7 +10,8 @@ import (
 const SettingLimit = 50
 
 // Setting changes values in a live file that belongs to the application, each time Runtime is about to start it. The
-// rest of the file stays as the application left it. A file that does not exist is created.
+// rest of the file stays as the application left it. A file that does not exist is created. A bounded wildcard path
+// changes each existing regular file that matches it and creates none.
 type Setting struct {
 	Path string `json:"path"`
 

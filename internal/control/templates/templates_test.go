@@ -272,7 +272,9 @@ func TestImportConvertsAnEgg(t *testing.T) {
 	f := newFixture(t)
 	path := f.prefix + "/templates"
 
-	for _, name := range []string{"ptdl_v1.json", "ptdl_v2.json", "plcn_v1.json", "plcn_v2.json", "plcn_v3.yaml"} {
+	for _, name := range []string{
+		"ptdl_v1.json", "ptdl_v2.json", "plcn_v1.json", "plcn_v2.json", "plcn_v3.yaml", "ptdl_v2_semantic.json",
+	} {
 		content, err := os.ReadFile("../../egg/testdata/" + name)
 		if err != nil {
 			t.Fatal(err)
@@ -315,6 +317,66 @@ func TestImportConvertsAnEgg(t *testing.T) {
 		object{"scopeId": f.group, "content": "{}", "preview": true})
 	if audit := string(f.root.Send(t, get, f.prefix+"/audit?action=template.imported", nil).Body); !strings.Contains(audit, "PTDL_v1") {
 		t.Fatalf("audit %s", audit)
+	}
+}
+
+func TestImportReportsWildcardTargetsAndUnsupportedFormats(t *testing.T) {
+	f := newFixture(t)
+	content, err := os.ReadFile("../../egg/testdata/ptdl_v2_semantic.json")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	preview := controltest.Expect[generated.TemplateConversion](t, f.root, 200, post, f.prefix+"/templates/import",
+		object{"scopeId": f.group, "content": string(content), "preview": true})
+	found := map[string]generated.TemplateFinding{}
+
+	for _, finding := range preview.Report {
+		found[finding.Field] = finding
+	}
+
+	for field, outcome := range map[string]generated.TemplateFindingOutcome{
+		"config.files.server.toml":                generated.TemplateFindingOutcomeConverted,
+		"config.files.config/*.properties":        generated.TemplateFindingOutcomeConverted,
+		"config.files.*.yml":                      generated.TemplateFindingOutcomeConverted,
+		"config.files.plugins/*/settings.json":    generated.TemplateFindingOutcomeConverted,
+		"config.files.../escape/*.toml":           generated.TemplateFindingOutcomeConverted,
+		"config.files.../escape/*.toml.path":      generated.TemplateFindingOutcomeChanged,
+		"config.files.notes.txt":                  generated.TemplateFindingOutcomeUnsupported,
+		"config.files.mystery.conf":               generated.TemplateFindingOutcomeUnsupported,
+		"config.files.unparsed.yml":               generated.TemplateFindingOutcomeUnsupported,
+		"config.files.**/*.json":                  generated.TemplateFindingOutcomeUnsupported,
+		"config.files.overlap.yml":                generated.TemplateFindingOutcomeUnsupported,
+		"config.files.core.cfg.servers.*.address": generated.TemplateFindingOutcomeUnsupported,
+		"config.files.core.cfg.listed[0].name":    generated.TemplateFindingOutcomeUnsupported,
+	} {
+		if finding, ok := found[field]; !ok || finding.Outcome != outcome {
+			t.Errorf("%s: got %+v, want outcome %s", field, finding, outcome)
+		}
+	}
+
+	if reason := found["config.files.notes.txt"].Message; !strings.Contains(reason, "no semantic patch") ||
+		!strings.Contains(reason, "whole file") {
+		t.Errorf("unsupported reason: %s", reason)
+	}
+
+	definition, err := json.Marshal(preview.Definition)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{
+		`"server.toml"`, `"config/*.properties"`, `"*.yml"`, `"plugins/*/settings.json"`, `"escape/*.toml"`,
+	} {
+		if !strings.Contains(string(definition), path) {
+			t.Errorf("definition lacks setting %s: %s", path, definition)
+		}
+	}
+
+	if strings.Contains(string(definition), "notes.txt") || strings.Contains(string(definition), "overlap.yml") {
+		t.Errorf("an unsupported setting reached the definition: %s", definition)
 	}
 }
 

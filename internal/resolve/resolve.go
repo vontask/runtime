@@ -644,6 +644,14 @@ func (resolver *resolver) finish() Result {
 		collectProcedureReferences(references, workload)
 	}
 
+	for _, setting := range workload.Settings {
+		if release.IsGlobPath(setting.Path) {
+			result.Manifest.Format = release.FormatPatterns
+
+			break
+		}
+	}
+
 	resolver.adjust(paths, workload, references)
 
 	// An agent that does not supply this value would refuse the release only after its content was downloaded.

@@ -135,9 +135,34 @@ Every part of the Egg appears in the report with one of three outcomes. `convert
 | Variables whose names suggest a secret | The type `secret`. The default is dropped, because every user of the Egg would share it |
 | Installation script | The `install` procedure with the Egg's own image, container and entry point as its command, in `/mnt/server` as root. Each mapping and any installation setting without an equivalent is reported. An Egg cannot name a procedure CPU limit, so it inherits the workload's limits. A numeric `user` or `user:group` installation setting is kept; any other value leaves it as root |
 | Done text and stop command | Console readiness, and a console line or signal to stop |
-| Changes to properties, YAML, and JSON files | `settings` of the workload |
-| Changes to other files, wildcards, and list positions | Unsupported |
+| Changes to properties, YAML, JSON, and TOML files | `settings` of the workload |
+| Changes to other files, wildcard keys, and list positions | Unsupported |
 | File denylist, features, logs, and update address | Unsupported |
+
+Configuration file changes become `settings` of the workload rather than files of the template. Both panels apply them
+to files the application owns before every start, so the application keeps the rest of each file and may replace it;
+a release file would instead replace the whole file on every deployment. The Egg's parser decides the format, and
+`yml` is YAML. A file with a missing parser is refused even when its extension looks familiar. The formats with
+semantic patches are YAML, JSON, TOML, and properties. Keys
+keep the Egg's dot notation and `~0` and `~1` escapes for YAML, JSON, and TOML, while a properties key is one exact
+name. Values become the type the format can hold. A value that needs a secret, names a value Runtime cannot supply,
+or selects a list position or every mapping entry with `*` is reported as unsupported.
+
+An Egg entry may name a bounded wildcard file path, such as `*.yml` or `config/*.properties`. `*` matches any run of
+characters within one path segment and `?` matches one character, and the pattern has the same number of segments as
+the files it matches. There is no `**`, character class, brace expansion, or escape, and a segment with a wildcard
+does not match a name that begins with a dot. Resolution cannot enumerate the application's files, so it checks a
+pattern statically against the files of the release, other settings, and volume mounts. The agent finds matching
+files when the application is about to start, including files an installation created, and applies the setting to
+each existing regular file in byte order of the path. It creates no file for a pattern, even when nothing matches,
+and leaves directories, symbolic links, and other files alone. An Egg path that is absolute or not already canonical
+is confined to the application's directory and reported as changed.
+
+Files of other formats have no semantic patch and remain unsupported. This covers the `file` parser, which replaces
+literal fragments in plain text, a file with an unknown or missing parser, and formats such as shell scripts and
+`.conf` files without a supported parser. The Egg carries only the search fragments, not the complete file, so
+Runtime cannot replace the whole file without discarding what the application or its installation wrote. Add the file
+to the template's `files`, or to an application's configuration, when its complete content is known.
 
 An Egg does not say which port its application uses. The import assumes 25565 for TCP and UDP unless the request names
 another. It also reserves 1 GiB of memory, which is a starting point rather than a recommendation.
