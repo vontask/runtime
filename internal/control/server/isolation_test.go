@@ -334,6 +334,9 @@ func (estate *estate) enlist(t *testing.T, provider *issuer) {
 	local := create[generated.Destination](t, root, prefix+"/audit/destinations", destination)
 	global := create[generated.Destination](t, root, "/audit/destinations", destination)
 
+	// An endpoint has no access key, so the generated body would be refused for everyone.
+	estate.bodies["updateDestination"] = []any{object{"name": "renamed-archive"}}
+	estate.bodies["updateInstallationDestination"] = []any{object{"name": "renamed-archive"}}
 	estate.hide("destinationId", local.ID)
 	estate.hide("installation destinationId", global.ID)
 

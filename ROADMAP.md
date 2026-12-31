@@ -128,6 +128,9 @@ history or changing permissions unexpectedly.
 - [x] Encrypted secrets with immutable versions and audited reveal
 - [x] Secret rotation that identifies affected applications and creates their releases
 - [x] Master key rotation without downtime
+- [ ] Shared detection of credentials, with inherited rules, mappings, and exceptions
+- [ ] Credentials caught in files, patches, variables, imports, and uploads before they are stored
+- [ ] Conversion of variables into secrets and back, one at a time and in bulk
 - [ ] External secret stores
 
 **Complete when** property and fuzz tests hold for every format, and a scan of logs, errors, events, audit records, and
@@ -188,7 +191,8 @@ with the CLI, without either using an undocumented endpoint.
 - [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
 - [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
 - [x] Audit delivery to HTTPS endpoints, and to a file or standard output for log collectors
-- [ ] Audit delivery to object storage and in SIEM-specific formats
+- [x] Audit delivery to S3-compatible buckets, to Splunk HTTP Event Collectors, and as ECS documents. Verified against an
+      S3-compatible test server and a simulated collector, not against Amazon S3 or Splunk
 - [x] Inherited, versioned policies with mandatory floors
 - [x] Change proposals with diffs, impact, reasons, and ticket references
 - [x] Reviewer requirements, separation of duties, and automatic approval invalidation
@@ -280,6 +284,9 @@ placed using only public interfaces.
 - [ ] Observable decisions and deferred changes
 - [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
 - [ ] Reviewed adoption of discovered files
+- [ ] Automatic adoption of new files where policy asks for it
+- [ ] Changed and discovered binaries in asset storage
+- [ ] Adoption of detected credentials as secrets, with references left in the configuration
 
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or
 recorded as intentionally different, and simulated concurrent edits converge without publishing a secret.

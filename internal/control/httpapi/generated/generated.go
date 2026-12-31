@@ -469,18 +469,60 @@ func (e DeploymentStepState) Valid() bool {
 	}
 }
 
+// Defines values for DestinationCreateKind.
+const (
+	DestinationCreateKindHTTPS DestinationCreateKind = "https"
+	DestinationCreateKindS3    DestinationCreateKind = "s3"
+)
+
+// Valid indicates whether the value is a known member of the DestinationCreateKind enum.
+func (e DestinationCreateKind) Valid() bool {
+	switch e {
+	case DestinationCreateKindHTTPS:
+		return true
+	case DestinationCreateKindS3:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DestinationFormat.
+const (
+	Ecs       DestinationFormat = "ecs"
+	Ndjson    DestinationFormat = "ndjson"
+	SplunkHec DestinationFormat = "splunk_hec"
+)
+
+// Valid indicates whether the value is a known member of the DestinationFormat enum.
+func (e DestinationFormat) Valid() bool {
+	switch e {
+	case Ecs:
+		return true
+	case Ndjson:
+		return true
+	case SplunkHec:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DestinationKind.
 const (
-	HTTPS  DestinationKind = "https"
-	Stream DestinationKind = "stream"
+	DestinationKindHTTPS  DestinationKind = "https"
+	DestinationKindS3     DestinationKind = "s3"
+	DestinationKindStream DestinationKind = "stream"
 )
 
 // Valid indicates whether the value is a known member of the DestinationKind enum.
 func (e DestinationKind) Valid() bool {
 	switch e {
-	case HTTPS:
+	case DestinationKindHTTPS:
 		return true
-	case Stream:
+	case DestinationKindS3:
+		return true
+	case DestinationKindStream:
 		return true
 	default:
 		return false
@@ -505,6 +547,24 @@ func (e DestinationState) Valid() bool {
 	case DestinationStateFailing:
 		return true
 	case DestinationStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DestinationStorageLockMode.
+const (
+	Compliance DestinationStorageLockMode = "compliance"
+	Governance DestinationStorageLockMode = "governance"
+)
+
+// Valid indicates whether the value is a known member of the DestinationStorageLockMode enum.
+func (e DestinationStorageLockMode) Valid() bool {
+	switch e {
+	case Compliance:
+		return true
+	case Governance:
 		return true
 	default:
 		return false
@@ -1686,16 +1746,16 @@ func (e SecretUsageState) Valid() bool {
 
 // Defines values for StorageLocationKind.
 const (
-	Local StorageLocationKind = "local"
-	S3    StorageLocationKind = "s3"
+	StorageLocationKindLocal StorageLocationKind = "local"
+	StorageLocationKindS3    StorageLocationKind = "s3"
 )
 
 // Valid indicates whether the value is a known member of the StorageLocationKind enum.
 func (e StorageLocationKind) Valid() bool {
 	switch e {
-	case Local:
+	case StorageLocationKindLocal:
 		return true
-	case S3:
+	case StorageLocationKindS3:
 		return true
 	default:
 		return false
@@ -3090,10 +3150,13 @@ type Destination struct {
 	DeliveredAt *time.Time `json:"deliveredAt,omitempty"`
 
 	// DeliveredThrough Absent for a stream, which covers every log.
-	DeliveredThrough *int64             `json:"deliveredThrough,omitempty"`
-	Enabled          bool               `json:"enabled"`
-	FailingSince     *time.Time         `json:"failingSince,omitempty"`
-	ID               openapi_types.UUID `json:"id"`
+	DeliveredThrough *int64     `json:"deliveredThrough,omitempty"`
+	Enabled          bool       `json:"enabled"`
+	FailingSince     *time.Time `json:"failingSince,omitempty"`
+
+	// Format How an HTTPS endpoint receives records: newline-delimited JSON, the envelope of the Splunk HTTP Event Collector, or newline-delimited Elastic Common Schema 9.6.0 documents. A bucket holds `ndjson`.
+	Format DestinationFormat  `json:"format"`
+	ID     openapi_types.UUID `json:"id"`
 
 	// Kind Only the operator can configure a stream.
 	Kind          DestinationKind `json:"kind"`
@@ -3105,25 +3168,39 @@ type Destination struct {
 	State          DestinationState `json:"state"`
 
 	// Status The HTTP status of the latest failed attempt.
-	Status *int    `json:"status,omitempty"`
-	URL    *string `json:"url,omitempty"`
-}
+	Status  *int                `json:"status,omitempty"`
+	Storage *DestinationStorage `json:"storage,omitempty"`
 
-// DestinationKind Only the operator can configure a stream.
-type DestinationKind string
+	// URL The address of an endpoint, or of the storage that holds a bucket.
+	URL *string `json:"url,omitempty"`
+}
 
 // DestinationCreate defines model for DestinationCreate.
 type DestinationCreate struct {
-	// Credential Sent as a bearer token.
+	// Credential A bearer token, the token of a Splunk HTTP Event Collector, or the secret access key of a bucket. The last two are required.
 	Credential *string `json:"credential,omitempty"`
 
 	// Enabled Create it disabled when a policy governs administration, and propose to enable it.
-	Enabled *bool  `json:"enabled,omitempty"`
-	Name    string `json:"name"`
+	Enabled *bool `json:"enabled,omitempty"`
 
-	// URL An HTTPS address without a user, query, or fragment.
+	// Format How an HTTPS endpoint receives records: newline-delimited JSON, the envelope of the Splunk HTTP Event Collector, or newline-delimited Elastic Common Schema 9.6.0 documents. A bucket holds `ndjson`.
+	Format  *DestinationFormat     `json:"format,omitempty"`
+	Kind    *DestinationCreateKind `json:"kind,omitempty"`
+	Name    string                 `json:"name"`
+	Storage *DestinationStorage    `json:"storage,omitempty"`
+
+	// URL An HTTPS address without a user, query, or fragment. For a bucket, the address of its storage.
 	URL string `json:"url"`
 }
+
+// DestinationCreateKind defines model for DestinationCreate.Kind.
+type DestinationCreateKind string
+
+// DestinationFormat How an HTTPS endpoint receives records: newline-delimited JSON, the envelope of the Splunk HTTP Event Collector, or newline-delimited Elastic Common Schema 9.6.0 documents. A bucket holds `ndjson`.
+type DestinationFormat string
+
+// DestinationKind Only the operator can configure a stream.
+type DestinationKind string
 
 // DestinationList defines model for DestinationList.
 type DestinationList struct {
@@ -3133,9 +3210,32 @@ type DestinationList struct {
 // DestinationState defines model for DestinationState.
 type DestinationState string
 
+// DestinationStorage defines model for DestinationStorage.
+type DestinationStorage struct {
+	AccessKeyID string `json:"accessKeyId"`
+	Bucket      string `json:"bucket"`
+
+	// LockDays Ask object lock to keep every object this long.
+	LockDays *int                        `json:"lockDays,omitempty"`
+	LockMode *DestinationStorageLockMode `json:"lockMode,omitempty"`
+
+	// PathStyle Address the bucket in the path, as most self-hosted servers need.
+	PathStyle *bool `json:"pathStyle,omitempty"`
+
+	// Prefix Below this prefix objects are named by chain and range of sequences.
+	Prefix *string `json:"prefix,omitempty"`
+	Region string  `json:"region"`
+}
+
+// DestinationStorageLockMode defines model for DestinationStorage.LockMode.
+type DestinationStorageLockMode string
+
 // DestinationUpdate defines model for DestinationUpdate.
 type DestinationUpdate struct {
-	// Credential An empty value removes it.
+	// AccessKeyID The access key of a bucket, to replace it together with its secret.
+	AccessKeyID *string `json:"accessKeyId,omitempty"`
+
+	// Credential An empty value removes it, where none is required.
 	Credential *string `json:"credential,omitempty"`
 	Enabled    *bool   `json:"enabled,omitempty"`
 	Name       *string `json:"name,omitempty"`
@@ -8062,7 +8162,7 @@ type ServerInterface interface {
 	// ListDestinations List where audit records are delivered, and whether delivery works.
 	// (GET /workspaces/{workspaceId}/audit/destinations)
 	ListDestinations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
-	// CreateDestination Deliver sealed audit records to an HTTPS endpoint.
+	// CreateDestination Deliver sealed audit records to an HTTPS endpoint or a bucket.
 	// (POST /workspaces/{workspaceId}/audit/destinations)
 	CreateDestination(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// DeleteDestination Stop delivering to a destination and forget it.
