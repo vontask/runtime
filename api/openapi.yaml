@@ -3539,11 +3539,11 @@ paths:
       operationId: createDestination
       x-audit: destination.created
       tags: [history]
-      summary: Deliver sealed audit records to an HTTPS endpoint.
+      summary: Deliver sealed audit records to an HTTPS endpoint or a bucket.
       description: >-
-        Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a
-        batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each
-        record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+        Runtime sends batches, starting with the oldest record kept. It repeats a batch until the endpoint accepts it, so
+        the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. A bucket
+        receives immutable gzip objects. Requires `policy.manage` for the whole workspace.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/DestinationCreate'}}}
@@ -7558,17 +7558,41 @@ components:
         at: {type: string, format: date-time}
         lostThrough: {type: integer, format: int64, description: The newest sequence that a server remembers sealing.}
         strays: {type: integer, format: int64, description: Unsealed records that the new segment sealed.}
+    DestinationKind:
+      type: string
+      enum: [https, s3, stream]
+      description: Only the operator can configure a stream.
+    DestinationFormat:
+      type: string
+      enum: [ndjson, splunk_hec, ecs]
+      default: ndjson
+      description: >-
+        How an HTTPS endpoint receives records: newline-delimited JSON, the envelope of the Splunk HTTP Event Collector,
+        or newline-delimited Elastic Common Schema 9.6.0 documents. A bucket holds `ndjson`.
+    DestinationStorage:
+      type: object
+      required: [bucket, region, accessKeyId]
+      properties:
+        bucket: {type: string, minLength: 3, maxLength: 63, pattern: '^[a-z0-9][a-z0-9.-]*[a-z0-9]$'}
+        region: {type: string, minLength: 1, maxLength: 63, pattern: '^[a-z0-9-]+$'}
+        accessKeyId: {type: string, minLength: 1, maxLength: 200}
+        prefix: {type: string, maxLength: 500, description: 'Below this prefix objects are named by chain and range of sequences.'}
+        pathStyle: {type: boolean, description: "Address the bucket in the path, as most self-hosted servers need."}
+        lockDays: {type: integer, minimum: 1, maximum: 36500, description: Ask object lock to keep every object this long.}
+        lockMode: {type: string, enum: [governance, compliance], default: governance}
     DestinationState:
       type: string
       enum: [current, pending, failing, disabled]
     Destination:
       type: object
-      required: [id, name, kind, enabled, authenticated, state, pendingRecords, createdAt]
+      required: [id, name, kind, format, enabled, authenticated, state, pendingRecords, createdAt]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
-        kind: {type: string, enum: [https, stream], description: Only the operator can configure a stream.}
-        url: {type: string}
+        kind: {$ref: '#/components/schemas/DestinationKind'}
+        format: {$ref: '#/components/schemas/DestinationFormat'}
+        url: {type: string, description: 'The address of an endpoint, or of the storage that holds a bucket.'}
+        storage: {$ref: '#/components/schemas/DestinationStorage'}
         enabled: {type: boolean}
         authenticated: {type: boolean, description: Whether requests carry a credential. Its value is never returned.}
         state: {$ref: '#/components/schemas/DestinationState'}
@@ -7590,8 +7614,18 @@ components:
       required: [name, url]
       properties:
         name: {type: string, minLength: 1, maxLength: 100}
-        url: {type: string, minLength: 1, maxLength: 2000, description: 'An HTTPS address without a user, query, or fragment.'}
-        credential: {type: string, minLength: 1, maxLength: 8192, writeOnly: true, description: Sent as a bearer token.}
+        kind: {type: string, enum: [https, s3], default: https}
+        format: {$ref: '#/components/schemas/DestinationFormat'}
+        url: {type: string, minLength: 1, maxLength: 2000, description: 'An HTTPS address without a user, query, or fragment. For a bucket, the address of its storage.'}
+        storage: {$ref: '#/components/schemas/DestinationStorage'}
+        credential:
+          type: string
+          minLength: 1
+          maxLength: 8192
+          writeOnly: true
+          description: >-
+            A bearer token, the token of a Splunk HTTP Event Collector, or the secret access key of a bucket. The last two
+            are required.
         enabled:
           type: boolean
           default: true
@@ -7602,7 +7636,8 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 100}
         enabled: {type: boolean}
-        credential: {type: string, maxLength: 8192, writeOnly: true, description: An empty value removes it.}
+        credential: {type: string, maxLength: 8192, writeOnly: true, description: 'An empty value removes it, where none is required.'}
+        accessKeyId: {type: string, minLength: 1, maxLength: 200, description: 'The access key of a bucket, to replace it together with its secret.'}
     WebhookEventType:
       type: string
       maxLength: 100

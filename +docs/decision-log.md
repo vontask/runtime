@@ -268,8 +268,24 @@ keeps that lesson, publishes the latest content less often, and suggests which k
 win. Runtime has several instances and reviewers for one source, so the losing side would often be another person's
 reviewed change.
 
+**Loop amends patches and never forks a file.** The reference implementation splits a shared file into complete `.dev` and
+`.prod` copies when environments differ, after which shared changes no longer reach either. Loop records the changed keys
+as operations in the ordinary patch of the edited place. It removes an operation when a live edit restores the inherited
+value, but only for keys that the edit touched, since an unrelated repeated value may be deliberate.
+
 **Loop adopts new files only in a named environment or instance.** Adoption is convenient where people work on the machine
 and dangerous elsewhere, and a workspace-wide rule would not show the difference.
+
+**Credentials are detected by one shared package, in favour of caution.** Loop, discovery, drafts, imports, and uploads
+would otherwise disagree about what is secret. A false positive costs a review and can be corrected by policy. A missed
+credential stays in an immutable revision.
+
+**Connection settings are configuration, and database files are state.** Discovery first left out everything around
+databases. That also excluded the settings that people most need to manage. The credential within them becomes a secret,
+and the rest is adopted like any other file.
+
+**Exposing a secret needs a confirmation that the server issued for that selection.** A flag in the request could become
+a habit or a default in a script. A token bound to the entries, secret versions, and caller cannot.
 
 ## Open questions
 

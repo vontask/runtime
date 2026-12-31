@@ -8,7 +8,7 @@ import {useWorkspace} from "@/app/workspace";
 import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
-import {Field, Input} from "@/ui/field";
+import {Checkbox, Choice, Field, Input, Select, type ChoiceOption} from "@/ui/field";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
@@ -18,6 +18,10 @@ import {useToast} from "@/ui/toast";
 type Destination = Schema<"Destination">;
 
 type State = Schema<"DestinationState">;
+
+type Format = Schema<"DestinationFormat">;
+
+type Kind = "https" | "s3";
 
 type Action = "enable" | "disable" | "delete";
 
@@ -31,6 +35,20 @@ interface SectionProps {
 }
 
 const DELIVERY_PERIOD = 15_000;
+
+const KINDS: readonly ChoiceOption<Kind>[] = [
+    {value: "https", label: "HTTPS"},
+    {value: "s3", label: "S3 bucket"},
+];
+
+const FORMATS: Readonly<Record<Format, {readonly label: string; readonly hint: string}>> = {
+    ndjson: {label: "Newline-delimited JSON", hint: "One record on each line, with the credential as a bearer token."},
+    splunk_hec: {
+        label: "Splunk HTTP Event Collector",
+        hint: "Sent with a Splunk token, and counted only when the collector reports success.",
+    },
+    ecs: {label: "Elastic Common Schema 9.6.0", hint: "One document on each line, for Elastic ingestion over HTTPS."},
+};
 
 const STATES: Readonly<Record<State, {readonly tone: StatusTone; readonly label: string}>> = {
     current: {tone: "settled", label: "Up to date"},
@@ -62,7 +80,8 @@ export function DeliverySection({chain}: SectionProps): ReactElement {
             {data === undefined && error === null && <Pending rows={2} />}
             {data?.items.length === 0 && (
                 <Empty title="No destinations" action={add}>
-                    An HTTPS endpoint can keep a copy of the records somewhere Runtime's administrators cannot change.
+                    An HTTPS endpoint or an S3 bucket can keep a copy of the records somewhere Runtime's administrators
+                    cannot change.
                 </Empty>
             )}
             {data !== undefined && data.items.length > 0 && (
@@ -71,7 +90,7 @@ export function DeliverySection({chain}: SectionProps): ReactElement {
                         <DestinationRow
                             key={destination.id}
                             destination={destination}
-                            editable={editable && destination.kind === "https"}
+                            editable={editable && destination.kind !== "stream"}
                             onTask={action => setPendingTask({action, destination})}
                         />
                     ))}
@@ -94,7 +113,8 @@ interface RowProps {
 function DestinationRow({destination, editable, onTask}: RowProps): ReactElement {
     const {name, url, kind, enabled, state, pendingRecords, deliveredAt, failingSince, code, status} = destination;
     const {tone, label} = STATES[state];
-    const {nextAttemptAt, authenticated} = destination;
+    const {nextAttemptAt, authenticated, format, storage} = destination;
+    const location: string = [storage?.bucket, storage?.prefix].filter(Boolean).join("/");
 
     return (
         <li className="grid gap-x-8 gap-y-2 border-b border-rule py-3.5 lg:grid-cols-[minmax(0,1fr)_auto]">
@@ -105,8 +125,15 @@ function DestinationRow({destination, editable, onTask}: RowProps): ReactElement
                 </p>
                 <p className="text-note break-all text-ink-mute">
                     {kind === "stream" ? "The operator's stream, set in the server's settings" : url}
-                    {authenticated && ", with a credential"}
+                    {kind !== "s3" && authenticated && ", with a credential"}
                 </p>
+                {storage !== undefined && (
+                    <p className="text-note break-all text-ink-mute">
+                        Bucket <code className="font-mono">{location}</code>
+                        {storage.lockDays !== undefined && `, each object locked for ${storage.lockDays} days`}
+                    </p>
+                )}
+                {format !== "ndjson" && <p className="text-note text-ink-mute">{FORMATS[format].label}</p>}
                 <p className="text-note text-ink-mute">
                     {pendingRecords === 0
                         ? "No records waiting"
@@ -148,6 +175,9 @@ function AddDialog({chain, onClose}: AddProps): ReactElement {
     const [name, setDestinationName] = useState("");
     const [address, setEndpointAddress] = useState("");
     const [credential, setBearerToken] = useState("");
+    const [kind, setDestinationKind] = useState<Kind>("https");
+    const [format, setRecordFormat] = useState<Format>("ndjson");
+    const [storage, setBucketSettings] = useState<BucketDraft>(EMPTY_BUCKET);
     const [refusal, setPolicyRefusal] = useState<unknown>();
     const client = useQueryClient();
     const announce = useToast();
@@ -158,6 +188,7 @@ function AddDialog({chain, onClose}: AddProps): ReactElement {
                 name: name.trim(),
                 url: address.trim(),
                 enabled,
+                ...(kind === "https" ? {format} : {kind, storage: describe(storage)}),
                 ...(credential === "" ? {} : {credential}),
             };
 
@@ -186,6 +217,11 @@ function AddDialog({chain, onClose}: AddProps): ReactElement {
         },
     });
 
+    const tokenRequired: boolean = kind === "s3" || format === "splunk_hec";
+
+    const incomplete: boolean = (tokenRequired && credential === "") || (kind === "s3"
+        && [storage.bucket, storage.region, storage.accessKeyId].some(value => value.trim() === ""));
+
     const governed: boolean = needsApproval(refusal);
     const created: Destination | undefined = governed ? mutation.data : undefined;
 
@@ -204,11 +240,11 @@ function AddDialog({chain, onClose}: AddProps): ReactElement {
     }
 
     return (
-        <Dialog open title="Add destination" onClose={onClose}>
+        <Dialog open title="Add destination" wide={kind === "s3"} onClose={onClose}>
             <Form
                 action={governed ? "Add switched off" : "Add destination"}
                 busy={mutation.isPending}
-                blocked={name.trim() === "" || address.trim() === ""}
+                blocked={name.trim() === "" || address.trim() === "" || incomplete}
                 error={needsApproval(mutation.error) ? null : mutation.error}
                 onSubmit={() => mutation.mutate(!governed)}
                 onCancel={onClose}
@@ -230,8 +266,12 @@ function AddDialog({chain, onClose}: AddProps): ReactElement {
                         />
                     )}
                 </Field>
+                {/* The wrapper keeps the scrolling dialog from squeezing the choice flat. */}
+                <div className="grid">
+                    <Choice label="Send to" value={kind} options={KINDS} onChange={setDestinationKind} />
+                </div>
                 <Field
-                    label="Endpoint"
+                    label={kind === "s3" ? "Storage address" : "Endpoint"}
                     hint="An HTTPS address without a user, query, or fragment. It cannot be changed later."
                 >
                     {links => (
@@ -245,7 +285,28 @@ function AddDialog({chain, onClose}: AddProps): ReactElement {
                         />
                     )}
                 </Field>
-                <Field label="Credential (optional)" hint="Sent as a bearer token and never shown again.">
+                {kind === "https" && (
+                    <Field label="Format" hint={FORMATS[format].hint}>
+                        {links => (
+                            <Select
+                                {...links}
+                                value={format}
+                                onChange={event => setRecordFormat(event.target.value as Format)}
+                            >
+                                {Object.entries(FORMATS).map(([value, {label}]) => (
+                                    <option key={value} value={value}>{label}</option>
+                                ))}
+                            </Select>
+                        )}
+                    </Field>
+                )}
+                {kind === "s3" && <BucketFields draft={storage} onChange={setBucketSettings} />}
+                <Field
+                    label={kind === "s3"
+                        ? "Secret access key"
+                        : tokenRequired ? "Collector token" : "Credential (optional)"}
+                    hint={kind === "s3" ? "Encrypted, and never shown again." : "Never shown again."}
+                >
                     {links => (
                         <Input
                             {...links}
@@ -259,6 +320,78 @@ function AddDialog({chain, onClose}: AddProps): ReactElement {
                 </Field>
             </Form>
         </Dialog>
+    );
+}
+
+interface BucketDraft {
+    readonly bucket: string;
+    readonly region: string;
+    readonly accessKeyId: string;
+    readonly prefix: string;
+    readonly pathStyle: boolean;
+    readonly lockDays: string;
+}
+
+const EMPTY_BUCKET: BucketDraft = {
+    bucket: "",
+    region: "",
+    accessKeyId: "",
+    prefix: "",
+    pathStyle: false,
+    lockDays: "",
+};
+
+function describe(draft: BucketDraft): Schema<"DestinationStorage"> {
+    return {
+        bucket: draft.bucket.trim(),
+        region: draft.region.trim(),
+        accessKeyId: draft.accessKeyId.trim(),
+        ...(draft.prefix.trim() === "" ? {} : {prefix: draft.prefix.trim()}),
+        ...(draft.pathStyle ? {pathStyle: true} : {}),
+        ...(draft.lockDays === "" ? {} : {lockDays: Number(draft.lockDays)}),
+    };
+}
+
+interface BucketProps {
+    readonly draft: BucketDraft;
+    readonly onChange: (draft: BucketDraft) => void;
+}
+
+type Entry = "bucket" | "region" | "accessKeyId" | "prefix" | "lockDays";
+
+const ENTRIES: readonly {readonly name: Entry; readonly label: string; readonly hint?: string}[] = [
+    {name: "bucket", label: "Bucket"},
+    {name: "region", label: "Region"},
+    {name: "accessKeyId", label: "Access key ID", hint: "It needs to list, read, and write objects."},
+    {name: "prefix", label: "Prefix (optional)", hint: "Objects are named by log and range of records."},
+    {name: "lockDays", label: "Lock for days (optional)", hint: "Needs object lock switched on for the bucket."},
+];
+
+function BucketFields({draft, onChange}: BucketProps): ReactElement {
+    return (
+        <>
+            <div className="grid gap-4 sm:grid-cols-2">
+                {ENTRIES.map(({name, label, hint}) => (
+                    <Field key={name} label={label} hint={hint}>
+                        {links => (
+                            <Input
+                                {...links}
+                                code
+                                {...(name === "lockDays" ? {type: "number", min: 1, max: 36_500} : {})}
+                                value={draft[name]}
+                                onChange={event => onChange({...draft, [name]: event.target.value})}
+                            />
+                        )}
+                    </Field>
+                ))}
+            </div>
+            <Checkbox
+                label="Path-style addresses"
+                note="Most self-hosted storage needs this."
+                checked={draft.pathStyle}
+                onChange={pathStyle => onChange({...draft, pathStyle})}
+            />
+        </>
     );
 }
 
@@ -335,9 +468,9 @@ function TaskDialog({chain, task, onClose}: TaskProps): ReactElement {
                 onCancel={onClose}
             >
                 <p>
-                    {action === "enable" && "Delivery continues from the last record the endpoint accepted."}
+                    {action === "enable" && "Delivery continues from the last record the destination accepted."}
                     {action !== "enable" && "Retention may then remove records that this destination never received."}
-                    {action === "delete" && " Runtime forgets the endpoint and its credential."}
+                    {action === "delete" && " Runtime forgets the destination and its credential."}
                 </p>
             </Form>
         </Dialog>
