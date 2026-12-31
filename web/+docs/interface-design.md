@@ -81,7 +81,9 @@ navigation. "All environments" compares environments and is not merely an absent
 | Activity | Who did what, and whether the records can be trusted |
 | Settings | Environments, people, roles, tokens, policies, image registries, retention, the workspace, and for administrators of the installation its identity providers, accounts, and encryption keys |
 
-A scope has the views Running (Contents for a group), Configuration, and, for an application, Releases. A scope that
+A scope has the views Running (Contents for a group), Configuration, and, for an application, Releases. A group that
+includes something also has Instances, which lists everything it contains and explains why each instance is there. The
+same parts stay out of sight in a workspace where nothing is included. A scope that
 holds a policy also has Policies, which shows every rule in effect there and the policy it comes from.
 
 An instance has the views Overview, Console, and Files. Its name leads to the overview from every list of instances, and
@@ -217,6 +219,12 @@ reduced motion.
   name of the instance it replaced, so the text calls the other one the removed instance.
 - **Permanent deletion.** Deleting data that nothing can restore lists each item with its size and asks for the name of
   what it belonged to. A size that was not measured is called unknown, and a total that omits one says "at least".
+- **Home and included.** Something lives in its home and is also in other groups. An included entry carries a link symbol
+  and the words "Lives in", in the tree as well as in lists. "Add to group" and "Change home" are separate actions with
+  separate previews, and dragging asks which one is meant. Everything that dragging does is also in the entry's menu.
+- **Bulk operations.** The dialog lists the resolved instances and names those that will be refused. If the instances
+  have changed by then, it shows them again before it starts. The operation has a page with a result for each instance,
+  where it can be paused, resumed, cancelled, and repeated for those that failed.
 - **Credentials.** They can be entered and replaced but are never shown, prefilled, or kept after the dialog closes.
 - **Editing.** Saving adds to the working draft and changes nothing that runs. The draft bar stays visible until the
   draft is published or discarded.

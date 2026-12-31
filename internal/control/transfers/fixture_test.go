@@ -40,6 +40,7 @@ const (
 	get    = http.MethodGet
 	post   = http.MethodPost
 	put    = http.MethodPut
+	patch  = http.MethodPatch
 	remove = http.MethodDelete
 
 	partSize = 16 << 20
@@ -316,6 +317,36 @@ func (f *fixture) member(name, role string, scope uuid.UUID) (*controltest.Calle
 		object{"subjectId": created.UserID, "subjectKind": "user", "role": role, "scopeId": scope})
 
 	return f.control.Enter(f, email), grant.ID
+}
+
+// guest is somebody whose only access is an operator's grant on a group that includes instances.
+type guest struct {
+	*controltest.Caller
+
+	group uuid.UUID
+}
+
+func (f *fixture) covering(name string, nodes ...*node) guest {
+	f.Helper()
+
+	email := name + "@example.com"
+	instances := make([]uuid.UUID, len(nodes))
+
+	for index, node := range nodes {
+		instances[index] = node.instance
+	}
+
+	created := controltest.Expect[generated.Member](f, f.root, 201, post, f.prefix+"/members",
+		object{"email": email, "name": name, "password": controltest.Password})
+	group := controltest.Expect[generated.Scope](f, f.root, 201, post, f.prefix+"/scopes",
+		object{"parentId": f.workspace.RootScopeID, "kind": "group", "slug": name, "name": name})
+
+	f.expect(f.root, 200, patch, "/scopes/"+group.ID.String()+"/contents",
+		object{"version": 1, "includeInstanceIds": instances})
+	f.expect(f.root, 201, post, "/grants",
+		object{"subjectId": created.UserID, "subjectKind": "user", "role": "operator", "scopeId": group.ID})
+
+	return guest{Caller: f.control.Enter(f, email), group: group.ID}
 }
 
 // place starts an agent behind a line of its own and deploys an instance to it.

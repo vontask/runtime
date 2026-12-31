@@ -6,7 +6,9 @@ import type {ReactElement} from "react";
 import {api, createKey, unwrap, type Schema} from "@/api/client";
 import {agentsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {IncludeDialog} from "@/features/groups/include-dialog";
 import {ReleaseName} from "@/features/releases/release-name";
+import {AccessDialog} from "@/features/settings/instance-access";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox} from "@/ui/field";
@@ -63,10 +65,13 @@ export function InstanceTable({query, hidden = [], empty}: TableProps): ReactEle
         return <p className="py-3 text-ink-mute">{empty}</p>;
     }
 
-    const choices: readonly Instance[] = data.filter(({applicationId, environmentId, desired, observed}) =>
-        observed.state !== "managed"
-        && !desired.removed
-        && can("instance.control", {scopeId: applicationId, environmentId}));
+    const choices: readonly Instance[] = data.filter(instance => {
+        const {id: instanceId, applicationId, environmentId, desired, observed} = instance;
+
+        return observed.state !== "managed"
+            && !desired.removed
+            && can("instance.control", {scopeId: applicationId, environmentId, instanceId});
+    });
 
     const selectable: boolean = choices.length > 1;
 
@@ -224,18 +229,20 @@ interface MenuProps {
 }
 
 export function InstanceMenu({instance, linked = false}: MenuProps): ReactElement | null {
-    const {id, slug, can, findScope, findEnvironment} = useWorkspace();
+    const {id, slug, can, holds, findScope, findEnvironment} = useWorkspace();
     const {applicationId, environmentId, desired, observed, name, operationId} = instance;
     const [confirming, setConfirmAction] = useState<Action>();
-    const [replacing, setReinstallOpen] = useState(false);
+    const [opened, setMenuDialog] = useState<"reinstall" | "include" | "access">();
     const client = useQueryClient();
     const announce = useToast();
     const navigate = useNavigate();
-    const place = {scopeId: applicationId, environmentId};
+    const place = {scopeId: applicationId, environmentId, instanceId: instance.id};
     const controllable: boolean = observed.state !== "managed" && can("instance.control", place);
     const console: boolean = linked && observed.state !== "managed" && can("console.read", place);
     const files: boolean = linked && can("file.read", place);
-    const operable: boolean = controllable || console || files;
+    const includable: boolean = holds("group.manage");
+    const grantable: boolean = can("access.manage", place);
+    const operable: boolean = controllable || console || files || includable || grantable;
 
     const mutation = useMutation({
         mutationFn: ({action, key}: {readonly action: Action; readonly key: string}) => unwrap(api.POST(
@@ -298,11 +305,33 @@ export function InstanceMenu({instance, linked = false}: MenuProps): ReactElemen
                         </>
                     )}
                     {controllable && desired.releaseId !== undefined && (
-                        <ReinstallItem instance={instance} onSelect={() => setReinstallOpen(true)} />
+                        <ReinstallItem instance={instance} onSelect={() => setMenuDialog("reinstall")} />
+                    )}
+                    {(includable || grantable) && (controllable || console || files) && <Divider />}
+                    {includable && (
+                        <Item
+                            icon="link"
+                            note="Settings stay as they are"
+                            onSelect={() => setMenuDialog("include")}
+                        >
+                            Add to group
+                        </Item>
+                    )}
+                    {grantable && (
+                        <Item icon="member" onSelect={() => setMenuDialog("access")}>Give access</Item>
                     )}
                 </Menu>
             )}
-            {replacing && <ReinstallDialog instance={instance} onClose={() => setReinstallOpen(false)} />}
+            {opened === "reinstall" && (
+                <ReinstallDialog instance={instance} onClose={() => setMenuDialog(undefined)} />
+            )}
+            {opened === "include" && (
+                <IncludeDialog
+                    subject={{kind: "instances", items: [instance]}}
+                    onClose={() => setMenuDialog(undefined)}
+                />
+            )}
+            {opened === "access" && <AccessDialog instance={instance} onClose={() => setMenuDialog(undefined)} />}
             {confirming !== undefined && (
                 <Dialog
                     open

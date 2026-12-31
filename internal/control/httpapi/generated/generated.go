@@ -16,6 +16,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccessRequestState.
+const (
+	RequestRejected AccessRequestState = "rejected"
+	RequestWaiting  AccessRequestState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the AccessRequestState enum.
+func (e AccessRequestState) Valid() bool {
+	switch e {
+	case RequestRejected:
+		return true
+	case RequestWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ActorKind.
 const (
 	ActorKindAgent       ActorKind = "agent"
@@ -367,6 +385,84 @@ func (e BackupRestoreState) Valid() bool {
 	case BackupRestoreStateRestoring:
 		return true
 	case BackupRestoreStateStaging:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkAction.
+const (
+	BulkRestart BulkAction = "restart"
+	BulkStart   BulkAction = "start"
+	BulkStop    BulkAction = "stop"
+)
+
+// Valid indicates whether the value is a known member of the BulkAction enum.
+func (e BulkAction) Valid() bool {
+	switch e {
+	case BulkRestart:
+		return true
+	case BulkStart:
+		return true
+	case BulkStop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkResultState.
+const (
+	ResultCancelled BulkResultState = "cancelled"
+	ResultFailed    BulkResultState = "failed"
+	ResultPending   BulkResultState = "pending"
+	ResultRefused   BulkResultState = "refused"
+	ResultRunning   BulkResultState = "running"
+	ResultSkipped   BulkResultState = "skipped"
+	ResultSucceeded BulkResultState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the BulkResultState enum.
+func (e BulkResultState) Valid() bool {
+	switch e {
+	case ResultCancelled:
+		return true
+	case ResultFailed:
+		return true
+	case ResultPending:
+		return true
+	case ResultRefused:
+		return true
+	case ResultRunning:
+		return true
+	case ResultSkipped:
+		return true
+	case ResultSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkState.
+const (
+	BulkCancelled BulkState = "cancelled"
+	BulkFinished  BulkState = "finished"
+	BulkPaused    BulkState = "paused"
+	BulkRunning   BulkState = "running"
+)
+
+// Valid indicates whether the value is a known member of the BulkState enum.
+func (e BulkState) Valid() bool {
+	switch e {
+	case BulkCancelled:
+		return true
+	case BulkFinished:
+		return true
+	case BulkPaused:
+		return true
+	case BulkRunning:
 		return true
 	default:
 		return false
@@ -874,6 +970,45 @@ func (e FileTransferCreateDirection) Valid() bool {
 	}
 }
 
+// Defines values for GroupMemberKind.
+const (
+	MemberApplication GroupMemberKind = "application"
+	MemberGroup       GroupMemberKind = "group"
+	MemberInstance    GroupMemberKind = "instance"
+)
+
+// Valid indicates whether the value is a known member of the GroupMemberKind enum.
+func (e GroupMemberKind) Valid() bool {
+	switch e {
+	case MemberApplication:
+		return true
+	case MemberGroup:
+		return true
+	case MemberInstance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GroupRelation.
+const (
+	RelationHome     GroupRelation = "home"
+	RelationIncluded GroupRelation = "included"
+)
+
+// Valid indicates whether the value is a known member of the GroupRelation enum.
+func (e GroupRelation) Valid() bool {
+	switch e {
+	case RelationHome:
+		return true
+	case RelationIncluded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HookOnFailure.
 const (
 	Continue HookOnFailure = "continue"
@@ -946,6 +1081,27 @@ func (e HookPhase) Valid() bool {
 	case HookPhaseRestore:
 		return true
 	case HookPhaseValidate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncludedAccess.
+const (
+	IncludedApproval  IncludedAccess = "approval"
+	IncludedAutomatic IncludedAccess = "automatic"
+	IncludedNone      IncludedAccess = "none"
+)
+
+// Valid indicates whether the value is a known member of the IncludedAccess enum.
+func (e IncludedAccess) Valid() bool {
+	switch e {
+	case IncludedApproval:
+		return true
+	case IncludedAutomatic:
+		return true
+	case IncludedNone:
 		return true
 	default:
 		return false
@@ -1235,6 +1391,7 @@ const (
 	PermissionFileRead           Permission = "file.read"
 	PermissionFileWrite          Permission = "file.write"
 	PermissionGovernanceOverride Permission = "governance.override"
+	PermissionGroupManage        Permission = "group.manage"
 	PermissionInstanceControl    Permission = "instance.control"
 	PermissionInstanceRead       Permission = "instance.read"
 	PermissionOperationRead      Permission = "operation.read"
@@ -1300,6 +1457,8 @@ func (e Permission) Valid() bool {
 	case PermissionFileWrite:
 		return true
 	case PermissionGovernanceOverride:
+		return true
+	case PermissionGroupManage:
 		return true
 	case PermissionInstanceControl:
 		return true
@@ -1380,23 +1539,28 @@ func (e PolicyReason) Valid() bool {
 
 // Defines values for ProposalAction.
 const (
-	ActionAuditRestart      ProposalAction = "audit.restart"
-	ActionContentRetention  ProposalAction = "content_retention.update"
-	ActionDestinationDelete ProposalAction = "destination.delete"
-	ActionDestinationUpdate ProposalAction = "destination.update"
-	ActionGrantCreate       ProposalAction = "grant.create"
-	ActionGrantDelete       ProposalAction = "grant.delete"
-	ActionMappingCreate     ProposalAction = "group_mapping.create"
-	ActionMappingDelete     ProposalAction = "group_mapping.delete"
-	ActionMemberDelete      ProposalAction = "member.delete"
-	ActionPolicyCreate      ProposalAction = "policy.create"
-	ActionPolicyDelete      ProposalAction = "policy.delete"
-	ActionPolicyUpdate      ProposalAction = "policy.update"
-	ActionRetentionUpdate   ProposalAction = "retention.update"
-	ActionRoleUpdate        ProposalAction = "role.update"
-	ActionScopeMove         ProposalAction = "scope.move"
-	ActionWebhookDelete     ProposalAction = "webhook.delete"
-	ActionWebhookUpdate     ProposalAction = "webhook.update"
+	ActionAuditRestart          ProposalAction = "audit.restart"
+	ActionContentRetention      ProposalAction = "content_retention.update"
+	ActionDestinationDelete     ProposalAction = "destination.delete"
+	ActionDestinationUpdate     ProposalAction = "destination.update"
+	ActionGrantCreate           ProposalAction = "grant.create"
+	ActionGrantDelete           ProposalAction = "grant.delete"
+	ActionGrantUpdate           ProposalAction = "grant.update"
+	ActionGroupUpdate           ProposalAction = "group.update"
+	ActionInstanceAccessApprove ProposalAction = "instance_access.approve"
+	ActionInstanceGrantCreate   ProposalAction = "instance_grant.create"
+	ActionInstanceGrantDelete   ProposalAction = "instance_grant.delete"
+	ActionMappingCreate         ProposalAction = "group_mapping.create"
+	ActionMappingDelete         ProposalAction = "group_mapping.delete"
+	ActionMemberDelete          ProposalAction = "member.delete"
+	ActionPolicyCreate          ProposalAction = "policy.create"
+	ActionPolicyDelete          ProposalAction = "policy.delete"
+	ActionPolicyUpdate          ProposalAction = "policy.update"
+	ActionRetentionUpdate       ProposalAction = "retention.update"
+	ActionRoleUpdate            ProposalAction = "role.update"
+	ActionScopeMove             ProposalAction = "scope.move"
+	ActionWebhookDelete         ProposalAction = "webhook.delete"
+	ActionWebhookUpdate         ProposalAction = "webhook.update"
 )
 
 // Valid indicates whether the value is a known member of the ProposalAction enum.
@@ -1413,6 +1577,16 @@ func (e ProposalAction) Valid() bool {
 	case ActionGrantCreate:
 		return true
 	case ActionGrantDelete:
+		return true
+	case ActionGrantUpdate:
+		return true
+	case ActionGroupUpdate:
+		return true
+	case ActionInstanceAccessApprove:
+		return true
+	case ActionInstanceGrantCreate:
+		return true
+	case ActionInstanceGrantDelete:
 		return true
 	case ActionMappingCreate:
 		return true
@@ -2230,6 +2404,9 @@ func (e ListBackupsParamsState) Valid() bool {
 	}
 }
 
+// AccessRequestState defines model for AccessRequestState.
+type AccessRequestState string
+
 // AccountRecovery defines model for AccountRecovery.
 type AccountRecovery struct {
 	Code     string      `json:"code"`
@@ -2318,6 +2495,16 @@ type AgentState string
 type AgentUpdate struct {
 	Cordoned *bool        `json:"cordoned,omitempty"`
 	Name     *DisplayName `json:"name,omitempty"`
+}
+
+// ApplicationSummary defines model for ApplicationSummary.
+type ApplicationSummary struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// EnvironmentIds Absent when the application was included in every environment.
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+	Name           string                `json:"name"`
+	Path           string                `json:"path"`
 }
 
 // ApprovalCreate defines model for ApprovalCreate.
@@ -2989,6 +3176,183 @@ type Blocker struct {
 type Build struct {
 	Commit  *string `json:"commit,omitempty"`
 	Version string  `json:"version"`
+}
+
+// BulkAction defines model for BulkAction.
+type BulkAction string
+
+// BulkCounts defines model for BulkCounts.
+type BulkCounts struct {
+	Cancelled int `json:"cancelled"`
+	Failed    int `json:"failed"`
+	Pending   int `json:"pending"`
+	Refused   int `json:"refused"`
+	Running   int `json:"running"`
+	Skipped   int `json:"skipped"`
+	Succeeded int `json:"succeeded"`
+	Total     int `json:"total"`
+}
+
+// BulkFilter An instance matches when it meets every criterion present.
+type BulkFilter struct {
+	ApplicationIds *[]openapi_types.UUID `json:"applicationIds,omitempty"`
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+	Labels         *Labels               `json:"labels,omitempty"`
+	Providers      *[]string             `json:"providers,omitempty"`
+
+	// Search Text in the name.
+	Search *string `json:"search,omitempty"`
+}
+
+// BulkOperation defines model for BulkOperation.
+type BulkOperation struct {
+	Action BulkAction `json:"action"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor `json:"author"`
+	BatchSize int   `json:"batchSize"`
+
+	// Code Why it paused although nobody asked for that. Either `failure_limit` or `author_refused`.
+	Code         *string    `json:"code,omitempty"`
+	Counts       BulkCounts `json:"counts"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	FailureLimit int        `json:"failureLimit"`
+
+	// FinishedAt Absent until every instance has a result.
+	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	ID         openapi_types.UUID `json:"id"`
+
+	// Incomplete Whether the selection had instances that the author could not read.
+	Incomplete bool `json:"incomplete"`
+
+	// OriginID The bulk operation whose failed instances this one repeats.
+	OriginID *openapi_types.UUID `json:"originId,omitempty"`
+	Parallel int                 `json:"parallel"`
+
+	// Selection What the author chose, with the names of that time.
+	Selection BulkSummary `json:"selection"`
+	State     BulkState   `json:"state"`
+}
+
+// BulkOperationCreate defines model for BulkOperationCreate.
+type BulkOperationCreate struct {
+	Action BulkAction `json:"action"`
+
+	// BatchSize The next batch begins when every instance of the one before has a result.
+	BatchSize *int   `json:"batchSize,omitempty"`
+	Digest    string `json:"digest"`
+
+	// FailureLimit The operation pauses when more instances than this have failed.
+	FailureLimit *int `json:"failureLimit,omitempty"`
+
+	// Parallel Instances that are worked on at the same time.
+	Parallel *int `json:"parallel,omitempty"`
+
+	// RequireAll Refuse the whole request when the caller may not act on one of the targets.
+	RequireAll *bool `json:"requireAll,omitempty"`
+
+	// Selection The instances of the named groups and applications, and the named instances. Without either, every instance of the workspace. A filter keeps only those that match.
+	Selection BulkSelection `json:"selection"`
+}
+
+// BulkOperationPage defines model for BulkOperationPage.
+type BulkOperationPage struct {
+	Items      []BulkOperation `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// BulkPreview defines model for BulkPreview.
+type BulkPreview struct {
+	// Applications How many targets each application has.
+	Applications []BulkShare `json:"applications"`
+
+	// Digest Identifies exactly these targets.
+	Digest string `json:"digest"`
+
+	// Incomplete Whether the selection has instances that the caller cannot read. They are not targets.
+	Incomplete bool         `json:"incomplete"`
+	Items      []BulkTarget `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+
+	// Refused Targets that the caller may not control.
+	Refused int `json:"refused"`
+	Total   int `json:"total"`
+}
+
+// BulkPreviewCreate defines model for BulkPreviewCreate.
+type BulkPreviewCreate struct {
+	Cursor *string `json:"cursor,omitempty"`
+	Limit  *int    `json:"limit,omitempty"`
+
+	// Search Limits the listed targets and nothing else.
+	Search *string `json:"search,omitempty"`
+
+	// Selection The instances of the named groups and applications, and the named instances. Without either, every instance of the workspace. A filter keeps only those that match.
+	Selection BulkSelection `json:"selection"`
+}
+
+// BulkResult defines model for BulkResult.
+type BulkResult struct {
+	ApplicationID openapi_types.UUID  `json:"applicationId"`
+	EnvironmentID openapi_types.UUID  `json:"environmentId"`
+	Error         *InstanceRefusal    `json:"error,omitempty"`
+	InstanceID    openapi_types.UUID  `json:"instanceId"`
+	Name          string              `json:"name"`
+	OperationID   *openapi_types.UUID `json:"operationId,omitempty"`
+
+	// Reasons The names of the groups and applications that held the instance directly.
+	Reasons []string        `json:"reasons"`
+	State   BulkResultState `json:"state"`
+}
+
+// BulkResultPage defines model for BulkResultPage.
+type BulkResultPage struct {
+	Items      []BulkResult `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// BulkResultState defines model for BulkResultState.
+type BulkResultState string
+
+// BulkSelection The instances of the named groups and applications, and the named instances. Without either, every instance of the workspace. A filter keeps only those that match.
+type BulkSelection struct {
+	// Filter An instance matches when it meets every criterion present.
+	Filter      *BulkFilter           `json:"filter,omitempty"`
+	InstanceIds *[]openapi_types.UUID `json:"instanceIds,omitempty"`
+	ScopeIds    *[]openapi_types.UUID `json:"scopeIds,omitempty"`
+}
+
+// BulkShare defines model for BulkShare.
+type BulkShare struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	Count         int                `json:"count"`
+	Name          string             `json:"name"`
+}
+
+// BulkState defines model for BulkState.
+type BulkState string
+
+// BulkSummary What the author chose, with the names of that time.
+type BulkSummary struct {
+	// Filter An instance matches when it meets every criterion present.
+	Filter *BulkFilter `json:"filter,omitempty"`
+
+	// Instances Instances that the author chose one by one.
+	Instances int `json:"instances"`
+
+	// Names Groups and applications. Empty for the workspace and for chosen instances.
+	Names []string `json:"names"`
+}
+
+// BulkTarget defines model for BulkTarget.
+type BulkTarget struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+	Name          string             `json:"name"`
+
+	// Refused Whether the caller may not control it.
+	Refused bool `json:"refused"`
 }
 
 // Capacity defines model for Capacity.
@@ -4108,9 +4472,14 @@ type FolderCreate struct {
 
 // Grant defines model for Grant.
 type Grant struct {
+	// Approved Included instances that the grant covers.
+	Approved      int                 `json:"approved"`
 	CreatedAt     time.Time           `json:"createdAt"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 	ID            openapi_types.UUID  `json:"id"`
+
+	// Included What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+	Included IncludedAccess `json:"included"`
 
 	// MappingID The group mapping that made this grant. Only deleting the mapping removes it.
 	MappingID *openapi_types.UUID `json:"mappingId,omitempty"`
@@ -4123,11 +4492,20 @@ type Grant struct {
 	RoleName *string            `json:"roleName,omitempty"`
 	ScopeID  openapi_types.UUID `json:"scopeId"`
 	Subject  Subject            `json:"subject"`
+
+	// Waiting Included instances that wait for approval.
+	Waiting int `json:"waiting"`
 }
 
 // GrantCreate defines model for GrantCreate.
 type GrantCreate struct {
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Included The default is `approval` for a group. Other scopes have no included members and accept only `none`.
+	Included *IncludedAccess `json:"included,omitempty"`
+
+	// Members The included members to cover at once, which leaves the others waiting. Without it, all present ones are covered. Possible only with `approval`.
+	Members *MemberChoice `json:"members,omitempty"`
 
 	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
 	Role Role `json:"role"`
@@ -4139,10 +4517,108 @@ type GrantCreate struct {
 	SubjectKind SubjectKind         `json:"subjectKind"`
 }
 
+// GrantDifference defines model for GrantDifference.
+type GrantDifference struct {
+	// Approved Included instances that would be accessible at once.
+	Approved int `json:"approved"`
+
+	// Ending Instances that would lose the access of this grant.
+	Ending  int                `json:"ending"`
+	GrantID openapi_types.UUID `json:"grantId"`
+
+	// Included What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+	Included IncludedAccess `json:"included"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role Role `json:"role"`
+
+	// RoleName The name of a custom role.
+	RoleName *string        `json:"roleName,omitempty"`
+	Scope    ScopeReference `json:"scope"`
+	Subject  Subject        `json:"subject"`
+
+	// Waiting Included instances that would wait for approval.
+	Waiting int `json:"waiting"`
+
+	// Whole Instances that would receive the whole role because they would live there.
+	Whole int `json:"whole"`
+}
+
 // GrantPage defines model for GrantPage.
 type GrantPage struct {
 	Items      []Grant `json:"items"`
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// GrantUpdate defines model for GrantUpdate.
+type GrantUpdate struct {
+	// Included What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+	Included IncludedAccess `json:"included"`
+}
+
+// GroupContents The counts include everything at any depth and count it once. They leave out what the caller cannot read.
+type GroupContents struct {
+	Group ScopeReference `json:"group"`
+
+	// HomeApplications Applications that live in the group and use its settings.
+	HomeApplications int `json:"homeApplications"`
+
+	// Included Whether this group or one beneath it includes something or has a rule.
+	Included bool `json:"included"`
+
+	// IncludedApplications Other applications with instances in the group. They keep their own settings.
+	IncludedApplications int `json:"includedApplications"`
+
+	// Incomplete Whether the group contains something that the caller cannot see.
+	Incomplete bool `json:"incomplete"`
+	Instances  int  `json:"instances"`
+
+	// Rule An instance matches when it has one of the values in every list that is not empty, and all of the labels. A rule needs at least one criterion. It never affects settings.
+	Rule *GroupRule `json:"rule,omitempty"`
+
+	// Version Counts changes to the included members and the rule.
+	Version int `json:"version"`
+
+	// Waiting Instances that wait for approval in a grant on this group or on one that contains it.
+	Waiting int `json:"waiting"`
+}
+
+// GroupDifference defines model for GroupDifference.
+type GroupDifference struct {
+	Group   ScopeReference    `json:"group"`
+	Joining []InstanceSummary `json:"joining"`
+	Leaving []InstanceSummary `json:"leaving"`
+}
+
+// GroupEdge defines model for GroupEdge.
+type GroupEdge struct {
+	ChildID  openapi_types.UUID `json:"childId"`
+	ParentID openapi_types.UUID `json:"parentId"`
+
+	// Relation Whether something has its home in a group, whose settings it then uses, or is only included and keeps the settings of its own home.
+	Relation GroupRelation `json:"relation"`
+}
+
+// GroupInstance defines model for GroupInstance.
+type GroupInstance struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+	Name          string             `json:"name"`
+
+	// Relation Whether something has its home in a group, whose settings it then uses, or is only included and keeps the settings of its own home.
+	Relation GroupRelation `json:"relation"`
+
+	// Waiting Whether it waits for approval in a grant on this group or on one that contains it.
+	Waiting bool `json:"waiting"`
+}
+
+// GroupInstancePage defines model for GroupInstancePage.
+type GroupInstancePage struct {
+	// Incomplete Whether the caller cannot see all of them.
+	Incomplete bool            `json:"incomplete"`
+	Items      []GroupInstance `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
 }
 
 // GroupMapping defines model for GroupMapping.
@@ -4179,6 +4655,112 @@ type GroupMappingCreate struct {
 type GroupMappingPage struct {
 	Items      []GroupMapping `json:"items"`
 	NextCursor *string        `json:"nextCursor,omitempty"`
+}
+
+// GroupMember defines model for GroupMember.
+type GroupMember struct {
+	// EnvironmentIds The chosen environments of an included application, unless it is included in all of them.
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+
+	// Expandable Whether it has members of its own.
+	Expandable bool `json:"expandable"`
+
+	// Home Where an included member lives. For an instance this is its application. Absent when the caller cannot see it.
+	Home      *ScopeReference    `json:"home,omitempty"`
+	ID        openapi_types.UUID `json:"id"`
+	Instances int                `json:"instances"`
+	Kind      GroupMemberKind    `json:"kind"`
+	Name      string             `json:"name"`
+
+	// Path Absent for an instance.
+	Path *string `json:"path,omitempty"`
+
+	// Relation Whether something has its home in a group, whose settings it then uses, or is only included and keeps the settings of its own home.
+	Relation GroupRelation `json:"relation"`
+	Waiting  int           `json:"waiting"`
+}
+
+// GroupMemberKind defines model for GroupMember.Kind.
+type GroupMemberKind string
+
+// GroupMemberPage defines model for GroupMemberPage.
+type GroupMemberPage struct {
+	// Incomplete Whether the caller cannot see all of them.
+	Incomplete bool          `json:"incomplete"`
+	Items      []GroupMember `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// GroupPreview defines model for GroupPreview.
+type GroupPreview struct {
+	Grants []GrantDifference `json:"grants"`
+
+	// Groups Groups without a difference are left out.
+	Groups []GroupDifference `json:"groups"`
+
+	// HiddenGrants Affected grants that the caller cannot see.
+	HiddenGrants int `json:"hiddenGrants"`
+
+	// Incomplete Whether instances that the caller cannot read would join or leave.
+	Incomplete bool `json:"incomplete"`
+}
+
+// GroupProvenance The reasons and edges together describe every path. There can be far too many paths to list.
+type GroupProvenance struct {
+	Edges []GroupEdge `json:"edges"`
+
+	// Incomplete Whether something on the way is hidden from the caller.
+	Incomplete bool `json:"incomplete"`
+
+	// Path A shortest path, from the group in question to a scope that holds the instance.
+	Path    []ScopeReference `json:"path"`
+	Reasons []GroupReason    `json:"reasons"`
+
+	// Scopes Everything on the way.
+	Scopes []ScopeReference `json:"scopes"`
+}
+
+// GroupReason A group or application that holds the instance directly.
+type GroupReason struct {
+	// Home Whether it is the application of the instance.
+	Home bool `json:"home"`
+
+	// Included Whether it includes the instance or some environments of its application.
+	Included bool `json:"included"`
+
+	// Matched Whether its rule matches the instance.
+	Matched bool           `json:"matched"`
+	Scope   ScopeReference `json:"scope"`
+}
+
+// GroupRelation Whether something has its home in a group, whose settings it then uses, or is only included and keeps the settings of its own home.
+type GroupRelation string
+
+// GroupRule An instance matches when it has one of the values in every list that is not empty, and all of the labels. A rule needs at least one criterion. It never affects settings.
+type GroupRule struct {
+	ApplicationIds *[]openapi_types.UUID `json:"applicationIds,omitempty"`
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+	Labels         *Labels               `json:"labels,omitempty"`
+	Providers      *[]string             `json:"providers,omitempty"`
+}
+
+// GroupUpdate defines model for GroupUpdate.
+type GroupUpdate struct {
+	// Approved New members to approve at once in every grant that would let them wait. The caller must be able to grant the same access.
+	Approved *MemberChoice `json:"approved,omitempty"`
+
+	// ClearRule Remove the rule.
+	ClearRule          *bool                 `json:"clearRule,omitempty"`
+	IncludeInstanceIds *[]openapi_types.UUID `json:"includeInstanceIds,omitempty"`
+
+	// IncludeScopes Groups and applications to include. Naming one that is included already replaces its environments.
+	IncludeScopes     *[]ScopeInclusion     `json:"includeScopes,omitempty"`
+	RemoveInstanceIds *[]openapi_types.UUID `json:"removeInstanceIds,omitempty"`
+	RemoveScopeIds    *[]openapi_types.UUID `json:"removeScopeIds,omitempty"`
+
+	// Rule An instance matches when it has one of the values in every list that is not empty, and all of the labels. A rule needs at least one criterion. It never affects settings.
+	Rule    *GroupRule `json:"rule,omitempty"`
+	Version int        `json:"version"`
 }
 
 // GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
@@ -4296,6 +4878,26 @@ type IdentityProviderUpdate struct {
 	Scopes *ClientScopes `json:"scopes,omitempty"`
 }
 
+// IncludedAccess What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+type IncludedAccess string
+
+// IncludingGroup defines model for IncludingGroup.
+type IncludingGroup struct {
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+	Group          ScopeReference        `json:"group"`
+
+	// Matched Whether only the rule of the group brings instances of the application.
+	Matched bool `json:"matched"`
+}
+
+// IncludingGroupPage defines model for IncludingGroupPage.
+type IncludingGroupPage struct {
+	// Incomplete Whether the caller cannot see all of them.
+	Incomplete bool             `json:"incomplete"`
+	Items      []IncludingGroup `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
+
 // InstallationAudit A record that belongs to no workspace.
 type InstallationAudit struct {
 	// Action Example: grant.created
@@ -4343,11 +4945,64 @@ type Instance struct {
 	Desired       InstanceDesired     `json:"desired"`
 	EnvironmentID openapi_types.UUID  `json:"environmentId"`
 	ID            openapi_types.UUID  `json:"id"`
+	Labels        Labels              `json:"labels"`
 	Name          string              `json:"name"`
 	Observed      InstanceObserved    `json:"observed"`
 
 	// OperationID The queued or leased operation, if any.
 	OperationID *openapi_types.UUID `json:"operationId,omitempty"`
+
+	// Permissions What the caller may do with this instance, including through a group. Only reading a single instance returns it.
+	Permissions *[]Permission `json:"permissions,omitempty"`
+}
+
+// InstanceAccessChoice Takes either items or a filter.
+type InstanceAccessChoice struct {
+	// Filter Everything that waits, matches, and is not newer than what the caller has seen.
+	Filter *InstanceAccessFilter `json:"filter,omitempty"`
+	Items  *[]InstanceAccessItem `json:"items,omitempty"`
+}
+
+// InstanceAccessFilter Everything that waits, matches, and is not newer than what the caller has seen.
+type InstanceAccessFilter struct {
+	GrantID         *openapi_types.UUID `json:"grantId,omitempty"`
+	GroupID         *openapi_types.UUID `json:"groupId,omitempty"`
+	InstanceID      *openapi_types.UUID `json:"instanceId,omitempty"`
+	RequestedBefore time.Time           `json:"requestedBefore"`
+	SubjectID       *openapi_types.UUID `json:"subjectId,omitempty"`
+}
+
+// InstanceAccessItem A request, or only the named members of it.
+type InstanceAccessItem struct {
+	ApplicationIds *[]openapi_types.UUID `json:"applicationIds,omitempty"`
+	InstanceIds    *[]openapi_types.UUID `json:"instanceIds,omitempty"`
+	RequestID      openapi_types.UUID    `json:"requestId"`
+}
+
+// InstanceAccessRequest defines model for InstanceAccessRequest.
+type InstanceAccessRequest struct {
+	// Applications Applications whose later instances wait as well.
+	Applications []ApplicationSummary `json:"applications"`
+
+	// Count How many instances it holds. The list has at most 1,000 of them.
+	Count       int                `json:"count"`
+	Grant       Grant              `json:"grant"`
+	ID          openapi_types.UUID `json:"id"`
+	Instances   []InstanceSummary  `json:"instances"`
+	RequestedAt time.Time          `json:"requestedAt"`
+	State       AccessRequestState `json:"state"`
+}
+
+// InstanceAccessRequestPage defines model for InstanceAccessRequestPage.
+type InstanceAccessRequestPage struct {
+	Items      []InstanceAccessRequest `json:"items"`
+	NextCursor *string                 `json:"nextCursor,omitempty"`
+}
+
+// InstanceAccessResult defines model for InstanceAccessResult.
+type InstanceAccessResult struct {
+	// Changed Members decided about, counting one once for each grant.
+	Changed int `json:"changed"`
 }
 
 // InstanceBatch defines model for InstanceBatch.
@@ -4377,6 +5032,45 @@ type InstanceDesired struct {
 	ReleaseID *openapi_types.UUID `json:"releaseId,omitempty"`
 	Removed   bool                `json:"removed"`
 	Running   bool                `json:"running"`
+}
+
+// InstanceGrant A grant on one instance.
+type InstanceGrant struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	ID        openapi_types.UUID `json:"id"`
+	Instance  InstanceSummary    `json:"instance"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role   Role                `json:"role"`
+	RoleID *openapi_types.UUID `json:"roleId,omitempty"`
+
+	// RoleName The name of a custom role.
+	RoleName *string `json:"roleName,omitempty"`
+	Subject  Subject `json:"subject"`
+}
+
+// InstanceGrantCreate defines model for InstanceGrantCreate.
+type InstanceGrantCreate struct {
+	InstanceID openapi_types.UUID `json:"instanceId"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role Role `json:"role"`
+
+	// RoleID Required for `custom` and refused for a built-in role.
+	RoleID      *openapi_types.UUID `json:"roleId,omitempty"`
+	SubjectID   openapi_types.UUID  `json:"subjectId"`
+	SubjectKind SubjectKind         `json:"subjectKind"`
+}
+
+// InstanceGrantPage defines model for InstanceGrantPage.
+type InstanceGrantPage struct {
+	Items      []InstanceGrant `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// InstanceLabels defines model for InstanceLabels.
+type InstanceLabels struct {
+	Labels map[string]string `json:"labels"`
 }
 
 // InstanceMigration defines model for InstanceMigration.
@@ -4475,6 +5169,14 @@ type InstanceRefusal struct {
 
 // InstanceState `pending` has no agent, `unknown` has no recent report, and every other value came from the agent.
 type InstanceState string
+
+// InstanceSummary defines model for InstanceSummary.
+type InstanceSummary struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+	Name          string             `json:"name"`
+}
 
 // Labels defines model for Labels.
 type Labels map[string]string
@@ -4603,6 +5305,12 @@ type Member struct {
 	Email     string             `json:"email"`
 	Name      string             `json:"name"`
 	UserID    openapi_types.UUID `json:"userId"`
+}
+
+// MemberChoice defines model for MemberChoice.
+type MemberChoice struct {
+	ApplicationIds *[]openapi_types.UUID `json:"applicationIds,omitempty"`
+	InstanceIds    *[]openapi_types.UUID `json:"instanceIds,omitempty"`
 }
 
 // MemberCreate defines model for MemberCreate.
@@ -4899,10 +5607,11 @@ type Principal struct {
 
 // PrincipalAccess defines model for PrincipalAccess.
 type PrincipalAccess struct {
-	Grants      []PrincipalGrant   `json:"grants"`
-	Name        string             `json:"name"`
-	Slug        string             `json:"slug"`
-	WorkspaceID openapi_types.UUID `json:"workspaceId"`
+	Grants         []PrincipalGrant         `json:"grants"`
+	InstanceGrants []PrincipalInstanceGrant `json:"instanceGrants"`
+	Name           string                   `json:"name"`
+	Slug           string                   `json:"slug"`
+	WorkspaceID    openapi_types.UUID       `json:"workspaceId"`
 }
 
 // PrincipalGrant Permissions that apply to a scope and everything beneath it.
@@ -4918,6 +5627,12 @@ type PrincipalGrant struct {
 	// RoleName The name of a custom role.
 	RoleName *string            `json:"roleName,omitempty"`
 	ScopeID  openapi_types.UUID `json:"scopeId"`
+}
+
+// PrincipalInstanceGrant Permissions that apply to one instance. Read an instance to learn everything that applies to it.
+type PrincipalInstanceGrant struct {
+	InstanceID  openapi_types.UUID `json:"instanceId"`
+	Permissions []Permission       `json:"permissions"`
 }
 
 // Procedure A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts.
@@ -4979,19 +5694,25 @@ type ProposalAction string
 type ProposalChange struct {
 	Action ProposalAction `json:"action"`
 
+	// Approval Takes either items or a filter.
+	Approval *InstanceAccessChoice `json:"approval,omitempty"`
+
 	// ContentRetention A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed.
 	ContentRetention *ContentRetention `json:"contentRetention,omitempty"`
 
 	// Enabled Whether an audit destination receives records.
-	Enabled *bool               `json:"enabled,omitempty"`
-	Grant   *GrantCreate        `json:"grant,omitempty"`
-	Mapping *GroupMappingCreate `json:"mapping,omitempty"`
+	Enabled       *bool                `json:"enabled,omitempty"`
+	Grant         *GrantCreate         `json:"grant,omitempty"`
+	GrantUpdate   *GrantUpdate         `json:"grantUpdate,omitempty"`
+	Group         *GroupUpdate         `json:"group,omitempty"`
+	InstanceGrant *InstanceGrantCreate `json:"instanceGrant,omitempty"`
+	Mapping       *GroupMappingCreate  `json:"mapping,omitempty"`
 
 	// ParentID The new parent of a moved scope.
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
 	Policy   *PolicyCreate       `json:"policy,omitempty"`
 
-	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, or group mapping to change.
+	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.
 	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
 	Restart    *AuditRestart       `json:"restart,omitempty"`
 	Retention  *AuditRetentionPut  `json:"retention,omitempty"`
@@ -5289,10 +6010,13 @@ type Rollout struct {
 type Scope struct {
 	CreatedAt time.Time          `json:"createdAt"`
 	ID        openapi_types.UUID `json:"id"`
-	Kind      ScopeKind          `json:"kind"`
-	Name      string             `json:"name"`
 
-	// ParentID Absent only for the root.
+	// Includes Whether it includes members directly or has a rule. Listing its members shows them.
+	Includes bool      `json:"includes"`
+	Kind     ScopeKind `json:"kind"`
+	Name     string    `json:"name"`
+
+	// ParentID The home. Absent only for the root.
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
 
 	// Path Slugs from the root, such as `bukkit/practice/lobby`. Empty for the root.
@@ -5313,6 +6037,13 @@ type ScopeCreate struct {
 // ScopeCreateKind defines model for ScopeCreate.Kind.
 type ScopeCreateKind string
 
+// ScopeInclusion defines model for ScopeInclusion.
+type ScopeInclusion struct {
+	// EnvironmentIds Limits an application to these environments. Absent or empty means all of them.
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+	ScopeID        openapi_types.UUID    `json:"scopeId"`
+}
+
 // ScopeKind defines model for ScopeKind.
 type ScopeKind string
 
@@ -5320,6 +6051,14 @@ type ScopeKind string
 type ScopePage struct {
 	Items      []Scope `json:"items"`
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// ScopeReference defines model for ScopeReference.
+type ScopeReference struct {
+	ID   openapi_types.UUID `json:"id"`
+	Kind ScopeKind          `json:"kind"`
+	Name string             `json:"name"`
+	Path string             `json:"path"`
 }
 
 // ScopeUpdate defines model for ScopeUpdate.
@@ -6688,6 +7427,9 @@ type AuditToFilter = time.Time
 // BackupStateFilter defines model for BackupStateFilter.
 type BackupStateFilter string
 
+// BulkPath defines model for BulkPath.
+type BulkPath = openapi_types.UUID
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -7041,6 +7783,38 @@ type GetBackupSummaryParams struct {
 	ScopeID    *ScopeFilter    `form:"scopeId,omitempty" json:"scopeId,omitempty"`
 }
 
+// ListBulkOperationsParams defines parameters for ListBulkOperations.
+type ListBulkOperationsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// CreateBulkOperationParams defines parameters for CreateBulkOperation.
+type CreateBulkOperationParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListBulkResultsParams defines parameters for ListBulkResults.
+type ListBulkResultsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor          `form:"cursor,omitempty" json:"cursor,omitempty"`
+	State  *BulkResultState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Search Text in the name.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// RetryBulkOperationParams defines parameters for RetryBulkOperation.
+type RetryBulkOperationParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListDatastoresParams defines parameters for ListDatastores.
 type ListDatastoresParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -7180,6 +7954,31 @@ type ListGroupMappingsParams struct {
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListInstanceAccessRequestsParams defines parameters for ListInstanceAccessRequests.
+type ListInstanceAccessRequestsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	GroupID    *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+	GrantID    *openapi_types.UUID `form:"grantId,omitempty" json:"grantId,omitempty"`
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	SubjectID  *openapi_types.UUID `form:"subjectId,omitempty" json:"subjectId,omitempty"`
+
+	// State The default is `waiting`.
+	State *AccessRequestState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// ListInstanceGrantsParams defines parameters for ListInstanceGrants.
+type ListInstanceGrantsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	SubjectID  *openapi_types.UUID `form:"subjectId,omitempty" json:"subjectId,omitempty"`
 }
 
 // ListInstanceMigrationsParams defines parameters for ListInstanceMigrations.
@@ -7480,6 +8279,44 @@ type ListEntriesParams struct {
 	// Revision Defaults to the latest revision.
 	Revision *RevisionFilter `form:"revision,omitempty" json:"revision,omitempty"`
 	Kind     *EntryKind      `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// ListIncludingGroupsParams defines parameters for ListIncludingGroups.
+type ListIncludingGroupsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListGroupInstancesParams defines parameters for ListGroupInstances.
+type ListGroupInstancesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor   *Cursor        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Relation *GroupRelation `form:"relation,omitempty" json:"relation,omitempty"`
+
+	// Search Text in the name.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// ListGroupMembersParams defines parameters for ListGroupMembers.
+type ListGroupMembersParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor   *Cursor        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Relation *GroupRelation `form:"relation,omitempty" json:"relation,omitempty"`
+
+	// Search Text in the name.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// PreviewMoveAccessParams defines parameters for PreviewMoveAccess.
+type PreviewMoveAccessParams struct {
+	// ParentID The new home.
+	ParentID openapi_types.UUID `form:"parentId" json:"parentId"`
 }
 
 // DiffMoveParams defines parameters for DiffMove.
@@ -7790,6 +8627,12 @@ type ProtectBackupJSONRequestBody = BackupProtection
 // RestoreBackupJSONRequestBody defines body for RestoreBackup for application/json ContentType.
 type RestoreBackupJSONRequestBody = BackupRestoreCreate
 
+// CreateBulkOperationJSONRequestBody defines body for CreateBulkOperation for application/json ContentType.
+type CreateBulkOperationJSONRequestBody = BulkOperationCreate
+
+// PreviewBulkOperationJSONRequestBody defines body for PreviewBulkOperation for application/json ContentType.
+type PreviewBulkOperationJSONRequestBody = BulkPreviewCreate
+
 // CreateDatastoreJSONRequestBody defines body for CreateDatastore for application/json ContentType.
 type CreateDatastoreJSONRequestBody = DatastoreCreate
 
@@ -7847,8 +8690,20 @@ type UpdateEnvironmentJSONRequestBody = EnvironmentUpdate
 // CreateGrantJSONRequestBody defines body for CreateGrant for application/json ContentType.
 type CreateGrantJSONRequestBody = GrantCreate
 
+// UpdateGrantJSONRequestBody defines body for UpdateGrant for application/json ContentType.
+type UpdateGrantJSONRequestBody = GrantUpdate
+
 // CreateGroupMappingJSONRequestBody defines body for CreateGroupMapping for application/json ContentType.
 type CreateGroupMappingJSONRequestBody = GroupMappingCreate
+
+// ApproveInstanceAccessJSONRequestBody defines body for ApproveInstanceAccess for application/json ContentType.
+type ApproveInstanceAccessJSONRequestBody = InstanceAccessChoice
+
+// RejectInstanceAccessJSONRequestBody defines body for RejectInstanceAccess for application/json ContentType.
+type RejectInstanceAccessJSONRequestBody = InstanceAccessChoice
+
+// CreateInstanceGrantJSONRequestBody defines body for CreateInstanceGrant for application/json ContentType.
+type CreateInstanceGrantJSONRequestBody = InstanceGrantCreate
 
 // CreateInstanceMigrationJSONRequestBody defines body for CreateInstanceMigration for application/json ContentType.
 type CreateInstanceMigrationJSONRequestBody = InstanceMigrationCreate
@@ -7885,6 +8740,9 @@ type WriteFileJSONRequestBody = FileWrite
 
 // BeginFileTransferJSONRequestBody defines body for BeginFileTransfer for application/json ContentType.
 type BeginFileTransferJSONRequestBody = FileTransferCreate
+
+// SetInstanceLabelsJSONRequestBody defines body for SetInstanceLabels for application/json ContentType.
+type SetInstanceLabelsJSONRequestBody = InstanceLabels
 
 // TakeVolumeJSONRequestBody defines body for TakeVolume for application/json ContentType.
 type TakeVolumeJSONRequestBody = VolumeTakeover
@@ -7936,6 +8794,12 @@ type CreateScopeJSONRequestBody = ScopeCreate
 
 // UpdateScopeJSONRequestBody defines body for UpdateScope for application/json ContentType.
 type UpdateScopeJSONRequestBody = ScopeUpdate
+
+// UpdateGroupContentsJSONRequestBody defines body for UpdateGroupContents for application/json ContentType.
+type UpdateGroupContentsJSONRequestBody = GroupUpdate
+
+// PreviewGroupContentsJSONRequestBody defines body for PreviewGroupContents for application/json ContentType.
+type PreviewGroupContentsJSONRequestBody = GroupUpdate
 
 // CreateSecretJSONRequestBody defines body for CreateSecret for application/json ContentType.
 type CreateSecretJSONRequestBody = SecretCreate
@@ -8299,6 +9163,33 @@ type ServerInterface interface {
 	// RestoreBackup Restore a backup onto its instance or another instance.
 	// (POST /workspaces/{workspaceId}/backups/{backupId}/restore)
 	RestoreBackup(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupID openapi_types.UUID)
+	// ListBulkOperations List bulk operations, newest first.
+	// (GET /workspaces/{workspaceId}/bulk-operations)
+	ListBulkOperations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListBulkOperationsParams)
+	// CreateBulkOperation Start, stop, or restart many instances in the background.
+	// (POST /workspaces/{workspaceId}/bulk-operations)
+	CreateBulkOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params CreateBulkOperationParams)
+	// PreviewBulkOperation Show the instances that a bulk operation would act on.
+	// (POST /workspaces/{workspaceId}/bulk-operations/preview)
+	PreviewBulkOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// GetBulkOperation Read a bulk operation and how many instances have which result.
+	// (GET /workspaces/{workspaceId}/bulk-operations/{bulkId})
+	GetBulkOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, bulkID BulkPath)
+	// CancelBulkOperation Cancel what a bulk operation has not begun.
+	// (POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/cancel)
+	CancelBulkOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, bulkID BulkPath)
+	// PauseBulkOperation Stop starting work on further instances.
+	// (POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/pause)
+	PauseBulkOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, bulkID BulkPath)
+	// ListBulkResults List the result of each instance.
+	// (GET /workspaces/{workspaceId}/bulk-operations/{bulkId}/results)
+	ListBulkResults(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, bulkID BulkPath, params ListBulkResultsParams)
+	// ResumeBulkOperation Continue a paused bulk operation.
+	// (POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/resume)
+	ResumeBulkOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, bulkID BulkPath)
+	// RetryBulkOperation Repeat an ended bulk operation for the failed instances only.
+	// (POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/retry)
+	RetryBulkOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, bulkID BulkPath, params RetryBulkOperationParams)
 	// GetCapacity Report agent capacity and instances that could not be placed.
 	// (GET /workspaces/{workspaceId}/capacity)
 	GetCapacity(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -8458,6 +9349,9 @@ type ServerInterface interface {
 	// DeleteGrant Remove a grant.
 	// (DELETE /workspaces/{workspaceId}/grants/{grantId})
 	DeleteGrant(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, grantID openapi_types.UUID)
+	// UpdateGrant Change what a grant on a group does with included members.
+	// (PATCH /workspaces/{workspaceId}/grants/{grantId})
+	UpdateGrant(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, grantID openapi_types.UUID)
 	// ListGroupMappings List the roles that an identity provider's groups give.
 	// (GET /workspaces/{workspaceId}/group-mappings)
 	ListGroupMappings(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListGroupMappingsParams)
@@ -8467,6 +9361,24 @@ type ServerInterface interface {
 	// DeleteGroupMapping Delete a group mapping and every grant it made.
 	// (DELETE /workspaces/{workspaceId}/group-mappings/{mappingId})
 	DeleteGroupMapping(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, mappingID openapi_types.UUID)
+	// ListInstanceAccessRequests List the included members that wait for approval in grants on groups.
+	// (GET /workspaces/{workspaceId}/instance-access-requests)
+	ListInstanceAccessRequests(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListInstanceAccessRequestsParams)
+	// ApproveInstanceAccess Approve access to included members.
+	// (POST /workspaces/{workspaceId}/instance-access-requests/approve)
+	ApproveInstanceAccess(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// RejectInstanceAccess Reject access to included members.
+	// (POST /workspaces/{workspaceId}/instance-access-requests/reject)
+	RejectInstanceAccess(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListInstanceGrants List grants on single instances.
+	// (GET /workspaces/{workspaceId}/instance-grants)
+	ListInstanceGrants(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListInstanceGrantsParams)
+	// CreateInstanceGrant Grant a role on one instance.
+	// (POST /workspaces/{workspaceId}/instance-grants)
+	CreateInstanceGrant(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeleteInstanceGrant Remove a grant on one instance.
+	// (DELETE /workspaces/{workspaceId}/instance-grants/{instanceGrantId})
+	DeleteInstanceGrant(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceGrantID openapi_types.UUID)
 	// ListInstanceMigrations List relocations and clones.
 	// (GET /workspaces/{workspaceId}/instance-migrations)
 	ListInstanceMigrations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListInstanceMigrationsParams)
@@ -8548,6 +9460,9 @@ type ServerInterface interface {
 	// BeginFileTransfer Begin an upload to an instance or a download from it.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers)
 	BeginFileTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params BeginFileTransferParams)
+	// SetInstanceLabels Replace the labels of an instance.
+	// (PUT /workspaces/{workspaceId}/instances/{instanceId}/labels)
+	SetInstanceLabels(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/usage)
 	GetInstanceUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID)
@@ -8701,15 +9616,42 @@ type ServerInterface interface {
 	// CreateScope Create a group or application.
 	// (POST /workspaces/{workspaceId}/scopes)
 	CreateScope(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeleteScope Delete a group that nothing uses.
+	// (DELETE /workspaces/{workspaceId}/scopes/{scopeId})
+	DeleteScope(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
 	// GetScope Read a scope.
 	// (GET /workspaces/{workspaceId}/scopes/{scopeId})
 	GetScope(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
 	// UpdateScope Rename or move a scope.
 	// (PATCH /workspaces/{workspaceId}/scopes/{scopeId})
 	UpdateScope(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
+	// GetGroupContents Read what a group contains, as counts, and its rule.
+	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/contents)
+	GetGroupContents(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
+	// UpdateGroupContents Include or remove members of a group, or change its rule.
+	// (PATCH /workspaces/{workspaceId}/scopes/{scopeId}/contents)
+	UpdateGroupContents(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
+	// PreviewGroupContents Show what a change to the included members or rule would do, without making it.
+	// (POST /workspaces/{workspaceId}/scopes/{scopeId}/contents/preview)
+	PreviewGroupContents(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
 	// ListEntries List entries held at a scope.
 	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/entries)
 	ListEntries(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params ListEntriesParams)
+	// ListIncludingGroups List the groups that include a group or application directly, besides its home.
+	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/groups)
+	ListIncludingGroups(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params ListIncludingGroupsParams)
+	// ListGroupInstances List every instance of a group once, at any depth.
+	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/instances)
+	ListGroupInstances(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params ListGroupInstancesParams)
+	// ExplainGroupInstance Explain why an instance belongs to a group.
+	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/instances/{instanceId})
+	ExplainGroupInstance(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, instanceID InstancePath)
+	// ListGroupMembers List one level of a group.
+	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/members)
+	ListGroupMembers(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params ListGroupMembersParams)
+	// PreviewMoveAccess Show whose access another home would change, without moving anything.
+	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/move/access)
+	PreviewMoveAccess(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params PreviewMoveAccessParams)
 	// DiffMove Compare the effective configuration of one application before and after moving a scope.
 	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/move/diff)
 	DiffMove(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params DiffMoveParams)
@@ -12635,6 +13577,426 @@ func (siw *ServerInterfaceWrapper) RestoreBackup(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListBulkOperations operation middleware
+func (siw *ServerInterfaceWrapper) ListBulkOperations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBulkOperationsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBulkOperations(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateBulkOperation operation middleware
+func (siw *ServerInterfaceWrapper) CreateBulkOperation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateBulkOperationParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateBulkOperation(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewBulkOperation operation middleware
+func (siw *ServerInterfaceWrapper) PreviewBulkOperation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewBulkOperation(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBulkOperation operation middleware
+func (siw *ServerInterfaceWrapper) GetBulkOperation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bulkId" -------------
+	var bulkID BulkPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bulkId", r.PathValue("bulkId"), &bulkID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bulkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBulkOperation(w, r, workspaceID, bulkID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelBulkOperation operation middleware
+func (siw *ServerInterfaceWrapper) CancelBulkOperation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bulkId" -------------
+	var bulkID BulkPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bulkId", r.PathValue("bulkId"), &bulkID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bulkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelBulkOperation(w, r, workspaceID, bulkID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PauseBulkOperation operation middleware
+func (siw *ServerInterfaceWrapper) PauseBulkOperation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bulkId" -------------
+	var bulkID BulkPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bulkId", r.PathValue("bulkId"), &bulkID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bulkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PauseBulkOperation(w, r, workspaceID, bulkID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBulkResults operation middleware
+func (siw *ServerInterfaceWrapper) ListBulkResults(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bulkId" -------------
+	var bulkID BulkPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bulkId", r.PathValue("bulkId"), &bulkID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bulkId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBulkResultsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBulkResults(w, r, workspaceID, bulkID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeBulkOperation operation middleware
+func (siw *ServerInterfaceWrapper) ResumeBulkOperation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bulkId" -------------
+	var bulkID BulkPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bulkId", r.PathValue("bulkId"), &bulkID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bulkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeBulkOperation(w, r, workspaceID, bulkID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryBulkOperation operation middleware
+func (siw *ServerInterfaceWrapper) RetryBulkOperation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bulkId" -------------
+	var bulkID BulkPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bulkId", r.PathValue("bulkId"), &bulkID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bulkId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RetryBulkOperationParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryBulkOperation(w, r, workspaceID, bulkID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCapacity operation middleware
 func (siw *ServerInterfaceWrapper) GetCapacity(w http.ResponseWriter, r *http.Request) {
 
@@ -14985,6 +16347,41 @@ func (siw *ServerInterfaceWrapper) DeleteGrant(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateGrant operation middleware
+func (siw *ServerInterfaceWrapper) UpdateGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "grantId" -------------
+	var grantID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "grantId", r.PathValue("grantId"), &grantID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "grantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateGrant(w, r, workspaceID, grantID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListGroupMappings operation middleware
 func (siw *ServerInterfaceWrapper) ListGroupMappings(w http.ResponseWriter, r *http.Request) {
 
@@ -15092,6 +16489,320 @@ func (siw *ServerInterfaceWrapper) DeleteGroupMapping(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteGroupMapping(w, r, workspaceID, mappingID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInstanceAccessRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListInstanceAccessRequests(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInstanceAccessRequestsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "groupId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupId", r.URL.Query(), &params.GroupID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "grantId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "grantId", r.URL.Query(), &params.GrantID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "grantId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "grantId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "subjectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "subjectId", r.URL.Query(), &params.SubjectID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subjectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInstanceAccessRequests(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveInstanceAccess operation middleware
+func (siw *ServerInterfaceWrapper) ApproveInstanceAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveInstanceAccess(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectInstanceAccess operation middleware
+func (siw *ServerInterfaceWrapper) RejectInstanceAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectInstanceAccess(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInstanceGrants operation middleware
+func (siw *ServerInterfaceWrapper) ListInstanceGrants(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInstanceGrantsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "subjectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "subjectId", r.URL.Query(), &params.SubjectID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subjectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInstanceGrants(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateInstanceGrant operation middleware
+func (siw *ServerInterfaceWrapper) CreateInstanceGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateInstanceGrant(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteInstanceGrant operation middleware
+func (siw *ServerInterfaceWrapper) DeleteInstanceGrant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceGrantId" -------------
+	var instanceGrantID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceGrantId", r.PathValue("instanceGrantId"), &instanceGrantID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceGrantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteInstanceGrant(w, r, workspaceID, instanceGrantID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16555,6 +18266,41 @@ func (siw *ServerInterfaceWrapper) BeginFileTransfer(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.BeginFileTransfer(w, r, workspaceID, instanceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetInstanceLabels operation middleware
+func (siw *ServerInterfaceWrapper) SetInstanceLabels(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetInstanceLabels(w, r, workspaceID, instanceID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18858,6 +20604,41 @@ func (siw *ServerInterfaceWrapper) CreateScope(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteScope operation middleware
+func (siw *ServerInterfaceWrapper) DeleteScope(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteScope(w, r, workspaceID, scopeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetScope operation middleware
 func (siw *ServerInterfaceWrapper) GetScope(w http.ResponseWriter, r *http.Request) {
 
@@ -18919,6 +20700,111 @@ func (siw *ServerInterfaceWrapper) UpdateScope(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateScope(w, r, workspaceID, scopeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGroupContents operation middleware
+func (siw *ServerInterfaceWrapper) GetGroupContents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGroupContents(w, r, workspaceID, scopeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateGroupContents operation middleware
+func (siw *ServerInterfaceWrapper) UpdateGroupContents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateGroupContents(w, r, workspaceID, scopeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewGroupContents operation middleware
+func (siw *ServerInterfaceWrapper) PreviewGroupContents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewGroupContents(w, r, workspaceID, scopeID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19022,6 +20908,345 @@ func (siw *ServerInterfaceWrapper) ListEntries(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListEntries(w, r, workspaceID, scopeID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListIncludingGroups operation middleware
+func (siw *ServerInterfaceWrapper) ListIncludingGroups(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListIncludingGroupsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIncludingGroups(w, r, workspaceID, scopeID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGroupInstances operation middleware
+func (siw *ServerInterfaceWrapper) ListGroupInstances(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGroupInstancesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "relation" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "relation", r.URL.Query(), &params.Relation, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "relation"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "relation", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGroupInstances(w, r, workspaceID, scopeID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExplainGroupInstance operation middleware
+func (siw *ServerInterfaceWrapper) ExplainGroupInstance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExplainGroupInstance(w, r, workspaceID, scopeID, instanceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGroupMembers operation middleware
+func (siw *ServerInterfaceWrapper) ListGroupMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGroupMembersParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "relation" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "relation", r.URL.Query(), &params.Relation, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "relation"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "relation", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGroupMembers(w, r, workspaceID, scopeID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewMoveAccess operation middleware
+func (siw *ServerInterfaceWrapper) PreviewMoveAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewMoveAccessParams
+
+	// ------------- Required query parameter "parentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "parentId", r.URL.Query(), &params.ParentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parentId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewMoveAccess(w, r, workspaceID, scopeID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22202,6 +24427,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/grants", wrapper.ListGrants)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/grants", wrapper.CreateGrant)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/grants/{grantId}", wrapper.DeleteGrant)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/grants/{grantId}", wrapper.UpdateGrant)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-grants", wrapper.ListInstanceGrants)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-grants", wrapper.CreateInstanceGrant)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-grants/{instanceGrantId}", wrapper.DeleteInstanceGrant)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-access-requests", wrapper.ListInstanceAccessRequests)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-access-requests/approve", wrapper.ApproveInstanceAccess)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-access-requests/reject", wrapper.RejectInstanceAccess)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/roles", wrapper.ListRoles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/roles", wrapper.CreateRole)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/roles/{roleId}", wrapper.DeleteRole)
@@ -22217,8 +24449,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/environments/{environmentId}", wrapper.UpdateEnvironment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes", wrapper.ListScopes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes", wrapper.CreateScope)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}", wrapper.DeleteScope)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}", wrapper.GetScope)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}", wrapper.UpdateScope)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/contents", wrapper.GetGroupContents)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/contents", wrapper.UpdateGroupContents)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/contents/preview", wrapper.PreviewGroupContents)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/move/access", wrapper.PreviewMoveAccess)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/members", wrapper.ListGroupMembers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/groups", wrapper.ListIncludingGroups)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/instances", wrapper.ListGroupInstances)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/instances/{instanceId}", wrapper.ExplainGroupInstance)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/move/preview", wrapper.PreviewMove)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/move/diff", wrapper.DiffMove)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/entries", wrapper.ListEntries)
@@ -22357,10 +24598,20 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/cancel", wrapper.CancelProposal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/publish", wrapper.PublishProposal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/override", wrapper.OverrideProposal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations", wrapper.ListBulkOperations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations", wrapper.CreateBulkOperation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations/preview", wrapper.PreviewBulkOperation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations/{bulkId}", wrapper.GetBulkOperation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations/{bulkId}/results", wrapper.ListBulkResults)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations/{bulkId}/pause", wrapper.PauseBulkOperation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations/{bulkId}/resume", wrapper.ResumeBulkOperation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations/{bulkId}/cancel", wrapper.CancelBulkOperation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations/{bulkId}/retry", wrapper.RetryBulkOperation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances", wrapper.ListInstances)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/commands", wrapper.CommandInstances)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}", wrapper.GetInstance)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/commands", wrapper.CommandInstance)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/labels", wrapper.SetInstanceLabels)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/crashes", wrapper.ListCrashes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover", wrapper.TakeVolume)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-migrations", wrapper.ListInstanceMigrations)

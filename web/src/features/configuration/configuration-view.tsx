@@ -8,6 +8,7 @@ import {ApiError, isCode, type Schema} from "@/api/client";
 import {effectiveQuery, entriesQuery} from "@/api/queries";
 import {useEnvironment, useWorkspace} from "@/app/workspace";
 import {useDraft} from "@/features/drafts/working-draft";
+import {ReachNote} from "@/features/groups/reach-note";
 import {readViolations, type Violation} from "@/features/templates/template-definition";
 import {Button} from "@/ui/button";
 import {Icon} from "@/ui/icon";
@@ -195,6 +196,7 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
     return (
         <>
             <div className="grid gap-2 px-4 py-3 empty:hidden sm:px-8">
+                <ReachNote node={node} />
                 {scope.kind === "application" && environment === undefined && environments.length > 0 && (
                     <Callout>
                         Showing only what {subject} sets itself. Choose an environment to include what it inherits:{" "}
@@ -269,7 +271,7 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
                             <Empty title={`Nothing is set on ${subject}`}>
                                 {scope.kind === "application"
                                     ? "Add how it runs, its files, and its variables. Shared values belong on a group."
-                                    : `Anything added here applies to every application in ${subject}.`}
+                                    : `Anything added here applies to every application that lives in ${subject}.`}
                             </Empty>
                         </div>
                     )}

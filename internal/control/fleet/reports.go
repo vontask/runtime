@@ -335,7 +335,7 @@ func checkReport(report protocol.Report) error {
 		return err
 	}
 
-	return checkLabels(report.Labels)
+	return CheckLabels(report.Labels)
 }
 
 func checkInstance(instance protocol.Instance) error {

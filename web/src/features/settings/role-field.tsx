@@ -6,7 +6,7 @@ import {rolesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {Field, Select} from "@/ui/field";
 
-import {labelPermission, ROLES} from "./roles";
+import {labelPermission, nameRole, ROLES} from "./roles";
 
 type Role = keyof typeof ROLES;
 
@@ -20,6 +20,14 @@ export interface RoleChoice {
 
 export function readRole(chosen: string): RoleChoice {
     return chosen in ROLES ? {role: chosen as Role} : {role: "custom", roleId: chosen};
+}
+
+/** Names a chosen role within a sentence. */
+export function useRoleName(chosen: string): string {
+    const {id} = useWorkspace();
+    const {data} = useQuery(rolesQuery(id));
+
+    return nameRole(readRole(chosen).role, data?.items.find(item => item.id === chosen)?.name);
 }
 
 interface FieldProps {

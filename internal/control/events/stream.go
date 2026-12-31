@@ -73,7 +73,7 @@ func (handler *Handler) StreamEvents(
 ) {
 	ctx := r.Context()
 
-	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
+	if err := access.Enter(ctx, handler.pool, workspace); err != nil {
 		httpapi.Fail(w, r, err)
 
 		return
@@ -197,7 +197,8 @@ func (handler *Handler) deliver(
 	workspace uuid.UUID,
 	current position,
 ) (position, error) {
-	// An event without an environment concerns all of them, so an environment-limited grant still receives it.
+	// An event without an environment concerns all of them, so an environment-limited grant still receives it. Somebody
+	// with access to single or included instances receives what happens to those.
 	statement := `
 		SELECT e.transaction::text, e.id, e.type, e.resource_id, e.scope_id, e.environment_id, e.at
 		FROM events e
@@ -206,15 +207,22 @@ func (handler *Handler) deliver(
 			AND e.transaction < ` + database.Settled + `
 			AND (CASE WHEN e.scope_id IS NULL
 				THEN EXISTS (SELECT 1 FROM grants g WHERE g.workspace_id = $1 AND g.subject_id = $4)
-				ELSE ` + access.Clause("e.scope_id", "coalesce(e.environment_id, held.environment_id)", 4) + ` END)
+					OR EXISTS (SELECT 1 FROM instance_grants g WHERE g.workspace_id = $1 AND g.subject_id = $4)
+				ELSE ` + access.Clause("e.scope_id", "coalesce(e.environment_id, held.environment_id)", 4) + `
+					OR ` + access.SharedClause("e.resource_id", 7) + `
+					OR (e.type LIKE 'operation.%' AND EXISTS (
+						SELECT 1 FROM operations o
+						WHERE o.id = e.resource_id AND ` + access.SharedClause("o.instance_id", 9) + `)) END)
 		ORDER BY e.transaction, e.id LIMIT $6`
 
 	for {
 		after := strconv.FormatUint(current.transaction, 10)
 		subject := access.Current(ctx).ID
-		roles := access.Roles(access.ConfigRead)
 
-		rows, err := handler.pool.Query(ctx, statement, workspace, after, current.id, subject, roles, batchSize)
+		rows, err := handler.pool.Query(
+			ctx, statement, workspace, after, current.id, subject, access.Roles(access.ConfigRead), batchSize,
+			subject, access.Roles(access.InstanceRead), subject, access.Roles(access.OperationRead),
+		)
 
 		if err != nil {
 			return current, fmt.Errorf("read events: %w", err)

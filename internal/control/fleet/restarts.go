@@ -207,7 +207,7 @@ func (handler *Handler) CommandInstances(
 	}
 
 	// A caller who may command nothing gets one refusal and not one for each instance.
-	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.InstanceControl); err != nil {
+	if err := access.Reachable(ctx, handler.pool, workspaceID, access.InstanceControl); err != nil {
 		httpapi.Fail(w, r, err)
 
 		return
@@ -217,7 +217,7 @@ func (handler *Handler) CommandInstances(
 	action := generated.InstanceCommandAction(body.Action)
 
 	for _, instance := range body.InstanceIds {
-		item, err := handler.commandMember(ctx, workspaceID, instance, action, params.IdempotencyKey)
+		item, err := handler.CommandMember(ctx, workspaceID, instance, action, params.IdempotencyKey)
 
 		if err != nil {
 			httpapi.Fail(w, r, err)
@@ -231,9 +231,9 @@ func (handler *Handler) CommandInstances(
 	httpapi.Respond(w, r, http.StatusOK, generated.InstanceBatchResult{Items: items})
 }
 
-// commandMember commands one instance of a batch in its own transaction. It returns an error only when the caller has
-// gone, because every other failure belongs to that instance alone.
-func (handler *Handler) commandMember(
+// CommandMember commands one instance of a batch in its own transaction, as the context's principal. It returns an error
+// only when the caller has gone, because every other failure belongs to that instance alone.
+func (handler *Handler) CommandMember(
 	ctx context.Context,
 	workspace uuid.UUID,
 	instance uuid.UUID,

@@ -817,6 +817,16 @@ func (handler *Handler) performChange(
 		_, err = handler.members.AddMapping(ctx, tx, workspace, *change.Mapping)
 	case change.Action == generated.ActionMappingDelete:
 		err = handler.members.RemoveMapping(ctx, tx, workspace, resource)
+	case change.Action == generated.ActionInstanceGrantCreate && change.InstanceGrant != nil:
+		_, err = handler.members.AddInstanceGrant(ctx, tx, workspace, *change.InstanceGrant)
+	case change.Action == generated.ActionGrantUpdate && change.GrantUpdate != nil:
+		_, err = handler.members.ChangeGrant(ctx, tx, workspace, resource, *change.GrantUpdate)
+	case change.Action == generated.ActionGroupUpdate && change.Group != nil:
+		err = handler.groups.ChangeContents(ctx, tx, workspace, resource, *change.Group)
+	case change.Action == generated.ActionInstanceGrantDelete:
+		err = handler.members.RemoveInstanceGrant(ctx, tx, workspace, resource)
+	case change.Action == generated.ActionInstanceAccessApprove && change.Approval != nil:
+		_, err = handler.members.ApproveRequests(ctx, tx, workspace, *change.Approval)
 	default:
 		err = fault.Invalid("The change lacks a property that its action needs.")
 	}

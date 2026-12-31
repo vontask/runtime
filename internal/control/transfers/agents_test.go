@@ -192,6 +192,7 @@ func TestLostPermissionStopsATransferBetweenAgents(t *testing.T) {
 	left.start("")
 
 	_, grant := f.member("worker", "operator", f.workspace.RootScopeID)
+	half, everything := f.covering("half", left), f.covering("everything", left, right)
 	draft := transfers.Draft{
 		Workspace: f.workspace.ID, Purpose: "copy", Class: 3,
 		Source: left.end("file.read", f.environment, "world.dat"),
@@ -200,9 +201,26 @@ func TestLostPermissionStopsATransferBetweenAgents(t *testing.T) {
 	id := f.begin(f.principal("worker@example.com"), draft)
 
 	f.reach(id, "running", 40*time.Second)
+
+	// A grant on a group shows the transfer only to somebody whom it gives both ends.
+	f.expect(everything.Caller, 200, get, "/transfers/"+id.String(), nil)
+	controltest.Refuse(t, half.Caller, "not_found", get, f.prefix+"/transfers/"+id.String(), nil)
+
 	f.expect(f.root, 204, remove, "/grants/"+grant.String(), nil)
 
 	if found := f.reach(id, "cancelled", 40*time.Second); found.Code == nil || *found.Code != "forbidden" {
+		t.Fatalf("transfer = %+v", found)
+	}
+
+	// The same for an author whose access comes from a group, when one end leaves it.
+	draft.Target = right.end("file.write", f.environment, "again.dat")
+	id = f.begin(f.principal("everything@example.com"), draft)
+
+	f.reach(id, "running", 40*time.Second)
+	f.expect(f.root, 200, patch, "/scopes/"+everything.group.String()+"/contents",
+		object{"version": 2, "removeInstanceIds": []uuid.UUID{right.instance}})
+
+	if found := f.reach(id, "cancelled", 40*time.Second); found.Code == nil {
 		t.Fatalf("transfer = %+v", found)
 	}
 

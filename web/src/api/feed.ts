@@ -64,6 +64,7 @@ const DEPENDANTS: Readonly<Record<string, readonly string[]>> = {
     attention: [],
     audit: ["retention"],
     backup: [],
+    bulk_operation: [],
     governance: ["proposal", "deployment"],
     policy: ["proposal", "deployment", "draft"],
     proposal: ["draft"],
@@ -73,27 +74,37 @@ const DEPENDANTS: Readonly<Record<string, readonly string[]>> = {
     draft: [],
     enrolment: ["agent"],
     environment: ["proposal"],
-    grant: ["scope", "proposal", "deployment"],
+    grant: ["scope", "proposal", "deployment", "group", "instance_access"],
+    group: ["scope", "grant", "instance_access", "proposal"],
     instance: ["target", "capacity", "retained"],
-    member: ["grant", "proposal", "deployment"],
+    instance_access: ["group", "grant"],
+    instance_grant: [],
+    member: ["grant", "instance_grant", "instance_access", "proposal", "deployment"],
     operation: ["instance", "deployment", "retained"],
     release: [],
     revision: ["workspace", "draft", "proposal", "template"],
-    scope: ["policy", "proposal", "deployment"],
+    scope: ["policy", "proposal", "deployment", "group", "grant", "instance_access"],
     secret: [],
     target: ["instance", "capacity"],
     template: [],
-    token: ["grant", "proposal", "deployment"],
+    token: ["grant", "instance_grant", "instance_access", "proposal", "deployment"],
     transfer: [],
     workspace: [],
 };
+
+/** A busy fleet reports its instances all the time, but only these events change which groups hold one. */
+const MEMBERSHIP: ReadonlySet<string> = new Set(["instance.created", "instance.removed", "instance.labelled"]);
 
 /** Returns undefined for an unknown event, whose effect can only be covered by refreshing everything. */
 export function resolveResources(type: string): readonly string[] | undefined {
     const prefix: string = type.split(".", 1)[0] ?? "";
     const dependants: readonly string[] | undefined = DEPENDANTS[prefix];
 
-    return dependants === undefined ? undefined : [prefix, ...dependants];
+    if (dependants === undefined) {
+        return undefined;
+    }
+
+    return [prefix, ...dependants, ...(MEMBERSHIP.has(type) ? ["group", "grant", "instance_access"] : [])];
 }
 
 const FLUSH_DELAY = 250;

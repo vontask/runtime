@@ -61,18 +61,23 @@ test("creates, renames, and moves a group and an application", async ({ada}) => 
     const row = ada.getByRole("treeitem", {name: "Signs"});
 
     await row.hover();
-    await openMenu(ada, "Actions for Signs", "Rename or move");
+    await openMenu(ada, "Actions for Signs", "Rename");
     await dialog.getByLabel("Name").fill("Signage");
     await dialog.getByLabel("Slug").fill("signage");
-    await dialog.getByLabel("Inside").selectOption("storefront");
+    await dialog.getByRole("button", {name: "Save"}).click();
 
-    await expect(dialog.getByText("Moving changes the inherited configuration")).toBeVisible();
+    await expect(ada.getByRole("heading", {name: "Signage", level: 1})).toBeVisible();
+
+    await openMenu(ada, "More for Signage", /^Change home/);
+    await dialog.getByLabel("New home").selectOption("storefront");
+
+    await expect(dialog.getByText("Settings change.")).toBeVisible();
     await expect(dialog.getByRole("heading", {name: "Affected applications"})).toBeVisible();
     await expect(dialog.getByText("Working out the impact")).toBeHidden();
     await expect(dialog.getByRole("alert")).toBeHidden();
 
     await capture(ada, "move-scope");
-    await dialog.getByRole("button", {name: "Save"}).click();
+    await dialog.getByRole("button", {name: "Change home"}).click();
 
     await expect(ada.getByRole("heading", {name: "Signage", level: 1})).toBeVisible();
 

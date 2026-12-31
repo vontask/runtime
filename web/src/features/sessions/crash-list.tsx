@@ -14,9 +14,9 @@ import {OutputText} from "./output-row";
 
 export function CrashList({instance}: {readonly instance: Schema<"Instance">}): ReactElement {
     const {id, can} = useWorkspace();
-    const {applicationId: scopeId, environmentId} = instance;
-    const {data, error, refetch} = useQuery(crashesQuery(id, instance.id));
-    const readable: boolean = can("console.read", {scopeId, environmentId});
+    const {id: instanceId, applicationId: scopeId, environmentId} = instance;
+    const {data, error, refetch} = useQuery(crashesQuery(id, instanceId));
+    const readable: boolean = can("console.read", {scopeId, environmentId, instanceId});
 
     if (error !== null && data === undefined) {
         return <Failure error={error} subject="the crashes of this instance" retry={refetch} />;

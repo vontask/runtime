@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -18,8 +19,9 @@ import (
 const codeForbidden = "forbidden"
 
 // visible is true for a transfer, t, whose author is the caller, or for which the caller has the permission of every
-// end. The parameters are the caller's ID, and the permissions of each role in pairs.
-const visible = `(
+// end. The parameters are the caller's ID, and the permissions of each role in pairs. An end at an instance also accepts
+// a grant on that instance or on a group that includes it, for the permissions that take effect there.
+var visible = `(
 	t.author_id = $1 OR (
 		EXISTS (SELECT 1 FROM transfer_ends e WHERE e.transfer_id = t.id AND e.permission IS NOT NULL)
 		AND NOT EXISTS (
@@ -28,7 +30,24 @@ const visible = `(
 				JOIN unnest($2::text[], $3::text[]) AS allowed (permission, holder)
 					ON allowed.permission = e.permission AND allowed.holder = ANY (g.authority)
 				WHERE g.subject_id = $1 AND g.scope_id = ANY (s.lineage)
-					AND (g.environment_id IS NULL OR g.environment_id = e.environment_id)))))`
+					AND (g.environment_id IS NULL OR g.environment_id = e.environment_id)
+			) AND NOT EXISTS (
+				SELECT 1 FROM instance_authority g
+				JOIN unnest($2::text[], $3::text[]) AS allowed (permission, holder)
+					ON allowed.permission = e.permission AND allowed.holder = ANY (g.authority)
+				WHERE g.instance_id = e.instance_id AND g.state = 'approved' AND NOT g.direct AND g.subject_id = $1
+					AND e.permission IN (` + shareable + `)))))`
+
+// shareable lists, as SQL literals, the permissions that take effect on an included instance.
+var shareable = func() string {
+	var literals []string
+
+	for _, permission := range access.Shareable([]string{"admin"}) {
+		literals = append(literals, "'"+string(permission)+"'")
+	}
+
+	return strings.Join(literals, ", ")
+}()
 
 // holders lists every pair of a permission and an element of authority that includes it.
 var holders = func() [2][]string {
@@ -67,6 +86,7 @@ func admit(ctx context.Context, source database.Source, workspace uuid.UUID, end
 	for _, permission := range end.needed() {
 		err := access.Require(ctx, source, access.Request{
 			Workspace: workspace, Permission: permission, Scope: end.Scope, Environment: end.Environment,
+			Instance: end.Instance,
 		})
 
 		if err != nil {
@@ -189,7 +209,7 @@ func revoke(ctx context.Context, tx pgx.Tx, transfer *Transfer) error {
 
 // observe returns a transfer that the caller may see.
 func (handler *Handler) observe(ctx context.Context, workspace uuid.UUID, id uuid.UUID) (*Transfer, error) {
-	const statement = "SELECT EXISTS (SELECT 1 FROM transfers t WHERE t.workspace_id = $4 AND t.id = $5 AND " + visible + ")"
+	statement := "SELECT EXISTS (SELECT 1 FROM transfers t WHERE t.workspace_id = $4 AND t.id = $5 AND " + visible + ")"
 
 	if err := handler.enter(ctx, workspace); err != nil {
 		return nil, err
@@ -225,9 +245,11 @@ func (handler *Handler) possess(ctx context.Context, workspace uuid.UUID, id uui
 	return found, nil
 }
 
-// enter requires any grant in the workspace.
+// enter requires any grant in the workspace, also one on a single instance.
 func (handler *Handler) enter(ctx context.Context, workspace uuid.UUID) error {
-	const statement = "SELECT EXISTS (SELECT 1 FROM grants WHERE workspace_id = $1 AND subject_id = $2)"
+	const statement = `
+		SELECT EXISTS (SELECT 1 FROM grants WHERE workspace_id = $1 AND subject_id = $2)
+			OR EXISTS (SELECT 1 FROM instance_grants WHERE workspace_id = $1 AND subject_id = $2)`
 
 	var member bool
 

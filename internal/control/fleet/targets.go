@@ -146,7 +146,7 @@ func (handler *Handler) PutTarget(
 		body.Labels = &map[string]string{}
 	}
 
-	if err := checkLabels(*body.Labels); err != nil {
+	if err := CheckLabels(*body.Labels); err != nil {
 		httpapi.Fail(w, r, err)
 
 		return

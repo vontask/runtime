@@ -2,8 +2,9 @@
 
 A group organises applications and instances, and is a place to manage them together. It supplies configuration to what
 lives in it, and gives access, workflows, backups, monitoring, and bulk operations to everything it contains.
-[fleet-management.md](fleet-management.md) defines what those capabilities share. Groups with one home exist. Included
-members are a contract for planned work, and [ROADMAP.md](../ROADMAP.md#groups) records the status.
+[fleet-management.md](fleet-management.md) defines what those capabilities share. Homes, included members, access, and
+bulk operations exist. Workflows, backups, and monitoring for groups are contracts for planned work, and
+[ROADMAP.md](../ROADMAP.md#groups) records the status.
 
 ## Annotated Contents
 
@@ -130,8 +131,8 @@ granting it. The preview names the grants concerned.
 
 - **Moving, including a group or application, and editing a rule** also reach instances that don't exist yet. If the
   change would extend the reach of a grant without approval, its author needs permission to grant that role on what is
-  added, and at the root for a rule. Otherwise it is refused with `access_widened`. The author can propose it to
-  somebody who has the permission.
+  added, and at the root for a rule. Otherwise it is refused with `access_widened`. A proposal does not avoid this: its
+  author and whoever applies it both need the permission.
 - **A property of one instance,** such as a label, is saved in any case. If it would extend an automatic grant and its
   author may not grant that role on the instance, the instance waits for approval.
 - **Under a grant with `approval`,** new members wait in every case, unless the author may grant the role and approves

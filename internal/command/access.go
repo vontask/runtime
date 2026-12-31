@@ -21,11 +21,11 @@ var members = view[client.Member]{
 }
 
 var grants = view[client.Grant]{
-	titles: []string{"ID", "SUBJECT", "KIND", "ROLE", "SCOPE ID", "ENVIRONMENT ID"},
+	titles: []string{"ID", "SUBJECT", "KIND", "ROLE", "SCOPE ID", "ENVIRONMENT ID", "INCLUDED", "WAITING"},
 	row: func(item client.Grant) []string {
 		return []string{
 			item.ID.String(), item.Subject.Name, string(item.Subject.Kind), titled(item.Role, item.RoleName),
-			item.ScopeID.String(), optional(item.EnvironmentID),
+			item.ScopeID.String(), optional(item.EnvironmentID), string(item.Included), number(item.Waiting),
 		}
 	},
 	name: func(item client.Grant) string { return item.ID.String() },
@@ -140,7 +140,8 @@ func (cli *console) members() *cobra.Command {
 }
 
 func (cli *console) grants() *cobra.Command {
-	var role, scope, env, member, token string
+	var role, scope, env, member, token, included string
+	var covered choice
 
 	list := listed(cli, "list", "List grants.", 0, grants, func(ctx context.Context, _ []string) (pager, error) {
 		api, space, err := cli.scoped(ctx)
@@ -200,6 +201,14 @@ func (cli *console) grants() *cobra.Command {
 				body.EnvironmentID = &stage
 			}
 
+			if included != "" {
+				body.Included = new(client.IncludedAccess(included))
+			}
+
+			if body.Members, err = cli.chosen(ctx, space, covered); err != nil {
+				return nil, err
+			}
+
 			if member != "" {
 				body.SubjectID, err = cli.member(ctx, space, member)
 			} else {
@@ -220,7 +229,37 @@ func (cli *console) grants() *cobra.Command {
 	create.Flags().StringVar(&member, "member", "", "member email or user ID")
 	create.Flags().StringVar(&token, "api-token", "", "API token name or ID, never its value")
 
+	create.Flags().StringVar(&included, "included", "",
+		"what it does with members that a group only includes: none, approval, or automatic (default approval)")
+	create.Flags().StringSliceVar(&covered.apps, "cover-app", nil,
+		"included application to cover now, while members not named wait, repeatable")
+	create.Flags().StringSliceVar(&covered.instances, "cover-instance", nil,
+		"included instance to cover now, while members not named wait, repeatable")
+
 	create.Example = "  runtime grant create --role operator --scope bukkit --member ada@example.com"
+
+	update := shown(cli, "update <grant>", "Change what a grant on a group does with included members.", 1, grants,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			if included == "" {
+				return nil, usage("--included is required.")
+			}
+
+			found, err := identifier(arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.UpdateGrant(ctx, space, found, client.GrantUpdate{Included: client.IncludedAccess(included)})
+		})
+
+	update.Flags().StringVar(&included, "included", "", "none, approval, or automatic")
 
 	remove := removal("delete <grant>", "Delete a grant.", 1,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
@@ -239,7 +278,7 @@ func (cli *console) grants() *cobra.Command {
 			return api.DeleteGrant(ctx, space, found)
 		})
 
-	return group("grant", "Manage role grants.", list, create, remove)
+	return group("grant", "Manage role grants.", list, create, update, remove)
 }
 
 func (cli *console) tokens() *cobra.Command {

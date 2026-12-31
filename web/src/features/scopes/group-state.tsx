@@ -7,13 +7,41 @@ import {listApplications, type ScopeNode} from "@/api/access";
 import {targetsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {FleetTable} from "@/features/fleet/fleet-table";
+import {MemberList} from "@/features/groups/member-list";
 import {Button} from "@/ui/button";
 import {Empty, Failure, Pending} from "@/ui/notice";
+import {Section} from "@/ui/page";
 
 import {ScopeDialog, type ScopeIntent} from "./scope-dialog";
 
-/** What a group contains and how it is running, one column for each environment. */
+/** What a group contains. The two kinds of member get a part each once there is something to tell apart. */
 export function GroupState({node}: {readonly node: ScopeNode}): ReactElement {
+    const {scope, children} = node;
+
+    if (!scope.includes) {
+        return <HomeState node={node} />;
+    }
+
+    return (
+        <>
+            {children.length > 0 && (
+                <div id="home" className="scroll-mt-6">
+                    <Section title="Lives here" note="Uses this group's settings.">
+                        <HomeState node={node} />
+                    </Section>
+                </div>
+            )}
+            <div id="included" className={`scroll-mt-6 ${children.length > 0 ? "mt-9" : ""}`}>
+                <Section title="Also included" note="Managed here, settings come from elsewhere.">
+                    <MemberList node={node} />
+                </Section>
+            </div>
+        </>
+    );
+}
+
+/** What lives in a group and how it is running, one column for each environment. */
+function HomeState({node}: {readonly node: ScopeNode}): ReactElement {
     const {id, slug, name, can} = useWorkspace();
     const {scope, children} = node;
     const [intent, setScopeIntent] = useState<ScopeIntent>();

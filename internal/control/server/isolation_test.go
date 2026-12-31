@@ -179,6 +179,7 @@ func newEstate(t *testing.T) *estate {
 	estate.populate(t, environment)
 	estate.enlist(t, provider)
 	estate.roll(t, environment)
+	estate.gather(t)
 	estate.workflows(t)
 	estate.backups(t, environment)
 	estate.datastores(t)
@@ -564,6 +565,13 @@ func (estate *estate) propose() {
 		{"action": "role.update", "resourceId": estate.values["roleId"], "role": object{"version": 1, "name": "stolen"}},
 		{"action": "group_mapping.create", "mapping": mapped},
 		{"action": "group_mapping.delete", "resourceId": estate.values["mappingId"]},
+		{"action": "instance_grant.create", "instanceGrant": estate.bodies["createInstanceGrant"][0]},
+		{"action": "grant.update", "resourceId": estate.values["grantId"], "grantUpdate": object{"included": "approval"}},
+		{"action": "group.update", "resourceId": estate.values["groupId"], "group": estate.bodies["updateGroupContents"][0]},
+		{"action": "instance_grant.delete", "resourceId": estate.values["instanceGrantId"]},
+		{"action": "instance_access.approve", "approval": object{"items": []object{{
+			"requestId": estate.values["requestId"], "instanceIds": []any{estate.values["instanceId"]},
+		}}}},
 	} {
 		estate.bodies["createProposal"] = append(
 			estate.bodies["createProposal"], object{"reason": "Because", "change": change},
@@ -656,6 +664,60 @@ func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
 	pending := create[generated.EnrolmentCreated](t, root, prefix+"/enrolments", object{"name": "hidden-next"})
 
 	estate.hide("enrolmentId", pending.Enrolment.ID)
+}
+
+// gather includes the instance in a group within another, with a grant, somebody who waits for approval, and a command.
+func (estate *estate) gather(t *testing.T) {
+	t.Helper()
+
+	root, prefix := estate.root, estate.prefix
+	instances := []any{estate.values["instanceId"]}
+	inner := addScope(t, root, prefix, estate.workspace.RootScopeID, "group", "hidden-inner").ID
+	outer := addScope(t, root, prefix, estate.workspace.RootScopeID, "group", "hidden-outer").ID
+	contents := func(group uuid.UUID) string { return prefix + "/scopes/" + group.String() + "/contents" }
+
+	succeed(t, root, 200, patch, contents(outer), object{
+		"version": 1, "includeScopes": []object{{"scopeId": inner}}, "rule": object{"labels": object{"tier": "hidden-tier"}},
+	})
+
+	subject := estate.values["subjectId"]
+	granted := object{"subjectKind": "user", "subjectId": subject, "role": "operator", "scopeId": outer}
+	grant := create[generated.Grant](t, root, prefix+"/grants", granted)
+
+	succeed(t, root, 200, patch, contents(inner), object{"version": 1, "includeInstanceIds": instances})
+
+	single := object{"subjectKind": "user", "subjectId": subject, "role": "viewer", "instanceId": instances[0]}
+	shared := create[generated.InstanceGrant](t, root, prefix+"/instance-grants", single)
+	waiting := read[generated.InstanceAccessRequestPage](t, root, prefix+"/instance-access-requests").Items
+	selection := object{"scopeIds": []uuid.UUID{outer}}
+	confirmed := controltest.Expect[generated.BulkPreview](
+		t, root, 200, post, prefix+"/bulk-operations/preview", object{"selection": selection},
+	)
+	command := object{"action": "restart", "selection": selection, "digest": confirmed.Digest}
+	bulk := create[generated.BulkOperation](t, root, prefix+"/bulk-operations", command)
+
+	estate.hide("groupId", outer)
+	estate.hide("inner group", inner)
+	estate.hide("group grant", grant.ID)
+	estate.hide("instanceGrantId", shared.ID)
+	estate.hide("requestId", waiting[0].ID)
+	estate.hide("bulkId", bulk.ID)
+
+	stolen := maps.Clone(single)
+	stolen["role"] = "operator"
+	estate.bodies["createInstanceGrant"] = []any{stolen}
+	estate.bodies["updateGroupContents"] = []any{
+		object{"version": 2, "includeInstanceIds": instances}, object{"version": 2, "removeScopeIds": []uuid.UUID{inner}},
+	}
+	estate.bodies["previewGroupContents"] = estate.bodies["updateGroupContents"]
+	estate.bodies["createBulkOperation"] = []any{command}
+	estate.bodies["previewBulkOperation"] = []any{object{"selection": selection}, object{"selection": object{
+		"instanceIds": instances,
+	}}}
+
+	choice := object{"items": []object{{"requestId": waiting[0].ID}}}
+	estate.bodies["approveInstanceAccess"] = []any{choice}
+	estate.bodies["rejectInstanceAccess"] = []any{choice}
 }
 
 func (estate *estate) report(t *testing.T, token string, path string, body any) {

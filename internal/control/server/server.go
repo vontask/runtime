@@ -17,9 +17,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/vontask/runtime/internal/asset"
+	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/backups"
+	"github.com/vontask/runtime/internal/control/bulk"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/datastores"
@@ -28,6 +30,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/governance"
+	"github.com/vontask/runtime/internal/control/groups"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/identity"
@@ -163,7 +166,14 @@ func New(
 
 	shelves := registries.NewHandler(pool, vault)
 
+	members := membership.NewHandler(pool, gate)
+
 	agents := fleet.NewHandler(pool, fleet.Options{
+		Settle: func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
+			change := access.Change{Workspace: workspace, Action: "instance_access.approve"}
+
+			return members.SettleJoined(ctx, tx, membership.Joining{Change: change})
+		},
 		Loader: func(
 			ctx context.Context,
 			source database.Source,
@@ -195,9 +205,10 @@ func New(
 		},
 	})
 
-	members := membership.NewHandler(pool, gate)
 	scopes := workspace.NewHandler(pool, gate)
 	drafts := configuration.NewHandler(pool, gate)
+	collections := groups.NewHandler(pool, members)
+	batches := bulk.NewHandler(pool, agents, logger)
 
 	sessionHandler := sessions.NewHandler(pool, exchange, sessions.Options{
 		Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Limit: settings.Transfers.Size,
@@ -221,7 +232,7 @@ func New(
 		fleetHandler:      agents,
 		governanceHandler: governance.NewHandler(pool, governance.Options{
 			Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
-			Destinations: destinations, Webhooks: listeners, Content: content,
+			Destinations: destinations, Webhooks: listeners, Content: content, Groups: collections,
 		}),
 		deliveryHandler:   destinations,
 		assetsHandler:     content,
@@ -233,6 +244,8 @@ func New(
 		sessionsHandler:   sessionHandler,
 		transfersHandler:  carrier,
 		importsHandler:    intake,
+		groupsHandler:     collections,
+		bulkHandler:       batches,
 		workflowsHandler:  workflowHandler,
 	}
 
@@ -297,7 +310,7 @@ func New(
 		exchange: exchange,
 		loops: []func(context.Context){
 			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
-			exchange.Run, depot.Run, carrier.Run, intake.Run, workflowHandler.Run, archives.Run,
+			exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run, archives.Run,
 		},
 		closing: closing,
 	}, nil

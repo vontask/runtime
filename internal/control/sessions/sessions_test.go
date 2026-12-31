@@ -448,6 +448,38 @@ func TestConsoleAcrossServers(t *testing.T) {
 			refused, account[:min(5, len(account))], account[max(0, len(account)-3):])
 	}
 
+	never := func(generated.ConsoleLine) bool { return false }
+
+	// Somebody whose access comes from an included instance reads and writes until it leaves the group.
+	parts := strings.Split(e.instance, "/")
+	instances := []string{parts[len(parts)-1]}
+	guest := controltest.Expect[generated.Member](t, e.root, 201, post, e.prefix+"/members", object{
+		"email": "gwen@example.com", "name": "gwen", "password": controltest.Password,
+	})
+	space := controltest.Expect[generated.Workspace](t, e.root, 200, get, e.prefix, nil)
+	group := controltest.Expect[generated.Scope](t, e.root, 201, post, e.prefix+"/scopes", object{
+		"parentId": space.RootScopeID, "kind": "group", "slug": "group", "name": "Group",
+	})
+	contents := e.prefix + "/scopes/" + group.ID.String() + "/contents"
+	controltest.Expect[any](t, e.root, 200, http.MethodPatch, contents, object{
+		"version": 1, "includeInstanceIds": instances,
+	})
+	controltest.Expect[any](t, e.root, 201, post, e.prefix+"/grants", object{
+		"subjectKind": "user", "subjectId": guest.UserID, "role": "operator", "scopeId": group.ID,
+	})
+	gwen := e.far.Enter(t, "gwen@example.com")
+	shared := e.listen(gwen, "?tail=0", "")
+	e.command(gwen, "from a group")
+	shared.expect("heard from a group")
+	controltest.Expect[any](t, gwen, 200, get, e.instance+"/files", nil)
+	controltest.Expect[any](t, e.root, 200, http.MethodPatch, contents, object{
+		"version": 2, "removeInstanceIds": instances,
+	})
+	if code := shared.lines(15*time.Second, never); code != "not_found" && code != "forbidden" {
+		t.Errorf("leaving the group ended the stream with %q", code)
+	}
+	controltest.Refuse(t, gwen, "not_found", get, e.instance+"/files", nil)
+
 	// Losing the grant ends the stream, and so does signing out.
 	other := e.listen(e.root, "?tail=0", "")
 	grants := controltest.Expect[generated.GrantPage](t, e.root, 200, get, e.prefix+"/grants", nil)
@@ -457,7 +489,6 @@ func TestConsoleAcrossServers(t *testing.T) {
 			controltest.Expect[any](t, e.root, 204, http.MethodDelete, e.prefix+"/grants/"+grant.ID.String(), nil)
 		}
 	}
-	never := func(generated.ConsoleLine) bool { return false }
 	if code := c.lines(15*time.Second, never); code != "not_found" && code != "forbidden" {
 		t.Errorf("a lost permission ended the stream with %q", code)
 	}
@@ -467,10 +498,10 @@ func TestConsoleAcrossServers(t *testing.T) {
 		t.Errorf("signing out ended the stream with %q", code)
 	}
 
-	if e.audited("console.opened") != 3 || e.audited("console.command_sent") < 3 {
+	if e.audited("console.opened") != 4 || e.audited("console.command_sent") < 3 {
 		t.Error("sessions were not audited")
 	}
-	e.until("the end of every session is audited", 10*time.Second, func() bool { return e.audited("console.closed") == 3 })
+	e.until("the end of every session is audited", 10*time.Second, func() bool { return e.audited("console.closed") == 4 })
 	var leaked int
 	if err := e.near.Pool.QueryRow(t.Context(), "SELECT count(*) FROM audits a WHERE a::text LIKE '%private words%'").Scan(&leaked); err != nil || leaked != 0 {
 		t.Errorf("a command was recorded: %d %v", leaked, err)

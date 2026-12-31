@@ -87,6 +87,9 @@ type Options struct {
 
 	// Policy judges administrative changes such as the retention rule for moved data.
 	Policy access.Gate
+	// Settle decides about an instance that a change of its labels brought within reach of a grant on a group.
+	// Without it, such an instance waits for approval.
+	Settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
 	// Refuse records an attempt that was denied, outside the transaction that failed.
 	Refuse func(ctx context.Context, record audit.Record)
@@ -118,6 +121,7 @@ type Handler struct {
 	transfers Transfers
 
 	policy access.Gate
+	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
 	refuse func(ctx context.Context, record audit.Record)
 
@@ -143,6 +147,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		vault:      options.Vault,
 		registries: options.Registries,
 		clock:      clock,
+		settle:     options.Settle,
 		gate:       options.Gate,
 		sessions:   options.Sessions,
 		transfers:  options.Transfers,
@@ -298,7 +303,8 @@ func optionalText(text string) *string {
 	return &text
 }
 
-func checkLabels(labels map[string]string) error {
+// CheckLabels limits how many labels something has and how long they are.
+func CheckLabels(labels map[string]string) error {
 	const count = 64
 	const length = 256
 

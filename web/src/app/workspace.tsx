@@ -7,6 +7,8 @@ import {
     buildTree,
     checkAccess,
     holdsAnywhere,
+    indexAccess,
+    type InstanceAccess,
     type Permission,
     type Place,
     type ScopeNode,
@@ -104,7 +106,7 @@ interface ProviderProps {
 const NO_ENVIRONMENTS: readonly Environment[] = [];
 
 export function WorkspaceProvider({access, principal, children}: ProviderProps): ReactElement | null {
-    const {workspaceId, slug, name, grants} = access;
+    const {workspaceId, slug, name, grants, instanceGrants} = access;
     const scopes = useQuery(scopesQuery(workspaceId));
     const environments = useQuery(environmentsQuery(workspaceId));
     const selected: string | undefined = useSearch({strict: false, select: search => search.env});
@@ -113,6 +115,7 @@ export function WorkspaceProvider({access, principal, children}: ProviderProps):
     useEffect(() => writePreference("workspace", slug), [slug]);
 
     const tree: ScopeTree = useMemo(() => buildTree(scopes.data ?? []), [scopes.data]);
+    const instances: InstanceAccess = useMemo(() => indexAccess(instanceGrants), [instanceGrants]);
 
     const workspace: Workspace = useMemo(() => {
         const everything: readonly Environment[] = environments.data ?? NO_ENVIRONMENTS;
@@ -129,12 +132,13 @@ export function WorkspaceProvider({access, principal, children}: ProviderProps):
             archived: everything.filter(item => item.archivedAt !== undefined),
             environment: active.find(item => item.slug === selected),
             feed,
-            can: (permission, place) => checkAccess(grants, tree, permission, place),
-            holds: permission => holdsAnywhere(grants, permission),
+            can: (permission, place) => checkAccess(grants, tree, permission, place)
+                || (instances.get(place?.instanceId ?? "")?.includes(permission) ?? false),
+            holds: permission => holdsAnywhere(grants, instances, permission),
             findScope: scopeId => tree.nodes.get(scopeId),
             findEnvironment: environmentId => environmentId === undefined ? undefined : lookup.get(environmentId),
         };
-    }, [environments.data, workspaceId, slug, name, principal, tree, selected, feed, grants]);
+    }, [environments.data, workspaceId, slug, name, principal, tree, selected, feed, grants, instances]);
 
     const failure: Error | null = scopes.error ?? environments.error;
 

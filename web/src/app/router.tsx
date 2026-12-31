@@ -8,6 +8,7 @@ import {principalQuery} from "@/api/queries";
 import {AssetsPage} from "@/features/assets/assets-page";
 import {BackupsPage} from "@/features/backups/backups-page";
 import {DatastoresPage} from "@/features/datastores/datastores-page";
+import {BulkPage, BulksPage} from "@/features/bulk/bulk-pages";
 import {ChangesPage} from "@/features/drafts/changes-page";
 import {DraftPage} from "@/features/drafts/draft-page";
 import {RevisionPage} from "@/features/drafts/revision-page";
@@ -199,6 +200,8 @@ const pages = [
     createRoute({getParentRoute, path: "/instances", component: InstancesPage, staticData}),
     createRoute({getParentRoute, path: "/instances/$instanceId", component: InstancePage}),
     createRoute({getParentRoute, path: "/instances/$instanceId/$view", component: InstancePage}),
+    createRoute({getParentRoute, path: "/bulk-operations", component: BulksPage}),
+    createRoute({getParentRoute, path: "/bulk-operations/$bulkId", component: BulkPage}),
     createRoute({getParentRoute, path: "/retained-data", component: RetainedPage, staticData}),
     createRoute({getParentRoute, path: "/agents", component: AgentsPage}),
     createRoute({getParentRoute, path: "/agents/$agentId", component: AgentPage}),

@@ -3,25 +3,31 @@ import {Link, useParams} from "@tanstack/react-router";
 import {Fragment, useState} from "react";
 import type {ReactElement} from "react";
 
-import {listApplications, traceLineage, type ScopeNode} from "@/api/access";
+import {listApplications, reachesIncluded, traceLineage, type ScopeNode} from "@/api/access";
 import {ApiError} from "@/api/client";
-import {policiesQuery} from "@/api/queries";
+import {groupQuery, policiesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {ConfigurationView} from "@/features/configuration/configuration-view";
 import {PolicyView} from "@/features/governance/policy-view";
+import {AlsoLine} from "@/features/groups/also-line";
+import {countNoun} from "@/features/groups/group-text";
+import {InstanceList} from "@/features/groups/instance-list";
 import {DeployDialog} from "@/features/releases/deploy-dialog";
 import {ReleasesView} from "@/features/releases/releases-view";
 import {Button} from "@/ui/button";
+import {Menu} from "@/ui/menu";
 import {Failure} from "@/ui/notice";
+import {Status} from "@/ui/status";
 import {ViewTabs} from "@/ui/view-tabs";
 
 import {ApplicationState} from "./application-state";
 import {GroupState} from "./group-state";
-import {ScopeDialog, type ScopeIntent} from "./scope-dialog";
-import {isView, type ScopeView} from "./scope-view";
+import {ScopeDialogs, ScopeItems, type ScopeAction} from "./scope-actions";
+import {pickView, type ScopeView} from "./scope-view";
 
 const TABS: readonly {readonly view: ScopeView; readonly label: string}[] = [
     {view: "state", label: "Running"},
+    {view: "instances", label: "Instances"},
     {view: "configuration", label: "Configuration"},
     {view: "releases", label: "Releases"},
     {view: "policies", label: "Policies"},
@@ -50,11 +56,52 @@ function ScopeTrail({node}: {readonly node: ScopeNode}): ReactElement {
     );
 }
 
+/** Counts what is in a group. Only a group that reaches something included has more than one kind to tell apart. */
+function GroupSummary({node}: {readonly node: ScopeNode}): ReactElement {
+    const {id, slug, can} = useWorkspace();
+    const {id: scopeId, kind} = node.scope;
+    const mixed: boolean = kind === "group" && reachesIncluded(node);
+    const {data} = useQuery({...groupQuery(id, scopeId), enabled: mixed});
+    const count: number = listApplications(node).length;
+
+    if (!mixed || data === undefined) {
+        return <p className="mt-1 text-ink-soft">{countNoun(count, "application")} inside</p>;
+    }
+
+    const {homeApplications: home, includedApplications: included, instances, waiting, incomplete} = data;
+
+    return (
+        <div className="mt-1 flex flex-wrap items-center gap-x-4 text-ink-soft">
+            <p>
+                {countNoun(home, "application")} {home === 1 ? "lives" : "live"} here
+                {included > 0 && `, ${included} more ${included === 1 ? "is" : "are"} included`}
+            </p>
+            <p>{countNoun(instances, "instance")}{incomplete && " that you can see"}</p>
+            {waiting > 0 && (
+                <Status tone="waiting">
+                    {waiting} {waiting === 1 ? "waits" : "wait"} for{" "}
+                    {can("access.manage", {scopeId})
+                        ? (
+                            <Link
+                                to="/$workspace/settings/$section"
+                                params={{workspace: slug, section: "members"}}
+                                className="underline decoration-edge underline-offset-3 hover:text-ink"
+                            >
+                                approval
+                            </Link>
+                        )
+                        : "approval"}
+                </Status>
+            )}
+        </div>
+    );
+}
+
 export function ScopePage(): ReactElement {
     const {id, slug, name, environment, findScope, can, holds} = useWorkspace();
     const {scopeId = "", view: segment} = useParams({strict: false});
     const [deploying, setDeployOpen] = useState(false);
-    const [intent, setScopeIntent] = useState<ScopeIntent>();
+    const [intent, setScopeIntent] = useState<ScopeAction>();
     const policies = useQuery({...policiesQuery(id), enabled: holds("config.read")});
     const node: ScopeNode | undefined = findScope(scopeId);
 
@@ -71,15 +118,18 @@ export function ScopePage(): ReactElement {
 
     const {scope} = node;
     const application: boolean = scope.kind === "application";
-    const view: ScopeView = isView(segment) && (application || segment !== "releases") ? segment : "state";
+    const view: ScopeView = pickView(segment, scope.kind);
     const title: string = scope.kind === "root" ? name : scope.name;
-    const count: number = listApplications(node).length;
 
     // A policy above also decides here, but only a scope that holds one needs a page for it.
     const governed: boolean = view === "policies"
         || (policies.data?.some(policy => policy.scopeId === scopeId) ?? false);
 
-    const tabs = TABS.filter(tab => (tab.view !== "releases" || application) && (tab.view !== "policies" || governed));
+    const listed: boolean = view === "instances" || (scope.kind === "group" && reachesIncluded(node));
+
+    const tabs = TABS.filter(tab => (tab.view !== "releases" || application)
+        && (tab.view !== "instances" || listed)
+        && (tab.view !== "policies" || governed));
 
     const deployable: boolean = application
         && environment !== undefined
@@ -89,19 +139,21 @@ export function ScopePage(): ReactElement {
         <div className="pb-24">
             <title>{`${title} · Vontask Runtime`}</title>
             <header className="px-4 pt-5 sm:px-8 sm:pt-6">
-                <div className="min-h-5.5 text-ink-mute">
+                <div className="flex min-h-5.5 flex-wrap items-center gap-x-4 text-ink-mute">
                     {node.parent === undefined ? "Workspace" : <ScopeTrail node={node} />}
+                    <AlsoLine node={node} />
                 </div>
                 <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
                     <div className="min-w-0">
                         <h1 className="text-name font-semibold tracking-[-0.02em] break-words">{title}</h1>
-                        {!application && (
-                            <p className="mt-1 text-ink-soft">
-                                {count === 1 ? "1 application" : `${count} applications`} inside
-                            </p>
-                        )}
+                        {!application && <GroupSummary node={node} />}
                     </div>
-                    <div className="flex gap-2 pt-1">
+                    <div className="flex flex-wrap gap-2 pt-1">
+                        {scope.kind !== "root" && (can("scope.manage", {scopeId}) || holds("group.manage")) && (
+                            <Menu trigger={<Button icon="more" aria-label={`More for ${title}`} />}>
+                                <ScopeItems node={node} onIntend={setScopeIntent} />
+                            </Menu>
+                        )}
                         {!application && can("scope.manage", {scopeId}) && (
                             <>
                                 <Button onClick={() => setScopeIntent({kind: "group", node})}>New group</Button>
@@ -137,15 +189,20 @@ export function ScopePage(): ReactElement {
             {view === "configuration" && <ConfigurationView key={scopeId} node={node} />}
             {view === "state" && (
                 <div className="px-4 pt-6 sm:px-8">
-                    {application ? <ApplicationState key={scopeId} node={node} /> : <GroupState node={node} />}
+                    {application
+                        ? <ApplicationState key={scopeId} node={node} />
+                        : <GroupState key={scopeId} node={node} />}
                 </div>
             )}
+            {view === "instances" && <div className="px-4 pt-6 sm:px-8"><InstanceList key={scopeId} node={node} /></div>}
             {view === "releases" && <div className="px-4 pt-6 sm:px-8"><ReleasesView key={scopeId} node={node} /></div>}
             {view === "policies" && <div className="px-4 pt-6 sm:px-8"><PolicyView key={scopeId} node={node} /></div>}
             {deploying && environment !== undefined && (
                 <DeployDialog node={node} environment={environment} onClose={() => setDeployOpen(false)} />
             )}
-            {intent !== undefined && <ScopeDialog intent={intent} onClose={() => setScopeIntent(undefined)} />}
+            {intent !== undefined && (
+                <ScopeDialogs action={intent} onIntend={setScopeIntent} onClose={() => setScopeIntent(undefined)} />
+            )}
         </div>
     );
 }

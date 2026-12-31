@@ -53,6 +53,9 @@ const (
 	DatastoreReveal  = generated.PermissionDatastoreReveal
 	DatastoreCreate  = generated.PermissionDatastoreCreate
 	DatastoreDestroy = generated.PermissionDatastoreDestroy
+
+	// GroupManage covers what a group includes, which never changes settings.
+	GroupManage = generated.PermissionGroupManage
 )
 
 // RoleCustom is the role of a grant whose permissions come from a role the workspace defined.
@@ -68,7 +71,7 @@ var ranks = []struct {
 	{"developer", []Permission{ConfigWrite, ConfigPublish, ReleaseCreate, ProposalReview, ConfigEnforce, DatastoreUse}},
 	{"operator", []Permission{
 		DeploymentCreate, TargetWrite, InstanceControl, SecretWrite, ConsoleRead, ConsoleWrite, FileRead, FileWrite,
-		BackupRead, BackupCreate, BackupRestore, BackupDelete, ScheduleManage,
+		BackupRead, BackupCreate, BackupRestore, BackupDelete, ScheduleManage, GroupManage,
 	}},
 	{"admin", []Permission{
 		SecretReveal, AccessManage, TokenManage, WorkspaceManage, EnvironmentManage,
@@ -123,6 +126,25 @@ func Expand(authority []string) []Permission {
 	slices.Sort(held)
 
 	return slices.Compact(held)
+}
+
+// shareable lists the permissions that concern a single instance. Only these take effect on what a group merely
+// includes. Everything else reaches the whole application or environment.
+var shareable = []Permission{
+	InstanceRead, InstanceControl, OperationRead, ConsoleRead, ConsoleWrite, FileRead, FileWrite, BackupRead,
+	BackupCreate, BackupRestore,
+}
+
+// Shareable returns the permissions of a grant's authority that take effect on an included instance.
+func Shareable(authority []string) []Permission {
+	return slices.DeleteFunc(Expand(authority), func(permission Permission) bool {
+		return !Shared(permission)
+	})
+}
+
+// Shared reports whether a permission takes effect on an included instance.
+func Shared(permission Permission) bool {
+	return slices.Contains(shareable, permission)
 }
 
 // Roles returns the authority that allows a permission: the built-in roles that include it, and the permission itself

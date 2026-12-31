@@ -23,7 +23,7 @@ func (handler *Handler) ListTransfers(
 	workspace generated.WorkspaceID,
 	params generated.ListTransfersParams,
 ) {
-	const statement = "SELECT " + transferColumns + ` FROM transfers t
+	statement := "SELECT " + transferColumns + ` FROM transfers t
 		WHERE t.workspace_id = $4 AND ($5::uuid IS NULL OR t.id < $5) AND ($6 OR t.finished_at IS NULL)
 			AND ($7::text[] IS NULL OR t.state = ANY ($7)) AND ($8::uuid IS NULL OR EXISTS (
 				SELECT 1 FROM transfer_ends e WHERE e.transfer_id = t.id AND e.instance_id = $8))

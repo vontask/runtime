@@ -4,7 +4,7 @@ import {useWorkspace} from "@/app/workspace";
 import {ViewTabs} from "@/ui/view-tabs";
 
 interface TabsProps {
-    readonly current: "instances" | "retained";
+    readonly current: "instances" | "bulk" | "retained";
 }
 
 export function InstanceTabs({current}: TabsProps): ReactElement {
@@ -20,6 +20,12 @@ export function InstanceTabs({current}: TabsProps): ReactElement {
                     label: "Current",
                     selected: current === "instances",
                     link: {to: "/$workspace/instances", params},
+                },
+                {
+                    key: "bulk",
+                    label: "Bulk operations",
+                    selected: current === "bulk",
+                    link: {to: "/$workspace/bulk-operations", params},
                 },
                 {
                     key: "retained",

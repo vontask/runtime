@@ -262,13 +262,14 @@ func (job *job) advance(ctx context.Context, work func(tx pgx.Tx) error) error {
 	})
 }
 
-// release lets any server continue, at once after an interruption and otherwise after an increasing delay.
+// release lets any server continue, at once after an interruption and otherwise after a delay. The delay does not grow
+// when this server lacks the storage, or it would hold up another server that has it.
 func (job *job) release(ctx context.Context, cause error, interrupted bool) error {
 	const read = "SELECT failures FROM asset_imports WHERE id = $1"
 
 	const statement = `
 		UPDATE asset_imports SET claimed_until = NULL, reason = nullif($2, ''), retry_at = now() + $3::interval,
-			failures = failures + CASE WHEN $2 = '' THEN 0 ELSE 1 END
+			failures = failures + $4
 		WHERE id = $1`
 
 	return job.change(ctx, func(tx pgx.Tx) error {
@@ -280,14 +281,21 @@ func (job *job) release(ctx context.Context, cause error, interrupted bool) erro
 
 		var delay time.Duration
 		var reason string
+		var added int
 
 		if !interrupted {
+			if isCode(cause, "storage_missing") {
+				failures = 0
+			} else {
+				added = 1
+			}
+
 			delay = min(retryFloor<<min(failures, 10), retryCeiling)
 			delay = delay/2 + rand.N(delay)
 			reason = explain(cause)
 		}
 
-		_, err := tx.Exec(ctx, statement, job.id, reason, delay)
+		_, err := tx.Exec(ctx, statement, job.id, reason, delay, added)
 
 		return err
 	})

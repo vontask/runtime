@@ -3,6 +3,15 @@ import {expect, test, type Page} from "@playwright/test";
 
 import * as data from "./fixtures";
 import {assetVersions, changes, preview, principal, uuid} from "./fixtures";
+import {
+    bulkOperations,
+    bulkResults,
+    groupProposal,
+    MIXED,
+    pausedBulk,
+    vacant,
+    winter,
+} from "./group-fixtures";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
 import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
 import {failedRun, run} from "./workflow-fixtures";
@@ -39,6 +48,7 @@ const FRESH: Overrides = {
             slug: "root",
             name: "Tidewater",
             path: "/",
+            includes: false,
             createdAt: "2026-11-30T04:00:00Z",
         }],
     },
@@ -88,6 +98,14 @@ async function openAction(page: Page, menu: string, item: string): Promise<void>
     await page.getByRole("button", {name: menu}).click();
     await page.getByRole("menuitem", {name: item}).click();
     await expect(page.getByRole("dialog")).toBeVisible();
+}
+
+const WINTER = `${base}/scopes/${winter.id}`;
+
+const ARENA = `${base}/scopes/${uuid("arena")}/state`;
+
+async function awaitPreview(page: Page): Promise<void> {
+    await expect(page.getByRole("region", {name: "What would change"})).toBeVisible();
 }
 
 const SESSION = `instances/${uuid("instance/north/production/1")}`;
@@ -193,6 +211,111 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await expect(page.getByText("The failure limit of 1 was reached.").first()).toBeVisible();
             await page.getByRole("heading", {name: "Results", exact: true}).scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "group-mixed",
+        path: `${WINTER}/state`,
+        overrides: MIXED,
+        act: async (page, size) => {
+            if (size === "desktop") {
+                await page.getByRole("treeitem", {name: "Survival. Lives in Game servers"}).focus();
+                await page.keyboard.press("ArrowRight");
+            }
+
+            await expect(page.getByRole("heading", {name: "Also included"})).toBeVisible();
+        },
+    },
+    {name: "group-instances", path: `${WINTER}/instances`, overrides: MIXED},
+    {
+        name: "group-reason",
+        path: `${WINTER}/instances`,
+        overrides: MIXED,
+        act: async page => {
+            await page.getByRole("button", {name: "Explain why northreach-production-1 is here"}).click();
+            await expect(page.getByText("Shortest way")).toBeVisible();
+        },
+    },
+    {name: "group-configuration", path: `${WINTER}/configuration`, overrides: MIXED},
+    {name: "group-vacant", path: `${base}/scopes/${vacant.id}/configuration`, overrides: MIXED},
+    {name: "application-also", path: ARENA, overrides: MIXED},
+    {
+        name: "group-include",
+        path: ARENA,
+        overrides: MIXED,
+        act: async page => {
+            await openAction(page, "More for Arena", "Add to group");
+            await page.getByRole("dialog").getByLabel("Group", {exact: true}).selectOption("Winter event");
+            await awaitPreview(page);
+        },
+    },
+    {
+        name: "group-home",
+        path: ARENA,
+        overrides: MIXED,
+        act: async page => {
+            await openAction(page, "More for Arena", "Change home");
+            await page.getByLabel("New home").selectOption("Winter event");
+            await awaitPreview(page);
+        },
+    },
+    {
+        name: "group-rule",
+        path: `${WINTER}/state`,
+        overrides: MIXED,
+        act: async page => {
+            await page.getByRole("button", {name: "Edit rule"}).click();
+            await awaitPreview(page);
+        },
+    },
+    {
+        name: "group-drop",
+        path: ARENA,
+        overrides: MIXED,
+        act: async (page, size) => {
+            if (size === "phone") {
+                return;
+            }
+
+            await page.getByRole("treeitem", {name: "Arena", exact: true})
+                .dragTo(page.getByRole("treeitem", {name: "Winter event"}));
+
+            await expect(page.getByRole("dialog", {name: "Put Arena into Winter event?"})).toBeVisible();
+        },
+    },
+    {name: "members-mixed", path: `${base}/settings/members`, overrides: MIXED},
+    {
+        name: "grant-mixed",
+        path: `${base}/settings/members`,
+        overrides: MIXED,
+        act: async page => {
+            await page.getByRole("button", {name: "Grant access"}).nth(1).click();
+            await page.getByLabel("Scope").selectOption("Winter event");
+            await expect(page.getByText("Lives in Winter event")).toBeVisible();
+        },
+    },
+    {
+        name: "instance-access",
+        path: PEER,
+        act: async page => openAction(page, "Actions for northreach-production-1", "Give access"),
+    },
+    {
+        name: "proposal-group",
+        path: REVIEW,
+        overrides: {...MIXED, ...review(groupProposal, [])},
+    },
+    {
+        name: "bulk-operations",
+        path: `${base}/bulk-operations`,
+        overrides: {"bulk-operations": {items: bulkOperations}},
+    },
+    {name: "bulk-empty", path: `${base}/bulk-operations`, overrides: {"bulk-operations": EMPTY}},
+    {
+        name: "bulk-operation",
+        path: `${base}/bulk-operations/${pausedBulk.id}`,
+        overrides: {
+            [`bulk-operations/${pausedBulk.id}`]: pausedBulk,
+            [`bulk-operations/${pausedBulk.id}/results`]: {items: bulkResults},
         },
     },
     {name: "templates", path: `${base}/templates`},
@@ -881,7 +1004,7 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: /^Choose all/}).click();
             await page.getByRole("button", {name: "Restart", exact: true}).click();
-            await expect(page.getByRole("dialog")).toBeVisible();
+            await expect(page.getByRole("dialog", {name: /^Restart \d+ instances/})).toBeVisible();
         },
     },
     {name: "deployment-failed", path: `${base}/deployments/${uuid("deployment/arena")}`},

@@ -286,6 +286,11 @@ func (handler *Handler) spreadRole(
 	const statement = `
 		SELECT scope_id, environment_id FROM grants WHERE role_id = $1
 		UNION SELECT scope_id, environment_id FROM group_mappings WHERE role_id = $1
+		UNION SELECT i.application_id, i.environment_id FROM instance_grants g JOIN instances i ON i.id = g.instance_id
+			WHERE g.role_id = $1
+		UNION SELECT i.application_id, i.environment_id FROM grants g
+			JOIN instance_access a ON a.grant_id = g.id AND a.state = 'approved' JOIN instances i ON i.id = a.instance_id
+			WHERE g.role_id = $1
 		ORDER BY 1, 2`
 
 	rows, err := tx.Query(ctx, statement, role.ID)
@@ -331,7 +336,7 @@ func (handler *Handler) DeleteRole(
 		tag, err := tx.Exec(ctx, "DELETE FROM roles WHERE workspace_id = $1 AND id = $2", workspace, id)
 
 		switch database.Constraint(err) {
-		case "grants_custom", "group_mappings_role":
+		case "grants_custom", "group_mappings_role", "instance_grants_role":
 			return fault.Conflict("role_in_use", "Remove every grant and group mapping of this role first.")
 		}
 
@@ -454,11 +459,5 @@ func delegate(ctx context.Context, tx pgx.Tx, request access.Request, permission
 		return err
 	}
 
-	for _, permission := range permissions {
-		if !slices.Contains(held, permission) {
-			return fault.Forbidden("You cannot grant " + string(permission) + " because you do not hold it here.")
-		}
-	}
-
-	return nil
+	return access.Delegate(held, permissions)
 }

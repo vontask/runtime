@@ -146,7 +146,7 @@ func (handler *Handler) admit(
 	}
 
 	held, err := access.Held(ctx, handler.pool, access.Request{
-		Workspace: workspace, Scope: place.Scope, Environment: place.Environment,
+		Workspace: workspace, Scope: place.Scope, Environment: place.Environment, Instance: instance,
 	})
 
 	if err != nil {
@@ -203,7 +203,7 @@ func (handler *Handler) authorise(ctx context.Context, admitted visit) error {
 	for _, permission := range admitted.permissions {
 		err := access.Require(ctx, handler.pool, access.Request{
 			Workspace: admitted.workspace, Permission: permission, Scope: admitted.place.Scope,
-			Environment: admitted.place.Environment,
+			Environment: admitted.place.Environment, Instance: admitted.instance,
 		})
 
 		var failure *fault.Error

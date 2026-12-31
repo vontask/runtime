@@ -218,6 +218,7 @@ func authoriseData(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, instance
 	for _, permission := range []access.Permission{access.InstanceControl, access.FileWrite} {
 		request := access.Request{
 			Workspace: workspace, Permission: permission, Scope: found.application, Environment: &found.environment,
+			Instance: instance,
 		}
 
 		if err := requireResource(ctx, tx, request, "instance"); err != nil {

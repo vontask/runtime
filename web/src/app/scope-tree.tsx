@@ -1,19 +1,22 @@
-import {useQuery} from "@tanstack/react-query";
+import {useQueries, useQuery} from "@tanstack/react-query";
 import {Link, useNavigate, useParams} from "@tanstack/react-router";
 import {useMemo, useRef, useState} from "react";
-import type {KeyboardEvent, ReactElement} from "react";
+import type {DragEvent, KeyboardEvent, ReactElement} from "react";
 
 import {traceLineage, type ScopeNode} from "@/api/access";
-import {instancesQuery} from "@/api/queries";
+import type {Schema} from "@/api/client";
+import {groupEntriesQuery, instancesQuery} from "@/api/queries";
 import {assessInstance, needsAttention, pickWorst} from "@/features/fleet/condition";
-import {ScopeDialog, type ScopeIntent} from "@/features/scopes/scope-dialog";
-import {isView, type ScopeView} from "@/features/scopes/scope-view";
+import {describeHome} from "@/features/groups/group-text";
+import {resolvePlacement, ScopeDialogs, ScopeItems, type ScopeAction} from "@/features/scopes/scope-actions";
+import {pickView, type ScopeView} from "@/features/scopes/scope-view";
 import {Button} from "@/ui/button";
 import {Icon, type IconName} from "@/ui/icon";
 import {Item, Menu} from "@/ui/menu";
 import {Glyph, type StatusTone} from "@/ui/status";
 
 import {usePreference} from "./preference";
+import {buildRows, isNested, listFound, listWanted, type TreeRow, type TreeState} from "./scope-rows";
 import {useWorkspace} from "./workspace";
 
 const KIND_ICONS: Readonly<Record<ScopeNode["scope"]["kind"], IconName>> = {
@@ -27,14 +30,6 @@ const OPEN_CEILING = 80;
 
 function parseClosed(stored: string | undefined): ReadonlySet<string> | undefined {
     return stored === undefined ? undefined : new Set(stored.split(",").filter(id => id !== ""));
-}
-
-function flattenTree(node: ScopeNode, closed: ReadonlySet<string>): readonly ScopeNode[] {
-    if (closed.has(node.scope.id)) {
-        return [node];
-    }
-
-    return [node, ...node.children.flatMap(child => flattenTree(child, closed))];
 }
 
 function matchNodes(nodes: Iterable<ScopeNode>, text: string): readonly ScopeNode[] {
@@ -75,40 +70,85 @@ function useTones(): ReadonlyMap<string, StatusTone> {
     }, [data, findScope]);
 }
 
+type Page = Schema<"GroupMemberPage">;
+
+function listItems(results: readonly {readonly data: Page | undefined}[]): readonly (Page["items"] | undefined)[] {
+    return results.map(({data}) => data?.items);
+}
+
+/** Reads what the open groups include. A workspace in which nothing is included sends no request. */
+function useEntries({closed, opened}: Omit<TreeState, "entries">): TreeState["entries"] {
+    const {id, tree} = useWorkspace();
+    const wanted: readonly string[] = useMemo(() => listWanted(tree, {closed, opened}), [tree, closed, opened]);
+
+    const results = useQueries({
+        queries: wanted.map(scopeId =>
+            groupEntriesQuery(id, scopeId, tree.nodes.has(scopeId) ? "included" : undefined)),
+        combine: listItems,
+    });
+
+    return useMemo(() => new Map(wanted.flatMap((scopeId, index) => {
+        const items = results[index];
+
+        return items === undefined ? [] : [[scopeId, items] as const];
+    })), [wanted, results]);
+}
+
 interface RowProps {
-    readonly node: ScopeNode;
-    readonly view: ScopeView;
+    readonly row: TreeRow;
+    readonly view: string | undefined;
     readonly tone: StatusTone | undefined;
     readonly selected: boolean;
     readonly focusable: boolean;
-    readonly expanded: boolean | undefined;
     readonly flat: boolean;
+    /** Something is being dragged over this row that can be dropped there. */
+    readonly receiving: boolean;
     readonly onToggle: () => void;
     readonly onOpen: () => void;
-    readonly onIntend: (intent: ScopeIntent) => void;
+    readonly onIntend: (action: ScopeAction) => void;
+    readonly onDrag: (node: ScopeNode | undefined) => void;
+    readonly onHover: (event: DragEvent) => void;
+    readonly onDrop: (event: DragEvent) => void;
 }
 
 function ScopeRow(props: RowProps): ReactElement {
-    const {node, view, tone, selected, focusable, expanded, flat, onToggle, onOpen, onIntend} = props;
+    const {row, view, tone, selected, focusable, flat, receiving, onToggle, onOpen, onIntend} = props;
+    const {onDrag, onHover, onDrop} = props;
+    const {node, depth, holder, home, open} = row;
     const {scope} = node;
-    const {slug, name, can} = useWorkspace();
-    const manageable: boolean = can("scope.manage", {scopeId: scope.id});
-    const destination: ScopeView = view === "releases" && scope.kind !== "application" ? "state" : view;
+    const {slug, name, can, holds} = useWorkspace();
+    const known: boolean = scope.createdAt !== "";
+
+    const manageable: boolean = known
+        && (can("scope.manage", {scopeId: scope.id}) || (scope.kind !== "root" && holds("group.manage")));
+
+    const destination: ScopeView = pickView(view, scope.kind);
+    const label: string = scope.kind === "root" ? name : scope.name;
+    const place: string | undefined = holder === undefined ? undefined : describeHome(home, name);
 
     return (
         <div
             role="treeitem"
-            data-scope={scope.id}
-            aria-label={scope.kind === "root" ? name : scope.name}
+            data-row={row.key}
+            aria-label={place === undefined ? label : `${label}. ${place}`}
             aria-description={tone === undefined ? undefined : "Needs attention"}
-            aria-level={flat ? 1 : node.depth + 1}
-            aria-expanded={expanded}
+            aria-level={flat ? 1 : depth + 1}
+            aria-expanded={open}
             aria-selected={selected}
             tabIndex={focusable ? 0 : -1}
-            className={`group/row relative flex h-8 items-center -outline-offset-2 pointer-coarse:h-11 ${selected ? "bg-sheet" : "hover:bg-hover"}`}
+            draggable={manageable && scope.kind !== "root"}
+            onDragStart={event => {
+                event.dataTransfer.setData("text/plain", scope.name);
+
+                onDrag(node);
+            }}
+            onDragEnd={() => onDrag(undefined)}
+            onDragOver={onHover}
+            onDrop={onDrop}
+            className={`group/row relative flex h-8 items-center -outline-offset-2 pointer-coarse:h-11 ${selected ? "bg-sheet" : "hover:bg-hover"} ${receiving ? "outline-2 outline-here" : ""}`}
         >
             {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-here" />}
-            {!flat && Array.from({length: node.depth}, (_, index) => (
+            {!flat && Array.from({length: depth}, (_, index) => (
                 <span
                     key={index}
                     aria-hidden="true"
@@ -121,15 +161,17 @@ function ScopeRow(props: RowProps): ReactElement {
                 params={{workspace: slug, scopeId: scope.id, view: destination}}
                 search={previous => ({env: previous.env})}
                 tabIndex={-1}
+                title={place}
+                draggable={false}
                 onClick={onOpen}
                 className={`flex h-full min-w-0 flex-1 items-center gap-2 pr-3 ${selected ? "font-semibold" : ""}`}
-                style={{paddingLeft: flat ? "13px" : `${13 + node.depth * 15}px`}}
+                style={{paddingLeft: flat ? "13px" : `${13 + depth * 15}px`}}
             >
                 <span
                     aria-hidden="true"
                     className={`grid size-4 place-items-center ${selected ? "text-here" : "text-ink-mute"}`}
                     onClick={event => {
-                        if (expanded !== undefined && node.depth > 0) {
+                        if (open !== undefined && depth > 0) {
                             event.preventDefault();
                             event.stopPropagation();
 
@@ -137,12 +179,18 @@ function ScopeRow(props: RowProps): ReactElement {
                         }
                     }}
                 >
-                    {expanded !== undefined && node.depth > 0
-                        ? <Icon name={expanded ? "down" : "right"} />
+                    {open !== undefined && depth > 0
+                        ? <Icon name={open ? "down" : "right"} />
                         : <Icon name={KIND_ICONS[scope.kind]} />}
                 </span>
                 <span className="min-w-0 flex-1 truncate">
-                    {scope.kind === "root" ? name : scope.name}
+                    {label}{" "}
+                    {place !== undefined && (
+                        <span className="ml-0.5 font-normal text-ink-mute">
+                            <Icon name="link" size={12} className="mr-1 inline align-[-1px]" />
+                            {place}
+                        </span>
+                    )}
                     {flat && node.depth > 1 && (
                         <span className="ml-1.5 font-normal text-ink-mute">{node.parent?.scope.path}</span>
                     )}
@@ -163,24 +211,14 @@ function ScopeRow(props: RowProps): ReactElement {
                         <button
                             type="button"
                             tabIndex={focusable ? 0 : -1}
-                            aria-label={`Actions for ${scope.name}`}
+                            aria-label={`Actions for ${label}`}
                             className="mr-1.5 grid size-6 place-items-center rounded-xs text-ink-mute opacity-0 pointer-fine:absolute pointer-fine:right-0.5 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:bg-rule hover:text-ink aria-expanded:opacity-100 pointer-coarse:size-9 pointer-coarse:opacity-100"
                         >
                             <Icon name="more" />
                         </button>
                     )}
                 >
-                    {scope.kind !== "application" && (
-                        <>
-                            <Item icon="application" onSelect={() => onIntend({kind: "application", node})}>
-                                New application
-                            </Item>
-                            <Item icon="group" onSelect={() => onIntend({kind: "group", node})}>New group</Item>
-                        </>
-                    )}
-                    {scope.kind !== "root" && (
-                        <Item icon="draft" onSelect={() => onIntend({kind: "edit", node})}>Rename or move</Item>
-                    )}
+                    <ScopeItems node={node} holder={holder} onIntend={onIntend} />
                 </Menu>
             )}
         </div>
@@ -188,12 +226,16 @@ function ScopeRow(props: RowProps): ReactElement {
 }
 
 export function ScopeTree({onOpen}: {readonly onOpen?: () => void}): ReactElement | null {
-    const {id, slug, tree, can} = useWorkspace();
-    const {scopeId, view: segment} = useParams({strict: false});
+    const workspace = useWorkspace();
+    const {id, slug, tree, can} = workspace;
+    const {scopeId, view} = useParams({strict: false});
     const [stored, storeClosed] = usePreference(`closed.${id}`);
+    const [opened, setOpenedKeys] = useState<ReadonlySet<string>>(new Set());
     const [filter, setFilterText] = useState("");
-    const [intent, setScopeIntent] = useState<ScopeIntent>();
-    const [cursor, setCursorId] = useState<string>();
+    const [intent, setScopeIntent] = useState<ScopeAction>();
+    const [cursor, setCursorKey] = useState<string>();
+    const [dragged, setDraggedNode] = useState<ScopeNode>();
+    const [hovered, setHoveredKey] = useState<string>();
     const container = useRef<HTMLDivElement>(null);
     const navigate = useNavigate();
     const tones: ReadonlyMap<string, StatusTone> = useTones();
@@ -206,72 +248,78 @@ export function ScopeTree({onOpen}: {readonly onOpen?: () => void}): ReactElemen
         }
 
         return new Set([...tree.nodes.values()]
-            .filter(node => node.depth > 0 && node.children.length > 0)
+            .filter(node => node.depth > 0 && (node.children.length > 0 || node.scope.includes))
             .map(node => node.scope.id));
     }, [stored, tree]);
 
+    const entries: TreeState["entries"] = useEntries({closed, opened});
     const flat: boolean = filter.trim() !== "";
 
-    const rows: readonly ScopeNode[] = useMemo(() => {
-        if (flat) {
-            return matchNodes(tree.nodes.values(), filter);
-        }
-
-        return tree.root === undefined ? [] : flattenTree(tree.root, closed);
-    }, [flat, filter, tree, closed]);
+    const rows: readonly TreeRow[] = useMemo(() => flat
+        ? listFound(matchNodes(tree.nodes.values(), filter))
+        : buildRows(tree, {closed, opened, entries}), [flat, filter, tree, closed, opened, entries]);
 
     if (tree.root === undefined) {
         return null;
     }
 
     const root: ScopeNode = tree.root;
-    const preferred: string | undefined = cursor ?? scopeId;
-    const focusable: string | undefined = rows.some(row => row.scope.id === preferred) ? preferred : rows[0]?.scope.id;
-    const view: ScopeView = isView(segment) ? segment : "state";
+    const current: TreeRow | undefined = rows.find(row => row.key === cursor);
 
-    function toggle(target: string): void {
-        const next = new Set(closed);
+    // Something can appear several times. The entry that was opened stays marked, and otherwise the one at home.
+    const selected: string | undefined = current?.node.scope.id === scopeId
+        ? cursor
+        : rows.find(row => row.node.scope.id === scopeId)?.key;
 
-        if (!next.delete(target)) {
-            next.add(target);
+    const focusable: string | undefined = current?.key ?? selected ?? rows[0]?.key;
+
+    function toggle({key, node}: TreeRow): void {
+        const nested: boolean = isNested(key);
+        const next = new Set(nested ? opened : closed);
+        const entry: string = nested ? key : node.scope.id;
+
+        if (!next.delete(entry)) {
+            next.add(entry);
         }
 
-        // A leading comma keeps "nothing is closed" distinct from having no preference.
-        storeClosed(`,${[...next].join(",")}`);
+        if (nested) {
+            setOpenedKeys(next);
+        } else {
+            // A leading comma keeps "nothing is closed" distinct from having no preference.
+            storeClosed(`,${[...next].join(",")}`);
+        }
     }
 
-    function focusRow(node: ScopeNode | undefined): void {
-        if (node === undefined) {
+    function focusRow(row: TreeRow | undefined): void {
+        if (row === undefined) {
             return;
         }
 
-        setCursorId(node.scope.id);
+        setCursorKey(row.key);
 
-        container.current?.querySelector<HTMLElement>(`[data-scope="${node.scope.id}"]`)?.focus();
+        container.current?.querySelector<HTMLElement>(`[data-row="${row.key}"]`)?.focus();
     }
 
     function handleKeys(event: KeyboardEvent): void {
-        const index: number = rows.findIndex(row => row.scope.id === focusable);
-        const node: ScopeNode | undefined = rows[index];
-
-        const row: HTMLElement | undefined = event.target instanceof HTMLElement ? event.target : undefined;
+        const element: HTMLElement | undefined = event.target instanceof HTMLElement ? event.target : undefined;
+        const index: number = rows.findIndex(row => row.key === element?.dataset["row"]);
+        const row: TreeRow | undefined = rows[index];
 
         // Keys pressed on the action button inside a row belong to that button.
-        if (node === undefined || event.ctrlKey || event.metaKey || event.altKey || row?.role !== "treeitem") {
+        if (row === undefined || event.ctrlKey || event.metaKey || event.altKey || element?.role !== "treeitem") {
             return;
         }
 
-        const open: boolean = !closed.has(node.scope.id);
-        const branch: boolean = node.children.length > 0 && !flat;
+        const below: TreeRow | undefined = rows[index + 1];
 
         switch (event.key) {
             case "Enter":
             case " ":
-                row.querySelector("a")?.click();
+                element.querySelector("a")?.click();
 
                 break;
             case "ArrowDown":
-                focusRow(rows[index + 1]);
+                focusRow(below);
 
                 break;
             case "ArrowUp":
@@ -287,18 +335,18 @@ export function ScopeTree({onOpen}: {readonly onOpen?: () => void}): ReactElemen
 
                 break;
             case "ArrowRight":
-                if (branch && !open) {
-                    toggle(node.scope.id);
-                } else if (branch) {
-                    focusRow(node.children[0]);
+                if (row.open === false) {
+                    toggle(row);
+                } else if (below?.above === row.key) {
+                    focusRow(below);
                 }
 
                 break;
             case "ArrowLeft":
-                if (branch && open && node.depth > 0) {
-                    toggle(node.scope.id);
+                if (row.open === true && row.depth > 0) {
+                    toggle(row);
                 } else {
-                    focusRow(node.parent);
+                    focusRow(rows.find(item => item.key === row.above));
                 }
 
                 break;
@@ -308,19 +356,42 @@ export function ScopeTree({onOpen}: {readonly onOpen?: () => void}): ReactElemen
                 }
 
                 focusRow([...rows.slice(index + 1), ...rows.slice(0, index)]
-                    .find(row => row.scope.name.toLowerCase().startsWith(event.key.toLowerCase())));
+                    .find(item => item.node.scope.name.toLowerCase().startsWith(event.key.toLowerCase())));
         }
 
         event.preventDefault();
     }
 
+    function hover(event: DragEvent, {key, node}: TreeRow): void {
+        const accepted: boolean = dragged !== undefined
+            && tree.nodes.has(node.scope.id)
+            && resolvePlacement(workspace, dragged, node) !== undefined;
+
+        setHoveredKey(accepted ? key : undefined);
+
+        if (accepted) {
+            event.preventDefault();
+        }
+    }
+
+    function drop(event: DragEvent, target: ScopeNode): void {
+        event.preventDefault();
+
+        if (dragged !== undefined) {
+            setScopeIntent({kind: "drop", node: dragged, target});
+        }
+
+        setDraggedNode(undefined);
+        setHoveredKey(undefined);
+    }
+
     function openFirst(event: KeyboardEvent): void {
-        const first: ScopeNode | undefined = rows[0];
+        const first: TreeRow | undefined = rows[0];
 
         if (event.key === "Enter" && flat && first !== undefined) {
             void navigate({
                 to: "/$workspace/scopes/$scopeId/$view",
-                params: {workspace: slug, scopeId: first.scope.id, view: "state"},
+                params: {workspace: slug, scopeId: first.node.scope.id, view: "state"},
                 search: previous => ({env: previous.env}),
             });
 
@@ -367,30 +438,36 @@ export function ScopeTree({onOpen}: {readonly onOpen?: () => void}): ReactElemen
                 onKeyDown={handleKeys}
                 className="min-h-0 flex-1 overflow-y-auto pb-6"
             >
-                {rows.map(node => (
+                {rows.map(row => (
                     <ScopeRow
-                        key={node.scope.id}
-                        node={node}
+                        key={row.key}
+                        row={row}
                         view={view}
                         flat={flat}
-                        tone={closed.has(node.scope.id) || node.children.length === 0 || flat
-                            ? tones.get(node.scope.id)
-                            : undefined}
-                        selected={node.scope.id === scopeId}
-                        focusable={node.scope.id === focusable}
-                        expanded={node.children.length === 0 || flat ? undefined : !closed.has(node.scope.id)}
-                        onToggle={() => toggle(node.scope.id)}
+                        tone={row.open === true ? undefined : tones.get(row.node.scope.id)}
+                        selected={row.key === selected}
+                        focusable={row.key === focusable}
+                        receiving={row.key === hovered}
+                        onToggle={() => toggle(row)}
                         onOpen={() => {
-                            setCursorId(node.scope.id);
+                            setCursorKey(row.key);
 
                             onOpen?.();
                         }}
                         onIntend={setScopeIntent}
+                        onDrag={node => {
+                            setDraggedNode(node);
+                            setHoveredKey(undefined);
+                        }}
+                        onHover={event => hover(event, row)}
+                        onDrop={event => drop(event, row.node)}
                     />
                 ))}
                 {rows.length === 0 && <p className="px-3.5 py-2 text-ink-mute">No match for “{filter.trim()}”.</p>}
             </div>
-            {intent !== undefined && <ScopeDialog intent={intent} onClose={() => setScopeIntent(undefined)} />}
+            {intent !== undefined && (
+                <ScopeDialogs action={intent} onIntend={setScopeIntent} onClose={() => setScopeIntent(undefined)} />
+            )}
         </div>
     );
 }

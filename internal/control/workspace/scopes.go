@@ -15,15 +15,18 @@ import (
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/groups"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
 
-const (
-	scopeColumns = "s.id, s.parent_id, s.kind, s.slug, s.name, scope_path(s.lineage), s.created_at, s.lineage"
-
-	depthLimit = 16
-)
+const scopeColumns = `
+	s.id, s.parent_id, s.kind, s.slug, s.name, scope_path(s.lineage), s.created_at, s.lineage,
+	s.kind = 'group' AND (
+		EXISTS (SELECT 1 FROM scope_inclusions n WHERE n.group_id = s.id)
+		OR EXISTS (SELECT 1 FROM included_instances n WHERE n.group_id = s.id)
+		OR EXISTS (SELECT 1 FROM group_rules n WHERE n.group_id = s.id AND n.ruled)
+	)`
 
 // scopeRecord adds the ancestry that the public scope leaves out.
 type scopeRecord struct {
@@ -47,13 +50,13 @@ func (handler *Handler) ListScopes(
 ) {
 	statement := `
 		SELECT ` + scopeColumns + ` FROM scopes s
-		WHERE s.workspace_id = $1 AND ` + access.Visible("s", 2) + `
+		WHERE s.workspace_id = $1 AND ` + access.Nameable("s", 2) + `
 			AND ($3::int IS NULL OR (cardinality(s.lineage), s.id) > ($3, $4::uuid))
 		ORDER BY cardinality(s.lineage), s.id LIMIT $5`
 
 	ctx := r.Context()
 
-	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.ConfigRead); err != nil {
+	if err := access.Enter(ctx, handler.pool, workspaceID); err != nil {
 		httpapi.Fail(w, r, err)
 
 		return
@@ -120,7 +123,7 @@ func (handler *Handler) GetScope(
 ) {
 	statement := `
 		SELECT ` + scopeColumns + ` FROM scopes s
-		WHERE s.workspace_id = $1 AND s.id = $2 AND ` + access.Visible("s", 3)
+		WHERE s.workspace_id = $1 AND s.id = $2 AND ` + access.Nameable("s", 3)
 
 	ctx := r.Context()
 
@@ -193,14 +196,17 @@ func createScope(
 		return generated.Scope{}, fmt.Errorf("create scope ID: %w", err)
 	}
 
-	parentScope, err := lockParent(ctx, tx, workspace, body.ParentID)
+	permissions := []access.Permission{access.ScopeManage}
+
+	// A new group is empty, so it changes no setting of anything that exists.
+	if body.Kind == generated.ScopeCreateKindGroup {
+		permissions = append(permissions, access.GroupManage)
+	}
+
+	parentScope, err := lockParent(ctx, tx, workspace, body.ParentID, permissions...)
 
 	if err != nil {
 		return generated.Scope{}, err
-	}
-
-	if len(parentScope.lineage) >= depthLimit {
-		return generated.Scope{}, exceedDepth()
 	}
 
 	lineage := append(slices.Clone(parentScope.lineage), scopeID)
@@ -351,6 +357,10 @@ func (handler *Handler) moveScope(
 		return err
 	}
 
+	if err := groups.AdmitMove(ctx, tx, workspace, current.ID, parent); err != nil {
+		return err
+	}
+
 	if err := movement.Confirm(ctx, tx); err != nil {
 		return err
 	}
@@ -379,12 +389,24 @@ func (handler *Handler) moveScope(
 }
 
 // lockParent serialises tree changes and returns a scope that the caller may add children to.
-func lockParent(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, parent uuid.UUID) (scopeRecord, error) {
+func lockParent(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	parent uuid.UUID,
+	permissions ...access.Permission,
+) (scopeRecord, error) {
 	if err := lockTree(ctx, tx, workspace); err != nil {
 		return scopeRecord{}, err
 	}
 
-	if err := requireScope(ctx, tx, workspace, parent, access.ScopeManage); err != nil {
+	if parent == uuid.Nil {
+		return scopeRecord{}, fault.Missing("scope")
+	}
+
+	request := access.Request{Workspace: workspace, Scope: parent}
+
+	if err := access.RequireEither(ctx, tx, request, permissions...); err != nil {
 		return scopeRecord{}, err
 	}
 
@@ -455,12 +477,6 @@ func finishScope(
 	})
 }
 
-func exceedDepth() error {
-	message := fmt.Sprintf("Scopes can nest at most %d levels deep.", depthLimit)
-
-	return fault.Unprocessable("scope_too_deep", message)
-}
-
 func scanScope(row pgx.CollectableRow) (scopeRecord, error) {
 	var record scopeRecord
 
@@ -473,6 +489,7 @@ func scanScope(row pgx.CollectableRow) (scopeRecord, error) {
 		&record.Path,
 		&record.CreatedAt,
 		&record.lineage,
+		&record.Includes,
 	)
 
 	return record, err

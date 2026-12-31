@@ -40,7 +40,8 @@ func (handler *Handler) ListWorkspaces(
 ) {
 	const statement = `
 		SELECT ` + workspaceColumns + ` FROM workspaces w
-		WHERE EXISTS (SELECT 1 FROM grants g WHERE g.workspace_id = w.id AND g.subject_id = $1)
+		WHERE (EXISTS (SELECT 1 FROM grants g WHERE g.workspace_id = w.id AND g.subject_id = $1)
+				OR EXISTS (SELECT 1 FROM instance_grants g WHERE g.workspace_id = w.id AND g.subject_id = $1))
 			AND ($2::uuid IS NULL OR w.id > $2)
 		ORDER BY w.id LIMIT $3`
 
@@ -188,7 +189,7 @@ func (handler *Handler) GetWorkspace(w http.ResponseWriter, r *http.Request, wor
 
 	ctx := r.Context()
 
-	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.ConfigRead); err != nil {
+	if err := access.Enter(ctx, handler.pool, workspaceID); err != nil {
 		httpapi.Fail(w, r, err)
 
 		return

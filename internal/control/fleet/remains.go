@@ -203,6 +203,7 @@ func (handler *Handler) ListCrashes(
 		Permission:  access.InstanceRead,
 		Scope:       about.application,
 		Environment: &about.environment,
+		Instance:    instanceID,
 	}
 
 	if err := requireResource(ctx, handler.pool, request, "instance"); err != nil {

@@ -159,6 +159,32 @@ describe("administrative changes", () => {
             .toEqual({permission: "policy.manage", place: undefined});
     });
 
+    it("name what a group and a grant do with included instances", () => {
+        const known: Directory = {
+            ...hidden,
+            nameScope: () => "Games / Event",
+            findGrant: () => ({
+                id: "g1",
+                subject: {kind: "user", id: "u1", name: "Mira"},
+                role: "operator",
+                scopeId: "event",
+                included: "none",
+                approved: 0,
+                waiting: 0,
+                createdAt: "",
+            }),
+        };
+
+        expect(describeChange({action: "group.update", resourceId: "event"}, known))
+            .toBe("Change what Games / Event includes");
+
+        expect(describeChange({action: "grant.update", resourceId: "g1"}, known))
+            .toBe("Change how Mira's operator access on Games / Event treats included instances");
+
+        expect(readDemand({action: "group.update", resourceId: "event"}, known))
+            .toEqual({permission: "group.manage", place: {scopeId: "event"}});
+    });
+
     it("become a proposal only when approval is what is missing", () => {
         const refusal = new ApiError("approval_required", "Needs approval.", 409, {requirements: [RULE]});
 

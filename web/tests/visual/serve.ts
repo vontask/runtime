@@ -2,6 +2,7 @@ import type {Page, Route} from "@playwright/test";
 
 import * as data from "./fixtures";
 import {uuid} from "./fixtures";
+import {bulkOperations, bulkPreview, contents} from "./group-fixtures";
 import {
     archivedTemplate,
     conversion,
@@ -74,12 +75,23 @@ const INSTALLATION: Readonly<Record<string, unknown>> = {
 const HANDLERS: Readonly<Record<string, Handler>> = {
     "": () => data.workspace,
     scopes: (_, [, id, part, detail]) => {
-        if (part === "move") {
-            return detail === "diff" ? data.diff : {...data.preview, violations: [], conflicts: []};
+        switch (part) {
+            case undefined:
+                return page(data.scopes);
+            case "move":
+                return detail === "diff" ? data.diff : {...data.preview, violations: [], conflicts: []};
+            case "contents":
+                return contents(data.scopes, id ?? "");
+            case "groups":
+            case "members":
+                return {items: [], incomplete: false};
+            default:
+                return page(data.entries.filter(item => item.scopeId === id));
         }
-
-        return id === undefined ? page(data.scopes) : page(data.entries.filter(item => item.scopeId === id));
     },
+    "bulk-operations": (_, [, id]) => id === "preview" ? bulkPreview : page(bulkOperations),
+    "instance-access-requests": () => page([]),
+    "instance-grants": () => page([]),
     environments: () => page(data.environments),
     agents: () => page(data.agents),
     capacity: () => data.capacity,

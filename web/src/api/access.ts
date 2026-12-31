@@ -65,11 +65,18 @@ export function listApplications(node: ScopeNode | undefined): readonly ScopeNod
     return node.scope.kind === "application" ? [node] : node.children.flatMap(listApplications);
 }
 
+/** Whether a scope or something that lives in it includes members from elsewhere. */
+export function reachesIncluded(node: ScopeNode): boolean {
+    return node.scope.includes || node.children.some(reachesIncluded);
+}
+
 export interface Place {
     /** Undefined asks about the workspace root. */
     readonly scopeId?: string | undefined;
     /** Undefined asks about every environment, which an environment-limited grant does not cover. */
     readonly environmentId?: string | undefined;
+    /** Also asks about access to this instance alone, which can reach further than access to its application. */
+    readonly instanceId?: string | undefined;
 }
 
 export type Grants = readonly Schema<"PrincipalGrant">[];
@@ -84,7 +91,15 @@ export function checkAccess(grants: Grants, tree: ScopeTree, permission: Permiss
         && (grant.environmentId === undefined || grant.environmentId === place.environmentId));
 }
 
+/** What the reader may do with instances through access to those instances alone. */
+export type InstanceAccess = ReadonlyMap<string, readonly Permission[]>;
+
+export function indexAccess(grants: readonly Schema<"PrincipalInstanceGrant">[]): InstanceAccess {
+    return new Map(grants.map(({instanceId, permissions}) => [instanceId, permissions]));
+}
+
 /** Whether a permission is held anywhere, which decides if a whole area is worth showing. */
-export function holdsAnywhere(grants: Grants, permission: Permission): boolean {
-    return grants.some(grant => grant.permissions.includes(permission));
+export function holdsAnywhere(grants: Grants, instances: InstanceAccess, permission: Permission): boolean {
+    return grants.some(grant => grant.permissions.includes(permission))
+        || [...instances.values()].some(permissions => permissions.includes(permission));
 }
