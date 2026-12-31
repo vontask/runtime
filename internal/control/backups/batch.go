@@ -157,6 +157,13 @@ func (handler *Handler) createBatch(ctx context.Context, workspace uuid.UUID, in
 			return nil, err
 		}
 
+		switch found.State {
+		case "missing":
+			return nil, fault.Conflict("backup_missing", "The original archive of this external backup is not available.")
+		case "archived":
+			return nil, fault.Conflict("backup_archived", "The original archive is in a storage class that has to be requested first.")
+		}
+
 		if found.State != "available" {
 			return nil, fault.Conflict("backup_unavailable", "Only a verified backup can be restored.")
 		}
@@ -639,7 +646,7 @@ func (handler *Handler) startBatchItem(
 			return handler.markItem(ctx, workspace, batch.ID, item.InstanceID, "failed", "backup_missing", "")
 		}
 
-		row, err := handler.createRestore(author, workspace, *batch.BackupID, &item.InstanceID)
+		row, err := handler.createRestore(author, workspace, *batch.BackupID, &item.InstanceID, false)
 
 		if err != nil {
 			state := "failed"

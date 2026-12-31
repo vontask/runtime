@@ -295,6 +295,24 @@ func (e AuditOutcome) Valid() bool {
 	}
 }
 
+// Defines values for BackupExternalPanel.
+const (
+	BackupExternalPanelPelican     BackupExternalPanel = "pelican"
+	BackupExternalPanelPterodactyl BackupExternalPanel = "pterodactyl"
+)
+
+// Valid indicates whether the value is a known member of the BackupExternalPanel enum.
+func (e BackupExternalPanel) Valid() bool {
+	switch e {
+	case BackupExternalPanelPelican:
+		return true
+	case BackupExternalPanelPterodactyl:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupOwner.
 const (
 	External BackupOwner = "external"
@@ -315,6 +333,7 @@ func (e BackupOwner) Valid() bool {
 
 // Defines values for BackupSource.
 const (
+	BackupSourceImport   BackupSource = "import"
 	BackupSourceManual   BackupSource = "manual"
 	BackupSourcePolicy   BackupSource = "policy"
 	BackupSourceWorkflow BackupSource = "workflow"
@@ -323,6 +342,8 @@ const (
 // Valid indicates whether the value is a known member of the BackupSource enum.
 func (e BackupSource) Valid() bool {
 	switch e {
+	case BackupSourceImport:
+		return true
 	case BackupSourceManual:
 		return true
 	case BackupSourcePolicy:
@@ -336,10 +357,12 @@ func (e BackupSource) Valid() bool {
 
 // Defines values for BackupState.
 const (
+	BackupStateArchived  BackupState = "archived"
 	BackupStateAvailable BackupState = "available"
 	BackupStateCreating  BackupState = "creating"
 	BackupStateDeleting  BackupState = "deleting"
 	BackupStateFailed    BackupState = "failed"
+	BackupStateMissing   BackupState = "missing"
 	BackupStateUploading BackupState = "uploading"
 	BackupStateVerifying BackupState = "verifying"
 )
@@ -347,6 +370,8 @@ const (
 // Valid indicates whether the value is a known member of the BackupState enum.
 func (e BackupState) Valid() bool {
 	switch e {
+	case BackupStateArchived:
+		return true
 	case BackupStateAvailable:
 		return true
 	case BackupStateCreating:
@@ -354,6 +379,8 @@ func (e BackupState) Valid() bool {
 	case BackupStateDeleting:
 		return true
 	case BackupStateFailed:
+		return true
+	case BackupStateMissing:
 		return true
 	case BackupStateUploading:
 		return true
@@ -451,6 +478,24 @@ func (e BackupBatchItemState) Valid() bool {
 	case BackupBatchItemStateSkipped:
 		return true
 	case BackupBatchItemStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupImportPanel.
+const (
+	BackupImportPanelPelican     BackupImportPanel = "pelican"
+	BackupImportPanelPterodactyl BackupImportPanel = "pterodactyl"
+)
+
+// Valid indicates whether the value is a known member of the BackupImportPanel enum.
+func (e BackupImportPanel) Valid() bool {
+	switch e {
+	case BackupImportPanelPelican:
+		return true
+	case BackupImportPanelPterodactyl:
 		return true
 	default:
 		return false
@@ -2499,10 +2544,12 @@ func (e WorkflowTrigger) Valid() bool {
 
 // Defines values for BackupStateFilter.
 const (
+	BackupStateFilterArchived  BackupStateFilter = "archived"
 	BackupStateFilterAvailable BackupStateFilter = "available"
 	BackupStateFilterCreating  BackupStateFilter = "creating"
 	BackupStateFilterDeleting  BackupStateFilter = "deleting"
 	BackupStateFilterFailed    BackupStateFilter = "failed"
+	BackupStateFilterMissing   BackupStateFilter = "missing"
 	BackupStateFilterUploading BackupStateFilter = "uploading"
 	BackupStateFilterVerifying BackupStateFilter = "verifying"
 )
@@ -2510,6 +2557,8 @@ const (
 // Valid indicates whether the value is a known member of the BackupStateFilter enum.
 func (e BackupStateFilter) Valid() bool {
 	switch e {
+	case BackupStateFilterArchived:
+		return true
 	case BackupStateFilterAvailable:
 		return true
 	case BackupStateFilterCreating:
@@ -2517,6 +2566,8 @@ func (e BackupStateFilter) Valid() bool {
 	case BackupStateFilterDeleting:
 		return true
 	case BackupStateFilterFailed:
+		return true
+	case BackupStateFilterMissing:
 		return true
 	case BackupStateFilterUploading:
 		return true
@@ -2547,10 +2598,12 @@ func (e ExportAccessParamsFormat) Valid() bool {
 
 // Defines values for ListBackupsParamsState.
 const (
+	ListBackupsParamsStateArchived  ListBackupsParamsState = "archived"
 	ListBackupsParamsStateAvailable ListBackupsParamsState = "available"
 	ListBackupsParamsStateCreating  ListBackupsParamsState = "creating"
 	ListBackupsParamsStateDeleting  ListBackupsParamsState = "deleting"
 	ListBackupsParamsStateFailed    ListBackupsParamsState = "failed"
+	ListBackupsParamsStateMissing   ListBackupsParamsState = "missing"
 	ListBackupsParamsStateUploading ListBackupsParamsState = "uploading"
 	ListBackupsParamsStateVerifying ListBackupsParamsState = "verifying"
 )
@@ -2558,6 +2611,8 @@ const (
 // Valid indicates whether the value is a known member of the ListBackupsParamsState enum.
 func (e ListBackupsParamsState) Valid() bool {
 	switch e {
+	case ListBackupsParamsStateArchived:
+		return true
 	case ListBackupsParamsStateAvailable:
 		return true
 	case ListBackupsParamsStateCreating:
@@ -2565,6 +2620,8 @@ func (e ListBackupsParamsState) Valid() bool {
 	case ListBackupsParamsStateDeleting:
 		return true
 	case ListBackupsParamsStateFailed:
+		return true
+	case ListBackupsParamsStateMissing:
 		return true
 	case ListBackupsParamsStateUploading:
 		return true
@@ -3304,32 +3361,48 @@ type Backup struct {
 	ArchiveTransferID *openapi_types.UUID `json:"archiveTransferId,omitempty"`
 
 	// Author Who performed an action. The name is the one recorded at the time.
-	Author             Actor               `json:"author"`
-	Code               *string             `json:"code,omitempty"`
-	CompletedAt        *time.Time          `json:"completedAt,omitempty"`
-	CreatedAt          time.Time           `json:"createdAt"`
-	EnvironmentID      openapi_types.UUID  `json:"environmentId"`
-	ID                 openapi_types.UUID  `json:"id"`
-	InstanceID         openapi_types.UUID  `json:"instanceId"`
-	Label              *string             `json:"label,omitempty"`
-	ManifestDigest     *string             `json:"manifestDigest,omitempty"`
-	ManifestProfile    *string             `json:"manifestProfile,omitempty"`
-	ManifestSize       *int64              `json:"manifestSize,omitempty"`
-	ManifestTransferID *openapi_types.UUID `json:"manifestTransferId,omitempty"`
-	Owner              BackupOwner         `json:"owner"`
-	PolicyID           *openapi_types.UUID `json:"policyId,omitempty"`
-	Protected          bool                `json:"protected"`
-	ProtectedAt        *time.Time          `json:"protectedAt,omitempty"`
-	ProtectedBy        *string             `json:"protectedBy,omitempty"`
-	Running            bool                `json:"running"`
-	Source             BackupSource        `json:"source"`
-	State              BackupState         `json:"state"`
-	UpdatedAt          time.Time           `json:"updatedAt"`
+	Author               Actor                `json:"author"`
+	Code                 *string              `json:"code,omitempty"`
+	CompletedAt          *time.Time           `json:"completedAt,omitempty"`
+	CreatedAt            time.Time            `json:"createdAt"`
+	EnvironmentID        openapi_types.UUID   `json:"environmentId"`
+	ExternalBackupID     *openapi_types.UUID  `json:"externalBackupId,omitempty"`
+	ExternalChecksum     *string              `json:"externalChecksum,omitempty"`
+	ExternalCompletedAt  *time.Time           `json:"externalCompletedAt,omitempty"`
+	ExternalIgnoredFiles *[]string            `json:"externalIgnoredFiles,omitempty"`
+	ExternalLocked       *bool                `json:"externalLocked,omitempty"`
+	ExternalName         *string              `json:"externalName,omitempty"`
+	ExternalPanel        *BackupExternalPanel `json:"externalPanel,omitempty"`
+	ExternalServerID     *openapi_types.UUID  `json:"externalServerId,omitempty"`
+	ExternalSize         *int64               `json:"externalSize,omitempty"`
+	ExternalVerifiedAt   *time.Time           `json:"externalVerifiedAt,omitempty"`
+	HandoverAt           *time.Time           `json:"handoverAt,omitempty"`
+	HandoverBy           *string              `json:"handoverBy,omitempty"`
+	ID                   openapi_types.UUID   `json:"id"`
+	InstanceID           openapi_types.UUID   `json:"instanceId"`
+	Label                *string              `json:"label,omitempty"`
+	ManifestDigest       *string              `json:"manifestDigest,omitempty"`
+	ManifestProfile      *string              `json:"manifestProfile,omitempty"`
+	ManifestSize         *int64               `json:"manifestSize,omitempty"`
+	ManifestTransferID   *openapi_types.UUID  `json:"manifestTransferId,omitempty"`
+	OriginalProfile      *string              `json:"originalProfile,omitempty"`
+	Owner                BackupOwner          `json:"owner"`
+	PolicyID             *openapi_types.UUID  `json:"policyId,omitempty"`
+	Protected            bool                 `json:"protected"`
+	ProtectedAt          *time.Time           `json:"protectedAt,omitempty"`
+	ProtectedBy          *string              `json:"protectedBy,omitempty"`
+	Running              bool                 `json:"running"`
+	Source               BackupSource         `json:"source"`
+	State                BackupState          `json:"state"`
+	UpdatedAt            time.Time            `json:"updatedAt"`
 
 	// Volumes The volume names selected when the backup was created. Empty means every persistent volume.
 	Volumes     *[]string          `json:"volumes,omitempty"`
 	WorkspaceID openapi_types.UUID `json:"workspaceId"`
 }
+
+// BackupExternalPanel defines model for Backup.ExternalPanel.
+type BackupExternalPanel string
 
 // BackupOwner defines model for Backup.Owner.
 type BackupOwner string
@@ -3439,6 +3512,31 @@ type BackupExemptionCreate struct {
 type BackupExemptionList struct {
 	Items []BackupExemption `json:"items"`
 }
+
+// BackupHandover defines model for BackupHandover.
+type BackupHandover struct {
+	// Profile Backup profile to receive the copy. Defaults to the assigned backups profile.
+	Profile *string `json:"profile,omitempty"`
+}
+
+// BackupImport defines model for BackupImport.
+type BackupImport struct {
+	Checksum      *string            `json:"checksum,omitempty"`
+	CompletedAt   time.Time          `json:"completedAt"`
+	IgnoredFiles  *[]string          `json:"ignoredFiles,omitempty"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+	Key           string             `json:"key"`
+	Locked        *bool              `json:"locked,omitempty"`
+	Name          string             `json:"name"`
+	Panel         BackupImportPanel  `json:"panel"`
+	PanelBackupID openapi_types.UUID `json:"panelBackupId"`
+	Profile       string             `json:"profile"`
+	ServerID      openapi_types.UUID `json:"serverId"`
+	Size          int64              `json:"size"`
+}
+
+// BackupImportPanel defines model for BackupImport.Panel.
+type BackupImportPanel string
 
 // BackupInstanceRef defines model for BackupInstanceRef.
 type BackupInstanceRef struct {
@@ -3553,6 +3651,9 @@ type BackupRestoreState string
 
 // BackupRestoreCreate defines model for BackupRestoreCreate.
 type BackupRestoreCreate struct {
+	// ConfirmUnverified Confirm restoring an external backup whose panel record has no checksum.
+	ConfirmUnverified *bool `json:"confirmUnverified,omitempty"`
+
 	// InstanceID Target instance. Defaults to the backup's own instance.
 	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
 }
@@ -9145,6 +9246,12 @@ type PutBackupPolicyScheduleJSONRequestBody = BackupScheduleInput
 // CreateBackupJSONRequestBody defines body for CreateBackup for application/json ContentType.
 type CreateBackupJSONRequestBody = BackupCreate
 
+// ImportBackupJSONRequestBody defines body for ImportBackup for application/json ContentType.
+type ImportBackupJSONRequestBody = BackupImport
+
+// HandoverBackupJSONRequestBody defines body for HandoverBackup for application/json ContentType.
+type HandoverBackupJSONRequestBody = BackupHandover
+
 // ProtectBackupJSONRequestBody defines body for ProtectBackup for application/json ContentType.
 type ProtectBackupJSONRequestBody = BackupProtection
 
@@ -9702,6 +9809,9 @@ type ServerInterface interface {
 	// CreateBackup Back up one instance.
 	// (POST /workspaces/{workspaceId}/backups)
 	CreateBackup(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ImportBackup Import a Pterodactyl or Pelican backup by reference.
+	// (POST /workspaces/{workspaceId}/backups/imports)
+	ImportBackup(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// GetBackupSummary Count backups and storage for the workspace, a scope, or an instance.
 	// (GET /workspaces/{workspaceId}/backups/summary)
 	GetBackupSummary(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params GetBackupSummaryParams)
@@ -9711,6 +9821,9 @@ type ServerInterface interface {
 	// GetBackup Read one backup.
 	// (GET /workspaces/{workspaceId}/backups/{backupId})
 	GetBackup(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupID openapi_types.UUID)
+	// HandoverBackup Copy an external panel backup into Runtime backup storage.
+	// (POST /workspaces/{workspaceId}/backups/{backupId}/handover)
+	HandoverBackup(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupID openapi_types.UUID)
 	// ProtectBackup Protect or unprotect a backup.
 	// (POST /workspaces/{workspaceId}/backups/{backupId}/protect)
 	ProtectBackup(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupID openapi_types.UUID)
@@ -14648,6 +14761,32 @@ func (siw *ServerInterfaceWrapper) CreateBackup(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ImportBackup operation middleware
+func (siw *ServerInterfaceWrapper) ImportBackup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportBackup(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetBackupSummary operation middleware
 func (siw *ServerInterfaceWrapper) GetBackupSummary(w http.ResponseWriter, r *http.Request) {
 
@@ -14764,6 +14903,41 @@ func (siw *ServerInterfaceWrapper) GetBackup(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetBackup(w, r, workspaceID, backupID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HandoverBackup operation middleware
+func (siw *ServerInterfaceWrapper) HandoverBackup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "backupId" -------------
+	var backupID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "backupId", r.PathValue("backupId"), &backupID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backupId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HandoverBackup(w, r, workspaceID, backupID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26010,11 +26184,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule/next-runs", wrapper.PreviewBackupPolicySchedule)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backups", wrapper.ListBackups)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backups", wrapper.CreateBackup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backups/imports", wrapper.ImportBackup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backups/summary", wrapper.GetBackupSummary)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/backups/{backupId}", wrapper.DeleteBackup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backups/{backupId}", wrapper.GetBackup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backups/{backupId}/protect", wrapper.ProtectBackup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backups/{backupId}/restore", wrapper.RestoreBackup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backups/{backupId}/handover", wrapper.HandoverBackup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/backups", wrapper.ListInstanceBackups)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/backups", wrapper.CreateInstanceBackup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/backup-policies", wrapper.GetInstanceBackupPolicies)

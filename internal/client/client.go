@@ -296,6 +296,24 @@ func (e AuditOutcome) Valid() bool {
 	}
 }
 
+// Defines values for BackupExternalPanel.
+const (
+	BackupExternalPanelPelican     BackupExternalPanel = "pelican"
+	BackupExternalPanelPterodactyl BackupExternalPanel = "pterodactyl"
+)
+
+// Valid indicates whether the value is a known member of the BackupExternalPanel enum.
+func (e BackupExternalPanel) Valid() bool {
+	switch e {
+	case BackupExternalPanelPelican:
+		return true
+	case BackupExternalPanelPterodactyl:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupOwner.
 const (
 	External BackupOwner = "external"
@@ -316,6 +334,7 @@ func (e BackupOwner) Valid() bool {
 
 // Defines values for BackupSource.
 const (
+	BackupSourceImport   BackupSource = "import"
 	BackupSourceManual   BackupSource = "manual"
 	BackupSourcePolicy   BackupSource = "policy"
 	BackupSourceWorkflow BackupSource = "workflow"
@@ -324,6 +343,8 @@ const (
 // Valid indicates whether the value is a known member of the BackupSource enum.
 func (e BackupSource) Valid() bool {
 	switch e {
+	case BackupSourceImport:
+		return true
 	case BackupSourceManual:
 		return true
 	case BackupSourcePolicy:
@@ -337,10 +358,12 @@ func (e BackupSource) Valid() bool {
 
 // Defines values for BackupState.
 const (
+	BackupStateArchived  BackupState = "archived"
 	BackupStateAvailable BackupState = "available"
 	BackupStateCreating  BackupState = "creating"
 	BackupStateDeleting  BackupState = "deleting"
 	BackupStateFailed    BackupState = "failed"
+	BackupStateMissing   BackupState = "missing"
 	BackupStateUploading BackupState = "uploading"
 	BackupStateVerifying BackupState = "verifying"
 )
@@ -348,6 +371,8 @@ const (
 // Valid indicates whether the value is a known member of the BackupState enum.
 func (e BackupState) Valid() bool {
 	switch e {
+	case BackupStateArchived:
+		return true
 	case BackupStateAvailable:
 		return true
 	case BackupStateCreating:
@@ -355,6 +380,8 @@ func (e BackupState) Valid() bool {
 	case BackupStateDeleting:
 		return true
 	case BackupStateFailed:
+		return true
+	case BackupStateMissing:
 		return true
 	case BackupStateUploading:
 		return true
@@ -452,6 +479,24 @@ func (e BackupBatchItemState) Valid() bool {
 	case BackupBatchItemStateSkipped:
 		return true
 	case BackupBatchItemStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupImportPanel.
+const (
+	BackupImportPanelPelican     BackupImportPanel = "pelican"
+	BackupImportPanelPterodactyl BackupImportPanel = "pterodactyl"
+)
+
+// Valid indicates whether the value is a known member of the BackupImportPanel enum.
+func (e BackupImportPanel) Valid() bool {
+	switch e {
+	case BackupImportPanelPelican:
+		return true
+	case BackupImportPanelPterodactyl:
 		return true
 	default:
 		return false
@@ -2500,10 +2545,12 @@ func (e WorkflowTrigger) Valid() bool {
 
 // Defines values for BackupStateFilter.
 const (
+	BackupStateFilterArchived  BackupStateFilter = "archived"
 	BackupStateFilterAvailable BackupStateFilter = "available"
 	BackupStateFilterCreating  BackupStateFilter = "creating"
 	BackupStateFilterDeleting  BackupStateFilter = "deleting"
 	BackupStateFilterFailed    BackupStateFilter = "failed"
+	BackupStateFilterMissing   BackupStateFilter = "missing"
 	BackupStateFilterUploading BackupStateFilter = "uploading"
 	BackupStateFilterVerifying BackupStateFilter = "verifying"
 )
@@ -2511,6 +2558,8 @@ const (
 // Valid indicates whether the value is a known member of the BackupStateFilter enum.
 func (e BackupStateFilter) Valid() bool {
 	switch e {
+	case BackupStateFilterArchived:
+		return true
 	case BackupStateFilterAvailable:
 		return true
 	case BackupStateFilterCreating:
@@ -2518,6 +2567,8 @@ func (e BackupStateFilter) Valid() bool {
 	case BackupStateFilterDeleting:
 		return true
 	case BackupStateFilterFailed:
+		return true
+	case BackupStateFilterMissing:
 		return true
 	case BackupStateFilterUploading:
 		return true
@@ -2548,10 +2599,12 @@ func (e ExportAccessParamsFormat) Valid() bool {
 
 // Defines values for ListBackupsParamsState.
 const (
+	ListBackupsParamsStateArchived  ListBackupsParamsState = "archived"
 	ListBackupsParamsStateAvailable ListBackupsParamsState = "available"
 	ListBackupsParamsStateCreating  ListBackupsParamsState = "creating"
 	ListBackupsParamsStateDeleting  ListBackupsParamsState = "deleting"
 	ListBackupsParamsStateFailed    ListBackupsParamsState = "failed"
+	ListBackupsParamsStateMissing   ListBackupsParamsState = "missing"
 	ListBackupsParamsStateUploading ListBackupsParamsState = "uploading"
 	ListBackupsParamsStateVerifying ListBackupsParamsState = "verifying"
 )
@@ -2559,6 +2612,8 @@ const (
 // Valid indicates whether the value is a known member of the ListBackupsParamsState enum.
 func (e ListBackupsParamsState) Valid() bool {
 	switch e {
+	case ListBackupsParamsStateArchived:
+		return true
 	case ListBackupsParamsStateAvailable:
 		return true
 	case ListBackupsParamsStateCreating:
@@ -2566,6 +2621,8 @@ func (e ListBackupsParamsState) Valid() bool {
 	case ListBackupsParamsStateDeleting:
 		return true
 	case ListBackupsParamsStateFailed:
+		return true
+	case ListBackupsParamsStateMissing:
 		return true
 	case ListBackupsParamsStateUploading:
 		return true
@@ -3305,32 +3362,48 @@ type Backup struct {
 	ArchiveTransferID *openapi_types.UUID `json:"archiveTransferId,omitempty"`
 
 	// Author Who performed an action. The name is the one recorded at the time.
-	Author             Actor               `json:"author"`
-	Code               *string             `json:"code,omitempty"`
-	CompletedAt        *time.Time          `json:"completedAt,omitempty"`
-	CreatedAt          time.Time           `json:"createdAt"`
-	EnvironmentID      openapi_types.UUID  `json:"environmentId"`
-	ID                 openapi_types.UUID  `json:"id"`
-	InstanceID         openapi_types.UUID  `json:"instanceId"`
-	Label              *string             `json:"label,omitempty"`
-	ManifestDigest     *string             `json:"manifestDigest,omitempty"`
-	ManifestProfile    *string             `json:"manifestProfile,omitempty"`
-	ManifestSize       *int64              `json:"manifestSize,omitempty"`
-	ManifestTransferID *openapi_types.UUID `json:"manifestTransferId,omitempty"`
-	Owner              BackupOwner         `json:"owner"`
-	PolicyID           *openapi_types.UUID `json:"policyId,omitempty"`
-	Protected          bool                `json:"protected"`
-	ProtectedAt        *time.Time          `json:"protectedAt,omitempty"`
-	ProtectedBy        *string             `json:"protectedBy,omitempty"`
-	Running            bool                `json:"running"`
-	Source             BackupSource        `json:"source"`
-	State              BackupState         `json:"state"`
-	UpdatedAt          time.Time           `json:"updatedAt"`
+	Author               Actor                `json:"author"`
+	Code                 *string              `json:"code,omitempty"`
+	CompletedAt          *time.Time           `json:"completedAt,omitempty"`
+	CreatedAt            time.Time            `json:"createdAt"`
+	EnvironmentID        openapi_types.UUID   `json:"environmentId"`
+	ExternalBackupID     *openapi_types.UUID  `json:"externalBackupId,omitempty"`
+	ExternalChecksum     *string              `json:"externalChecksum,omitempty"`
+	ExternalCompletedAt  *time.Time           `json:"externalCompletedAt,omitempty"`
+	ExternalIgnoredFiles *[]string            `json:"externalIgnoredFiles,omitempty"`
+	ExternalLocked       *bool                `json:"externalLocked,omitempty"`
+	ExternalName         *string              `json:"externalName,omitempty"`
+	ExternalPanel        *BackupExternalPanel `json:"externalPanel,omitempty"`
+	ExternalServerID     *openapi_types.UUID  `json:"externalServerId,omitempty"`
+	ExternalSize         *int64               `json:"externalSize,omitempty"`
+	ExternalVerifiedAt   *time.Time           `json:"externalVerifiedAt,omitempty"`
+	HandoverAt           *time.Time           `json:"handoverAt,omitempty"`
+	HandoverBy           *string              `json:"handoverBy,omitempty"`
+	ID                   openapi_types.UUID   `json:"id"`
+	InstanceID           openapi_types.UUID   `json:"instanceId"`
+	Label                *string              `json:"label,omitempty"`
+	ManifestDigest       *string              `json:"manifestDigest,omitempty"`
+	ManifestProfile      *string              `json:"manifestProfile,omitempty"`
+	ManifestSize         *int64               `json:"manifestSize,omitempty"`
+	ManifestTransferID   *openapi_types.UUID  `json:"manifestTransferId,omitempty"`
+	OriginalProfile      *string              `json:"originalProfile,omitempty"`
+	Owner                BackupOwner          `json:"owner"`
+	PolicyID             *openapi_types.UUID  `json:"policyId,omitempty"`
+	Protected            bool                 `json:"protected"`
+	ProtectedAt          *time.Time           `json:"protectedAt,omitempty"`
+	ProtectedBy          *string              `json:"protectedBy,omitempty"`
+	Running              bool                 `json:"running"`
+	Source               BackupSource         `json:"source"`
+	State                BackupState          `json:"state"`
+	UpdatedAt            time.Time            `json:"updatedAt"`
 
 	// Volumes The volume names selected when the backup was created. Empty means every persistent volume.
 	Volumes     *[]string          `json:"volumes,omitempty"`
 	WorkspaceID openapi_types.UUID `json:"workspaceId"`
 }
+
+// BackupExternalPanel defines model for Backup.ExternalPanel.
+type BackupExternalPanel string
 
 // BackupOwner defines model for Backup.Owner.
 type BackupOwner string
@@ -3440,6 +3513,31 @@ type BackupExemptionCreate struct {
 type BackupExemptionList struct {
 	Items []BackupExemption `json:"items"`
 }
+
+// BackupHandover defines model for BackupHandover.
+type BackupHandover struct {
+	// Profile Backup profile to receive the copy. Defaults to the assigned backups profile.
+	Profile *string `json:"profile,omitempty"`
+}
+
+// BackupImport defines model for BackupImport.
+type BackupImport struct {
+	Checksum      *string            `json:"checksum,omitempty"`
+	CompletedAt   time.Time          `json:"completedAt"`
+	IgnoredFiles  *[]string          `json:"ignoredFiles,omitempty"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+	Key           string             `json:"key"`
+	Locked        *bool              `json:"locked,omitempty"`
+	Name          string             `json:"name"`
+	Panel         BackupImportPanel  `json:"panel"`
+	PanelBackupID openapi_types.UUID `json:"panelBackupId"`
+	Profile       string             `json:"profile"`
+	ServerID      openapi_types.UUID `json:"serverId"`
+	Size          int64              `json:"size"`
+}
+
+// BackupImportPanel defines model for BackupImport.Panel.
+type BackupImportPanel string
 
 // BackupInstanceRef defines model for BackupInstanceRef.
 type BackupInstanceRef struct {
@@ -3554,6 +3652,9 @@ type BackupRestoreState string
 
 // BackupRestoreCreate defines model for BackupRestoreCreate.
 type BackupRestoreCreate struct {
+	// ConfirmUnverified Confirm restoring an external backup whose panel record has no checksum.
+	ConfirmUnverified *bool `json:"confirmUnverified,omitempty"`
+
 	// InstanceID Target instance. Defaults to the backup's own instance.
 	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
 }
@@ -9146,6 +9247,12 @@ type PutBackupPolicyScheduleJSONRequestBody = BackupScheduleInput
 // CreateBackupJSONRequestBody defines body for CreateBackup for application/json ContentType.
 type CreateBackupJSONRequestBody = BackupCreate
 
+// ImportBackupJSONRequestBody defines body for ImportBackup for application/json ContentType.
+type ImportBackupJSONRequestBody = BackupImport
+
+// HandoverBackupJSONRequestBody defines body for HandoverBackup for application/json ContentType.
+type HandoverBackupJSONRequestBody = BackupHandover
+
 // ProtectBackupJSONRequestBody defines body for ProtectBackup for application/json ContentType.
 type ProtectBackupJSONRequestBody = BackupProtection
 
@@ -10493,6 +10600,20 @@ type ClientInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/backups (the `CreateBackup` operationId).
 	CreateBackup(ctx context.Context, workspaceID WorkspaceID, body CreateBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ImportBackupWithBody Import a Pterodactyl or Pelican backup by reference.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/imports (the `ImportBackup` operationId).
+	ImportBackupWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImportBackup Import a Pterodactyl or Pelican backup by reference.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/imports (the `ImportBackup` operationId).
+	ImportBackup(ctx context.Context, workspaceID WorkspaceID, body ImportBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetBackupSummary Count backups and storage for the workspace, a scope, or an instance.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/backups/summary (the `GetBackupSummary` operationId).
@@ -10507,6 +10628,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/backups/{backupId} (the `GetBackup` operationId).
 	GetBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HandoverBackupWithBody Copy an external panel backup into Runtime backup storage.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/handover (the `HandoverBackup` operationId).
+	HandoverBackupWithBody(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HandoverBackup Copy an external panel backup into Runtime backup storage.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/handover (the `HandoverBackup` operationId).
+	HandoverBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body HandoverBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ProtectBackupWithBody Protect or unprotect a backup.
 	//
@@ -15210,6 +15345,40 @@ func (c *Client) CreateBackup(ctx context.Context, workspaceID WorkspaceID, body
 	return c.Client.Do(req)
 }
 
+// ImportBackupWithBody Import a Pterodactyl or Pelican backup by reference.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/imports (the `ImportBackup` operationId).
+func (c *Client) ImportBackupWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportBackupRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ImportBackup Import a Pterodactyl or Pelican backup by reference.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/imports (the `ImportBackup` operationId).
+func (c *Client) ImportBackup(ctx context.Context, workspaceID WorkspaceID, body ImportBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportBackupRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetBackupSummary Count backups and storage for the workspace, a scope, or an instance.
 //
 // Corresponds with GET /workspaces/{workspaceId}/backups/summary (the `GetBackupSummary` operationId).
@@ -15245,6 +15414,40 @@ func (c *Client) DeleteBackup(ctx context.Context, workspaceID WorkspaceID, back
 // Corresponds with GET /workspaces/{workspaceId}/backups/{backupId} (the `GetBackup` operationId).
 func (c *Client) GetBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetBackupRequest(c.Server, workspaceID, backupID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HandoverBackupWithBody Copy an external panel backup into Runtime backup storage.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/handover (the `HandoverBackup` operationId).
+func (c *Client) HandoverBackupWithBody(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHandoverBackupRequestWithBody(c.Server, workspaceID, backupID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HandoverBackup Copy an external panel backup into Runtime backup storage.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/handover (the `HandoverBackup` operationId).
+func (c *Client) HandoverBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body HandoverBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHandoverBackupRequest(c.Server, workspaceID, backupID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -26354,6 +26557,53 @@ func NewCreateBackupRequestWithBody(server string, workspaceID WorkspaceID, cont
 	return req, nil
 }
 
+// NewImportBackupRequest calls the generic ImportBackup builder with application/json body
+func NewImportBackupRequest(server string, workspaceID WorkspaceID, body ImportBackupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewImportBackupRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewImportBackupRequestWithBody constructs an http.Request for the ImportBackup method, with any body, and a specified content type
+func NewImportBackupRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backups/imports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetBackupSummaryRequest constructs an http.Request for the GetBackupSummary method
 func NewGetBackupSummaryRequest(server string, workspaceID WorkspaceID, params *GetBackupSummaryParams) (*http.Request, error) {
 	var err error
@@ -26505,6 +26755,60 @@ func NewGetBackupRequest(server string, workspaceID WorkspaceID, backupID openap
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewHandoverBackupRequest calls the generic HandoverBackup builder with application/json body
+func NewHandoverBackupRequest(server string, workspaceID WorkspaceID, backupID openapi_types.UUID, body HandoverBackupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewHandoverBackupRequestWithBody(server, workspaceID, backupID, "application/json", bodyReader)
+}
+
+// NewHandoverBackupRequestWithBody constructs an http.Request for the HandoverBackup method, with any body, and a specified content type
+func NewHandoverBackupRequestWithBody(server string, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupId", backupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backups/" + pathParam1 + "/handover"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -41513,6 +41817,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/backups (the `CreateBackup` operationId).
 	CreateBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupResponse, error)
 
+	// ImportBackupWithBodyWithResponse Import a Pterodactyl or Pelican backup by reference.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/imports (the `ImportBackup` operationId).
+	ImportBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportBackupResponse, error)
+
+	// ImportBackupWithResponse Import a Pterodactyl or Pelican backup by reference.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/imports (the `ImportBackup` operationId).
+	ImportBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, body ImportBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportBackupResponse, error)
+
 	// GetBackupSummaryWithResponse Count backups and storage for the workspace, a scope, or an instance.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -41533,6 +41851,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/backups/{backupId} (the `GetBackup` operationId).
 	GetBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupResponse, error)
+
+	// HandoverBackupWithBodyWithResponse Copy an external panel backup into Runtime backup storage.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/handover (the `HandoverBackup` operationId).
+	HandoverBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HandoverBackupResponse, error)
+
+	// HandoverBackupWithResponse Copy an external panel backup into Runtime backup storage.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/handover (the `HandoverBackup` operationId).
+	HandoverBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body HandoverBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*HandoverBackupResponse, error)
 
 	// ProtectBackupWithBodyWithResponse Protect or unprotect a backup.
 	//
@@ -49080,6 +49412,61 @@ func (r CreateBackupResponse) ContentType() string {
 	return ""
 }
 
+type ImportBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Backup
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Backup
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ImportBackupResponse) GetJSON200() *Backup {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ImportBackupResponse) GetJSON201() *Backup {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ImportBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ImportBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ImportBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ImportBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ImportBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetBackupSummaryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -49211,6 +49598,54 @@ func (r GetBackupResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type HandoverBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Backup
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r HandoverBackupResponse) GetJSON200() *Backup {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r HandoverBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r HandoverBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r HandoverBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r HandoverBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r HandoverBackupResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -62110,6 +62545,32 @@ func (c *ClientWithResponses) CreateBackupWithResponse(ctx context.Context, work
 	return ParseCreateBackupResponse(rsp)
 }
 
+// ImportBackupWithBodyWithResponse Import a Pterodactyl or Pelican backup by reference.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/imports (the `ImportBackup` operationId).
+func (c *ClientWithResponses) ImportBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportBackupResponse, error) {
+	rsp, err := c.ImportBackupWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportBackupResponse(rsp)
+}
+
+// ImportBackupWithResponse Import a Pterodactyl or Pelican backup by reference.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/imports (the `ImportBackup` operationId).
+func (c *ClientWithResponses) ImportBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, body ImportBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportBackupResponse, error) {
+	rsp, err := c.ImportBackup(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportBackupResponse(rsp)
+}
+
 // GetBackupSummaryWithResponse Count backups and storage for the workspace, a scope, or an instance.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -62147,6 +62608,32 @@ func (c *ClientWithResponses) GetBackupWithResponse(ctx context.Context, workspa
 		return nil, err
 	}
 	return ParseGetBackupResponse(rsp)
+}
+
+// HandoverBackupWithBodyWithResponse Copy an external panel backup into Runtime backup storage.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/handover (the `HandoverBackup` operationId).
+func (c *ClientWithResponses) HandoverBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HandoverBackupResponse, error) {
+	rsp, err := c.HandoverBackupWithBody(ctx, workspaceID, backupID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHandoverBackupResponse(rsp)
+}
+
+// HandoverBackupWithResponse Copy an external panel backup into Runtime backup storage.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/handover (the `HandoverBackup` operationId).
+func (c *ClientWithResponses) HandoverBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body HandoverBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*HandoverBackupResponse, error) {
+	rsp, err := c.HandoverBackup(ctx, workspaceID, backupID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHandoverBackupResponse(rsp)
 }
 
 // ProtectBackupWithBodyWithResponse Protect or unprotect a backup.
@@ -70063,6 +70550,46 @@ func ParseCreateBackupResponse(rsp *http.Response) (*CreateBackupResponse, error
 	return response, nil
 }
 
+// ParseImportBackupResponse parses an HTTP response from a ImportBackupWithResponse call
+func ParseImportBackupResponse(rsp *http.Response) (*ImportBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ImportBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Backup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Backup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetBackupSummaryResponse parses an HTTP response from a GetBackupSummaryWithResponse call
 func ParseGetBackupSummaryResponse(rsp *http.Response) (*GetBackupSummaryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -70134,6 +70661,39 @@ func ParseGetBackupResponse(rsp *http.Response) (*GetBackupResponse, error) {
 	}
 
 	response := &GetBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Backup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseHandoverBackupResponse parses an HTTP response from a HandoverBackupWithResponse call
+func ParseHandoverBackupResponse(rsp *http.Response) (*HandoverBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &HandoverBackupResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

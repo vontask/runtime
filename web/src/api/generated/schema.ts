@@ -5230,6 +5230,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/backups/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import a Pterodactyl or Pelican backup by reference. */
+        post: operations["importBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/backups/summary": {
         parameters: {
             query?: never;
@@ -5304,6 +5323,26 @@ export interface paths {
         put?: never;
         /** Restore a backup onto its instance or another instance. */
         post: operations["restoreBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups/{backupId}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy an external panel backup into Runtime backup storage. */
+        post: operations["handoverBackup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9989,7 +10028,7 @@ export interface components {
             /** Format: uuid */
             policyId?: string;
             /** @enum {string} */
-            source: "manual" | "policy" | "workflow";
+            source: "manual" | "policy" | "workflow" | "import";
             /** @enum {string} */
             owner: "runtime" | "external";
             label?: string;
@@ -10000,7 +10039,7 @@ export interface components {
             protectedAt?: string;
             protectedBy?: string;
             /** @enum {string} */
-            state: "creating" | "uploading" | "verifying" | "available" | "failed" | "deleting";
+            state: "creating" | "uploading" | "verifying" | "available" | "failed" | "deleting" | "missing" | "archived";
             code?: string;
             running: boolean;
             /** Format: uuid */
@@ -10015,6 +10054,26 @@ export interface components {
             /** Format: int64 */
             manifestSize?: number;
             manifestProfile?: string;
+            /** @enum {string} */
+            externalPanel?: "pterodactyl" | "pelican";
+            /** Format: uuid */
+            externalBackupId?: string;
+            /** Format: uuid */
+            externalServerId?: string;
+            externalName?: string;
+            externalChecksum?: string;
+            /** Format: int64 */
+            externalSize?: number;
+            externalLocked?: boolean;
+            /** Format: date-time */
+            externalCompletedAt?: string;
+            externalIgnoredFiles?: string[];
+            /** Format: date-time */
+            externalVerifiedAt?: string;
+            originalProfile?: string;
+            /** Format: date-time */
+            handoverAt?: string;
+            handoverBy?: string;
             author: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;
@@ -10022,6 +10081,31 @@ export interface components {
             updatedAt: string;
             /** Format: date-time */
             completedAt?: string;
+        };
+        BackupImport: {
+            /** Format: uuid */
+            instanceId: string;
+            /** @enum {string} */
+            panel: "pterodactyl" | "pelican";
+            /** Format: uuid */
+            panelBackupId: string;
+            /** Format: uuid */
+            serverId: string;
+            name: string;
+            /** Format: int64 */
+            size: number;
+            checksum?: string;
+            /** Format: date-time */
+            completedAt: string;
+            /** @default false */
+            locked?: boolean;
+            ignoredFiles?: string[];
+            profile: string;
+            key: string;
+        };
+        BackupHandover: {
+            /** @description Backup profile to receive the copy. Defaults to the assigned backups profile. */
+            profile?: string;
         };
         BackupPage: {
             items: components["schemas"]["Backup"][];
@@ -10054,6 +10138,8 @@ export interface components {
              * @description Target instance. Defaults to the backup's own instance.
              */
             instanceId?: string;
+            /** @description Confirm restoring an external backup whose panel record has no checksum. */
+            confirmUnverified?: boolean;
         };
         BackupRestore: {
             /** Format: uuid */
@@ -10378,7 +10464,7 @@ export interface components {
         SecretId: string;
         ReleaseId: string;
         InstanceFilter: string;
-        BackupStateFilter: "creating" | "uploading" | "verifying" | "available" | "failed" | "deleting";
+        BackupStateFilter: "creating" | "uploading" | "verifying" | "available" | "failed" | "deleting" | "missing" | "archived";
         ProtectedFilter: boolean;
         Limit: number;
         /** @description The `nextCursor` of the previous page. */
@@ -18794,6 +18880,42 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    importBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupImport"];
+            };
+        };
+        responses: {
+            /** @description Updated backup */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            /** @description Imported backup */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getBackupSummary: {
         parameters: {
             query?: {
@@ -18917,6 +19039,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupRestore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    handoverBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BackupHandover"];
+            };
+        };
+        responses: {
+            /** @description Backup now owned by Runtime */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
                 };
             };
             default: components["responses"]["Error"];

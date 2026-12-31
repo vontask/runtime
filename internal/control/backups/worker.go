@@ -7,12 +7,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/vontask/runtime/internal/asset"
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
@@ -502,8 +504,15 @@ func (handler *Handler) pumpRestore(ctx context.Context, workspace, restoreID uu
 			return
 		}
 
+		if restore.State == "manifest" && backup.Owner == "external" && backup.ManifestProfile == nil {
+			handler.pumpDerivedManifest(ctx, workspace, restore, backup, logger)
+
+			return
+		}
+
 		var transferID uuid.UUID
-		var profile, key string
+		var store asset.Store
+		var key string
 		var digest string
 		var size int64
 
@@ -515,8 +524,16 @@ func (handler *Handler) pumpRestore(ctx context.Context, workspace, restoreID uu
 			}
 
 			transferID = *restore.ArchiveTransfer
-			profile, key = value(backup.ArchiveProfile), value(backup.ArchiveKey)
+			key = value(backup.ArchiveKey)
 			digest, size = value(backup.ArchiveDigest), value(backup.ArchiveSize)
+
+			store, err = handler.archiveStore(ctx, backup)
+
+			if err != nil {
+				handler.failRestore(ctx, workspace, restoreID, codeOf(err))
+
+				return
+			}
 		} else {
 			if restore.ManifestTransfer == nil {
 				handler.failRestore(ctx, workspace, restoreID, "transfer_missing")
@@ -525,18 +542,26 @@ func (handler *Handler) pumpRestore(ctx context.Context, workspace, restoreID uu
 			}
 
 			transferID = *restore.ManifestTransfer
-			profile, key = value(backup.ManifestProfile), value(backup.ManifestKey)
+			key = value(backup.ManifestKey)
 			digest, size = value(backup.ManifestDigest), value(backup.ManifestSize)
+
+			store, err = handler.place(ctx, value(backup.ManifestProfile))
+
+			if err != nil {
+				handler.failRestore(ctx, workspace, restoreID, codeOf(err))
+
+				return
+			}
 		}
 
-		if err := handler.verifyObject(ctx, profile, key, digest, size); err != nil {
+		if err := handler.verifyObject(ctx, store, key, digest, size); err != nil {
 			handler.cancelTransfer(ctx, workspace, transferID)
-			handler.failRestore(ctx, workspace, restoreID, "digest_mismatch")
+			handler.failRestore(ctx, workspace, restoreID, restoreCode(err))
 
 			return
 		}
 
-		state, code, err := handler.stageTransfer(ctx, workspace, restoreID, transferID, profile, key)
+		state, code, err := handler.stageTransfer(ctx, workspace, restoreID, transferID, store, key)
 
 		if err != nil {
 			logger.WarnContext(ctx, "A restore could not stage its content.", "error", err)
@@ -579,6 +604,97 @@ func (handler *Handler) pumpRestore(ctx context.Context, workspace, restoreID uu
 	}
 }
 
+func (handler *Handler) archiveStore(ctx context.Context, backup *backupRow) (asset.Store, error) {
+	if backup.Owner != "external" {
+		return handler.place(ctx, value(backup.ArchiveProfile))
+	}
+
+	if handler.sources == nil {
+		return nil, fault.Unavailable("storage_missing", "This installation has no storage configured for imports.", nil)
+	}
+
+	if backup.ArchiveProfile == nil {
+		return nil, fault.Conflict("backup_missing", "The original archive of this external backup is not available.")
+	}
+
+	return handler.sources.Find(ctx, *backup.ArchiveProfile)
+}
+
+func restoreCode(err error) string {
+	var failure *fault.Error
+
+	if errors.As(err, &failure) && failure.Code != "" {
+		return failure.Code
+	}
+
+	if errors.Is(err, asset.ErrMissing) {
+		return "backup_missing"
+	}
+
+	return "digest_mismatch"
+}
+
+func (handler *Handler) pumpDerivedManifest(
+	ctx context.Context,
+	workspace uuid.UUID,
+	restore *restoreRow,
+	backup *backupRow,
+	logger *slog.Logger,
+) {
+	if restore.ManifestTransfer == nil {
+		handler.failRestore(ctx, workspace, restore.ID, "transfer_missing")
+
+		return
+	}
+
+	store, err := handler.archiveStore(ctx, backup)
+
+	if err != nil {
+		handler.failRestore(ctx, workspace, restore.ID, codeOf(err))
+
+		return
+	}
+
+	scan, err := rescanPanelArchive(ctx, store, value(backup.ArchiveKey), archiveLimits{Entries: handler.entries, Bytes: handler.bytes})
+
+	if err != nil {
+		handler.failRestore(ctx, workspace, restore.ID, restoreCode(err))
+
+		return
+	}
+
+	if backup.ManifestDigest == nil || backup.ManifestSize == nil ||
+		scan.ManifestDigest != *backup.ManifestDigest || scan.ManifestSize != *backup.ManifestSize {
+		handler.failRestore(ctx, workspace, restore.ID, "digest_mismatch")
+
+		return
+	}
+
+	state, code, err := handler.stageBytes(
+		ctx, workspace, restore.ID, *restore.ManifestTransfer, scan.Manifest,
+	)
+
+	if err != nil {
+		logger.WarnContext(ctx, "A restore could not stage its derived list.", "error", err)
+
+		return
+	}
+
+	switch state {
+	case "failed", "cancelled", "expired":
+		if code == "" {
+			code = "transfer_" + state
+		}
+
+		handler.failRestore(ctx, workspace, restore.ID, code)
+	case "succeeded":
+		if err := handler.queueRestoreOperation(ctx, workspace, restore.ID); err != nil {
+			logger.WarnContext(ctx, "A restore could not be queued.", "error", err)
+			handler.failRestore(ctx, workspace, restore.ID, codeOf(err))
+		}
+	}
+}
+
 func (handler *Handler) renewRestoreClaim(ctx context.Context, workspace, id uuid.UUID) error {
 	_, err := handler.pool.Exec(ctx, `
 		UPDATE backup_restores SET claimed_until = clock_timestamp() + $3::interval
@@ -588,14 +704,8 @@ func (handler *Handler) renewRestoreClaim(ctx context.Context, workspace, id uui
 	return err
 }
 
-func (handler *Handler) verifyObject(ctx context.Context, profile, key, digest string, size int64) error {
-	place, err := handler.place(ctx, profile)
-
-	if err != nil {
-		return err
-	}
-
-	body, err := place.Open(ctx, key, 0)
+func (handler *Handler) verifyObject(ctx context.Context, store asset.Store, key, digest string, size int64) error {
+	body, err := store.Open(ctx, key, 0)
 
 	if err != nil {
 		return err
@@ -663,7 +773,46 @@ func codeOf(err error) string {
 func (handler *Handler) stageTransfer(
 	ctx context.Context,
 	workspace, restoreID, transferID uuid.UUID,
-	profile, key string,
+	store asset.Store,
+	key string,
+) (string, string, error) {
+	return handler.stageContent(ctx, workspace, restoreID, transferID, func(offset, size int64) ([]byte, error) {
+		body, err := store.Open(ctx, key, offset)
+
+		if err != nil {
+			return nil, err
+		}
+
+		content := make([]byte, size)
+		_, readErr := io.ReadFull(body, content)
+		closeErr := body.Close()
+
+		if err := errors.Join(readErr, closeErr); err != nil {
+			return nil, err
+		}
+
+		return content, nil
+	})
+}
+
+func (handler *Handler) stageBytes(
+	ctx context.Context,
+	workspace, restoreID, transferID uuid.UUID,
+	content []byte,
+) (string, string, error) {
+	return handler.stageContent(ctx, workspace, restoreID, transferID, func(offset, size int64) ([]byte, error) {
+		if offset < 0 || size < 0 || offset+size > int64(len(content)) {
+			return nil, io.ErrUnexpectedEOF
+		}
+
+		return content[offset : offset+size], nil
+	})
+}
+
+func (handler *Handler) stageContent(
+	ctx context.Context,
+	workspace, restoreID, transferID uuid.UUID,
+	read func(offset, size int64) ([]byte, error),
 ) (string, string, error) {
 	for {
 		if ctx.Err() != nil {
@@ -692,12 +841,6 @@ func (handler *Handler) stageTransfer(
 			return "", "", err
 		}
 
-		place, err := handler.place(ctx, profile)
-
-		if err != nil {
-			return "", "", err
-		}
-
 		partSize := *current.PartSize
 		total := *current.Size
 
@@ -708,17 +851,9 @@ func (handler *Handler) stageTransfer(
 				continue
 			}
 
-			body, err := place.Open(ctx, key, offset)
+			content, err := read(offset, size)
 
 			if err != nil {
-				return "", "", err
-			}
-
-			content := make([]byte, size)
-			_, readErr := io.ReadFull(body, content)
-			closeErr := body.Close()
-
-			if err := errors.Join(readErr, closeErr); err != nil {
 				return "", "", err
 			}
 

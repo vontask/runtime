@@ -25,6 +25,7 @@ import {Page, Section} from "@/ui/page";
 type Backup = Schema<"Backup">;
 type Policy = Schema<"BackupPolicy">;
 type Restore = Schema<"BackupRestore">;
+type ImportPanel = Schema<"BackupImport">["panel"];
 
 const STATE_FILTERS = [
     {value: "all", label: "All"},
@@ -32,16 +33,40 @@ const STATE_FILTERS = [
     {value: "failed", label: "Failed"},
 ] as const;
 
+const INSTANCE_NOTE = [
+    "Backups are taken while the application runs.",
+    "Protected backups are never removed by retention.",
+    "Imported panel backups stay with the panel until handed over.",
+].join(" ");
+
+const EXTERNAL_DELETE_NOTE = [
+    "Only the Runtime record is removed.",
+    "The panel's original archive and its metadata stay where they are.",
+].join(" ");
+
+const RUNTIME_DELETE_NOTE = [
+    "The archive and its file list are removed from backup storage.",
+    "This cannot be undone.",
+].join(" ");
+
 type StateFilter = (typeof STATE_FILTERS)[number]["value"];
 
 function BackupState({backup}: {readonly backup: Backup}): ReactElement {
     const code: string = backup.code === undefined ? "" : ` (${backup.code})`;
     const running: string = backup.running ? "taken while running" : "taken while stopped";
 
+    const external: string = backup.owner === "external"
+        ? `${backup.externalPanel ?? "panel"} backup`
+        : running;
+
     return (
         <>
             <span className="font-medium">{backup.state}</span>
-            <span className="block text-note text-ink-mute">{backup.state === "failed" ? `${code}` : running}</span>
+            <span className="block text-note text-ink-mute">
+                {backup.state === "failed" || backup.state === "missing" || backup.state === "archived"
+                    ? `${code}`
+                    : external}
+            </span>
         </>
     );
 }
@@ -57,6 +82,19 @@ export function BackupsPage(): ReactElement {
     const [actionError, setActionError] = useState<unknown>(undefined);
     const [restoring, setRestoring] = useState<Backup | undefined>(undefined);
     const [deleting, setDeleting] = useState<Backup | undefined>(undefined);
+    const [handingOver, setHandingOver] = useState<Backup | undefined>(undefined);
+    const [confirmUnverified, setConfirmUnverified] = useState<boolean>(false);
+    const [importing, setImporting] = useState<boolean>(false);
+    const [panel, setPanel] = useState<ImportPanel>("pterodactyl");
+    const [panelBackupId, setPanelBackupId] = useState<string>("");
+    const [serverId, setServerId] = useState<string>("");
+    const [name, setName] = useState<string>("");
+    const [size, setSize] = useState<string>("0");
+    const [checksum, setChecksum] = useState<string>("");
+    const [completedAt, setCompletedAt] = useState<string>(new Date().toISOString());
+    const [locked, setLocked] = useState<boolean>(false);
+    const [profile, setProfile] = useState<string>("");
+    const [key, setKey] = useState<string>("");
 
     const filter = state === "all" ? {} : {state};
     const summary = useQuery(backupSummaryQuery(id));
@@ -121,12 +159,57 @@ export function BackupsPage(): ReactElement {
     });
 
     const restoreBackup = useMutation({
-        mutationFn: (backup: Backup) => settle(api.POST("/workspaces/{workspaceId}/backups/{backupId}/restore", {
-            params: {path: {workspaceId: id, backupId: backup.id}},
-            body: {},
-        })),
+        mutationFn: ({backup, confirm}: {readonly backup: Backup; readonly confirm: boolean}) =>
+            settle(api.POST("/workspaces/{workspaceId}/backups/{backupId}/restore", {
+                params: {path: {workspaceId: id, backupId: backup.id}},
+                body: {confirmUnverified: confirm},
+            })),
         onSuccess: async () => {
             setRestoring(undefined);
+            setConfirmUnverified(false);
+
+            await refresh();
+        },
+        onError: error => setActionError(error),
+    });
+
+    const importBackup = useMutation({
+        mutationFn: async () => {
+            if (instanceId === "") {
+                throw new Error("Choose an instance first.");
+            }
+
+            await settle(api.POST("/workspaces/{workspaceId}/backups/imports", {
+                params: {path: {workspaceId: id}},
+                body: {
+                    instanceId, panel, panelBackupId, serverId, name, size: Number(size),
+                    completedAt: new Date(completedAt).toISOString(), locked, profile, key,
+                    ...(checksum === "" ? {} : {checksum}),
+                },
+            }));
+        },
+        onSuccess: async () => {
+            setActionError(undefined);
+            setImporting(false);
+            setPanelBackupId("");
+            setServerId("");
+            setName("");
+            setChecksum("");
+            setSize("0");
+            setKey("");
+
+            await refresh();
+        },
+        onError: error => setActionError(error),
+    });
+
+    const handoverBackup = useMutation({
+        mutationFn: (backup: Backup) => settle(api.POST(
+            "/workspaces/{workspaceId}/backups/{backupId}/handover",
+            {params: {path: {workspaceId: id, backupId: backup.id}}, body: {}},
+        )),
+        onSuccess: async () => {
+            setHandingOver(undefined);
 
             await refresh();
         },
@@ -146,6 +229,7 @@ export function BackupsPage(): ReactElement {
     const totals = summary.data;
     const list: readonly Backup[] = backups.data ?? [];
     const canCreate: boolean = can("backup.create") || can("backup.create", {scopeId: ""});
+    const canDelete: boolean = can("backup.delete") || can("backup.delete", {scopeId: ""});
 
     return (
         <Page
@@ -171,7 +255,10 @@ export function BackupsPage(): ReactElement {
 
             <Section
                 title="Instance backups"
-                note="Backups are taken while the application runs. Protected backups are never removed by retention."
+                note={INSTANCE_NOTE}
+                actions={canCreate && (
+                    <Button icon="add" onClick={() => setImporting(!importing)}>Import panel backup</Button>
+                )}
             >
                 {canCreate && (
                     <form
@@ -221,6 +308,118 @@ export function BackupsPage(): ReactElement {
                         </Button>
                     </form>
                 )}
+                {canCreate && importing && (
+                    <form
+                        className="mb-4 grid gap-3 border-y border-rule py-4 sm:grid-cols-3"
+                        onSubmit={(event: FormEvent) => {
+                            event.preventDefault();
+                            importBackup.mutate();
+                        }}
+                    >
+                        <Field label="Panel">
+                            {links => (
+                                <Select
+                                    {...links}
+                                    value={panel}
+                                    onChange={event => setPanel(event.target.value as ImportPanel)}
+                                >
+                                    <option value="pterodactyl">Pterodactyl</option>
+                                    <option value="pelican">Pelican</option>
+                                </Select>
+                            )}
+                        </Field>
+                        <Field label="Panel backup ID">
+                            {links => (
+                                <Input
+                                    {...links}
+                                    value={panelBackupId}
+                                    onChange={event => setPanelBackupId(event.target.value)}
+                                    required
+                                />
+                            )}
+                        </Field>
+                        <Field label="Server ID">
+                            {links => (
+                                <Input
+                                    {...links}
+                                    value={serverId}
+                                    onChange={event => setServerId(event.target.value)}
+                                    required
+                                />
+                            )}
+                        </Field>
+                        <Field label="Name">
+                            {links => (
+                                <Input
+                                    {...links}
+                                    value={name}
+                                    onChange={event => setName(event.target.value)}
+                                    required
+                                />
+                            )}
+                        </Field>
+                        <Field label="Recorded size">
+                            {links => (
+                                <Input
+                                    {...links}
+                                    type="number"
+                                    min={0}
+                                    value={size}
+                                    onChange={event => setSize(event.target.value)}
+                                    required
+                                />
+                            )}
+                        </Field>
+                        <Field label="Checksum">
+                            {links => (
+                                <Input
+                                    {...links}
+                                    value={checksum}
+                                    onChange={event => setChecksum(event.target.value)}
+                                    placeholder="sha1:..."
+                                />
+                            )}
+                        </Field>
+                        <Field label="Completed at">
+                            {links => (
+                                <Input
+                                    {...links}
+                                    value={completedAt}
+                                    onChange={event => setCompletedAt(event.target.value)}
+                                    required
+                                />
+                            )}
+                        </Field>
+                        <Field label="Import profile">
+                            {links => (
+                                <Input
+                                    {...links}
+                                    value={profile}
+                                    onChange={event => setProfile(event.target.value)}
+                                    required
+                                />
+                            )}
+                        </Field>
+                        <Field label="Archive key">
+                            {links => (
+                                <Input
+                                    {...links}
+                                    value={key}
+                                    onChange={event => setKey(event.target.value)}
+                                    required
+                                />
+                            )}
+                        </Field>
+                        <div className="flex items-end">
+                            <Checkbox label="Locked in the panel" checked={locked} onChange={setLocked} />
+                        </div>
+                        <div className="flex items-end sm:col-span-2">
+                            <Button type="submit" tone="primary" busy={importBackup.isPending}>
+                                Import backup
+                            </Button>
+                        </div>
+                    </form>
+                )}
                 <div className="mb-3">
                     <Choice label="State" value={state} options={STATE_FILTERS} onChange={setState} />
                 </div>
@@ -235,7 +434,7 @@ export function BackupsPage(): ReactElement {
                 {list.length > 0 && (
                     <Ledger
                         label="Backups"
-                        columns={["Instance", "State", "Taken", "Size", "Protected", "Created", ""]}
+                        columns={["Instance", "Owner", "State", "Taken", "Size", "Protected", "Created", ""]}
                     >
                         {list.map(backup => (
                             <tr key={backup.id}>
@@ -250,8 +449,18 @@ export function BackupsPage(): ReactElement {
                                         </span>
                                     )}
                                 </Cell>
+                                <Cell label="Owner">
+                                    <span className="font-medium">{backup.owner === "external" ? "Panel" : "Runtime"}</span>
+                                    {backup.owner === "external" && backup.externalName !== undefined && (
+                                        <span className="block text-note text-ink-mute">{backup.externalName}</span>
+                                    )}
+                                </Cell>
                                 <Cell label="State"><BackupState backup={backup} /></Cell>
-                                <Cell label="Taken">{backup.running ? "Running" : "Stopped"}</Cell>
+                                <Cell label="Taken">
+                                    {backup.owner === "external"
+                                        ? (backup.externalPanel ?? "Panel")
+                                        : (backup.running ? "Running" : "Stopped")}
+                                </Cell>
                                 <Cell label="Size">
                                     {backup.archiveSize === undefined
                                         ? "Unknown"
@@ -265,9 +474,17 @@ export function BackupsPage(): ReactElement {
                                             <Button
                                                 small
                                                 tone="primary"
-                                                onClick={() => setRestoring(backup)}
+                                                onClick={() => {
+                                                    setConfirmUnverified(false);
+                                                    setRestoring(backup);
+                                                }}
                                             >
                                                 Restore
+                                            </Button>
+                                        )}
+                                        {backup.owner === "external" && backup.state === "available" && canDelete && (
+                                            <Button small tone="quiet" onClick={() => setHandingOver(backup)}>
+                                                Hand over
                                             </Button>
                                         )}
                                         <Button
@@ -305,12 +522,46 @@ export function BackupsPage(): ReactElement {
                         action="Restore now"
                         busy={restoreBackup.isPending}
                         error={restoreBackup.error}
-                        onSubmit={() => restoreBackup.mutate(restoring)}
+                        onSubmit={() => restoreBackup.mutate({backup: restoring, confirm: confirmUnverified})}
                         onCancel={() => setRestoring(undefined)}
                     >
                         <p className="text-ink-soft">
                             The instance is stopped, its data replaced with the verified archive, and its previous data
                             is kept until you accept the restore.
+                        </p>
+                        {restoring.owner === "external" && restoring.externalChecksum === undefined && (
+                            <>
+                                <p className="text-ink-soft">
+                                    The panel recorded no checksum for this archive. Verify it against the panel before
+                                    restoring, then confirm to use the archive anyway.
+                                </p>
+                                <Checkbox
+                                    label="Restore without a panel checksum"
+                                    checked={confirmUnverified}
+                                    onChange={setConfirmUnverified}
+                                />
+                            </>
+                        )}
+                    </Form>
+                </Dialog>
+            )}
+            {handingOver !== undefined && (
+                <Dialog
+                    open
+                    title="Copy this panel backup into Runtime storage?"
+                    summary={names.get(handingOver.instanceId) ?? handingOver.instanceId}
+                    onClose={() => setHandingOver(undefined)}
+                >
+                    <Form
+                        action="Hand over"
+                        busy={handoverBackup.isPending}
+                        error={handoverBackup.error}
+                        onSubmit={() => handoverBackup.mutate(handingOver)}
+                        onCancel={() => setHandingOver(undefined)}
+                    >
+                        <p className="text-ink-soft">
+                            Runtime copies the archive and its verified file list into the backups profile and keeps
+                            the original in the panel's storage. Retention then applies to the copy.
                         </p>
                     </Form>
                 </Dialog>
@@ -331,7 +582,7 @@ export function BackupsPage(): ReactElement {
                         onCancel={() => setDeleting(undefined)}
                     >
                         <p className="text-ink-soft">
-                            The archive and its file list are removed from backup storage. This cannot be undone.
+                            {deleting.owner === "external" ? EXTERNAL_DELETE_NOTE : RUNTIME_DELETE_NOTE}
                         </p>
                     </Form>
                 </Dialog>

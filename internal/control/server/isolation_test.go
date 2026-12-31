@@ -299,6 +299,11 @@ func (estate *estate) backups(t *testing.T, environment uuid.UUID) {
 	estate.bodies["putBackupPolicySchedule"] = []any{object{
 		"cron": "0 3 * * *", "timeZone": "UTC", "enabled": true, "missedRun": "skip", "overlap": "skip",
 	}}
+	estate.bodies["importBackup"] = []any{object{
+		"instanceId": instance, "panel": "pterodactyl", "panelBackupId": uuid.New(), "serverId": uuid.New(),
+		"name": "hidden import", "size": 0, "completedAt": "2026-01-01T00:00:00Z", "profile": "stolen",
+		"key": "stolen/archive.tar.gz",
+	}}
 }
 
 // datastores adds a datastore with an output and a binding in the first application.

@@ -504,8 +504,8 @@ The API document and the ledger of audit actions are shared. The first workstrea
   disabled policies, overlap skip and cancel, interrupted occurrence recovery, and two servers without duplicates are
   tested with the real backup handler and agent
 - [x] Backups protected from retention and removal
-- [ ] **Partial:** Backups use a storage profile of their own on a local filesystem, tested with the local store. The
-  S3-compatible route is implemented through the same store but has not been executed
+- [x] Backups use a storage profile of their own, tested with the local store and with an S3-compatible fake for
+  creation, verification, restoration, and deletion
 - [ ] Settings for one instance, and delegated access to console, files, backups, or schedules alone
 - [ ] Quotas on what a delegated user can create
 - [ ] Administrative hold that keeps an instance stopped until it is released
@@ -612,9 +612,12 @@ Depends on phases B and C and on the Pterodactyl and Pelican providers in milest
 - [ ] Import of nodes, instances, templates, startup settings, limits, and port allocations
 - [ ] Import of variables and secrets without exposing their values
 - [ ] Transfer of files and volumes through the transfer subsystem, with integrity checks and a short final stop
-- [ ] Import of the panel's backups and their metadata, whether Wings stored them locally or in S3-compatible storage
-- [ ] Restoration of imported backups from the storage that already holds them, without copying them first
-- [ ] Imported backups never deleted by Runtime's retention unless somebody hands them over to it
+- [ ] **Partial:** Import of the panel's backups and their metadata by reference from an S3-compatible `imports`
+  profile, with checksum and size verification and a derived Runtime file list. Listing backups through the panel API
+  and reading archives from a Wings machine's local backup directory are not implemented yet
+- [x] Restoration of imported backups from the storage that already holds them, without copying them first
+- [x] Imported backups never deleted by Runtime's retention, and verified handover into a `backups` profile that leaves
+  the panel's original archive untouched
 - [ ] Import of permissions, schedules, and databases
 - [ ] Dry run that lists differences and everything with no equivalent
 - [ ] Controlled cutover for one instance at a time, and a tested return to the panel

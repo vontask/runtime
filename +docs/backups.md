@@ -230,6 +230,12 @@ profile works on several machines when the directory is shared or the server is 
 records each object's profile, key, size, and digest, and the backup retention query is the `backups` purpose's source of
 truth for `storage check`.
 
+Creation and restoration fail with `storage_missing` when the assigned profile has no `backups` credentials, and fail
+without writing anything when the profile has moved or is unavailable. A profile used as the source of an imported panel
+backup is read through the `imports` purpose, which permits only listing and reading. A local profile cannot be an import
+source, and a profile with only `backups` credentials cannot be used as one. A handover writes only to a profile with
+`backups` credentials, either the assigned profile or the one named in its request.
+
 ## Fleet management
 
 - **Workspace.** Shows coverage of every visible instance, failures first, available backup count, protection, storage
@@ -273,8 +279,9 @@ list or batch response records the resolved sets at the moment of the request, a
 | --- | --- |
 | List and read backups, policies, restores, batches | `backup.read` at the instance's scope, or on any scope that contains it |
 | Create a backup, create a batch of backups | `backup.create` for each instance |
+| Import or refresh a panel backup | `backup.create` for the instance that receives the record |
 | Restore a backup, accept a restore | `backup.restore` at the target instance, and `backup.read` at the backup |
-| Delete or unprotect a backup, delete an external record | `backup.delete` |
+| Delete or unprotect a backup, delete an external record, hand over an external backup | `backup.delete` |
 | Protect a backup | `backup.delete` |
 | Create, change, or delete a policy or exemption, preview a policy | `schedule.manage` at the policy target, and `backup.read` there |
 | Read a policy schedule, preview its next runs | `backup.read` at the policy target |
@@ -288,7 +295,8 @@ runs in the author's name and stops with `forbidden` when the author's permissio
 Audit actions: `backup.policy_created`, `backup.policy_updated`, `backup.policy_deleted`, `backup.exemption_added`,
 `backup.exemption_removed`, `backup.schedule_created`, `backup.schedule_updated`, `backup.schedule_deleted`,
 `backup.schedule_skipped`, `backup.schedule_failed`, `backup.created`, `backup.completed`, `backup.failed`,
-`backup.deleted`, `backup.protected`, `backup.unprotected`, `backup.restore_requested`, `backup.restore_staged`,
+`backup.deleted`, `backup.imported`, `backup.handed_over`, `backup.protected`, `backup.unprotected`,
+`backup.restore_requested`, `backup.restore_staged`,
 `backup.restoring`, `backup.restored`, `backup.restore_failed`, `backup.restore_accepted`,
 `backup.batch_created`, `backup.batch_retried`, `backup.batch_finished`, `backup.policy_previewed`. Failed and denied
 actions carry their code and never carry file contents or credentials. Events of the workspace announce state changes: `backup.changed`, `backup.restore_changed`.
@@ -312,21 +320,49 @@ Everything is below `/api/v1/workspaces/{workspaceId}`.
 | `POST /backups/{backupId}/restore` | Restore to the same or another instance |
 | `GET /restores`, `GET /restores/{restoreId}`, `POST /restores/{restoreId}/accept` | Restore records and acceptance |
 | `GET /backup-batches`, `GET /backup-batches/{batchId}`, `POST /backup-batches/{batchId}/retry` | Bulk work and retries |
+| `POST /backups/imports` | Import or refresh an external panel backup by reference |
+| `POST /backups/{backupId}/handover` | Copy an external panel backup into Runtime backup storage |
 
 On the command line: `runtime backup policies ...` including `runtime backup policies schedule get|set|delete|next`,
-`runtime backup list|show|create|delete|protect|restore|restores|accept`, and `runtime backup batch ...`.
+`runtime backup list|show|create|delete|protect|restore|import|handover|restores|accept`, and `runtime backup batch ...`.
 `runtime backup create` accepts `--volume` repeatedly; leaving it empty includes every owned volume. Backup creation
-requests accept `volumes`, and a backup record reports the selection as `volumes`. The dashboard has a Backups area and
-instance, group, and workspace views using the same records, including a policy's schedule and next run, the volume field
-when creating a backup, and the selected volumes on a backup. The dashboard never sends one request per instance to
-imitate a batch.
+requests accept `volumes`, and a backup record reports the selection as `volumes`. `backup import` takes the instance,
+panel, panel backup and server identifiers, recorded name, size, checksum and completion time, and the import profile and
+archive key. `backup restore --confirm-unverified` confirms an external archive whose panel recorded no checksum. The
+dashboard has a Backups area and instance, group, and workspace views using the same records, including a policy's
+schedule and next run, the volume field when creating a backup, the selected volumes on a backup, and import and handover
+controls. The dashboard never sends one request per instance to imitate a batch.
 
 ## Panel backups
 
-An imported Pterodactyl or Pelican backup is recorded with `owner: external`, its panel metadata, original archive
-reference, and checksum as [file-transfers.md](file-transfers.md#backups-of-a-panel) defines. The core schema reserves
-the owner, external reference, and handover fields now; import endpoints, panel metadata synchronisation, and the
-handover operation are remaining work recorded in the roadmap.
+An imported Pterodactyl or Pelican backup is recorded with `source: import`, `owner: external`, its panel metadata,
+original archive reference, and checksum as [file-transfers.md](file-transfers.md#backups-of-a-panel) defines. Importing
+the same panel backup again updates the same record and never creates a second one; if the record has already been
+handed over, only its panel metadata is refreshed and Runtime ownership is kept.
+
+- **States.** A verified import is `available`. An archive the import profile cannot find is recorded as `missing` with
+  `backup_missing`, and can be imported again when the archive appears. An archive in a storage class that must be
+  requested first is refused with that source's error until the store can read it; an existing `archived` record cannot
+  be restored. Restoring a missing or archived record returns its code.
+- **Verification.** The import reads the archive once within the operator's archive limits. It checks the recorded size
+  and the recorded `sha1:` or `sha256:` checksum, calculates the archive's SHA-256 digest, and derives a Runtime file list
+  from the regular files in the archive. `.pelicanconfig` is ignored. Links, special files, unsafe or repeated paths,
+  and damaged archives fail with `archive_invalid`; a different checksum fails with `digest_mismatch`; a different size
+  fails with `size_mismatch`. A backup whose panel record has no checksum can be imported but restoring it requires
+  `confirmUnverified: true`, otherwise the restore is refused with `backup_unverified`.
+- **Restoration without a copy.** A restore of an external backup reads the original archive directly from its import
+  profile. The archive's SHA-256 digest and size are verified before staging, and the file list is derived again from the
+  archive and compared with the digest saved at import. Nothing is written to the import profile.
+- **Handover.** `POST /backups/{backupId}/handover` copies a verified external backup into a profile with `backups`
+  credentials, assigned by default or named in the request. It needs `backup.delete` at the backup's instance. The copy
+  writes new archive and manifest objects under the backups purpose, verifies the archive's digest and size and the
+  derived manifest's digest and size, then atomically changes the record to `owner: runtime`. The original archive
+  stays where it is and is recorded as `originalProfile`. A panel-locked backup stays protected, and the record keeps
+  its panel metadata. If the source changes during the copy the request fails with `backup_changed` and leaves no
+  partial objects. A backup already owned by Runtime answers `backup_not_external`.
+- **Deletion.** Deleting an external record deletes only that record; the panel's original archive is never removed.
+  After a handover, deletion removes Runtime's copied archive and manifest objects and leaves the panel's original
+  archive untouched.
 
 ## Limits and unknowns
 
@@ -335,8 +371,13 @@ handover operation are remaining work recorded in the roadmap.
   are no separate per-volume limits, no filesystem-wide snapshot, and no incremental or deduplicated storage.
 - A creation request selects at most 16 volumes, matching the workload volume limit. Selected volumes are packed and
   restored as one unit; they cannot be restored individually from one backup.
-- Panel backup import is not implemented yet. Panel backups have no volume declarations and restore as live-only
-  archives.
+- Panel backup import works by explicit reference to an archive in an `imports` profile. Listing backups through the
+  panel API, discovering archives in a Wings machine's local backup directory, and automatically marking an archive as
+  `archived` in a remote storage class are not implemented yet. Panel backups have no volume declarations and restore as
+  live-only archives.
+- An archive containing links, hard links, special files, or paths outside the archive cannot be verified or restored
+  safely and is refused. Panel archives that omit empty folders restore correctly because the missing folders are
+  created for the files they contain.
 - `running` is known from how the archive was taken. The byte count shown during creation comes from the transfer record;
   a total of zero means nothing has been verified yet and is never presented as an empty backup.
 - Storage used sums verified archive and list sizes. Unknown size, unavailable storage, and instances without a visible

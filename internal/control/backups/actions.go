@@ -418,7 +418,7 @@ func (handler *Handler) removeBackup(
 		}
 
 		for _, transfer := range []*uuid.UUID{backup.ArchiveTransfer, backup.ManifestTransfer} {
-			if transfer == nil {
+			if transfer == nil || backup.Owner == "external" {
 				continue
 			}
 
@@ -439,31 +439,35 @@ func (handler *Handler) removeBackup(
 			}
 		}
 
-		for _, object := range []struct {
-			profile *string
-			key     *string
-		}{
-			{backup.ArchiveProfile, backup.ArchiveKey},
-			{backup.ManifestProfile, backup.ManifestKey},
-		} {
-			if object.profile == nil || object.key == nil {
-				continue
-			}
+		// An external record only refers to the panel's archive. Runtime owns neither the original archive nor a
+		// generated manifest until a handover has made its own copies in the backups purpose.
+		if backup.Owner != "external" {
+			for _, object := range []struct {
+				profile *string
+				key     *string
+			}{
+				{backup.ArchiveProfile, backup.ArchiveKey},
+				{backup.ManifestProfile, backup.ManifestKey},
+			} {
+				if object.profile == nil || object.key == nil {
+					continue
+				}
 
-			place, err := handler.place(ctx, *object.profile)
+				place, err := handler.place(ctx, *object.profile)
 
-			if err != nil {
-				var failure *fault.Error
+				if err != nil {
+					var failure *fault.Error
 
-				if errors.As(err, &failure) && (failure.Code == "storage_missing" || failure.Status == http.StatusServiceUnavailable) {
+					if errors.As(err, &failure) && (failure.Code == "storage_missing" || failure.Status == http.StatusServiceUnavailable) {
+						return err
+					}
+
 					return err
 				}
 
-				return err
-			}
-
-			if err := place.Discard(ctx, *object.key); err != nil && !errors.Is(err, asset.ErrMissing) {
-				return storageUnavailable(err)
+				if err := place.Discard(ctx, *object.key); err != nil && !errors.Is(err, asset.ErrMissing) {
+					return storageUnavailable(err)
+				}
 			}
 		}
 
@@ -637,6 +641,7 @@ func (handler *Handler) createRestore(
 	ctx context.Context,
 	workspace, backupID uuid.UUID,
 	targetInstance *uuid.UUID,
+	confirmUnverified bool,
 ) (*restoreRow, error) {
 	if handler.core == nil {
 		return nil, fault.Unavailable("transfer_unavailable", "Transfers are not available.", nil)
@@ -655,8 +660,25 @@ func (handler *Handler) createRestore(
 			return err
 		}
 
-		if backup.State != "available" || backup.ArchiveTransfer == nil || backup.ManifestTransfer == nil {
+		switch backup.State {
+		case "missing":
+			return fault.Conflict("backup_missing", "The original archive of this external backup is not available.")
+		case "archived":
+			return fault.Conflict("backup_archived", "The original archive is in a storage class that has to be requested first.")
+		}
+
+		if backup.State != "available" || backup.ArchiveDigest == nil || backup.ArchiveSize == nil ||
+			backup.ManifestDigest == nil || backup.ManifestSize == nil ||
+			(backup.ManifestProfile == nil && backup.Owner != "external") {
 			return fault.Conflict("backup_unavailable", "Only a verified backup can be restored.")
+		}
+
+		if backup.Owner == "external" && (backup.ExternalChecksum == nil || *backup.ExternalChecksum == "") &&
+			!confirmUnverified {
+			return fault.Conflict(
+				"backup_unverified",
+				"The panel recorded no checksum for this backup. Confirm the restore to use it anyway.",
+			)
 		}
 
 		instanceID := backup.Instance

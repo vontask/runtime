@@ -14,7 +14,7 @@ import (
 )
 
 var backups = view[client.Backup]{
-	titles: []string{"ID", "INSTANCE", "STATE", "RUNNING", "SIZE", "PROTECTED", "CREATED"},
+	titles: []string{"ID", "INSTANCE", "OWNER", "SOURCE", "STATE", "RUNNING", "SIZE", "PROTECTED", "CREATED"},
 	row: func(item client.Backup) []string {
 		size := ""
 
@@ -23,8 +23,8 @@ var backups = view[client.Backup]{
 		}
 
 		return []string{
-			item.ID.String(), item.InstanceID.String(), string(item.State), fmt.Sprint(item.Running), size,
-			fmt.Sprint(item.Protected), moment(item.CreatedAt),
+			item.ID.String(), item.InstanceID.String(), string(item.Owner), string(item.Source),
+			string(item.State), fmt.Sprint(item.Running), size, fmt.Sprint(item.Protected), moment(item.CreatedAt),
 		}
 	},
 	name: func(item client.Backup) string { return item.ID.String() },
@@ -133,6 +133,7 @@ func (cli *console) backups() *cobra.Command {
 		"backup", "Manage backups, policies, restores, and bulk backup work.",
 		cli.backupList(), cli.backupShow(), cli.backupCreate(), cli.backupDelete(),
 		cli.backupProtectCommand(true), cli.backupProtectCommand(false), cli.backupRestore(),
+		cli.backupImport(), cli.backupHandover(),
 		cli.backupRestores(), cli.backupRestoreStatus(), cli.backupAccept(), cli.backupSummary(),
 		cli.backupPoliciesGroup(), cli.backupBatchesGroup(),
 	)
@@ -316,6 +317,7 @@ func (cli *console) backupProtectCommand(protect bool) *cobra.Command {
 
 func (cli *console) backupRestore() *cobra.Command {
 	var target, instance string
+	var confirmUnverified bool
 
 	restore := shown(cli, "restore <backup>", "Restore a backup to an instance.", 1, backupRestores,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
@@ -344,13 +346,145 @@ func (cli *console) backupRestore() *cobra.Command {
 				body.InstanceID = &found
 			}
 
+			if confirmUnverified {
+				body.ConfirmUnverified = &confirmUnverified
+			}
+
 			return api.RestoreBackup(ctx, space, id, body)
 		})
 
 	restore.Flags().StringVar(&target, "target", "", "the instance that receives the backup")
 	restore.Flags().StringVar(&instance, "instance", "", "the instance that receives the backup")
+	restore.Flags().BoolVar(&confirmUnverified, "confirm-unverified", false,
+		"restore an external backup whose panel record has no checksum")
 
 	return restore
+}
+
+func (cli *console) backupImport() *cobra.Command {
+	var panel, panelBackupID, serverID, name, checksum, completedAt, profile, key string
+	var size int64
+	var locked bool
+	var ignoredFiles []string
+
+	command := shown(cli, "import <instance>", "Import a Pterodactyl or Pelican backup by reference.", 1, backups,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			instanceID, err := cli.instance(ctx, space, arguments[0], "", "")
+
+			if err != nil {
+				return nil, err
+			}
+
+			backupID, err := identifier(panelBackupID)
+
+			if err != nil {
+				return nil, usage("--panel-backup-id must be a UUID.")
+			}
+
+			server, err := identifier(serverID)
+
+			if err != nil {
+				return nil, usage("--server-id must be a UUID.")
+			}
+
+			completed := time.Now().UTC()
+
+			if completedAt != "" {
+				parsed, err := time.Parse(time.RFC3339, completedAt)
+
+				if err != nil {
+					return nil, usage("--completed-at must be an RFC 3339 time.")
+				}
+
+				completed = parsed
+			}
+
+			chosen := client.BackupImportPanel(panel)
+
+			if !chosen.Valid() {
+				return nil, usage("--panel must be pterodactyl or pelican.")
+			}
+
+			if name == "" {
+				name = "Panel backup"
+			}
+
+			body := client.BackupImport{
+				InstanceID: instanceID, Panel: chosen, PanelBackupID: backupID, ServerID: server,
+				Name: name, Size: size, CompletedAt: completed, Profile: profile, Key: key,
+			}
+
+			if checksum != "" {
+				body.Checksum = &checksum
+			}
+
+			if locked {
+				body.Locked = &locked
+			}
+
+			if len(ignoredFiles) > 0 {
+				body.IgnoredFiles = &ignoredFiles
+			}
+
+			return api.ImportBackup(ctx, space, body)
+		})
+
+	command.Flags().StringVar(&panel, "panel", "pterodactyl", "the panel product: pterodactyl or pelican")
+	command.Flags().StringVar(&panelBackupID, "panel-backup-id", "", "the backup UUID recorded by the panel")
+	command.Flags().StringVar(&serverID, "server-id", "", "the server UUID recorded by the panel")
+	command.Flags().StringVar(&name, "name", "", "the backup name recorded by the panel")
+	command.Flags().Int64Var(&size, "size", 0, "the archive size recorded by the panel")
+	command.Flags().StringVar(&checksum, "checksum", "", "the panel checksum, prefixed sha1: or sha256:")
+	command.Flags().StringVar(&completedAt, "completed-at", "", "the completion time in RFC 3339")
+	command.Flags().BoolVar(&locked, "locked", false, "protect the record like a locked panel backup")
+	command.Flags().StringSliceVar(&ignoredFiles, "ignored-file", nil, "an ignore pattern recorded by the panel")
+	command.Flags().StringVar(&profile, "profile", "", "the import storage profile")
+	command.Flags().StringVar(&key, "key", "", "the key of the original archive in the import profile")
+
+	for _, required := range []string{"panel-backup-id", "server-id", "profile", "key"} {
+		if err := command.MarkFlagRequired(required); err != nil {
+			panic(err)
+		}
+	}
+
+	return command
+}
+
+func (cli *console) backupHandover() *cobra.Command {
+	var profile string
+
+	command := shown(cli, "handover <backup>", "Copy an external panel backup into Runtime backup storage.", 1, backups,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			id, err := identifier(arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			body := client.BackupHandover{}
+
+			if profile != "" {
+				body.Profile = &profile
+			}
+
+			return api.HandoverBackup(ctx, space, id, body)
+		})
+
+	command.Flags().StringVar(&profile, "profile", "", "the backup profile that receives the copy")
+
+	return command
 }
 
 func (cli *console) backupRestores() *cobra.Command {

@@ -74,12 +74,20 @@ var Holding = storage.Holding{
 type Options struct {
 	Shelf Shelf
 
+	// Sources is the read-only imports purpose, which holds panel archives before a handover.
+	Sources Shelf
+
 	Transfers *transfers.Handler
 
 	// QueueRestore records a KindRestore operation for an instance.
 	QueueRestore func(
 		ctx context.Context, tx pgx.Tx, workspace, instance uuid.UUID, payload protocol.Restore, running bool,
 	) (uuid.UUID, error)
+
+	// Entries and Bytes limit the panel archives that verification or manifest extraction may read.
+	Entries int
+
+	Bytes int64
 
 	Logger *slog.Logger
 
@@ -96,11 +104,17 @@ type Handler struct {
 
 	shelf Shelf
 
+	sources Shelf
+
 	core *transfers.Handler
 
 	queueRestore func(
 		ctx context.Context, tx pgx.Tx, workspace, instance uuid.UUID, payload protocol.Restore, running bool,
 	) (uuid.UUID, error)
+
+	entries int
+
+	bytes int64
 
 	logger *slog.Logger
 
@@ -112,9 +126,17 @@ type Handler struct {
 }
 
 func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
+	if options.Entries <= 0 {
+		options.Entries = 50_000
+	}
+
+	if options.Bytes <= 0 {
+		options.Bytes = 16 << 30
+	}
+
 	handler := &Handler{
-		pool: pool, shelf: options.Shelf, core: options.Transfers, logger: options.Logger,
-		queueRestore: options.QueueRestore, resolver: GroupResolver{},
+		pool: pool, shelf: options.Shelf, sources: options.Sources, core: options.Transfers, logger: options.Logger,
+		queueRestore: options.QueueRestore, resolver: GroupResolver{}, entries: options.Entries, bytes: options.Bytes,
 		now: options.Now, scheduleGrace: options.ScheduleGrace,
 	}
 
@@ -453,6 +475,34 @@ type backupRow struct {
 
 	ManifestKey *string
 
+	ExternalPanel *string
+
+	ExternalUUID *uuid.UUID
+
+	ExternalServer *uuid.UUID
+
+	ExternalName *string
+
+	ExternalChecksum *string
+
+	ExternalSize *int64
+
+	ExternalLocked bool
+
+	ExternalCompletedAt *time.Time
+
+	ExternalIgnoredFiles []string
+
+	ExternalVerifiedAt *time.Time
+
+	OriginalProfile *string
+
+	OriginalKey *string
+
+	HandoverAt *time.Time
+
+	HandoverByName *string
+
 	AuthorKind string
 
 	AuthorID uuid.UUID
@@ -470,7 +520,10 @@ const backupColumns = `
 	b.id, b.workspace_id, b.instance_id, b.application_id, b.environment_id, b.policy_id, b.source, b.owner, b.label,
 	b.volumes, b.protected, b.state, b.code, b.running, b.archive_transfer_id, b.manifest_transfer_id, b.archive_digest,
 	b.archive_size, b.archive_profile, b.archive_key, b.manifest_digest, b.manifest_size, b.manifest_profile,
-	b.manifest_key, b.author_kind, b.author_id, b.author_name, b.created_at, b.updated_at, b.completed_at`
+	b.manifest_key, b.external_panel, b.external_uuid, b.external_server, b.external_name, b.external_checksum,
+	b.external_size, b.external_locked, b.external_completed_at, b.external_ignored_files, b.external_verified_at,
+	b.original_profile, b.original_key, b.handover_at, b.handover_by_name, b.author_kind, b.author_id,
+	b.author_name, b.created_at, b.updated_at, b.completed_at`
 
 func scanBackup(row pgx.CollectableRow) (*backupRow, error) {
 	found := &backupRow{}
@@ -480,8 +533,11 @@ func scanBackup(row pgx.CollectableRow) (*backupRow, error) {
 		&found.Source, &found.Owner, &found.Label, &found.Volumes, &found.Protected, &found.State, &found.Code,
 		&found.Running, &found.ArchiveTransfer, &found.ManifestTransfer, &found.ArchiveDigest, &found.ArchiveSize,
 		&found.ArchiveProfile, &found.ArchiveKey, &found.ManifestDigest, &found.ManifestSize,
-		&found.ManifestProfile, &found.ManifestKey, &found.AuthorKind, &found.AuthorID, &found.AuthorName,
-		&found.CreatedAt, &found.UpdatedAt, &found.CompletedAt,
+		&found.ManifestProfile, &found.ManifestKey, &found.ExternalPanel, &found.ExternalUUID, &found.ExternalServer,
+		&found.ExternalName, &found.ExternalChecksum, &found.ExternalSize, &found.ExternalLocked,
+		&found.ExternalCompletedAt, &found.ExternalIgnoredFiles, &found.ExternalVerifiedAt, &found.OriginalProfile,
+		&found.OriginalKey, &found.HandoverAt, &found.HandoverByName, &found.AuthorKind, &found.AuthorID,
+		&found.AuthorName, &found.CreatedAt, &found.UpdatedAt, &found.CompletedAt,
 	)
 
 	return found, err

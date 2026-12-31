@@ -282,13 +282,11 @@ func (ends *restoreEnds) Placed(_ context.Context, current protocol.Transfer, di
 }
 
 func (ends *restoreEnds) Discard(current protocol.Transfer) error {
-	err := os.Remove(ends.path(current, ".part"))
-
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+	if err := os.Remove(ends.path(current, ".part")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 
-	return err
+	return nil
 }
 
 type restoreTarget struct {

@@ -86,6 +86,59 @@ func (backup *backupRow) present() generated.Backup {
 		shown.Volumes = &copied
 	}
 
+	if backup.ExternalPanel != nil {
+		panel := generated.BackupExternalPanel(*backup.ExternalPanel)
+		shown.ExternalPanel = &panel
+		shown.ExternalLocked = &backup.ExternalLocked
+	}
+
+	if backup.ExternalUUID != nil {
+		copied := openapi_types.UUID(*backup.ExternalUUID)
+		shown.ExternalBackupID = &copied
+	}
+
+	if backup.ExternalServer != nil {
+		copied := openapi_types.UUID(*backup.ExternalServer)
+		shown.ExternalServerID = &copied
+	}
+
+	if backup.ExternalName != nil {
+		shown.ExternalName = backup.ExternalName
+	}
+
+	if backup.ExternalChecksum != nil {
+		shown.ExternalChecksum = backup.ExternalChecksum
+	}
+
+	if backup.ExternalSize != nil {
+		shown.ExternalSize = backup.ExternalSize
+	}
+
+	if backup.ExternalCompletedAt != nil {
+		shown.ExternalCompletedAt = backup.ExternalCompletedAt
+	}
+
+	if backup.ExternalIgnoredFiles != nil {
+		ignored := backup.ExternalIgnoredFiles
+		shown.ExternalIgnoredFiles = &ignored
+	}
+
+	if backup.ExternalVerifiedAt != nil {
+		shown.ExternalVerifiedAt = backup.ExternalVerifiedAt
+	}
+
+	if backup.OriginalProfile != nil {
+		shown.OriginalProfile = backup.OriginalProfile
+	}
+
+	if backup.HandoverAt != nil {
+		shown.HandoverAt = backup.HandoverAt
+	}
+
+	if backup.HandoverByName != nil {
+		shown.HandoverBy = backup.HandoverByName
+	}
+
 	return shown
 }
 
@@ -619,7 +672,7 @@ func (handler *Handler) RestoreBackup(
 		}
 	}
 
-	created, err := handler.createRestore(r.Context(), workspace, backupID, (*uuid.UUID)(body.InstanceID))
+	created, err := handler.createRestore(r.Context(), workspace, backupID, (*uuid.UUID)(body.InstanceID), boolValue(body.ConfirmUnverified))
 
 	if err != nil {
 		httpapi.Fail(w, r, err)
@@ -628,6 +681,83 @@ func (handler *Handler) RestoreBackup(
 	}
 
 	httpapi.Respond(w, r, http.StatusCreated, created.present())
+}
+
+func (handler *Handler) ImportBackup(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+) {
+	var body generated.BackupImport
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	input := ImportInput{
+		InstanceID: body.InstanceID, Panel: string(body.Panel), PanelBackupID: body.PanelBackupID,
+		ServerID: body.ServerID, Name: body.Name, Size: body.Size, CompletedAt: body.CompletedAt,
+		Locked: boolValue(body.Locked), Profile: body.Profile, Key: body.Key,
+	}
+
+	if body.Checksum != nil {
+		input.Checksum = *body.Checksum
+	}
+
+	if body.IgnoredFiles != nil {
+		input.IgnoredFiles = *body.IgnoredFiles
+	}
+
+	imported, created, err := handler.importBackup(r.Context(), workspace, input)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	status := http.StatusOK
+
+	if created {
+		status = http.StatusCreated
+	}
+
+	httpapi.Respond(w, r, status, imported.present())
+}
+
+func (handler *Handler) HandoverBackup(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	backupID openapi_types.UUID,
+) {
+	var body generated.BackupHandover
+
+	if r.ContentLength != 0 {
+		if err := httpapi.Decode(r, &body); err != nil {
+			httpapi.Fail(w, r, err)
+
+			return
+		}
+	}
+
+	profile := ""
+
+	if body.Profile != nil {
+		profile = *body.Profile
+	}
+
+	handed, err := handler.handoverBackup(r.Context(), workspace, backupID, HandoverInput{Profile: profile})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, handed.present())
 }
 
 func (handler *Handler) GetBackupSummary(

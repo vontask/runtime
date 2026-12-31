@@ -199,7 +199,8 @@ func New(
 	})
 
 	archives := backups.NewHandler(pool, backups.Options{
-		Shelf: depot.Shelf(asset.PurposeBackups), Transfers: carrier, Logger: logger,
+		Shelf: depot.Shelf(asset.PurposeBackups), Sources: depot.Shelf(asset.PurposeImports),
+		Transfers: carrier, Entries: settings.Archives.Entries, Bytes: settings.Archives.Bytes, Logger: logger,
 		QueueRestore: func(
 			ctx context.Context, tx pgx.Tx, workspace, instance uuid.UUID, payload protocol.Restore, running bool,
 		) (uuid.UUID, error) {

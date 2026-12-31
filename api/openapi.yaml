@@ -4772,6 +4772,22 @@ paths:
         '201': {description: Backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/backups/imports:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: importBackup
+      x-audit: backup.imported
+      tags: [backups]
+      summary: Import a Pterodactyl or Pelican backup by reference.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupImport'}}}
+      responses:
+        '201': {description: Imported backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        '200': {description: Updated backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/backups/summary:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -4836,6 +4852,22 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestoreCreate'}}}
       responses:
         '201': {description: Restore, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups/{backupId}/handover:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: handoverBackup
+      x-audit: backup.handed_over
+      tags: [backups]
+      summary: Copy an external panel backup into Runtime backup storage.
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupHandover'}}}
+      responses:
+        '200': {description: Backup now owned by Runtime, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/instances/{instanceId}/backups:
@@ -5132,7 +5164,7 @@ components:
     SecretId: {name: secretId, in: path, required: true, schema: {type: string, format: uuid}}
     ReleaseId: {name: releaseId, in: path, required: true, schema: {type: string, format: uuid}}
     InstanceFilter: {name: instanceId, in: query, schema: {type: string, format: uuid}}
-    BackupStateFilter: {name: state, in: query, schema: {type: string, enum: [creating, uploading, verifying, available, failed, deleting]}}
+    BackupStateFilter: {name: state, in: query, schema: {type: string, enum: [creating, uploading, verifying, available, failed, deleting, missing, archived]}}
     ProtectedFilter: {name: protected, in: query, schema: {type: boolean}}
     Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
     Cursor: {name: cursor, in: query, description: The `nextCursor` of the previous page., schema: {type: string, maxLength: 1024}}
@@ -9403,7 +9435,7 @@ components:
         applicationId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
         policyId: {type: string, format: uuid}
-        source: {type: string, enum: [manual, policy, workflow]}
+        source: {type: string, enum: [manual, policy, workflow, import]}
         owner: {type: string, enum: [runtime, external]}
         label: {type: string}
         volumes:
@@ -9413,7 +9445,7 @@ components:
         protected: {type: boolean}
         protectedAt: {type: string, format: date-time}
         protectedBy: {type: string}
-        state: {type: string, enum: [creating, uploading, verifying, available, failed, deleting]}
+        state: {type: string, enum: [creating, uploading, verifying, available, failed, deleting, missing, archived]}
         code: {type: string}
         running: {type: boolean}
         archiveTransferId: {type: string, format: uuid}
@@ -9424,10 +9456,43 @@ components:
         manifestDigest: {type: string}
         manifestSize: {type: integer, format: int64}
         manifestProfile: {type: string}
+        externalPanel: {type: string, enum: [pterodactyl, pelican]}
+        externalBackupId: {type: string, format: uuid}
+        externalServerId: {type: string, format: uuid}
+        externalName: {type: string}
+        externalChecksum: {type: string}
+        externalSize: {type: integer, format: int64}
+        externalLocked: {type: boolean}
+        externalCompletedAt: {type: string, format: date-time}
+        externalIgnoredFiles: {type: array, items: {type: string}}
+        externalVerifiedAt: {type: string, format: date-time}
+        originalProfile: {type: string}
+        handoverAt: {type: string, format: date-time}
+        handoverBy: {type: string}
         author: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         completedAt: {type: string, format: date-time}
+    BackupImport:
+      type: object
+      required: [instanceId, panel, panelBackupId, serverId, name, size, completedAt, profile, key]
+      properties:
+        instanceId: {type: string, format: uuid}
+        panel: {type: string, enum: [pterodactyl, pelican]}
+        panelBackupId: {type: string, format: uuid}
+        serverId: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 255}
+        size: {type: integer, format: int64, minimum: 0}
+        checksum: {type: string, maxLength: 200}
+        completedAt: {type: string, format: date-time}
+        locked: {type: boolean, default: false}
+        ignoredFiles: {type: array, items: {type: string}}
+        profile: {type: string, minLength: 1, maxLength: 63}
+        key: {type: string, minLength: 1, maxLength: 1024}
+    BackupHandover:
+      type: object
+      properties:
+        profile: {type: string, minLength: 1, maxLength: 63, description: Backup profile to receive the copy. Defaults to the assigned backups profile.}
     BackupPage:
       type: object
       required: [items]
@@ -9455,6 +9520,7 @@ components:
       type: object
       properties:
         instanceId: {type: string, format: uuid, description: Target instance. Defaults to the backup's own instance.}
+        confirmUnverified: {type: boolean, description: Confirm restoring an external backup whose panel record has no checksum.}
     BackupRestore:
       type: object
       required: [id, workspaceId, backupId, instanceId, applicationId, environmentId, state, running, author, createdAt, updatedAt]

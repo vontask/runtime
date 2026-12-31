@@ -1093,6 +1093,22 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "backups-import-form",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "Import panel backup"}).click();
+            await expect(page.getByLabel("Archive key")).toBeVisible();
+        },
+    },
+    {
+        name: "backups-handover-dialog",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "Hand over"}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
         name: "asset",
         path: `${base}/assets`,
         act: async page => {

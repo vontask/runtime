@@ -526,23 +526,39 @@ arrives, still without replacing anything before it has been verified.
 A backup made by Pterodactyl or Pelican can be imported without copying it. The import creates a record whose `owner` is
 `external`, and which refers to the original archive. `panel-providers.md` describes where panels store them.
 
-- **Import.** The agent of the panel provider reads the list from the panel's client API: UUID, name, size, checksum,
-  time, lock, and ignored files. The API does not tell where an archive is. The server looks for the key in the chosen
-  import profile. If it is not there, the agent looks in the directory of Wings on its machine. A backup found in
-  neither place is imported as `missing`. Repeating the import updates the records and creates none twice.
-- **Reading.** An archive in storage is read with the read-only credentials, by the server or through an address given
-  to an agent. One stored by Wings is read by the agent on that machine and sent like any other file. An archive in a
-  storage class that has to be requested first is shown as `archived`, and somebody must request it from the store.
+- **Import.** `POST /backups/imports` names the instance, the panel (`pterodactyl` or `pelican`), the backup and server
+  UUIDs, the recorded name, size, checksum, completion time, lock, ignored files, and the import profile and key of the
+  archive. The profile must have `imports` credentials and is only listed and read. The same panel backup imported
+  again updates the same record and creates none twice. An archive the profile does not hold is imported as `missing`
+  with `backup_missing`; it can be imported again once the archive is present. An archive in a storage class that has
+  to be requested first fails with the store's error until the store can read it, and an existing `archived` record
+  cannot be restored.
 - **Verification.** Panels record SHA-1 with the prefix `sha1:`, or `sha256:` for old records. The first complete read
-  verifies the recorded checksum and size and stores the SHA-256 digest as well. A restore checks both before it
-  replaces anything. A backup without a known checksum can be restored only with an explicit confirmation.
-- **Restoring.** The archive is unpacked like Runtime's own. Pelican stores the server's settings in an entry named
-  `.pelicanconfig`, which is neither unpacked nor shown, since it may contain secrets. Panels leave out empty folders.
-- **Deletion.** Retention ignores external backups, and deleting a record deletes only the record. A handover to Runtime
-  is a separate request that names the backups. It needs `backup.delete` and a profile that has credentials for
-  `backups`, is audited, and leaves the archive where it is. A locked backup stays protected afterwards.
-- **The panel** can still delete its archives, for example when a server exceeds its limit of backups. The next check
-  shows such a backup as `missing`. Only a copy into the `backups` profile protects against that.
+  verifies the recorded checksum and size, calculates the archive's SHA-256 digest, and derives a Runtime file list from
+  the archive's regular files. `.pelicanconfig` is ignored. Links, special files, unsafe or repeated paths and damaged
+  archives are refused with `archive_invalid`; a wrong checksum fails with `digest_mismatch`; a wrong size fails with
+  `size_mismatch`. The read is bounded by the operator's archive entry and size limits (`archive_limit`). A backup with
+  no recorded checksum can be imported, but restoring it requires `confirmUnverified: true`, otherwise it is refused
+  with `backup_unverified`.
+- **Restoring.** The restore reads the original archive directly from its import profile with the read-only
+  credentials, so nothing is copied first and nothing is written to that profile. The archive's digest and size are
+  verified before staging, and the Runtime file list is derived again from the archive and compared with the digest
+  stored at import. The archive is then unpacked like Runtime's own. `.pelicanconfig` is neither unpacked nor shown,
+  since it may contain secrets, and panels leave out empty folders, which the restore creates for the files they hold.
+- **Handover.** `POST /backups/{backupId}/handover` copies a verified external backup into Runtime's `backups` profile,
+  either the assigned one or the profile named in the request. It needs `backup.delete` and a profile with credentials
+  for `backups`. Runtime writes a new archive object and a new manifest object, verifies both against the verified
+  digests and sizes, and then changes the record to `owner: runtime` in one transaction. The original archive stays
+  where it is and its profile is kept as `originalProfile`. A locked backup stays protected afterwards. If the source
+  changes during the copy, the request fails with `backup_changed` and removes the partial copies.
+- **Deletion.** Retention ignores external backups, and deleting an external record deletes only the record. The
+  panel's original archive is never removed. After a handover, retention applies to the Runtime copy, and deleting it
+  removes Runtime's archive and manifest objects while the panel's original archive stays where it is.
+- **The panel** can still delete its archives, for example when a server exceeds its limit of backups. Importing it
+  again then records it as `missing`. Only a handover into the `backups` profile protects against that.
+- **Limits.** Importing by reference requires an S3-compatible `imports` profile; listing a panel's backups through
+  its API and finding archives in a Wings machine's local backup directory are not implemented. Archives containing
+  links, hard links, special files, or paths outside the archive cannot be verified and are refused.
 
 ## DVC imports
 
@@ -806,3 +822,11 @@ A code without a status appears only as the reason why a transfer failed.
 | `storage_missing`, `storage_moved`, `storage_foreign`, `storage_unavailable` | 503 | The purpose has no usable profile |
 | `storage_unmoved`, `storage_incomplete`, `storage_changed` | 409 | The new location of a profile was not accepted |
 | `backup_archived`, `backup_missing` | 409 | An external archive cannot be read at present |
+| `backup_unverified` | 409 | An external backup has no recorded checksum and the restore was not confirmed |
+| `backup_unavailable` | 409 | A backup is not verified or lacks the metadata needed for the request |
+| `backup_protected` | 409 | A protected backup cannot be deleted |
+| `backup_not_external` | 409 | Only an external backup can be handed over |
+| `backup_changed` | 409 | The external archive changed while it was being handed over |
+| `size_mismatch` | 422 | The archive size differs from the panel's recorded size |
+| `archive_invalid` | 422 | An archive is damaged or holds a path, link, or special file that cannot be verified |
+| `archive_limit` | 413 | An archive exceeds the operator's archive entry or size limit |
