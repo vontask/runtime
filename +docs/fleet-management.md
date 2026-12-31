@@ -7,7 +7,7 @@ applies to every management capability. A new one is not complete until its desi
 
 ## Annotated Contents
 
-- [Three levels](#three-levels) - **Mandatory:** Workspace, instance set, and instance, and what each offers.
+- [Three levels](#three-levels) - **Mandatory:** Workspace, group, and instance, and what each offers.
 - [Shared policies](#shared-policies) - **Mandatory:** Policies on several levels, conflicts, and exceptions.
 - [Bulk operations](#bulk-operations) - **Mandatory:** Targets, authorisation, results, and retries.
 - [Aggregation](#aggregation) - **Mandatory:** Totals that hide neither failures nor missing data.
@@ -21,42 +21,43 @@ applies to every management capability. A new one is not complete until its desi
 | Level | Purpose |
 | --- | --- |
 | Workspace | The whole fleet: totals, whatever needs attention, shared policies, and access |
-| [Instance set](instance-sets.md) | The same management for any part of the fleet, including all nested sets |
+| [Group](groups.md) | The same management for any part of the fleet, including everything nested in it |
 | Instance | Full detail, individual control, and exceptions to what applies from above |
 
-A capability is available at every level where it makes sense. An instance set is therefore a place to work, with its
+A capability is available at every level where it makes sense. A group is therefore a place to work, with its
 own overview, access, activity, workflows, backups, metrics, and transfers. It is not merely a filter in another form.
 
-The levels show the same records. A backup policy on a set creates ordinary backups, which appear on the instance, on
-every set that contains it, and in the workspace. What a viewer finds at any level is limited to what they may read.
+The levels show the same records. A backup policy on a group creates ordinary backups, which appear on the instance, on
+every group that contains it, and in the workspace. What a viewer finds at any level is limited to what they may read.
 
-Groups, applications, and environments keep their role in [domain-model.md](domain-model.md): they own configuration and
-decide what is inherited. An instance set never changes configuration. Both can be used to filter the fleet.
+A group supplies configuration only to what has its home there, and everything else in this guide to all its members, as
+[groups.md](groups.md#home-and-included) defines. The interface says so wherever it matters.
 
 ## Shared policies
 
-A policy, such as one for backups, alerts, or a workflow, is written once and applied to a workspace, sets, or
+A policy, such as one for backups, alerts, or a workflow, is written once and applied to a workspace, groups, or
 instances. Changing it takes effect wherever it applies.
 
-An instance can belong to many sets, and none of them is nearer than another. The order of sets therefore never decides
+An instance can be in many groups, and none of them is nearer than another. The order of groups therefore never decides
 anything:
 
 - **Policies that add work,** such as backups and workflows, all apply. A policy that reaches an instance in several
   ways applies once.
 - **Policies that restrict or protect,** such as holds, quotas, and protection from deletion, all apply, so the
   strictest decides.
-- **A setting that can have only one value** cannot come from a set. It belongs to configuration or to the instance.
+- **A setting that can have only one value** belongs to configuration, which follows homes, or to the
+  instance.
 
-An instance can be exempted from a policy without leaving the set. An exemption has an author, a reason, and an optional
-end, is audited, and is counted wherever the policy is shown. Only someone who may manage the policy can add one, and a
-policy can forbid them.
+An instance can be exempted from a policy without leaving the group. An exemption has an author, a reason, and an
+optional end, is audited, and is counted wherever the policy is shown. Only someone who may manage the policy can add
+one, and a policy can forbid them.
 
 Each instance lists the policies that apply to it and where each comes from. Before a policy is saved, a preview shows
 which instances gain or lose it.
 
 ## Bulk operations
 
-One request can target a workspace, sets, instances, or everything that matches a filter. It creates one record with a
+One request can target a workspace, groups, instances, or everything that matches a filter. It creates one record with a
 result for each instance.
 
 - **Targets are fixed at confirmation.** The caller sees the number, a summary, and a list that can be searched. If the
@@ -75,21 +76,21 @@ operation by sending one request for each instance.
 
 ## Aggregation
 
-- A total counts each instance once, however many sets contain it.
+- A total counts each instance once, however many groups contain it.
 - Unknown, stale, and unreachable instances are counted separately. They are never shown as zero or as healthy.
 - What needs attention comes first: failures, then warnings, then what is waiting for a decision.
 - Every number leads to the list of instances behind it.
 - A measured value says how it was combined, such as a sum, a maximum, or a percentile. Percentiles are never averaged.
-- A chart of a set's past says whether it uses the members of today or those at the time.
+- A chart of a group's past says whether it uses the members of today or those at the time.
 - Counts respect permissions. If a viewer cannot see every member, the overview says that it is incomplete.
 
 ## Interface
 
-- **Start with a summary.** An overview shows totals and exceptions. Sets, then instances, then details follow on
+- **Start with a summary.** An overview shows totals and exceptions. Groups, then instances, then details follow on
   request. An installation with three instances shows them directly and is not burdened with empty levels.
-- **Filter and search on the server.** Filters cover state, set, application, environment, provider, machine, label,
+- **Filter and search on the server.** Filters cover state, group, application, environment, provider, machine, label,
   version, and what the capability adds. They combine, are part of the address, and can be saved for oneself or shared.
-- **A selection can become a set,** either as fixed instances or, where the filter allows it, as a rule.
+- **A selection can become a group,** either as fixed instances or, where the filter allows it, as a rule.
 - **Lists stay fast.** Long lists are paged by cursor and drawn only where visible. A page never sends a request for
   each row, and live updates are combined, so a busy fleet neither moves a row under the pointer nor overloads the
   browser.
@@ -101,9 +102,9 @@ operation by sending one request for each instance.
 
 ## Capabilities
 
-| Capability | Workspace | Instance set | Instance |
+| Capability | Workspace | Group | Instance |
 | --- | --- | --- | --- |
-| Access | Every person, token, role, and grant, from both directions | Grants that nested sets inherit, and who waits for approval | Grants, and why somebody has access |
+| Access | Every person, token, role, and grant, from both directions | Grants, what they reach, and who waits for approval | Grants, and why somebody has access |
 | Lifecycle | State of the fleet, bulk actions, rolling restarts | The same for its members | Start, stop, restart, and hold |
 | Workflows | Every workflow, run, and failure | Workflows that target it, with results | Runs and next runs that concern it |
 | Backups | Coverage, failures, storage used, and shared policies | Policies, coverage, and bulk backup and restore | Backups, restore, protection, and exemptions |
@@ -112,19 +113,19 @@ operation by sending one request for each instance.
 | Files and consoles | Search for an instance | Commands and files sent to many, with each answer | Browser, editor, and live console |
 | Deployments | Versions in use, and rollouts | Versions of its members, and which are behind | Release, history, and rollback |
 | Datastores | Registry, use, and rotation | Which members use which | Its bindings |
-| Audit | All activity | Activity that concerns the set or a member | Its own activity |
+| Audit | All activity | Activity that concerns the group or a member | Its own activity |
 
 A release belongs to an application and environment, and a deployment follows
-[deployment-rollouts.md](deployment-rollouts.md). Acting on a set starts those deployments. It is not another way to
-deploy. A set that contains only some instances of an application cannot give them a release of their own.
+[deployment-rollouts.md](deployment-rollouts.md). Acting on a group starts those deployments. It is not another way to
+deploy. A group that contains only some instances of an application cannot give them a release of their own.
 
 ## Designing a capability
 
 The guide that owns a capability answers these questions, or says why one does not apply:
 
-1. What does it show and allow for a workspace, a set, and an instance?
+1. What does it show and allow for a workspace, a group, and an instance?
 2. Which policies can be shared, how do several of them combine, and how is an instance exempted?
-3. What happens when an instance joins or leaves a set?
+3. What happens when an instance joins or leaves a group?
 4. How does it act on many instances, and what does a partial failure look like?
 5. What is counted, how are unknown values shown, and who may see the result?
 6. Which filters does it add, and which index serves each of them?
@@ -132,13 +133,13 @@ The guide that owns a capability answers these questions, or says why one does n
 
 ## Scale
 
-Tests use one workspace with 5,000 instances, 500 sets nested up to 20 levels, 1,000 people, and 20,000 grants. These
+Tests use one workspace with 5,000 instances, 500 groups nested up to 20 levels, 1,000 people, and 20,000 grants. These
 goals apply to the server, on the reference machine for tests:
 
 | Action | Goal for 95% of requests |
 | --- | --- |
 | A page of a filtered list, or a level of the tree | 300 ms |
-| An overview of the workspace or a large set | 1 s |
+| An overview of the workspace or a large group | 1 s |
 | Effective access of one person or one instance, first page | 500 ms |
 | Accepting a bulk operation on 5,000 instances | 3 s |
 

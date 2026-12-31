@@ -218,11 +218,21 @@ anything there.
 and the database would have to be reachable from it. An agent already makes only outgoing connections and accepts a
 fixed set of operations.
 
-**Instance sets form a graph, not a tree.** With one parent for each set, a set needed in two places would have to be
-copied, and the copies would drift apart. References avoid that. The costs are a check for circular references, and
-counts that do not add up from children to parent, because each instance counts once.
+**One kind of group, with one home for everything in it.** Groups that inherit configuration and separate sets for
+operations would overlap, and every administrator would have to learn which one to use. One group whose parents all
+supply configuration would need an order between parents that nobody could predict, and dynamic members would change
+settings without a publication. A single home keeps resolution, publication, and permissions over configuration exact,
+while inclusion lets a group hold anything. The cost is one rule to learn, which the interface repeats where it matters.
 
-**Each grant on an instance set decides how it treats new members.** Approval for every new instance would make people
+**Inclusion forms a graph, not a tree.** With one parent for each group, a group needed in two places would have to be
+copied, and the copies would drift apart. The costs are a check for circles, and counts that do not add up from children
+to parent, because each instance counts once.
+
+**A move is a revision.** Moving a scope changes what applications receive. Without a revision, building a release from
+an old one would give another result after a move, and nobody would have validated the new settings. The cost is that a
+move needs permission to publish.
+
+**Each grant on a group decides how it treats included members.** Approval for every new instance would make people
 approve the same thing each time something is provisioned, until nobody reads the request. Automatic inheritance alone
 would open existing instances to whoever can edit a label. Automatic grants therefore include every new instance, while
 an edit that widens access to an existing one needs the right to grant it. Workflows include new members at once,
@@ -232,9 +242,9 @@ because a server missing from its nightly restart or backup is the more likely m
 partial results that nobody records, and overviews that disagree with details. The cost is more design before the first
 version of each capability.
 
-**Policies of several instance sets add up instead of competing.** In a graph no set is nearer to an instance than
-another, so any order would be arbitrary and hard to explain. A setting with a single value therefore cannot come from a
-set.
+**Operational policies of several groups add up instead of competing.** In a graph no group is nearer to an instance
+than another, so any order would be arbitrary and hard to explain. A setting with a single value therefore follows the
+home.
 
 ## Open questions
 

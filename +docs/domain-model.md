@@ -16,6 +16,8 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 | --- | --- |
 | Workspace | Isolation boundary for resources, permissions, secrets, operations, and history |
 | Scope | A node in the workspace tree: the workspace root, a group, or an application |
+| Home | The one scope in which a group or application lives, and from whose path it inherits configuration |
+| Included | Being in a group without living there, for operations and access only, as `groups.md` defines |
 | Application | A leaf scope describing something that can run |
 | Environment | A user-defined name such as Preview or Production AU. Its name never implies behaviour |
 | Entry | One versioned item of configuration held at a scope, optionally for one environment |
@@ -50,7 +52,13 @@ record. Readers compare them and show both when they differ. Observed state olde
 
 A workspace has one root scope. Groups may contain groups and applications. Applications contain nothing. Slugs are
 unique among siblings and form a readable path such as `bukkit/practice/lobby`. APIs return paths for display and accept
-IDs for identity. Moving a scope changes what it inherits and is authorised as an edit to everything beneath it.
+IDs for identity.
+
+The parent of a scope is its home. A group can also include scopes and instances that live elsewhere, which never
+affects configuration. [groups.md](groups.md) defines both.
+
+Moving a scope changes what it inherits, so it publishes a revision and is authorised as an edit to everything beneath
+it. A revision includes the tree as it was. Permissions and governance always use the present tree.
 
 ## Drafts and revisions
 
@@ -66,7 +74,8 @@ Only its author can edit a draft, and only while it is `open`. A `submitted` dra
 `change-governance.md` defines. Anyone may publish it who can publish every change in it. Everyone who added, edited, or
 removed a change is kept as a contributor, even after that change is replaced.
 
-The configuration at revision `N` is, for each entry, its latest version numbered `N` or lower. Reverting publishes a
+The configuration at revision `N` is, for each entry, its latest version numbered `N` or lower, in the tree as revision
+`N` left it. Reverting publishes a
 new revision with the earlier content. Revisions are never rewritten or removed.
 
 An entry's key is its scope, optional environment, kind, and path. At one scope and environment, a path has at
@@ -112,22 +121,23 @@ A mapped grant follows a group of an identity provider. `account-access.md` defi
 
 Removing a member removes their grants and revokes the tokens they own in the workspace.
 
-### Instance and set grants
+### Grants on groups and instances
 
-This part is a contract for planned work. A role can also be granted on one instance or on an
-[instance set](instance-sets.md#access). Only the permissions that concern an instance take effect there. A grant on a
-set includes its nested sets, and says whether later members are included automatically or wait for approval.
+This part is a contract for planned work. A role can also be granted on one instance, where only the permissions that
+concern an instance take effect. A grant on a group gives the whole role over what lives there and those same instance
+permissions over what is included, as [groups.md](groups.md#access) defines. `group.manage` allows creating groups and
+changing what they include, without any permission over configuration.
 
 ### Access overview
 
 This part is a contract for planned work. Workspace administrators manage all access in one place, from both directions:
 
-- **From a person or token:** every instance, set, and scope they can reach, with their effective permissions.
-- **From an instance, set, or scope:** every person and token that can reach it, with theirs.
+- **From a person or token:** every instance and scope they can reach, with their effective permissions.
+- **From an instance or scope:** every person and token that can reach it, with theirs.
 
 Both answer why. Each effective permission lists the grants it comes from. For each grant they show its role, whether it
 was made directly or mapped from an identity provider, its target, any limit to an environment, how it treats new
-members, and the [reasons for the instance's membership](instance-sets.md#provenance). A grant that waits for approval
+members, and the [reasons for the instance's membership](groups.md#provenance). A grant that waits for approval
 or has no effect is shown as such.
 
 The overview also lists people without any access, unused roles, grants that include future members, and requests
@@ -137,7 +147,7 @@ loses.
 
 The answer comes from the rules that authorise requests, never from a second implementation of them. Reading the
 overview of others needs `access.manage` or the `auditor` role, and is limited to the scopes where the reader holds it.
-People can always see their own access and its reasons, but only names of sets that they can read.
+People can always see their own access and its reasons, but only names of groups that they can read.
 
 ### Rules
 

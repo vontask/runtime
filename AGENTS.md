@@ -46,8 +46,8 @@ you are changing.
 
 - [`+docs/system-architecture.md`](+docs/system-architecture.md): processes, trust boundaries, package map, and operation coordination.
 - [`+docs/domain-model.md`](+docs/domain-model.md): vocabulary, revisions, desired and observed state, and permissions.
-- [`+docs/fleet-management.md`](+docs/fleet-management.md): managing workspaces, sets, and instances alike, for every capability.
-- [`+docs/instance-sets.md`](+docs/instance-sets.md): nested sets of instances, their membership, and access through them.
+- [`+docs/fleet-management.md`](+docs/fleet-management.md): managing workspaces, groups, and instances alike, for every capability.
+- [`+docs/groups.md`](+docs/groups.md): homes and included members, access through groups, and their presentation.
 - [`+docs/account-access.md`](+docs/account-access.md): sign-in, second factors, recovery, caller addresses, and limits.
 - [`+docs/configuration-resolution.md`](+docs/configuration-resolution.md): inheritance, semantic patches, and variables.
 - [`+docs/application-templates.md`](+docs/application-templates.md): versioned templates, typed variables, and Egg import.
@@ -79,7 +79,7 @@ you are changing.
 - Update the relevant roadmap entries when you complete functionality. An item is checked only when a working
   implementation has been verified by an executed test or an observed run. Interfaces, placeholders, and compilation do
   not count.
-- Design every management capability for a workspace, an instance set, and an instance, as `+docs/fleet-management.md`
+- Design every management capability for a workspace, a group, and an instance, as `+docs/fleet-management.md`
   requires.
 - Change `api/openapi.yaml` before changing a public endpoint, then regenerate. Never edit generated files.
 - Never edit an applied migration. Add a new one.
