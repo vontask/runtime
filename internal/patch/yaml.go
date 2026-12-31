@@ -84,7 +84,7 @@ func hasDirective(source []byte) bool {
 
 // yamlError drops the parser's text, which can quote the document.
 func yamlError(err error) error {
-	failure := &Error{Code: CodeDocument, Reason: "the text is not valid YAML"}
+	failure := &Error{Code: CodeDocument, Reason: "the text is not valid YAML", Malformed: true}
 	found := yamlLine.FindStringSubmatch(err.Error())
 
 	if found != nil {

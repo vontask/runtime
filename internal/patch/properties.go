@@ -201,13 +201,13 @@ func unescapeProperty(source []byte, offset int, tail int) (string, error) {
 
 		if letter == '\\' && offset+1 < tail && source[offset+1] == 'u' {
 			if offset+6 > tail {
-				return "", lineError(source, start, "a Unicode escape is incomplete")
+				return "", malformedError(source, start, "a Unicode escape is incomplete")
 			}
 
 			unit, err := strconv.ParseUint(string(source[offset+2:offset+6]), 16, 16)
 
 			if err != nil {
-				return "", lineError(source, start, "a Unicode escape is invalid")
+				return "", malformedError(source, start, "a Unicode escape is invalid")
 			}
 
 			units = append(units, uint16(unit))
@@ -217,7 +217,7 @@ func unescapeProperty(source []byte, offset int, tail int) (string, error) {
 		}
 
 		if !flush() {
-			return "", lineError(source, start, "a Unicode escape is half of a surrogate pair")
+			return "", malformedError(source, start, "a Unicode escape is half of a surrogate pair")
 		}
 
 		if letter != '\\' {
@@ -257,7 +257,7 @@ func unescapeProperty(source []byte, offset int, tail int) (string, error) {
 	}
 
 	if !flush() {
-		return "", lineError(source, start, "a Unicode escape is half of a surrogate pair")
+		return "", malformedError(source, start, "a Unicode escape is half of a surrogate pair")
 	}
 
 	return builder.String(), nil

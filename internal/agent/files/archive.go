@@ -310,6 +310,10 @@ func (collection *collection) walk(directory *os.Root, label string, location st
 	slices.Sort(names)
 
 	for _, name := range names {
+		if path.Join(location, name) == marker {
+			continue
+		}
+
 		err := collection.include(directory, name, path.Join(label, name), path.Join(location, name))
 
 		var refusal *Refusal
