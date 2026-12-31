@@ -301,7 +301,7 @@ func (handler *Handler) assign(transfer *Transfer, end *End) *protocol.Transfer 
 			InstanceID: end.Instance.String(), Placement: end.Placement, Volume: details.Volume, Path: details.Path,
 			Reveal: details.Reveal, Managed: details.Managed, Replace: details.Replace, Expected: details.Expected,
 			Snapshot: details.Snapshot, Archive: details.Archive, Entries: handler.archives.Entries,
-			Bytes: handler.archives.Bytes,
+			Bytes: handler.archives.Bytes, Protected: details.Protected,
 		},
 	}
 }

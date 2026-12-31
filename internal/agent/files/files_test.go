@@ -119,6 +119,45 @@ func TestListMarksWhatRuntimeOwns(t *testing.T) {
 	}
 }
 
+func TestProtectedPathsCoverLinksAndArchives(t *testing.T) {
+	tree, location := open(t, Options{Protected: []string{"data/private"}, Managed: true, Reveal: true})
+
+	put(t, location, "data/private/key", "canary")
+	put(t, location, "data/public", "safe")
+
+	entries, _, err := tree.List("data")
+
+	if err != nil || len(entries) != 1 || entries[0].Name != "public" {
+		t.Fatal("listing disclosed a protected name", err)
+	}
+
+	_, _, err = tree.Read("data/private/key", 0)
+
+	want(t, CodeSecret, err)
+	want(t, CodeSecret, tree.Move("data", "elsewhere", false))
+	want(t, CodeSecret, write(tree, "data/private/key", "replacement", true, nil))
+
+	if err := os.Link(filepath.Join(location, "data/private/key"), filepath.Join(location, "alias")); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = tree.Original("alias")
+
+	want(t, CodeSecret, err)
+
+	for _, name := range []string{"data", "alias"} {
+		_, _, err := tree.Compress(t.Context(), []string{name}, "out.zip", roomy)
+
+		want(t, CodeSecret, err)
+	}
+
+	if err := os.Symlink(filepath.Join(location, "data/private"), filepath.Join(location, "link")); err == nil {
+		if _, _, err := tree.Read("link/key", 0); err == nil {
+			t.Fatal("followed a symbolic link to a protected folder")
+		}
+	}
+}
+
 func TestReadProtectsSecretsAndSizes(t *testing.T) {
 	claims := owning(map[string]bool{"app.yml": true})
 	tree, location := open(t, Options{Claims: claims})

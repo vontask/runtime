@@ -243,6 +243,13 @@ func (handler *Handler) ListCrashes(
 	httpapi.Respond(w, r, http.StatusOK, generated.CrashList{Items: items})
 }
 
+// remainder is where a page of retained data ends.
+type remainder struct {
+	Removed time.Time `json:"r"`
+
+	Instance uuid.UUID `json:"i"`
+}
+
 func (handler *Handler) ListRetainedData(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -255,9 +262,27 @@ func (handler *Handler) ListRetainedData(
 		FROM retained_data d JOIN instances i ON i.id = d.instance_id
 		WHERE d.workspace_id = $1 AND ($2::uuid IS NULL OR d.agent_id = $2)
 			AND ` + access.Clause("i.application_id", "i.environment_id", 3) + `
-		ORDER BY i.removed_at, d.instance_id`
+			AND ($5::timestamptz IS NULL OR (i.removed_at, d.instance_id) > ($5, $6::uuid))
+		ORDER BY i.removed_at, d.instance_id
+		LIMIT $7`
 
 	ctx := r.Context()
+	after, err := httpapi.Position[remainder](params.Cursor)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	// Without a position both stay null, which starts at the first page.
+	var removed *time.Time
+	var instance *uuid.UUID
+
+	if after != nil {
+		removed = &after.Removed
+		instance = &after.Instance
+	}
 
 	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.InstanceRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -284,8 +309,11 @@ func (handler *Handler) ListRetainedData(
 	principal := access.Current(ctx).ID
 	roles := access.Roles(access.InstanceRead)
 
-	items, err := collectRows(
-		ctx, handler.pool, scan, "list retained data", statement, workspaceID, params.AgentID, principal, roles,
+	limit := httpapi.Limit(params.Limit)
+
+	found, err := collectRows(
+		ctx, handler.pool, scan, "list retained data", statement,
+		workspaceID, params.AgentID, principal, roles, removed, instance, limit+1,
 	)
 
 	if err != nil {
@@ -294,7 +322,17 @@ func (handler *Handler) ListRetainedData(
 		return
 	}
 
-	httpapi.Respond(w, r, http.StatusOK, generated.RetainedDataList{Items: items})
+	items, next, err := httpapi.Paginate(found, limit, func(left generated.RetainedData) remainder {
+		return remainder{Removed: left.RemovedAt, Instance: left.InstanceID}
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, generated.RetainedDataPage{Items: items, NextCursor: next})
 }
 
 func (handler *Handler) DeleteRetainedData(

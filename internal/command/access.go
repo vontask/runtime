@@ -21,11 +21,12 @@ var members = view[client.Member]{
 }
 
 var grants = view[client.Grant]{
-	titles: []string{"ID", "SUBJECT", "KIND", "ROLE", "SCOPE ID", "ENVIRONMENT ID", "INCLUDED", "WAITING"},
+	titles: []string{"ID", "SUBJECT", "KIND", "ROLE", "SCOPE ID", "ENVIRONMENT ID", "INCLUDED", "WAITING", "WARNINGS"},
 	row: func(item client.Grant) []string {
 		return []string{
 			item.ID.String(), item.Subject.Name, string(item.Subject.Kind), titled(item.Role, item.RoleName),
 			item.ScopeID.String(), optional(item.EnvironmentID), string(item.Included), number(item.Waiting),
+			warnings(item.Warnings),
 		}
 	},
 	name: func(item client.Grant) string { return item.ID.String() },

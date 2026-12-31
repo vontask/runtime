@@ -31,6 +31,15 @@ database lease, so a dropped connection carries no state. A WebSocket would stil
 **OpenAPI first.** Server interfaces, the Go client, and dashboard types are generated from `api/openapi.yaml`. The
 dashboard has no private API.
 
+**A committed baseline finds breaking changes.** Comparing with a tag would need Git history that a shallow clone
+lacks, and downloading the last contract would make the check depend on the network. The cost is a generated file of
+some hundred kilobytes that has to be replaced after each release. A breaking change is acknowledged instead of forbidden, because
+pre-release software has to be able to correct its interfaces, while nobody should break clients without noticing.
+
+**A public Go SDK, and a command for TypeScript.** The generated TypeScript types take half a megabyte, which one command
+produces from the contract that each server returns. A package would add nothing but a version that can disagree with the
+server.
+
 **PostgreSQL as the queue.** Claims use `FOR UPDATE SKIP LOCKED`. A broker would add a second source of truth for
 operation state.
 

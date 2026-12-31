@@ -220,6 +220,10 @@ func (collection *collection) start(name string) error {
 
 // include adds one entry. Label is its name in the archive and location its path among the live files.
 func (collection *collection) include(parent *os.Root, name string, label string, location string) error {
+	if err := collection.tree.Check(location, false); err != nil {
+		return err
+	}
+
 	if err := collection.ctx.Err(); err != nil {
 		return err
 	}
@@ -268,6 +272,10 @@ func (collection *collection) include(parent *os.Root, name string, label string
 	}
 
 	defer file.Close()
+
+	if err := collection.tree.checkLink(file, info); err != nil {
+		return err
+	}
 
 	_, secret := collection.owned.covers(location)
 
@@ -382,7 +390,7 @@ func (tree *Tree) Extract(ctx context.Context, name string, target string, limit
 
 	defer file.Close()
 
-	if _, err := tree.vet(name, info); err != nil {
+	if _, err := tree.vet(name, file, info); err != nil {
 		return nil, err
 	}
 

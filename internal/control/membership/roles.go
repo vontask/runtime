@@ -52,18 +52,45 @@ func (handler *Handler) ListRoles(w http.ResponseWriter, r *http.Request, worksp
 	items := []generated.RoleDefinition{}
 
 	for _, name := range access.Builtin() {
+		permissions := access.Permissions(name)
+
 		items = append(items, generated.RoleDefinition{
-			Role: generated.Role(name), Name: name, Permissions: access.Permissions(name),
+			Role: generated.Role(name), Name: name, Permissions: permissions, Warnings: warnings(permissions),
 		})
 	}
 
-	httpapi.Respond(w, r, http.StatusOK, generated.RoleList{Items: append(items, custom...)})
+	httpapi.Respond(w, r, http.StatusOK, generated.RoleList{Items: append(items, custom...), Warnings: &risks})
+}
+
+func warnings(permissions []access.Permission) *generated.AccessWarnings {
+	var found generated.AccessWarnings
+
+	for _, warning := range risks {
+		if slices.Contains(permissions, warning.Permission) {
+			found = append(found, warning)
+		}
+	}
+
+	if len(found) == 0 {
+		return nil
+	}
+
+	return &found
+}
+
+var risks = generated.AccessWarnings{
+	{Permission: access.ConfigWrite, Message: "A change to startup commands can expose credentials when deployed."},
+	{Permission: access.ConfigPublish, Message: "Published code can read application credentials when deployed."},
+	{Permission: access.FileWrite, Message: "Uploaded programs can read credentials if the application runs them."},
+	{Permission: access.ConsoleWrite, Message: "Console commands may let someone run code with application credentials."},
 }
 
 func scan(row pgx.CollectableRow) (generated.RoleDefinition, error) {
 	role := generated.RoleDefinition{Role: generated.Custom}
 
 	err := row.Scan(&role.ID, &role.Name, &role.Description, &role.Permissions, &role.Version, &role.UpdatedAt)
+
+	role.Warnings = warnings(role.Permissions)
 
 	return role, err
 }
@@ -144,6 +171,8 @@ func (handler *Handler) CreateRole(w http.ResponseWriter, r *http.Request, works
 		return
 	}
 
+	role.Warnings = warnings(role.Permissions)
+
 	httpapi.Respond(w, r, http.StatusCreated, role)
 }
 
@@ -188,6 +217,8 @@ func (handler *Handler) UpdateRole(
 
 		return
 	}
+
+	role.Warnings = warnings(role.Permissions)
 
 	httpapi.Respond(w, r, http.StatusOK, role)
 }

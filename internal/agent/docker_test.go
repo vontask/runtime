@@ -122,6 +122,8 @@ func TestDockerDeploysAndRollsBack(t *testing.T) {
 		if !serve {
 			workload.Readiness.TimeoutSeconds = 4
 		}
+		workload.Metrics = &release.Metrics{Port: "web", Path: "/app.yml", Values: map[string]release.Metric{"second": {}}}
+		source.Manifest.Format = release.FormatMetrics
 		workload.StopSeconds = 1
 		workload.Resources = release.Resources{MemoryBytes: 64 << 20, CPUMillis: 500}
 		_, source.Digest, err = release.EncodeManifest(source.Manifest)
@@ -192,20 +194,28 @@ func TestDockerDeploysAndRollsBack(t *testing.T) {
 		t.Error("the environment was not substituted")
 	}
 
-	second := run("o2", protocol.KindDeploy, build("r2", "second", true))
+	second := run("o2", protocol.KindDeploy, build("r2", "second 7", true))
 	succeed(t, second)
-	if got := fetch(second); got != "second" {
+	if got := fetch(second); got != "second 7" {
 		t.Fatalf("content = %q", got)
 	}
 	if inspect().ID != created.ID {
 		t.Error("a file change recreated the container")
+	}
+	// The agent reads the port that the machine publishes, with its real clock.
+	for limit := time.Now().Add(time.Minute); ; time.Sleep(100 * time.Millisecond) {
+		if metrics := agent.figures(); len(metrics) == 1 && metrics[0].Value != nil && *metrics[0].Value == 7 {
+			break
+		} else if time.Now().After(limit) {
+			t.Fatalf("metrics = %+v", metrics)
+		}
 	}
 
 	third := run("o3", protocol.KindDeploy, build("r3", "third", false))
 	if third.Status != protocol.StatusFailed || !third.RolledBack || third.Instance.ReleaseID != "r2" {
 		t.Fatalf("result = %+v", third)
 	}
-	if got := fetch(third); got != "second" {
+	if got := fetch(third); got != "second 7" {
 		t.Fatalf("content after rollback = %q", got)
 	}
 
@@ -216,7 +226,7 @@ func TestDockerDeploysAndRollsBack(t *testing.T) {
 	}
 	fourth := run("o5", protocol.KindStart, nil)
 	succeed(t, fourth)
-	if got := fetch(fourth); got != "second" {
+	if got := fetch(fourth); got != "second 7" {
 		t.Fatalf("content after start = %q", got)
 	}
 	succeed(t, run("o6", protocol.KindRemove, nil))

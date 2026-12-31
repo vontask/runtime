@@ -1,0 +1,7 @@
+allowBuilds:
+  esbuild: true
+  sharp: false
+# Astro's Markdown renderer loads its native parser at runtime; pnpm must expose it at the top level.
+publicHoistPattern:
+  - "@bruits/*"
+  - satteri

@@ -1,0 +1,8 @@
+package: api
+output: ../sdk/api/api.go
+generate:
+  models: true
+  client: true
+output-options:
+  name-normalizer: ToCamelCaseWithInitialisms
+  skip-prune: true

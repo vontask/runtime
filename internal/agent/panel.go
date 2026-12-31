@@ -625,21 +625,48 @@ func (panel *Panel) build(ctx context.Context, server panelServer, added []int) 
 
 // Ready checks the allocation that serves the readiness port.
 func (panel *Panel) Ready(ctx context.Context, spec Spec, observation Observation) error {
-	known, err := panel.recall(spec.Instance)
+	host, err := panel.choose(spec.Instance, spec.Workload.Readiness.Port)
 
 	if err != nil {
 		return err
 	}
 
+	return panel.prober.check(ctx, spec.Workload, observation, host)
+}
+
+// Reach returns where the allocation that serves the port answers.
+func (panel *Panel) Reach(
+	ctx context.Context,
+	instance string,
+	port string,
+	observation Observation,
+) (string, error) {
+	host, err := panel.choose(instance, port)
+
+	if err != nil {
+		return "", err
+	}
+
+	return panel.prober.reach(ctx, port, observation, host)
+}
+
+// choose returns the address of the allocation that serves a port, or nothing when the usual address does.
+func (panel *Panel) choose(instance string, port string) (string, error) {
+	known, err := panel.recall(instance)
+
+	if err != nil {
+		return "", err
+	}
+
 	host := ""
 
 	for _, candidate := range known.Places {
-		if candidate.Name == spec.Workload.Readiness.Port && !slices.Contains([]string{"0.0.0.0", "::", loopback}, candidate.IP) {
+		if candidate.Name == port && !slices.Contains([]string{"0.0.0.0", "::", loopback}, candidate.IP) {
 			host = candidate.IP
 		}
 	}
 
-	return panel.prober.check(ctx, spec.Workload, observation, host)
+	return host, nil
 }
 
 // Send passes a line to the console through Wings, which refuses it when the server is offline.

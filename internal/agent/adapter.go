@@ -440,6 +440,17 @@ func clean(text string, masks []string) string {
 
 // redactor recognises a secret as it is and in the encodings that requests, logs, and error messages use.
 func redactor(masks []string) *strings.Replacer {
+	forms := encodings(masks)
+	pairs := make([]string, 0, 2*len(forms))
+
+	for _, form := range forms {
+		pairs = append(pairs, form, "[redacted]")
+	}
+
+	return strings.NewReplacer(pairs...)
+}
+
+func encodings(masks []string) []string {
 	// A shorter line of a longer secret is usually punctuation.
 	const shortest = 4
 
@@ -460,7 +471,8 @@ func redactor(masks []string) *strings.Replacer {
 
 			forms = append(
 				forms, piece, string(quoted[1:len(quoted)-1]), url.QueryEscape(piece), url.PathEscape(piece),
-				base64.StdEncoding.EncodeToString(content), base64.RawURLEncoding.EncodeToString(content),
+				base64.StdEncoding.EncodeToString(content), base64.RawStdEncoding.EncodeToString(content),
+				base64.URLEncoding.EncodeToString(content), base64.RawURLEncoding.EncodeToString(content),
 			)
 		}
 	}
@@ -472,13 +484,7 @@ func redactor(masks []string) *strings.Replacer {
 		return cmp.Or(cmp.Compare(len(second), len(first)), cmp.Compare(first, second))
 	})
 
-	pairs := make([]string, 0, 2*len(forms))
-
-	for _, form := range slices.Compact(forms) {
-		pairs = append(pairs, form, "[redacted]")
-	}
-
-	return strings.NewReplacer(pairs...)
+	return slices.Compact(forms)
 }
 
 func shorten(text string, limit int) string {

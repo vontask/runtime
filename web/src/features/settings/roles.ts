@@ -18,7 +18,7 @@ export const ROLES: Readonly<Record<Exclude<Role, "custom">, RoleText>> = {
     },
     admin: {
         label: "Administrator",
-        detail: "Also reveals secrets and manages access, policies, environments, agents, and scopes.",
+        detail: "Also reveals and declassifies secrets and manages access, policies, environments, agents, and scopes.",
     },
     auditor: {label: "Auditor", detail: "Reads configuration and the activity log, and changes nothing."},
 };
@@ -74,8 +74,10 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
         label: "Secrets",
         items: [
             ["secret.read", "Read secret names"],
+            ["secret.use", "Reference secrets in configuration"],
             ["secret.write", "Write secret values"],
             ["secret.reveal", "Reveal secret values"],
+            ["secret.declassify", "Allow protected values in ordinary configuration"],
         ],
     },
     {

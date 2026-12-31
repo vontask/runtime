@@ -1,0 +1,16 @@
+---
+import { versions } from "../data/versions";
+---
+
+{versions.length > 1 && (
+    <label class="version-switcher">
+        <span>Version</span>
+        <select name="version" aria-label="Documentation version">
+            {versions.map((version) => (
+                <option value={version.id} selected={version.current}>
+                    {version.label}
+                </option>
+            ))}
+        </select>
+    </label>
+)}

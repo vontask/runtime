@@ -49,6 +49,9 @@ export function GrantList({grants}: {readonly grants: readonly Grant[]}): ReactE
 
                     return (
                         <li key={grantId}>
+                            {grant.warnings?.map(({permission, message}) => (
+                                <p key={permission} className="text-note text-ink-soft">{message}</p>
+                            ))}
                             <div className="flex min-h-7 flex-wrap items-center gap-x-2">
                                 <span className="font-medium">{label}</span>
                                 <span className="text-ink-soft">

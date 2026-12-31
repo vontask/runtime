@@ -292,6 +292,10 @@ func New(
 			if err := agents.PruneUsage(ctx); err != nil && ctx.Err() == nil {
 				logger.WarnContext(ctx, "Old usage measurements could not be pruned.", "error", err)
 			}
+
+			if err := agents.PruneMetrics(ctx); err != nil && ctx.Err() == nil {
+				logger.WarnContext(ctx, "Old application metrics could not be pruned.", "error", err)
+			}
 		})
 	}
 
