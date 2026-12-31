@@ -19,7 +19,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/vontask/runtime/internal/control/controltest"
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/databasetest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/settings"
 )
@@ -159,14 +164,14 @@ func open(t *testing.T, receivers ...*receiver) *estate {
 	return &estate{control: control, root: root, prefix: prefix, path: prefix + "/webhooks"}
 }
 
-// settle waits until no transaction that is still running, of any test, can hold back an event that was committed. Until
+// settle waits until no transaction that is still running can hold back an event that was committed. Until
 // then a webhook that starts can receive that event too.
 func (estate *estate) settle(t *testing.T) {
 	t.Helper()
 
 	eventually(t, "earlier events to settle", func() bool {
 		return estate.count(t, `
-			SELECT count(*) FROM events WHERE transaction >= pg_snapshot_xmin(pg_current_snapshot())`) == 0
+			SELECT count(*) FROM events WHERE transaction >= `+database.Settled) == 0
 	})
 }
 
@@ -381,6 +386,61 @@ func TestMessagesArriveInOrderOverTwoReplicas(t *testing.T) {
 	if _, order := target.drafts(); !slices.Equal(order, wanted) {
 		t.Errorf("got the order %v, want %v", order, wanted)
 	}
+}
+
+func TestOnlyChangesOfThisDatabaseHoldBackMessages(t *testing.T) {
+	target := listen(t)
+	estate := open(t, target)
+	other := databasetest.Open(t)
+
+	estate.create(t, "drafts", target, "draft.*")
+
+	begin := func(pool *pgxpool.Pool) pgx.Tx {
+		tx, err := pool.Begin(t.Context())
+
+		if err == nil {
+			_, err = tx.Exec(t.Context(), "SELECT pg_current_xact_id()")
+		}
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return tx
+	}
+
+	foreign := begin(other)
+
+	defer func() { _ = foreign.Rollback(t.Context()) }()
+
+	estate.draft(t, "First")
+
+	eventually(t, "a message beside another database's transaction", func() bool {
+		seen, _ := target.drafts()
+
+		return len(seen) == 1
+	})
+
+	own := begin(estate.control.Pool)
+
+	defer func() { _ = own.Rollback(t.Context()) }()
+
+	estate.draft(t, "Second")
+	time.Sleep(5 * time.Second)
+
+	if seen, _ := target.drafts(); len(seen) != 1 {
+		t.Fatal("a message was sent while an older change could still commit")
+	}
+
+	if err := own.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	eventually(t, "the message that was held back", func() bool {
+		seen, _ := target.drafts()
+
+		return len(seen) == 2
+	})
 }
 
 func TestSlowReceiverDoesNotDelayOthers(t *testing.T) {

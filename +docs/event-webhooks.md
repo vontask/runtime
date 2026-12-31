@@ -55,6 +55,8 @@ ignores, never stores, and never logs what the endpoint writes in its answer.
 - **Order.** Runtime sends one message at a time to each webhook, oldest first. A message that failed waits for its own
   retry while later ones go ahead, so one that an endpoint cannot process does not hold back the rest. A receiver must
   therefore not depend on the order. Reading the current state through the API avoids the problem.
+- **Running changes.** A message waits until every older change in Runtime's own database has ended, so that none is
+  passed over. Other databases on the same PostgreSQL server do not delay it.
 - **Several servers.** They share the work through leases in the database. A slow endpoint occupies one of the eight
   messages that a server can send at the same time.
 

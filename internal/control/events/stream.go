@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
@@ -135,7 +136,9 @@ func (handler *Handler) StreamEvents(
 
 // start returns the position to read from and the type of the opening message, if one is needed.
 func (handler *Handler) start(ctx context.Context, cursor *string) (position, string, error) {
-	const latest = "SELECT pg_snapshot_xmin(pg_current_snapshot())::text"
+	const latest = "SELECT " + database.Settled + "::text"
+
+	const newest = "SELECT pg_snapshot_xmax(pg_current_snapshot())::text"
 
 	const pruned = "SELECT transaction::text FROM event_horizon"
 
@@ -164,8 +167,14 @@ func (handler *Handler) start(ctx context.Context, cursor *string) (position, st
 		return position{}, "", err
 	}
 
+	next, err := handler.transaction(ctx, newest)
+
+	if err != nil {
+		return position{}, "", err
+	}
+
 	// A position ahead of the database came from before a restore.
-	if requested.transaction <= horizon || requested.transaction > oldest {
+	if requested.transaction <= horizon || requested.transaction > next {
 		return present, "stream.reset", nil
 	}
 
@@ -194,7 +203,7 @@ func (handler *Handler) deliver(
 		FROM events e
 		WHERE e.workspace_id = $1
 			AND (e.transaction, e.id) > ($2::text::xid8, $3::bigint)
-			AND e.transaction < pg_snapshot_xmin(pg_current_snapshot())
+			AND e.transaction < ` + database.Settled + `
 			AND (CASE WHEN e.scope_id IS NULL
 				THEN EXISTS (SELECT 1 FROM grants g WHERE g.workspace_id = $1 AND g.subject_id = $4)
 				ELSE ` + access.Clause("e.scope_id", "coalesce(e.environment_id, held.environment_id)", 4) + ` END)

@@ -2,6 +2,7 @@ package assets_test
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"slices"
 	"sync"
 	"testing"
@@ -400,6 +401,9 @@ func TestCollectionRacingPublication(t *testing.T) {
 
 					return
 				}
+
+				// Without a pause, collectors on a busy machine win every round against the slower writers.
+				time.Sleep(rand.N(50 * time.Millisecond))
 			}
 		})
 	}
@@ -417,15 +421,16 @@ func TestCollectionRacingPublication(t *testing.T) {
 
 	begun := time.Now()
 
-	// On a busy machine the collectors can win every round for a while, so the writers go on until one has published.
+	// Either side can win every round for a while, so the writers go on until both have won one.
 	unfinished := func() bool {
 		mutex.Lock()
 
 		defer mutex.Unlock()
 
 		passed := time.Since(begun)
+		both := outcomes["published"] > 0 && outcomes["reference refused"] > 0
 
-		return passed < 8*time.Second || (outcomes["published"] == 0 && passed < time.Minute)
+		return passed < 8*time.Second || (!both && passed < time.Minute)
 	}
 
 	for writer := range 4 {

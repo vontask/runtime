@@ -142,7 +142,7 @@ func (handler *Handler) add(
 	// Every event of a transaction still running sorts after this position, and so does that of the creation itself.
 	const store = `
 		INSERT INTO webhooks (id, workspace_id, name, url, enabled, types, transaction)
-		VALUES ($1, $2, $3, $4, $5, $6, pg_snapshot_xmin(pg_current_snapshot())) ON CONFLICT DO NOTHING`
+		VALUES ($1, $2, $3, $4, $5, $6, ` + database.Settled + `) ON CONFLICT DO NOTHING`
 
 	var empty generated.WebhookSecret
 
@@ -354,7 +354,7 @@ func toggle(ctx context.Context, tx pgx.Tx, id uuid.UUID, enabled bool) error {
 
 	const enable = `
 		UPDATE webhooks SET enabled = true, suspended_at = NULL, attempts = 0, failing_since = NULL, code = NULL,
-			status = NULL, next_at = now(), transaction = pg_snapshot_xmin(pg_current_snapshot()), event_id = 0
+			status = NULL, next_at = now(), transaction = ` + database.Settled + `, event_id = 0
 		WHERE id = $1`
 
 	const resume = `

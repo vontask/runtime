@@ -197,7 +197,7 @@ func (courier *Courier) claim(ctx context.Context) (*job, error) {
 				) OR EXISTS (
 					SELECT 1 FROM events e
 					WHERE e.workspace_id = w.workspace_id AND (e.transaction, e.id) > (w.transaction, w.event_id)
-						AND e.transaction < pg_snapshot_xmin(pg_current_snapshot())
+						AND e.transaction < ` + database.Settled + `
 				)
 			)
 			ORDER BY w.next_at LIMIT 1 FOR UPDATE OF w SKIP LOCKED
@@ -283,7 +283,7 @@ func (courier *Courier) collect(ctx context.Context, claimed job) error {
 			END
 		FROM events e
 		WHERE e.workspace_id = $1 AND (e.transaction, e.id) > ($2::text::xid8, $3::bigint)
-			AND e.transaction < pg_snapshot_xmin(pg_current_snapshot())
+			AND e.transaction < ` + database.Settled + `
 		ORDER BY e.transaction, e.id LIMIT $4`
 
 	const store = `
