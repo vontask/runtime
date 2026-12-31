@@ -434,6 +434,9 @@ func TestCollectionRacingPublication(t *testing.T) {
 			name := fmt.Sprintf("plugin-%d.jar", writer)
 
 			for round := 0; unfinished(); round++ {
+				// A fast machine publishes more often here than one account may.
+				f.execute(t, "DELETE FROM usage_windows")
+
 				// Two writers share content, so an object is collected through one while it is published through the other.
 				old := f.upload(t, scope, name, fmt.Appendf(nil, "content %d %d", writer/2, round))
 
