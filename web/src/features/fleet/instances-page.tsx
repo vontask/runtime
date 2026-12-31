@@ -10,6 +10,7 @@ import {Page} from "@/ui/page";
 
 import {assessInstance, needsAttention} from "./condition";
 import {InstanceTable} from "./instance-table";
+import {InstanceTabs} from "./instance-tabs";
 
 type HealthFilter = "any" | "attention" | "stopped";
 
@@ -35,7 +36,7 @@ export function InstancesPage(): ReactElement {
     });
 
     return (
-        <Page title="Instances">
+        <Page title="Instances" tabs={<InstanceTabs current="instances" />}>
             {(query.data?.length ?? 0) > 0 && (
                 <div className="mb-3 flex flex-wrap items-center gap-3">
                     <Choice label="Health" value={health} options={FILTERS} onChange={setHealthFilter} />

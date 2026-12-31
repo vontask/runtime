@@ -28,6 +28,7 @@ import {
     type Provenance,
 } from "./layers";
 import {PatchList} from "./patch-list";
+import {useInheritance} from "./workload-inheritance";
 import {WorkloadSummary} from "./workload-summary";
 
 interface PaneProps {
@@ -299,25 +300,39 @@ export function ItemPane({node, item, layers, effective, fresh, onClose}: PanePr
                     </div>
                 )}
                 {chosen === undefined
-                    ? <ResultView item={item} effective={effective} />
+                    ? <ResultView node={node} item={item} effective={effective} />
                     : <SourceView item={item} source={chosen} />}
             </div>
         </article>
     );
 }
 
+interface WorkloadProps {
+    readonly node: ScopeNode;
+    readonly workload: Schema<"WorkloadDocument">;
+}
+
+/** The result is known without its origins, so those are added once they arrive. */
+function WorkloadResult({node, workload}: WorkloadProps): ReactElement {
+    const {environment} = useWorkspace();
+    const {contributions} = useInheritance(node, environment);
+
+    return <WorkloadSummary workload={workload} contributions={contributions} />;
+}
+
 interface ResultProps {
+    readonly node: ScopeNode;
     readonly item: Item;
     readonly effective: Schema<"Effective"> | undefined;
 }
 
-function ResultView({item, effective}: ResultProps): ReactElement | null {
+function ResultView({node, item, effective}: ResultProps): ReactElement | null {
     const {kind, path, provenance, file, variable} = item;
     const {draft, changes} = useDraft();
 
     if (effective !== undefined) {
         if (kind === "workload") {
-            return <WorkloadSummary workload={effective.workload} />;
+            return <WorkloadResult node={node} workload={effective.workload} />;
         }
 
         if (variable !== undefined) {

@@ -12,6 +12,7 @@ import {GeneralPanel} from "./general-panel";
 import {KeyPanel} from "./key-panel";
 import {MemberPanel} from "./member-panel";
 import {ProviderPanel} from "./provider-panel";
+import {RegistryPanel} from "./registry-panel";
 import {RetentionPanel} from "./retention-panel";
 import {RolePanel} from "./role-panel";
 import {TokenPanel} from "./token-panel";
@@ -35,6 +36,7 @@ const PANELS: readonly Panel[] = [
     {key: "roles", label: "Roles", view: RolePanel, allowed: ({holds}) => holds("access.manage")},
     {key: "tokens", label: "API tokens", view: TokenPanel, allowed: ({can}) => can("token.manage")},
     {key: "policies", label: "Policies", view: PolicyPanel, allowed: ({holds}) => holds("config.read")},
+    {key: "registries", label: "Image registries", view: RegistryPanel, allowed: ({can}) => can("secret.read")},
     {key: "retention", label: "Retention", view: RetentionPanel, allowed: ({can}) => can("config.read")},
     {key: "workspace", label: "Workspace", view: GeneralPanel, allowed: ({can}) => can("workspace.manage")},
     {key: "providers", label: "Identity providers", view: ProviderPanel, allowed: administers},

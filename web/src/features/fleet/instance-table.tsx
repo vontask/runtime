@@ -197,15 +197,8 @@ export function AgentLink({agentId, name}: AgentProps): ReactElement {
     );
 }
 
-/** Leads to the console and the files where the reader may use either of them. */
-function InstanceName({instance}: {readonly instance: Instance}): ReactElement {
-    const {slug, can} = useWorkspace();
-    const {id, name, applicationId: scopeId, environmentId} = instance;
-    const open: boolean = can("console.read", {scopeId, environmentId}) || can("file.read", {scopeId, environmentId});
-
-    if (!open) {
-        return <span className="font-mono text-code font-semibold sm:whitespace-nowrap">{name}</span>;
-    }
+function InstanceName({instance: {id, name}}: {readonly instance: Instance}): ReactElement {
+    const {slug} = useWorkspace();
 
     return (
         <Link

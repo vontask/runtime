@@ -116,6 +116,50 @@ export function instanceQuery(workspaceId: string, instanceId: string) {
     });
 }
 
+const MEASURE_PERIOD = 30_000;
+
+/** Agents measure use on their own schedule and no event announces it, so an open page asks again. */
+export function usageQuery(workspaceId: string, instanceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "instance", "usage", instanceId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/usage", {
+            signal,
+            params: {path: {workspaceId, instanceId}},
+        })),
+        refetchInterval: MEASURE_PERIOD,
+    });
+}
+
+export function crashesQuery(workspaceId: string, instanceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "instance", "crashes", instanceId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/crashes", {
+            signal,
+            params: {path: {workspaceId, instanceId}},
+        })),
+    });
+}
+
+export function retainedQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "retained"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/retained-data", {
+            signal,
+            params: {path: {workspaceId}},
+        })),
+    });
+}
+
+export function registriesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "registry"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/registries", {
+            signal,
+            params: {path: {workspaceId}},
+        })),
+    });
+}
+
 /*
  * Live files are read from the machine, and reading their content is recorded. These keys therefore stay outside the
  * workspace's, so that neither the event feed nor its polling while disconnected ever repeats such a request.

@@ -1,4 +1,5 @@
 import type {Schema} from "../../src/api/client";
+import {resolveWorkload} from "../../src/features/configuration/workload-layers";
 
 /** Responses for a fictional operator, used only to look at the interface. Application code never imports this. */
 
@@ -706,6 +707,8 @@ export const entries: Schema<"Entry">[] = [
             resources: {memoryBytes: 8 * GIB, cpuMillis: 2000},
             ports: [{name: "game", container: 25_565}],
             readiness: {kind: "tcp", port: "game", timeoutSeconds: 120},
+            limits: {memoryBytes: 10 * GIB, cpuMillis: 3000, processes: 4096},
+            crash: {restarts: 5, periodSeconds: 600},
         },
         revision: 30,
     }),
@@ -726,6 +729,16 @@ export const entries: Schema<"Entry">[] = [
         variable: {secret: {id: uuid("secret/database"), name: "northreach-database"}},
         environmentId: production.id,
         revision: 46,
+    }),
+    entry(apps.north, "workload", "workload", {
+        workload: {
+            limits: {memoryBytes: 12 * GIB, diskBytes: 80 * GIB},
+            volumes: [
+                {name: "world", mount: "/data/world", sizeBytes: 60 * GIB},
+                {name: "player-backups", mount: "/data/backups"},
+            ],
+        },
+        revision: 47,
     }),
 ];
 
@@ -773,7 +786,8 @@ export function effective(environmentId: string): Schema<"Effective"> {
             source: item.variable!,
             provenance: origin(item),
         })),
-        workload: used.find(item => item.kind === "workload")!.workload!,
+        workload: resolveWorkload(used.filter(item => item.kind === "workload")
+            .map(item => ({key: item.id, label: "", workload: item.workload!}))),
         workloadProvenance: used.filter(item => item.kind === "workload").map(origin),
     };
 }
@@ -1500,3 +1514,98 @@ export const fileChange: Schema<"FileChange"> = {
     skipped: 0,
     digest: "f".repeat(64),
 };
+
+export const usage: Schema<"UsageHistory"> = {
+    current: {
+        source: "docker",
+        measuredAt: ago(0.4),
+        fresh: true,
+        unknown: [],
+        cpuMillis: 1240,
+        memoryBytes: 11.1 * GIB,
+        diskBytes: 41.6 * GIB,
+        receivedBytesPerSecond: 48_200,
+        sentBytesPerSecond: 312_000,
+    },
+    points: [],
+};
+
+export const crashes: Schema<"CrashList"> = {
+    items: [
+        {
+            id: "crash-3",
+            releaseId: releaseId("north", production, 48),
+            startedAt: ago(60 * 5 + 42),
+            at: ago(42),
+            exitCode: 137,
+            memoryExhausted: true,
+            restarted: true,
+            output: [
+                `${ESCAPE}32mINFO${ESCAPE}0m  [World] Saved region northreach/12.-4 in 41 ms`,
+                `${ESCAPE}33mWARN${ESCAPE}0m  [Memory] The heap is 97% full after collection`,
+                `${ESCAPE}31mERROR${ESCAPE}0m [Memory] Could not reserve 512 MiB for region northreach/12.-3`,
+                "<img src=x onerror=alert(1)> is text here as well",
+            ].join("\n"),
+        },
+        {
+            id: "crash-2",
+            releaseId: releaseId("north", production, 46),
+            startedAt: ago(60 * 24 * 2 + 3),
+            at: ago(60 * 24 * 2),
+            exitCode: 1,
+            memoryExhausted: false,
+            restarted: false,
+        },
+        {id: "crash-1", at: ago(60 * 24 * 3), exitCode: 139, memoryExhausted: false, restarted: true},
+    ],
+};
+
+export const retained: Schema<"RetainedData">[] = [
+    {
+        instanceId: uuid("retained/south"),
+        instanceName: "southmere-production-3",
+        applicationId: apps.south.id,
+        environmentId: production.id,
+        agentId: uuid("syd-02"),
+        removedAt: ago(60 * 24 * 3),
+        files: true,
+        volumes: [{name: "world", bytes: 38.2 * GIB}, {name: "player-backups", bytes: 6.4 * GIB}],
+        reportedAt: ago(0.1),
+    },
+    {
+        instanceId: uuid("retained/arena"),
+        instanceName: "arena-events-7",
+        applicationId: apps.arena.id,
+        environmentId: events.id,
+        agentId: uuid("per-01"),
+        removedAt: ago(60 * 24 * 46),
+        files: false,
+        volumes: [{name: "replays", bytes: 212 * GIB}],
+        reportedAt: ago(0.1),
+    },
+    {
+        instanceId: uuid("retained/lobby"),
+        instanceName: "lobby-production-9",
+        applicationId: apps.lobby.id,
+        environmentId: production.id,
+        agentId: uuid("mel-01"),
+        removedAt: ago(35),
+        files: true,
+        volumes: [{name: "cosmetics"}],
+        reportedAt: ago(14),
+    },
+];
+
+function erasure(name: string, state: Schema<"OperationState">): Schema<"Operation"> {
+    const instanceId = uuid(`retained/${name}`);
+
+    return {...operation, id: uuid(`operation/erase/${name}`), kind: "erase", state, instanceId};
+}
+
+export const erasures: Schema<"Operation">[] = [erasure("arena", "leased"), erasure("lobby", "failed")];
+
+export const registries: Schema<"Registry">[] = [
+    {host: "docker.io", username: "tidewater", updatedAt: ago(60 * 24 * 120)},
+    {host: "ghcr.io", username: "tidewater-deploy", updatedAt: ago(60 * 24 * 6)},
+    {host: "registry.tidewater.example:5000", username: "runtime", updatedAt: ago(90)},
+];

@@ -74,6 +74,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     instances: (address, [, id, part, detail]) => {
         const file = address.searchParams.get("path") ?? "";
 
+        if (part === "usage") {
+            return data.usage;
+        }
+
+        if (part === "crashes") {
+            return data.crashes;
+        }
+
         if (part === "console") {
             return data.consoleHistory;
         }
@@ -157,6 +165,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             ? data.contents[entry?.path ?? ""] ?? ""
             : entry ?? refuse(404, "not_found", "Not found.");
     },
+    "retained-data": () => page(data.retained),
+    registries: () => page(data.registries),
     secrets: (_, [, id, part]) => {
         if (part === "versions") {
             return page(data.versions);

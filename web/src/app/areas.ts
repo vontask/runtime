@@ -20,13 +20,16 @@ interface Area {
     readonly pages?: readonly string[];
 }
 
+/** Data stays on a machine after its instance is gone, so it is listed beside the instances. */
+const INSTANCE_PAGES: readonly string[] = ["retained-data"];
+
 const CHANGE_PAGES: readonly string[] = ["drafts", "proposals", "revisions"];
 
 export const AREAS: readonly Area[] = [
     {to: "/$workspace", icon: "overview", label: "Overview"},
     {to: "/$workspace/changes", icon: "draft", label: "Changes", needs: "config.read", pages: CHANGE_PAGES},
     {to: "/$workspace/deployments", icon: "deployment", label: "Deployments", needs: "operation.read"},
-    {to: "/$workspace/instances", icon: "instance", label: "Instances", needs: "instance.read"},
+    {to: "/$workspace/instances", icon: "instance", label: "Instances", needs: "instance.read", pages: INSTANCE_PAGES},
     {to: "/$workspace/agents", icon: "agent", label: "Agents", needs: "agent.read"},
     {to: "/$workspace/secrets", icon: "secret", label: "Secrets", needs: "secret.read"},
     {to: "/$workspace/assets", icon: "asset", label: "Assets", needs: "config.read"},

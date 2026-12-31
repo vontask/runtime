@@ -17,11 +17,16 @@ import {ViewTabs} from "@/ui/view-tabs";
 import {rememberCommand} from "./command-field";
 import {ConsoleView} from "./console-view";
 import {FilesView} from "./files-view";
+import {OverviewView} from "./overview-view";
 import {resolveAccess, useProvider, type SessionAccess, type SessionView} from "./session-access";
 
 type Instance = Schema<"Instance">;
 
-const LABELS: Readonly<Record<SessionView, string>> = {console: "Console", files: "Files"};
+const LABELS: Readonly<Record<SessionView, string>> = {
+    overview: "Overview",
+    console: "Console",
+    files: "Files",
+};
 
 export function InstancePage(): ReactElement {
     const {id} = useWorkspace();
@@ -53,7 +58,7 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
 
     const view: SessionView = requested === "files" || requested === "console"
         ? requested
-        : access.views[0] ?? "console";
+        : "overview";
 
     return (
         <Page
@@ -87,7 +92,7 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
                     )}
                 </span>
             )}
-            tabs={access.views.length > 0 && (
+            tabs={(
                 <ViewTabs
                     label="Instance"
                     tabs={access.views.map(key => ({
@@ -125,6 +130,10 @@ interface ContentProps {
 function SessionContent({instance, access, view, commands, onCommand}: ContentProps): ReactElement {
     const provider = useProvider(instance);
     const {desired, agentId, observed} = instance;
+
+    if (view === "overview") {
+        return <OverviewView instance={instance} />;
+    }
 
     if (!access.views.includes(view)) {
         return (

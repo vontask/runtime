@@ -73,19 +73,20 @@ navigation. "All environments" compares environments and is not merely an absent
 | Overview | What needs attention |
 | Changes | What is drafted, what waits for approval, and what was published |
 | Deployments | What is being rolled out, and what happened before |
-| Instances | What runs where |
+| Instances | What runs where, and what removed instances left on their machines |
 | Agents | Which machines there are, and what they can take |
 | Secrets | Which encrypted values exist |
 | Assets | Which large files exist, and in which versions |
 | Activity | Who did what, and whether the records can be trusted |
-| Settings | Environments, people, roles, tokens, policies, retention, the workspace, and for administrators of the installation its identity providers, accounts, and encryption keys |
+| Settings | Environments, people, roles, tokens, policies, image registries, retention, the workspace, and for administrators of the installation its identity providers, accounts, and encryption keys |
 
 A scope has the views Running (Contents for a group), Configuration, and, for an application, Releases. A scope that
 holds a policy also has Policies, which shows every rule in effect there and the policy it comes from.
 
-An instance has the views Console and Files. Its name leads there from every list of instances, and so does its actions
-menu. A view that the reader may not use has no tab, and its address explains which permission is missing. A view that
-the instance's provider cannot offer says so in its place.
+An instance has the views Overview, Console, and Files. Its name leads to the overview from every list of instances, and
+its actions menu leads to the other two. The overview shows measured use beside the limits, ports, volumes, and crashes.
+A view that the reader may not use has no tab, and its address explains which permission is missing. A view that the
+instance's provider cannot offer says so in its place.
 
 Activity has the views Records, Integrity and Delivery for those who may read every record, and Installation for
 administrators.
@@ -198,6 +199,11 @@ reduced motion.
 - **Ledger.** The default for any list. Its name is the first column, and row actions are last.
 - **Dialog.** For a decision or a short form. Longer work, such as editing a file, happens in the page. The button names
   the action, such as "Add to draft".
+- **Workload.** Limits, volumes, and the crash policy are edited as settings and everything else as JSON, in the same
+  layer. A setting left empty shows what it inherits and from which layer. Fields the settings do not know are kept.
+- **Permanent deletion.** Deleting data that nothing can restore lists each item with its size and asks for the name of
+  what it belonged to. A size that was not measured is called unknown, and a total that omits one says "at least".
+- **Credentials.** They can be entered and replaced but are never shown, prefilled, or kept after the dialog closes.
 - **Editing.** Saving adds to the working draft and changes nothing that runs. The draft bar stays visible until the
   draft is published or discarded.
 - **Consequences.** Before a deployment, removal, or revocation, say what will stop and what can be undone.

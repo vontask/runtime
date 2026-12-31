@@ -121,6 +121,96 @@ test("sets a target, and stops and starts an instance", async ({ada}) => {
     await expect(findInstances(ada).getByText("Ready", {exact: true})).toBeVisible({timeout: 60_000});
 });
 
+test("limits an application, gives it a volume, and shows both on its instance", async ({ada}) => {
+    const dialog = ada.getByRole("dialog");
+    const limits = ada.getByRole("region", {name: "Limits"});
+    const volume = ada.getByRole("group", {name: "Volume 1"});
+
+    await ada.goto("/tidewater");
+    await openConfiguration(ada);
+    await ada.getByRole("button", {name: /How it runs/}).click();
+    await findLayer(ada, /^web(?! in)/).getByRole("button", {name: "Edit"}).click();
+
+    await limits.getByLabel("Memory", {exact: true}).fill("64");
+    await expect(limits.getByText("Enter a number followed by a unit")).toBeVisible();
+    await expect(ada.getByRole("button", {name: "Add to draft"})).toBeDisabled();
+
+    await limits.getByLabel("Memory", {exact: true}).fill("64 MiB");
+    await ada.getByRole("button", {name: "Add volume"}).click();
+    await volume.getByLabel("Name").fill("cargo");
+    await volume.getByLabel("Path").fill("/cargo");
+    await volume.getByLabel("Size limit").fill("16 MiB");
+    await capture(ada, "edit-workload");
+    await ada.getByRole("button", {name: "Add to draft"}).click();
+
+    await expect(ada.getByText("64 MiB memory")).toContainText("from web");
+
+    await ada.getByRole("complementary", {name: "Working draft"}).getByRole("link", {name: "Review"}).click();
+    await ada.getByRole("button", {name: "Publish"}).click();
+    await dialog.getByLabel("What changed and why").fill("Limit the shop and keep its cargo");
+    await dialog.getByRole("button", {name: "Publish"}).click();
+    await ada.waitForURL("**/revisions/4**");
+
+    await ada.getByRole("link", {name: "web", exact: true}).first().click();
+    await ada.getByRole("button", {name: "Deploy to Harbour trial"}).click();
+    await dialog.getByRole("button", {name: "Deploy"}).click();
+    await ada.waitForURL("**/deployments/**");
+    await expect(ada.getByRole("status").getByText("Deployed")).toBeVisible({timeout: 60_000});
+
+    await ada.goto("/tidewater/instances");
+    await findInstances(ada).getByRole("link", {name: /^web-/}).click();
+
+    await expect(ada.getByText("of 64 MiB")).toBeVisible();
+
+    await expect(ada.getByRole("table", {name: "Volumes"}).getByRole("row", {name: /cargo/}))
+        .toContainText("/cargo16 MiB");
+
+    await expect(ada.getByText("No crash has been recorded.")).toBeVisible();
+    await capture(ada, "instance");
+});
+
+test("deletes what a removed instance left behind", async ({ada}) => {
+    const dialog = ada.getByRole("dialog");
+    const rows = ada.getByRole("table", {name: "Data kept after removal"}).getByRole("row").filter({hasText: /web-/});
+
+    await ada.goto("/tidewater/instances");
+    await ada.getByRole("link", {name: "Data kept after removal"}).click();
+    await expect(rows).toHaveCount(1);
+
+    const [name = ""] = /web-[\w-]+/.exec(await rows.innerText()) ?? [];
+
+    await ada.getByRole("button", {name: `Delete the data of ${name}`}).click();
+    await expect(dialog.getByText("The files of the instance")).toBeVisible();
+    await expect(dialog.getByRole("button", {name: "Delete data"})).toBeDisabled();
+    await dialog.getByLabel("Name of the instance").fill(name);
+    await capture(ada, "delete-data");
+    await dialog.getByRole("button", {name: "Delete data"}).click();
+
+    await expect(ada.getByText("No data is kept")).toBeVisible({timeout: 60_000});
+});
+
+test("keeps the credentials of an image registry to itself", async ({ada}) => {
+    const dialog = ada.getByRole("dialog");
+    const host = "registry.example.com:5000";
+
+    await ada.goto("/tidewater/settings/registries");
+    await ada.getByRole("button", {name: "Add registry"}).click();
+    await dialog.getByLabel("Host").fill(host);
+    await dialog.getByLabel("User name").fill("harbour");
+    await dialog.getByLabel("Password or access token").fill("not-a-real-password");
+    await dialog.getByRole("button", {name: "Add registry"}).click();
+
+    await expect(ada.getByRole("row", {name: new RegExp(host)})).toContainText("harbour");
+
+    await openMenu(ada, `Actions for ${host}`, "Replace credentials");
+    await expect(dialog.getByLabel("Password or access token")).toHaveValue("");
+    await ada.keyboard.press("Escape");
+
+    await openMenu(ada, `Actions for ${host}`, "Delete");
+    await dialog.getByRole("button", {name: "Delete registry"}).click();
+    await expect(ada.getByText("No image registries")).toBeVisible();
+});
+
 test("revokes an agent", async ({ada}) => {
     const dialog = ada.getByRole("dialog");
 

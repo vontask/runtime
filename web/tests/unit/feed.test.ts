@@ -27,7 +27,7 @@ describe("createParser", () => {
 });
 
 it("names dependants and admits when an event is unknown", () => {
-    expect(resolveResources("operation.updated")).toEqual(["operation", "instance", "deployment"]);
+    expect(resolveResources("operation.updated")).toEqual(["operation", "instance", "deployment", "retained"]);
     expect(resolveResources("asset.created")).toBeUndefined();
 });
 

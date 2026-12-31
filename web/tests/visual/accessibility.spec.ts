@@ -389,3 +389,20 @@ test("warns before unsaved text is lost, and moves focus with the folder", async
     await page.getByRole("button", {name: "Leave", exact: true}).click();
     await expect(link).toBeFocused();
 });
+
+test("keeps focus in the volumes when one is added and removed again", async ({page}) => {
+    await visit(page, `${configuration}&item=workload:workload`);
+    await page.getByRole("region", {name: "Layers"}).getByRole("button", {name: "Edit"}).click();
+
+    const volumes = page.getByRole("region", {name: "Volumes"});
+
+    await tabTo(page, volumes.getByRole("button", {name: "Add volume"}));
+    await page.keyboard.press("Enter");
+    await expect(volumes.getByRole("group", {name: "Volume 3"}).getByLabel("Name")).toBeFocused();
+
+    await tabTo(page, volumes.getByRole("button", {name: "Remove volume 3"}));
+    await page.keyboard.press("Enter");
+    await expect(volumes.getByRole("group")).toHaveCount(2);
+
+    expect(await volumes.evaluate(element => element.contains(document.activeElement))).toBe(true);
+});

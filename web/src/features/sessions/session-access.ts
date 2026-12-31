@@ -6,7 +6,7 @@ import {useWorkspace, type Workspace} from "@/app/workspace";
 
 type Instance = Schema<"Instance">;
 
-export type SessionView = "console" | "files";
+export type SessionView = "overview" | "console" | "files";
 
 /** What the reader's roles allow for one instance. */
 export interface SessionAccess {
@@ -23,6 +23,7 @@ export function resolveAccess(can: Workspace["can"], instance: Instance): Sessio
 
     return {
         views: [
+            "overview",
             ...(can("console.read", place) ? ["console" as const] : []),
             ...(can("file.read", place) ? ["files" as const] : []),
         ],

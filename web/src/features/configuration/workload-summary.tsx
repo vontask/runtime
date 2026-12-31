@@ -4,20 +4,43 @@ import type {Schema} from "@/api/client";
 import {CodeView} from "@/ui/code";
 
 import {formatBytes} from "./layers";
+import {describeCrash} from "./workload-crash";
+import {LIMIT_NAMES, type LimitName} from "./workload-drafts";
+import {findOrigin, type Contribution} from "./workload-layers";
+import {formatLimit} from "./workload-limits";
+import {writeSize} from "./workload-values";
 
 interface FactProps {
     readonly label: string;
+    /** The layer that decided it. */
+    readonly origin?: string | undefined;
     readonly children: ReactNode;
 }
 
-function Fact({label, children}: FactProps): ReactElement {
+function Fact({label, origin, children}: FactProps): ReactElement {
     return (
         <div className="grid gap-x-4 border-b border-rule py-2 sm:grid-cols-[9rem_minmax(0,1fr)]">
             <dt className="text-ink-mute">{label}</dt>
-            <dd className="min-w-0 break-words">{children}</dd>
+            <dd className={`min-w-0 break-words ${origin === undefined ? "" : "flex flex-wrap items-baseline"}`}>
+                {children}
+                {origin !== undefined && <OriginNote label={origin} />}
+            </dd>
         </div>
     );
 }
+
+function OriginNote({label}: {readonly label: string}): ReactElement {
+    return <span className="ml-2 text-note text-ink-mute">from {label}</span>;
+}
+
+const LIMIT_PHRASES: Readonly<Record<LimitName, string>> = {
+    memoryBytes: "memory",
+    cpuMillis: "of CPU",
+    diskBytes: "disk",
+    processes: "processes",
+    swapBytes: "swap",
+    ioWeight: "disk priority",
+};
 
 export function describeReadiness(readiness: Schema<"Readiness"> | undefined): string {
     const limit: string = readiness?.timeoutSeconds === undefined ? "" : `, within ${readiness.timeoutSeconds} s`;
@@ -41,11 +64,42 @@ export function describeResources({memoryBytes = 0, cpuMillis = 0}: Schema<"Reso
     return parts.length === 0 ? "Nothing reserved" : parts.join(", ");
 }
 
-/** The resolved workload passed the server's validation, so its documented fields have their documented types. */
-export function WorkloadSummary({workload}: {readonly workload: Schema<"WorkloadDocument">}): ReactElement {
+interface VolumeProps {
+    readonly volumes: readonly Schema<"Volume">[];
+}
+
+function VolumeList({volumes}: VolumeProps): ReactElement {
+    return (
+        <ul>
+            {volumes.map(({name, mount, sizeBytes = 0}) => (
+                <li key={name} className="flex flex-wrap items-baseline gap-x-3">
+                    <span className="font-medium">{name}</span>
+                    <code className="min-w-0 font-mono text-code break-all">{mount}</code>
+                    <span className="text-ink-mute">{sizeBytes > 0 ? `Up to ${writeSize(sizeBytes)}` : "No size limit"}</span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+interface SummaryProps {
+    /** It passed the server's validation, so its documented fields have their documented types. */
+    readonly workload: Schema<"WorkloadDocument">;
+    /** The layers it was combined from, where they are known, to say where limits, volumes, and policies come from. */
+    readonly contributions?: readonly Contribution[] | undefined;
+}
+
+export function WorkloadSummary({workload, contributions = []}: SummaryProps): ReactElement {
     const {image, command, mount, ports = [], environment = {}, resources, readiness, stopSeconds, live} = (
         workload as Schema<"Workload">
     );
+
+    const {limits = {}, volumes = [], crash} = workload as Schema<"Workload">;
+    const limited: readonly LimitName[] = LIMIT_NAMES.filter(name => (limits[name] ?? 0) > 0);
+
+    function nameOrigin(...path: readonly string[]): string | undefined {
+        return findOrigin(contributions, path)?.label;
+    }
 
     const variables: readonly [string, string][] = Object.entries(environment);
 
@@ -73,6 +127,25 @@ export function WorkloadSummary({workload}: {readonly workload: Schema<"Workload
                     </Fact>
                 )}
                 <Fact label="Reserves">{describeResources(resources ?? {})}</Fact>
+                <Fact label="Limited to">
+                    {limited.map(name => (
+                        <span key={name} className="block">
+                            {formatLimit(name, limits[name])} {LIMIT_PHRASES[name]}
+                            {contributions.length > 0 && <OriginNote label={nameOrigin("limits", name) ?? ""} />}
+                        </span>
+                    ))}
+                    {limited.length === 0 && (
+                        <span className="text-ink-mute">
+                            {describeResources(resources ?? {}) === "Nothing reserved"
+                                ? "No limits on memory, CPU, or disk"
+                                : "What it reserves"}
+                        </span>
+                    )}
+                </Fact>
+                {volumes.length > 0 && (
+                    <Fact label="Volumes" origin={nameOrigin("volumes")}><VolumeList volumes={volumes} /></Fact>
+                )}
+                <Fact label="After a crash" origin={nameOrigin("crash")}>{describeCrash(crash)}</Fact>
                 <Fact label="Ready when">{describeReadiness(readiness)}</Fact>
                 {stopSeconds !== undefined && <Fact label="Time to stop">{stopSeconds} s</Fact>}
                 <Fact label="While deploying">

@@ -359,6 +359,7 @@ Depends on phase A and milestones 5, 9, 10, and 11.
 - [ ] File access to volumes through sessions, and volumes that a replacement instance can take over
 - [ ] Directories a machine's administrator shares with chosen instances
 - [x] Crash policy with a restart limit, and a record of each crash with recent output
+- [x] Dashboard screens for limits, volumes, crash policies and history, image registries, and data kept after removal
 - [ ] Installation and upgrade procedures in their own container, safe to repeat
 - [ ] Isolation suited to tenants who do not trust each other
 - [ ] Versioned templates for images, startup, typed variables, resources, networks, storage, health, and hooks

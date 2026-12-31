@@ -58,7 +58,7 @@ interface TextProps {
     readonly needle: string;
 }
 
-function OutputText({text, needle}: TextProps): ReactElement {
+export function OutputText({text, needle}: TextProps): ReactElement {
     return (
         <>
             {markMatches(parseAnsi(text), needle).map(({matched = false, ...segment}, index) => matched

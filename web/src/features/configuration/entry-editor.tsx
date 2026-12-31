@@ -8,7 +8,6 @@ import {contentQuery, secretsQuery, type ContentSource} from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
 import {AssetField} from "@/features/assets/asset-field";
 import {useDraft, useEdit} from "@/features/drafts/working-draft";
-import {Button} from "@/ui/button";
 import {CodeView} from "@/ui/code";
 import {Checkbox, Choice, Field, Input, Select, Textarea} from "@/ui/field";
 import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
@@ -17,8 +16,8 @@ import type {Item} from "./items";
 import {formatBytes, readReach, type EntryKind, type Held, type Reach} from "./layers";
 import {PatchEditor, readRows, writeRows, type Row} from "./patch-editor";
 import {ReachField} from "./reach-field";
-
-type Payload = Partial<Pick<Schema<"ChangePut">, "file" | "asset" | "patch" | "variable" | "workload">>;
+import {SaveBar, type EditorBody, type Payload} from "./save-bar";
+import {WorkloadForm} from "./workload-form";
 
 interface EditorProps {
     readonly node: ScopeNode;
@@ -132,19 +131,6 @@ export function EntryEditor({node, item, kind, environment, effective, onClose}:
     );
 }
 
-interface EditorBody {
-    readonly node: ScopeNode;
-    readonly item: Item;
-    /** The entry of this kind already held for the chosen environment. */
-    readonly held: Held | undefined;
-    readonly environmentId: string | undefined;
-    readonly effective: Schema<"Effective"> | undefined;
-    readonly busy: boolean;
-    readonly blocked: boolean;
-    readonly onSave: (payload: Payload) => void;
-    readonly onClose: () => void;
-}
-
 function EditorBodyView({kind, body}: {readonly kind: EntryKind; readonly body: EditorBody}): ReactElement {
     switch (kind) {
         case "file":
@@ -167,24 +153,6 @@ function EditorBodyView({kind, body}: {readonly kind: EntryKind; readonly body: 
                 </>
             );
     }
-}
-
-interface SaveProps {
-    readonly body: EditorBody;
-    readonly blocked?: boolean;
-    readonly onSave: () => void;
-}
-
-function SaveBar({body, blocked = false, onSave}: SaveProps): ReactElement {
-    return (
-        <div className="sticky bottom-0 z-10 -mx-1 mt-4 flex items-center gap-2 bg-sheet px-1 py-3">
-            <Button tone="primary" busy={body.busy} disabled={blocked || body.blocked} onClick={onSave}>
-                Add to draft
-            </Button>
-            <Button tone="quiet" onClick={body.onClose}>Cancel</Button>
-            {body.blocked && <p className="text-ink-mute">Choose who it reaches first.</p>}
-        </div>
-    );
 }
 
 function pickSource({held, item, effective}: EditorBody, draftId: string | undefined): ContentSource | undefined {
@@ -473,60 +441,5 @@ function VariableForm({body}: {readonly body: EditorBody}): ReactElement {
             )}
             <SaveBar body={body} blocked={kind === "secret" && secretId === ""} onSave={save} />
         </div>
-    );
-}
-
-/** Valid keys with neutral values, so a first workload does not start from an empty page. */
-const STARTER = {
-    image: "",
-    command: [],
-    mount: "/data",
-    resources: {memoryBytes: 536870912},
-    readiness: {kind: "running"},
-};
-
-function parseObject(text: string): Readonly<Record<string, unknown>> | string {
-    try {
-        const value: unknown = JSON.parse(text);
-
-        return typeof value === "object" && value !== null && !Array.isArray(value)
-            ? value as Readonly<Record<string, unknown>>
-            : "The workload must be a JSON object.";
-    } catch (exception) {
-        return exception instanceof Error ? exception.message : "This is not valid JSON.";
-    }
-}
-
-function WorkloadForm({body}: {readonly body: EditorBody}): ReactElement {
-    const {node, item, held, onSave} = body;
-    const stored = held?.change?.workload ?? held?.entry?.workload;
-    const inherited: boolean = item.provenance.length > 0;
-    const [initial] = useState(() => JSON.stringify(stored ?? (inherited ? {} : STARTER), null, 2));
-    const [text, setJsonText] = useState(initial);
-    const parsed = parseObject(text);
-    const mistake: string | undefined = typeof parsed === "string" ? parsed : undefined;
-
-    return (
-        <>
-            <p className="mb-2 max-w-2xl text-ink-soft">
-                {inherited
-                    ? "Write only what this layer changes. A null removes an inherited value."
-                    : `Describes how ${node.scope.kind === "application"
-                        ? "this application runs"
-                        : "applications here run"}. `}
-                {" "}Known fields are <code className="font-mono text-code">image</code>,{" "}
-                <code className="font-mono text-code">command</code>, <code className="font-mono text-code">environment</code>,{" "}
-                <code className="font-mono text-code">ports</code>, <code className="font-mono text-code">mount</code>,{" "}
-                <code className="font-mono text-code">resources</code>, <code className="font-mono text-code">readiness</code>,{" "}
-                <code className="font-mono text-code">stopSeconds</code>, and <code className="font-mono text-code">live</code>.
-            </p>
-            <CodeView label="Edit workload" path="workload.json" value={initial} onChange={setJsonText} />
-            <p role="status" className="mt-1.5 min-h-5 text-note text-fail">{mistake}</p>
-            <SaveBar
-                body={body}
-                blocked={mistake !== undefined}
-                onSave={() => typeof parsed !== "string" && onSave({workload: parsed})}
-            />
-        </>
     );
 }

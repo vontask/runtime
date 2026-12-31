@@ -106,7 +106,153 @@ async function editNotes(page: Page): Promise<void> {
     await page.getByRole("button", {name: "Save"}).click();
 }
 
+const WORKLOAD = `${base}/scopes/${north}/configuration?env=production&item=workload:workload`;
+
+const REMOVED = "southmere-production-3";
+
+async function editWorkload(page: Page): Promise<void> {
+    await page.getByRole("region", {name: "Layers"}).getByRole("button", {name: "Edit"}).click();
+    await expect(page.getByLabel("Memory", {exact: true})).toHaveValue("12 GiB");
+}
+
 const SCREENS: readonly Screen[] = [
+    {
+        name: "instance-overview",
+        path: PEER,
+        act: async page => {
+            await expect(page.getByRole("meter", {name: "Memory in use"})).toBeVisible();
+            await expect(page.getByText("player-backups")).toBeVisible();
+        },
+    },
+    {
+        name: "instance-crashes",
+        path: PEER,
+        act: async page => {
+            await page.getByText("Last output").first().click();
+            await expect(page.getByText("is text here as well")).toBeVisible();
+            await page.getByText("is text here as well").scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "instance-restricted",
+        path: PEER,
+        overrides: {
+            me: principal(["config.read", "instance.read"]),
+            [`${SESSION}/usage`]: {
+                current: {...data.usage.current, fresh: false, measuredAt: "2026-11-30T03:40:00Z", unknown: ["disk"]},
+                points: [],
+            },
+            [`${SESSION}/crashes`]: {items: data.crashes.items.map(({output: _output, ...crash}) => crash)},
+        },
+        act: async page => {
+            await expect(page.getByText("These values are out of date")).toBeVisible();
+            await expect(page.getByText("permission to read its console")).toBeVisible();
+            await expect(page.getByText("No output was recorded")).toBeHidden();
+        },
+    },
+    {
+        name: "instance-unmeasured",
+        path: PEER,
+        overrides: {
+            [SESSION]: {...STOPPED, observed: {...STOPPED.observed, ports: []}},
+            [`${SESSION}/usage`]: {
+                current: {fresh: false, unknown: ["cpu", "memory", "disk", "network"]},
+                points: [],
+            },
+            [`${SESSION}/crashes`]: EMPTY,
+        },
+        act: page => expect(page.getByText("Not measured").first()).toBeVisible(),
+    },
+    {
+        name: "workload",
+        path: WORKLOAD,
+        act: async page => {
+            await expect(page.getByText("12 GiB memory")).toContainText("from Northreach");
+            await expect(page.getByText("Restarted up to 5 times")).toContainText("from Game servers");
+        },
+    },
+    {name: "edit-workload", path: WORKLOAD, act: editWorkload},
+    {
+        name: "edit-workload-volumes",
+        path: WORKLOAD,
+        act: async page => {
+            await editWorkload(page);
+            await page.getByLabel("Memory", {exact: true}).fill("6 GiB");
+            await expect(page.getByText("reserves 8 GiB")).toBeVisible();
+            await page.getByRole("button", {name: "Add volume"}).click();
+            await page.getByRole("group", {name: "Volume 3"}).getByLabel("Path").fill("/data/world/nether");
+            await expect(page.getByText("already covers this path")).toBeVisible();
+            await page.getByText("Limit restarts").click();
+            await page.getByText("After a crash", {exact: true}).last().scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "edit-workload-json",
+        path: WORKLOAD,
+        act: async page => {
+            await editWorkload(page);
+            await page.getByText("JSON", {exact: true}).click();
+            await expect(page.locator(".cm-content")).toContainText("player-backups");
+        },
+    },
+    {name: "retained-data", path: `${base}/retained-data`},
+    {
+        name: "retained-data-deleting",
+        path: `${base}/retained-data`,
+        overrides: {
+            operations: (address: URL) => ({
+                items: data.erasures.filter(({state}) => state === address.searchParams.get("state")),
+            }),
+        },
+        act: async page => {
+            await expect(page.getByText("Deleting", {exact: true})).toBeVisible();
+            await expect(page.getByText("Deletion failed")).toBeVisible();
+        },
+    },
+    {name: "retained-data-empty", path: `${base}/retained-data`, overrides: {"retained-data": EMPTY}},
+    {
+        name: "retained-data-delete",
+        path: `${base}/retained-data?env=production`,
+        act: async page => {
+            await page.getByRole("button", {name: `Delete the data of ${REMOVED}`}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog.getByRole("button", {name: "Delete data"})).toBeDisabled();
+            await dialog.getByLabel("Name of the instance").fill(REMOVED);
+            await expect(dialog.getByRole("button", {name: "Delete data"})).toBeEnabled();
+        },
+    },
+    {name: "registries", path: `${base}/settings/registries`},
+    {name: "registries-empty", path: `${base}/settings/registries`, overrides: {registries: EMPTY}},
+    {
+        name: "registry-new",
+        path: `${base}/settings/registries`,
+        act: async page => {
+            await page.getByRole("button", {name: "Add registry"}).click();
+            await page.getByLabel("Host").fill("https://ghcr.io/team");
+            await expect(page.getByText("Enter only the host")).toBeVisible();
+        },
+    },
+    {
+        name: "registry-replace",
+        path: `${base}/settings/registries`,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for ghcr.io"}).click();
+            await page.getByRole("menuitem", {name: "Replace credentials"}).click();
+            await expect(page.getByLabel("User name")).toHaveValue("tidewater-deploy");
+            await expect(page.getByLabel("Password or access token")).toHaveValue("");
+        },
+    },
+    {
+        name: "registry-delete",
+        path: `${base}/settings/registries`,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for ghcr.io"}).click();
+            await page.getByRole("menuitem", {name: "Delete"}).click();
+            await expect(page.getByText("Runtime forgets the credentials")).toBeVisible();
+        },
+    },
     {
         name: "console",
         path: `${PEER}/console`,
