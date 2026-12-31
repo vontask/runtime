@@ -1,0 +1,7 @@
+operations:
+  - op: set
+    path: [cache, size-mb]
+    value: 512
+  - op: append
+    path: [features]
+    value: checkout

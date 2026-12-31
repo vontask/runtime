@@ -1,4 +1,5 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {Link} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -85,8 +86,8 @@ interface RowProps {
 }
 
 function VersionRow({name, item}: RowProps): ReactElement {
-    const {id} = useWorkspace();
-    const {assetId, version, label, digest, size, available, author, createdAt} = item;
+    const {id, slug} = useWorkspace();
+    const {assetId, version, label, digest, size, available, author, createdAt, sourceInstanceId} = item;
 
     return (
         <li className="flex items-center gap-3 border-b border-rule py-2">
@@ -97,6 +98,18 @@ function VersionRow({name, item}: RowProps): ReactElement {
                     <span className="ml-2 text-ink-soft">{formatBytes(size)}</span>
                 </p>
                 <p className="text-ink-soft"><Moment at={createdAt} /> by {author.name}</p>
+                {sourceInstanceId !== undefined && (
+                    <p className="text-ink-soft">
+                        {"Live file of "}
+                        <Link
+                            to="/$workspace/instances/$instanceId"
+                            params={{workspace: slug, instanceId: sourceInstanceId}}
+                            className="underline"
+                        >
+                            this instance
+                        </Link>
+                    </p>
+                )}
                 <div><AssetState version={item} /></div>
                 <Digest value={digest} />
             </div>

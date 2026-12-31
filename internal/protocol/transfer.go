@@ -112,7 +112,7 @@ type TransferFile struct {
 
 	Replace bool `json:"replace,omitempty"`
 
-	// Expected is the digest that a replaced file must still have.
+	// Expected is the digest that a replaced file, or the source of an asset, must still have.
 	Expected *string `json:"expected,omitempty"`
 
 	// Snapshot copies the file on its machine before any of it is sent.

@@ -1,0 +1,116 @@
+---
+import { getCollection } from "astro:content";
+import { directory, statuses, steps } from "../data/landing";
+import Resolution from "./Resolution.astro";
+import ThemeSelect from "./ThemeSelect.astro";
+
+const { data, id: page } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero ?? {};
+const missing = page === "404";
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const pages = await getCollection("docs");
+
+function listPages(section: string) {
+    return pages
+        .filter(({ id, data: page }) => id.startsWith(`${section}/`) && page.status !== "planned")
+        .sort((left, right) => (left.data.sidebar.order ?? 100) - (right.data.sidebar.order ?? 100)
+            || left.data.title.localeCompare(right.data.title))
+        .map(({ id, data: page }) => ({ label: page.title, link: id }));
+}
+---
+
+{missing ? (
+    <div class="landing not-content">
+        <section class="frame missing">
+            <h1 id="_top" data-page-title>This page does not exist</h1>
+            <p class="lead">
+                The address may be mistyped, or the page may have moved. Search finds pages by title and content, and the
+                overview lists every section.
+            </p>
+            <div class="opening-actions">
+                <a class="button primary" href={base}>Documentation overview</a>
+                <a class="button" href={`${base}/reference`}>Reference</a>
+            </div>
+        </section>
+    </div>
+) : (
+    <div class="landing not-content">
+        <section class="opening frame">
+            <div class="opening-copy">
+                <h1 id="_top" data-page-title>{title}</h1>
+                <p class="lead">{tagline}</p>
+                <div class="opening-actions">
+                    {actions.map(({ text, link, variant }) => (
+                        <a class:list={["button", variant]} href={link}>{text}</a>
+                    ))}
+                </div>
+            </div>
+            <Resolution />
+        </section>
+
+        <section class="frame steps" aria-labelledby="begin">
+            <h2 id="begin">Where to begin</h2>
+            <ol>
+                {steps.map(({ title: name, text, link, label }, index) => (
+                    <li>
+                        <a href={`${base}/${link}`}>
+                            <span class="step-number" aria-hidden="true">{index + 1}</span>
+                            <h3>{name}</h3>
+                            <p>{text}</p>
+                            <span class="step-label">{label}</span>
+                        </a>
+                    </li>
+                ))}
+            </ol>
+        </section>
+
+        <section class="frame directory" aria-labelledby="sections">
+            <h2 id="sections">Everything else, by what you are working on</h2>
+            <ul>
+                {directory.map(({ section, label, text, links }) => {
+                    const entries = links ?? listPages(section);
+
+                    return (
+                        <li>
+                            <h3><a href={`${base}/${section}`}>{label}</a></h3>
+                            <p>{text}</p>
+                            {entries.length > 0 && (
+                                <ul>
+                                    {entries.map((entry) => <li><a href={`${base}/${entry.link}`}>{entry.label}</a></li>)}
+                                </ul>
+                            )}
+                        </li>
+                    );
+                })}
+            </ul>
+        </section>
+
+        <section class="frame legend" aria-labelledby="status">
+            <div>
+                <h2 id="status">What each page promises</h2>
+                <p>
+                    Runtime is pre-release software. You install it by building it from source or by building its container
+                    images yourself, and every page states how far the capability it describes has come.
+                </p>
+            </div>
+            <dl>
+                {statuses.map(({ status, label, text }) => (
+                    <div>
+                        <dt><span class="page-status" data-status={status}>{label}</span></dt>
+                        <dd>{text}</dd>
+                    </div>
+                ))}
+            </dl>
+        </section>
+
+        <footer class="frame landing-footer">
+            <p>Vontask Runtime is available under the GNU Affero General Public License v3.0.</p>
+            <ul>
+                <li><a href="https://github.com/vontask/runtime">Source</a></li>
+                <li><a href="https://github.com/vontask/runtime/blob/main/ROADMAP.md">Roadmap</a></li>
+                <li><a href="https://vontask.com">vontask.com</a></li>
+            </ul>
+            <div class="footer-theme"><ThemeSelect /></div>
+        </footer>
+    </div>
+)}

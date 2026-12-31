@@ -5384,6 +5384,11 @@ components:
         verification: {$ref: '#/components/schemas/AssetVerification'}
         verified: {type: integer, format: int64, description: 'How many bytes have been verified, while the version is `declared`.'}
         failure: {type: string, description: 'Why verification failed, such as `digest_mismatch`.'}
+        sourceInstanceId:
+          type: string
+          format: uuid
+          description: >-
+            The instance whose live file became this version. Absent when a person or an import supplied the content.
         author: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
     AssetVersionPage:

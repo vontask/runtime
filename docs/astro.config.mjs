@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import starlightOpenAPI, { openAPISidebarGroups } from "starlight-openapi";
+import { writeSchema } from "./scripts/schema.mjs";
 import { buildSidebar } from "./src/sidebar.mjs";
 
 const apiGroup = openAPISidebarGroups[0];
@@ -39,18 +40,20 @@ export default defineConfig({
                 },
             },
             components: {
+                Hero: "./src/components/Hero.astro",
                 Header: "./src/components/Header.astro",
                 SiteTitle: "./src/components/SiteTitle.astro",
                 MobileMenuFooter: "./src/components/MobileMenuFooter.astro",
                 Banner: "./src/components/Banner.astro",
                 PageTitle: "./src/components/PageTitle.astro",
+                ThemeSelect: "./src/components/ThemeSelect.astro",
                 Search: "./src/components/Search.astro",
             },
             plugins: [
                 starlightOpenAPI([
                     {
                         base: "reference/api",
-                        schema: "../api/openapi.yaml",
+                        schema: writeSchema(),
                         sidebar: {
                             label: "API",
                             collapsed: false,

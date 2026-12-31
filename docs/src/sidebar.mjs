@@ -81,8 +81,8 @@ function scanDirectory(directory) {
     const sorted = [...pages].sort((left, right) => left.order - right.order || left.page.title.localeCompare(right.page.title));
 
     return [
-        ...sorted.map(({ page, slug }) => ({
-            label: page.sidebar?.label ?? page.title,
+        ...sorted.map(({ page, slug, isIndex }) => ({
+            label: page.sidebar?.label ?? (isIndex ? "Overview" : page.title),
             slug: slug === "index" ? "" : slug,
             badge: statusBadge(page.status),
         })),

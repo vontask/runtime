@@ -1,7 +1,6 @@
 ---
 import config from "virtual:starlight/user-config";
 
-import LanguageSelect from "virtual:starlight/components/LanguageSelect";
 import Search from "virtual:starlight/components/Search";
 import SiteTitle from "virtual:starlight/components/SiteTitle";
 import ThemeSelect from "virtual:starlight/components/ThemeSelect";
@@ -12,22 +11,19 @@ const shouldRenderSearch =
     config.pagefind || config.components.Search !== "@astrojs/starlight/components/Search.astro";
 ---
 
-<div class="header">
-    <div class="title-wrapper sl-flex"><SiteTitle /></div>
-    <div class="sl-flex print:hidden">{shouldRenderSearch && <Search />}</div>
+<div class="header-content">
+    <div class="title-wrapper"><SiteTitle /></div>
+    <div class="search-wrapper print:hidden">{shouldRenderSearch && <Search />}</div>
     <div class="sl-hidden md:sl-flex print:hidden right-group">
         <VersionSwitcher />
-        <div class="sl-flex header-back-group">
-            <BackLink class="header-back" />
-        </div>
+        <BackLink />
         <ThemeSelect />
-        <LanguageSelect />
     </div>
 </div>
 
 <style>
     @layer starlight.core {
-        .header {
+        .header-content {
             display: flex;
             gap: var(--sl-nav-gap);
             justify-content: space-between;
@@ -36,14 +32,11 @@ const shouldRenderSearch =
         }
 
         .title-wrapper {
-            overflow: clip;
-            padding: 0.25rem;
-            margin: -0.25rem;
             min-width: 0;
         }
 
         .right-group {
-            gap: 0.9rem;
+            gap: 1.25rem;
             align-items: center;
         }
 
@@ -54,7 +47,7 @@ const shouldRenderSearch =
             :global(:root:not([data-has-toc])) {
                 --__toc-width: 0rem;
             }
-            .header {
+            .header-content {
                 --__sidebar-width: max(0rem, var(--sl-content-inline-start, 0rem) - var(--sl-nav-pad-x));
                 --__main-column-fr: calc(
                     (
