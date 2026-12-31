@@ -38,6 +38,7 @@ number. Never move or reuse a tag: images and attestations may already identify 
 
 ## Self-hosted installation
 
+[installation.md](installation.md) gives the installation, backup, and recovery procedure. In short,
 `deploy/compose.yaml` runs PostgreSQL and the server, and an agent when the `agent` profile is selected. The operator:
 
 - Supplies the version, public URL, database password, setup token, and a master key file.

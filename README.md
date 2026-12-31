@@ -46,7 +46,8 @@ task dev
 
 `task dev` starts PostgreSQL, the server, the dashboard, and an agent, then prints an address and sign-in details.
 `task test` runs the fast tests. The [development guide](+docs/development-workflow.md) lists every task and shows
-how to run them without installing Task. Contributors and agents should start with [AGENTS.md](AGENTS.md).
+how to run them without installing Task. For a single-host evaluation installation and recovery drill, see the
+[self-hosted guide](+docs/installation.md). Contributors and agents should start with [AGENTS.md](AGENTS.md).
 
 ## Releases
 

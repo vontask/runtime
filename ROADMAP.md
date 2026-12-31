@@ -304,7 +304,9 @@ and Loop use, and the reference implementation is no longer needed for them.
 **Alpha**
 
 - [ ] Milestones 2 to 8 complete for the Docker and file providers
-- [ ] Documented installation, backup, and restore
+- [ ] **Implemented:** [Self-hosted installation, backup, and recovery](+docs/installation.md) documents Compose
+  installation, agent enrolment, control-plane and instance backups, restore order, and upgrade limits. Not yet
+  exercised end to end on a clean host
 - [ ] Migration tested from every published pre-release
 
 **Beta**
