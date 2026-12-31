@@ -96,9 +96,12 @@ func (handler *Handler) SubmitDraft(ctx context.Context, tx pgx.Tx, workspace uu
 	return nil
 }
 
-// ReopenDraft returns a submitted draft to its author. The caller has authorised it.
+// ReopenDraft returns a submitted draft to its author. The caller has authorised it. One of Loop's ends instead, because
+// Loop composes another from what is still changed.
 func (handler *Handler) ReopenDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
-	const statement = "UPDATE drafts SET state = 'open' WHERE workspace_id = $1 AND id = $2 AND state = 'submitted'"
+	const statement = `
+		UPDATE drafts SET state = CASE WHEN loop_application_id IS NULL THEN 'open' ELSE 'discarded' END
+		WHERE workspace_id = $1 AND id = $2 AND state = 'submitted'`
 
 	if _, err := tx.Exec(ctx, statement, workspace, id); err != nil {
 		return fmt.Errorf("reopen draft: %w", err)

@@ -935,6 +935,252 @@ func (e InstanceState) Valid() bool {
 	}
 }
 
+// Defines values for LoopApply.
+const (
+	LoopApplyLive   LoopApply = "live"
+	LoopApplyManual LoopApply = "manual"
+)
+
+// Valid indicates whether the value is a known member of the LoopApply enum.
+func (e LoopApply) Valid() bool {
+	switch e {
+	case LoopApplyLive:
+		return true
+	case LoopApplyManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopDecisionAction.
+const (
+	LoopKeep    LoopDecisionAction = "keep"
+	LoopPropose LoopDecisionAction = "propose"
+	LoopPublish LoopDecisionAction = "publish"
+	LoopRestore LoopDecisionAction = "restore"
+	LoopRetry   LoopDecisionAction = "retry"
+)
+
+// Valid indicates whether the value is a known member of the LoopDecisionAction enum.
+func (e LoopDecisionAction) Valid() bool {
+	switch e {
+	case LoopKeep:
+		return true
+	case LoopPropose:
+		return true
+	case LoopPublish:
+		return true
+	case LoopRestore:
+		return true
+	case LoopRetry:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopDestination.
+const (
+	LoopDestinationApplication LoopDestination = "application"
+	LoopDestinationEnvironment LoopDestination = "environment"
+)
+
+// Valid indicates whether the value is a known member of the LoopDestination enum.
+func (e LoopDestination) Valid() bool {
+	switch e {
+	case LoopDestinationApplication:
+		return true
+	case LoopDestinationEnvironment:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopDrift.
+const (
+	LoopDriftEscalate LoopDrift = "escalate"
+	LoopDriftRestore  LoopDrift = "restore"
+	LoopDriftTolerate LoopDrift = "tolerate"
+)
+
+// Valid indicates whether the value is a known member of the LoopDrift enum.
+func (e LoopDrift) Valid() bool {
+	switch e {
+	case LoopDriftEscalate:
+		return true
+	case LoopDriftRestore:
+		return true
+	case LoopDriftTolerate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopForm.
+const (
+	LoopFormAsset    LoopForm = "asset"
+	LoopFormContent  LoopForm = "content"
+	LoopFormMissing  LoopForm = "missing"
+	LoopFormPatch    LoopForm = "patch"
+	LoopFormWithheld LoopForm = "withheld"
+)
+
+// Valid indicates whether the value is a known member of the LoopForm enum.
+func (e LoopForm) Valid() bool {
+	switch e {
+	case LoopFormAsset:
+		return true
+	case LoopFormContent:
+		return true
+	case LoopFormMissing:
+		return true
+	case LoopFormPatch:
+		return true
+	case LoopFormWithheld:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopMode.
+const (
+	LoopModeAuthoritative LoopMode = "authoritative"
+	LoopModeDirect        LoopMode = "direct"
+	LoopModeDisabled      LoopMode = "disabled"
+	LoopModeObserve       LoopMode = "observe"
+	LoopModeProposal      LoopMode = "proposal"
+)
+
+// Valid indicates whether the value is a known member of the LoopMode enum.
+func (e LoopMode) Valid() bool {
+	switch e {
+	case LoopModeAuthoritative:
+		return true
+	case LoopModeDirect:
+		return true
+	case LoopModeDisabled:
+		return true
+	case LoopModeObserve:
+		return true
+	case LoopModeProposal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopNoncomplianceAction.
+const (
+	LoopContinue   LoopNoncomplianceAction = "continue"
+	LoopEscalate   LoopNoncomplianceAction = "escalate"
+	LoopQuarantine LoopNoncomplianceAction = "quarantine"
+	LoopShutdown   LoopNoncomplianceAction = "shutdown"
+)
+
+// Valid indicates whether the value is a known member of the LoopNoncomplianceAction enum.
+func (e LoopNoncomplianceAction) Valid() bool {
+	switch e {
+	case LoopContinue:
+		return true
+	case LoopEscalate:
+		return true
+	case LoopQuarantine:
+		return true
+	case LoopShutdown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopOriginKind.
+const (
+	LoopOriginSession LoopOriginKind = "session"
+	LoopOriginUnknown LoopOriginKind = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the LoopOriginKind enum.
+func (e LoopOriginKind) Valid() bool {
+	switch e {
+	case LoopOriginSession:
+		return true
+	case LoopOriginUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopState.
+const (
+	LoopConflict   LoopState = "conflict"
+	LoopHeld       LoopState = "held"
+	LoopKept       LoopState = "kept"
+	LoopObserved   LoopState = "observed"
+	LoopPending    LoopState = "pending"
+	LoopProposed   LoopState = "proposed"
+	LoopPublished  LoopState = "published"
+	LoopRejected   LoopState = "rejected"
+	LoopRestored   LoopState = "restored"
+	LoopSuperseded LoopState = "superseded"
+	LoopSuppressed LoopState = "suppressed"
+	LoopWithheld   LoopState = "withheld"
+)
+
+// Valid indicates whether the value is a known member of the LoopState enum.
+func (e LoopState) Valid() bool {
+	switch e {
+	case LoopConflict:
+		return true
+	case LoopHeld:
+		return true
+	case LoopKept:
+		return true
+	case LoopObserved:
+		return true
+	case LoopPending:
+		return true
+	case LoopProposed:
+		return true
+	case LoopPublished:
+		return true
+	case LoopRejected:
+		return true
+	case LoopRestored:
+		return true
+	case LoopSuperseded:
+		return true
+	case LoopSuppressed:
+		return true
+	case LoopWithheld:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopSuspensionCode.
+const (
+	LoopLost     LoopSuspensionCode = "loss"
+	LoopUnmarked LoopSuspensionCode = "unmarked"
+)
+
+// Valid indicates whether the value is a known member of the LoopSuspensionCode enum.
+func (e LoopSuspensionCode) Valid() bool {
+	switch e {
+	case LoopLost:
+		return true
+	case LoopUnmarked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MasterKeyState.
 const (
 	Abandoned MasterKeyState = "abandoned"
@@ -4113,6 +4359,330 @@ type LinkedIdentity struct {
 // LivePath A path below the instance's live directory, with forward slashes.
 type LivePath = string
 
+// LoopApply defines model for LoopApply.
+type LoopApply string
+
+// LoopChange One path of one instance with one content.
+type LoopChange struct {
+	Action        *LoopDrift         `json:"action,omitempty"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// Count How often the file changed since it last agreed with its release.
+	Count     int        `json:"count"`
+	DecidedAt *time.Time `json:"decidedAt,omitempty"`
+
+	// DecidedBy Who performed an action. The name is the one recorded at the time.
+	DecidedBy *Actor `json:"decidedBy,omitempty"`
+
+	// Detail Source text with its references. It never holds a substituted value.
+	Detail *LoopDetail `json:"detail,omitempty"`
+
+	// Digest The SHA-256 of the live content. A missing file has none.
+	Digest  *string             `json:"digest,omitempty"`
+	DraftID *openapi_types.UUID `json:"draftId,omitempty"`
+
+	// DueAt When a tolerated change reaches its limit.
+	DueAt         *time.Time         `json:"dueAt,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	FirstAt       time.Time          `json:"firstAt"`
+
+	// Form How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded. `withheld` content never left the machine.
+	Form         LoopForm           `json:"form"`
+	ID           openapi_types.UUID `json:"id"`
+	InstanceID   openapi_types.UUID `json:"instanceId"`
+	InstanceName string             `json:"instanceName"`
+
+	// Instances Other instances of the application that made the same change.
+	Instances  *[]openapi_types.UUID `json:"instances,omitempty"`
+	LatestAt   time.Time             `json:"latestAt"`
+	Message    *string               `json:"message,omitempty"`
+	Origin     LoopOrigin            `json:"origin"`
+	Path       string                `json:"path"`
+	Policy     LoopPolicyReference   `json:"policy"`
+	ProposalID *openapi_types.UUID   `json:"proposalId,omitempty"`
+
+	// Reason A stable code that explains the state.
+	//
+	// Example: mandatory_configuration
+	Reason *string `json:"reason,omitempty"`
+
+	// ReleaseID The release that the live file was compared with.
+	ReleaseID openapi_types.UUID `json:"releaseId"`
+	Revision  *int64             `json:"revision,omitempty"`
+	Size      *int64             `json:"size,omitempty"`
+	State     LoopState          `json:"state"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+
+	// Withheld What stayed on the machine.
+	Withheld *[]LoopWithheldPart `json:"withheld,omitempty"`
+}
+
+// LoopChangePage defines model for LoopChangePage.
+type LoopChangePage struct {
+	Items      []LoopChange `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// LoopChurn defines model for LoopChurn.
+type LoopChurn struct {
+	Changes       int `json:"changes"`
+	QuietMinutes  int `json:"quietMinutes"`
+	WindowMinutes int `json:"windowMinutes"`
+}
+
+// LoopDecision defines model for LoopDecision.
+type LoopDecision struct {
+	// Action `publish` and `propose` turn the change into configuration. `restore` replaces the live content with the released one, `keep` leaves it in place, and `retry` asks Loop to look at the change again.
+	Action    LoopDecisionAction   `json:"action"`
+	ChangeIds []openapi_types.UUID `json:"changeIds"`
+	Reason    string               `json:"reason"`
+}
+
+// LoopDecisionAction `publish` and `propose` turn the change into configuration. `restore` replaces the live content with the released one, `keep` leaves it in place, and `retry` asks Loop to look at the change again.
+type LoopDecisionAction string
+
+// LoopDecisionResult defines model for LoopDecisionResult.
+type LoopDecisionResult struct {
+	Items []LoopVerdict `json:"items"`
+}
+
+// LoopDestination defines model for LoopDestination.
+type LoopDestination string
+
+// LoopDetail Source text with its references. It never holds a substituted value.
+type LoopDetail struct {
+	// After What the source would become.
+	After *string `json:"after,omitempty"`
+
+	// Before The source that the release was made from.
+	Before *string `json:"before,omitempty"`
+
+	// Conflicts Places that both sides changed. An empty path is the whole file.
+	Conflicts []struct {
+		Path string `json:"path"`
+	} `json:"conflicts"`
+	Destination LoopPlace `json:"destination"`
+
+	// Format Example: yaml
+	Format *string `json:"format,omitempty"`
+
+	// Patch The semantic patch from the released source to the live content.
+	Patch      *json.RawMessage `json:"patch,omitempty"`
+	Violations []Violation      `json:"violations"`
+}
+
+// LoopDiagnostic defines model for LoopDiagnostic.
+type LoopDiagnostic struct {
+	// Code Example: state_invalid
+	Code       string             `json:"code"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Message    string             `json:"message"`
+	Path       *string            `json:"path,omitempty"`
+}
+
+// LoopDiscovery defines model for LoopDiscovery.
+type LoopDiscovery struct {
+	Content bool     `json:"content"`
+	Exclude []string `json:"exclude"`
+	Include []string `json:"include"`
+}
+
+// LoopDrift defines model for LoopDrift.
+type LoopDrift string
+
+// LoopEvent One transition of a change. An event without a change concerns the whole application and environment.
+type LoopEvent struct {
+	// Actor Who performed an action. The name is the one recorded at the time.
+	Actor         Actor               `json:"actor"`
+	ApplicationID openapi_types.UUID  `json:"applicationId"`
+	At            time.Time           `json:"at"`
+	ChangeID      *openapi_types.UUID `json:"changeId,omitempty"`
+	EnvironmentID openapi_types.UUID  `json:"environmentId"`
+	ID            openapi_types.UUID  `json:"id"`
+	Message       *string             `json:"message,omitempty"`
+	Reason        *string             `json:"reason,omitempty"`
+
+	// State The state of the change. Without one, `suspended`, `released`, `alarmed`, or `recovered`.
+	State string `json:"state"`
+}
+
+// LoopEventPage defines model for LoopEventPage.
+type LoopEventPage struct {
+	Items      []LoopEvent `json:"items"`
+	NextCursor *string     `json:"nextCursor,omitempty"`
+}
+
+// LoopForm How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded. `withheld` content never left the machine.
+type LoopForm string
+
+// LoopFreshness Placed instances by the policy their agent last used. `stale` ones reported with an earlier policy than the latest, or longer ago than policy allows. `missing` ones have not reported.
+type LoopFreshness struct {
+	Current int `json:"current"`
+	Missing int `json:"missing"`
+	Stale   int `json:"stale"`
+}
+
+// LoopLoss defines model for LoopLoss.
+type LoopLoss struct {
+	Files   int `json:"files"`
+	Percent int `json:"percent"`
+}
+
+// LoopMode defines model for LoopMode.
+type LoopMode string
+
+// LoopNoncompliance defines model for LoopNoncompliance.
+type LoopNoncompliance struct {
+	Action       LoopNoncomplianceAction `json:"action"`
+	AfterMinutes int                     `json:"afterMinutes"`
+}
+
+// LoopNoncomplianceAction defines model for LoopNoncompliance.Action.
+type LoopNoncomplianceAction string
+
+// LoopOrigin defines model for LoopOrigin.
+type LoopOrigin struct {
+	// Actor Who performed an action. The name is the one recorded at the time.
+	Actor *Actor `json:"actor,omitempty"`
+
+	// Kind `session` is an edit through Runtime. The author of any other edit is unknown.
+	Kind      LoopOriginKind      `json:"kind"`
+	SessionID *openapi_types.UUID `json:"sessionId,omitempty"`
+}
+
+// LoopOriginKind `session` is an edit through Runtime. The author of any other edit is unknown.
+type LoopOriginKind string
+
+// LoopPlace defines model for LoopPlace.
+type LoopPlace struct {
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	ScopeID       openapi_types.UUID  `json:"scopeId"`
+}
+
+// LoopPolicyReference defines model for LoopPolicyReference.
+type LoopPolicyReference struct {
+	Drift    LoopDrift           `json:"drift"`
+	Mode     LoopMode            `json:"mode"`
+	PolicyID *openapi_types.UUID `json:"policyId,omitempty"`
+	Version  *int                `json:"version,omitempty"`
+}
+
+// LoopRelease defines model for LoopRelease.
+type LoopRelease struct {
+	Once    bool                  `json:"once"`
+	Reason  string                `json:"reason"`
+	Targets []LoopTargetReference `json:"targets"`
+}
+
+// LoopReleaseResult defines model for LoopReleaseResult.
+type LoopReleaseResult struct {
+	Items []LoopReleaseVerdict `json:"items"`
+}
+
+// LoopReleaseVerdict defines model for LoopReleaseVerdict.
+type LoopReleaseVerdict struct {
+	Accepted      bool               `json:"accepted"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	Code          *string            `json:"code,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	Message       *string            `json:"message,omitempty"`
+}
+
+// LoopSettings Settings of a loop policy. Requests may omit any of them, and responses hold all of them.
+type LoopSettings struct {
+	Apply          *LoopApply         `json:"apply,omitempty"`
+	Churn          *LoopChurn         `json:"churn,omitempty"`
+	Destination    *LoopDestination   `json:"destination,omitempty"`
+	Discovery      *LoopDiscovery     `json:"discovery,omitempty"`
+	Drift          *LoopDrift         `json:"drift,omitempty"`
+	FollowUp       *LoopDrift         `json:"followUp,omitempty"`
+	FreshnessHours *int               `json:"freshnessHours,omitempty"`
+	Loss           *LoopLoss          `json:"loss,omitempty"`
+	Mode           *LoopMode          `json:"mode,omitempty"`
+	Noncompliance  *LoopNoncompliance `json:"noncompliance,omitempty"`
+	SettleSeconds  *int               `json:"settleSeconds,omitempty"`
+
+	// ToleranceMinutes How long a tolerated change may stay. Omit it for no limit.
+	ToleranceMinutes *int            `json:"toleranceMinutes,omitempty"`
+	Volatile         *[]LoopVolatile `json:"volatile,omitempty"`
+}
+
+// LoopState defines model for LoopState.
+type LoopState string
+
+// LoopSuspension defines model for LoopSuspension.
+type LoopSuspension struct {
+	Code       LoopSuspensionCode `json:"code"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Managed    int                `json:"managed"`
+	Message    string             `json:"message"`
+	Missing    int                `json:"missing"`
+	Since      time.Time          `json:"since"`
+}
+
+// LoopSuspensionCode defines model for LoopSuspension.Code.
+type LoopSuspensionCode string
+
+// LoopTarget Loop in one application and environment.
+type LoopTarget struct {
+	// Agents Placed instances by the policy their agent last used. `stale` ones reported with an earlier policy than the latest, or longer ago than policy allows. `missing` ones have not reported.
+	Agents        LoopFreshness      `json:"agents"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	Apply         LoopApply          `json:"apply"`
+
+	// Counts Undecided and withheld changes by state.
+	Counts        map[string]int     `json:"counts"`
+	Diagnostics   []LoopDiagnostic   `json:"diagnostics"`
+	Drift         LoopDrift          `json:"drift"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	Instances     int                `json:"instances"`
+	LatestAt      *time.Time         `json:"latestAt,omitempty"`
+	Mode          LoopMode           `json:"mode"`
+	Suspension    *LoopSuspension    `json:"suspension,omitempty"`
+}
+
+// LoopTargetPage defines model for LoopTargetPage.
+type LoopTargetPage struct {
+	Items      []LoopTarget `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// LoopTargetReference defines model for LoopTargetReference.
+type LoopTargetReference struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+}
+
+// LoopVerdict defines model for LoopVerdict.
+type LoopVerdict struct {
+	Accepted bool               `json:"accepted"`
+	ChangeID openapi_types.UUID `json:"changeId"`
+
+	// Code Why the decision was refused.
+	Code       *string             `json:"code,omitempty"`
+	DraftID    *openapi_types.UUID `json:"draftId,omitempty"`
+	Message    *string             `json:"message,omitempty"`
+	ProposalID *openapi_types.UUID `json:"proposalId,omitempty"`
+	Revision   *int64              `json:"revision,omitempty"`
+	State      *LoopState          `json:"state,omitempty"`
+}
+
+// LoopVolatile defines model for LoopVolatile.
+type LoopVolatile struct {
+	Key    []string `json:"key"`
+	Path   string   `json:"path"`
+	Reason string   `json:"reason"`
+}
+
+// LoopWithheldPart defines model for LoopWithheldPart.
+type LoopWithheldPart struct {
+	// Key The fields from the root of the document. Empty for the whole file.
+	Key []string `json:"key"`
+
+	// Reason Example: secret_changed
+	Reason string `json:"reason"`
+}
+
 // ManagedFlag Allow a change to files that the active release owns. See `FileChange`.
 type ManagedFlag = bool
 
@@ -6642,6 +7212,58 @@ type TakeVolumeParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ListLoopChangesParams defines parameters for ListLoopChanges.
+type ListLoopChangesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// State Keep changes in any of these states.
+	State *[]LoopState `form:"state,omitempty" json:"state,omitempty"`
+
+	// ScopeID Covers everything beneath the scope.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Also covers the members that the group includes.
+	GroupID       *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	InstanceID    *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+
+	// Path Keep paths that contain this text.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// Open Keep only changes that nobody and nothing has decided yet.
+	Open *bool `form:"open,omitempty" json:"open,omitempty"`
+}
+
+// ListLoopEventsParams defines parameters for ListLoopEvents.
+type ListLoopEventsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor        *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ChangeID      *openapi_types.UUID `form:"changeId,omitempty" json:"changeId,omitempty"`
+	ApplicationID *openapi_types.UUID `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+}
+
+// ListLoopTargetsParams defines parameters for ListLoopTargets.
+type ListLoopTargetsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Covers everything beneath the scope.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Also covers the members that the group includes.
+	GroupID       *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Suspended     *bool               `form:"suspended,omitempty" json:"suspended,omitempty"`
+}
+
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -7136,6 +7758,12 @@ type SetInstanceLabelsJSONRequestBody = InstanceLabels
 
 // TakeVolumeJSONRequestBody defines body for TakeVolume for application/json ContentType.
 type TakeVolumeJSONRequestBody = VolumeTakeover
+
+// DecideLoopChangesJSONRequestBody defines body for DecideLoopChanges for application/json ContentType.
+type DecideLoopChangesJSONRequestBody = LoopDecision
+
+// ReleaseLoopJSONRequestBody defines body for ReleaseLoop for application/json ContentType.
+type ReleaseLoopJSONRequestBody = LoopRelease
 
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = MemberCreate
@@ -8914,6 +9542,66 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
 	TakeVolume(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, body TakeVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListLoopChanges List live changes to managed files, latest first.
+	//
+	// Each change is one path of one instance with one content. The list covers every place where the caller has `config.read`.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/changes (the `ListLoopChanges` operationId).
+	ListLoopChanges(ctx context.Context, workspaceID WorkspaceID, params *ListLoopChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetLoopChange Read a live change with its content.
+	//
+	// The content needs `file.read` as well as `config.read`. Without it, the response has no detail.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/changes/{changeId} (the `GetLoopChange` operationId).
+	GetLoopChange(ctx context.Context, workspaceID WorkspaceID, changeID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideLoopChangesWithBody Decide what happens to several live changes.
+	//
+	// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+	DecideLoopChangesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideLoopChanges Decide what happens to several live changes.
+	//
+	// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+	DecideLoopChanges(ctx context.Context, workspaceID WorkspaceID, body DecideLoopChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListLoopEvents List what Loop and people decided, latest first.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/events (the `ListLoopEvents` operationId).
+	ListLoopEvents(ctx context.Context, workspaceID WorkspaceID, params *ListLoopEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReleaseLoopWithBody End the suspension of several applications.
+	//
+	// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+	ReleaseLoopWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReleaseLoop End the suspension of several applications.
+	//
+	// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+	ReleaseLoop(ctx context.Context, workspaceID WorkspaceID, body ReleaseLoopJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListLoopTargets Summarise Loop for each application and environment.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/targets (the `ListLoopTargets` operationId).
+	ListLoopTargets(ctx context.Context, workspaceID WorkspaceID, params *ListLoopTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMembers List members.
 	//
@@ -13619,6 +14307,146 @@ func (c *Client) TakeVolumeWithBody(ctx context.Context, workspaceID WorkspaceID
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
 func (c *Client) TakeVolume(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, body TakeVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTakeVolumeRequest(c.Server, workspaceID, instanceID, volume, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLoopChanges List live changes to managed files, latest first.
+//
+// Each change is one path of one instance with one content. The list covers every place where the caller has `config.read`.
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/changes (the `ListLoopChanges` operationId).
+func (c *Client) ListLoopChanges(ctx context.Context, workspaceID WorkspaceID, params *ListLoopChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLoopChangesRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetLoopChange Read a live change with its content.
+//
+// The content needs `file.read` as well as `config.read`. Without it, the response has no detail.
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/changes/{changeId} (the `GetLoopChange` operationId).
+func (c *Client) GetLoopChange(ctx context.Context, workspaceID WorkspaceID, changeID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLoopChangeRequest(c.Server, workspaceID, changeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideLoopChangesWithBody Decide what happens to several live changes.
+//
+// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+func (c *Client) DecideLoopChangesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideLoopChangesRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideLoopChanges Decide what happens to several live changes.
+//
+// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+func (c *Client) DecideLoopChanges(ctx context.Context, workspaceID WorkspaceID, body DecideLoopChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideLoopChangesRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLoopEvents List what Loop and people decided, latest first.
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/events (the `ListLoopEvents` operationId).
+func (c *Client) ListLoopEvents(ctx context.Context, workspaceID WorkspaceID, params *ListLoopEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLoopEventsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReleaseLoopWithBody End the suspension of several applications.
+//
+// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+func (c *Client) ReleaseLoopWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReleaseLoopRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReleaseLoop End the suspension of several applications.
+//
+// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+func (c *Client) ReleaseLoop(ctx context.Context, workspaceID WorkspaceID, body ReleaseLoopJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReleaseLoopRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLoopTargets Summarise Loop for each application and environment.
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/targets (the `ListLoopTargets` operationId).
+func (c *Client) ListLoopTargets(ctx context.Context, workspaceID WorkspaceID, params *ListLoopTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLoopTargetsRequest(c.Server, workspaceID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -24917,6 +25745,528 @@ func NewTakeVolumeRequestWithBody(server string, workspaceID WorkspaceID, instan
 	return req, nil
 }
 
+// NewListLoopChangesRequest constructs an http.Request for the ListLoopChanges method
+func NewListLoopChangesRequest(server string, workspaceID WorkspaceID, params *ListLoopChangesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/changes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Path != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", *params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Open != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "open", *params.Open, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetLoopChangeRequest constructs an http.Request for the GetLoopChange method
+func NewGetLoopChangeRequest(server string, workspaceID WorkspaceID, changeID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "changeId", changeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/changes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDecideLoopChangesRequest calls the generic DecideLoopChanges builder with application/json body
+func NewDecideLoopChangesRequest(server string, workspaceID WorkspaceID, body DecideLoopChangesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideLoopChangesRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewDecideLoopChangesRequestWithBody constructs an http.Request for the DecideLoopChanges method, with any body, and a specified content type
+func NewDecideLoopChangesRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/decisions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListLoopEventsRequest constructs an http.Request for the ListLoopEvents method
+func NewListLoopEventsRequest(server string, workspaceID WorkspaceID, params *ListLoopEventsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/events"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ChangeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "changeId", *params.ChangeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ApplicationID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "applicationId", *params.ApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReleaseLoopRequest calls the generic ReleaseLoop builder with application/json body
+func NewReleaseLoopRequest(server string, workspaceID WorkspaceID, body ReleaseLoopJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReleaseLoopRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewReleaseLoopRequestWithBody constructs an http.Request for the ReleaseLoop method, with any body, and a specified content type
+func NewReleaseLoopRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/releases"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListLoopTargetsRequest constructs an http.Request for the ListLoopTargets method
+func NewListLoopTargetsRequest(server string, workspaceID WorkspaceID, params *ListLoopTargetsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/targets"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Suspended != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "suspended", *params.Suspended, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMembersRequest constructs an http.Request for the ListMembers method
 func NewListMembersRequest(server string, workspaceID WorkspaceID, params *ListMembersParams) (*http.Request, error) {
 	var err error
@@ -32900,6 +34250,74 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
 	TakeVolumeWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, body TakeVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*TakeVolumeResponse, error)
+
+	// ListLoopChangesWithResponse List live changes to managed files, latest first.
+	//
+	// Each change is one path of one instance with one content. The list covers every place where the caller has `config.read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/changes (the `ListLoopChanges` operationId).
+	ListLoopChangesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopChangesParams, reqEditors ...RequestEditorFn) (*ListLoopChangesResponse, error)
+
+	// GetLoopChangeWithResponse Read a live change with its content.
+	//
+	// The content needs `file.read` as well as `config.read`. Without it, the response has no detail.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/changes/{changeId} (the `GetLoopChange` operationId).
+	GetLoopChangeWithResponse(ctx context.Context, workspaceID WorkspaceID, changeID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetLoopChangeResponse, error)
+
+	// DecideLoopChangesWithBodyWithResponse Decide what happens to several live changes.
+	//
+	// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+	DecideLoopChangesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideLoopChangesResponse, error)
+
+	// DecideLoopChangesWithResponse Decide what happens to several live changes.
+	//
+	// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+	DecideLoopChangesWithResponse(ctx context.Context, workspaceID WorkspaceID, body DecideLoopChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideLoopChangesResponse, error)
+
+	// ListLoopEventsWithResponse List what Loop and people decided, latest first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/events (the `ListLoopEvents` operationId).
+	ListLoopEventsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopEventsParams, reqEditors ...RequestEditorFn) (*ListLoopEventsResponse, error)
+
+	// ReleaseLoopWithBodyWithResponse End the suspension of several applications.
+	//
+	// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+	ReleaseLoopWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReleaseLoopResponse, error)
+
+	// ReleaseLoopWithResponse End the suspension of several applications.
+	//
+	// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+	ReleaseLoopWithResponse(ctx context.Context, workspaceID WorkspaceID, body ReleaseLoopJSONRequestBody, reqEditors ...RequestEditorFn) (*ReleaseLoopResponse, error)
+
+	// ListLoopTargetsWithResponse Summarise Loop for each application and environment.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/targets (the `ListLoopTargets` operationId).
+	ListLoopTargetsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopTargetsParams, reqEditors ...RequestEditorFn) (*ListLoopTargetsResponse, error)
 
 	// ListMembersWithResponse List members.
 	//
@@ -41441,6 +42859,294 @@ func (r TakeVolumeResponse) ContentType() string {
 	return ""
 }
 
+type ListLoopChangesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopChangePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListLoopChangesResponse) GetJSON200() *LoopChangePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListLoopChangesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLoopChangesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLoopChangesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLoopChangesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLoopChangesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetLoopChangeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLoopChangeResponse) GetJSON200() *LoopChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetLoopChangeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLoopChangeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLoopChangeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLoopChangeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLoopChangeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideLoopChangesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopDecisionResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DecideLoopChangesResponse) GetJSON200() *LoopDecisionResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DecideLoopChangesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideLoopChangesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideLoopChangesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideLoopChangesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideLoopChangesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListLoopEventsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopEventPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListLoopEventsResponse) GetJSON200() *LoopEventPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListLoopEventsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLoopEventsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLoopEventsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLoopEventsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLoopEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReleaseLoopResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopReleaseResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReleaseLoopResponse) GetJSON200() *LoopReleaseResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReleaseLoopResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReleaseLoopResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReleaseLoopResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReleaseLoopResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReleaseLoopResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListLoopTargetsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopTargetPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListLoopTargetsResponse) GetJSON200() *LoopTargetPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListLoopTargetsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLoopTargetsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLoopTargetsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLoopTargetsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLoopTargetsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMembersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -49409,6 +51115,122 @@ func (c *ClientWithResponses) TakeVolumeWithResponse(ctx context.Context, worksp
 	return ParseTakeVolumeResponse(rsp)
 }
 
+// ListLoopChangesWithResponse List live changes to managed files, latest first.
+//
+// Each change is one path of one instance with one content. The list covers every place where the caller has `config.read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/changes (the `ListLoopChanges` operationId).
+func (c *ClientWithResponses) ListLoopChangesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopChangesParams, reqEditors ...RequestEditorFn) (*ListLoopChangesResponse, error) {
+	rsp, err := c.ListLoopChanges(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLoopChangesResponse(rsp)
+}
+
+// GetLoopChangeWithResponse Read a live change with its content.
+//
+// The content needs `file.read` as well as `config.read`. Without it, the response has no detail.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/changes/{changeId} (the `GetLoopChange` operationId).
+func (c *ClientWithResponses) GetLoopChangeWithResponse(ctx context.Context, workspaceID WorkspaceID, changeID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetLoopChangeResponse, error) {
+	rsp, err := c.GetLoopChange(ctx, workspaceID, changeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLoopChangeResponse(rsp)
+}
+
+// DecideLoopChangesWithBodyWithResponse Decide what happens to several live changes.
+//
+// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+func (c *ClientWithResponses) DecideLoopChangesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideLoopChangesResponse, error) {
+	rsp, err := c.DecideLoopChangesWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideLoopChangesResponse(rsp)
+}
+
+// DecideLoopChangesWithResponse Decide what happens to several live changes.
+//
+// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+func (c *ClientWithResponses) DecideLoopChangesWithResponse(ctx context.Context, workspaceID WorkspaceID, body DecideLoopChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideLoopChangesResponse, error) {
+	rsp, err := c.DecideLoopChanges(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideLoopChangesResponse(rsp)
+}
+
+// ListLoopEventsWithResponse List what Loop and people decided, latest first.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/events (the `ListLoopEvents` operationId).
+func (c *ClientWithResponses) ListLoopEventsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopEventsParams, reqEditors ...RequestEditorFn) (*ListLoopEventsResponse, error) {
+	rsp, err := c.ListLoopEvents(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLoopEventsResponse(rsp)
+}
+
+// ReleaseLoopWithBodyWithResponse End the suspension of several applications.
+//
+// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+func (c *ClientWithResponses) ReleaseLoopWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReleaseLoopResponse, error) {
+	rsp, err := c.ReleaseLoopWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReleaseLoopResponse(rsp)
+}
+
+// ReleaseLoopWithResponse End the suspension of several applications.
+//
+// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+func (c *ClientWithResponses) ReleaseLoopWithResponse(ctx context.Context, workspaceID WorkspaceID, body ReleaseLoopJSONRequestBody, reqEditors ...RequestEditorFn) (*ReleaseLoopResponse, error) {
+	rsp, err := c.ReleaseLoop(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReleaseLoopResponse(rsp)
+}
+
+// ListLoopTargetsWithResponse Summarise Loop for each application and environment.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/targets (the `ListLoopTargets` operationId).
+func (c *ClientWithResponses) ListLoopTargetsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopTargetsParams, reqEditors ...RequestEditorFn) (*ListLoopTargetsResponse, error) {
+	rsp, err := c.ListLoopTargets(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLoopTargetsResponse(rsp)
+}
+
 // ListMembersWithResponse List members.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -56489,6 +58311,204 @@ func ParseTakeVolumeResponse(rsp *http.Response) (*TakeVolumeResponse, error) {
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListLoopChangesResponse parses an HTTP response from a ListLoopChangesWithResponse call
+func ParseListLoopChangesResponse(rsp *http.Response) (*ListLoopChangesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLoopChangesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopChangePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetLoopChangeResponse parses an HTTP response from a GetLoopChangeWithResponse call
+func ParseGetLoopChangeResponse(rsp *http.Response) (*GetLoopChangeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLoopChangeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideLoopChangesResponse parses an HTTP response from a DecideLoopChangesWithResponse call
+func ParseDecideLoopChangesResponse(rsp *http.Response) (*DecideLoopChangesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideLoopChangesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopDecisionResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListLoopEventsResponse parses an HTTP response from a ListLoopEventsWithResponse call
+func ParseListLoopEventsResponse(rsp *http.Response) (*ListLoopEventsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLoopEventsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopEventPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReleaseLoopResponse parses an HTTP response from a ReleaseLoopWithResponse call
+func ParseReleaseLoopResponse(rsp *http.Response) (*ReleaseLoopResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReleaseLoopResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopReleaseResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListLoopTargetsResponse parses an HTTP response from a ListLoopTargetsWithResponse call
+func ParseListLoopTargetsResponse(rsp *http.Response) (*ListLoopTargetsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLoopTargetsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopTargetPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

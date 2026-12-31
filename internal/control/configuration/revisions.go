@@ -197,6 +197,10 @@ func findRevision(
 	workspace uuid.UUID,
 	number int64,
 ) (generated.Revision, error) {
+	if _, ok := entrusted(ctx); ok {
+		return findNumbered(ctx, source, workspace, number)
+	}
+
 	subject := access.Current(ctx).ID
 	roles := access.Roles(access.ConfigRead)
 

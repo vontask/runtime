@@ -133,8 +133,11 @@ func startDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, title strin
 		SELECT $2, id, $3, revision, $4, $5, $6 FROM workspaces WHERE id = $1
 		RETURNING ` + draftColumns
 
-	if err := access.Anywhere(ctx, tx, workspace, access.ConfigWrite); err != nil {
-		return generated.Draft{}, err
+	// A mandate is asked about each change instead, because an empty draft has no place.
+	if _, ok := entrusted(ctx); !ok {
+		if err := access.Anywhere(ctx, tx, workspace, access.ConfigWrite); err != nil {
+			return generated.Draft{}, err
+		}
 	}
 
 	id, err := uuid.NewV7()
@@ -233,6 +236,10 @@ func findDraft(
 	statement := `
 		SELECT ` + draftColumns + ` FROM drafts d WHERE d.workspace_id = $1 AND d.id = $2 AND ` + ReadableDraft(3)
 
+	if mandate, ok := entrusted(ctx); ok {
+		return findEntrusted(ctx, source, workspace, id, mandate)
+	}
+
 	if err := access.Anywhere(ctx, source, workspace, access.ConfigRead); err != nil {
 		return generated.Draft{}, err
 	}
@@ -294,11 +301,14 @@ func editDraft(
 		return err
 	}
 
-	if !ownsDraft(ctx, draft) {
+	// Only Loop has a mandate, and it finds no draft but its own. It may extend one that is under review.
+	_, entrusted := entrusted(ctx)
+
+	if !entrusted && !ownsDraft(ctx, draft) {
 		return fault.Forbidden("Only the draft's author can edit it.")
 	}
 
-	if draft.State != generated.Open {
+	if draft.State != generated.Open && (!entrusted || draft.State != generated.Submitted) {
 		return closedDraft()
 	}
 
@@ -350,6 +360,10 @@ func requireChanges(
 			SELECT 1 FROM draft_changes c
 			WHERE c.workspace_id = $1 AND c.draft_id = $2
 				AND NOT ` + access.Clause("c.scope_id", "c.environment_id", 3) + `)`
+
+	if mandate, ok := entrusted(ctx); ok {
+		return admitEntrusted(ctx, source, workspace, id, permission, mandate)
+	}
 
 	var allowed bool
 
