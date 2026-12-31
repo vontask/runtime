@@ -37,6 +37,7 @@ requests to the control plane, so managed machines need no inbound access. The w
 | `GET /agent/v1/blobs/{digest}` | Read content referenced by a release assigned to this agent |
 | `GET /agent/v1/assets/{digest}` | Ask where to download an asset of such a release |
 | `GET /agent/v1/assets/{digest}/content` | Download it here when storage has no address of its own. Accepts `Range: bytes=N-` |
+| `POST /agent/v1/uploads` | Offer a file that the policy bundle wants [as an asset](asset-storage.md#live-files) |
 
 `file-transfers.md` lists the requests for [transfers](file-transfers.md#interfaces), which an agent claims separately
 from operations, and defines when two agents connect to each other.

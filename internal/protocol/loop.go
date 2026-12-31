@@ -90,7 +90,7 @@ type Mandate struct {
 
 	Noncompliance Noncompliance `json:"noncompliance,omitzero"`
 
-	// Rules are ordered. The first one whose pattern matches a path decides it, and a path without one is not detected.
+	// Rules are ordered. The first one that covers a path decides it, and a path without one is not detected.
 	Rules []LoopRule `json:"rules"`
 
 	Rulings []Ruling `json:"rulings,omitempty"`
@@ -124,6 +124,10 @@ type LoopRule struct {
 
 	// Pattern is empty for every path. Otherwise * stays within one segment and ** spans any number of them.
 	Pattern string `json:"pattern,omitempty"`
+
+	// Within must match as well unless it is empty. It is the pattern of a mandatory policy that fixes some settings
+	// for a part of what the policy covers. One pattern cannot express what two of them have in common.
+	Within string `json:"within,omitempty"`
 
 	// Mandatory is true when the drift action continues although the mandate is stale.
 	Mandatory bool `json:"mandatory,omitempty"`

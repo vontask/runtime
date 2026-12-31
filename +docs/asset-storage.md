@@ -9,6 +9,7 @@ how assets take part in the transfers that all large files share, and how storag
 - [Model](#model) - **Mandatory:** Assets, versions, objects, and what each one guarantees.
 - [Storage](#storage) - **Mandatory:** The settings for assets alone, their credentials, and how profiles extend them.
 - [Uploads](#uploads) - **Mandatory:** Resumption, limits, and the only way content becomes a version.
+- [Live files](#live-files) - **Mandatory:** How a file of an instance becomes a version at the server's request.
 - [References](#references) - **Mandatory:** Configuration entries and the release manifest.
 - [Agent downloads](#agent-downloads) - **Mandatory:** Addresses, verification, resumption, the cache, and disk space.
 - [Access](#access) - **Mandatory:** Who may read a version, and why a digest reveals nothing.
@@ -100,6 +101,45 @@ An upload expires after 24 hours without progress unless the operator chooses ot
 are deleted, including parts that storage has received but the database never recorded. They count towards the
 unfinished transfers that a workspace can have, and a server never holds a whole part in memory.
 
+## Live files
+
+Loop and discovery turn files of an instance into assets. The server asks for the content, and the agent that holds the
+instance sends it. No agent can add an asset by itself.
+
+1. A request names the instance, its placement, the path, the digest, the size, and the asset that receives the content.
+   Whoever makes it needs `file.read` for the instance and `config.write` at the asset's scope. If the workspace already
+   holds the content, it becomes a version at once and no agent is involved.
+2. The mandate of the instance lists the wanted file. The agent offers it with `POST /agent/v1/uploads`. The server
+   compares the offer with its request and the present placement, and answers `not_found` if anything differs, so an
+   agent cannot find out what others were asked for.
+3. The server begins a [transfer](file-transfers.md) from the instance to storage in the name of whoever made the
+   request. Claims, parts, resumption, limits, verification, and publication are those of any other upload.
+
+Equal content is sent once at a time in each workspace. Other instances with the same file wait, and their requests are
+settled with the stored content. If the agent that sends it has been away for 10 minutes without progress, another
+instance takes over. At most 20 such uploads are open in a workspace, so that people can still begin theirs.
+
+The agent decides for itself whether a file may leave the machine, because the server alone must not be able to fetch
+what the policy leaves out. Before it sends the first byte, it reads the whole file and refuses the transfer in these
+cases:
+
+| Code | Reason |
+| --- | --- |
+| `source_changed` | The file no longer has the requested size or digest, or it changed during the upload |
+| `policy_excluded` | No Loop rule with `assets` and no discovery rule includes the path |
+| `secret_present` | The file contains a secret value of the release, as it is or in a common encoding |
+| `secrets_unknown` | An earlier version of the agent deployed the release and did not record its secret values |
+
+Links and rendered files are refused as they are in the file manager. The search for secrets reads the bytes as they
+are. It does not look inside compressed content, such as a JAR or an archive, and ignores values shorter than four
+characters, which occur in most binaries by chance.
+
+A refusal ends the request with its code, and the same content can be requested again. An upload that expired because
+the agent was away begins again when the agent returns. If storage fails, only the affected files wait.
+`asset.requested` records each request and each failure in the audit log.
+
+A version from a live file names its instance as `sourceInstanceId`. The API, the CLI, and the dashboard show it.
+
 ## References
 
 An entry of the kind `asset` places one version at a path, with an executable flag. It competes with files, patches, and
@@ -150,7 +190,8 @@ workspace, and one that is not assigned give the same answer.
 Collection deletes the content of a version that nothing has reached for the grace period, 14 days by default. The
 version stays in history and is shown as unavailable. A version is reachable while any of these is true:
 
-- It is the newest confirmed version of an asset that is not archived.
+- It is the newest confirmed version of an asset that is not archived. Versions from [live files](#live-files) do not
+  count for this, because nobody has chosen to keep them.
 - An open or submitted draft refers to it.
 - An entry held it at a kept revision.
 - A release that has not expired uses it.

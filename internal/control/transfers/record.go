@@ -217,6 +217,10 @@ type Draft struct {
 	// Profile names the storage of a target in storage, whatever later transfers use.
 	Profile string
 
+	// Internal allows the system to be the author. Whoever sets it has decided what may be moved, because the system holds
+	// no permissions that could be checked.
+	Internal bool
+
 	// Key names the object that a target in storage is written to. It must contain the ID as its last element.
 	Key func(id uuid.UUID) string
 }
@@ -256,6 +260,12 @@ func (transfer *Transfer) end(side protocol.TransferSide) *End {
 // live reports whether an end takes part at present. Storage always does.
 func (end *End) live() bool {
 	return end.Kind == KindObject || end.claimed
+}
+
+// supplied reports whether an agent sends the content to storage. Nobody asks for the parts then, and the server
+// finishes the object by itself.
+func (transfer *Transfer) supplied() bool {
+	return transfer.Source.Kind == KindAgent && transfer.Target.Kind == KindObject
 }
 
 // needs reports whether the transfer cannot continue without the given end.
@@ -327,10 +337,14 @@ func (handler *Handler) Begin(ctx context.Context, tx pgx.Tx, draft Draft) (*Tra
 		VALUES ($1, $2, $3, $4, $5, $6, nullif($7, ''), $8, $9, $10, $11)`
 
 	ends := []*End{&draft.Source, &draft.Target}
+	author := access.Current(ctx)
+	exempt := draft.Internal && author.Kind == access.KindSystem
 
 	for _, end := range ends {
-		if err := admit(ctx, tx, draft.Workspace, end); err != nil {
-			return nil, err
+		if !exempt {
+			if err := admit(ctx, tx, draft.Workspace, end); err != nil {
+				return nil, err
+			}
 		}
 
 		if end.Kind != KindAgent {
@@ -386,8 +400,6 @@ func (handler *Handler) Begin(ctx context.Context, tx pgx.Tx, draft Draft) (*Tra
 	if draft.Key != nil {
 		key = new(draft.Key(id))
 	}
-
-	author := access.Current(ctx)
 
 	_, err = tx.Exec(
 		ctx, insert, id, draft.Workspace, draft.Purpose, draft.Class, draft.Size, part, draft.Digest, key, author.Kind,
