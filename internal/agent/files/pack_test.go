@@ -321,11 +321,14 @@ func TestSnapshotKeepsTheFileAsItWas(t *testing.T) {
 // link leads to a folder. Windows lets everyone create junctions, but not symbolic links.
 func link(t *testing.T, target string, path string) {
 	t.Helper()
+	target, path = filepath.Clean(target), filepath.Clean(path)
 	err := os.Symlink(target, path)
 	if err != nil && runtime.GOOS == "windows" {
-		err = exec.CommandContext(t.Context(), "cmd", "/c", "mklink", "/J", path, target).Run()
-	}
-	if err != nil {
+		output, failure := exec.CommandContext(t.Context(), "cmd", "/c", "mklink", "/J", path, target).CombinedOutput()
+		if failure != nil {
+			t.Fatalf("mklink: %v: %s", failure, output)
+		}
+	} else if err != nil {
 		t.Fatal(err)
 	}
 }
