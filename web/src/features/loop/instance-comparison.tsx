@@ -54,7 +54,7 @@ export function InstanceComparison({change}: {readonly change: LiveChange}): Rea
                     const other: LiveChange | undefined = changes.get(otherId);
 
                     const agrees: boolean = change.instances?.includes(otherId) === true
-                        || (form !== "withheld" && other?.digest === digest && other.form === form);
+                        || (form !== "withheld" && other?.digest === digest && other?.form === form);
 
                     return (
                         <tr key={otherId}>
