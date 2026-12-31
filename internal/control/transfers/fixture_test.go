@@ -213,6 +213,7 @@ type node struct {
 	placement int64
 	scope     uuid.UUID
 	pace      int64
+	process   *agent.Agent
 	stop      func()
 }
 
@@ -221,6 +222,7 @@ type fixture struct {
 	control     *controltest.Control
 	root        *controltest.Caller
 	core        *transfers.Handler
+	content     *assets.Handler
 	storage     string
 	workspace   generated.Workspace
 	prefix      string
@@ -249,7 +251,7 @@ func newFixture(t *testing.T, options ...func(*settings.Settings)) *fixture {
 
 	store, err := asset.NewLocal(storage)
 	check(t, err)
-	assets.NewHandler(control.Pool, shelf{store}, 1<<40, governance.Gate{}, f.core, slog.New(slog.DiscardHandler))
+	f.content = assets.NewHandler(control.Pool, shelf{store}, 1<<40, governance.Gate{}, f.core, slog.New(slog.DiscardHandler))
 
 	return f
 }
@@ -396,6 +398,7 @@ func (node *node) start(token string) {
 	})
 	check(node, err)
 
+	node.process = process
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 

@@ -5386,6 +5386,11 @@ export interface components {
             verified?: number;
             /** @description Why verification failed, such as `digest_mismatch`. */
             failure?: string;
+            /**
+             * Format: uuid
+             * @description The instance whose live file became this version. Absent when a person or an import supplied the content.
+             */
+            sourceInstanceId?: string;
             author: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;

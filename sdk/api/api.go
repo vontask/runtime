@@ -2367,6 +2367,9 @@ type AssetVersion struct {
 	Label   *string `json:"label,omitempty"`
 	Size    int64   `json:"size"`
 
+	// SourceInstanceID The instance whose live file became this version. Absent when a person or an import supplied the content.
+	SourceInstanceID *openapi_types.UUID `json:"sourceInstanceId,omitempty"`
+
 	// Verification `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
 	Verification *AssetVerification `json:"verification,omitempty"`
 

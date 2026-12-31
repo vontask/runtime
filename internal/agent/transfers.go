@@ -43,6 +43,8 @@ func (agent *Agent) exchange(ctx context.Context) {
 		runner.Register(purpose, &fileEnds{agent: agent})
 	}
 
+	runner.Register(protocol.PurposeAsset, &assetEnds{files: &fileEnds{agent: agent}})
+
 	runner.Run(ctx)
 }
 

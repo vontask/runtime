@@ -62,6 +62,7 @@ func (handler *Handler) Gateway() http.Handler {
 	router.HandleFunc("GET "+protocol.PathBlobs+"/{digest}", handler.authenticated(handler.serveBlob))
 	router.HandleFunc("GET "+protocol.PathAssets+"/{digest}", handler.authenticated(handler.serveLocation))
 	router.HandleFunc("GET "+protocol.PathAssets+"/{digest}/content", handler.authenticated(handler.serveAsset))
+	router.HandleFunc("POST "+protocol.PathUploads, handler.authenticated(handler.serveUpload))
 	router.HandleFunc(protocol.PathTransfers+"/", handler.authenticated(handler.serveTransfers))
 	router.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		httpapi.Fail(w, r, fault.Missing("endpoint"))

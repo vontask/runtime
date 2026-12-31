@@ -215,8 +215,8 @@ export function PolicyDialog({policy, initial, onClose}: DialogProps): ReactElem
                         />
                         {kind === "administration" && quantity > 0 && (
                             <Callout tone="warning">
-                                This also covers changes to policies, including this one. Make sure that enough other people
-                                can approve them.
+                                This also covers changes to policies, including this one. Make sure that enough other
+                                people can approve them.
                             </Callout>
                         )}
                     </>

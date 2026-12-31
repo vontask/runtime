@@ -222,6 +222,7 @@ needs no additional steps.
 - [x] Versioned asset references in releases
 - [x] Integrity verification and bounded agent caches
 - [x] Reachability-based garbage collection with a grace period
+- [x] Live files of an instance uploaded as assets at the server's request, resumable and searched for secrets first
 
 **Complete when** a multi-gigabyte release deploys without passing through the control plane, and collection under
 concurrent publication never removes a reachable object.
@@ -296,7 +297,8 @@ placed using only public interfaces.
 - [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
 - [ ] Reviewed adoption of discovered files
 - [ ] Automatic adoption of new files where policy asks for it
-- [ ] Changed and discovered binaries in asset storage
+- [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works and policy bundles ask for it, but
+  agents do not act on bundles yet, and no Loop change or discovered file requests an upload
 - [ ] Adoption of detected credentials as secrets, with references left in the configuration
 
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or

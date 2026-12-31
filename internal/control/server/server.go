@@ -165,6 +165,10 @@ func New(
 
 	mandates := bundles.NewHandler(pool, ring)
 
+	mandates.Register(bundles.DecideUploads(content))
+
+	content.Announce(mandates)
+
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Settle: func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
 			change := access.Change{Workspace: workspace, Action: "instance_access.approve"}

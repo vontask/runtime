@@ -466,14 +466,7 @@ func encodings(masks []string) []string {
 		}
 
 		for _, piece := range pieces {
-			quoted, _ := json.Marshal(piece)
-			content := []byte(piece)
-
-			forms = append(
-				forms, piece, string(quoted[1:len(quoted)-1]), url.QueryEscape(piece), url.PathEscape(piece),
-				base64.StdEncoding.EncodeToString(content), base64.RawStdEncoding.EncodeToString(content),
-				base64.URLEncoding.EncodeToString(content), base64.RawURLEncoding.EncodeToString(content),
-			)
+			forms = append(forms, disguise(piece)...)
 		}
 	}
 
@@ -485,6 +478,18 @@ func encodings(masks []string) []string {
 	})
 
 	return slices.Compact(forms)
+}
+
+// disguise returns a secret as it is and in every encoding that is recognised.
+func disguise(secret string) []string {
+	quoted, _ := json.Marshal(secret)
+	content := []byte(secret)
+
+	return []string{
+		secret, string(quoted[1 : len(quoted)-1]), url.QueryEscape(secret), url.PathEscape(secret),
+		base64.StdEncoding.EncodeToString(content), base64.RawStdEncoding.EncodeToString(content),
+		base64.URLEncoding.EncodeToString(content), base64.RawURLEncoding.EncodeToString(content),
+	}
 }
 
 func shorten(text string, limit int) string {
