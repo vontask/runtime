@@ -229,6 +229,7 @@ func (cli *console) backupShow() *cobra.Command {
 func (cli *console) backupCreate() *cobra.Command {
 	var label string
 	var exclude []string
+	var volumes []string
 	var protect bool
 
 	create := shown(cli, "create <instance>", "Back up one instance.", 1, backups,
@@ -255,11 +256,16 @@ func (cli *console) backupCreate() *cobra.Command {
 				body.Exclude = &exclude
 			}
 
+			if len(volumes) > 0 {
+				body.Volumes = &volumes
+			}
+
 			return api.CreateInstanceBackup(ctx, space, id, body)
 		})
 
 	create.Flags().StringVar(&label, "label", "", "a note for this backup")
 	create.Flags().StringSliceVar(&exclude, "exclude", nil, "path patterns to leave out")
+	create.Flags().StringSliceVar(&volumes, "volume", nil, "volume names to include; empty includes every volume")
 	create.Flags().BoolVar(&protect, "protect", false, "protect the backup from retention and removal")
 
 	return create

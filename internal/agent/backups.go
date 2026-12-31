@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"github.com/vontask/runtime/internal/agent/transfer"
 	"github.com/vontask/runtime/internal/deploy"
 	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/release"
 )
 
 const (
@@ -57,7 +59,7 @@ func (ends *backupEnds) Source(ctx context.Context, current protocol.Transfer) (
 		return &localSource{File: file, size: info.Size()}, nil
 	}
 
-	tree, _, err := ends.enter(current)
+	tree, item, err := ends.enter(current)
 
 	if err != nil {
 		return nil, err
@@ -69,9 +71,15 @@ func (ends *backupEnds) Source(ctx context.Context, current protocol.Transfer) (
 		limit = min(limit, current.File.Bytes)
 	}
 
+	roots, err := ends.volumes(current, item)
+
+	if err != nil {
+		return nil, errors.Join(err, tree.Close())
+	}
+
 	packing, err := tree.Pack(ctx, current.File.Path, files.Bundle{
 		Directory: ends.kept(current, kindArchive), Records: files.Records{Read: readRecord, Write: writeRecord},
-		Bytes: limit, SkipManaged: true, Exclude: current.File.Exclude,
+		Bytes: limit, SkipManaged: true, Exclude: current.File.Exclude, Volumes: roots,
 	})
 
 	if err != nil {
@@ -79,6 +87,69 @@ func (ends *backupEnds) Source(ctx context.Context, current protocol.Transfer) (
 	}
 
 	return &packSource{Packing: packing, tree: tree}, nil
+}
+
+// volumes resolves the persistent volumes of the instance that this backup includes. An explicit selection must name
+// real directories of the instance; an empty selection takes every valid volume directory it owns.
+func (ends *backupEnds) volumes(current protocol.Transfer, item *instance) ([]files.VolumeRoot, error) {
+	storage := ends.agent.storage(item.id)
+
+	if len(current.File.Volumes) > 0 {
+		roots := make([]files.VolumeRoot, 0, len(current.File.Volumes))
+		seen := make(map[string]bool, len(current.File.Volumes))
+
+		for _, name := range current.File.Volumes {
+			if !release.ValidVolume(name) || seen[name] {
+				return nil, &transfer.Fault{Code: "volume_invalid", Cause: fmt.Errorf("the volume %q is not valid", name)}
+			}
+
+			seen[name] = true
+			location := filepath.Join(storage, name)
+			info, err := os.Lstat(location)
+
+			if err != nil || !info.IsDir() {
+				return nil, &transfer.Fault{
+					Code: "volume_invalid", Cause: fmt.Errorf("the instance owns no volume %q", name),
+				}
+			}
+
+			roots = append(roots, files.VolumeRoot{Name: name, Directory: location})
+		}
+
+		slices.SortFunc(roots, func(first, second files.VolumeRoot) int {
+			return strings.Compare(first.Name, second.Name)
+		})
+
+		return roots, nil
+	}
+
+	entries, err := os.ReadDir(storage)
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	roots := make([]files.VolumeRoot, 0, len(entries))
+
+	for _, entry := range entries {
+		if !entry.IsDir() || !release.ValidVolume(entry.Name()) {
+			continue
+		}
+
+		roots = append(roots, files.VolumeRoot{
+			Name: entry.Name(), Directory: filepath.Join(storage, entry.Name()),
+		})
+	}
+
+	slices.SortFunc(roots, func(first, second files.VolumeRoot) int {
+		return strings.Compare(first.Name, second.Name)
+	})
+
+	return roots, nil
 }
 
 func (ends *backupEnds) Discard(current protocol.Transfer) error {
@@ -211,7 +282,13 @@ func (ends *restoreEnds) Placed(_ context.Context, current protocol.Transfer, di
 }
 
 func (ends *restoreEnds) Discard(current protocol.Transfer) error {
-	return os.Remove(ends.path(current, ".part"))
+	err := os.Remove(ends.path(current, ".part"))
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	return err
 }
 
 type restoreTarget struct {
@@ -303,50 +380,18 @@ func (task *errand) restoreBackup() error {
 	restores := filepath.Join(item.directory, "restores")
 
 	if payload.Accept {
-		location, err := task.agent.location(item, "")
-
-		if err != nil {
-			return fail(codeProvider, err)
-		}
-
-		replaced := location + ".replaced-" + payload.RestoreID
-
-		if err := os.RemoveAll(replaced); err != nil {
-			return fail(codeInternal, err)
-		}
-
-		_ = os.Remove(filepath.Join(restores, payload.RestoreID+".done"))
-		_ = os.Remove(filepath.Join(restores, payload.ArchiveTransferID+".archive"))
-		_ = os.Remove(filepath.Join(restores, payload.ManifestTransferID+".manifest"))
-
-		task.journey.record("restore", "Accepted the restored data and removed the replaced copy.")
-
-		return nil
+		return task.acceptRestore(payload, item, restores)
 	}
 
 	marker := filepath.Join(restores, payload.RestoreID+".done")
+	archive := filepath.Join(restores, payload.ArchiveTransferID+".archive")
+	manifest := filepath.Join(restores, payload.ManifestTransferID+".manifest")
+	journal := filepath.Join(restores, payload.RestoreID+".journal")
 
 	if _, err := os.Stat(marker); err == nil {
 		task.journey.record("restore", "The restore had already been swapped.")
 
 		return nil
-	}
-
-	archive := filepath.Join(restores, payload.ArchiveTransferID+".archive")
-	manifest := filepath.Join(restores, payload.ManifestTransferID+".manifest")
-
-	if err := verifyStaged(archive, payload.ArchiveDigest, payload.ArchiveSize); err != nil {
-		return fail("digest_mismatch", err)
-	}
-
-	if err := verifyStaged(manifest, payload.ManifestDigest, payload.ManifestSize); err != nil {
-		return fail("digest_mismatch", err)
-	}
-
-	entries, err := readManifest(manifest)
-
-	if err != nil {
-		return fail("archive_invalid", err)
 	}
 
 	location, err := task.agent.location(item, "")
@@ -355,69 +400,192 @@ func (task *errand) restoreBackup() error {
 		return fail(codeProvider, err)
 	}
 
-	staging := location + ".restore-" + payload.RestoreID
+	if _, err := os.Stat(journal); err == nil {
+		var plan restorePlan
 
-	if err := os.RemoveAll(staging); err != nil {
-		return fail(codeInternal, err)
+		if err := readRecord(journal, &plan); err != nil {
+			return fail(codeInternal, err)
+		}
+
+		if plan.RestoreID != payload.RestoreID {
+			return fail(codeInternal, errors.New("the restore journal belongs to another restore"))
+		}
+
+		if plan.Aborting {
+			if err := rollbackRestore(plan); err != nil {
+				return fail(codeInternal, err)
+			}
+
+			_ = os.Remove(journal)
+			_ = os.Remove(archive)
+			_ = os.Remove(manifest)
+
+			return fail(codeInternal, errors.New("the interrupted restore was rolled back"))
+		}
+
+		if err := task.stopForRestore(item); err != nil {
+			return err
+		}
+
+		if err := swapRestore(&plan, journal); err != nil {
+			_ = os.Remove(archive)
+			_ = os.Remove(manifest)
+
+			return fail(codeInternal, err)
+		}
+
+		return task.finishRestore(item, marker, journal, archive, manifest)
 	}
 
-	if err := extractBackup(archive, staging, entries); err != nil {
-		_ = os.RemoveAll(staging)
+	if err := verifyStaged(archive, payload.ArchiveDigest, payload.ArchiveSize); err != nil {
+		_ = os.Remove(archive)
+		_ = os.Remove(manifest)
+
+		return fail("digest_mismatch", err)
+	}
+
+	if err := verifyStaged(manifest, payload.ManifestDigest, payload.ManifestSize); err != nil {
+		_ = os.Remove(archive)
+		_ = os.Remove(manifest)
+
+		return fail("digest_mismatch", err)
+	}
+
+	listed, err := readManifest(manifest, task.agent.settings.Archive, payload.Volumes)
+
+	if err != nil {
+		_ = os.Remove(archive)
+		_ = os.Remove(manifest)
+
+		return fail("archive_invalid", err)
+	}
+
+	volumeBase := task.agent.storage(item.id)
+	staging := location + ".restore-" + payload.RestoreID
+	volumeStaging := map[string]string{}
+	cleanup := []string{staging}
+
+	for _, name := range listed.Volumes {
+		volumeStaging[name] = filepath.Join(volumeBase, name+".restore-"+payload.RestoreID)
+		cleanup = append(cleanup, volumeStaging[name])
+	}
+
+	removeStaging := func() {
+		for _, path := range cleanup {
+			_ = os.RemoveAll(path)
+		}
+	}
+
+	abandon := func() {
+		removeStaging()
+		_ = os.Remove(archive)
+		_ = os.Remove(manifest)
+	}
+
+	removeStaging()
+
+	if len(listed.Volumes) > 0 {
+		if err := os.MkdirAll(volumeBase, 0o700); err != nil {
+			return fail(codeInternal, err)
+		}
+	}
+
+	if err := extractBackup(archive, staging, volumeStaging, listed, task.agent.settings.Archive); err != nil {
+		abandon()
 
 		return fail("archive_invalid", err)
 	}
 
 	if err := preserveManaged(item.directory, location, staging); err != nil {
-		_ = os.RemoveAll(staging)
+		abandon()
 
 		return fail(codeInternal, err)
 	}
 
-	if controlled := task.controlled(); controlled {
-		observation, err := task.provider.Observe(task.hard, item.id)
+	if err := task.stopForRestore(item); err != nil {
+		abandon()
 
-		if err == nil && observation.running() {
-			if err := item.rest(); err != nil {
-				_ = os.RemoveAll(staging)
+		return err
+	}
 
-				return fail(codeInternal, err)
-			}
+	entries := []swapEntry{{
+		Target: location, Staging: staging, Replaced: location + ".replaced-" + payload.RestoreID,
+	}}
 
-			task.journey.record("restore", "Stopping the application before replacing its data.")
+	for _, name := range listed.Volumes {
+		entries = append(entries, swapEntry{
+			Target: filepath.Join(volumeBase, name), Staging: volumeStaging[name],
+			Replaced: filepath.Join(volumeBase, name+".replaced-"+payload.RestoreID),
+		})
+	}
 
-			if err := task.provider.Stop(task.hard, item.id); err != nil {
-				_ = os.RemoveAll(staging)
+	for index := range entries {
+		_, err := os.Lstat(entries[index].Target)
 
-				return fail(codeProvider, err)
-			}
+		switch {
+		case err == nil:
+			entries[index].HadTarget = true
+		case errors.Is(err, fs.ErrNotExist):
+		default:
+			abandon()
+
+			return fail(codeInternal, err)
 		}
 	}
 
-	replaced := location + ".replaced-" + payload.RestoreID
+	plan := restorePlan{RestoreID: payload.RestoreID, Entries: entries}
 
-	if err := os.RemoveAll(replaced); err != nil {
-		_ = os.RemoveAll(staging)
-
-		return fail(codeInternal, err)
-	}
-
-	if err := os.Rename(location, replaced); err != nil {
-		_ = os.RemoveAll(staging)
+	if err := writeRecord(journal, plan); err != nil {
+		abandon()
 
 		return fail(codeInternal, err)
 	}
 
-	if err := os.Rename(staging, location); err != nil {
-		_ = os.Rename(replaced, location)
-		_ = os.RemoveAll(staging)
+	if err := swapRestore(&plan, journal); err != nil {
+		_ = os.Remove(archive)
+		_ = os.Remove(manifest)
 
 		return fail(codeInternal, err)
 	}
 
+	return task.finishRestore(item, marker, journal, archive, manifest)
+}
+
+// stopForRestore stops a controlled application before its data is swapped.
+func (task *errand) stopForRestore(item *instance) error {
+	if !task.controlled() {
+		return nil
+	}
+
+	observation, err := task.provider.Observe(task.hard, item.id)
+
+	if err == nil && observation.running() {
+		if err := item.rest(); err != nil {
+			return fail(codeInternal, err)
+		}
+
+		task.journey.record("restore", "Stopping the application before replacing its data.")
+
+		if err := task.provider.Stop(task.hard, item.id); err != nil {
+			return fail(codeProvider, err)
+		}
+	}
+
+	return nil
+}
+
+func (task *errand) finishRestore(
+	item *instance,
+	marker string,
+	journal string,
+	archive string,
+	manifest string,
+) error {
 	if err := os.WriteFile(marker, []byte(time.Now().UTC().Format(time.RFC3339Nano)), 0o600); err != nil {
 		return fail(codeInternal, err)
 	}
 
+	_ = os.Remove(journal)
 	_ = os.Remove(archive)
 	_ = os.Remove(manifest)
 
@@ -439,6 +607,194 @@ func (task *errand) restoreBackup() error {
 	task.journey.record("restore", "Replaced the live data with the verified backup.")
 
 	return nil
+}
+
+// acceptRestore removes the replaced data and staging of an accepted restore, including replaced volumes.
+func (task *errand) acceptRestore(payload *protocol.Restore, item *instance, restores string) error {
+	location, err := task.agent.location(item, "")
+
+	if err != nil {
+		return fail(codeProvider, err)
+	}
+
+	replaced := []string{
+		location + ".replaced-" + payload.RestoreID, location + ".restore-" + payload.RestoreID,
+	}
+	volumeBase := task.agent.storage(item.id)
+	entries, err := os.ReadDir(volumeBase)
+
+	if err == nil {
+		replacedSuffix := ".replaced-" + payload.RestoreID
+		stagingSuffix := ".restore-" + payload.RestoreID
+
+		for _, entry := range entries {
+			if strings.HasSuffix(entry.Name(), replacedSuffix) || strings.HasSuffix(entry.Name(), stagingSuffix) {
+				replaced = append(replaced, filepath.Join(volumeBase, entry.Name()))
+			}
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fail(codeInternal, err)
+	}
+
+	for _, path := range replaced {
+		if err := os.RemoveAll(path); err != nil {
+			return fail(codeInternal, err)
+		}
+	}
+
+	_ = os.Remove(filepath.Join(restores, payload.RestoreID+".done"))
+	_ = os.Remove(filepath.Join(restores, payload.RestoreID+".journal"))
+	_ = os.Remove(filepath.Join(restores, payload.ArchiveTransferID+".archive"))
+	_ = os.Remove(filepath.Join(restores, payload.ManifestTransferID+".manifest"))
+
+	task.journey.record("restore", "Accepted the restored data and removed the replaced copies.")
+
+	return nil
+}
+
+// swapEntry is one directory that a restore replaces with a staged tree.
+type swapEntry struct {
+	Target string `json:"target"`
+
+	Staging string `json:"staging"`
+
+	Replaced string `json:"replaced"`
+
+	HadTarget bool `json:"hadTarget"`
+}
+
+// restorePlan is journalled before any rename so that an interrupted swap is finished or rolled back.
+type restorePlan struct {
+	RestoreID string `json:"restoreId"`
+
+	Aborting bool `json:"aborting,omitempty"`
+
+	Entries []swapEntry `json:"entries"`
+}
+
+// swapRestore swaps every entry and journals an abort if anything fails.
+func swapRestore(plan *restorePlan, journal string) error {
+	for index := range plan.Entries {
+		if err := placeEntry(plan.Entries[index]); err != nil {
+			plan.Aborting = true
+			_ = writeRecord(journal, *plan)
+
+			if rolledBack := rollbackRestore(*plan); rolledBack != nil {
+				return errors.Join(err, rolledBack)
+			}
+
+			_ = os.Remove(journal)
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func placeEntry(entry swapEntry) error {
+	if _, err := os.Lstat(entry.Staging); errors.Is(err, fs.ErrNotExist) {
+		if _, err := os.Lstat(entry.Target); err == nil {
+			return nil
+		}
+
+		return fmt.Errorf("the staged data of %q is missing", filepath.Base(entry.Target))
+	} else if err != nil {
+		return err
+	}
+
+	if _, err := os.Lstat(entry.Target); err == nil {
+		if err := os.RemoveAll(entry.Replaced); err != nil {
+			return err
+		}
+
+		if err := os.Rename(entry.Target, entry.Replaced); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
+	return os.Rename(entry.Staging, entry.Target)
+}
+
+// rollbackRestore puts every original directory back and removes staged trees that were never placed.
+func rollbackRestore(plan restorePlan) error {
+	var failures []error
+
+	for _, entry := range plan.Entries {
+		if err := rollbackEntry(entry); err != nil {
+			failures = append(failures, err)
+		}
+	}
+
+	return errors.Join(failures...)
+}
+
+func rollbackEntry(entry swapEntry) error {
+	staged, stagingErr := pathExists(entry.Staging)
+
+	if stagingErr != nil {
+		return stagingErr
+	}
+
+	target, targetErr := pathExists(entry.Target)
+
+	if targetErr != nil {
+		return targetErr
+	}
+
+	replaced, replacedErr := pathExists(entry.Replaced)
+
+	if replacedErr != nil {
+		return replacedErr
+	}
+
+	switch {
+	case staged && target:
+		return os.RemoveAll(entry.Staging)
+	case staged && !target:
+		if entry.HadTarget && replaced {
+			if err := os.Rename(entry.Replaced, entry.Target); err != nil {
+				return err
+			}
+		}
+
+		return os.RemoveAll(entry.Staging)
+	case !staged && target:
+		if !entry.HadTarget {
+			return os.RemoveAll(entry.Target)
+		}
+
+		if replaced {
+			if err := os.RemoveAll(entry.Target); err != nil {
+				return err
+			}
+
+			return os.Rename(entry.Replaced, entry.Target)
+		}
+
+		return nil
+	default:
+		if entry.HadTarget && replaced {
+			return os.Rename(entry.Replaced, entry.Target)
+		}
+
+		return nil
+	}
+}
+
+func pathExists(location string) (bool, error) {
+	_, err := os.Lstat(location)
+
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil
+	default:
+		return false, err
+	}
 }
 
 func verifyStaged(location string, digest string, size int64) error {
@@ -465,7 +821,25 @@ func verifyStaged(location string, digest string, size int64) error {
 	return nil
 }
 
-func readManifest(location string) (map[string]files.PackedFile, error) {
+type manifestKey struct {
+	Volume string
+
+	Path string
+}
+
+type backupManifest struct {
+	Files map[manifestKey]files.PackedFile
+
+	Volumes []string
+
+	volumeSet map[string]bool
+}
+
+func (manifest *backupManifest) hasVolume(name string) bool {
+	return manifest.volumeSet[name]
+}
+
+func readManifest(location string, limits Archive, selected []string) (*backupManifest, error) {
 	file, err := os.Open(location)
 
 	if err != nil {
@@ -474,9 +848,14 @@ func readManifest(location string) (map[string]files.PackedFile, error) {
 
 	defer file.Close()
 
-	entries := map[string]files.PackedFile{}
+	manifest := &backupManifest{
+		Files: map[manifestKey]files.PackedFile{}, volumeSet: map[string]bool{},
+	}
 	scanner := bufio.NewScanner(file)
 	scanner.Buffer(make([]byte, 64<<10), 4<<20)
+	count := 0
+
+	var total int64
 
 	for scanner.Scan() {
 		var entry files.PackedFile
@@ -485,16 +864,90 @@ func readManifest(location string) (map[string]files.PackedFile, error) {
 			return nil, err
 		}
 
+		count++
+
+		if limits.Entries > 0 && count > limits.Entries {
+			return nil, fmt.Errorf("the list names more than %d entries", limits.Entries)
+		}
+
+		if entry.Kind == files.KindVolume {
+			if entry.Path != "" || entry.Rendered || entry.Size != 0 || entry.Digest != "" ||
+				!release.ValidVolume(entry.Volume) || manifest.volumeSet[entry.Volume] {
+				return nil, fmt.Errorf("the list names an invalid or duplicate volume")
+			}
+
+			manifest.volumeSet[entry.Volume] = true
+			manifest.Volumes = append(manifest.Volumes, entry.Volume)
+
+			continue
+		}
+
+		if entry.Kind != "" {
+			return nil, fmt.Errorf("the list names an unknown entry kind")
+		}
+
+		if entry.Volume != "" && !release.ValidVolume(entry.Volume) {
+			return nil, fmt.Errorf("the list names an invalid volume")
+		}
+
+		if entry.Size < 0 {
+			return nil, fmt.Errorf("the list names a negative size")
+		}
+
 		name := path.Clean(entry.Path)
 
-		if !safeName(name) {
+		if entry.Path != name || !safeName(name) || reservedPath(name) {
 			return nil, fmt.Errorf("the list names an unsafe path")
 		}
 
-		entries[name] = entry
+		if entry.Rendered && entry.Volume != "" {
+			return nil, fmt.Errorf("the list marks a volume file as rendered")
+		}
+
+		key := manifestKey{Volume: entry.Volume, Path: name}
+
+		if _, exists := manifest.Files[key]; exists {
+			return nil, fmt.Errorf("the list names %q more than once", name)
+		}
+
+		manifest.Files[key] = entry
+
+		if !entry.Rendered {
+			total += entry.Size
+
+			if limits.Bytes > 0 && total > limits.Bytes {
+				return nil, fmt.Errorf("the listed files are larger than %d bytes", limits.Bytes)
+			}
+		}
 	}
 
-	return entries, scanner.Err()
+	if err := scanner.Err(); err != nil {
+		return nil, err
+	}
+
+	for key := range manifest.Files {
+		if key.Volume != "" && !manifest.volumeSet[key.Volume] {
+			return nil, fmt.Errorf("the list names files of an undeclared volume")
+		}
+	}
+
+	for _, name := range selected {
+		if !release.ValidVolume(name) || !manifest.volumeSet[name] {
+			return nil, fmt.Errorf("the backup does not contain the selected volume %q", name)
+		}
+	}
+
+	return manifest, nil
+}
+
+func reservedPath(name string) bool {
+	for segment := range strings.SplitSeq(name, "/") {
+		if strings.HasPrefix(strings.ToLower(segment), ".runtime-") {
+			return true
+		}
+	}
+
+	return false
 }
 
 func safeName(name string) bool {
@@ -512,7 +965,13 @@ func safeSegments(name string) bool {
 	return true
 }
 
-func extractBackup(archive string, staging string, entries map[string]files.PackedFile) error {
+func extractBackup(
+	archive string,
+	staging string,
+	volumeStaging map[string]string,
+	manifest *backupManifest,
+	limits Archive,
+) error {
 	file, err := os.Open(archive)
 
 	if err != nil {
@@ -533,8 +992,17 @@ func extractBackup(archive string, staging string, entries map[string]files.Pack
 		return err
 	}
 
+	for _, name := range manifest.Volumes {
+		if err := os.MkdirAll(volumeStaging[name], 0o700); err != nil {
+			return err
+		}
+	}
+
 	reader := tar.NewReader(compressed)
-	seen := map[string]bool{}
+	seen := map[manifestKey]bool{}
+	count := 0
+
+	var extracted int64
 
 	for {
 		header, err := reader.Next()
@@ -547,7 +1015,18 @@ func extractBackup(archive string, staging string, entries map[string]files.Pack
 			return err
 		}
 
-		name := path.Clean(strings.TrimSuffix(header.Name, "/"))
+		count++
+
+		if limits.Entries > 0 && count > limits.Entries {
+			return fmt.Errorf("the archive holds more than %d entries", limits.Entries)
+		}
+
+		raw := strings.TrimSuffix(header.Name, "/")
+		name := path.Clean(raw)
+
+		if raw != name {
+			return fmt.Errorf("the archive names an unsafe path")
+		}
 
 		if name == ".pelicanconfig" {
 			continue
@@ -557,7 +1036,47 @@ func extractBackup(archive string, staging string, entries map[string]files.Pack
 			return fmt.Errorf("the archive names an unsafe path")
 		}
 
-		destination := filepath.Join(staging, filepath.FromSlash(name))
+		var (
+			destination string
+			key         manifestKey
+			volumeRoot  bool
+		)
+
+		if rest, found := strings.CutPrefix(name, files.BackupVolumePrefix); found {
+			volumeName, relative, nested := strings.Cut(rest, "/")
+
+			if !manifest.hasVolume(volumeName) {
+				return fmt.Errorf("the archive holds a volume that is not in its list")
+			}
+
+			destination = volumeStaging[volumeName]
+
+			if !nested || relative == "" {
+				volumeRoot = true
+			} else {
+				if !safeName(relative) || reservedPath(relative) {
+					return fmt.Errorf("the archive names an unsafe path")
+				}
+
+				destination = filepath.Join(volumeStaging[volumeName], filepath.FromSlash(relative))
+				key = manifestKey{Volume: volumeName, Path: relative}
+			}
+		} else {
+			if reservedPath(name) {
+				return fmt.Errorf("the archive names an unsafe path")
+			}
+
+			destination = filepath.Join(staging, filepath.FromSlash(name))
+			key = manifestKey{Path: name}
+		}
+
+		if volumeRoot {
+			if header.Typeflag != tar.TypeDir {
+				return fmt.Errorf("the archive holds a file at a volume root")
+			}
+
+			continue
+		}
 
 		switch header.Typeflag {
 		case tar.TypeDir:
@@ -565,17 +1084,27 @@ func extractBackup(archive string, staging string, entries map[string]files.Pack
 				return err
 			}
 		case tar.TypeReg:
+			entry, listed := manifest.Files[key]
+
+			if !listed || entry.Rendered || seen[key] {
+				return fmt.Errorf("the archive holds a file that is not in its list")
+			}
+
+			if header.Size < 0 || header.Size != entry.Size {
+				return fmt.Errorf("a restored file differs from its listed size")
+			}
+
+			extracted += header.Size
+
+			if limits.Bytes > 0 && extracted > limits.Bytes {
+				return fmt.Errorf("the archive is larger than %d bytes", limits.Bytes)
+			}
+
 			if err := os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
 				return err
 			}
 
-			entry, listed := entries[name]
-
-			if !listed || entry.Rendered {
-				return fmt.Errorf("the archive holds a file that is not in its list")
-			}
-
-			target, err := os.OpenFile(destination, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, fs.FileMode(header.Mode).Perm())
+			target, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, fs.FileMode(header.Mode).Perm())
 
 			if err != nil {
 				return err
@@ -598,19 +1127,19 @@ func extractBackup(archive string, staging string, entries map[string]files.Pack
 				return fmt.Errorf("a restored file differs from its list")
 			}
 
-			seen[name] = true
+			seen[key] = true
 		default:
 			return fmt.Errorf("the archive holds a link or special file")
 		}
 	}
 
-	for name, entry := range entries {
+	for key, entry := range manifest.Files {
 		if entry.Rendered {
 			continue
 		}
 
-		if !seen[name] {
-			return fmt.Errorf("the archive is missing %q from its list", name)
+		if !seen[key] {
+			return fmt.Errorf("the archive is missing %q from its list", key.Path)
 		}
 	}
 

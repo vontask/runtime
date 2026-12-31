@@ -24,6 +24,8 @@ type CreateBackupInput struct {
 
 	Exclude []string `json:"exclude,omitempty"`
 
+	Volumes []string `json:"volumes,omitempty"`
+
 	Protect bool `json:"protect"`
 
 	Source string `json:"source,omitempty"`
@@ -126,6 +128,12 @@ func (handler *Handler) createBackup(
 	}
 
 	excludes := uniqueStrings(append(normaliseExcludes(input.Exclude), settings.Exclude...))
+	volumes, err := normaliseVolumes(input.Volumes)
+
+	if err != nil {
+		return nil, err
+	}
+
 	protect := input.Protect || settings.Protect
 	source := input.Source
 
@@ -157,14 +165,15 @@ func (handler *Handler) createBackup(
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		const insert = `
 			INSERT INTO backups (id, workspace_id, instance_id, application_id, environment_id, policy_id, source,
-				owner, label, protected, state, running, author_kind, author_id, author_name, idempotency_key,
-				schedule_id, scheduled_for)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, 'runtime', $8, $9, 'creating', $10, $11, $12, $13, $14, $15, $16)
+				owner, label, volumes, protected, state, running, author_kind, author_id, author_name,
+				idempotency_key, schedule_id, scheduled_for)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, 'runtime', $8, $9, $10, 'creating', $11, $12, $13, $14, $15, $16,
+				$17)
 			ON CONFLICT DO NOTHING`
 
 		tag, err := tx.Exec(ctx, insert,
 			id, workspace, instanceID, info.Application, info.Environment, settings.PolicyID, source,
-			input.Label, protect, info.Running, author.Kind, author.ID, author.Name,
+			input.Label, volumes, protect, info.Running, author.Kind, author.ID, author.Name,
 			input.idempotencyKey, input.scheduleID, input.scheduledFor,
 		)
 
@@ -187,7 +196,7 @@ func (handler *Handler) createBackup(
 			Source: transfers.End{
 				Kind: transfers.KindAgent, Scope: info.Application, Environment: &info.Environment,
 				Permission: access.BackupCreate, Agent: *info.Agent, Instance: info.ID, Placement: info.Placement,
-				Details: transfers.Details{Path: ".", Archive: true, Exclude: excludes},
+				Details: transfers.Details{Path: ".", Archive: true, Exclude: excludes, Volumes: volumes},
 			},
 			Target: transfers.End{Kind: transfers.KindObject, Details: transfers.Details{Path: "archive.tar.gz"}},
 			Key: func(transfer uuid.UUID) string {
@@ -224,7 +233,7 @@ func (handler *Handler) createBackup(
 			Environment: &info.Environment,
 			Details: map[string]any{
 				"instanceId": instanceID, "source": source, "running": info.Running, "protected": protect,
-				"transferId": begun.ID, "exclude": excludes,
+				"transferId": begun.ID, "exclude": excludes, "volumes": volumes,
 			},
 		}
 

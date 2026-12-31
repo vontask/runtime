@@ -28,12 +28,36 @@ type site struct {
 	prefix     string
 	workspace  uuid.UUID
 	dir        string
+	storage    string
 	instance   uuid.UUID
 	instanceAt string
 	scope      uuid.UUID
 }
 
 func startSite(t *testing.T, configure ...func(*settings.Settings)) *site {
+	t.Helper()
+
+	return startSiteOn(t, object{}, configure...)
+}
+
+func startVolumeSite(t *testing.T, volumes []string, configure ...func(*settings.Settings)) *site {
+	t.Helper()
+
+	s := startSiteOn(t, object{}, configure...)
+	root := filepath.Join(s.dir, "volumes", s.instance.String())
+
+	for _, name := range volumes {
+		if err := os.MkdirAll(filepath.Join(root, name), 0o777); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_ = os.Chmod(root, 0o700)
+
+	return s
+}
+
+func startSiteOn(t *testing.T, workload object, configure ...func(*settings.Settings)) *site {
 	t.Helper()
 
 	backups := t.TempDir()
@@ -50,7 +74,7 @@ func startSite(t *testing.T, configure ...func(*settings.Settings)) *site {
 	root := control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, root, "main")
 
-	s := &site{T: t, Control: control, root: root, prefix: prefix, workspace: workspace.ID}
+	s := &site{T: t, Control: control, root: root, prefix: prefix, workspace: workspace.ID, storage: backups}
 	s.scope = controltest.Expect[generated.Scope](t, root, 201, "POST", prefix+"/scopes", object{
 		"parentId": workspace.RootScopeID, "kind": "application", "slug": "lobby", "name": "lobby",
 	}).ID
@@ -84,7 +108,7 @@ func startSite(t *testing.T, configure ...func(*settings.Settings)) *site {
 
 	draft := controltest.Expect[generated.Draft](t, root, 201, "POST", prefix+"/drafts", object{"title": "Draft"})
 	path := "/drafts/" + draft.ID.String()
-	s.expect(200, "PUT", path+"/changes", object{"scopeId": s.scope, "kind": "workload", "path": "workload", "workload": object{}})
+	s.expect(200, "PUT", path+"/changes", object{"scopeId": s.scope, "kind": "workload", "path": "workload", "workload": workload})
 	s.expect(201, "POST", path+"/publish", object{})
 	s.expect(200, "PUT", "/applications/"+s.scope.String()+"/targets/"+environment.String(),
 		object{"replicas": 1, "provider": "files", "labels": object{"node": "node1"}})

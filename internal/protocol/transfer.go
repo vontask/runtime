@@ -129,6 +129,9 @@ type TransferFile struct {
 
 	// Exclude lists paths left out of a backup archive.
 	Exclude []string `json:"exclude,omitempty"`
+
+	// Volumes selects the persistent volumes that a backup includes. Empty includes every volume of the instance.
+	Volumes []string `json:"volumes,omitempty"`
 }
 
 // TransferSpan is a run of received bytes.

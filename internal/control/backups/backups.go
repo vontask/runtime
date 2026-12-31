@@ -26,6 +26,7 @@ import (
 	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/release"
 )
 
 const (
@@ -422,6 +423,8 @@ type backupRow struct {
 
 	Label *string
 
+	Volumes []string
+
 	Protected bool
 
 	State string
@@ -465,7 +468,7 @@ type backupRow struct {
 
 const backupColumns = `
 	b.id, b.workspace_id, b.instance_id, b.application_id, b.environment_id, b.policy_id, b.source, b.owner, b.label,
-	b.protected, b.state, b.code, b.running, b.archive_transfer_id, b.manifest_transfer_id, b.archive_digest,
+	b.volumes, b.protected, b.state, b.code, b.running, b.archive_transfer_id, b.manifest_transfer_id, b.archive_digest,
 	b.archive_size, b.archive_profile, b.archive_key, b.manifest_digest, b.manifest_size, b.manifest_profile,
 	b.manifest_key, b.author_kind, b.author_id, b.author_name, b.created_at, b.updated_at, b.completed_at`
 
@@ -474,8 +477,8 @@ func scanBackup(row pgx.CollectableRow) (*backupRow, error) {
 
 	err := row.Scan(
 		&found.ID, &found.Workspace, &found.Instance, &found.Application, &found.Environment, &found.Policy,
-		&found.Source, &found.Owner, &found.Label, &found.Protected, &found.State, &found.Code, &found.Running,
-		&found.ArchiveTransfer, &found.ManifestTransfer, &found.ArchiveDigest, &found.ArchiveSize,
+		&found.Source, &found.Owner, &found.Label, &found.Volumes, &found.Protected, &found.State, &found.Code,
+		&found.Running, &found.ArchiveTransfer, &found.ManifestTransfer, &found.ArchiveDigest, &found.ArchiveSize,
 		&found.ArchiveProfile, &found.ArchiveKey, &found.ManifestDigest, &found.ManifestSize,
 		&found.ManifestProfile, &found.ManifestKey, &found.AuthorKind, &found.AuthorID, &found.AuthorName,
 		&found.CreatedAt, &found.UpdatedAt, &found.CompletedAt,
@@ -542,6 +545,27 @@ func isCode(err error, code string) bool {
 
 func storageUnavailable(err error) error {
 	return storage.Unavailable("storage_unavailable", "Backup storage could not complete the request. Try again.", err)
+}
+
+func normaliseVolumes(names []string) ([]string, error) {
+	out := make([]string, 0, len(names))
+	seen := make(map[string]bool, len(names))
+
+	for _, name := range names {
+		if !release.ValidVolume(name) {
+			return nil, fault.Unprocessable("volume_invalid", "A volume name is invalid.").
+				Detailed(map[string]any{"volume": name})
+		}
+
+		if seen[name] {
+			continue
+		}
+
+		seen[name] = true
+		out = append(out, name)
+	}
+
+	return out, nil
 }
 
 func normaliseExcludes(patterns []string) []string {

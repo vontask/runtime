@@ -109,6 +109,9 @@ type Details struct {
 
 	// Exclude lists paths left out of a backup archive.
 	Exclude []string `json:"exclude,omitempty"`
+
+	// Volumes selects the persistent volumes included in a backup archive.
+	Volumes []string `json:"volumes,omitempty"`
 }
 
 // End is one of the two sides of a transfer. Agent, Instance, and Placement are set only for an agent. An end without a

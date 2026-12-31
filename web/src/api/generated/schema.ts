@@ -9967,6 +9967,8 @@ export interface components {
         BackupCreateOptions: {
             label?: string;
             exclude?: string[];
+            /** @description Names of persistent volumes to include. Empty includes every persistent volume of the instance. */
+            volumes?: string[];
             protect?: boolean;
         };
         BackupCreate: components["schemas"]["BackupCreateOptions"] & {
@@ -9991,6 +9993,8 @@ export interface components {
             /** @enum {string} */
             owner: "runtime" | "external";
             label?: string;
+            /** @description The volume names selected when the backup was created. Empty means every persistent volume. */
+            volumes?: string[];
             protected: boolean;
             /** Format: date-time */
             protectedAt?: string;

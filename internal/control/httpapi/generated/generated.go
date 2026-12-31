@@ -3325,7 +3325,10 @@ type Backup struct {
 	Source             BackupSource        `json:"source"`
 	State              BackupState         `json:"state"`
 	UpdatedAt          time.Time           `json:"updatedAt"`
-	WorkspaceID        openapi_types.UUID  `json:"workspaceId"`
+
+	// Volumes The volume names selected when the backup was created. Empty means every persistent volume.
+	Volumes     *[]string          `json:"volumes,omitempty"`
+	WorkspaceID openapi_types.UUID `json:"workspaceId"`
 }
 
 // BackupOwner defines model for Backup.Owner.
@@ -3397,6 +3400,9 @@ type BackupCreate struct {
 	InstanceID openapi_types.UUID `json:"instanceId"`
 	Label      *string            `json:"label,omitempty"`
 	Protect    *bool              `json:"protect,omitempty"`
+
+	// Volumes Names of persistent volumes to include. Empty includes every persistent volume of the instance.
+	Volumes *[]string `json:"volumes,omitempty"`
 }
 
 // BackupCreateOptions defines model for BackupCreateOptions.
@@ -3404,6 +3410,9 @@ type BackupCreateOptions struct {
 	Exclude *[]string `json:"exclude,omitempty"`
 	Label   *string   `json:"label,omitempty"`
 	Protect *bool     `json:"protect,omitempty"`
+
+	// Volumes Names of persistent volumes to include. Empty includes every persistent volume of the instance.
+	Volumes *[]string `json:"volumes,omitempty"`
 }
 
 // BackupExemption defines model for BackupExemption.

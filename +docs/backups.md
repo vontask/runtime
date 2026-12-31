@@ -31,8 +31,8 @@ requires.
   optional end. Only a holder of `schedule.manage` at the policy's target may add or remove one, and every change is
   audited. An expired exemption stops applying at its end time and remains in history until removed.
 - **Backup.** One archive and its list. The record names the instance, policy or manual origin, author, state, size,
-  digests, storage location, whether it was taken from a running application, and whether it is protected. External
-  backups have `owner: external` and are never selected by retention.
+  digests, storage location, selected volumes, whether it was taken from a running application, and whether it is
+  protected. External backups have `owner: external` and are never selected by retention.
 - **Restore.** One request to put a backup on an instance. It records the backup, target instance, staged transfers, the
   restore operation, state, and acceptance. Replaced data stays on the machine until the restore is accepted.
 - **Backup batch.** A bulk backup or restore with targets fixed when the batch is created. Every target gets one item
@@ -44,22 +44,47 @@ shown on the instance.
 ## Content
 
 A backup archives the instance's live data directory, which is what the file provider exposes and what a container sees
-as its files directory. Volumes are separate data and are not yet included.
+as its files directory, together with every persistent volume of the instance. A volume is one real directory at
+`volumes/<instance-id>/<name>` on the agent's data directory whose name is valid for a workload volume. Entries that are
+links, files, or have names that are not valid volume names are not owned volumes and are never read. A selected volume
+must be such a directory of the instance; otherwise the backup fails with `volume_invalid`. A volume taken over from a
+removed instance or no longer named by a release still belongs to the instance and is therefore included by default.
+Volumes are read without stopping the application unless the backup itself requests a stop.
 
-Left out and recorded as such in the list:
-
+- **Volume selection.** `volumes` on a backup creation request selects volume names. An absent or empty list takes every
+  owned volume at the time of packing. A non-empty list records those names with the backup, passes them to its archive
+  transfer, and makes the backup fail with `volume_invalid` if one is not owned by the instance.
+- **Archive layout and collision handling.** Live files keep their paths at the root of the tar archive. Volume files are
+  stored below the reserved archive prefix `.runtime-backup/volumes/<name>/<path>`, where `<path>` is relative to the
+  volume. Live paths whose segments begin with `.runtime-` are always left out, so a live file can never occupy the
+  volume prefix or redirect a volume path. Volume names are validated against the same pattern that workload volumes use,
+  so a manifest cannot name another instance or escape the volumes directory. A restored archive cannot have a live path
+  and a volume path for the same entry, because each archive member is matched against the list by both its volume
+  identity and its path.
+- **List format.** The list is JSON Lines. A file entry has `path` relative to the live directory or to the volume named
+  by `volume`, which is absent for live files. It records size, permissions, modification time, the SHA-256 digest of the
+  archived bytes, and `changed` when applicable. Every backed-up volume, including an empty one, has a declaration entry
+  at the end of the list with `kind: "volume"` and `volume`, and no path, size or digest. Backups that contain only live
+  files have neither volume declarations nor `volume` fields; they remain readable and restore only live files, leaving
+  every volume on the target untouched.
 - **Runtime-managed files.** Releases reproduce their files, including rendered files. Managed files are never stored in
-  an archive. A rendered path is named in the list with `rendered: true` and no digest.
-- **Reserved names.** Runtime temporary names beginning with `.runtime-` are never included.
+  an archive. A rendered live path is named in the list with `rendered: true` and no digest. Volumes contain no managed
+  or rendered files, and `rendered` is never set on a volume entry.
+- **Reserved names.** Runtime temporary names beginning with `.runtime-` are never included in either live files or
+  volumes.
 - **Excluded paths.** The policy or request's `exclude` patterns. `*` matches within one path segment and `**` spans
-  segments; a pattern naming a directory excludes everything below it.
-- **Links and special files.** They are not followed. Counted as skipped.
+  segments; a pattern naming a directory excludes everything below it. Patterns without a volume prefix apply only to
+  live files. `volume:<name>/<pattern>` applies within that named volume, and `volume:<name>` or `volume:<name>/` excludes
+  the whole volume's contents. Patterns for another volume do not affect a volume's entries.
+- **Links and special files.** They are not followed in live files or volumes. Counted as skipped.
 
-Each regular file is listed with path, size, permissions, modification time, SHA-256 digest of the archived bytes, and
-`changed` when the file changed while it was packed. A file that disappeared is omitted and counted. The backup record
-says whether the instance was observed running (`running: true`) or stopped when it was created; the desktop and JSON
-fields show both plainly. If a file changes while it is packed in a way the archive cannot continue, the transfer fails
-with `source_changed` rather than storing a mixed copy.
+Each regular file is listed with path, optional volume, size, permissions, modification time, SHA-256 digest of the
+archived bytes, and `changed` when the file changed while it was packed. A file that disappeared is omitted and counted.
+The backup record says whether the instance was observed running (`running: true`) or stopped when it was created; the
+desktop and JSON fields show both plainly. If a file or volume file changes while it is packed in a way the archive cannot
+continue, the transfer fails with `source_changed` rather than storing a mixed copy. Live files and volumes are read in one
+pass without a filesystem-wide snapshot, so a backup of a running application is not a point-in-time snapshot across
+them.
 
 Archives are packed on the agent in sections as [file-transfers.md](file-transfers.md#files-of-an-instance) defines, so
 the machine needs no space for a whole copy and an interrupted upload continues. The list is packed beside the archive and
@@ -74,8 +99,10 @@ archive available. The list is verified the same way. Until both are available t
 `verifying`. Failure records `failed` with a stable code and removes the unfinished object.
 
 - **Running versus stopped.** A backup taken while the application runs is marked `running`. Files that changed during
-  packing are flagged. A stopped backup uses the normal operation machinery to stop the instance, packs, and starts it
-  again if it was running. An instance that cannot be stopped fails with its operation's code.
+  packing are flagged or, when the archive cannot continue with a consistent version, fail with `source_changed`. A
+  stopped backup uses the normal operation machinery to stop the instance, packs, and starts it again if it was running.
+  An instance that cannot be stopped fails with its operation's code. Volumes are packed by the same archive pass, so a
+  volume that changes mid-pack is detected the same way.
 - **Resuming.** Every part, digest calculation, and object upload belongs to the transfer record, so another server
   continues an interrupted backup. The agent keeps sections until the transfer ends.
 - **Wrong digest or damage.** A part mismatch is refused and sent again. A whole object whose digest differs from the
@@ -141,23 +168,39 @@ A restore downloads the archive and list from the `backups` profile into the tar
 ordinary upload transfers, with the server as the sender. The archive digest and size are fixed from the backup record.
 The manifest object's digest is verified too. The transfer resumes after restarts on either side.
 
-Once both are staged, a restore operation is queued for the instance. The agent:
+Once both are staged, a restore operation is queued for the instance. The operation payload carries the backup's selected
+volume names, so the agent can check that a selection is present in the list. The agent:
 
-1. stops the application when its provider controls a process, and records that it must stay stopped;
-2. verifies the archive and list digest and size again on the machine;
-3. unpacks the archive beside the live data, inside the operator's archive limits, refusing links, special files, and
-   paths outside the archive;
-4. verifies every extracted file against the list, ignoring rendered entries that are absent by design;
-5. preserves the current Runtime-managed files, including rendered ones, in the unpacked tree;
-6. swaps the complete verified tree into place as one rename, keeping the replaced data beside it as
-   `files.replaced-<restoreId>`.
+1. verifies the archive and list digest and size again on the machine;
+2. parses and validates the list before writing anything: paths must be relative and unique within their scope, volume
+   names must be valid, every volume file must belong to a declared volume, rendered entries cannot be volumes, and the
+   combined entries and bytes must fit the operator's archive limits;
+3. creates a staging directory beside the live data and another beside each target volume
+   (`<name>.restore-<restoreId>`), and extracts the archive into them. Every archive member must match the list by volume
+   and path; links, special files, traversal paths, reserved names, undeclared volumes, duplicate members and size or
+   digest mismatches are refused. An empty declared volume gets an empty staging directory from its declaration. Rendered
+   live entries may be absent from the archive by design;
+4. preserves the current Runtime-managed files, including rendered ones, in the unpacked live tree; volumes have no
+   managed files;
+5. stops the application when its provider controls a process, and records that it must stay stopped;
+6. writes a restore journal and swaps the live directory and every volume declared by the list, each by renames on its
+   own filesystem. Existing live data becomes `files.replaced-<restoreId>` and each existing replaced volume becomes
+   `<name>.replaced-<restoreId>` beside its volume.
+
+Volumes that the list does not declare, including every volume during a live-only backup restore, are left exactly as
+they are. A volume created, removed from the workload, taken over, or changed after the backup is treated as the target's
+current volume of that name when the list declares it and is replaced by the restored version; its previous contents are
+kept in the replaced directory until acceptance. Restore itself never performs a volume takeover or removal.
 
 The application is started again only if it was running before and the operation was queued with that intent, and only
-after the swap. Until the restore is accepted through `POST /restores/{restoreId}/accept`, the replaced directory stays
-on the machine. Accepting deletes it and the staged archive and list. A failed or cancelled restore before the swap leaves
-the live data untouched and removes only its staging. A restore interrupted during staging resumes; one interrupted after
-the swap finds its completion marker and resumes without swapping twice. If the machine lacks space for staging beside
-the live data, the operation fails with `insufficient_space` before anything is replaced.
+after all swaps. While the restore is unaccepted, the journal records the swap plan. A failure during extraction or before
+the journal removes only staging and the staged archive and list, leaving live data and volumes untouched. A failed swap
+rolls back through the journal and removes the recovered staging; an interrupted swap is resumed from the journal without
+extracting again, and a completion marker prevents a second swap. Until the restore is accepted through
+`POST /restores/{restoreId}/accept`, the replaced live directory and replaced volume directories stay on the machine.
+Accepting deletes them, the completion marker, the journal, any leftover staging for that restore, and the staged archive
+and list. If the machine lacks space while staging, the restore fails before anything is replaced; the failure is
+reported as `archive_invalid` when the archive write fails.
 
 ## Retention
 
@@ -271,9 +314,12 @@ Everything is below `/api/v1/workspaces/{workspaceId}`.
 | `GET /backup-batches`, `GET /backup-batches/{batchId}`, `POST /backup-batches/{batchId}/retry` | Bulk work and retries |
 
 On the command line: `runtime backup policies ...` including `runtime backup policies schedule get|set|delete|next`,
-`runtime backup list|show|create|delete|protect|restore|restores|accept`, and `runtime backup batch ...`. The dashboard
-has a Backups area and instance, group, and workspace views using the same records, including a policy's schedule and
-its next run. The dashboard never sends one request per instance to imitate a batch.
+`runtime backup list|show|create|delete|protect|restore|restores|accept`, and `runtime backup batch ...`.
+`runtime backup create` accepts `--volume` repeatedly; leaving it empty includes every owned volume. Backup creation
+requests accept `volumes`, and a backup record reports the selection as `volumes`. The dashboard has a Backups area and
+instance, group, and workspace views using the same records, including a policy's schedule and next run, the volume field
+when creating a backup, and the selected volumes on a backup. The dashboard never sends one request per instance to
+imitate a batch.
 
 ## Panel backups
 
@@ -284,8 +330,13 @@ handover operation are remaining work recorded in the roadmap.
 
 ## Limits and unknowns
 
-- Backups of volumes, incremental or deduplicated storage, and panel backup import are not implemented yet. Scheduled
-  policies create backups of the instance data directory; volumes are not included.
+- Live files and volumes share one archive and one set of `RUNTIME_ARCHIVE_ENTRIES` and `RUNTIME_ARCHIVE_BYTES` limits.
+  A backup whose combined content exceeds either limit fails, and a restore of one fails with `archive_invalid`. There
+  are no separate per-volume limits, no filesystem-wide snapshot, and no incremental or deduplicated storage.
+- A creation request selects at most 16 volumes, matching the workload volume limit. Selected volumes are packed and
+  restored as one unit; they cannot be restored individually from one backup.
+- Panel backup import is not implemented yet. Panel backups have no volume declarations and restore as live-only
+  archives.
 - `running` is known from how the archive was taken. The byte count shown during creation comes from the transfer record;
   a total of zero means nothing has been verified yet and is never presented as an empty backup.
 - Storage used sums verified archive and list sizes. Unknown size, unavailable storage, and instances without a visible

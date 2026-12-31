@@ -81,6 +81,11 @@ func (backup *backupRow) present() generated.Backup {
 		shown.ManifestTransferID = &copied
 	}
 
+	if len(backup.Volumes) > 0 {
+		copied := append([]string(nil), backup.Volumes...)
+		shown.Volumes = &copied
+	}
+
 	return shown
 }
 
@@ -485,6 +490,10 @@ func (handler *Handler) CreateBackup(
 		input.Exclude = *body.Exclude
 	}
 
+	if body.Volumes != nil {
+		input.Volumes = *body.Volumes
+	}
+
 	created, err := handler.createBackup(r.Context(), workspace, body.InstanceID, input)
 
 	if err != nil {
@@ -516,6 +525,10 @@ func (handler *Handler) CreateInstanceBackup(
 
 	if body.Exclude != nil {
 		input.Exclude = *body.Exclude
+	}
+
+	if body.Volumes != nil {
+		input.Volumes = *body.Volumes
 	}
 
 	created, err := handler.createBackup(r.Context(), workspace, instanceID, input)

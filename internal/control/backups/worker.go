@@ -890,7 +890,7 @@ func (handler *Handler) queueRestoreOperation(ctx context.Context, workspace, re
 			RestoreID: restore.ID.String(), BackupID: backup.ID.String(),
 			ArchiveTransferID: restore.ArchiveTransfer.String(), ArchiveDigest: *backup.ArchiveDigest,
 			ArchiveSize: *backup.ArchiveSize, ManifestTransferID: restore.ManifestTransfer.String(),
-			ManifestDigest: *backup.ManifestDigest, ManifestSize: *backup.ManifestSize,
+			ManifestDigest: *backup.ManifestDigest, ManifestSize: *backup.ManifestSize, Volumes: backup.Volumes,
 		}
 
 		operation, err := handler.queueRestore(ctx, tx, workspace, restore.Instance, payload, restore.Running)

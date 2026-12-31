@@ -52,6 +52,7 @@ export function BackupsPage(): ReactElement {
     const [state, setState] = useState<StateFilter>("all");
     const [instanceId, setInstanceId] = useState<string>("");
     const [label, setLabel] = useState<string>("");
+    const [volumes, setVolumes] = useState<string>("");
     const [protect, setProtect] = useState<boolean>(false);
     const [actionError, setActionError] = useState<unknown>(undefined);
     const [restoring, setRestoring] = useState<Backup | undefined>(undefined);
@@ -75,14 +76,21 @@ export function BackupsPage(): ReactElement {
                 throw new Error("Choose an instance first.");
             }
 
+            const selected = volumes.split(",").map(name => name.trim()).filter(name => name !== "");
+
             await settle(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/backups", {
                 params: {path: {workspaceId: id, instanceId}},
-                body: {protect, ...(label === "" ? {} : {label})},
+                body: {
+                    protect,
+                    ...(label === "" ? {} : {label}),
+                    ...(selected.length === 0 ? {} : {volumes: selected}),
+                },
             }));
         },
         onSuccess: async () => {
             setActionError(undefined);
             setLabel("");
+            setVolumes("");
 
             await refresh();
         },
@@ -167,7 +175,7 @@ export function BackupsPage(): ReactElement {
             >
                 {canCreate && (
                     <form
-                        className="mb-4 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
+                        className="mb-4 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
                         onSubmit={(event: FormEvent) => {
                             event.preventDefault();
                             createBackup.mutate();
@@ -194,6 +202,16 @@ export function BackupsPage(): ReactElement {
                                     value={label}
                                     onChange={event => setLabel(event.target.value)}
                                     placeholder="Optional note"
+                                />
+                            )}
+                        </Field>
+                        <Field label="Volumes">
+                            {links => (
+                                <Input
+                                    {...links}
+                                    value={volumes}
+                                    onChange={event => setVolumes(event.target.value)}
+                                    placeholder="All volumes, or names separated by commas"
                                 />
                             )}
                         </Field>
@@ -225,6 +243,11 @@ export function BackupsPage(): ReactElement {
                                     <span className="font-medium">{names.get(backup.instanceId) ?? backup.instanceId}</span>
                                     {backup.label !== undefined && (
                                         <span className="block text-note text-ink-mute">{backup.label}</span>
+                                    )}
+                                    {backup.volumes !== undefined && backup.volumes.length > 0 && (
+                                        <span className="block text-note text-ink-mute">
+                                            {`Volumes: ${backup.volumes.join(", ")}`}
+                                        </span>
                                     )}
                                 </Cell>
                                 <Cell label="State"><BackupState backup={backup} /></Cell>

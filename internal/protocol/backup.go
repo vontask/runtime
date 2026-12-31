@@ -19,6 +19,9 @@ type Restore struct {
 
 	ManifestSize int64 `json:"manifestSize,omitempty"`
 
+	// Volumes lists the selected volumes of the backup. Empty means every volume named by the list.
+	Volumes []string `json:"volumes,omitempty"`
+
 	// Accept deletes the replaced data of an earlier restore instead of restoring anything.
 	Accept bool `json:"accept,omitempty"`
 }

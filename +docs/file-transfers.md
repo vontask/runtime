@@ -510,7 +510,8 @@ A backup is a `.tar.gz` archive of an instance's data, and a list like that of a
 each file. Both are objects of the `backups` purpose. The archive is written while it is sent, in sections as described
 [above](#files-of-an-instance), so a machine needs no space for a complete copy, and an interrupted backup continues.
 Its size is unknown at the start, so the part size follows from the size of the data and some reserve. If that is not
-enough, the backup starts again with larger parts.
+enough, the backup starts again with larger parts. Persistent volumes travel in the same archive and list, with their
+paths, identities, exclusions, and restore handling defined by [backups.md](backups.md#content).
 
 Rendered files are left out and named in the list. A restore renders them from a release. A file that changed while it
 was read is marked in the list, and the backup is shown as taken from a running application.

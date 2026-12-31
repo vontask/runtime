@@ -33,7 +33,7 @@ func (tree *Tree) entries() int {
 
 // packer writes one archive format.
 type packer interface {
-	add(name string, info fs.FileInfo, content io.Reader) error
+	add(name string, info fs.FileInfo, content io.Reader, file PackedFile) error
 
 	Close() error
 }
@@ -42,7 +42,7 @@ type zipPacker struct {
 	*zip.Writer
 }
 
-func (packer zipPacker) add(name string, info fs.FileInfo, content io.Reader) error {
+func (packer zipPacker) add(name string, info fs.FileInfo, content io.Reader, _ PackedFile) error {
 	header := &zip.FileHeader{Name: name, Method: zip.Deflate, Modified: info.ModTime()}
 
 	header.SetMode(info.Mode().Perm())
@@ -70,7 +70,7 @@ type tarPacker struct {
 	compressor *gzip.Writer
 }
 
-func (packer tarPacker) add(name string, info fs.FileInfo, content io.Reader) error {
+func (packer tarPacker) add(name string, info fs.FileInfo, content io.Reader, _ PackedFile) error {
 	header := &tar.Header{
 		Name: name, Mode: int64(info.Mode().Perm()), ModTime: info.ModTime().Truncate(time.Second),
 		Typeflag: tar.TypeReg, Size: info.Size(),
@@ -102,7 +102,7 @@ func (packer tarPacker) Close() error {
 // resumer is a packer that continues an archive after an interruption.
 type resumer interface {
 	// resume returns false for an entry that the archive holds already.
-	resume(name string) bool
+	resume(volume string, name string) bool
 }
 
 // excerpt is content that a resumer can skip instead of reading it.
@@ -142,6 +142,11 @@ type collection struct {
 	skipManaged bool
 
 	exclude []string
+
+	// prefix names the archive directory of the current volume, and volume names the volume in list entries.
+	prefix string
+
+	volume string
 
 	// note records an entry that was left out, such as a rendered path of a backup.
 	note func(PackedFile) error
@@ -232,6 +237,12 @@ func (collection *collection) include(parent *os.Root, name string, label string
 		return err
 	}
 
+	if strings.HasPrefix(strings.ToLower(name), reserved) {
+		collection.skipped++
+
+		return nil
+	}
+
 	info, err := parent.Lstat(name)
 
 	if err != nil {
@@ -255,7 +266,9 @@ func (collection *collection) include(parent *os.Root, name string, label string
 	}
 
 	resumed, able := collection.packer.(resumer)
-	wanted := !able || resumed.resume(label)
+	wanted := !able || resumed.resume(collection.volume, location)
+	archiveName := path.Join(collection.prefix, label)
+	listed := PackedFile{Path: location, Volume: collection.volume}
 
 	if info.IsDir() {
 		child, err := descend(parent, name, false)
@@ -267,7 +280,7 @@ func (collection *collection) include(parent *os.Root, name string, label string
 		defer child.Close()
 
 		if wanted {
-			if err := collection.packer.add(label, info, nil); err != nil {
+			if err := collection.packer.add(archiveName, info, nil, listed); err != nil {
 				return err
 			}
 		}
@@ -287,11 +300,11 @@ func (collection *collection) include(parent *os.Root, name string, label string
 
 	if secret || collection.tree.identifies(collection.owned, info) {
 		if !collection.tree.options.Reveal {
-			if collection.skipManaged && collection.note != nil {
-				if err := collection.note(PackedFile{
-					Path: location, Size: info.Size(), Mode: info.Mode().Perm(),
-					ModifiedAt: info.ModTime().UTC(), Rendered: true,
-				}); err != nil {
+			if wanted && collection.skipManaged && collection.note != nil {
+				listed.Size, listed.Mode, listed.ModifiedAt, listed.Rendered =
+					info.Size(), info.Mode().Perm(), info.ModTime().UTC(), true
+
+				if err := collection.note(listed); err != nil {
 					return err
 				}
 			}
@@ -321,28 +334,52 @@ func (collection *collection) include(parent *os.Root, name string, label string
 
 	content := io.NewSectionReader(file, 0, info.Size())
 
-	return collection.packer.add(label, info, excerpt{contextual{collection.ctx, content}, content})
+	return collection.packer.add(archiveName, info, excerpt{contextual{collection.ctx, content}, content}, listed)
 }
 
 // excluded reports whether a path matches one of the collection's patterns. A pattern naming a folder excludes
-// everything below it.
+// everything below it. Patterns that begin with volume:<name>/ apply only inside that volume; all others apply to
+// the live directory.
 func (collection *collection) excluded(location string) bool {
 	for _, pattern := range collection.exclude {
-		if matchPath(pattern, location) || matchPath(strings.TrimSuffix(pattern, "/")+"/**", location) {
-			return true
+		if collection.volume == "" {
+			if strings.HasPrefix(pattern, "volume:") {
+				continue
+			}
+
+			if matchesPattern(pattern, location) {
+				return true
+			}
+
+			continue
 		}
 
-		if strings.HasSuffix(pattern, "/") && (location == strings.TrimSuffix(pattern, "/") ||
-			strings.HasPrefix(location, pattern)) {
-			return true
-		}
+		prefix := "volume:" + collection.volume
 
-		if !strings.ContainsAny(pattern, "*?[") && (location == pattern || strings.HasPrefix(location, pattern+"/")) {
+		switch {
+		case pattern == prefix || pattern == prefix+"/":
 			return true
+		case strings.HasPrefix(pattern, prefix+"/"):
+			if matchesPattern(strings.TrimPrefix(pattern, prefix+"/"), location) {
+				return true
+			}
 		}
 	}
 
 	return false
+}
+
+func matchesPattern(pattern string, location string) bool {
+	if matchPath(pattern, location) || matchPath(strings.TrimSuffix(pattern, "/")+"/**", location) {
+		return true
+	}
+
+	if strings.HasSuffix(pattern, "/") && (location == strings.TrimSuffix(pattern, "/") ||
+		strings.HasPrefix(location, pattern)) {
+		return true
+	}
+
+	return !strings.ContainsAny(pattern, "*?[") && (location == pattern || strings.HasPrefix(location, pattern+"/"))
 }
 
 // matchPath matches a glob against a slash-separated path. * stays in one segment and ** spans any number of them.

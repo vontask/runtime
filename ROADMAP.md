@@ -494,7 +494,10 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [ ] Live file changes subject to Loop
 - [x] Console and file screens in the dashboard
 - [x] Manual and batch backups, verification, retention, restoration and acceptance, moved by the transfer subsystem
-  and covered by executed tests
+  and covered by executed tests. Backups include every persistent volume alongside live files, may select volumes, and
+  restore live-only backups without touching volumes; the manifest carries volume identities and volume declaration
+  entries, exclusions support `volume:<name>/` patterns, and restore journals swaps and preserves replaced volumes until
+  acceptance
 - [x] Scheduled backup policies with five-field cron expressions, IANA time zones, missed-run and overlap rules,
   next-run previews, and a durable scheduler loop that deduplicates each policy occurrence across servers
   **Verified:** schedule contract and preview, automatic policy backups, missed-run skip and catch-up, exemptions and

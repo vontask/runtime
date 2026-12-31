@@ -302,6 +302,7 @@ func (handler *Handler) assign(transfer *Transfer, end *End) *protocol.Transfer 
 			Reveal: details.Reveal, Managed: details.Managed, Replace: details.Replace, Expected: details.Expected,
 			Snapshot: details.Snapshot, Archive: details.Archive, Entries: handler.archives.Entries,
 			Bytes: handler.archives.Bytes, ManifestOf: details.ManifestOf, Exclude: details.Exclude,
+			Volumes: details.Volumes,
 		},
 	}
 }
