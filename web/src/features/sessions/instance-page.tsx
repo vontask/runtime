@@ -85,6 +85,12 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
                         {" in "}
                         {findEnvironment(environmentId)?.name ?? "a removed environment"}
                     </span>
+                    {instance.holds !== undefined && instance.holds.length > 0 && (
+                        <span className="text-warn">
+                            {instance.holds[0]?.reason}
+                            {instance.holds.length > 1 && ` and ${instance.holds.length - 1} more`}
+                        </span>
+                    )}
                     {agentId !== undefined && holds("agent.read") && (
                         <span>
                             On <AgentLink agentId={agentId} name={agent?.name} />
@@ -158,6 +164,14 @@ function SessionContent({instance, access, view, commands, onCommand}: ContentPr
         return (
             <Empty title="This instance is being removed">
                 Its console and files are no longer available.
+            </Empty>
+        );
+    }
+
+    if (instance.holds !== undefined && instance.holds.length > 0) {
+        return (
+            <Empty title="This instance is on administrative hold">
+                {instance.holds[0]?.reason}. Its console and files return when the hold is released from the overview.
             </Empty>
         );
     }

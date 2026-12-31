@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -42,6 +43,23 @@ type Commander interface {
 		workspace uuid.UUID,
 		instance uuid.UUID,
 		action generated.InstanceCommandAction,
+		key *string,
+	) (generated.InstanceOutcome, error)
+
+	HoldMember(
+		ctx context.Context,
+		workspace uuid.UUID,
+		instance uuid.UUID,
+		reason string,
+		expiresAt *time.Time,
+		key *string,
+	) (generated.InstanceOutcome, error)
+
+	ReleaseMember(
+		ctx context.Context,
+		workspace uuid.UUID,
+		instance uuid.UUID,
+		reason *string,
 		key *string,
 	) (generated.InstanceOutcome, error)
 }
@@ -251,6 +269,10 @@ type draft struct {
 
 	failures int
 
+	reason *string
+
+	expires *time.Time
+
 	origin *uuid.UUID
 
 	found targets
@@ -287,6 +309,33 @@ func createOperation(
 		return uuid.Nil, fault.Conflict("bulk_empty", "There is no instance that you can read.")
 	}
 
+	if body.Action != generated.BulkHold && body.Action != generated.BulkRelease &&
+		(body.Reason != nil || body.ExpiresAt != nil) {
+		return uuid.Nil, fault.Invalid("A reason and expiry apply only to hold and release actions.")
+	}
+
+	var reason *string
+	if body.Reason != nil {
+		trimmed := strings.TrimSpace(*body.Reason)
+		if trimmed == "" || len(*body.Reason) > 500 {
+			return uuid.Nil, fault.Invalid("A reason has 1 to 500 characters.")
+		}
+		reason = &trimmed
+	}
+
+	if body.Action == generated.BulkHold {
+		if reason == nil {
+			return uuid.Nil, fault.Invalid("A hold action needs a reason.")
+		}
+		if body.ExpiresAt != nil && !body.ExpiresAt.After(time.Now().UTC()) {
+			return uuid.Nil, fault.Invalid("The expiry must be in the future.")
+		}
+	}
+
+	if body.ExpiresAt != nil && body.Action != generated.BulkHold {
+		return uuid.Nil, fault.Invalid("An expiry applies only to a hold action.")
+	}
+
 	refused := slices.ContainsFunc(found.items, func(item target) bool { return !item.controlled })
 
 	if body.RequireAll != nil && *body.RequireAll && refused {
@@ -297,6 +346,7 @@ func createOperation(
 
 	return id, storeOperation(ctx, tx, draft{
 		id: id, workspace: workspace, action: body.Action, found: found,
+		reason: reason, expires: body.ExpiresAt,
 		batch:    orDefault(body.BatchSize, defaultBatch),
 		parallel: orDefault(body.Parallel, defaultParallel),
 		failures: orDefault(body.FailureLimit, defaultFailures),
@@ -389,6 +439,7 @@ func repeatOperation(
 
 	return id, storeOperation(ctx, tx, draft{
 		id: id, workspace: workspace, action: previous.Action, origin: &origin, found: found,
+		reason: previous.Reason, expires: previous.ExpiresAt,
 		batch: previous.BatchSize, parallel: previous.Parallel, failures: previous.FailureLimit,
 	})
 }
@@ -396,8 +447,8 @@ func repeatOperation(
 func storeOperation(ctx context.Context, tx pgx.Tx, draft draft) error {
 	const insert = `
 		INSERT INTO bulk_operations (id, workspace_id, action, batch_size, parallel, failure_limit, selection, incomplete,
-			origin_id, author_kind, author_id, author_name)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
+			origin_id, author_kind, author_id, author_name, reason, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`
 
 	const enlist = `
 		INSERT INTO bulk_results (bulk_id, instance_id, position, reasons)
@@ -429,6 +480,7 @@ func storeOperation(ctx context.Context, tx pgx.Tx, draft draft) error {
 	_, err = tx.Exec(
 		ctx, insert, draft.id, draft.workspace, draft.action, draft.batch, draft.parallel, draft.failures,
 		draft.found.summary, draft.found.incomplete, draft.origin, author.Kind, author.ID, author.Name,
+		draft.reason, draft.expires,
 	)
 
 	if err != nil {
@@ -465,7 +517,8 @@ func record(
 }
 
 const operationColumns = `b.id, b.action, b.state, b.code, b.batch_size, b.parallel, b.failure_limit, b.selection,
-	b.incomplete, b.origin_id, b.author_kind, b.author_id, b.author_name, b.created_at, b.finished_at`
+	b.incomplete, b.origin_id, b.author_kind, b.author_id, b.author_name, b.created_at, b.finished_at, b.reason,
+	b.expires_at`
 
 func scanOperation(row pgx.CollectableRow) (item generated.BulkOperation, err error) {
 	author := &item.Author
@@ -473,7 +526,7 @@ func scanOperation(row pgx.CollectableRow) (item generated.BulkOperation, err er
 	err = row.Scan(
 		&item.ID, &item.Action, &item.State, &item.Code, &item.BatchSize, &item.Parallel, &item.FailureLimit,
 		&item.Selection, &item.Incomplete, &item.OriginID, &author.Kind, &author.ID, &author.Name, &item.CreatedAt,
-		&item.FinishedAt,
+		&item.FinishedAt, &item.Reason, &item.ExpiresAt,
 	)
 
 	return item, err

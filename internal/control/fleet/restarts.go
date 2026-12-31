@@ -132,6 +132,19 @@ func (handler *Handler) createRestart(
 		return uuid.Nil, uuid.Nil, fault.Missing("target")
 	}
 
+	now, err := handler.clock(ctx, tx)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+
+	held, err := targetHeld(ctx, tx, workspace, application, environment, now)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	if held {
+		return uuid.Nil, uuid.Nil, fault.Conflict("instance_held", "An instance of this target is on administrative hold.")
+	}
+
 	if owner.active == nil {
 		return uuid.Nil, uuid.Nil, fault.Conflict("not_deployed", "Deploy a release before restarting the application.")
 	}

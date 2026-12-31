@@ -182,6 +182,18 @@ func newEstate(t *testing.T) *estate {
 	estate.enlist(t, provider)
 	estate.roll(t, environment)
 	estate.gather(t)
+
+	hold := uuid.New()
+	execute(t, estate.control, `INSERT INTO administrative_holds (id, workspace_id, scope_id, reason, author_kind,
+		author_name, created_at, released_at, released_by_kind, released_by_name, release_reason)
+		VALUES ($1, $2, $3, 'hidden hold', 'system', 'Runtime', now(), now(), 'system', 'Runtime', 'done')`,
+		hold, estate.workspace.ID, estate.near)
+	estate.hide("holdId", hold)
+	estate.bodies["createHold"] = []any{
+		object{"scopeId": estate.near, "reason": "hidden hold"},
+		object{"instanceId": estate.values["instanceId"], "reason": "hidden hold"},
+	}
+
 	estate.workflows(t)
 	estate.backups(t, environment)
 	estate.datastores(t)
@@ -255,6 +267,10 @@ func (estate *estate) backups(t *testing.T, environment uuid.UUID) {
 		author_kind, author_id, author_name)
 		VALUES ($1, $2, $3, $4, 'hidden reason', 'system', $5, 'Runtime')`,
 		exemption, estate.workspace.ID, policy, instance, author)
+	execute(t, estate.control, `INSERT INTO backup_schedules (id, workspace_id, policy_id, cron, time_zone, enabled,
+		missed_run, overlap, next_run_at, author_kind, author_id, author_name)
+		VALUES ($1, $2, $3, '0 3 * * *', 'UTC', true, 'skip', 'skip', now() + interval '1 day', 'system', $4, 'Runtime')`,
+		uuid.New(), estate.workspace.ID, policy, author)
 	execute(t, estate.control, `INSERT INTO backups (id, workspace_id, instance_id, application_id, environment_id,
 		policy_id, source, owner, label, protected, state, running, archive_digest, archive_size, archive_profile,
 		archive_key, manifest_digest, manifest_size, manifest_profile, manifest_key, author_kind, author_id,
@@ -286,6 +302,7 @@ func (estate *estate) backups(t *testing.T, environment uuid.UUID) {
 		"exclude": []string{}, "protect": false, "scopeId": estate.near,
 	}
 	estate.bodies["createBackupPolicy"] = []any{policyBody}
+	estate.bodies["putBackupPolicySchedule"] = []any{object{"cron": "0 3 * * *", "timeZone": "UTC"}}
 	estate.bodies["updateBackupPolicy"] = []any{object{
 		"name": "updated backup policy", "enabled": false, "retentionDays": 30, "retentionCount": 10,
 		"exclude": []string{}, "protect": false, "scopeId": estate.near,

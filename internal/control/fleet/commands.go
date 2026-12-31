@@ -119,10 +119,26 @@ func (handler *Handler) queueCommand(
 		return generated.Operation{}, err
 	}
 
+	now, err := handler.clock(ctx, tx)
+
+	if err != nil {
+		return generated.Operation{}, err
+	}
+
 	if moving {
 		return generated.Operation{}, fault.Conflict(
 			"instance_moving", "The instance is moving between machines. Try again after the move.",
 		)
+	}
+
+	if action != generated.InstanceCommandActionStop {
+		held, err := heldAt(ctx, tx, workspace, instance, now)
+		if err != nil {
+			return generated.Operation{}, err
+		}
+		if held {
+			return generated.Operation{}, fault.Conflict("instance_held", holdMessage)
+		}
 	}
 
 	reinstalls := action == generated.InstanceCommandActionReinstall
@@ -131,12 +147,6 @@ func (handler *Handler) queueCommand(
 		if err := handler.checkInstallation(ctx, tx, workspace, found); err != nil {
 			return generated.Operation{}, err
 		}
-	}
-
-	now, err := handler.clock(ctx, tx)
-
-	if err != nil {
-		return generated.Operation{}, err
 	}
 
 	// An installation changes files and the other commands only the running state, so neither replaces the other.

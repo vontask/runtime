@@ -14,6 +14,7 @@ import (
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/protocol"
 )
@@ -80,6 +81,10 @@ func (handler *Handler) createBackup(
 		if existing != nil {
 			return existing, nil
 		}
+	}
+
+	if err := fleet.CheckHeld(ctx, handler.pool, workspace, instanceID, handler.now()); err != nil {
+		return nil, err
 	}
 
 	if err := handler.backupAllowed(ctx, workspace, instanceID); err != nil {
@@ -163,6 +168,14 @@ func (handler *Handler) createBackup(
 	inserted := false
 
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := lockInstanceTarget(ctx, tx, instanceID); err != nil {
+			return err
+		}
+
+		if err := fleet.CheckHeld(ctx, tx, workspace, instanceID, handler.now()); err != nil {
+			return err
+		}
+
 		const insert = `
 			INSERT INTO backups (id, workspace_id, instance_id, application_id, environment_id, policy_id, source,
 				owner, label, volumes, protected, state, running, author_kind, author_id, author_name,
@@ -694,6 +707,14 @@ func (handler *Handler) createRestore(
 		}
 
 		if err := requireInstance(ctx, tx, workspace, info, access.BackupRestore); err != nil {
+			return err
+		}
+
+		if err := lockInstanceTarget(ctx, tx, instanceID); err != nil {
+			return err
+		}
+
+		if err := fleet.CheckHeld(ctx, tx, workspace, instanceID, handler.now()); err != nil {
 			return err
 		}
 

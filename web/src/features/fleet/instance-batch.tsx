@@ -30,7 +30,8 @@ export function BatchBar({choices, chosen, onChoose}: BarProps): ReactElement {
     const [opened, setBatchDialog] = useState<"reinstall" | "include">();
     const selected: boolean = chosen.length > 0;
 
-    const actions = (["start", "restart", "stop"] as const).filter((action: BulkAction) => action === "restart"
+    const actions = (["start", "restart", "stop", "hold", "release"] as const).filter((action: BulkAction) =>
+        action === "restart" || action === "hold" || action === "release"
         || chosen.some(({desired}) => desired.running === (action === "stop")));
 
     return (

@@ -13,6 +13,7 @@ import (
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/schedule"
 	"github.com/vontask/runtime/internal/control/transfers"
 )
@@ -262,6 +263,24 @@ func (handler *Handler) planOccurrence(
 	if exempt {
 		return handler.recordPlannedOccurrence(
 			ctx, tx, item, target, scheduledFor, author, "skipped", "exempted", "The instance is exempt from the policy.",
+		)
+	}
+
+	held, err := fleet.Held(ctx, tx, policy.Workspace, target.ID, now)
+	if err != nil {
+		return err
+	}
+
+	if held {
+		if err := handler.recordPlannedOccurrence(
+			ctx, tx, item, target, scheduledFor, author, "skipped", "instance_held",
+			"The instance is on administrative hold.",
+		); err != nil {
+			return err
+		}
+
+		return handler.auditInstanceOccurrence(
+			ctx, tx, item, policy, target, scheduledFor, "backup.schedule_skipped", "instance_held",
 		)
 	}
 
@@ -615,7 +634,7 @@ func (handler *Handler) processOccurrence(ctx context.Context, run *scheduleRunR
 
 		state := "failed"
 
-		if code == "policy_inactive" {
+		if code == "policy_inactive" || code == "instance_held" {
 			state = "skipped"
 		}
 

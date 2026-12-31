@@ -11,6 +11,7 @@ import {ConfigurationView} from "@/features/configuration/configuration-view";
 import {PolicyView} from "@/features/governance/policy-view";
 import {AlsoLine} from "@/features/groups/also-line";
 import {countNoun} from "@/features/groups/group-text";
+import {ScopeHoldButton} from "@/features/fleet/holds";
 import {InstanceList} from "@/features/groups/instance-list";
 import {MonitoringPanel} from "@/features/monitoring/monitoring-page";
 import {DeployDialog} from "@/features/releases/deploy-dialog";
@@ -168,6 +169,7 @@ export function ScopePage(): ReactElement {
                                 </Button>
                             </>
                         )}
+                        <ScopeHoldButton scopeId={scopeId} name={title} />
                         {deployable && (
                             <Button tone="primary" icon="deployment" onClick={() => setDeployOpen(true)}>
                                 Deploy to {environment?.name}

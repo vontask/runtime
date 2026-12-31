@@ -31,7 +31,7 @@ type job struct {
 
 	workspace uuid.UUID
 
-	action generated.InstanceCommandAction
+	action generated.BulkAction
 
 	state generated.BulkState
 
@@ -40,6 +40,10 @@ type job struct {
 	parallel int
 
 	failures int
+
+	reason *string
+
+	expires *time.Time
 
 	author access.Principal
 }
@@ -189,7 +193,7 @@ func (handler *Handler) step(ctx context.Context, tx pgx.Tx, id uuid.UUID) error
 func claim(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*job, error) {
 	const statement = `
 		SELECT id, workspace_id, action, state, batch_size, parallel, failure_limit + forgiven, author_kind, author_id,
-			author_name
+			author_name, reason, expires_at
 		FROM bulk_operations WHERE id = $1 AND finished_at IS NULL FOR UPDATE SKIP LOCKED`
 
 	var found job
@@ -198,7 +202,7 @@ func claim(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*job, error) {
 
 	err := tx.QueryRow(ctx, statement, id).Scan(
 		&found.id, &found.workspace, &found.action, &found.state, &found.batch, &found.parallel, &found.failures,
-		&author.Kind, &author.ID, &author.Name,
+		&author.Kind, &author.ID, &author.Name, &found.reason, &found.expires,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -349,7 +353,27 @@ func (handler *Handler) command(ctx context.Context, job *job, instances []uuid.
 		group.Go(func() {
 			defer func() { <-slots }()
 
-			outcome, err := handler.commander.CommandMember(principal, job.workspace, instance, job.action, &key)
+			var outcome generated.InstanceOutcome
+			var err error
+
+			switch job.action {
+			case generated.BulkHold:
+				reason := ""
+				if job.reason != nil {
+					reason = *job.reason
+				}
+				outcome, err = handler.commander.HoldMember(
+					principal, job.workspace, instance, reason, job.expires, &key,
+				)
+			case generated.BulkRelease:
+				outcome, err = handler.commander.ReleaseMember(
+					principal, job.workspace, instance, job.reason, &key,
+				)
+			default:
+				outcome, err = handler.commander.CommandMember(
+					principal, job.workspace, instance, generated.InstanceCommandAction(job.action), &key,
+				)
+			}
 
 			if err != nil {
 				verdicts[index] = verdict{instance: instance, state: generated.ResultPending}
@@ -369,6 +393,10 @@ func (handler *Handler) command(ctx context.Context, job *job, instances []uuid.
 // judge tells what the author may not do from what cannot be done to the instance now.
 func judge(instance uuid.UUID, outcome generated.InstanceOutcome) verdict {
 	if outcome.Error == nil {
+		if outcome.Operation == nil {
+			return verdict{instance: instance, state: generated.ResultSucceeded}
+		}
+
 		return verdict{instance: instance, state: generated.ResultRunning, operation: &outcome.Operation.ID}
 	}
 

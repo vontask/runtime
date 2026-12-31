@@ -3373,8 +3373,8 @@ export interface paths {
         get: operations["listBulkOperations"];
         put?: never;
         /**
-         * Start, stop, or restart many instances in the background.
-         * @description Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+         * Start, stop, restart, hold, or release many instances in the background.
+         * @description Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
          */
         post: operations["createBulkOperation"];
         delete?: never;
@@ -3528,6 +3528,55 @@ export interface paths {
          * @description Fails with `bulk_active` until it has ended, and with `bulk_empty` when nothing failed.
          */
         post: operations["retryBulkOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List administrative holds, newest first.
+         * @description Lists the holds the caller may read. An optional filter selects a scope, an instance, or active holds only.
+         */
+        get: operations["listHolds"];
+        put?: never;
+        /**
+         * Apply an administrative hold to a scope or one instance.
+         * @description Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until released. Fails with `hold_active` when the target already has an active hold.
+         */
+        post: operations["createHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/holds/{holdId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                holdId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release an administrative hold.
+         * @description Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+         */
+        post: operations["releaseHold"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7829,10 +7878,64 @@ export interface components {
              */
             operationId?: string;
             labels: components["schemas"]["Labels"];
+            /** @description Every administrative hold that currently applies to this instance, including those inherited from a scope or group. */
+            holds?: components["schemas"]["Hold"][];
             /** @description What the caller may do with this instance, including through a group. Only reading a single instance returns it. */
             permissions?: components["schemas"]["Permission"][];
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @enum {string} */
+        HoldState: "active" | "released" | "expired";
+        Hold: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The scope that the hold covers. Absent for an instance hold.
+             */
+            scopeId?: string;
+            /**
+             * Format: uuid
+             * @description The one instance that the hold covers. Absent for a scope hold.
+             */
+            instanceId?: string;
+            reason: string;
+            state: components["schemas"]["HoldState"];
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            releasedAt?: string;
+            releasedBy?: components["schemas"]["Actor"];
+            releaseReason?: string;
+        };
+        HoldPage: {
+            items: components["schemas"]["Hold"][];
+            nextCursor?: string;
+        };
+        HoldCreate: {
+            /**
+             * Format: uuid
+             * @description The workspace root, group, or application to hold. Exactly one of scopeId and instanceId is required.
+             */
+            scopeId?: string;
+            /**
+             * Format: uuid
+             * @description The one instance to hold. Exactly one of scopeId and instanceId is required.
+             */
+            instanceId?: string;
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When the hold stops applying on its own. Absent means until released.
+             */
+            expiresAt?: string;
+        };
+        HoldRelease: {
+            reason?: string;
         };
         InstanceDesired: {
             running: boolean;
@@ -8152,7 +8255,7 @@ export interface components {
             changed: number;
         };
         /** @enum {string} */
-        BulkAction: "start" | "stop" | "restart";
+        BulkAction: "start" | "stop" | "restart" | "hold" | "release";
         /** @description An instance matches when it meets every criterion present. */
         BulkFilter: {
             applicationIds?: string[];
@@ -8229,11 +8332,21 @@ export interface components {
              * @default false
              */
             requireAll?: boolean;
+            /** @description Required when the action is `hold`; optional when it is `release`. */
+            reason?: string;
+            /**
+             * Format: date-time
+             * @description When a hold stops applying on its own. Only allowed for `hold`.
+             */
+            expiresAt?: string;
         };
         BulkOperation: {
             /** Format: uuid */
             id: string;
             action: components["schemas"]["BulkAction"];
+            reason?: string;
+            /** Format: date-time */
+            expiresAt?: string;
             state: components["schemas"]["BulkState"];
             /** @description Why it paused although nobody asked for that. Either `failure_limit` or `author_refused`. */
             code?: string;
@@ -16384,6 +16497,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkOperation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listHolds: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                scopeId?: string;
+                instanceId?: string;
+                active?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Holds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldCreate"];
+            };
+        };
+        responses: {
+            /** @description Hold applied */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hold"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    releaseHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                holdId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HoldRelease"];
+            };
+        };
+        responses: {
+            /** @description Hold released */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hold"];
                 };
             };
             default: components["responses"]["Error"];

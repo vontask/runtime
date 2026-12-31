@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -204,8 +205,9 @@ func (cli *console) bulks() *cobra.Command {
 
 	retry.Flags().StringVar(&key, "idempotency-key", "", "repeat safely across invocations")
 
-	return group("bulk", "Start, stop, or restart many instances in the background.",
+	return group("bulk", "Start, stop, restart, hold, or release many instances in the background.",
 		cli.rehearsal(), cli.operate(client.BulkStart), cli.operate(client.BulkStop), cli.operate(client.BulkRestart),
+		cli.operate(client.BulkHold), cli.operate(client.BulkRelease),
 		list, get, outcomes, pause, resume, cancel, retry)
 }
 
@@ -273,7 +275,7 @@ func (cli *console) weigh(item client.BulkPreview) {
 func (cli *console) operate(verb client.BulkAction) *cobra.Command {
 	var whole, confirmed, wait bool
 	var input aim
-	var digest, key string
+	var digest, key, reason, expiresAt string
 	var size, parallel, failures int
 	var cmd *cobra.Command
 
@@ -311,19 +313,36 @@ func (cli *console) operate(verb client.BulkAction) *cobra.Command {
 			digest = item.value.Digest
 		}
 
+		body := client.BulkOperationCreate{
+			Action:       verb,
+			Selection:    selection,
+			Digest:       digest,
+			BatchSize:    changed(cmd, "batch", &size),
+			Parallel:     changed(cmd, "parallel", &parallel),
+			FailureLimit: changed(cmd, "failure-limit", &failures),
+			RequireAll:   changed(cmd, "require-all", &whole),
+		}
+
+		if verb == client.BulkHold || verb == client.BulkRelease {
+			if changed(cmd, "reason", &reason) != nil {
+				body.Reason = &reason
+			}
+
+			if changed(cmd, "expires-at", &expiresAt) != nil {
+				parsed, err := time.Parse(time.RFC3339, expiresAt)
+
+				if err != nil {
+					return usage("--expires-at must be an RFC 3339 time.")
+				}
+
+				body.ExpiresAt = &parsed
+			}
+		}
+
 		token := keyed(key)
 
 		created, err := fetch[client.BulkOperation](api.CreateBulkOperation(ctx, space,
-			&client.CreateBulkOperationParams{IdempotencyKey: &token},
-			client.BulkOperationCreate{
-				Action:       verb,
-				Selection:    selection,
-				Digest:       digest,
-				BatchSize:    changed(cmd, "batch", &size),
-				Parallel:     changed(cmd, "parallel", &parallel),
-				FailureLimit: changed(cmd, "failure-limit", &failures),
-				RequireAll:   changed(cmd, "require-all", &whole),
-			}))
+			&client.CreateBulkOperationParams{IdempotencyKey: &token}, body))
 
 		if err != nil {
 			return err
@@ -346,6 +365,18 @@ func (cli *console) operate(verb client.BulkAction) *cobra.Command {
 	cmd.Flags().BoolVar(&whole, "require-all", false, "refuse everything if one instance would be refused")
 	cmd.Flags().BoolVar(&wait, "wait", false, "wait, and exit 7 unless every instance succeeds or is skipped")
 	cmd.Flags().StringVar(&key, "idempotency-key", "", "repeat safely across invocations")
+
+	if verb == client.BulkHold || verb == client.BulkRelease {
+		cmd.Flags().StringVar(&reason, "reason", "", "why the hold is applied or released")
+	}
+
+	if verb == client.BulkHold {
+		cmd.Flags().StringVar(&expiresAt, "expires-at", "", "when the hold ends on its own, as RFC 3339")
+
+		if err := cmd.MarkFlagRequired("reason"); err != nil {
+			panic(err)
+		}
+	}
 
 	cmd.Example = "  runtime bulk " + string(verb) + " --scope asia --env production --yes --wait"
 

@@ -3102,9 +3102,11 @@ paths:
       x-audit: bulk_operation.created
       x-rate-limit: expensive
       tags: [fleet]
-      summary: Start, stop, or restart many instances in the background.
+      summary: Start, stop, restart, hold, or release many instances in the background.
       description: >-
-        Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now,
+        Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and
+        optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were
+        confirmed. Fails with `targets_changed` when they are different now,
         with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may
         not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000
         instances.
@@ -3218,6 +3220,56 @@ paths:
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
         '201': {description: The new bulk operation, content: {application/json: {schema: {$ref: '#/components/schemas/BulkOperation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/holds:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listHolds
+      tags: [fleet]
+      summary: List administrative holds, newest first.
+      description: Lists the holds the caller may read. An optional filter selects a scope, an instance, or active holds only.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: scopeId, in: query, schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: active, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: Holds, content: {application/json: {schema: {$ref: '#/components/schemas/HoldPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createHold
+      x-audit: hold.applied
+      tags: [fleet]
+      summary: Apply an administrative hold to a scope or one instance.
+      description: >-
+        Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every
+        affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until
+        released. Fails with `hold_active` when the target already has an active hold.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/HoldCreate'}}}
+      responses:
+        '201': {description: Hold applied, content: {application/json: {schema: {$ref: '#/components/schemas/Hold'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/holds/{holdId}/release:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: holdId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: releaseHold
+      x-audit: hold.released
+      tags: [fleet]
+      summary: Release an administrative hold.
+      description: Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/HoldRelease'}}}
+      responses:
+        '200': {description: Hold released, content: {application/json: {schema: {$ref: '#/components/schemas/Hold'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/instances:
@@ -7437,12 +7489,53 @@ components:
         observed: {$ref: '#/components/schemas/InstanceObserved'}
         operationId: {type: string, format: uuid, description: 'The queued or leased operation, if any.'}
         labels: {$ref: '#/components/schemas/Labels'}
+        holds:
+          type: array
+          description: Every administrative hold that currently applies to this instance, including those inherited from a scope or group.
+          items: {$ref: '#/components/schemas/Hold'}
         permissions:
           type: array
           description: >-
             What the caller may do with this instance, including through a group. Only reading a single instance returns it.
           items: {$ref: '#/components/schemas/Permission'}
         createdAt: {type: string, format: date-time}
+    HoldState:
+      type: string
+      enum: [active, released, expired]
+      x-enum-varnames: [HoldActive, HoldReleased, HoldExpired]
+    Hold:
+      type: object
+      required: [id, reason, state, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid, description: The scope that the hold covers. Absent for an instance hold.}
+        instanceId: {type: string, format: uuid, description: The one instance that the hold covers. Absent for a scope hold.}
+        reason: {type: string}
+        state: {$ref: '#/components/schemas/HoldState'}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        releasedAt: {type: string, format: date-time}
+        releasedBy: {$ref: '#/components/schemas/Actor'}
+        releaseReason: {type: string}
+    HoldPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Hold'}}
+        nextCursor: {type: string}
+    HoldCreate:
+      type: object
+      required: [reason]
+      properties:
+        scopeId: {type: string, format: uuid, description: 'The workspace root, group, or application to hold. Exactly one of scopeId and instanceId is required.'}
+        instanceId: {type: string, format: uuid, description: 'The one instance to hold. Exactly one of scopeId and instanceId is required.'}
+        reason: {type: string, minLength: 1, maxLength: 500}
+        expiresAt: {type: string, format: date-time, description: When the hold stops applying on its own. Absent means until released.}
+    HoldRelease:
+      type: object
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500}
     InstanceDesired:
       type: object
       required: [running, removed]
@@ -7787,8 +7880,8 @@ components:
 
     BulkAction:
       type: string
-      enum: [start, stop, restart]
-      x-enum-varnames: [BulkStart, BulkStop, BulkRestart]
+      enum: [start, stop, restart, hold, release]
+      x-enum-varnames: [BulkStart, BulkStop, BulkRestart, BulkHold, BulkRelease]
     BulkFilter:
       type: object
       description: >-
@@ -7855,12 +7948,16 @@ components:
         parallel: {type: integer, minimum: 1, maximum: 100, default: 5, description: Instances that are worked on at the same time.}
         failureLimit: {type: integer, minimum: 0, maximum: 5000, default: 3, description: The operation pauses when more instances than this have failed.}
         requireAll: {type: boolean, default: false, description: Refuse the whole request when the caller may not act on one of the targets.}
+        reason: {type: string, minLength: 1, maxLength: 500, description: Required when the action is `hold`; optional when it is `release`.}
+        expiresAt: {type: string, format: date-time, description: When a hold stops applying on its own. Only allowed for `hold`.}
     BulkOperation:
       type: object
       required: [id, action, state, selection, batchSize, parallel, failureLimit, counts, incomplete, author, createdAt]
       properties:
         id: {type: string, format: uuid}
         action: {$ref: '#/components/schemas/BulkAction'}
+        reason: {type: string}
+        expiresAt: {type: string, format: date-time}
         state: {$ref: '#/components/schemas/BulkState'}
         code: {type: string, description: 'Why it paused although nobody asked for that. Either `failure_limit` or `author_refused`.'}
         selection: {$ref: '#/components/schemas/BulkSummary'}

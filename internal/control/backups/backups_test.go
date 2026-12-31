@@ -219,6 +219,61 @@ func (s *site) waitRestore(id uuid.UUID, states ...generated.BackupRestoreState)
 	return found
 }
 
+func TestHoldRefusesBackupsRestoresAndSkipsSchedules(t *testing.T) {
+	s := startSite(t)
+	created := controltest.Expect[generated.Backup](t, s.root, 201, "POST",
+		s.prefix+"/instances/"+s.instance.String()+"/backups", object{"label": "before hold"})
+
+	if done := s.waitBackup(created.ID); done.State != generated.BackupStateAvailable {
+		t.Fatalf("backup did not become available: %+v", done)
+	}
+
+	policy := s.createPolicy("nightly", true, s.WorkspaceRoot(t))
+	s.putSchedule(policy.ID, object{"cron": "0 3 * * *", "timeZone": "UTC"})
+
+	hold := controltest.Expect[generated.Hold](t, s.root, 201, "POST", s.prefix+"/holds",
+		object{"instanceId": s.instance, "reason": "investigation"})
+
+	if hold.State != generated.HoldActive {
+		t.Fatalf("hold = %+v", hold)
+	}
+
+	refused := s.root.Send(t, "POST", s.prefix+"/instances/"+s.instance.String()+"/backups", object{})
+	if refused.Status != 409 || !strings.Contains(string(refused.Body), `"code":"instance_held"`) {
+		t.Fatalf("backup under hold returned %d %s", refused.Status, refused.Body)
+	}
+
+	refused = s.root.Send(t, "POST", s.prefix+"/backups/"+created.ID.String()+"/restore", object{})
+	if refused.Status != 409 || !strings.Contains(string(refused.Body), `"code":"instance_held"`) {
+		t.Fatalf("restore under hold returned %d %s", refused.Status, refused.Body)
+	}
+
+	s.makeDue(policy.ID, 5*time.Second)
+
+	s.waitFor("scheduled occurrence skipped by hold", 30*time.Second, func() bool {
+		return s.scalar(`SELECT count(*) FROM backup_schedule_runs
+			WHERE policy_id = $1 AND state = 'skipped' AND code = 'instance_held'`, policy.ID) == 1
+	})
+
+	if count := s.backupCount(policy.ID); count != 0 {
+		t.Fatalf("schedule under hold created %d backups", count)
+	}
+
+	released := controltest.Expect[generated.Hold](t, s.root, 200, "POST",
+		s.prefix+"/holds/"+hold.ID.String()+"/release", object{"reason": "done"})
+
+	if released.State != generated.HoldReleased {
+		t.Fatalf("released hold = %+v", released)
+	}
+
+	accepted := controltest.Expect[generated.Backup](t, s.root, 201, "POST",
+		s.prefix+"/instances/"+s.instance.String()+"/backups", object{"label": "after release"})
+
+	if accepted.ID == uuid.Nil {
+		t.Fatal("backup after release was not created")
+	}
+}
+
 func TestBackupRestoreAndProtection(t *testing.T) {
 	s := startSite(t)
 	path := s.prefix + "/instances/" + s.instance.String() + "/backups"

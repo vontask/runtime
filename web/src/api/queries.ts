@@ -106,6 +106,19 @@ export function instancesQuery(workspaceId: string, filter: Filter & {readonly a
     });
 }
 
+export function holdsQuery(
+    workspaceId: string,
+    filter: {readonly scopeId?: string; readonly instanceId?: string; readonly active?: boolean} = {},
+) {
+    return queryOptions({
+        queryKey: [workspaceId, "hold", filter],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/holds", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor, ...filter}},
+        }))),
+    });
+}
+
 export function instanceQuery(workspaceId: string, instanceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "instance", "one", instanceId],

@@ -21,6 +21,7 @@ import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
 import {assessInstance} from "./condition";
+import {HoldDialog} from "./holds";
 import {BatchBar} from "./instance-batch";
 import {ReinstallDialog, ReinstallItem} from "./reinstall-dialog";
 import {ScopeLink} from "./scope-link";
@@ -119,6 +120,12 @@ export function InstanceTable({query, hidden = [], empty}: TableProps): ReactEle
                         </Cell>
                         <Cell label="State">
                             <Status tone={tone}>{label}</Status>
+                            {instance.holds !== undefined && instance.holds.length > 0 && (
+                                <span className="block max-w-sm text-note text-warn">
+                                    {instance.holds[0]?.reason}
+                                    {instance.holds.length > 1 && ` and ${instance.holds.length - 1} more`}
+                                </span>
+                            )}
                             {observed.state === "unknown" && observed.reportedAt !== undefined && (
                                 <span className="block text-note text-ink-soft">
                                     Last seen <Moment at={observed.reportedAt} />
@@ -232,7 +239,7 @@ export function InstanceMenu({instance, linked = false}: MenuProps): ReactElemen
     const {id, slug, can, holds, findScope, findEnvironment} = useWorkspace();
     const {applicationId, environmentId, desired, observed, name, operationId} = instance;
     const [confirming, setConfirmAction] = useState<Action>();
-    const [opened, setMenuDialog] = useState<"reinstall" | "include" | "access">();
+    const [opened, setMenuDialog] = useState<"reinstall" | "include" | "access" | "hold">();
     const client = useQueryClient();
     const announce = useToast();
     const navigate = useNavigate();
@@ -307,6 +314,11 @@ export function InstanceMenu({instance, linked = false}: MenuProps): ReactElemen
                     {controllable && desired.releaseId !== undefined && (
                         <ReinstallItem instance={instance} onSelect={() => setMenuDialog("reinstall")} />
                     )}
+                    {controllable && (
+                        <Item icon="hold" note="Keep it stopped until released" onSelect={() => setMenuDialog("hold")}>
+                            Administrative hold
+                        </Item>
+                    )}
                     {(includable || grantable) && (controllable || console || files) && <Divider />}
                     {includable && (
                         <Item
@@ -332,6 +344,19 @@ export function InstanceMenu({instance, linked = false}: MenuProps): ReactElemen
                 />
             )}
             {opened === "access" && <AccessDialog instance={instance} onClose={() => setMenuDialog(undefined)} />}
+            {opened === "hold" && (
+                <HoldDialog
+                    target={{
+                        kind: "instance",
+                        id: instance.id,
+                        name: instance.name,
+                        scopeId: applicationId,
+                        environmentId,
+                    }}
+                    activeHolds={instance.holds ?? []}
+                    onClose={() => setMenuDialog(undefined)}
+                />
+            )}
             {confirming !== undefined && (
                 <Dialog
                     open

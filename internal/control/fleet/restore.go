@@ -52,6 +52,19 @@ func (handler *Handler) QueueRestore(
 		return uuid.Nil, err
 	}
 
+	now, err := handler.clock(ctx, tx)
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	held, err := heldAt(ctx, tx, workspace, instance, now)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if held {
+		return uuid.Nil, fault.Conflict("instance_held", holdMessage)
+	}
+
 	id, err := uuid.NewV7()
 
 	if err != nil {
@@ -62,12 +75,6 @@ func (handler *Handler) QueueRestore(
 
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("encode restore: %w", err)
-	}
-
-	now, err := handler.clock(ctx, tx)
-
-	if err != nil {
-		return uuid.Nil, err
 	}
 
 	author := access.Current(ctx)

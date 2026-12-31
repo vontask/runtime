@@ -35,6 +35,10 @@ describe("assessInstance", () => {
         [instance({observed: {state: "failed"}}), "failed", "Failed"],
         [instance({observed: {state: "unknown"}}), "unknown", "No recent report"],
         [instance({desired: {removed: true}, observed: {state: "failed"}}), "moving", "Removing"],
+        [instance({holds: [{
+            id: "h1", reason: "maintenance", state: "active",
+            author: {kind: "user", name: "Mira"}, createdAt: "2026-11-30T00:00:00Z",
+        }]}), "warning", "On hold"],
     ])("case %#: %3$s", (subject, tone, label) => {
         expect(assessInstance(subject)).toEqual({tone, label});
     });

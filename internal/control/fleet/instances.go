@@ -1,6 +1,7 @@
 package fleet
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 
@@ -15,14 +16,15 @@ import (
 	"github.com/vontask/runtime/internal/release"
 )
 
-// describeInstances selects instances. The first parameter is the result of freshAfter.
-func describeInstances() string {
-	return `
+// describeInstances selects instances. The first parameter is the result of freshAfter, and holdNow is the parameter
+// holding the current time.
+func describeInstances(holdNow int) string {
+	return fmt.Sprintf(`
 		SELECT i.id, i.name, i.application_id, i.environment_id, i.agent_id, i.desired_running, i.desired_removed,
 			i.desired_release_id, i.created_at, i.labels,
-			CASE WHEN i.agent_id IS NULL THEN 'pending' WHEN ` + trustCondition(1) + ` THEN o.state ELSE 'unknown' END,
-			coalesce(o.ready AND ` + trustCondition(1) + `, false), o.release_id, o.message, o.started_at,
-			o.reported_at, coalesce(o.ports, '[]'), coalesce(o.drifted, '{}'),
+			CASE WHEN i.agent_id IS NULL THEN 'pending' WHEN `+trustCondition(1)+` THEN o.state ELSE 'unknown' END,
+			coalesce(o.ready AND `+trustCondition(1)+`, false), o.release_id, o.message, o.started_at,
+			o.reported_at, coalesce(o.ports, '[]'), coalesce(o.drifted, '{}'), `+instanceHoldsColumn, holdNow) + `,
 			(SELECT w.id FROM operations w WHERE w.instance_id = i.id AND w.state IN ` + openStates + `
 				ORDER BY w.state = 'leased' DESC, w.created_at, w.id LIMIT 1)
 		FROM instances i` + observationJoins
@@ -34,7 +36,7 @@ func (handler *Handler) ListInstances(
 	workspaceID generated.WorkspaceID,
 	params generated.ListInstancesParams,
 ) {
-	statement := describeInstances() + `
+	statement := describeInstances(10) + `
 		WHERE i.workspace_id = $2 AND i.removed_at IS NULL AND ($3::uuid IS NULL OR i.id > $3)
 			AND ($4::uuid IS NULL OR i.application_id = $4) AND ($5::uuid IS NULL OR i.environment_id = $5)
 			AND ($6::uuid IS NULL OR i.agent_id = $6)
@@ -72,7 +74,7 @@ func (handler *Handler) ListInstances(
 	instances, err := collectRows(
 		ctx, handler.pool, scanInstance, "list instances", statement,
 		freshAfter(now), workspaceID, after, params.ApplicationID, params.EnvironmentID, params.AgentID,
-		principal, roles, limit+1,
+		principal, roles, limit+1, now,
 	)
 
 	if err != nil {
@@ -100,7 +102,7 @@ func (handler *Handler) GetInstance(
 	workspaceID generated.WorkspaceID,
 	instanceID uuid.UUID,
 ) {
-	statement := describeInstances() + " WHERE i.workspace_id = $2 AND i.id = $3"
+	statement := describeInstances(4) + " WHERE i.workspace_id = $2 AND i.id = $3"
 
 	ctx := r.Context()
 	now, err := handler.clock(ctx, handler.pool)
@@ -112,7 +114,7 @@ func (handler *Handler) GetInstance(
 	}
 
 	instance, err := collectOne(
-		ctx, handler.pool, scanInstance, "instance", statement, freshAfter(now), workspaceID, instanceID,
+		ctx, handler.pool, scanInstance, "instance", statement, freshAfter(now), workspaceID, instanceID, now,
 	)
 
 	if err != nil {
@@ -282,6 +284,7 @@ func (handler *Handler) CommandInstance(
 func scanInstance(row pgx.CollectableRow) (generated.Instance, error) {
 	var instance generated.Instance
 	var ports []release.Port
+	var holdsJSON []byte
 
 	desired := &instance.Desired
 	observed := &instance.Observed
@@ -305,8 +308,17 @@ func scanInstance(row pgx.CollectableRow) (generated.Instance, error) {
 		&observed.ReportedAt,
 		&ports,
 		&observed.Drifted,
+		&holdsJSON,
 		&instance.OperationID,
 	)
+
+	if err == nil {
+		holds, decodeErr := decodeHolds(holdsJSON)
+		if decodeErr != nil {
+			return instance, decodeErr
+		}
+		instance.Holds = &holds
+	}
 
 	observed.Ports = make([]generated.Port, len(ports))
 

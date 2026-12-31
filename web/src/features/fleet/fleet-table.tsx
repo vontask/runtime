@@ -32,6 +32,10 @@ function classifyInstance(instance: Instance): string | undefined {
         return "stopped";
     }
 
+    if ((instance.holds?.length ?? 0) > 0) {
+        return "held";
+    }
+
     switch (state) {
         case "failed":
         case "damaged":

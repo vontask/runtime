@@ -11,6 +11,7 @@ import type {LimitName} from "@/features/configuration/workload-drafts";
 import {formatLimit} from "@/features/configuration/workload-limits";
 import {writeSize} from "@/features/configuration/workload-values";
 import {formatCores} from "@/features/fleet/capacity-bar";
+import {HoldSection} from "@/features/fleet/holds";
 import {ResourceChart, type ChartPoint} from "@/features/monitoring/resource-chart";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
@@ -36,6 +37,7 @@ export function OverviewView({instance}: {readonly instance: Instance}): ReactEl
 
     return (
         <>
+            <HoldSection instance={instance} />
             <UseSection instance={instance} terms={terms} />
             <MigrationSection instance={instance} />
             <PortSection instance={instance} terms={terms} />

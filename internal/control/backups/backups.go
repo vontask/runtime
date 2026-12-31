@@ -9,6 +9,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -423,6 +424,18 @@ func loadInstance(
 	found.State = state.String
 
 	return found, nil
+}
+
+func lockInstanceTarget(ctx context.Context, tx pgx.Tx, instance uuid.UUID) error {
+	_, err := tx.Exec(ctx, `
+		SELECT t.id FROM targets t JOIN instances i
+			ON t.application_id = i.application_id AND t.environment_id = i.environment_id
+		WHERE i.id = $1 FOR NO KEY UPDATE OF t`, instance)
+	if err != nil {
+		return fmt.Errorf("lock instance target: %w", err)
+	}
+
+	return nil
 }
 
 // backupRow is one backup as stored.

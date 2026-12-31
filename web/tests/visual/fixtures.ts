@@ -354,6 +354,25 @@ function instance(shape: Shape, index: number): Schema<"Instance"> {
 export const instances: Schema<"Instance">[] = shapes.flatMap(shape =>
     Array.from({length: shape.count}, (_, index) => instance(shape, index + 1)));
 
+export const hold: Schema<"Hold"> = {
+    id: uuid("hold/north-production-1"),
+    instanceId: uuid("instance/north/production/1"),
+    reason: "Investigating a corrupted world",
+    state: "active",
+    author: mira,
+    createdAt: ago(30),
+    expiresAt: ago(-120),
+};
+
+const heldBase = instances.find(item => item.id === uuid("instance/north/production/1"))!;
+
+export const heldInstance: Schema<"Instance"> = {
+    ...heldBase,
+    holds: [hold],
+    desired: {...heldBase.desired, running: false},
+    observed: {...heldBase.observed, state: "stopped", ready: false},
+};
+
 export const targets: Schema<"Target">[] = shapes.map(({app, place, number, count}): Schema<"Target"> => {
     const own = instances.filter(item => item.applicationId === apps[app].id && item.environmentId === place.id);
 

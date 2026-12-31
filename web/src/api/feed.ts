@@ -76,6 +76,7 @@ const DEPENDANTS: Readonly<Record<string, readonly string[]>> = {
     environment: ["proposal", "monitoring"],
     grant: ["scope", "proposal", "deployment", "group", "instance_access", "monitoring"],
     group: ["scope", "grant", "instance_access", "proposal", "monitoring"],
+    hold: ["instance"],
     instance: ["target", "capacity", "retained", "monitoring"],
     instance_access: ["group", "grant", "monitoring"],
     instance_grant: ["monitoring"],

@@ -514,6 +514,20 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "instance-hold",
+        path: PEER,
+        overrides: {
+            holds: {items: [data.hold]},
+            [`instances/${uuid("instance/north/production/1")}`]: data.heldInstance,
+        },
+        act: async page => {
+            await expect(page.getByText("Investigating a corrupted world").first()).toBeVisible();
+
+            await page.getByRole("button", {name: "Apply hold"}).click();
+            await expect(page.getByRole("dialog", {name: /Administrative hold/})).toBeVisible();
+        },
+    },
+    {
         name: "instance-resource-history",
         path: PEER,
         act: async page => {

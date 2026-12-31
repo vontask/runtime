@@ -19,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/protocol/channel"
 	"github.com/vontask/runtime/internal/release"
@@ -142,6 +143,10 @@ func (handler *Handler) admit(
 	}
 
 	if err := handler.authorise(ctx, admitted); err != nil {
+		return visit{}, err
+	}
+
+	if err := fleet.CheckHeld(ctx, handler.pool, workspace, instance, time.Now().UTC()); err != nil {
 		return visit{}, err
 	}
 
@@ -373,6 +378,10 @@ func (handler *Handler) recheck(r *http.Request, admitted visit) error {
 
 	if err == nil {
 		err = handler.authorise(ctx, admitted)
+	}
+
+	if err == nil {
+		err = fleet.CheckHeld(ctx, handler.pool, admitted.workspace, admitted.instance, time.Now().UTC())
 	}
 
 	if err == nil {

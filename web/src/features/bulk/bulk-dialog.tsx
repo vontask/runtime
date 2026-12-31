@@ -17,7 +17,7 @@ import {Status} from "@/ui/status";
 
 import {VERBS, type BulkAction} from "./bulk-text";
 
-const ACTIONS: readonly BulkAction[] = ["start", "restart", "stop"];
+const ACTIONS: readonly BulkAction[] = ["start", "restart", "stop", "hold", "release"];
 
 interface ActionsProps {
     readonly selection: Schema<"BulkSelection">;
@@ -73,6 +73,8 @@ function BulkDialog({action, selection, onDone, onClose}: DialogProps): ReactEle
     const [key] = useState(createKey);
     const [text, setSearchText] = useState("");
     const [pace, setBulkPace] = useState(PACE);
+    const [reason, setReason] = useState("");
+    const [expires, setExpires] = useState("");
     const search: string = useSettled(text.trim());
     const preview = useInfiniteQuery(bulkPreviewQuery(id, selection, search));
     const client = useQueryClient();
@@ -82,6 +84,9 @@ function BulkDialog({action, selection, onDone, onClose}: DialogProps): ReactEle
     const parallel: number | undefined = readCount(pace.parallel, 1, 100);
     const failureLimit: number | undefined = readCount(pace.failures, 0, 5000);
     const paced: boolean = batchSize !== undefined && parallel !== undefined && failureLimit !== undefined;
+    const holdable: boolean = action !== "hold" || reason.trim() !== "";
+    const expiry: number = expires === "" ? Number.NaN : Date.parse(expires);
+    const expiryValid: boolean = action !== "hold" || expires === "" || !Number.isNaN(expiry);
 
     const mutation = useMutation({
         mutationFn: (digest: string) => unwrap(api.POST("/workspaces/{workspaceId}/bulk-operations", {
@@ -91,6 +96,12 @@ function BulkDialog({action, selection, onDone, onClose}: DialogProps): ReactEle
                 selection,
                 digest,
                 ...(paced ? {batchSize, parallel, failureLimit} : {}),
+                ...((action === "hold" || action === "release") && reason.trim() !== ""
+                    ? {reason: reason.trim()}
+                    : {}),
+                ...(action === "hold" && expires !== ""
+                    ? {expiresAt: new Date(expires).toISOString()}
+                    : {}),
             },
         })),
         onSuccess: async ({id: bulkId}) => {
@@ -120,12 +131,45 @@ function BulkDialog({action, selection, onDone, onClose}: DialogProps): ReactEle
                 action={VERBS[action]}
                 tone={action === "stop" ? "danger" : "primary"}
                 busy={mutation.isPending}
-                blocked={allowed === 0 || !paced}
+                blocked={allowed === 0 || !paced || !holdable || !expiryValid}
                 error={mutation.error ?? preview.error}
                 onSubmit={() => first !== undefined && mutation.mutate(first.digest)}
                 onCancel={onClose}
             >
                 <p>{describeEffect(action)}</p>
+                {(action === "hold" || action === "release") && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <Field
+                            label={action === "hold" ? "Reason" : "Reason (optional)"}
+                            error={action === "hold" && reason.trim() === "" ? "Explain why the instances are held."
+                                : undefined}
+                        >
+                            {links => (
+                                <Input
+                                    {...links}
+                                    value={reason}
+                                    maxLength={500}
+                                    onChange={event => setReason(event.target.value)}
+                                />
+                            )}
+                        </Field>
+                        {action === "hold" && (
+                            <Field
+                                label="Expires (optional)"
+                                error={expiryValid ? undefined : "Choose a valid time."}
+                            >
+                                {links => (
+                                    <Input
+                                        {...links}
+                                        type="datetime-local"
+                                        value={expires}
+                                        onChange={event => setExpires(event.target.value)}
+                                    />
+                                )}
+                            </Field>
+                        )}
+                    </div>
+                )}
                 {preview.isPending && <Pending rows={3} label="Working out which instances" />}
                 {first !== undefined && (
                     <>
@@ -236,5 +280,10 @@ function describeEffect(action: BulkAction): string {
         case "restart":
             return "They restart in batches, regardless of how many instances their applications can spare. "
                 + "To keep an application available, restart it from its own page.";
+        case "hold":
+            return "Each instance stops and stays stopped until its hold is released. Its files and data remain.";
+        case "release":
+            return "Instances whose own hold is released can be started again. "
+                + "Holds from a group or the workspace stay.";
     }
 }

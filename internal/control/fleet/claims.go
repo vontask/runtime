@@ -128,6 +128,35 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 			return err
 		}
 
+		var kind string
+		var instance uuid.UUID
+		if err := tx.QueryRow(ctx, "SELECT kind, instance_id FROM operations WHERE id = $1", found.operation).
+			Scan(&kind, &instance); err != nil {
+			return fmt.Errorf("read operation kind: %w", err)
+		}
+
+		if kind != string(protocol.KindStop) && kind != string(protocol.KindRemove) &&
+			kind != string(protocol.KindTakeover) && kind != string(protocol.KindErase) {
+			now, err := handler.clock(ctx, tx)
+			if err != nil {
+				return err
+			}
+
+			held, err := heldAt(ctx, tx, caller.workspace, instance, now)
+			if err != nil {
+				return err
+			}
+			if held {
+				ended := outcome{
+					status: protocol.StatusCancelled, code: "instance_held", message: holdMessage,
+				}
+				if err := concludeOperation(ctx, tx, found.operation, ended, now); err != nil {
+					return err
+				}
+				return nil
+			}
+		}
+
 		if found.deployment != nil {
 			allowed, err := handler.recheckDeployment(ctx, tx, caller.workspace, *found.deployment)
 

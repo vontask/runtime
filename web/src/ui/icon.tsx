@@ -38,6 +38,7 @@ const PATHS = {
     more: "M3.500 8h.01M8 8h.01M12.500 8h.01",
     menu: "M2.500 4.500h11M2.500 8h11M2.500 11.500h11",
     start: "M5 3v10l8-5z",
+    hold: "M5 3v10M11 3v10",
     stop: "M4 4h8v8H4z",
     restart: "M13 8a5 5 0 1 1-1.500-3.500M13 2v3h-3",
     remove: "M3 4.500h10M6 4.500V3h4v1.500M4.500 4.500 5 13.500h6l.5-9M7 7v4M9 7v4",

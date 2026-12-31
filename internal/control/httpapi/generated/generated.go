@@ -579,6 +579,8 @@ func (e BackupRestoreState) Valid() bool {
 
 // Defines values for BulkAction.
 const (
+	BulkHold    BulkAction = "hold"
+	BulkRelease BulkAction = "release"
 	BulkRestart BulkAction = "restart"
 	BulkStart   BulkAction = "start"
 	BulkStop    BulkAction = "stop"
@@ -587,6 +589,10 @@ const (
 // Valid indicates whether the value is a known member of the BulkAction enum.
 func (e BulkAction) Valid() bool {
 	switch e {
+	case BulkHold:
+		return true
+	case BulkRelease:
+		return true
 	case BulkRestart:
 		return true
 	case BulkStart:
@@ -1201,6 +1207,27 @@ func (e GroupRelation) Valid() bool {
 	case RelationHome:
 		return true
 	case RelationIncluded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HoldState.
+const (
+	HoldActive   HoldState = "active"
+	HoldExpired  HoldState = "expired"
+	HoldReleased HoldState = "released"
+)
+
+// Valid indicates whether the value is a known member of the HoldState enum.
+func (e HoldState) Valid() bool {
+	switch e {
+	case HoldActive:
+		return true
+	case HoldExpired:
+		return true
+	case HoldReleased:
 		return true
 	default:
 		return false
@@ -3899,6 +3926,7 @@ type BulkOperation struct {
 	Code         *string    `json:"code,omitempty"`
 	Counts       BulkCounts `json:"counts"`
 	CreatedAt    time.Time  `json:"createdAt"`
+	ExpiresAt    *time.Time `json:"expiresAt,omitempty"`
 	FailureLimit int        `json:"failureLimit"`
 
 	// FinishedAt Absent until every instance has a result.
@@ -3911,6 +3939,7 @@ type BulkOperation struct {
 	// OriginID The bulk operation whose failed instances this one repeats.
 	OriginID *openapi_types.UUID `json:"originId,omitempty"`
 	Parallel int                 `json:"parallel"`
+	Reason   *string             `json:"reason,omitempty"`
 
 	// Selection What the author chose, with the names of that time.
 	Selection BulkSummary `json:"selection"`
@@ -3925,11 +3954,17 @@ type BulkOperationCreate struct {
 	BatchSize *int   `json:"batchSize,omitempty"`
 	Digest    string `json:"digest"`
 
+	// ExpiresAt When a hold stops applying on its own. Only allowed for `hold`.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
 	// FailureLimit The operation pauses when more instances than this have failed.
 	FailureLimit *int `json:"failureLimit,omitempty"`
 
 	// Parallel Instances that are worked on at the same time.
 	Parallel *int `json:"parallel,omitempty"`
+
+	// Reason Required when the action is `hold`; optional when it is `release`.
+	Reason *string `json:"reason,omitempty"`
 
 	// RequireAll Refuse the whole request when the caller may not act on one of the targets.
 	RequireAll *bool `json:"requireAll,omitempty"`
@@ -5449,6 +5484,55 @@ type GroupUpdate struct {
 // GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
 type GroupsClaim = string
 
+// Hold defines model for Hold.
+type Hold struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor              `json:"author"`
+	CreatedAt time.Time          `json:"createdAt"`
+	ExpiresAt *time.Time         `json:"expiresAt,omitempty"`
+	ID        openapi_types.UUID `json:"id"`
+
+	// InstanceID The one instance that the hold covers. Absent for a scope hold.
+	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
+	Reason        string              `json:"reason"`
+	ReleaseReason *string             `json:"releaseReason,omitempty"`
+	ReleasedAt    *time.Time          `json:"releasedAt,omitempty"`
+
+	// ReleasedBy Who performed an action. The name is the one recorded at the time.
+	ReleasedBy *Actor `json:"releasedBy,omitempty"`
+
+	// ScopeID The scope that the hold covers. Absent for an instance hold.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+	State   HoldState           `json:"state"`
+}
+
+// HoldCreate defines model for HoldCreate.
+type HoldCreate struct {
+	// ExpiresAt When the hold stops applying on its own. Absent means until released.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
+	// InstanceID The one instance to hold. Exactly one of scopeId and instanceId is required.
+	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
+	Reason     string              `json:"reason"`
+
+	// ScopeID The workspace root, group, or application to hold. Exactly one of scopeId and instanceId is required.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+}
+
+// HoldPage defines model for HoldPage.
+type HoldPage struct {
+	Items      []Hold  `json:"items"`
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// HoldRelease defines model for HoldRelease.
+type HoldRelease struct {
+	Reason *string `json:"reason,omitempty"`
+}
+
+// HoldState defines model for HoldState.
+type HoldState string
+
 // Hook defines model for Hook.
 type Hook struct {
 	Body *string `json:"body,omitempty"`
@@ -5627,10 +5711,13 @@ type Instance struct {
 	CreatedAt     time.Time           `json:"createdAt"`
 	Desired       InstanceDesired     `json:"desired"`
 	EnvironmentID openapi_types.UUID  `json:"environmentId"`
-	ID            openapi_types.UUID  `json:"id"`
-	Labels        Labels              `json:"labels"`
-	Name          string              `json:"name"`
-	Observed      InstanceObserved    `json:"observed"`
+
+	// Holds Every administrative hold that currently applies to this instance, including those inherited from a scope or group.
+	Holds    *[]Hold            `json:"holds,omitempty"`
+	ID       openapi_types.UUID `json:"id"`
+	Labels   Labels             `json:"labels"`
+	Name     string             `json:"name"`
+	Observed InstanceObserved   `json:"observed"`
 
 	// OperationID The queued or leased operation, if any.
 	OperationID *openapi_types.UUID `json:"operationId,omitempty"`
@@ -8890,6 +8977,17 @@ type ListGroupMappingsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListHoldsParams defines parameters for ListHolds.
+type ListHoldsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ScopeID    *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	Active     *bool               `form:"active,omitempty" json:"active,omitempty"`
+}
+
 // ListInstanceAccessRequestsParams defines parameters for ListInstanceAccessRequests.
 type ListInstanceAccessRequestsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -9678,6 +9776,12 @@ type UpdateGrantJSONRequestBody = GrantUpdate
 // CreateGroupMappingJSONRequestBody defines body for CreateGroupMapping for application/json ContentType.
 type CreateGroupMappingJSONRequestBody = GroupMappingCreate
 
+// CreateHoldJSONRequestBody defines body for CreateHold for application/json ContentType.
+type CreateHoldJSONRequestBody = HoldCreate
+
+// ReleaseHoldJSONRequestBody defines body for ReleaseHold for application/json ContentType.
+type ReleaseHoldJSONRequestBody = HoldRelease
+
 // ApproveInstanceAccessJSONRequestBody defines body for ApproveInstanceAccess for application/json ContentType.
 type ApproveInstanceAccessJSONRequestBody = InstanceAccessChoice
 
@@ -10184,7 +10288,7 @@ type ServerInterface interface {
 	// ListBulkOperations List bulk operations, newest first.
 	// (GET /workspaces/{workspaceId}/bulk-operations)
 	ListBulkOperations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListBulkOperationsParams)
-	// CreateBulkOperation Start, stop, or restart many instances in the background.
+	// CreateBulkOperation Start, stop, restart, hold, or release many instances in the background.
 	// (POST /workspaces/{workspaceId}/bulk-operations)
 	CreateBulkOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params CreateBulkOperationParams)
 	// PreviewBulkOperation Show the instances that a bulk operation would act on.
@@ -10379,6 +10483,15 @@ type ServerInterface interface {
 	// DeleteGroupMapping Delete a group mapping and every grant it made.
 	// (DELETE /workspaces/{workspaceId}/group-mappings/{mappingId})
 	DeleteGroupMapping(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, mappingID openapi_types.UUID)
+	// ListHolds List administrative holds, newest first.
+	// (GET /workspaces/{workspaceId}/holds)
+	ListHolds(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListHoldsParams)
+	// CreateHold Apply an administrative hold to a scope or one instance.
+	// (POST /workspaces/{workspaceId}/holds)
+	CreateHold(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ReleaseHold Release an administrative hold.
+	// (POST /workspaces/{workspaceId}/holds/{holdId}/release)
+	ReleaseHold(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, holdID openapi_types.UUID)
 	// ListInstanceAccessRequests List the included members that wait for approval in grants on groups.
 	// (GET /workspaces/{workspaceId}/instance-access-requests)
 	ListInstanceAccessRequests(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListInstanceAccessRequestsParams)
@@ -18286,6 +18399,161 @@ func (siw *ServerInterfaceWrapper) DeleteGroupMapping(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteGroupMapping(w, r, workspaceID, mappingID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListHolds operation middleware
+func (siw *ServerInterfaceWrapper) ListHolds(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListHoldsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "active" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "active", r.URL.Query(), &params.Active, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "active"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "active", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListHolds(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateHold operation middleware
+func (siw *ServerInterfaceWrapper) CreateHold(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateHold(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReleaseHold operation middleware
+func (siw *ServerInterfaceWrapper) ReleaseHold(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "holdId" -------------
+	var holdID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "holdId", r.PathValue("holdId"), &holdID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "holdId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReleaseHold(w, r, workspaceID, holdID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26674,6 +26942,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations/{bulkId}/resume", wrapper.ResumeBulkOperation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations/{bulkId}/cancel", wrapper.CancelBulkOperation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/bulk-operations/{bulkId}/retry", wrapper.RetryBulkOperation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/holds", wrapper.ListHolds)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/holds", wrapper.CreateHold)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/holds/{holdId}/release", wrapper.ReleaseHold)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances", wrapper.ListInstances)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/commands", wrapper.CommandInstances)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}", wrapper.GetInstance)

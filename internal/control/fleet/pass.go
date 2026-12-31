@@ -83,6 +83,22 @@ func (handler *Handler) ReconcileTargets(ctx context.Context) error {
 										AND m.state NOT IN ('accepted', 'failed', 'cancelled')))))
 						OR (a.revoked_at IS NOT NULL AND EXISTS (
 							SELECT 1 FROM operations w WHERE w.instance_id = i.id AND w.state IN ` + openStates + `))))
+			OR EXISTS (
+				SELECT 1 FROM instances i
+				WHERE i.application_id = t.application_id AND i.environment_id = t.environment_id
+					AND i.removed_at IS NULL AND (i.desired_running OR EXISTS (
+						SELECT 1 FROM operations w WHERE w.instance_id = i.id AND w.state IN ` + openStates + `
+							AND w.kind NOT IN ('stop', 'remove', 'takeover', 'erase')))
+					AND EXISTS (
+						SELECT 1 FROM administrative_holds h
+						WHERE h.workspace_id = i.workspace_id AND h.released_at IS NULL
+							AND (h.expires_at IS NULL OR h.expires_at > clock_timestamp())
+							AND (h.instance_id = i.id OR h.scope_id IN (
+								WITH RECURSIVE related(id) AS (
+									SELECT m.group_id FROM group_matches m WHERE m.instance_id = i.id
+									UNION
+									SELECT e.parent_id FROM related r JOIN group_edges e ON e.child_id = r.id
+								) SELECT id FROM related))))
 		ORDER BY t.id`
 
 	targets, err := collectRows(ctx, handler.pool, pgx.RowTo[uuid.UUID], "find targets to reconcile", statement)
@@ -147,7 +163,7 @@ func (pass *pass) run(ctx context.Context) error {
 		}
 
 		for _, stage := range []func(context.Context) error{
-			pass.sever, pass.scale, pass.retire, pass.enlist, pass.place, pass.roll, pass.converge, pass.trim,
+			pass.sever, pass.holds, pass.scale, pass.retire, pass.enlist, pass.place, pass.roll, pass.converge, pass.trim,
 		} {
 			if err := stage(ctx); err != nil {
 				return err
@@ -293,11 +309,73 @@ func (pass *pass) sever(ctx context.Context) error {
 	return nil
 }
 
+// holds keeps administratively held instances stopped, withdraws their queued work, and fails pending rollout steps.
+func (pass *pass) holds(ctx context.Context) error {
+	var cancelled []uuid.UUID
+
+	for _, item := range pass.items {
+		if !item.heldBy || item.removed {
+			continue
+		}
+
+		wasRunning := item.running
+		if item.running {
+			item.running = false
+			pass.queue("UPDATE instances SET desired_running = false WHERE id = $1", item.id)
+		}
+
+		for _, errand := range item.open {
+			if errand.leased {
+				continue
+			}
+			switch errand.kind {
+			case protocol.KindStop, protocol.KindRemove, protocol.KindTakeover, protocol.KindErase:
+				continue
+			}
+			cancelled = append(cancelled, errand.id)
+		}
+
+		hasStop := slices.ContainsFunc(item.open, func(errand errand) bool { return errand.kind == protocol.KindStop })
+		if !hasStop && item.agent != nil && !item.severed && (wasRunning || item.observedRunning) {
+			if err := pass.enqueue(ctx, item, protocol.KindStop, nil, nil); err != nil {
+				return err
+			}
+		}
+
+		if item.step != nil && item.step.state == "pending" {
+			message := "The instance is on administrative hold."
+			item.step.state = "failed"
+			item.step.message = &message
+			pass.queue(
+				"UPDATE deployment_steps SET state = 'failed', message = $3 WHERE deployment_id = $1 AND instance_id = $2",
+				pass.rollout.id, item.id, message,
+			)
+			pass.changed = true
+			pass.again = true
+		}
+	}
+
+	if len(cancelled) == 0 {
+		return nil
+	}
+
+	stopped := outcome{status: protocol.StatusCancelled, code: "instance_held", message: holdMessage}
+	if err := cancelOperations(ctx, pass.tx, cancelled, false, stopped, pass.now); err != nil {
+		return err
+	}
+
+	pass.changed = true
+	pass.again = true
+
+	return nil
+}
+
 // scale adds missing instances and marks surplus ones for removal.
 func (pass *pass) scale(ctx context.Context) error {
 	const insert = `
-		INSERT INTO instances (id, workspace_id, application_id, environment_id, ordinal, name, provider, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
+		INSERT INTO instances (id, workspace_id, application_id, environment_id, ordinal, name, provider, created_at,
+			desired_running)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
 
 	var present []*replica
 
@@ -324,6 +402,13 @@ func (pass *pass) scale(ctx context.Context) error {
 		return nil
 	}
 
+	heldTarget, err := targetHeld(
+		ctx, pass.tx, pass.target.workspace, pass.target.application, pass.target.environment, pass.now,
+	)
+	if err != nil {
+		return err
+	}
+
 	ordinal := 0
 
 	for range pass.target.replicas - len(present) {
@@ -340,14 +425,16 @@ func (pass *pass) scale(ctx context.Context) error {
 		}
 
 		item := &replica{
-			id: id, ordinal: ordinal, name: pass.target.name + "-" + strconv.Itoa(ordinal), running: true,
+			id: id, ordinal: ordinal, name: pass.target.name + "-" + strconv.Itoa(ordinal), running: !heldTarget,
+			heldBy: heldTarget,
 		}
 
 		pass.items = append(pass.items, item)
 		pass.queue(
 			insert, id, pass.target.workspace, pass.target.application, pass.target.environment, ordinal, item.name,
-			pass.target.provider, pass.now,
+			pass.target.provider, pass.now, !heldTarget,
 		)
+		pass.again = true
 
 		if err := pass.record(ctx, "instance.created", id, map[string]any{"name": item.name}); err != nil {
 			return err
@@ -718,7 +805,7 @@ func (pass *pass) converge(ctx context.Context) error {
 	active := *pass.target.active
 
 	for _, item := range pass.items {
-		if item.agent == nil || item.severed || !item.reachable || len(item.open) > 0 {
+		if item.heldBy || item.agent == nil || item.severed || !item.reachable || len(item.open) > 0 {
 			continue
 		}
 

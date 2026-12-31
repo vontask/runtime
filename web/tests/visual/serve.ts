@@ -103,6 +103,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
                 return refuse(404, "not_found", "Not found.");
         }
     },
+    holds: () => page([]),
     "instance-access-requests": () => page([]),
     "instance-grants": () => page([]),
     environments: () => page(data.environments),

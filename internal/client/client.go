@@ -580,6 +580,8 @@ func (e BackupRestoreState) Valid() bool {
 
 // Defines values for BulkAction.
 const (
+	BulkHold    BulkAction = "hold"
+	BulkRelease BulkAction = "release"
 	BulkRestart BulkAction = "restart"
 	BulkStart   BulkAction = "start"
 	BulkStop    BulkAction = "stop"
@@ -588,6 +590,10 @@ const (
 // Valid indicates whether the value is a known member of the BulkAction enum.
 func (e BulkAction) Valid() bool {
 	switch e {
+	case BulkHold:
+		return true
+	case BulkRelease:
+		return true
 	case BulkRestart:
 		return true
 	case BulkStart:
@@ -1202,6 +1208,27 @@ func (e GroupRelation) Valid() bool {
 	case RelationHome:
 		return true
 	case RelationIncluded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HoldState.
+const (
+	HoldActive   HoldState = "active"
+	HoldExpired  HoldState = "expired"
+	HoldReleased HoldState = "released"
+)
+
+// Valid indicates whether the value is a known member of the HoldState enum.
+func (e HoldState) Valid() bool {
+	switch e {
+	case HoldActive:
+		return true
+	case HoldExpired:
+		return true
+	case HoldReleased:
 		return true
 	default:
 		return false
@@ -3900,6 +3927,7 @@ type BulkOperation struct {
 	Code         *string    `json:"code,omitempty"`
 	Counts       BulkCounts `json:"counts"`
 	CreatedAt    time.Time  `json:"createdAt"`
+	ExpiresAt    *time.Time `json:"expiresAt,omitempty"`
 	FailureLimit int        `json:"failureLimit"`
 
 	// FinishedAt Absent until every instance has a result.
@@ -3912,6 +3940,7 @@ type BulkOperation struct {
 	// OriginID The bulk operation whose failed instances this one repeats.
 	OriginID *openapi_types.UUID `json:"originId,omitempty"`
 	Parallel int                 `json:"parallel"`
+	Reason   *string             `json:"reason,omitempty"`
 
 	// Selection What the author chose, with the names of that time.
 	Selection BulkSummary `json:"selection"`
@@ -3926,11 +3955,17 @@ type BulkOperationCreate struct {
 	BatchSize *int   `json:"batchSize,omitempty"`
 	Digest    string `json:"digest"`
 
+	// ExpiresAt When a hold stops applying on its own. Only allowed for `hold`.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
 	// FailureLimit The operation pauses when more instances than this have failed.
 	FailureLimit *int `json:"failureLimit,omitempty"`
 
 	// Parallel Instances that are worked on at the same time.
 	Parallel *int `json:"parallel,omitempty"`
+
+	// Reason Required when the action is `hold`; optional when it is `release`.
+	Reason *string `json:"reason,omitempty"`
 
 	// RequireAll Refuse the whole request when the caller may not act on one of the targets.
 	RequireAll *bool `json:"requireAll,omitempty"`
@@ -5450,6 +5485,55 @@ type GroupUpdate struct {
 // GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
 type GroupsClaim = string
 
+// Hold defines model for Hold.
+type Hold struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor              `json:"author"`
+	CreatedAt time.Time          `json:"createdAt"`
+	ExpiresAt *time.Time         `json:"expiresAt,omitempty"`
+	ID        openapi_types.UUID `json:"id"`
+
+	// InstanceID The one instance that the hold covers. Absent for a scope hold.
+	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
+	Reason        string              `json:"reason"`
+	ReleaseReason *string             `json:"releaseReason,omitempty"`
+	ReleasedAt    *time.Time          `json:"releasedAt,omitempty"`
+
+	// ReleasedBy Who performed an action. The name is the one recorded at the time.
+	ReleasedBy *Actor `json:"releasedBy,omitempty"`
+
+	// ScopeID The scope that the hold covers. Absent for an instance hold.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+	State   HoldState           `json:"state"`
+}
+
+// HoldCreate defines model for HoldCreate.
+type HoldCreate struct {
+	// ExpiresAt When the hold stops applying on its own. Absent means until released.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
+	// InstanceID The one instance to hold. Exactly one of scopeId and instanceId is required.
+	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
+	Reason     string              `json:"reason"`
+
+	// ScopeID The workspace root, group, or application to hold. Exactly one of scopeId and instanceId is required.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+}
+
+// HoldPage defines model for HoldPage.
+type HoldPage struct {
+	Items      []Hold  `json:"items"`
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// HoldRelease defines model for HoldRelease.
+type HoldRelease struct {
+	Reason *string `json:"reason,omitempty"`
+}
+
+// HoldState defines model for HoldState.
+type HoldState string
+
 // Hook defines model for Hook.
 type Hook struct {
 	Body *string `json:"body,omitempty"`
@@ -5628,10 +5712,13 @@ type Instance struct {
 	CreatedAt     time.Time           `json:"createdAt"`
 	Desired       InstanceDesired     `json:"desired"`
 	EnvironmentID openapi_types.UUID  `json:"environmentId"`
-	ID            openapi_types.UUID  `json:"id"`
-	Labels        Labels              `json:"labels"`
-	Name          string              `json:"name"`
-	Observed      InstanceObserved    `json:"observed"`
+
+	// Holds Every administrative hold that currently applies to this instance, including those inherited from a scope or group.
+	Holds    *[]Hold            `json:"holds,omitempty"`
+	ID       openapi_types.UUID `json:"id"`
+	Labels   Labels             `json:"labels"`
+	Name     string             `json:"name"`
+	Observed InstanceObserved   `json:"observed"`
 
 	// OperationID The queued or leased operation, if any.
 	OperationID *openapi_types.UUID `json:"operationId,omitempty"`
@@ -8891,6 +8978,17 @@ type ListGroupMappingsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListHoldsParams defines parameters for ListHolds.
+type ListHoldsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ScopeID    *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	Active     *bool               `form:"active,omitempty" json:"active,omitempty"`
+}
+
 // ListInstanceAccessRequestsParams defines parameters for ListInstanceAccessRequests.
 type ListInstanceAccessRequestsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -9678,6 +9776,12 @@ type UpdateGrantJSONRequestBody = GrantUpdate
 
 // CreateGroupMappingJSONRequestBody defines body for CreateGroupMapping for application/json ContentType.
 type CreateGroupMappingJSONRequestBody = GroupMappingCreate
+
+// CreateHoldJSONRequestBody defines body for CreateHold for application/json ContentType.
+type CreateHoldJSONRequestBody = HoldCreate
+
+// ReleaseHoldJSONRequestBody defines body for ReleaseHold for application/json ContentType.
+type ReleaseHoldJSONRequestBody = HoldRelease
 
 // ApproveInstanceAccessJSONRequestBody defines body for ApproveInstanceAccess for application/json ContentType.
 type ApproveInstanceAccessJSONRequestBody = InstanceAccessChoice
@@ -11029,18 +11133,18 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/bulk-operations (the `ListBulkOperations` operationId).
 	ListBulkOperations(ctx context.Context, workspaceID WorkspaceID, params *ListBulkOperationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateBulkOperationWithBody Start, stop, or restart many instances in the background.
+	// CreateBulkOperationWithBody Start, stop, restart, hold, or release many instances in the background.
 	//
-	// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+	// Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations (the `CreateBulkOperation` operationId).
 	CreateBulkOperationWithBody(ctx context.Context, workspaceID WorkspaceID, params *CreateBulkOperationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateBulkOperation Start, stop, or restart many instances in the background.
+	// CreateBulkOperation Start, stop, restart, hold, or release many instances in the background.
 	//
-	// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+	// Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11668,6 +11772,49 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
 	DeleteGroupMapping(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListHolds List administrative holds, newest first.
+	//
+	// Lists the holds the caller may read. An optional filter selects a scope, an instance, or active holds only.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/holds (the `ListHolds` operationId).
+	ListHolds(ctx context.Context, workspaceID WorkspaceID, params *ListHoldsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateHoldWithBody Apply an administrative hold to a scope or one instance.
+	//
+	// Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until released. Fails with `hold_active` when the target already has an active hold.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/holds (the `CreateHold` operationId).
+	CreateHoldWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateHold Apply an administrative hold to a scope or one instance.
+	//
+	// Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until released. Fails with `hold_active` when the target already has an active hold.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/holds (the `CreateHold` operationId).
+	CreateHold(ctx context.Context, workspaceID WorkspaceID, body CreateHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReleaseHoldWithBody Release an administrative hold.
+	//
+	// Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/holds/{holdId}/release (the `ReleaseHold` operationId).
+	ReleaseHoldWithBody(ctx context.Context, workspaceID WorkspaceID, holdID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReleaseHold Release an administrative hold.
+	//
+	// Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/holds/{holdId}/release (the `ReleaseHold` operationId).
+	ReleaseHold(ctx context.Context, workspaceID WorkspaceID, holdID openapi_types.UUID, body ReleaseHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListInstanceAccessRequests List the included members that wait for approval in grants on groups.
 	//
@@ -15910,9 +16057,9 @@ func (c *Client) ListBulkOperations(ctx context.Context, workspaceID WorkspaceID
 	return c.Client.Do(req)
 }
 
-// CreateBulkOperationWithBody Start, stop, or restart many instances in the background.
+// CreateBulkOperationWithBody Start, stop, restart, hold, or release many instances in the background.
 //
-// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+// Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
 //
 // Takes any type of body and a specified content type.
 //
@@ -15929,9 +16076,9 @@ func (c *Client) CreateBulkOperationWithBody(ctx context.Context, workspaceID Wo
 	return c.Client.Do(req)
 }
 
-// CreateBulkOperation Start, stop, or restart many instances in the background.
+// CreateBulkOperation Start, stop, restart, hold, or release many instances in the background.
 //
-// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+// Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -17420,6 +17567,99 @@ func (c *Client) CreateGroupMapping(ctx context.Context, workspaceID WorkspaceID
 // Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
 func (c *Client) DeleteGroupMapping(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteGroupMappingRequest(c.Server, workspaceID, mappingID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListHolds List administrative holds, newest first.
+//
+// Lists the holds the caller may read. An optional filter selects a scope, an instance, or active holds only.
+//
+// Corresponds with GET /workspaces/{workspaceId}/holds (the `ListHolds` operationId).
+func (c *Client) ListHolds(ctx context.Context, workspaceID WorkspaceID, params *ListHoldsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListHoldsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateHoldWithBody Apply an administrative hold to a scope or one instance.
+//
+// Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until released. Fails with `hold_active` when the target already has an active hold.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/holds (the `CreateHold` operationId).
+func (c *Client) CreateHoldWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateHoldRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateHold Apply an administrative hold to a scope or one instance.
+//
+// Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until released. Fails with `hold_active` when the target already has an active hold.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/holds (the `CreateHold` operationId).
+func (c *Client) CreateHold(ctx context.Context, workspaceID WorkspaceID, body CreateHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateHoldRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReleaseHoldWithBody Release an administrative hold.
+//
+// Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/holds/{holdId}/release (the `ReleaseHold` operationId).
+func (c *Client) ReleaseHoldWithBody(ctx context.Context, workspaceID WorkspaceID, holdID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReleaseHoldRequestWithBody(c.Server, workspaceID, holdID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReleaseHold Release an administrative hold.
+//
+// Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/holds/{holdId}/release (the `ReleaseHold` operationId).
+func (c *Client) ReleaseHold(ctx context.Context, workspaceID WorkspaceID, holdID openapi_types.UUID, body ReleaseHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReleaseHoldRequest(c.Server, workspaceID, holdID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -31072,6 +31312,216 @@ func NewDeleteGroupMappingRequest(server string, workspaceID WorkspaceID, mappin
 	return req, nil
 }
 
+// NewListHoldsRequest constructs an http.Request for the ListHolds method
+func NewListHoldsRequest(server string, workspaceID WorkspaceID, params *ListHoldsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/holds"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Active != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "active", *params.Active, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateHoldRequest calls the generic CreateHold builder with application/json body
+func NewCreateHoldRequest(server string, workspaceID WorkspaceID, body CreateHoldJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateHoldRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateHoldRequestWithBody constructs an http.Request for the CreateHold method, with any body, and a specified content type
+func NewCreateHoldRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/holds"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReleaseHoldRequest calls the generic ReleaseHold builder with application/json body
+func NewReleaseHoldRequest(server string, workspaceID WorkspaceID, holdID openapi_types.UUID, body ReleaseHoldJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReleaseHoldRequestWithBody(server, workspaceID, holdID, "application/json", bodyReader)
+}
+
+// NewReleaseHoldRequestWithBody constructs an http.Request for the ReleaseHold method, with any body, and a specified content type
+func NewReleaseHoldRequestWithBody(server string, workspaceID WorkspaceID, holdID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "holdId", holdID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/holds/" + pathParam1 + "/release"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListInstanceAccessRequestsRequest constructs an http.Request for the ListInstanceAccessRequests method
 func NewListInstanceAccessRequestsRequest(server string, workspaceID WorkspaceID, params *ListInstanceAccessRequestsParams) (*http.Request, error) {
 	var err error
@@ -42558,18 +43008,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/bulk-operations (the `ListBulkOperations` operationId).
 	ListBulkOperationsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListBulkOperationsParams, reqEditors ...RequestEditorFn) (*ListBulkOperationsResponse, error)
 
-	// CreateBulkOperationWithBodyWithResponse Start, stop, or restart many instances in the background.
+	// CreateBulkOperationWithBodyWithResponse Start, stop, restart, hold, or release many instances in the background.
 	//
-	// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+	// Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations (the `CreateBulkOperation` operationId).
 	CreateBulkOperationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateBulkOperationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBulkOperationResponse, error)
 
-	// CreateBulkOperationWithResponse Start, stop, or restart many instances in the background.
+	// CreateBulkOperationWithResponse Start, stop, restart, hold, or release many instances in the background.
 	//
-	// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+	// Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -43281,6 +43731,51 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
 	DeleteGroupMappingWithResponse(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteGroupMappingResponse, error)
+
+	// ListHoldsWithResponse List administrative holds, newest first.
+	//
+	// Lists the holds the caller may read. An optional filter selects a scope, an instance, or active holds only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/holds (the `ListHolds` operationId).
+	ListHoldsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListHoldsParams, reqEditors ...RequestEditorFn) (*ListHoldsResponse, error)
+
+	// CreateHoldWithBodyWithResponse Apply an administrative hold to a scope or one instance.
+	//
+	// Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until released. Fails with `hold_active` when the target already has an active hold.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/holds (the `CreateHold` operationId).
+	CreateHoldWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateHoldResponse, error)
+
+	// CreateHoldWithResponse Apply an administrative hold to a scope or one instance.
+	//
+	// Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until released. Fails with `hold_active` when the target already has an active hold.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/holds (the `CreateHold` operationId).
+	CreateHoldWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateHoldResponse, error)
+
+	// ReleaseHoldWithBodyWithResponse Release an administrative hold.
+	//
+	// Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/holds/{holdId}/release (the `ReleaseHold` operationId).
+	ReleaseHoldWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, holdID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReleaseHoldResponse, error)
+
+	// ReleaseHoldWithResponse Release an administrative hold.
+	//
+	// Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/holds/{holdId}/release (the `ReleaseHold` operationId).
+	ReleaseHoldWithResponse(ctx context.Context, workspaceID WorkspaceID, holdID openapi_types.UUID, body ReleaseHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*ReleaseHoldResponse, error)
 
 	// ListInstanceAccessRequestsWithResponse List the included members that wait for approval in grants on groups.
 	//
@@ -53535,6 +54030,150 @@ func (r DeleteGroupMappingResponse) ContentType() string {
 	return ""
 }
 
+type ListHoldsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *HoldPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListHoldsResponse) GetJSON200() *HoldPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListHoldsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListHoldsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListHoldsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListHoldsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListHoldsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateHoldResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Hold
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateHoldResponse) GetJSON201() *Hold {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateHoldResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateHoldResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateHoldResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateHoldResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateHoldResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReleaseHoldResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Hold
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReleaseHoldResponse) GetJSON200() *Hold {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReleaseHoldResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReleaseHoldResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReleaseHoldResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReleaseHoldResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReleaseHoldResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListInstanceAccessRequestsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -63467,9 +64106,9 @@ func (c *ClientWithResponses) ListBulkOperationsWithResponse(ctx context.Context
 	return ParseListBulkOperationsResponse(rsp)
 }
 
-// CreateBulkOperationWithBodyWithResponse Start, stop, or restart many instances in the background.
+// CreateBulkOperationWithBodyWithResponse Start, stop, restart, hold, or release many instances in the background.
 //
-// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+// Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -63482,9 +64121,9 @@ func (c *ClientWithResponses) CreateBulkOperationWithBodyWithResponse(ctx contex
 	return ParseCreateBulkOperationResponse(rsp)
 }
 
-// CreateBulkOperationWithResponse Start, stop, or restart many instances in the background.
+// CreateBulkOperationWithResponse Start, stop, restart, hold, or release many instances in the background.
 //
-// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+// Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -64717,6 +65356,81 @@ func (c *ClientWithResponses) DeleteGroupMappingWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseDeleteGroupMappingResponse(rsp)
+}
+
+// ListHoldsWithResponse List administrative holds, newest first.
+//
+// Lists the holds the caller may read. An optional filter selects a scope, an instance, or active holds only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/holds (the `ListHolds` operationId).
+func (c *ClientWithResponses) ListHoldsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListHoldsParams, reqEditors ...RequestEditorFn) (*ListHoldsResponse, error) {
+	rsp, err := c.ListHolds(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListHoldsResponse(rsp)
+}
+
+// CreateHoldWithBodyWithResponse Apply an administrative hold to a scope or one instance.
+//
+// Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until released. Fails with `hold_active` when the target already has an active hold.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/holds (the `CreateHold` operationId).
+func (c *ClientWithResponses) CreateHoldWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateHoldResponse, error) {
+	rsp, err := c.CreateHoldWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateHoldResponse(rsp)
+}
+
+// CreateHoldWithResponse Apply an administrative hold to a scope or one instance.
+//
+// Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until released. Fails with `hold_active` when the target already has an active hold.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/holds (the `CreateHold` operationId).
+func (c *ClientWithResponses) CreateHoldWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateHoldResponse, error) {
+	rsp, err := c.CreateHold(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateHoldResponse(rsp)
+}
+
+// ReleaseHoldWithBodyWithResponse Release an administrative hold.
+//
+// Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/holds/{holdId}/release (the `ReleaseHold` operationId).
+func (c *ClientWithResponses) ReleaseHoldWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, holdID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReleaseHoldResponse, error) {
+	rsp, err := c.ReleaseHoldWithBody(ctx, workspaceID, holdID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReleaseHoldResponse(rsp)
+}
+
+// ReleaseHoldWithResponse Release an administrative hold.
+//
+// Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/holds/{holdId}/release (the `ReleaseHold` operationId).
+func (c *ClientWithResponses) ReleaseHoldWithResponse(ctx context.Context, workspaceID WorkspaceID, holdID openapi_types.UUID, body ReleaseHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*ReleaseHoldResponse, error) {
+	rsp, err := c.ReleaseHold(ctx, workspaceID, holdID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReleaseHoldResponse(rsp)
 }
 
 // ListInstanceAccessRequestsWithResponse List the included members that wait for approval in grants on groups.
@@ -73722,6 +74436,105 @@ func ParseDeleteGroupMappingResponse(rsp *http.Response) (*DeleteGroupMappingRes
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListHoldsResponse parses an HTTP response from a ListHoldsWithResponse call
+func ParseListHoldsResponse(rsp *http.Response) (*ListHoldsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListHoldsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HoldPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateHoldResponse parses an HTTP response from a CreateHoldWithResponse call
+func ParseCreateHoldResponse(rsp *http.Response) (*CreateHoldResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateHoldResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Hold
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReleaseHoldResponse parses an HTTP response from a ReleaseHoldWithResponse call
+func ParseReleaseHoldResponse(rsp *http.Response) (*ReleaseHoldResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReleaseHoldResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Hold
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

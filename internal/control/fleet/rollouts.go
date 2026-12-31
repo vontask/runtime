@@ -70,7 +70,7 @@ func (pass *pass) enlist(context.Context) error {
 	restarting := pass.rollout.kind == generated.DeploymentKindRestart
 
 	for _, item := range pass.items {
-		excluded := item.severed || (restarting && !item.running)
+		excluded := item.severed || item.heldBy || (restarting && !item.running)
 
 		if excluded && item.step != nil && item.step.state == "pending" {
 			item.step = nil
@@ -174,6 +174,10 @@ func (pass *pass) advance(ctx context.Context) error {
 	for _, item := range pending {
 		if active >= pass.rollout.allowance {
 			break
+		}
+
+		if item.heldBy {
+			continue
 		}
 
 		if item.agent == nil || !item.reachable || len(item.open) > 0 {
