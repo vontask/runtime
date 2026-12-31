@@ -11,6 +11,7 @@ environment. It is a pure function. The same revision and target always produce 
 - [Semantic patches](#semantic-patches) - **Mandatory:** Operations, list handling, and conflicts.
 - [Format support](#format-support) - **Mandatory:** What each format preserves.
 - [Settings](#settings) - **Mandatory:** Values that are kept in files the application owns.
+- [Application metrics](#application-metrics) - **Reference:** Where the declaration in a workload is defined.
 - [Variables](#variables) - **Mandatory:** Precedence, secret references, and substitution.
 - [Provenance](#provenance) - **Mandatory:** What is recorded for every result.
 
@@ -131,6 +132,11 @@ time Runtime is about to start the application, and leave the rest as the applic
   file that Runtime does not manage. Use a template file or an environment value for it.
 - If a file cannot be changed, the application is not started and the operation fails with `settings_failed`. An
   application that is already running, or that its engine restarts, keeps the file as it is.
+
+## Application metrics
+
+The workload's `metrics` declare numbers that the application publishes about itself.
+[telemetry-metrics.md](telemetry-metrics.md#application-metrics) defines the fields and their limits.
 
 ## Variables
 

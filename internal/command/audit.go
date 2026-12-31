@@ -386,7 +386,7 @@ func (cli *console) saveStream(path string, send func() (*http.Response, error))
 	defer response.Body.Close()
 
 	if _, err := io.Copy(output, response.Body); err != nil {
-		return fmt.Errorf("the export is incomplete: %w", err)
+		return fmt.Errorf("the output is incomplete: %w", err)
 	}
 
 	return nil

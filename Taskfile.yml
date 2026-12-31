@@ -74,6 +74,7 @@ tasks:
       - '{{.GOLANGCI}} run {{.CLI_ARGS | default "./..."}}'
       - pnpm -C web lint
       - pnpm -C web typecheck
+      - '{{if not .CLI_ARGS}}go run ./cmd/devstack contract check{{end}}'
 
   generate:
     desc: Regenerate code from api/openapi.yaml
@@ -85,6 +86,16 @@ tasks:
     desc: Fail if regenerating changes any file
     cmds:
       - go run ./cmd/devstack drift -- "{{.TASK_EXE}}" generate
+
+  contract:check:
+    desc: Fail if api/openapi.yaml breaks clients of the last published contract without an acknowledgement
+    cmds:
+      - go run ./cmd/devstack contract check
+
+  contract:accept:
+    desc: Record api/openapi.yaml as the published contract, right after a release
+    cmds:
+      - go run ./cmd/devstack contract accept
 
   reset:
     desc: Delete this checkout's development containers, volumes, and .data/

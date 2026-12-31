@@ -154,6 +154,7 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 
 	report.Capacity = detected
 	report.Usage = agent.readings()
+	report.Metrics = agent.figures()
 
 	retained, err := agent.leftovers()
 

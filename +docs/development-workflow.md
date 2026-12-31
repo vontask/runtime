@@ -41,9 +41,11 @@ pnpm -C web exec playwright install --only-shell chromium
 | `test:panel` | Runs the panel providers against disposable Pterodactyl and Pelican installations |
 | `test:all` | Runs every suite except `test:panel` |
 | `test:coverage` | Writes `coverage/go.out` and prints a summary |
-| `lint` | Runs golangci-lint, ESLint, and the TypeScript compiler |
+| `lint` | Runs golangci-lint, ESLint, the TypeScript compiler, and `contract:check` |
 | `generate` | Regenerates code from `api/openapi.yaml` |
 | `generate:check` | Fails when regeneration changes a file |
+| `contract:check` | Fails when the API contract has a breaking change that nobody acknowledged |
+| `contract:accept` | Records the API contract as published, after a release |
 | `logs` | Prints the last development run's output |
 | `reset` | Deletes development containers, volumes, and `.data/` |
 
@@ -149,3 +151,5 @@ working meanwhile, use the container images.
 
 Change `api/openapi.yaml` first, then run `task generate` and commit the output. The Go generator is pinned in the
 separate `tools/` module so that its dependencies stay out of the product module.
+
+`api-compatibility.md` defines which changes to the contract break clients and how one is acknowledged.

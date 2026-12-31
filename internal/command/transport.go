@@ -154,7 +154,8 @@ func public(request *http.Request) bool {
 	path := request.URL.Path
 
 	switch {
-	case strings.HasSuffix(path, "/api/v1/version"), strings.HasSuffix(path, "/api/v1/setup"),
+	case strings.HasSuffix(path, "/api/v1/version"), strings.HasSuffix(path, "/api/v1/openapi.yaml"),
+		strings.HasSuffix(path, "/api/v1/setup"),
 		strings.HasSuffix(path, "/api/v1/sign-in-methods"), strings.HasSuffix(path, "/api/v1/sessions/challenge"),
 		strings.HasSuffix(path, "/api/v1/account-resets/complete"):
 		return true

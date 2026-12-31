@@ -449,6 +449,8 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await expect(page.getByRole("meter", {name: "Memory in use"})).toBeVisible();
             await expect(page.getByText("player-backups")).toBeVisible();
+            await expect(page.getByText("0 to 212", {exact: true})).toBeVisible();
+            await expect(page.getByText("The application does not publish it.")).toBeVisible();
         },
     },
     {
@@ -487,6 +489,7 @@ const SCREENS: readonly Screen[] = [
                 points: [],
             },
             [`${SESSION}/crashes`]: EMPTY,
+            [`${SESSION}/metrics`]: EMPTY,
         },
         act: page => expect(page.getByText("Not measured").first()).toBeVisible(),
     },

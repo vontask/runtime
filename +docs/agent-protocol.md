@@ -168,7 +168,8 @@ bundle.
 
 A report also carries the latest measurement of the machine and of each instance, with its age instead of its time for
 the same reason. A provider that can measure its instances implements `Metered`. Anything it cannot measure is left out,
-never sent as zero. `telemetry-metrics.md` defines the values.
+never sent as zero. The optional field `metrics` holds the numbers that applications publish about themselves, with
+their age or the problem that prevented a reading. An older server ignores it. `telemetry-metrics.md` defines both.
 
 It lists what removed instances left on the machine, which replaces the previous list, and up to 10 crashes. The agent
 repeats a crash until a report that holds it is accepted, and the server recognises it by its ID. A crash that the
@@ -201,6 +202,18 @@ capabilities add an interface of their own:
 The other capabilities need no interface of their own. They are `volumes`, `volumes.files` for sessions in volumes,
 `volumes.takeover`, `stop.requests`, `readiness.console`, `settings`, and those that begin with `limits.`. `protocol.ListNeeds`
 derives them from a workload, and both the server and the agent use it.
+
+**Manifest format.** A release's manifest carries the lowest format that has everything it uses. An agent refuses a
+format it does not know before it changes anything, instead of leaving out what it does not understand:
+
+| Format | Adds |
+| --- | --- |
+| 1 | Files, variables, and the basic workload |
+| 2 | Assets |
+| 3 | Lifecycle hooks |
+| 4 | Limits, volumes, and crash policies |
+| 5 | Procedures, console stop requests and readiness, and settings |
+| 6 | Application metrics |
 
 **Refusal.** A provider checks a release before the agent downloads, creates, or stops anything. A setting it cannot
 apply fails the deployment with `invalid_release`, and is never ignored.
