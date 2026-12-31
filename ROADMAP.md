@@ -424,8 +424,8 @@ and credentials. No feature that uses it may need object storage, which only tak
 - [ ] Multipart transfers directly between agents or browsers and S3-compatible storage
 - [ ] Drafts that can refer to an asset still being verified, and publication refused until the server has confirmed it
 - [x] Tests against at least two self-hosted S3-compatible services, with a documented list of compatibility limits
-- [ ] Tests against Cloudflare R2 and Amazon S3, in buckets of their own
-- [ ] Tests of Cloudflare R2 and Amazon S3 with a read-only key, as imported backups use it
+- [x] Tests against Cloudflare R2 below a prefix of their own, also with a read-only key as imported backups use it
+- [ ] The same tests against Amazon S3
 
 **Users of the subsystem:**
 
