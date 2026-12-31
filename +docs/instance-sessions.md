@@ -53,8 +53,11 @@ instance's files removes its output. None of it is stored by the control plane. 
 - **Rotation.** Docker keeps at most 200 MB of output for a container and deletes the older half when it is full. If an
   application writes that much faster than the agent can read it, lines disappear before the agent sees them, and
   nothing counts them.
-- **Secrets.** An application can print anything, including its secrets, and Runtime does not try to hide them. Grant
-  `console.read` only to people who may see what the application knows.
+- **Secrets.** The agent filters known release values before recording output from a provider. History, search, and
+  live streams read that same recording. Each stream tracks partial matches across chunks. A trailing fragment may
+  be masked even when the next chunk proves it was ordinary text. Without the release's masks, recording waits.
+  Older unfiltered logs stay outside the history served by the agent. They may still exist on the machine.
+  An application can transform or transmit any value it receives. Grant console access with that limit in mind.
 
 A command is one line of at most 4,096 bytes, written to the application's standard input. If the response is lost, the
 application may or may not have received the command, so nothing repeats it automatically.

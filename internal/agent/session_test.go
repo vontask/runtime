@@ -181,6 +181,59 @@ func refused(t *testing.T, code string, err error) {
 	}
 }
 
+func TestSessionConsoleMasksBeforeRecording(t *testing.T) {
+	h := newHost(t)
+	stop := h.start()
+
+	succeed(t, h.deploy("o1", h.release("r1", "a", "x: ${password}")))
+	h.connected()
+
+	for _, text := range []string{"begin hun", "te", "r2 end", "aHVud", "GVyMg==", "done"} {
+		h.speaker.say(1, text)
+	}
+
+	h.until("redacted output is recorded", func() bool {
+		return h.stored("done")
+	})
+
+	session := h.session(protocol.AccessConsoleRead)
+
+	session.Console = &protocol.ConsoleRequest{Tail: 10}
+
+	var output protocol.Output
+
+	if err := channel.ReadMessage(h.open(session), &output); err != nil {
+		t.Fatal(err)
+	}
+
+	var lines []string
+
+	for _, line := range output.Lines {
+		lines = append(lines, line.Text)
+	}
+
+	equal(t, "filtered history", lines, []string{
+		"begin [redacted]", "[redacted]", "[redacted] end", "[redacted]", "[redacted]", "done",
+	})
+
+	stop()
+
+	if h.stored("begin hun") || h.stored("GVyMg==") {
+		t.Fatal("a console record contains part of the credential")
+	}
+}
+
+func TestConsoleOverlappingAndShortSecrets(t *testing.T) {
+	filter := newFilter([]string{"ababa", "!", ""})
+	line := protocol.Line{Text: "abababa!"}
+
+	filter.apply(&line)
+
+	if line.Text != "[redacted]" {
+		t.Fatal("overlapping or short credentials survived filtering")
+	}
+}
+
 func TestSessionConsole(t *testing.T) {
 	h := newHost(t)
 	stop := h.start()
@@ -245,7 +298,7 @@ func TestSessionConsole(t *testing.T) {
 
 // occupied returns the size of all recorded output.
 func (h *host) occupied() int64 {
-	names, _ := filepath.Glob(filepath.Join(h.directory, "consoles", "*", "*"))
+	names, _ := filepath.Glob(filepath.Join(h.directory, "filtered-consoles", "*", "*"))
 	total := int64(0)
 	for _, name := range names {
 		if info, err := os.Stat(name); err == nil {
@@ -265,7 +318,9 @@ func TestFollowDropsWhatExceedsTheRate(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	h.speaker.say(10_000, strings.Repeat("x", 1000))
-	go func() { done <- (&Agent{clock: h.clock}).follow(ctx, h.speaker, "i1", log) }()
+	go func() {
+		done <- (&Agent{clock: h.clock}).follow(ctx, h.speaker, "i1", log, func(*protocol.Line) error { return nil })
+	}()
 	h.until("the rate allows output again", func() bool {
 		h.speaker.say(1, "later")
 		found, err := log.Search(nil, "later", 1)

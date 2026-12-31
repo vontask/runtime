@@ -484,7 +484,8 @@ The API document and the ledger of audit actions are shared. The first workstrea
 #### Console, files, and automation
 
 - [x] Live console, commands, and searchable history with retention
-- [ ] Redaction of known secrets before console recording, including split and encoded values
+- [ ] **Partial:** Filtering of known values before console recording. Verify provider reconnections, rotation during
+  deployment, and sustained output with many secrets
 - [ ] Protected previews and checks at the source of every inherited secret in rendered files
 - [ ] Live and historical resource use for each instance
 - [x] File browsing and editing that shows which paths Runtime manages
@@ -495,6 +496,9 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [ ] Personal SSH keys for file access
 - [ ] Fetching a remote file into an instance, with internal addresses refused
 - [ ] Inherited protected paths across listings, searches, downloads, links, moves, copies, archives, transfers, and SFTP
+  - Connect `Tree.Copy` at both ends, `Tree.SetMode`, and `Tree.Search` before matching names or reading content
+  - Apply the same session checks to SFTP `Filelist`, `Lstat`, `RealPath`, `Fileread`, `Filewrite`, `Filecmd`, and
+    `PosixRename`. Keep `Readlink` refused and recheck open handles after policy changes
 - [x] Live file changes subject to ownership, permissions, and governance
 - [ ] Live file changes subject to Loop
 - [x] Console and file screens in the dashboard

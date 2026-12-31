@@ -143,10 +143,10 @@ func (agent *Agent) attend(ctx context.Context, item *instance, followers *sync.
 	agent.audience.update(func() { current.active = true })
 
 	followers.Go(func() {
-		err := agent.follow(ctx, teller, item.id, current.log)
+		err := agent.transcribe(ctx, teller, item, current.log)
 
 		if err != nil && ctx.Err() == nil {
-			agent.logger.Warn("Following console output failed and will be retried.", "instance", item.id, "error", err)
+			agent.logger.Warn("Following console output failed and will be retried.", "instance", item.id)
 		}
 
 		agent.audience.update(func() {
@@ -157,6 +157,56 @@ func (agent *Agent) attend(ctx context.Context, item *instance, followers *sync.
 			}
 		})
 	})
+}
+
+// transcribe reads the same rendition as crash reporting. Never start an unfiltered recording when it is unavailable.
+func (agent *Agent) transcribe(ctx context.Context, teller Teller, item *instance, log *console.Log) error {
+	if err := item.acquire(ctx); err != nil {
+		return err
+	}
+
+	revision := item.active()
+	masks, err := agent.masks(item)
+
+	item.free()
+
+	if err != nil {
+		return err
+	}
+
+	if masks == nil {
+		return errors.New("the release has no record of its secrets")
+	}
+
+	filter := newFilter(masks)
+
+	return agent.follow(ctx, teller, item.id, log, func(line *protocol.Line) error {
+		if item.active() != revision {
+			return errors.New("the active release changed during recording")
+		}
+
+		filter.apply(line)
+
+		return nil
+	})
+}
+
+func (agent *Agent) masks(item *instance) ([]string, error) {
+	engine, err := agent.open(item)
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer engine.Close()
+
+	tree, err := engine.Active()
+
+	if err != nil {
+		return nil, err
+	}
+
+	return engine.Masks(tree)
 }
 
 // limiter allows a steady rate with bursts and counts what exceeds it.
@@ -188,7 +238,13 @@ func (limiter *limiter) admit(now time.Duration, size int) bool {
 
 // follow records output no faster than a fixed rate. What exceeds it is counted instead, because an application must
 // not be able to occupy the disk of its machine through its console.
-func (agent *Agent) follow(ctx context.Context, teller Teller, instance string, log *console.Log) error {
+func (agent *Agent) follow(
+	ctx context.Context,
+	teller Teller,
+	instance string,
+	log *console.Log,
+	filter func(*protocol.Line) error,
+) error {
 	last := log.Last()
 	limiter := limiter{allowance: swell, filled: agent.clock.Elapsed()}
 
@@ -232,7 +288,13 @@ func (agent *Agent) follow(ctx context.Context, teller Teller, instance string, 
 			return nil
 		}
 
-		if !limiter.admit(agent.clock.Elapsed(), len(line.Text)+32) {
+		size := len(line.Text) + 32
+
+		if err := filter(&line); err != nil {
+			return err
+		}
+
+		if !limiter.admit(agent.clock.Elapsed(), size) {
 			limiter.at = line.At
 
 			return nil
@@ -299,7 +361,7 @@ func (audience *audience) close() {
 
 // recordings returns where the output of an instance is stored, away from the files that its application can reach.
 func (agent *Agent) recordings(id string) string {
-	return filepath.Join(agent.settings.Directory, "consoles", id)
+	return filepath.Join(agent.settings.Directory, "filtered-consoles", id)
 }
 
 // silence deletes output that is too old, or whose instance is gone.
