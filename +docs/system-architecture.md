@@ -55,6 +55,7 @@ internal/ledger      audit chain, signatures, and export format, no I/O beyond s
 internal/asset       storage of large files on a filesystem or in S3-compatible storage
 internal/patch       semantic patches, no I/O
 internal/resolve     inheritance, provenance, and substitution, no I/O
+internal/sensitive   recognition of credentials, and templates that hold references instead, no I/O
 internal/deploy      crash-safe release promotion on a filesystem
 internal/agent       agent process and its providers
   transfer           transfers on an agent, with their journal and the ends that each purpose supplies
