@@ -5934,17 +5934,19 @@ components:
       description: >-
         `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers
         policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
-      enum: [publication, deployment, administration, loop]
+        `detection` adds to the built-in recognition of credentials.
+      enum: [publication, deployment, administration, loop, detection]
       x-enum-varnames:
         - PolicyPublication
         - PolicyDeployment
         - PolicyAdministration
         - PolicyLoop
+        - PolicyDetection
     PolicySettings:
       type: object
       description: >-
-        A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other
-        kind leaves `loop` out.
+        A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has
+        reviewers or separation of duties. Every other kind leaves both out.
       required: [mandatory, approvals, separateAuthors, separatePublisher]
       properties:
         mandatory: {type: boolean, description: Keep these requirements for every more specific place as well.}
@@ -5953,6 +5955,38 @@ components:
         separateAuthors: {type: boolean, description: Ignore approvals from anyone who wrote or submitted the change.}
         separatePublisher: {type: boolean, description: Stop anyone who approved the change from carrying it out.}
         loop: {$ref: '#/components/schemas/LoopSettings'}
+        detection: {$ref: '#/components/schemas/DetectionSettings'}
+    DetectionSettings:
+      type: object
+      description: >-
+        Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down,
+        and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+      properties:
+        rules: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/DetectionRule'}}
+        intake: {$ref: '#/components/schemas/DetectionIntake'}
+    DetectionIntake:
+      type: string
+      enum: [protect, warn]
+      x-enum-varnames: [IntakeProtect, IntakeWarn]
+      description: >-
+        `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found.
+        The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default
+        is `protect`.
+    DetectionTreatment:
+      type: string
+      enum: [secret, ordinary]
+      x-enum-varnames: [TreatmentSecret, TreatmentOrdinary]
+      description: >-
+        `secret` always is a credential. `ordinary` never is one, and needs `secret.reveal` as well as `policy.manage`.
+    DetectionRule:
+      type: object
+      required: [pattern, treatment, reason]
+      properties:
+        pattern: {type: string, minLength: 1, maxLength: 1024, description: The files it applies to. `*` matches within one segment and `**` matches any number of segments.}
+        key: {type: array, minItems: 1, maxItems: 20, description: The fields from the root of the document. `*` matches one field and `**` any number of them. Omit it for the whole file., items: {type: string, minLength: 1, maxLength: 256}}
+        treatment: {$ref: '#/components/schemas/DetectionTreatment'}
+        variable: {type: string, minLength: 1, maxLength: 255, description: The variable that a `secret` rule uses for the value.}
+        reason: {type: string, minLength: 1, maxLength: 500}
     LoopMode:
       type: string
       description: >-
@@ -6032,6 +6066,13 @@ components:
       properties:
         afterMinutes: {type: integer, minimum: 1, maximum: 43200, description: The grace period. Every action except `continue` needs one.}
         action: {$ref: '#/components/schemas/LoopResponse'}
+    LoopCredentials:
+      type: string
+      enum: [protect, adopt]
+      x-enum-varnames: [CredentialsProtect, CredentialsAdopt]
+      description: >-
+        `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as
+        well as `policy.manage`, and a policy limited to an environment or an instance.
     LoopRepresentation:
       type: string
       enum: [patch, file]
@@ -6077,6 +6118,7 @@ components:
         noncompliance: {$ref: '#/components/schemas/LoopNoncompliance'}
         discovery: {$ref: '#/components/schemas/LoopDiscovery'}
         representation: {$ref: '#/components/schemas/LoopRepresentation'}
+        credentials: {$ref: '#/components/schemas/LoopCredentials'}
         assets: {type: boolean, description: Upload changed binaries of managed assets and treat them like other changes.}
     PolicyCreate:
       type: object
@@ -6139,12 +6181,14 @@ components:
     PolicyReason:
       type: string
       description: >-
-        A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
-      enum: [most_specific, mandatory, replaced]
+        A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although
+        discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
+      enum: [most_specific, mandatory, replaced, added]
       x-enum-varnames:
         - ReasonMostSpecific
         - ReasonMandatory
         - ReasonReplaced
+        - ReasonAdded
     PolicySource:
       type: object
       required: [policy, applies, reason]
@@ -6157,11 +6201,13 @@ components:
       description: >-
         Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most
         specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent
-        when no loop policy covers the place. Without an environment, it leaves out what only one environment has.
+        when no loop policy covers the place. For the kind `detection`, `detection` holds the rules of all policies in
+        order. Without an environment, both leave out what only one environment has.
       required: [sources]
       properties:
         sources: {type: array, items: {$ref: '#/components/schemas/PolicySource'}}
         loop: {$ref: '#/components/schemas/LoopSettings'}
+        detection: {$ref: '#/components/schemas/DetectionSettings'}
     Requirement:
       type: object
       description: >-
