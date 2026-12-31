@@ -46,8 +46,18 @@ number of them. Every edit creates an immutable policy version, and decisions re
 | `deployment` | Approvals needed before a release is rolled out |
 | `administration` | Approvals needed for [administrative changes](#administrative-changes) |
 | `loop` | How detected live changes are handled |
+| `detection` | What counts as a credential, in addition to built-in detection |
+| `protected` | Access to a live file or directory, including its descendants |
 
-Only a `loop` policy can be limited to one instance. `loop-synchronisation.md` defines its settings and how they combine.
+Only a `loop` or `protected` policy can be limited to one instance. `loop-synchronisation.md` defines loop settings and
+how they combine. `sensitive-values.md` does so for `detection`, whose policies add up instead of replacing each other.
+None of these kinds asks for approvals, and changing one is an [administrative change](#administrative-changes) like any
+other.
+
+A protected path is a literal relative path in the live directory and each volume. Matching ignores case and respects
+directory boundaries. These policies are mandatory and take zero approvals. Every matching ancestor rule applies.
+Access requires `secret.reveal` where each rule is held, alongside the usual file permissions. Removing a rule requires
+both `policy.manage` and `secret.declassify` there.
 
 | Setting | Effect |
 | --- | --- |

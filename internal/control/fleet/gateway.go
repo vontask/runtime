@@ -57,10 +57,12 @@ func (handler *Handler) Gateway() http.Handler {
 	router.HandleFunc("POST "+protocol.PathOperations+"/{id}/renewals", handler.authenticated(handler.serveRenewal))
 	router.HandleFunc("POST "+protocol.PathOperations+"/{id}/results", handler.authenticated(handler.serveResult))
 	router.HandleFunc("POST "+protocol.PathEvidence, handler.authenticated(handler.serveEvidence))
+	router.HandleFunc("GET "+protocol.PathPolicies, handler.authenticated(handler.servePolicies))
 	router.HandleFunc("GET "+protocol.PathSessions, handler.authenticated(handler.serveSessions))
 	router.HandleFunc("GET "+protocol.PathBlobs+"/{digest}", handler.authenticated(handler.serveBlob))
 	router.HandleFunc("GET "+protocol.PathAssets+"/{digest}", handler.authenticated(handler.serveLocation))
 	router.HandleFunc("GET "+protocol.PathAssets+"/{digest}/content", handler.authenticated(handler.serveAsset))
+	router.HandleFunc("POST "+protocol.PathUploads, handler.authenticated(handler.serveUpload))
 	router.HandleFunc(protocol.PathTransfers+"/", handler.authenticated(handler.serveTransfers))
 	router.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		httpapi.Fail(w, r, fault.Missing("endpoint"))
@@ -317,6 +319,14 @@ func (handler *Handler) enrolAgent(ctx context.Context, body protocol.Enrolment)
 			return err
 		}
 
+		if handler.policies != nil {
+			identity.Key, err = handler.policies.PinKey(ctx, tx)
+
+			if err != nil {
+				return err
+			}
+		}
+
 		var enrolment, workspace uuid.UUID
 		var name *string
 		var usable bool
@@ -400,13 +410,43 @@ func (handler *Handler) serveReport(w http.ResponseWriter, r *http.Request, call
 		return err
 	}
 
-	verdict, err := handler.acceptReport(r.Context(), caller, report)
+	ctx := r.Context()
+	verdict, err := handler.acceptReport(ctx, caller, report)
 
 	if err != nil {
 		return err
 	}
 
+	if handler.policies != nil {
+		verdict.Policy, err = handler.policies.CurrentVersion(ctx, caller.workspace, caller.id)
+
+		// The report itself is stored. The agent keeps its bundle, whose freshness nothing has confirmed.
+		if err != nil {
+			slog.ErrorContext(ctx, "A policy bundle could not be checked.", "agent", caller.id, "error", err)
+
+			verdict.Policy = 0
+		}
+	}
+
 	httpapi.Respond(w, r, http.StatusOK, verdict)
+
+	return nil
+}
+
+func (handler *Handler) servePolicies(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {
+	if handler.policies == nil {
+		return fault.Missing("policy bundle")
+	}
+
+	bundle, err := handler.policies.ReadBundle(r.Context(), caller.id)
+
+	if err != nil {
+		return err
+	}
+
+	w.Header().Set("Cache-Control", "no-store")
+
+	httpapi.Respond(w, r, http.StatusOK, bundle)
 
 	return nil
 }

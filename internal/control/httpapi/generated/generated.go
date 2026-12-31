@@ -589,6 +589,42 @@ func (e DestinationStorageLockMode) Valid() bool {
 	}
 }
 
+// Defines values for DetectionIntake.
+const (
+	IntakeProtect DetectionIntake = "protect"
+	IntakeWarn    DetectionIntake = "warn"
+)
+
+// Valid indicates whether the value is a known member of the DetectionIntake enum.
+func (e DetectionIntake) Valid() bool {
+	switch e {
+	case IntakeProtect:
+		return true
+	case IntakeWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DetectionTreatment.
+const (
+	TreatmentOrdinary DetectionTreatment = "ordinary"
+	TreatmentSecret   DetectionTreatment = "secret"
+)
+
+// Valid indicates whether the value is a known member of the DetectionTreatment enum.
+func (e DetectionTreatment) Valid() bool {
+	switch e {
+	case TreatmentOrdinary:
+		return true
+	case TreatmentSecret:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiffStatus.
 const (
 	DiffStatusAdded   DiffStatus = "added"
@@ -952,6 +988,33 @@ func (e InstanceState) Valid() bool {
 	}
 }
 
+// Defines values for LiveApplicationState.
+const (
+	LiveApplicationStateApplying LiveApplicationState = "applying"
+	LiveApplicationStateBlocked  LiveApplicationState = "blocked"
+	LiveApplicationStateCurrent  LiveApplicationState = "current"
+	LiveApplicationStatePaused   LiveApplicationState = "paused"
+	LiveApplicationStateWaiting  LiveApplicationState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the LiveApplicationState enum.
+func (e LiveApplicationState) Valid() bool {
+	switch e {
+	case LiveApplicationStateApplying:
+		return true
+	case LiveApplicationStateBlocked:
+		return true
+	case LiveApplicationStateCurrent:
+		return true
+	case LiveApplicationStatePaused:
+		return true
+	case LiveApplicationStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoopApply.
 const (
 	ApplyLive   LoopApply = "live"
@@ -964,6 +1027,24 @@ func (e LoopApply) Valid() bool {
 	case ApplyLive:
 		return true
 	case ApplyManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopCredentials.
+const (
+	CredentialsAdopt   LoopCredentials = "adopt"
+	CredentialsProtect LoopCredentials = "protect"
+)
+
+// Valid indicates whether the value is a known member of the LoopCredentials enum.
+func (e LoopCredentials) Valid() bool {
+	switch e {
+	case CredentialsAdopt:
+		return true
+	case CredentialsProtect:
 		return true
 	default:
 		return false
@@ -1123,6 +1204,45 @@ func (e MasterKeyState) Valid() bool {
 	}
 }
 
+// Defines values for MetricKind.
+const (
+	Counter MetricKind = "counter"
+	Gauge   MetricKind = "gauge"
+)
+
+// Valid indicates whether the value is a known member of the MetricKind enum.
+func (e MetricKind) Valid() bool {
+	switch e {
+	case Counter:
+		return true
+	case Gauge:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MetricState.
+const (
+	MetricStateFresh   MetricState = "fresh"
+	MetricStateMissing MetricState = "missing"
+	MetricStateStale   MetricState = "stale"
+)
+
+// Valid indicates whether the value is a known member of the MetricState enum.
+func (e MetricState) Valid() bool {
+	switch e {
+	case MetricStateFresh:
+		return true
+	case MetricStateMissing:
+		return true
+	case MetricStateStale:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OperationAttemptState.
 const (
 	OperationAttemptStateCancelled OperationAttemptState = "cancelled"
@@ -1243,8 +1363,10 @@ const (
 	PermissionReleaseRead        Permission = "release.read"
 	PermissionScheduleManage     Permission = "schedule.manage"
 	PermissionScopeManage        Permission = "scope.manage"
+	PermissionSecretDeclassify   Permission = "secret.declassify"
 	PermissionSecretRead         Permission = "secret.read"
 	PermissionSecretReveal       Permission = "secret.reveal"
+	PermissionSecretUse          Permission = "secret.use"
 	PermissionSecretWrite        Permission = "secret.write"
 	PermissionTargetWrite        Permission = "target.write"
 	PermissionTokenManage        Permission = "token.manage"
@@ -1310,9 +1432,13 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionScopeManage:
 		return true
+	case PermissionSecretDeclassify:
+		return true
 	case PermissionSecretRead:
 		return true
 	case PermissionSecretReveal:
+		return true
+	case PermissionSecretUse:
 		return true
 	case PermissionSecretWrite:
 		return true
@@ -1331,7 +1457,9 @@ func (e Permission) Valid() bool {
 const (
 	PolicyAdministration PolicyKind = "administration"
 	PolicyDeployment     PolicyKind = "deployment"
+	PolicyDetection      PolicyKind = "detection"
 	PolicyLoop           PolicyKind = "loop"
+	PolicyProtected      PolicyKind = "protected"
 	PolicyPublication    PolicyKind = "publication"
 )
 
@@ -1342,7 +1470,11 @@ func (e PolicyKind) Valid() bool {
 		return true
 	case PolicyDeployment:
 		return true
+	case PolicyDetection:
+		return true
 	case PolicyLoop:
+		return true
+	case PolicyProtected:
 		return true
 	case PolicyPublication:
 		return true
@@ -1353,6 +1485,7 @@ func (e PolicyKind) Valid() bool {
 
 // Defines values for PolicyReason.
 const (
+	ReasonAdded        PolicyReason = "added"
 	ReasonMandatory    PolicyReason = "mandatory"
 	ReasonMostSpecific PolicyReason = "most_specific"
 	ReasonReplaced     PolicyReason = "replaced"
@@ -1361,6 +1494,8 @@ const (
 // Valid indicates whether the value is a known member of the PolicyReason enum.
 func (e PolicyReason) Valid() bool {
 	switch e {
+	case ReasonAdded:
+		return true
 	case ReasonMandatory:
 		return true
 	case ReasonMostSpecific:
@@ -1966,6 +2101,12 @@ func (e WebhookState) Valid() bool {
 // AccessRequestState defines model for AccessRequestState.
 type AccessRequestState string
 
+// AccessWarnings defines model for AccessWarnings.
+type AccessWarnings = []struct {
+	Message    string     `json:"message"`
+	Permission Permission `json:"permission"`
+}
+
 // AccountRecovery defines model for AccountRecovery.
 type AccountRecovery struct {
 	Code     string      `json:"code"`
@@ -2240,6 +2381,9 @@ type AssetVersion struct {
 	Failure *string `json:"failure,omitempty"`
 	Label   *string `json:"label,omitempty"`
 	Size    int64   `json:"size"`
+
+	// SourceInstanceID The instance whose live file became this version. Absent when a person or an import supplied the content.
+	SourceInstanceID *openapi_types.UUID `json:"sourceInstanceId,omitempty"`
 
 	// Verification `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
 	Verification *AssetVerification `json:"verification,omitempty"`
@@ -3078,8 +3222,11 @@ type Deployment struct {
 	ID               openapi_types.UUID `json:"id"`
 
 	// Kind `restart` restarts instances on the release they already have.
-	Kind    DeploymentKind `json:"kind"`
-	Message *string        `json:"message,omitempty"`
+	Kind DeploymentKind `json:"kind"`
+
+	// Live Whether the files are replaced while the application keeps running.
+	Live    bool    `json:"live"`
+	Message *string `json:"message,omitempty"`
 
 	// PreviousReleaseID The active release when the deployment started.
 	PreviousReleaseID *openapi_types.UUID `json:"previousReleaseId,omitempty"`
@@ -3245,6 +3392,35 @@ type DestinationUpdate struct {
 	Name       *string `json:"name,omitempty"`
 }
 
+// DetectionIntake `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found. The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default is `protect`.
+type DetectionIntake string
+
+// DetectionRule defines model for DetectionRule.
+type DetectionRule struct {
+	// Key The fields from the root of the document. `*` matches one field and `**` any number of them. Omit it for the whole file.
+	Key *[]string `json:"key,omitempty"`
+
+	// Pattern The files it applies to. `*` matches within one segment and `**` matches any number of segments.
+	Pattern string `json:"pattern"`
+	Reason  string `json:"reason"`
+
+	// Treatment `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
+	Treatment DetectionTreatment `json:"treatment"`
+
+	// Variable The variable that a `secret` rule uses for the value.
+	Variable *string `json:"variable,omitempty"`
+}
+
+// DetectionSettings Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+type DetectionSettings struct {
+	// Intake `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found. The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default is `protect`.
+	Intake *DetectionIntake `json:"intake,omitempty"`
+	Rules  *[]DetectionRule `json:"rules,omitempty"`
+}
+
+// DetectionTreatment `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
+type DetectionTreatment string
+
 // Diff defines model for Diff.
 type Diff struct {
 	// AfterWorkload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
@@ -3388,8 +3564,11 @@ type EffectiveFile struct {
 	Template   bool         `json:"template"`
 }
 
-// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. Without an environment, it leaves out what only one environment has.
+// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. For the kind `detection`, `detection` holds the rules of all policies in order. Without an environment, both leave out what only one environment has.
 type EffectivePolicy struct {
+	// Detection Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+	Detection *DetectionSettings `json:"detection,omitempty"`
+
 	// Loop How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
 	Loop    *LoopSettings  `json:"loop,omitempty"`
 	Sources []PolicySource `json:"sources"`
@@ -3599,6 +3778,9 @@ type FileEntry struct {
 	ModifiedAt time.Time `json:"modifiedAt"`
 	Name       string    `json:"name"`
 
+	// Preview A masked preview in place of contents the caller cannot reveal. Never use it as an edit.
+	Preview *string `json:"preview,omitempty"`
+
 	// Rendered Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.
 	Rendered bool `json:"rendered"`
 
@@ -3743,7 +3925,8 @@ type Grant struct {
 	Subject  Subject            `json:"subject"`
 
 	// Waiting Included instances that wait for approval.
-	Waiting int `json:"waiting"`
+	Waiting  int             `json:"waiting"`
+	Warnings *AccessWarnings `json:"warnings,omitempty"`
 }
 
 // GrantCreate defines model for GrantCreate.
@@ -4294,8 +4477,9 @@ type InstanceGrant struct {
 	RoleID *openapi_types.UUID `json:"roleId,omitempty"`
 
 	// RoleName The name of a custom role.
-	RoleName *string `json:"roleName,omitempty"`
-	Subject  Subject `json:"subject"`
+	RoleName *string         `json:"roleName,omitempty"`
+	Subject  Subject         `json:"subject"`
+	Warnings *AccessWarnings `json:"warnings,omitempty"`
 }
 
 // InstanceGrantCreate defines model for InstanceGrantCreate.
@@ -4320,6 +4504,49 @@ type InstanceGrantPage struct {
 // InstanceLabels defines model for InstanceLabels.
 type InstanceLabels struct {
 	Labels map[string]string `json:"labels"`
+}
+
+// InstanceMetric defines model for InstanceMetric.
+type InstanceMetric struct {
+	ApplicationID   openapi_types.UUID `json:"applicationId"`
+	EnvironmentID   openapi_types.UUID `json:"environmentId"`
+	InstanceID      openapi_types.UUID `json:"instanceId"`
+	InstanceName    string             `json:"instanceName"`
+	IntervalSeconds int                `json:"intervalSeconds"`
+
+	// Kind A gauge rises and falls. A counter only rises until the application starts again.
+	Kind       MetricKind `json:"kind"`
+	MeasuredAt *time.Time `json:"measuredAt,omitempty"`
+	Name       string     `json:"name"`
+
+	// Points The last value of every five minutes for six hours, oldest first. Only for a single instance.
+	Points *[]MetricPoint `json:"points,omitempty"`
+
+	// Problem Why the last attempt failed: `unsupported`, `not_running`, `unreachable`, `timeout`, `status`, `too_large`, `malformed`, `absent`, `ambiguous`, or `out_of_range`.
+	Problem *string `json:"problem,omitempty"`
+
+	// RatePerSecond The increase of a counter. Absent until one process has been read twice.
+	RatePerSecond *float64 `json:"ratePerSecond,omitempty"`
+
+	// State Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never read, which never appears as zero.
+	State MetricState `json:"state"`
+
+	// Unit Empty when the workload names none.
+	Unit string `json:"unit"`
+
+	// Value The last value that was read. Absent when there is none.
+	Value *float64 `json:"value,omitempty"`
+}
+
+// InstanceMetricList defines model for InstanceMetricList.
+type InstanceMetricList struct {
+	Items []InstanceMetric `json:"items"`
+}
+
+// InstanceMetricPage defines model for InstanceMetricPage.
+type InstanceMetricPage struct {
+	Items      []InstanceMetric `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
 }
 
 // InstanceObserved defines model for InstanceObserved.
@@ -4402,6 +4629,29 @@ type LinkedIdentity struct {
 	ProviderName string             `json:"providerName"`
 }
 
+// LiveApplication How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else.
+type LiveApplication struct {
+	// Code Why the revision is not in place. `restart_required` means that more than files changed, so only an ordinary deployment applies it.
+	//
+	// Example: restart_required
+	Code         *string             `json:"code,omitempty"`
+	DeploymentID *openapi_types.UUID `json:"deploymentId,omitempty"`
+	Message      *string             `json:"message,omitempty"`
+
+	// Path The file that the reason is about.
+	Path *string `json:"path,omitempty"`
+
+	// Revision The newest revision that was compared with the active release.
+	Revision int64 `json:"revision"`
+
+	// State `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once the reason has passed. `paused` leaves a newer decision about the target alone until the next revision. `blocked` needs somebody to act.
+	State     LiveApplicationState `json:"state"`
+	UpdatedAt time.Time            `json:"updatedAt"`
+}
+
+// LiveApplicationState `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once the reason has passed. `paused` leaves a newer decision about the target alone until the next revision. `blocked` needs somebody to act.
+type LiveApplicationState string
+
 // LivePath A path below the instance's live directory, with forward slashes.
 type LivePath = string
 
@@ -4414,6 +4664,9 @@ type LoopChurn struct {
 	QuietMinutes  int `json:"quietMinutes"`
 	WindowMinutes int `json:"windowMinutes"`
 }
+
+// LoopCredentials `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
+type LoopCredentials string
 
 // LoopDestination defines model for LoopDestination.
 type LoopDestination string
@@ -4473,7 +4726,10 @@ type LoopSettings struct {
 	Assets *bool `json:"assets,omitempty"`
 
 	// Churn Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is then published, once every `quietMinutes`.
-	Churn       *LoopChurn       `json:"churn,omitempty"`
+	Churn *LoopChurn `json:"churn,omitempty"`
+
+	// Credentials `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
+	Credentials *LoopCredentials `json:"credentials,omitempty"`
 	Destination *LoopDestination `json:"destination,omitempty"`
 
 	// Discovery Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all others. A policy limited to a path cannot have any.
@@ -4627,6 +4883,46 @@ type MemberPage struct {
 	NextCursor *string  `json:"nextCursor,omitempty"`
 }
 
+// MetricKind A gauge rises and falls. A counter only rises until the application starts again.
+type MetricKind string
+
+// MetricPage defines model for MetricPage.
+type MetricPage struct {
+	// Incomplete Whether the chosen scope has instances with metrics that the caller may not read. Their values are left out.
+	Incomplete bool            `json:"incomplete"`
+	Items      []MetricSummary `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// MetricPoint defines model for MetricPoint.
+type MetricPoint struct {
+	MeasuredAt    time.Time `json:"measuredAt"`
+	RatePerSecond *float64  `json:"ratePerSecond,omitempty"`
+	Value         float64   `json:"value"`
+}
+
+// MetricState Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never read, which never appears as zero.
+type MetricState string
+
+// MetricSummary One metric over several instances. Metrics with the same name and another unit or kind are summarised apart. The four statistics use the values of gauges and the increase per second of counters, only from fresh instances. They are absent when `covered` is zero.
+type MetricSummary struct {
+	Average *float64 `json:"average,omitempty"`
+
+	// Covered How many instances the statistics include. Fewer than `fresh` only when a counter has no rate yet.
+	Covered int `json:"covered"`
+	Fresh   int `json:"fresh"`
+
+	// Kind A gauge rises and falls. A counter only rises until the application starts again.
+	Kind    MetricKind `json:"kind"`
+	Maximum *float64   `json:"maximum,omitempty"`
+	Minimum *float64   `json:"minimum,omitempty"`
+	Missing int        `json:"missing"`
+	Name    string     `json:"name"`
+	Stale   int        `json:"stale"`
+	Sum     *float64   `json:"sum,omitempty"`
+	Unit    string     `json:"unit"`
+}
+
 // NewPassword defines model for NewPassword.
 type NewPassword = string
 
@@ -4736,12 +5032,12 @@ type Policy struct {
 	ID            openapi_types.UUID  `json:"id"`
 	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind    PolicyKind         `json:"kind"`
 	Path    *string            `json:"path,omitempty"`
 	ScopeID openapi_types.UUID `json:"scopeId"`
 
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings  PolicySettings `json:"settings"`
 	UpdatedAt time.Time      `json:"updatedAt"`
 	Version   int            `json:"version"`
@@ -4752,21 +5048,21 @@ type PolicyCreate struct {
 	// EnvironmentID Omit to cover every environment.
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// InstanceID Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
+	// InstanceID Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
 	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind PolicyKind `json:"kind"`
 
-	// Path Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments.
+	// Path Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy requires a literal file or folder path and applies to the live directory and volumes.
 	Path    *string            `json:"path,omitempty"`
 	ScopeID openapi_types.UUID `json:"scopeId"`
 
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings PolicySettings `json:"settings"`
 }
 
-// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 type PolicyKind string
 
 // PolicyPage defines model for PolicyPage.
@@ -4775,13 +5071,16 @@ type PolicyPage struct {
 	NextCursor *string  `json:"nextCursor,omitempty"`
 }
 
-// PolicyReason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+// PolicyReason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
 type PolicyReason string
 
-// PolicySettings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+// PolicySettings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 type PolicySettings struct {
 	// Approvals How many different people must approve.
 	Approvals int `json:"approvals"`
+
+	// Detection Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+	Detection *DetectionSettings `json:"detection,omitempty"`
 
 	// Loop How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
 	Loop *LoopSettings `json:"loop,omitempty"`
@@ -4804,13 +5103,13 @@ type PolicySource struct {
 	Applies bool   `json:"applies"`
 	Policy  Policy `json:"policy"`
 
-	// Reason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+	// Reason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
 	Reason PolicyReason `json:"reason"`
 }
 
 // PolicyUpdate defines model for PolicyUpdate.
 type PolicyUpdate struct {
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings PolicySettings `json:"settings"`
 
 	// Version The version being replaced.
@@ -4826,7 +5125,7 @@ type PolicyVersion struct {
 	// Deleted The policy ended with this version.
 	Deleted bool `json:"deleted"`
 
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings PolicySettings `json:"settings"`
 	Version  int            `json:"version"`
 }
@@ -5129,7 +5428,7 @@ type Requirement struct {
 	Approvals     int                 `json:"approvals"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind      PolicyKind `json:"kind"`
 	Mandatory bool       `json:"mandatory"`
 	Met       bool       `json:"met"`
@@ -5175,9 +5474,10 @@ type RetainedData struct {
 	Volumes      []RetainedVolume   `json:"volumes"`
 }
 
-// RetainedDataList defines model for RetainedDataList.
-type RetainedDataList struct {
-	Items []RetainedData `json:"items"`
+// RetainedDataPage defines model for RetainedDataPage.
+type RetainedDataPage struct {
+	Items      []RetainedData `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
 }
 
 // RetainedVolume defines model for RetainedVolume.
@@ -5250,14 +5550,16 @@ type RoleDefinition struct {
 	Permissions []Permission        `json:"permissions"`
 
 	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
-	Role      Role       `json:"role"`
-	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
-	Version   *int       `json:"version,omitempty"`
+	Role      Role            `json:"role"`
+	UpdatedAt *time.Time      `json:"updatedAt,omitempty"`
+	Version   *int            `json:"version,omitempty"`
+	Warnings  *AccessWarnings `json:"warnings,omitempty"`
 }
 
 // RoleList defines model for RoleList.
 type RoleList struct {
-	Items []RoleDefinition `json:"items"`
+	Items    []RoleDefinition `json:"items"`
+	Warnings *AccessWarnings  `json:"warnings,omitempty"`
 }
 
 // RolePermissions defines model for RolePermissions.
@@ -5666,9 +5968,12 @@ type Target struct {
 	EnvironmentID   openapi_types.UUID  `json:"environmentId"`
 	ID              openapi_types.UUID  `json:"id"`
 	Labels          Labels              `json:"labels"`
-	MaxUnavailable  int                 `json:"maxUnavailable"`
-	Provider        string              `json:"provider"`
-	Replicas        int                 `json:"replicas"`
+
+	// Live How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else.
+	Live           *LiveApplication `json:"live,omitempty"`
+	MaxUnavailable int              `json:"maxUnavailable"`
+	Provider       string           `json:"provider"`
+	Replicas       int              `json:"replicas"`
 
 	// Status Instance counts from the latest agent reports.
 	Status    TargetStatus `json:"status"`
@@ -6354,13 +6659,17 @@ type Workload struct {
 	Install *Procedure `json:"install,omitempty"`
 
 	// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
-	Limits    *Limits    `json:"limits,omitempty"`
-	Live      *bool      `json:"live,omitempty"`
-	Mount     *string    `json:"mount,omitempty"`
-	Ports     *[]Port    `json:"ports,omitempty"`
-	Readiness *Readiness `json:"readiness,omitempty"`
-	Resources *Resources `json:"resources,omitempty"`
-	Rollout   *Rollout   `json:"rollout,omitempty"`
+	Limits *Limits `json:"limits,omitempty"`
+	Live   *bool   `json:"live,omitempty"`
+
+	// Metrics Numbers that the application publishes about itself in the Prometheus text format.
+	Metrics   *WorkloadMetrics   `json:"metrics,omitempty"`
+	Mount     *string            `json:"mount,omitempty"`
+	Ports     *[]Port            `json:"ports,omitempty"`
+	Readiness *Readiness         `json:"readiness,omitempty"`
+	Resources *Resources         `json:"resources,omitempty"`
+	Rollout   *Rollout           `json:"rollout,omitempty"`
+	Settings  *[]WorkloadSetting `json:"settings,omitempty"`
 
 	// Stop How the application is asked to stop. The default is the stop signal of its image.
 	Stop        *StopRequest `json:"stop,omitempty"`
@@ -6376,6 +6685,49 @@ type Workload struct {
 
 // WorkloadDocument A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 type WorkloadDocument = json.RawMessage
+
+// WorkloadMetric defines model for WorkloadMetric.
+type WorkloadMetric struct {
+	// Kind `gauge` or `counter`. Defaults to `gauge`.
+	Kind *string `json:"kind,omitempty"`
+
+	// Labels Only series with all of these values.
+	Labels *map[string]string `json:"labels,omitempty"`
+
+	// Series The name that the application uses. Defaults to the metric's own name.
+	Series *string `json:"series,omitempty"`
+
+	// Sum Add every selected series. Without it, several are the problem `ambiguous`.
+	Sum *bool `json:"sum,omitempty"`
+
+	// Unit Shown beside the value and never converted.
+	Unit *string `json:"unit,omitempty"`
+}
+
+// WorkloadMetrics Numbers that the application publishes about itself in the Prometheus text format.
+type WorkloadMetrics struct {
+	// IntervalSeconds How often the agent reads them, from 10 to 3600. Defaults to 30.
+	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
+
+	// Path Defaults to `/metrics`.
+	Path *string `json:"path,omitempty"`
+
+	// Port The name of a TCP port of the workload.
+	Port string `json:"port"`
+
+	// Values At most 20 metrics by the name they are shown under. Everything else the application publishes is ignored.
+	Values map[string]WorkloadMetric `json:"values"`
+}
+
+// WorkloadSetting Values that Runtime changes in a live file of the application before each start.
+type WorkloadSetting struct {
+	// Format One of `yaml`, `json`, `toml`, and `properties`. The file extension decides when absent.
+	Format *string `json:"format,omitempty"`
+
+	// Patch A semantic patch without expectations.
+	Patch map[string]any `json:"patch"`
+	Path  string         `json:"path"`
+}
 
 // Workspace defines model for Workspace.
 type Workspace struct {
@@ -6485,6 +6837,9 @@ type InstancePath = openapi_types.UUID
 
 // Limit defines model for Limit.
 type Limit = int
+
+// MetricScopeFilter defines model for MetricScopeFilter.
+type MetricScopeFilter = openapi_types.UUID
 
 // PolicyPath defines model for PolicyPath.
 type PolicyPath = openapi_types.UUID
@@ -7075,6 +7430,29 @@ type ListMembersParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListMetricsParams defines parameters for ListMetrics.
+type ListMetricsParams struct {
+	// ScopeID Only instances of this application or group, including the members that a group includes. Absent means the whole workspace.
+	ScopeID       *MetricScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	EnvironmentID *EnvironmentFilter `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Limit         *Limit             `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMetricInstancesParams defines parameters for ListMetricInstances.
+type ListMetricInstancesParams struct {
+	// ScopeID Only instances of this application or group, including the members that a group includes. Absent means the whole workspace.
+	ScopeID       *MetricScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	EnvironmentID *EnvironmentFilter `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	State         *MetricState       `form:"state,omitempty" json:"state,omitempty"`
+	Limit         *Limit             `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListOperationsParams defines parameters for ListOperations.
 type ListOperationsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -7153,6 +7531,10 @@ type ReadReleaseParams struct {
 // ListRetainedDataParams defines parameters for ListRetainedData.
 type ListRetainedDataParams struct {
 	AgentID *AgentFilter `form:"agentId,omitempty" json:"agentId,omitempty"`
+	Limit   *Limit       `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // PreviewContentRetentionParams defines parameters for PreviewContentRetention.
@@ -7758,6 +8140,9 @@ type ServerInterface interface {
 	// GetAccountSecurity Read how the signed-in user can prove who they are.
 	// (GET /me/security)
 	GetAccountSecurity(w http.ResponseWriter, r *http.Request)
+	// GetContract Read this document as the server uses it.
+	// (GET /openapi.yaml)
+	GetContract(w http.ResponseWriter, r *http.Request)
 	// CreateSession Sign in with an email address and password.
 	// (POST /sessions)
 	CreateSession(w http.ResponseWriter, r *http.Request)
@@ -8136,6 +8521,9 @@ type ServerInterface interface {
 	// SetInstanceLabels Replace the labels of an instance.
 	// (PUT /workspaces/{workspaceId}/instances/{instanceId}/labels)
 	SetInstanceLabels(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
+	// GetInstanceMetrics Report the application's own metrics of one instance, with their recent history.
+	// (GET /workspaces/{workspaceId}/instances/{instanceId}/metrics)
+	GetInstanceMetrics(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/usage)
 	GetInstanceUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID)
@@ -8151,6 +8539,12 @@ type ServerInterface interface {
 	// DeleteMember Remove a member and all of their grants in the workspace.
 	// (DELETE /workspaces/{workspaceId}/members/{userId})
 	DeleteMember(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, userID openapi_types.UUID)
+	// ListMetrics Summarise the applications' own metrics over the instances the caller may read.
+	// (GET /workspaces/{workspaceId}/metrics)
+	ListMetrics(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListMetricsParams)
+	// ListMetricInstances List what each instance reports for one metric.
+	// (GET /workspaces/{workspaceId}/metrics/{metricName}/instances)
+	ListMetricInstances(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, metricName string, params ListMetricInstancesParams)
 	// ListOperations List operations, newest first.
 	// (GET /workspaces/{workspaceId}/operations)
 	ListOperations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListOperationsParams)
@@ -9281,6 +9675,20 @@ func (siw *ServerInterfaceWrapper) GetAccountSecurity(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAccountSecurity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetContract operation middleware
+func (siw *ServerInterfaceWrapper) GetContract(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContract(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15091,6 +15499,41 @@ func (siw *ServerInterfaceWrapper) SetInstanceLabels(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetInstanceMetrics operation middleware
+func (siw *ServerInterfaceWrapper) GetInstanceMetrics(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInstanceMetrics(w, r, workspaceID, instanceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInstanceUsage operation middleware
 func (siw *ServerInterfaceWrapper) GetInstanceUsage(w http.ResponseWriter, r *http.Request) {
 
@@ -15301,6 +15744,190 @@ func (siw *ServerInterfaceWrapper) DeleteMember(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteMember(w, r, workspaceID, userID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMetrics operation middleware
+func (siw *ServerInterfaceWrapper) ListMetrics(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMetricsParams
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMetrics(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMetricInstances operation middleware
+func (siw *ServerInterfaceWrapper) ListMetricInstances(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "metricName" -------------
+	var metricName string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "metricName", r.PathValue("metricName"), &metricName, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "metricName", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMetricInstancesParams
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMetricInstances(w, r, workspaceID, metricName, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16571,6 +17198,32 @@ func (siw *ServerInterfaceWrapper) ListRetainedData(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "agentId"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
 		}
 		return
 	}
@@ -20260,6 +20913,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/version", wrapper.GetBuild)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/openapi.yaml", wrapper.GetContract)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/setup", wrapper.GetSetup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/setup", wrapper.CompleteSetup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sessions", wrapper.CreateSession)
@@ -20467,6 +21121,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/operations", wrapper.ListOperations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/operations/{operationId}", wrapper.GetOperation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/usage", wrapper.GetInstanceUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/metrics", wrapper.GetInstanceMetrics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/metrics", wrapper.ListMetrics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/metrics/{metricName}/instances", wrapper.ListMetricInstances)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/console/stream", wrapper.StreamConsole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/console/history", wrapper.ReadConsole)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/console/commands", wrapper.SendConsoleCommand)

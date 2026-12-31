@@ -38,7 +38,7 @@ func TestLoopSettingsAreCompleteAndConsistent(t *testing.T) {
 	content, _ := json.Marshal(found)
 
 	const want = `{"apply":"manual","assets":false,"churn":{"changes":5,"quietMinutes":30,"windowMinutes":60},` +
-		`"destination":"environment","drift":"restore","followUp":"escalate","freshnessHours":24,` +
+		`"credentials":"protect","destination":"environment","drift":"restore","followUp":"escalate","freshnessHours":24,` +
 		`"loss":{"files":5,"percent":50},"mode":"authoritative","noncompliance":{"action":"continue"},` +
 		`"representation":"patch","settleSeconds":3,"volatile":[]}`
 
@@ -67,6 +67,7 @@ func TestLoopSettingsAreCompleteAndConsistent(t *testing.T) {
 		{loops(discovers(object{"pattern": "plugins/["})), "discovery pattern"},
 		{loops(discovers(object{"pattern": "a", "exclude": true, "content": true})), "leaves out"},
 		{loops(discovers(object{"pattern": "a", "adopt": true})), "Only a policy limited"},
+		{loops(object{"credentials": "adopt"}), "adopt credentials"},
 		{loops(object{"mode": "sometimes"}), "mode"},
 		{loops(object{}, object{"approvals": 1}), "asks for no approvals"},
 		{asks(0, object{"separateAuthors": false}), "needs its settings"},
@@ -132,6 +133,9 @@ func TestDirectPolicyNeedsPublication(t *testing.T) {
 
 	refuse(t, f.ada, "forbidden", post, path,
 		policyBody("loop", f.app, loops(discovers(object{"pattern": "a", "adopt": true})), only(f.preview)))
+
+	refuse(t, f.ada, "forbidden", post, path,
+		policyBody("loop", f.app, loops(object{"credentials": "adopt"}), only(f.preview)))
 
 	mine := expect[generated.Policy](t, f.ada, 201, post, path, policyBody("loop", f.app, loops(object{})))
 	theirs := f.policy(t, "loop", f.left, direct)

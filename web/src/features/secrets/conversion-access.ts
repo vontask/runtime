@@ -14,7 +14,7 @@ export interface Conversion {
 export const PROTECTION_PERMISSION: Permission = "secret.write";
 
 /** Needed at a variable's place to publish the value of its secret as plaintext. */
-export const EXPOSURE_PERMISSION: Permission = "secret.reveal";
+export const EXPOSURE_PERMISSION: Permission = "secret.declassify";
 
 /** The conversion that a published variable can take, by what it holds now. */
 export function readTarget({variable}: Schema<"Entry">): ConversionTarget | undefined {

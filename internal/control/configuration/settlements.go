@@ -23,7 +23,7 @@ const (
 	protectionPermission = access.SecretWrite
 
 	// exposurePermission is needed where a secret is held to turn a variable that refers to it into plaintext.
-	exposurePermission = access.SecretReveal
+	exposurePermission = access.SecretDeclassify
 )
 
 // settlement is what the publication of one conversion stores. Exactly one of literal and secret goes into the entry.

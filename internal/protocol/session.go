@@ -45,6 +45,8 @@ type Session struct {
 	// Reveal allows access to rendered files, which may hold secrets.
 	Reveal bool `json:"reveal,omitempty"`
 
+	Protected Protection `json:"protected,omitempty"`
+
 	// Managed allows changes to files that the active release owns.
 	Managed bool `json:"managed,omitempty"`
 

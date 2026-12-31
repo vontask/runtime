@@ -25,7 +25,7 @@ func main() {
 
 func run(ctx context.Context, arguments []string) error {
 	if len(arguments) == 0 {
-		return errors.New("expected up, reset, logs, or drift")
+		return errors.New("expected up, reset, logs, drift, or contract")
 	}
 
 	root, err := os.Getwd()
@@ -47,6 +47,8 @@ func run(ctx context.Context, arguments []string) error {
 		return logs(ctx, root, arguments[1:])
 	case "drift":
 		return drift(ctx, arguments[1:])
+	case "contract":
+		return review(arguments[1:])
 	}
 
 	return fmt.Errorf("unknown command %q", arguments[0])

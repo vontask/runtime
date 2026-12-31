@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/openapi.yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read this document as the server uses it. */
+        get: operations["getContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setup": {
         parameters: {
             query?: never;
@@ -2273,7 +2290,7 @@ export interface paths {
         put?: never;
         /**
          * Turn published variables into secrets, or variables that refer to secrets into plaintext.
-         * @description Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+         * @description Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.declassify` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
          */
         post: operations["convertVariables"];
         delete?: never;
@@ -3479,6 +3496,65 @@ export interface paths {
         };
         /** Report what an instance uses now and used in the last day. */
         get: operations["getInstanceUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /** Report the application's own metrics of one instance, with their recent history. */
+        get: operations["getInstanceMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Summarise the applications' own metrics over the instances the caller may read. */
+        get: operations["listMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/metrics/{metricName}/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                metricName: string;
+            };
+            cookie?: never;
+        };
+        /** List what each instance reports for one metric. */
+        get: operations["listMetricInstances"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4785,7 +4861,7 @@ export interface components {
          */
         Role: "viewer" | "developer" | "operator" | "admin" | "auditor" | "custom";
         /** @enum {string} */
-        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "group.manage";
+        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "secret.use" | "secret.declassify" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "group.manage";
         Workspace: {
             /** Format: uuid */
             id: string;
@@ -4831,6 +4907,7 @@ export interface components {
             password?: components["schemas"]["NewPassword"];
         };
         Grant: {
+            warnings?: components["schemas"]["AccessWarnings"];
             /** Format: uuid */
             id: string;
             subject: components["schemas"]["Subject"];
@@ -4897,7 +4974,12 @@ export interface components {
             applicationIds?: string[];
             instanceIds?: string[];
         };
+        AccessWarnings: {
+            permission: components["schemas"]["Permission"];
+            message: string;
+        }[];
         RoleDefinition: {
+            warnings?: components["schemas"]["AccessWarnings"];
             role: components["schemas"]["Role"];
             /**
              * Format: uuid
@@ -4912,6 +4994,7 @@ export interface components {
             updatedAt?: string;
         };
         RoleList: {
+            warnings?: components["schemas"]["AccessWarnings"];
             items: components["schemas"]["RoleDefinition"][];
         };
         RolePermissions: components["schemas"]["Permission"][];
@@ -5370,6 +5453,11 @@ export interface components {
             verified?: number;
             /** @description Why verification failed, such as `digest_mismatch`. */
             failure?: string;
+            /**
+             * Format: uuid
+             * @description The instance whose live file became this version. Absent when a person or an import supplied the content.
+             */
+            sourceInstanceId?: string;
             author: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;
@@ -6211,10 +6299,22 @@ export interface components {
             rollout?: components["schemas"]["Rollout"];
             limits?: components["schemas"]["Limits"];
             volumes?: components["schemas"]["Volume"][];
+            settings?: components["schemas"]["WorkloadSetting"][];
+            metrics?: components["schemas"]["WorkloadMetrics"];
             crash?: components["schemas"]["CrashPolicy"];
             install?: components["schemas"]["Procedure"];
             upgrade?: components["schemas"]["Procedure"];
             stop?: components["schemas"]["StopRequest"];
+        };
+        /** @description Values that Runtime changes in a live file of the application before each start. */
+        WorkloadSetting: {
+            path: string;
+            /** @description One of `yaml`, `json`, `toml`, and `properties`. The file extension decides when absent. */
+            format?: string;
+            /** @description A semantic patch without expectations. */
+            patch: {
+                [key: string]: unknown;
+            };
         };
         /** @description A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. */
         Procedure: {
@@ -6365,6 +6465,33 @@ export interface components {
             /** Format: uuid */
             activeReleaseId?: string;
             status: components["schemas"]["TargetStatus"];
+            live?: components["schemas"]["LiveApplication"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once the reason has passed. `paused` leaves a newer decision about the target alone until the next revision. `blocked` needs somebody to act.
+         * @enum {string}
+         */
+        LiveApplicationState: "current" | "applying" | "waiting" | "paused" | "blocked";
+        /** @description How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else. */
+        LiveApplication: {
+            state: components["schemas"]["LiveApplicationState"];
+            /**
+             * Format: int64
+             * @description The newest revision that was compared with the active release.
+             */
+            revision: number;
+            /**
+             * @description Why the revision is not in place. `restart_required` means that more than files changed, so only an ordinary deployment applies it.
+             * @example restart_required
+             */
+            code?: string;
+            message?: string;
+            /** @description The file that the reason is about. */
+            path?: string;
+            /** Format: uuid */
+            deploymentId?: string;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -6430,6 +6557,8 @@ export interface components {
              * @description The failed deployment that this one undoes.
              */
             rollbackOf?: string;
+            /** @description Whether the files are replaced while the application keeps running. */
+            live: boolean;
             progress: components["schemas"]["DeploymentProgress"];
             /** @description Progress on each instance. Present only when reading one deployment. */
             steps?: components["schemas"]["DeploymentStep"][];
@@ -6461,11 +6590,11 @@ export interface components {
             releaseId: string;
         };
         /**
-         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
          * @enum {string}
          */
-        PolicyKind: "publication" | "deployment" | "administration" | "loop";
-        /** @description A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out. */
+        PolicyKind: "publication" | "deployment" | "administration" | "loop" | "detection" | "protected";
+        /** @description A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out. */
         PolicySettings: {
             /** @description Keep these requirements for every more specific place as well. */
             mandatory: boolean;
@@ -6478,6 +6607,32 @@ export interface components {
             /** @description Stop anyone who approved the change from carrying it out. */
             separatePublisher: boolean;
             loop?: components["schemas"]["LoopSettings"];
+            detection?: components["schemas"]["DetectionSettings"];
+        };
+        /** @description Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others. */
+        DetectionSettings: {
+            rules?: components["schemas"]["DetectionRule"][];
+            intake?: components["schemas"]["DetectionIntake"];
+        };
+        /**
+         * @description `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found. The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default is `protect`.
+         * @enum {string}
+         */
+        DetectionIntake: "protect" | "warn";
+        /**
+         * @description `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
+         * @enum {string}
+         */
+        DetectionTreatment: "secret" | "ordinary";
+        DetectionRule: {
+            /** @description The files it applies to. `*` matches within one segment and `**` matches any number of segments. */
+            pattern: string;
+            /** @description The fields from the root of the document. `*` matches one field and `**` any number of them. Omit it for the whole file. */
+            key?: string[];
+            treatment: components["schemas"]["DetectionTreatment"];
+            /** @description The variable that a `secret` rule uses for the value. */
+            variable?: string;
+            reason: string;
         };
         /**
          * @description What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
@@ -6522,6 +6677,11 @@ export interface components {
             action: components["schemas"]["LoopResponse"];
         };
         /**
+         * @description `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
+         * @enum {string}
+         */
+        LoopCredentials: "protect" | "adopt";
+        /**
          * @description `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
          * @enum {string}
          */
@@ -6559,6 +6719,7 @@ export interface components {
             noncompliance?: components["schemas"]["LoopNoncompliance"];
             discovery?: components["schemas"]["LoopDiscovery"];
             representation?: components["schemas"]["LoopRepresentation"];
+            credentials?: components["schemas"]["LoopCredentials"];
             /** @description Upload changed binaries of managed assets and treat them like other changes. */
             assets?: boolean;
         };
@@ -6573,10 +6734,10 @@ export interface components {
             environmentId?: string;
             /**
              * Format: uuid
-             * @description Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
+             * @description Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
              */
             instanceId?: string;
-            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. */
+            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy requires a literal file or folder path and applies to the live directory and volumes. */
             path?: string;
             settings: components["schemas"]["PolicySettings"];
         };
@@ -6622,19 +6783,20 @@ export interface components {
             nextCursor?: string;
         };
         /**
-         * @description A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+         * @description A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
          * @enum {string}
          */
-        PolicyReason: "most_specific" | "mandatory" | "replaced";
+        PolicyReason: "most_specific" | "mandatory" | "replaced" | "added";
         PolicySource: {
             policy: components["schemas"]["Policy"];
             applies: boolean;
             reason: components["schemas"]["PolicyReason"];
         };
-        /** @description Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. Without an environment, it leaves out what only one environment has. */
+        /** @description Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. For the kind `detection`, `detection` holds the rules of all policies in order. Without an environment, both leave out what only one environment has. */
         EffectivePolicy: {
             sources: components["schemas"]["PolicySource"][];
             loop?: components["schemas"]["LoopSettings"];
+            detection?: components["schemas"]["DetectionSettings"];
         };
         /** @description What one policy version asks of this change when the caller carries it out. */
         Requirement: {
@@ -7057,6 +7219,7 @@ export interface components {
         };
         /** @description A grant on one instance. */
         InstanceGrant: {
+            warnings?: components["schemas"]["AccessWarnings"];
             /** Format: uuid */
             id: string;
             instance: components["schemas"]["InstanceSummary"];
@@ -7416,8 +7579,9 @@ export interface components {
              */
             replace?: boolean;
         };
-        RetainedDataList: {
+        RetainedDataPage: {
             items: components["schemas"]["RetainedData"][];
+            nextCursor?: string;
         };
         Registry: {
             host: string;
@@ -7619,6 +7783,114 @@ export interface components {
             /** @description The last measurement of every five minutes for one day, oldest first. */
             points: components["schemas"]["Usage"][];
         };
+        /**
+         * @description A gauge rises and falls. A counter only rises until the application starts again.
+         * @enum {string}
+         */
+        MetricKind: "gauge" | "counter";
+        /**
+         * @description Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never read, which never appears as zero.
+         * @enum {string}
+         */
+        MetricState: "fresh" | "stale" | "missing";
+        /** @description Numbers that the application publishes about itself in the Prometheus text format. */
+        WorkloadMetrics: {
+            /** @description The name of a TCP port of the workload. */
+            port: string;
+            /** @description Defaults to `/metrics`. */
+            path?: string;
+            /** @description How often the agent reads them, from 10 to 3600. Defaults to 30. */
+            intervalSeconds?: number;
+            /** @description At most 20 metrics by the name they are shown under. Everything else the application publishes is ignored. */
+            values: {
+                [key: string]: components["schemas"]["WorkloadMetric"];
+            };
+        };
+        WorkloadMetric: {
+            /** @description The name that the application uses. Defaults to the metric's own name. */
+            series?: string;
+            /** @description Only series with all of these values. */
+            labels?: {
+                [key: string]: string;
+            };
+            /** @description Shown beside the value and never converted. */
+            unit?: string;
+            /** @description `gauge` or `counter`. Defaults to `gauge`. */
+            kind?: string;
+            /** @description Add every selected series. Without it, several are the problem `ambiguous`. */
+            sum?: boolean;
+        };
+        MetricPoint: {
+            /** Format: date-time */
+            measuredAt: string;
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            ratePerSecond?: number;
+        };
+        InstanceMetric: {
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            name: string;
+            /** @description Empty when the workload names none. */
+            unit: string;
+            kind: components["schemas"]["MetricKind"];
+            intervalSeconds: number;
+            state: components["schemas"]["MetricState"];
+            /**
+             * Format: double
+             * @description The last value that was read. Absent when there is none.
+             */
+            value?: number;
+            /**
+             * Format: double
+             * @description The increase of a counter. Absent until one process has been read twice.
+             */
+            ratePerSecond?: number;
+            /** Format: date-time */
+            measuredAt?: string;
+            /** @description Why the last attempt failed: `unsupported`, `not_running`, `unreachable`, `timeout`, `status`, `too_large`, `malformed`, `absent`, `ambiguous`, or `out_of_range`. */
+            problem?: string;
+            /** @description The last value of every five minutes for six hours, oldest first. Only for a single instance. */
+            points?: components["schemas"]["MetricPoint"][];
+        };
+        InstanceMetricList: {
+            items: components["schemas"]["InstanceMetric"][];
+        };
+        InstanceMetricPage: {
+            items: components["schemas"]["InstanceMetric"][];
+            nextCursor?: string;
+        };
+        /** @description One metric over several instances. Metrics with the same name and another unit or kind are summarised apart. The four statistics use the values of gauges and the increase per second of counters, only from fresh instances. They are absent when `covered` is zero. */
+        MetricSummary: {
+            name: string;
+            unit: string;
+            kind: components["schemas"]["MetricKind"];
+            fresh: number;
+            stale: number;
+            missing: number;
+            /** @description How many instances the statistics include. Fewer than `fresh` only when a counter has no rate yet. */
+            covered: number;
+            /** Format: double */
+            sum?: number;
+            /** Format: double */
+            average?: number;
+            /** Format: double */
+            minimum?: number;
+            /** Format: double */
+            maximum?: number;
+        };
+        MetricPage: {
+            items: components["schemas"]["MetricSummary"][];
+            nextCursor?: string;
+            /** @description Whether the chosen scope has instances with metrics that the caller may not read. Their values are left out. */
+            incomplete: boolean;
+        };
         /** @enum {string} */
         AuditOutcome: "succeeded" | "failed" | "denied";
         /** @description Names are the ones recorded at the time. Records outlive the resources they describe. */
@@ -7778,6 +8050,8 @@ export interface components {
             drifted: boolean;
             /** @description Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets. */
             rendered: boolean;
+            /** @description A masked preview in place of contents the caller cannot reveal. Never use it as an edit. */
+            preview?: string;
         };
         FileListing: {
             path: string;
@@ -8499,6 +8773,8 @@ export interface components {
         AuditFromFilter: string;
         /** @description The first time to exclude. */
         AuditToFilter: string;
+        /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+        MetricScopeFilter: string;
         BulkPath: string;
         /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
         IdempotencyKey: string;
@@ -8526,6 +8802,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Build"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The OpenAPI document of this server version */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/yaml": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description The document still has the entity tag in `If-None-Match` */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -13581,6 +13888,9 @@ export interface operations {
         parameters: {
             query?: {
                 agentId?: components["parameters"]["AgentFilter"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
             };
             header?: never;
             path: {
@@ -13596,7 +13906,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RetainedDataList"];
+                    "application/json": components["schemas"]["RetainedDataPage"];
                 };
             };
             default: components["responses"]["Error"];
@@ -13956,6 +14266,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageHistory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstanceMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMetricList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMetrics: {
+        parameters: {
+            query?: {
+                /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+                scopeId?: components["parameters"]["MetricScopeFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMetricInstances: {
+        parameters: {
+            query?: {
+                /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+                scopeId?: components["parameters"]["MetricScopeFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                state?: components["schemas"]["MetricState"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                metricName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instances */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMetricPage"];
                 };
             };
             default: components["responses"]["Error"];

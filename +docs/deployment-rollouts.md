@@ -12,6 +12,7 @@ missed notification only adds delay.
 - [Progress](#progress) - **Mandatory:** The unavailability limit, readiness, and the active release.
 - [Failure and cancellation](#failure-and-cancellation) - **Mandatory:** What stops, and what each instance keeps.
 - [Automatic rollback](#automatic-rollback) - **Mandatory:** When a failed rollout returns the previous release.
+- [Live deployments](#live-deployments) - **Mandatory:** Replacing files while the application keeps running.
 - [Rolling restarts](#rolling-restarts) - **Mandatory:** Restarting an application within its limits.
 - [Commands](#commands) - **Mandatory:** Starting, stopping, and restarting chosen instances.
 - [Lifecycle hooks](#lifecycle-hooks) - **Mandatory:** Draining, validation, and returning traffic.
@@ -118,6 +119,26 @@ another one that returns every instance to the release that was active before. I
   audited. If policy cannot be read, the failed deployment stays unfinished until the reconciler can decide.
 - A deployment with `rollbackOf` never causes another rollback, so two failing releases cannot alternate.
 - A deployment that somebody cancelled is not rolled back.
+
+## Live deployments
+
+A deployment with `live` replaces files without stopping the application. Only live application creates one, as
+`loop-synchronisation.md` describes. Requests through the API are always ordinary deployments, which leave an
+application running only if its workload sets `live`.
+
+It keeps to the gate, `maxUnavailable`, readiness, and the failure threshold like any other. It was compared with the
+release that was active at the time, so starting it after another deployment has begun or finished fails with
+`deployment_outdated`. An automatic rollback of a live deployment is live as well.
+
+The agent compares the releases again, including the values of variables and secrets. It refuses with `restart_required`
+before anything changes if more than files differs, if the application is not running although it should be, or if the
+active release has not been confirmed as good. A stopped instance receives the files and stays stopped. An instance that
+has no release yet gets an ordinary deployment.
+
+Traffic is never taken away, so `drain` and `restore` do not run. After the files are in place the agent waits for
+readiness, runs `validate`, and waits for readiness again. An application that has to be told to read its files again
+can be told so in `validate`. Mark that hook as `repeatable`. If readiness or validation fails, the agent puts the
+previous files back under the running application and runs the previous release's `validate` for them.
 
 ## Rolling restarts
 

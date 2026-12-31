@@ -9,7 +9,8 @@ info:
     server's public URL. An operation's `x-audit` extension is the audit action recorded when it succeeds, fails, or is
     denied. A change whose audit record cannot be written fails with `audit_unavailable` and has no effect. An operation
     with the `x-rate-limit` extension is counted for each caller. Exceeding a limit fails with `rate_limited`, and the
-    `Retry-After` header gives the seconds to wait.
+    `Retry-After` header gives the seconds to wait. A list has pages, with the parameters `limit` and `cursor` and the
+    property `nextCursor`, or it is complete and its schema states in `x-bounded` what limits its length.
   license:
     name: AGPL-3.0
 servers:
@@ -43,6 +44,20 @@ paths:
       security: []
       responses:
         '200': {description: Server version, content: {application/json: {schema: {$ref: '#/components/schemas/Build'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /openapi.yaml:
+    get:
+      operationId: getContract
+      tags: [identity]
+      summary: Read this document as the server uses it.
+      security: []
+      responses:
+        '200':
+          description: The OpenAPI document of this server version
+          headers: {ETag: {schema: {type: string}}}
+          content: {application/yaml: {schema: {type: object, additionalProperties: true}}}
+        '304': {description: The document still has the entity tag in `If-None-Match`}
         default: {$ref: '#/components/responses/Error'}
 
   /setup:
@@ -2117,7 +2132,7 @@ paths:
       description: >-
         Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or
         nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs
-        `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a
+        `secret.write` at each place. Converting to `plaintext` needs `secret.declassify` at each place, and a
         `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with
         `confirmation_stale` if anything that the confirmation covers has changed.
       requestBody:
@@ -2955,8 +2970,10 @@ paths:
       description: Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
       parameters:
         - $ref: '#/components/parameters/AgentFilter'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
       responses:
-        '200': {description: Retained data, content: {application/json: {schema: {$ref: '#/components/schemas/RetainedDataList'}}}}
+        '200': {description: Retained data, content: {application/json: {schema: {$ref: '#/components/schemas/RetainedDataPage'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/retained-data/{instanceId}:
@@ -3142,6 +3159,52 @@ paths:
       summary: Report what an instance uses now and used in the last day.
       responses:
         '200': {description: Usage, content: {application/json: {schema: {$ref: '#/components/schemas/UsageHistory'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/metrics:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: getInstanceMetrics
+      tags: [fleet]
+      summary: Report the application's own metrics of one instance, with their recent history.
+      responses:
+        '200': {description: Metrics, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMetricList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/metrics:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listMetrics
+      tags: [fleet]
+      summary: Summarise the applications' own metrics over the instances the caller may read.
+      parameters:
+        - $ref: '#/components/parameters/MetricScopeFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Metrics, content: {application/json: {schema: {$ref: '#/components/schemas/MetricPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/metrics/{metricName}/instances:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: metricName, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 100, example: players_online}}
+    get:
+      operationId: listMetricInstances
+      tags: [fleet]
+      summary: List what each instance reports for one metric.
+      parameters:
+        - $ref: '#/components/parameters/MetricScopeFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/MetricState'}}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Instances, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMetricPage'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/instances/{instanceId}/console/stream:
@@ -4119,6 +4182,13 @@ components:
     AuditRequestFilter: {name: requestId, in: query, schema: {type: string, maxLength: 100}}
     AuditFromFilter: {name: from, in: query, description: The earliest time to include., schema: {type: string, format: date-time}}
     AuditToFilter: {name: to, in: query, description: The first time to exclude., schema: {type: string, format: date-time}}
+    MetricScopeFilter:
+      name: scopeId
+      in: query
+      description: >-
+        Only instances of this application or group, including the members that a group includes. Absent means the whole
+        workspace.
+      schema: {type: string, format: uuid}
     BulkPath: {name: bulkId, in: path, required: true, schema: {type: string, format: uuid}}
     IdempotencyKey:
       name: Idempotency-Key
@@ -4191,6 +4261,7 @@ components:
         expiresAt: {type: string, format: date-time}
     SignInMethods:
       type: object
+      x-bounded: At most 20 identity providers exist.
       required: [password, providers]
       properties:
         password: {type: boolean}
@@ -4207,6 +4278,7 @@ components:
       x-enum-varnames: [FactorTOTP, FactorPasskey]
     SignInChallenge:
       type: object
+      x-bounded: One entry for each kind of second factor.
       required: [methods, recoveryCodes, expiresAt]
       properties:
         methods: {type: array, items: {$ref: '#/components/schemas/SecondFactorKind'}}
@@ -4260,6 +4332,7 @@ components:
         expiresAt: {type: string, format: date-time}
     AccountSecurity:
       type: object
+      x-bounded: At most 10 second factors, and one identity for each provider.
       required: [password, passkeysAvailable, fresh, secondFactors, recoveryCodes, identities]
       properties:
         password: {type: boolean, description: Whether the account has a password.}
@@ -4305,6 +4378,7 @@ components:
         passkey: {type: object, description: The browser's `PublicKeyCredential` as JSON., additionalProperties: true}
     RecoveryCodes:
       type: object
+      x-bounded: One set of codes.
       required: [codes]
       properties:
         codes: {type: array, description: Empty when the account keeps the codes it has., items: {type: string}}
@@ -4335,6 +4409,7 @@ components:
         nextCursor: {type: string}
     IdentityProvider:
       type: object
+      x-bounded: At most 20 scopes.
       required: [id, name, issuer, clientId, clientSecretSet, scopes, groupsClaim, provision, enabled, callbackUrl, createdAt]
       properties:
         id: {type: string, format: uuid}
@@ -4350,6 +4425,7 @@ components:
         createdAt: {type: string, format: date-time}
     IdentityProviderList:
       type: object
+      x-bounded: At most 20 exist.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/IdentityProvider'}}
@@ -4428,6 +4504,7 @@ components:
     ActorKind: {type: string, enum: [user, token, agent, integration, system, unknown]}
     Principal:
       type: object
+      x-bounded: The workspaces that the caller belongs to.
       required: [kind, id, name, workspaces]
       properties:
         kind: {$ref: '#/components/schemas/SubjectKind'}
@@ -4480,6 +4557,8 @@ components:
         - operation.read
         - agent.read
         - secret.read
+        - secret.use
+        - secret.declassify
         - config.write
         - config.publish
         - release.create
@@ -4563,6 +4642,7 @@ components:
       type: object
       required: [id, subject, role, scopeId, included, approved, waiting, createdAt]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         id: {type: string, format: uuid}
         subject: {$ref: '#/components/schemas/Subject'}
         role: {$ref: '#/components/schemas/Role'}
@@ -4624,10 +4704,21 @@ components:
       properties:
         applicationIds: {type: array, maxItems: 1000, uniqueItems: true, items: {type: string, format: uuid}}
         instanceIds: {type: array, maxItems: 5000, uniqueItems: true, items: {type: string, format: uuid}}
+    AccessWarnings:
+      x-bounded: Each permission at most once.
+      type: array
+      items:
+        type: object
+        required: [permission, message]
+        properties:
+          permission: {$ref: '#/components/schemas/Permission'}
+          message: {type: string}
     RoleDefinition:
       type: object
+      x-bounded: Each permission at most once.
       required: [role, name, permissions]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         role: {$ref: '#/components/schemas/Role'}
         id: {type: string, format: uuid, description: Absent for a built-in role.}
         name: {type: string}
@@ -4637,8 +4728,10 @@ components:
         updatedAt: {type: string, format: date-time}
     RoleList:
       type: object
+      x-bounded: At most 100 custom roles, beside the built-in ones.
       required: [items]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         items: {type: array, items: {$ref: '#/components/schemas/RoleDefinition'}}
     RolePermissions:
       type: array
@@ -4803,6 +4896,7 @@ components:
     EntryKind: {type: string, enum: [file, patch, exclusion, variable, workload, asset]}
     Entry:
       type: object
+      x-bounded: At most 1000 instances in each list.
       description: >-
         One version of an entry. Exactly the property named by `kind` holds its payload, except that an exclusion and a
         deleted version have none.
@@ -4979,6 +5073,7 @@ components:
         definition: {$ref: '#/components/schemas/TemplateDefinition'}
     TemplateVersion:
       type: object
+      x-bounded: The findings of one conversion, whose source is at most 1 MiB.
       required: [templateId, version, digest, author, createdAt]
       properties:
         templateId: {type: string, format: uuid}
@@ -5036,6 +5131,7 @@ components:
         preview: {type: boolean, default: false, description: Convert without storing anything.}
     TemplateConversion:
       type: object
+      x-bounded: The findings of one conversion, whose source is at most 1 MiB.
       required: [name, description, origin, definition, report]
       properties:
         name: {type: string}
@@ -5113,6 +5209,11 @@ components:
         verification: {$ref: '#/components/schemas/AssetVerification'}
         verified: {type: integer, format: int64, description: 'How many bytes have been verified, while the version is `declared`.'}
         failure: {type: string, description: 'Why verification failed, such as `digest_mismatch`.'}
+        sourceInstanceId:
+          type: string
+          format: uuid
+          description: >-
+            The instance whose live file became this version. Absent when a person or an import supplied the content.
         author: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
     AssetVersionPage:
@@ -5321,6 +5422,7 @@ components:
         size: {type: integer, format: int64}
     TransferParts:
       type: object
+      x-bounded: Neighbouring parts are joined, and a transfer has a limited number of parts.
       required: [received]
       properties:
         size: {type: integer, format: int64}
@@ -5350,6 +5452,7 @@ components:
         headers: {type: object, additionalProperties: {type: string}, description: Headers that the request must have.}
     TransferAddressList:
       type: object
+      x-bounded: At most the 100 parts that one request names.
       required: [items, held, expiresAt]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/TransferAddress'}}
@@ -5424,6 +5527,7 @@ components:
         message: {type: string, maxLength: 2000, description: Defaults to the draft's title.}
     Change:
       type: object
+      x-bounded: At most 1000 instances in each list.
       required: [id, scopeId, kind, path, mandatory, include, exclude, delete, updatedAt]
       properties:
         id: {type: string, format: uuid}
@@ -5451,6 +5555,7 @@ components:
         nextCursor: {type: string}
     ChangeList:
       type: object
+      x-bounded: One change for each file, variable, and workload of a template version, which is at most 1 MiB.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Change'}}
@@ -5530,6 +5635,7 @@ components:
     DiffStatus: {type: string, enum: [added, changed, removed]}
     Diff:
       type: object
+      x-bounded: The files and variables of one application.
       required: [applicationId, environmentId, files, variables, workloadChanged, violations]
       properties:
         applicationId: {type: string, format: uuid}
@@ -5594,6 +5700,7 @@ components:
         nextCursor: {type: string}
     Effective:
       type: object
+      x-bounded: The files and variables of one application.
       required: [applicationId, environmentId, revision, digest, files, variables, workload, workloadProvenance]
       properties:
         applicationId: {type: string, format: uuid}
@@ -5815,6 +5922,7 @@ components:
         revision: {type: integer, format: int64, minimum: 1, description: Defaults to the latest revision.}
     Manifest:
       type: object
+      x-bounded: The files and variables of one release.
       required: [format, files, variables, workload]
       properties:
         format: {type: integer}
@@ -5861,10 +5969,20 @@ components:
         rollout: {$ref: '#/components/schemas/Rollout'}
         limits: {$ref: '#/components/schemas/Limits'}
         volumes: {type: array, maxItems: 16, items: {$ref: '#/components/schemas/Volume'}}
+        settings: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/WorkloadSetting'}}
+        metrics: {$ref: '#/components/schemas/WorkloadMetrics'}
         crash: {$ref: '#/components/schemas/CrashPolicy'}
         install: {$ref: '#/components/schemas/Procedure'}
         upgrade: {$ref: '#/components/schemas/Procedure'}
         stop: {$ref: '#/components/schemas/StopRequest'}
+    WorkloadSetting:
+      type: object
+      required: [path, patch]
+      description: Values that Runtime changes in a live file of the application before each start.
+      properties:
+        path: {type: string}
+        format: {type: string, description: 'One of `yaml`, `json`, `toml`, and `properties`. The file extension decides when absent.'}
+        patch: {type: object, additionalProperties: true, description: A semantic patch without expectations.}
     Procedure:
       type: object
       description: >-
@@ -5994,6 +6112,32 @@ components:
         maxUnavailable: {type: integer}
         activeReleaseId: {type: string, format: uuid}
         status: {$ref: '#/components/schemas/TargetStatus'}
+        live: {$ref: '#/components/schemas/LiveApplication'}
+        updatedAt: {type: string, format: date-time}
+    LiveApplicationState:
+      type: string
+      description: >-
+        `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once
+        the reason has passed. `paused` leaves a newer decision about the target alone until the next revision.
+        `blocked` needs somebody to act.
+      enum: [current, applying, waiting, paused, blocked]
+    LiveApplication:
+      type: object
+      description: >-
+        How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else.
+      required: [state, revision, updatedAt]
+      properties:
+        state: {$ref: '#/components/schemas/LiveApplicationState'}
+        revision: {type: integer, format: int64, description: The newest revision that was compared with the active release.}
+        code:
+          type: string
+          description: >-
+            Why the revision is not in place. `restart_required` means that more than files changed, so only an
+            ordinary deployment applies it.
+          example: restart_required
+        message: {type: string}
+        path: {type: string, description: The file that the reason is about.}
+        deploymentId: {type: string, format: uuid}
         updatedAt: {type: string, format: date-time}
     TargetStatus:
       type: object
@@ -6034,7 +6178,8 @@ components:
     DeploymentStepState: {type: string, enum: [pending, running, succeeded, failed, cancelled]}
     Deployment:
       type: object
-      required: [id, kind, applicationId, environmentId, releaseId, state, cancelling, failureThreshold, automaticRollback, progress, author, createdAt]
+      x-bounded: The steps of one deployment.
+      required: [id, kind, applicationId, environmentId, releaseId, state, cancelling, failureThreshold, automaticRollback, live, progress, author, createdAt]
       properties:
         id: {type: string, format: uuid}
         kind: {$ref: '#/components/schemas/DeploymentKind'}
@@ -6048,6 +6193,7 @@ components:
         failureThreshold: {type: integer, description: How many failed instances stop the deployment.}
         automaticRollback: {type: boolean, description: Whether a failure returns the previous release by itself.}
         rollbackOf: {type: string, format: uuid, description: The failed deployment that this one undoes.}
+        live: {type: boolean, description: Whether the files are replaced while the application keeps running.}
         progress: {$ref: '#/components/schemas/DeploymentProgress'}
         steps:
           type: array
@@ -6088,17 +6234,21 @@ components:
       description: >-
         `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers
         policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
-      enum: [publication, deployment, administration, loop]
+        `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and
+        its descendants. Supply a literal relative path.
+      enum: [publication, deployment, administration, loop, detection, protected]
       x-enum-varnames:
         - PolicyPublication
         - PolicyDeployment
         - PolicyAdministration
         - PolicyLoop
+        - PolicyDetection
+        - PolicyProtected
     PolicySettings:
       type: object
       description: >-
-        A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other
-        kind leaves `loop` out.
+        A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has
+        reviewers or separation of duties. Every other kind leaves both out.
       required: [mandatory, approvals, separateAuthors, separatePublisher]
       properties:
         mandatory: {type: boolean, description: Keep these requirements for every more specific place as well.}
@@ -6107,6 +6257,38 @@ components:
         separateAuthors: {type: boolean, description: Ignore approvals from anyone who wrote or submitted the change.}
         separatePublisher: {type: boolean, description: Stop anyone who approved the change from carrying it out.}
         loop: {$ref: '#/components/schemas/LoopSettings'}
+        detection: {$ref: '#/components/schemas/DetectionSettings'}
+    DetectionSettings:
+      type: object
+      description: >-
+        Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down,
+        and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+      properties:
+        rules: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/DetectionRule'}}
+        intake: {$ref: '#/components/schemas/DetectionIntake'}
+    DetectionIntake:
+      type: string
+      enum: [protect, warn]
+      x-enum-varnames: [IntakeProtect, IntakeWarn]
+      description: >-
+        `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found.
+        The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default
+        is `protect`.
+    DetectionTreatment:
+      type: string
+      enum: [secret, ordinary]
+      x-enum-varnames: [TreatmentSecret, TreatmentOrdinary]
+      description: >-
+        `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
+    DetectionRule:
+      type: object
+      required: [pattern, treatment, reason]
+      properties:
+        pattern: {type: string, minLength: 1, maxLength: 1024, description: The files it applies to. `*` matches within one segment and `**` matches any number of segments.}
+        key: {type: array, minItems: 1, maxItems: 20, description: The fields from the root of the document. `*` matches one field and `**` any number of them. Omit it for the whole file., items: {type: string, minLength: 1, maxLength: 256}}
+        treatment: {$ref: '#/components/schemas/DetectionTreatment'}
+        variable: {type: string, minLength: 1, maxLength: 255, description: The variable that a `secret` rule uses for the value.}
+        reason: {type: string, minLength: 1, maxLength: 500}
     LoopMode:
       type: string
       description: >-
@@ -6186,6 +6368,13 @@ components:
       properties:
         afterMinutes: {type: integer, minimum: 1, maximum: 43200, description: The grace period. Every action except `continue` needs one.}
         action: {$ref: '#/components/schemas/LoopResponse'}
+    LoopCredentials:
+      type: string
+      enum: [protect, adopt]
+      x-enum-varnames: [CredentialsProtect, CredentialsAdopt]
+      description: >-
+        `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as
+        well as `policy.manage`, and a policy limited to an environment or an instance.
     LoopRepresentation:
       type: string
       enum: [patch, file]
@@ -6231,6 +6420,7 @@ components:
         noncompliance: {$ref: '#/components/schemas/LoopNoncompliance'}
         discovery: {$ref: '#/components/schemas/LoopDiscovery'}
         representation: {$ref: '#/components/schemas/LoopRepresentation'}
+        credentials: {$ref: '#/components/schemas/LoopCredentials'}
         assets: {type: boolean, description: Upload changed binaries of managed assets and treat them like other changes.}
     PolicyCreate:
       type: object
@@ -6239,7 +6429,7 @@ components:
         kind: {$ref: '#/components/schemas/PolicyKind'}
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid, description: Omit to cover every environment.}
-        instanceId: {type: string, format: uuid, description: Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.}
+        instanceId: {type: string, format: uuid, description: Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.}
         path:
           type: string
           minLength: 1
@@ -6247,6 +6437,7 @@ components:
           description: >-
             Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to
             matching file paths. `*` matches within one segment and `**` matches any number of segments.
+            A protected policy requires a literal file or folder path and applies to the live directory and volumes.
         settings: {$ref: '#/components/schemas/PolicySettings'}
     PolicyUpdate:
       type: object
@@ -6293,12 +6484,14 @@ components:
     PolicyReason:
       type: string
       description: >-
-        A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
-      enum: [most_specific, mandatory, replaced]
+        A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although
+        discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
+      enum: [most_specific, mandatory, replaced, added]
       x-enum-varnames:
         - ReasonMostSpecific
         - ReasonMandatory
         - ReasonReplaced
+        - ReasonAdded
     PolicySource:
       type: object
       required: [policy, applies, reason]
@@ -6308,14 +6501,17 @@ components:
         reason: {$ref: '#/components/schemas/PolicyReason'}
     EffectivePolicy:
       type: object
+      x-bounded: One policy for each scope between the workspace and the application.
       description: >-
         Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most
         specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent
-        when no loop policy covers the place. Without an environment, it leaves out what only one environment has.
+        when no loop policy covers the place. For the kind `detection`, `detection` holds the rules of all policies in
+        order. Without an environment, both leave out what only one environment has.
       required: [sources]
       properties:
         sources: {type: array, items: {$ref: '#/components/schemas/PolicySource'}}
         loop: {$ref: '#/components/schemas/LoopSettings'}
+        detection: {$ref: '#/components/schemas/DetectionSettings'}
     Requirement:
       type: object
       description: >-
@@ -6350,6 +6546,7 @@ components:
         message: {type: string}
     ApprovalReadiness:
       type: object
+      x-bounded: The people behind one draft, and the policies that apply to it.
       description: >-
         Calculated for the caller when it is read. It is never stored.
       required: [ready, authors, requirements, blockers]
@@ -6435,6 +6632,7 @@ components:
         tickets: {type: array, maxItems: 20, description: References to an external tracker., items: {type: string, minLength: 1, maxLength: 500}}
     Proposal:
       type: object
+      x-bounded: At most 20 references.
       description: >-
         A listing includes the readiness only on request.
       required: [id, kind, state, reason, tickets, submitter, createdAt]
@@ -6471,6 +6669,7 @@ components:
         - DecisionOverridden
     Decision:
       type: object
+      x-bounded: The policies that applied to the decision.
       required: [id, action, actor, personId, requirements, at]
       properties:
         id: {type: string, format: uuid}
@@ -6508,6 +6707,7 @@ components:
         requirements: {type: array, minItems: 1, maxItems: 200, items: {$ref: '#/components/schemas/RequirementReference'}}
     DeploymentApproval:
       type: object
+      x-bounded: At most the 1000 latest decisions.
       required: [deploymentId, state, readiness, decisions]
       properties:
         deploymentId: {type: string, format: uuid}
@@ -6522,6 +6722,7 @@ components:
       enum: [pending, unknown, starting, running, stopped, failed, damaged, managed]
     Instance:
       type: object
+      x-bounded: What one workload declares, and each permission at most once.
       required: [id, name, applicationId, environmentId, labels, desired, observed, createdAt]
       properties:
         id: {type: string, format: uuid}
@@ -6577,6 +6778,7 @@ components:
         instanceIds: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
     InstanceBatchResult:
       type: object
+      x-bounded: At most the 100 instances that one request names.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/InstanceOutcome'}}
@@ -6670,6 +6872,7 @@ components:
           allOf: [{$ref: '#/components/schemas/MemberChoice'}]
     GroupPreview:
       type: object
+      x-bounded: The groups and grants whose access changes.
       required: [groups, grants, hiddenGrants, incomplete]
       properties:
         groups: {type: array, description: 'Groups without a difference are left out.', items: {$ref: '#/components/schemas/GroupDifference'}}
@@ -6771,6 +6974,7 @@ components:
         relation: {$ref: '#/components/schemas/GroupRelation'}
     GroupProvenance:
       type: object
+      x-bounded: The groups between the group in question and the instance. Their paths are not listed.
       description: >-
         The reasons and edges together describe every path. There can be far too many paths to list.
       required: [reasons, scopes, edges, path, incomplete]
@@ -6795,6 +6999,7 @@ components:
         A grant on one instance.
       required: [id, subject, instance, role, createdAt]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         id: {type: string, format: uuid}
         instance: {$ref: '#/components/schemas/InstanceSummary'}
         subject: {$ref: '#/components/schemas/Subject'}
@@ -6915,6 +7120,7 @@ components:
         cursor: {type: string, maxLength: 500}
     BulkPreview:
       type: object
+      x-bounded: 'The list `items` has pages. The list `applications` covers at most 5000 targets.'
       required: [digest, total, refused, incomplete, applications, items]
       properties:
         digest: {type: string, description: 'Identifies exactly these targets.'}
@@ -7026,6 +7232,7 @@ components:
     AgentState: {type: string, enum: [online, offline, incompatible, revoked]}
     Agent:
       type: object
+      x-bounded: One entry for each provider of the agent.
       required: [id, name, state, cordoned, labels, providers, capacity, createdAt]
       properties:
         id: {type: string, format: uuid}
@@ -7103,6 +7310,7 @@ components:
         output: {type: string, description: 'The end of its output, up to 16 KiB. Values of the release''s secrets are replaced.'}
     CrashList:
       type: object
+      x-bounded: At most the 50 latest crashes.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Crash'}}
@@ -7132,11 +7340,12 @@ components:
         sourceInstanceId: {type: string, format: uuid, description: The removed instance.}
         sourceVolume: {type: string, maxLength: 63, description: The volume's name there. The default is the same name.}
         replace: {type: boolean, default: false, description: Exchange the volumes even if the instance's own holds data.}
-    RetainedDataList:
+    RetainedDataPage:
       type: object
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/RetainedData'}}
+        nextCursor: {type: string}
     Registry:
       type: object
       required: [host, username, updatedAt]
@@ -7152,12 +7361,14 @@ components:
         password: {type: string, minLength: 1, maxLength: 16384, description: A password or an access token. It is never returned.}
     RegistryList:
       type: object
+      x-bounded: At most 50 for each workspace.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Registry'}}
     OperationState: {type: string, enum: [queued, leased, succeeded, failed, cancelled]}
     Operation:
       type: object
+      x-bounded: At most 1000 events, and one entry for each attempt.
       required: [id, kind, state, instanceId, applicationId, environmentId, attempt, maxAttempts, cancelling, rolledBack, author, createdAt]
       properties:
         id: {type: string, format: uuid}
@@ -7228,6 +7439,7 @@ components:
 
     Capacity:
       type: object
+      x-bounded: One entry for each agent of the workspace, and one for each demand that has no place.
       required: [agents, unsatisfied]
       properties:
         agents: {type: array, items: {$ref: '#/components/schemas/CapacityAgent'}}
@@ -7308,10 +7520,112 @@ components:
         sentBytesPerSecond: {type: integer, format: int64}
     UsageHistory:
       type: object
+      x-bounded: One day in steps of five minutes.
       required: [current, points]
       properties:
         current: {$ref: '#/components/schemas/Usage'}
         points: {type: array, description: 'The last measurement of every five minutes for one day, oldest first.', items: {$ref: '#/components/schemas/Usage'}}
+
+    MetricKind:
+      type: string
+      enum: [gauge, counter]
+      description: A gauge rises and falls. A counter only rises until the application starts again.
+    MetricState:
+      type: string
+      enum: [fresh, stale, missing]
+      description: >-
+        Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never
+        read, which never appears as zero.
+    WorkloadMetrics:
+      type: object
+      required: [port, values]
+      description: Numbers that the application publishes about itself in the Prometheus text format.
+      properties:
+        port: {type: string, description: The name of a TCP port of the workload.}
+        path: {type: string, description: Defaults to `/metrics`.}
+        intervalSeconds: {type: integer, description: 'How often the agent reads them, from 10 to 3600. Defaults to 30.'}
+        values:
+          type: object
+          description: At most 20 metrics by the name they are shown under. Everything else the application publishes is ignored.
+          additionalProperties: {$ref: '#/components/schemas/WorkloadMetric'}
+    WorkloadMetric:
+      type: object
+      properties:
+        series: {type: string, description: The name that the application uses. Defaults to the metric's own name.}
+        labels: {type: object, description: Only series with all of these values., additionalProperties: {type: string}}
+        unit: {type: string, description: Shown beside the value and never converted.}
+        kind: {type: string, description: '`gauge` or `counter`. Defaults to `gauge`.'}
+        sum: {type: boolean, description: 'Add every selected series. Without it, several are the problem `ambiguous`.'}
+    MetricPoint:
+      type: object
+      required: [measuredAt, value]
+      properties:
+        measuredAt: {type: string, format: date-time}
+        value: {type: number, format: double}
+        ratePerSecond: {type: number, format: double}
+    InstanceMetric:
+      type: object
+      required: [instanceId, instanceName, applicationId, environmentId, name, unit, kind, intervalSeconds, state]
+      properties:
+        instanceId: {type: string, format: uuid}
+        instanceName: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        name: {type: string}
+        unit: {type: string, description: Empty when the workload names none.}
+        kind: {$ref: '#/components/schemas/MetricKind'}
+        intervalSeconds: {type: integer}
+        state: {$ref: '#/components/schemas/MetricState'}
+        value: {type: number, format: double, description: The last value that was read. Absent when there is none.}
+        ratePerSecond: {type: number, format: double, description: 'The increase of a counter. Absent until one process has been read twice.'}
+        measuredAt: {type: string, format: date-time}
+        problem:
+          type: string
+          description: >-
+            Why the last attempt failed: `unsupported`, `not_running`, `unreachable`, `timeout`, `status`, `too_large`,
+            `malformed`, `absent`, `ambiguous`, or `out_of_range`.
+        points:
+          type: array
+          description: 'The last value of every five minutes for six hours, oldest first. Only for a single instance.'
+          items: {$ref: '#/components/schemas/MetricPoint'}
+    InstanceMetricList:
+      type: object
+      required: [items]
+      x-bounded: A workload declares at most 20 metrics.
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/InstanceMetric'}}
+    InstanceMetricPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/InstanceMetric'}}
+        nextCursor: {type: string}
+    MetricSummary:
+      type: object
+      required: [name, unit, kind, fresh, stale, missing, covered]
+      description: >-
+        One metric over several instances. Metrics with the same name and another unit or kind are summarised apart. The
+        four statistics use the values of gauges and the increase per second of counters, only from fresh instances. They
+        are absent when `covered` is zero.
+      properties:
+        name: {type: string}
+        unit: {type: string}
+        kind: {$ref: '#/components/schemas/MetricKind'}
+        fresh: {type: integer}
+        stale: {type: integer}
+        missing: {type: integer}
+        covered: {type: integer, description: 'How many instances the statistics include. Fewer than `fresh` only when a counter has no rate yet.'}
+        sum: {type: number, format: double}
+        average: {type: number, format: double}
+        minimum: {type: number, format: double}
+        maximum: {type: number, format: double}
+    MetricPage:
+      type: object
+      required: [items, incomplete]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MetricSummary'}}
+        nextCursor: {type: string}
+        incomplete: {type: boolean, description: 'Whether the chosen scope has instances with metrics that the caller may not read. Their values are left out.'}
 
     AuditOutcome: {type: string, enum: [succeeded, failed, denied]}
     Audit:
@@ -7390,6 +7704,7 @@ components:
         message: {type: string}
     ConsoleOutput:
       type: object
+      x-bounded: One part of the history. The next request continues from its position.
       required: [lines, next, lost, earlier]
       properties:
         lines: {type: array, items: {$ref: '#/components/schemas/ConsoleLine'}}
@@ -7426,8 +7741,10 @@ components:
         managed: {type: boolean, description: 'The active release owns the file, or something inside the folder.'}
         drifted: {type: boolean, description: The content differed from the active release when it was last compared.}
         rendered: {type: boolean, description: 'Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.'}
+        preview: {type: string, description: 'A masked preview in place of contents the caller cannot reveal. Never use it as an edit.'}
     FileListing:
       type: object
+      x-bounded: 'At most 5000 entries. The property `truncated` reports that more exist.'
       required: [path, entries, truncated]
       properties:
         path: {type: string}
@@ -7514,6 +7831,7 @@ components:
         signature: {type: string, format: byte, description: An Ed25519 signature encoded as base64.}
     AuditVerification:
       type: object
+      x-bounded: One entry for each time the log was restarted after a break.
       required: [valid, intact, checked, pending, unproven]
       properties:
         valid: {type: boolean, description: Whether everything that the log claims to prove holds.}
@@ -7615,6 +7933,7 @@ components:
         createdAt: {type: string, format: date-time}
     DestinationList:
       type: object
+      x-bounded: At most 10 for each owner.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Destination'}}
@@ -7659,6 +7978,7 @@ components:
       enum: [current, pending, failing, disabled, suspended]
     Webhook:
       type: object
+      x-bounded: Each type of event at most once.
       required: [id, name, url, enabled, types, state, pendingDeliveries, createdAt]
       properties:
         id: {type: string, format: uuid}
@@ -7678,6 +7998,7 @@ components:
         createdAt: {type: string, format: date-time}
     WebhookList:
       type: object
+      x-bounded: At most 10 for each workspace.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Webhook'}}
@@ -7775,6 +8096,7 @@ components:
         usage: {$ref: '#/components/schemas/MasterKeyUsage'}
     MasterKeyList:
       type: object
+      x-bounded: One entry for each key that a server holds or a secret still uses.
       required: [items, replicas, unassigned]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/MasterKey'}}
@@ -7826,6 +8148,7 @@ components:
         uses: {type: array, items: {$ref: '#/components/schemas/StorageUse'}}
     StorageProfileList:
       type: object
+      x-bounded: One entry for each profile in the server configuration.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/StorageProfile'}}
@@ -7869,6 +8192,7 @@ components:
         corsRule: {$ref: '#/components/schemas/StorageCorsRule'}
     StorageCheckList:
       type: object
+      x-bounded: One entry for each profile in the server configuration.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/StorageCheck'}}
@@ -7922,6 +8246,7 @@ components:
         days: {type: integer, minimum: 30, maximum: 36500, description: Omit to keep every record.}
     AuditKey:
       type: object
+      x-bounded: One statement for each time the key was replaced.
       required: [keyId, algorithm, publicKey]
       properties:
         keyId: {type: string}

@@ -143,6 +143,22 @@ func TestRolloutRollbackAndInstanceCommands(t *testing.T) {
 	items := admin.call("find", object{"kind": "instance"})["items"].([]any)
 	instance := field(items[0].(object), "id")
 
+	if _, err := h.control.Pool.Exec(t.Context(), `INSERT INTO release_metrics (release_id, name, unit, kind, interval_seconds)
+		SELECT desired_release_id, 'players', '', 'gauge', 30 FROM instances WHERE id = $1`, instance); err != nil {
+		t.Fatal(err)
+	}
+
+	related := admin.call("inspect", object{"kind": "instance", "id": instance})["related"].(object)["items"].([]any)
+	summary := admin.call("find", object{"kind": "metric", "application": "app"})["items"].([]any)
+
+	if len(related) != 1 || len(summary) != 1 || summary[0].(object)["missing"] != 1.0 {
+		t.Fatalf("metrics: %v and %v", related, summary)
+	}
+
+	if metric := related[0].(object); metric["state"] != "missing" || metric["points"] != nil {
+		t.Fatalf("metric: %v", metric)
+	}
+
 	for _, action := range []string{"stop", "start", "restart"} {
 		command := admin.call("control", object{"kind": "instance", "action": action, "id": instance})
 

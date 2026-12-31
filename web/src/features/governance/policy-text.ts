@@ -31,12 +31,22 @@ export const POLICY_KINDS: Readonly<Record<Schema<"PolicyKind">, KindText>> = {
         detail: "a file changes on a running instance",
         carrier: "publish it",
     },
+    detection: {
+        label: "Detection",
+        detail: "a credential is recognised",
+        carrier: "store it",
+    },
+    protected: {
+        label: "Protected path",
+        detail: "a live file or folder is accessed",
+        carrier: "access it",
+    },
 };
 
-/** The kinds that ask for approval. Loop policies decide how live changes are handled instead. */
+/** The kinds that ask for approval. The others hold settings of their own instead. */
 export const APPROVAL_KINDS: readonly Schema<"PolicyKind">[] = ["publication", "deployment", "administration"];
 
-export const KIND_ORDER: readonly Schema<"PolicyKind">[] = [...APPROVAL_KINDS, "loop"];
+export const KIND_ORDER: readonly Schema<"PolicyKind">[] = [...APPROVAL_KINDS, "loop", "detection", "protected"];
 
 export function countApprovals(quantity: number): string {
     if (quantity === 0) {
@@ -121,7 +131,8 @@ function describeDrift({mode, drift, toleranceMinutes, followUp}: Schema<"LoopSe
 
 /** What decides about a live change, each as a sentence. */
 export function describeLoop(settings: Schema<"LoopSettings">): string {
-    const {mode, destination, apply, representation, assets, freshnessHours, noncompliance, discovery} = settings;
+    const {mode, destination, apply, representation, credentials, assets} = settings;
+    const {freshnessHours, noncompliance, discovery} = settings;
     const rules: readonly Schema<"LoopDiscoveryRule">[] = discovery?.rules ?? [];
 
     return [
@@ -130,6 +141,7 @@ export function describeLoop(settings: Schema<"LoopSettings">): string {
         destination === "application" && "Publishes for every environment of the application.",
         apply === "live" && "Applies published changes to running instances.",
         representation === "file" && "Replaces whole files instead of changed keys.",
+        credentials === "adopt" && "Turns credentials into secrets.",
         assets === true && "Includes changed binaries.",
         freshnessHours !== undefined
             && `Agents may use it for ${countNoun(freshnessHours, "hour")} without confirmation.`,
@@ -141,11 +153,31 @@ export function describeLoop(settings: Schema<"LoopSettings">): string {
     ].filter(Boolean).join(" ");
 }
 
+export function describeDetection({rules = [], intake}: Schema<"DetectionSettings">): string {
+    const secret: number = rules.filter(({treatment}) => treatment === "secret").length;
+    const ordinary: number = rules.length - secret;
+
+    return [
+        secret > 0 && `${countNoun(secret, "rule")} for credentials.`,
+        ordinary > 0 && `${countNoun(ordinary, "exception")}.`,
+        intake === "protect" && "Refuses content with credentials until somebody decides.",
+        intake === "warn" && "Only warns about credentials in new content.",
+    ].filter(Boolean).join(" ");
+}
+
 export function describeSettings(settings: Settings, kind: Schema<"PolicyKind">, names: PersonNames): string {
-    const {approvals, reviewers, loop} = settings;
+    if (kind === "protected") {
+        return "Requires permission to reveal secrets where this policy is held.";
+    }
+
+    const {approvals, reviewers, loop, detection} = settings;
 
     if (loop !== undefined) {
         return describeLoop(loop);
+    }
+
+    if (detection !== undefined) {
+        return describeDetection(detection);
     }
 
     if (approvals === 0) {

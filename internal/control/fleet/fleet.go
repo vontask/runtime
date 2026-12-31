@@ -54,6 +54,17 @@ type Vault interface {
 	) (map[release.Secret]string, error)
 }
 
+// Policies supplies the signed policy that agents apply to live changes.
+type Policies interface {
+	// CurrentVersion returns zero for an agent without a bundle.
+	CurrentVersion(ctx context.Context, workspace uuid.UUID, agent uuid.UUID) (int64, error)
+
+	ReadBundle(ctx context.Context, agent uuid.UUID) (protocol.SignedBundle, error)
+
+	// PinKey returns the public key that signs bundles.
+	PinKey(ctx context.Context, tx pgx.Tx) (string, error)
+}
+
 // Registries opens the access to the registry an image comes from. It returns nil for a registry without one.
 type Registries interface {
 	Open(ctx context.Context, source database.Source, workspace uuid.UUID, image string) (*protocol.Registry, error)
@@ -79,11 +90,17 @@ type Options struct {
 	// Gate judges deployments before they start. Without one, nothing needs approval.
 	Gate Gate
 
+	// Subscriptions says where published configuration is applied by itself. Without it, that happens nowhere.
+	Subscriptions Subscriptions
+
 	// Sessions keeps agents' session channels. Without it, agents have none.
 	Sessions Sessions
 
 	// Transfers moves large files. Without it, agents take part in none.
 	Transfers Transfers
+
+	// Policies supplies policy bundles. Without it, agents have none.
+	Policies Policies
 
 	// Settle decides about an instance that a change of its labels brought within reach of a grant on a group.
 	// Without it, such an instance waits for approval.
@@ -114,9 +131,13 @@ type Handler struct {
 
 	gate Gate
 
+	subscriptions Subscriptions
+
 	sessions Sessions
 
 	transfers Transfers
+
+	policies Policies
 
 	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
@@ -137,20 +158,22 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	}
 
 	return &Handler{
-		pool:       pool,
-		loader:     options.Loader,
-		reader:     options.Reader,
-		assets:     options.Assets,
-		vault:      options.Vault,
-		registries: options.Registries,
-		clock:      clock,
-		settle:     options.Settle,
-		gate:       options.Gate,
-		sessions:   options.Sessions,
-		transfers:  options.Transfers,
-		refuse:     options.Refuse,
-		closing:    options.Closing,
-		signals:    newSwitchboard(pool),
+		pool:          pool,
+		subscriptions: options.Subscriptions,
+		loader:        options.Loader,
+		reader:        options.Reader,
+		assets:        options.Assets,
+		vault:         options.Vault,
+		registries:    options.Registries,
+		clock:         clock,
+		settle:        options.Settle,
+		gate:          options.Gate,
+		sessions:      options.Sessions,
+		transfers:     options.Transfers,
+		policies:      options.Policies,
+		refuse:        options.Refuse,
+		closing:       options.Closing,
+		signals:       newSwitchboard(pool),
 	}
 }
 

@@ -53,6 +53,12 @@ type Candidate struct {
 
 	// Author requested the deployment. The principal in the context may be somebody else who starts it later.
 	Author access.Principal
+
+	// live is whether the application keeps running while its files are replaced.
+	live bool
+
+	// previous is the active release at the time of the request. It is set before the start only for a live deployment.
+	previous *uuid.UUID
 }
 
 // Settings are what a target says about how a release reaches its instances. The number of replicas is not one of them,
@@ -197,6 +203,12 @@ type draft struct {
 
 	// origin is the failed deployment that this one undoes.
 	origin *uuid.UUID
+
+	// live keeps the application running while its files are replaced.
+	live bool
+
+	// revision is the newest revision that the request knew of. It is the newest one of all when nil.
+	revision *int64
 }
 
 // insertDeployment is the only way a deployment comes to exist. One that brings a release waits until StartDeployment
@@ -205,8 +217,9 @@ func (handler *Handler) insertDeployment(ctx context.Context, tx pgx.Tx, owner *
 	const statement = `
 		INSERT INTO deployments (id, workspace_id, application_id, environment_id, release_id, settings, state,
 			author_kind, author_id, author_name, created_at, release_digest, kind, failure_threshold,
-			automatic_rollback, rollback_of)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`
+			automatic_rollback, rollback_of, live, previous_release_id, head_revision)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+			coalesce($19::bigint, (SELECT revision FROM workspaces WHERE id = $2)))`
 
 	manifest, _, err := handler.loader(ctx, tx, owner.workspace, draft.release)
 
@@ -237,10 +250,23 @@ func (handler *Handler) insertDeployment(ctx context.Context, tx pgx.Tx, owner *
 		details = map[string]any{"rollbackOf": draft.origin, "requestedBy": describeActor(author)}
 	}
 
+	var previous *uuid.UUID
+
+	if draft.live {
+		// The release was compared with this one, so it may only start while this one is active.
+		previous = owner.active
+
+		if details == nil {
+			details = map[string]any{}
+		}
+
+		details["live"] = true
+	}
+
 	err = runStatement(
 		ctx, tx, "create deployment", statement, draft.id, owner.workspace, owner.application, owner.environment,
 		draft.release, owner.settings(), state, author.Kind, author.Identifier(), author.Name, now, draft.digest,
-		draft.kind, max(rules.FailureThreshold, 1), reverts, draft.origin,
+		draft.kind, max(rules.FailureThreshold, 1), reverts, draft.origin, draft.live, previous, draft.revision,
 	)
 
 	if err != nil {
@@ -274,6 +300,10 @@ func (handler *Handler) StartDeployment(ctx context.Context, tx pgx.Tx, workspac
 	}
 
 	if err := checkCandidate(candidate, owner, state); err != nil {
+		return err
+	}
+
+	if err := checkPredecessor(ctx, tx, candidate, owner); err != nil {
 		return err
 	}
 
@@ -422,7 +452,8 @@ func loadCandidate(
 
 	const read = `
 		SELECT d.state, d.release_id, d.release_digest, d.settings, d.author_kind,
-			coalesce(d.author_id, '00000000-0000-0000-0000-000000000000'), d.author_name
+			coalesce(d.author_id, '00000000-0000-0000-0000-000000000000'), d.author_name, d.live,
+			d.previous_release_id
 		FROM deployments d WHERE d.id = $1`
 
 	key, err := collectOne(ctx, tx, pgx.RowTo[uuid.UUID], "deployment", find, workspace, id)
@@ -461,6 +492,8 @@ func loadCandidate(
 		&author.Kind,
 		&author.ID,
 		&author.Name,
+		&candidate.live,
+		&candidate.previous,
 	)
 
 	if err != nil {
@@ -488,6 +521,28 @@ func checkCandidate(candidate Candidate, owner *target, state string) error {
 	}
 
 	return nil
+}
+
+// checkPredecessor refuses a live deployment after another release has begun to replace the one it was compared with.
+func checkPredecessor(ctx context.Context, tx pgx.Tx, candidate Candidate, owner *target) error {
+	if !candidate.live {
+		return nil
+	}
+
+	current, err := loadRollout(ctx, tx, owner)
+
+	if err != nil {
+		return err
+	}
+
+	if current == nil && candidate.previous != nil && includes(owner.active, *candidate.previous) {
+		return nil
+	}
+
+	return fault.Conflict(
+		"deployment_outdated",
+		"Another deployment has changed the application since this one was requested. Create another deployment.",
+	)
 }
 
 // suspendRollout returns a started deployment to waiting. Work an agent already holds was allowed when it began and

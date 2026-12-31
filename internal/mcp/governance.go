@@ -46,9 +46,10 @@ func (link *bridge) governance() {
 		reads, nil, bounded(link, link.proposal))
 
 	register(link, "read_policies",
-		"List approval policies, or with a scope and kind show which apply there.",
+		"List policies, or with a scope and kind show which apply there. They cover approval, live changes, detection of "+
+			"credentials, and protected paths.",
 		reads, choices[policyInput](map[string][]string{
-			"kind": {"publication", "deployment", "administration", "loop"},
+			"kind": {"publication", "deployment", "administration", "loop", "detection", "protected"},
 		}), bounded(link, link.policies))
 
 	register(link, "submit_proposal", "Submit a draft for review. It is published only through the proposal.",

@@ -449,6 +449,8 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await expect(page.getByRole("meter", {name: "Memory in use"})).toBeVisible();
             await expect(page.getByText("player-backups")).toBeVisible();
+            await expect(page.getByText("0 to 212", {exact: true})).toBeVisible();
+            await expect(page.getByText("The application does not publish it.")).toBeVisible();
         },
     },
     {
@@ -487,6 +489,7 @@ const SCREENS: readonly Screen[] = [
                 points: [],
             },
             [`${SESSION}/crashes`]: EMPTY,
+            [`${SESSION}/metrics`]: EMPTY,
         },
         act: page => expect(page.getByText("Not measured").first()).toBeVisible(),
     },
@@ -1044,6 +1047,15 @@ const SCREENS: readonly Screen[] = [
     },
     {name: "roles", path: `${base}/settings/roles`},
     {
+        name: "role-warning",
+        path: `${base}/settings/roles`,
+        act: async page => {
+            await page.getByRole("button", {name: "New role"}).click();
+            await page.getByLabel("Edit drafts").check();
+            await expect(page.getByText(/startup commands can expose/)).toBeVisible();
+        },
+    },
+    {
         name: "role-edit",
         path: `${base}/settings/roles`,
         act: async page => {
@@ -1343,6 +1355,15 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {name: "policies-empty", path: `${base}/settings/policies`},
+    {
+        name: "policy-protected",
+        path: `${base}/settings/policies`,
+        act: async page => {
+            await page.getByRole("button", {name: "Add policy"}).first().click();
+            await page.getByText("Protected path", {exact: true}).click();
+            await page.getByLabel("File or folder path").fill("config/private");
+        },
+    },
     {name: "policies", path: `${base}/settings/policies`, overrides: GOVERNED},
     {
         name: "policy-new",

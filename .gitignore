@@ -15,3 +15,11 @@ node_modules/
 
 /handoff.md
 /HANDOFF.md
+
+# Public documentation output, generated during each build.
+/docs/dist/
+/docs/.astro/
+/docs/.generated/
+/docs/src/content/docs/reference/cli/
+/docs/test-results/
+/docs/playwright-report/

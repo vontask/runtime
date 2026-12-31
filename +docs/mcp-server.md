@@ -30,8 +30,8 @@ its own.
 
 | Tool | Changes | Purpose |
 | --- | --- | --- |
-| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, and assets |
-| `inspect` | No | One resource, with an application's targets, a draft's changes, or what a waiting deployment needs |
+| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, and assets, or summarise application metrics |
+| `inspect` | No | One resource, with an application's targets, an instance's application metrics, a draft's changes, or what a waiting deployment needs |
 | `read_configuration` | No | Effective files, variables, and workload with their origins, or one file's content |
 | `preview_draft` | No | Changes, affected applications, violations, conflicts, readiness, and one application's diff |
 | `preview_conversion` | No | What converting variables between plaintext and secrets affects, and the confirmation that exposing needs |

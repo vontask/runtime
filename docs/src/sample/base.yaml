@@ -1,0 +1,9 @@
+http:
+  port: 8080
+  # Slower requests fail.
+  timeout-seconds: 30
+cache:
+  size-mb: 128
+  ttl-seconds: 300
+features:
+  - search

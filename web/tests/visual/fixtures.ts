@@ -55,6 +55,7 @@ const ALL: Schema<"Permission">[] = [
     "secret.reveal", "access.manage", "token.manage", "workspace.manage", "environment.manage", "agent.manage",
     "scope.manage", "audit.read", "proposal.review", "policy.manage", "governance.override",
     "config.enforce", "console.read", "console.write", "file.read", "file.write", "group.manage",
+    "secret.use", "secret.declassify",
 ];
 
 export const workspace: Schema<"Workspace"> = {
@@ -379,6 +380,7 @@ export const deployments: Schema<"Deployment">[] = [
         kind: "release",
         failureThreshold: 1,
         automaticRollback: false,
+        live: false,
         applicationId: apps.north.id,
         environmentId: production.id,
         releaseId: releaseId("north", production, 48),
@@ -399,6 +401,7 @@ export const deployments: Schema<"Deployment">[] = [
         kind: "release",
         failureThreshold: 1,
         automaticRollback: false,
+        live: false,
         applicationId: apps.site.id,
         environmentId: production.id,
         releaseId: releaseId("site", production, 48),
@@ -414,6 +417,7 @@ export const deployments: Schema<"Deployment">[] = [
         kind: "release",
         failureThreshold: 1,
         automaticRollback: false,
+        live: false,
         applicationId: apps.moderation.id,
         environmentId: production.id,
         releaseId: releaseId("moderation", production, 47),
@@ -429,6 +433,7 @@ export const deployments: Schema<"Deployment">[] = [
         kind: "release",
         failureThreshold: 1,
         automaticRollback: false,
+        live: false,
         applicationId: apps.arena.id,
         environmentId: production.id,
         releaseId: releaseId("arena", production, 45),
@@ -454,6 +459,7 @@ export const deployments: Schema<"Deployment">[] = [
         kind: "release",
         failureThreshold: 1,
         automaticRollback: false,
+        live: false,
         applicationId: apps.lobby.id,
         environmentId: production.id,
         releaseId: releaseId("lobby", production, 44),
@@ -469,6 +475,7 @@ export const deployments: Schema<"Deployment">[] = [
         kind: "restart",
         failureThreshold: 1,
         automaticRollback: false,
+        live: false,
         applicationId: apps.north.id,
         environmentId: production.id,
         releaseId: releaseId("north", production, 46),
@@ -1650,6 +1657,63 @@ export const usage: Schema<"UsageHistory"> = {
         sentBytesPerSecond: 312_000,
     },
     points: [],
+};
+
+const measuredInstance = {
+    instanceId: uuid("instance/north/production/1"),
+    instanceName: "north-production-1",
+    applicationId: apps.north.id,
+    environmentId: production.id,
+    intervalSeconds: 30,
+} as const;
+
+export const metrics: Schema<"InstanceMetricList"> = {
+    items: [
+        {
+            ...measuredInstance,
+            name: "chunks_loaded",
+            unit: "",
+            kind: "gauge",
+            state: "stale",
+            value: 18_442,
+            measuredAt: ago(6),
+            problem: "timeout",
+            points: [{measuredAt: ago(11), value: 17_910}, {measuredAt: ago(6), value: 18_442}],
+        },
+        {
+            ...measuredInstance,
+            name: "logins_total",
+            unit: "logins",
+            kind: "counter",
+            state: "fresh",
+            value: 9120,
+            ratePerSecond: 0.4,
+            measuredAt: ago(0.3),
+            points: [
+                {measuredAt: ago(5), value: 9000, ratePerSecond: 0.2},
+                {measuredAt: ago(0.3), value: 9120, ratePerSecond: 0.4},
+            ],
+        },
+        {
+            ...measuredInstance,
+            name: "players_online",
+            unit: "players",
+            kind: "gauge",
+            state: "fresh",
+            value: 0,
+            measuredAt: ago(0.3),
+            points: [{measuredAt: ago(5), value: 212}, {measuredAt: ago(0.3), value: 0}],
+        },
+        {
+            ...measuredInstance,
+            name: "queue_length",
+            unit: "",
+            kind: "gauge",
+            state: "missing",
+            problem: "absent",
+            points: [],
+        },
+    ],
 };
 
 export const crashes: Schema<"CrashList"> = {

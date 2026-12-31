@@ -73,6 +73,12 @@ type rollout struct {
 
 	// origin is the failed deployment that this one undoes.
 	origin *uuid.UUID
+
+	// live is whether the application keeps running while its files are replaced.
+	live bool
+
+	// revision is the newest one when the deployment was requested.
+	revision int64
 }
 
 // replica is one instance with everything the reconciler decides from.
@@ -187,7 +193,7 @@ func loadRollout(ctx context.Context, tx pgx.Tx, owner *target) (*rollout, error
 	const statement = `
 		SELECT id, release_id, state, cancelling, message, (settings ->> 'maxUnavailable')::int, author_kind,
 			coalesce(author_id, '00000000-0000-0000-0000-000000000000'), author_name, kind, failure_threshold,
-			automatic_rollback, previous_release_id, rollback_of
+			automatic_rollback, previous_release_id, rollback_of, live, head_revision
 		FROM deployments
 		WHERE workspace_id = $1 AND application_id = $2 AND environment_id = $3 AND state IN ('pending', 'running')`
 
@@ -208,6 +214,8 @@ func loadRollout(ctx context.Context, tx pgx.Tx, owner *target) (*rollout, error
 		&current.reverts,
 		&current.previous,
 		&current.origin,
+		&current.live,
+		&current.revision,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -42,7 +42,7 @@ func (tree *Tree) Original(name string) (*Original, error) {
 		return nil, err
 	}
 
-	entry, err := tree.vet(name, info)
+	entry, err := tree.vet(name, file, info)
 
 	if err != nil {
 		_ = file.Close()
@@ -301,7 +301,7 @@ func (tree *Tree) Matches(name string, digest string) (bool, error) {
 
 	defer parent.close()
 
-	err = compare(parent.root, path.Base(name), digest)
+	err = tree.compare(parent.root, name, digest)
 
 	var refusal *Refusal
 

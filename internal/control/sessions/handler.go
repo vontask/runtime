@@ -112,6 +112,8 @@ type visit struct {
 
 	// reveal allows access to files that may hold secrets.
 	reveal bool
+
+	protected protocol.Protection
 }
 
 // admit authorises the caller for every permission at the instance's application and environment.
@@ -145,19 +147,17 @@ func (handler *Handler) admit(
 		return visit{}, err
 	}
 
-	held, err := access.Held(ctx, handler.pool, access.Request{
-		Workspace: workspace, Scope: place.Scope, Environment: place.Environment, Instance: instance,
-	})
-
-	if err != nil {
-		return visit{}, err
-	}
-
 	if admitted.agent == uuid.Nil {
 		return visit{}, fault.Conflict("instance_unplaced", "The instance has not been placed on an agent yet.")
 	}
 
-	admitted.reveal = slices.Contains(held, access.SecretReveal)
+	if slices.Contains(permissions, access.FileRead) || slices.Contains(permissions, access.FileWrite) {
+		admitted.protected, admitted.reveal, err = FileAccess(ctx, handler.pool, workspace, instance)
+
+		if err != nil {
+			return visit{}, err
+		}
+	}
 
 	return admitted, nil
 }
@@ -257,6 +257,10 @@ func (handler *Handler) open(
 	lifetime time.Duration,
 	session protocol.Session,
 ) (*passage, error) {
+	if session.File != nil && admitted.protected.Refuses(*session.File) {
+		return nil, Protected()
+	}
+
 	person := access.Current(r.Context()).Person()
 
 	if !handler.enter(person) {
@@ -271,6 +275,7 @@ func (handler *Handler) open(
 	session.Placement = admitted.placement
 	session.ExpiresAt = time.Now().Add(lifetime)
 	session.Reveal = admitted.reveal
+	session.Protected = admitted.protected
 
 	limited, stop := context.WithDeadlineCause(r.Context(), session.ExpiresAt, expired())
 	ctx, cancel := context.WithCancelCause(limited)
@@ -369,6 +374,17 @@ func (handler *Handler) recheck(r *http.Request, admitted visit) error {
 
 	if err == nil {
 		err = handler.authorise(ctx, admitted)
+	}
+
+	if err == nil && admitted.protected != nil {
+		var paths protocol.Protection
+		var reveal bool
+
+		paths, reveal, err = FileAccess(ctx, handler.pool, admitted.workspace, admitted.instance)
+
+		if err == nil && (!slices.Equal(paths, admitted.protected) || (admitted.reveal && !reveal)) {
+			return Protected()
+		}
 	}
 
 	if err == nil {

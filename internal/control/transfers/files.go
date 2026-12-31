@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
-	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -118,7 +117,7 @@ func (handler *Handler) beginUpload(
 		return nil, false, fault.Invalid("Only a download can use a snapshot or an archive.")
 	}
 
-	target, _, err := handler.place(ctx, tx, workspace, instance, access.FileWrite, details)
+	target, err := handler.place(ctx, tx, workspace, instance, access.FileWrite, details)
 
 	if err != nil {
 		return nil, false, err
@@ -134,7 +133,7 @@ func (handler *Handler) beginUpload(
 
 		found, err := collect(
 			ctx, tx, pgx.RowTo[uuid.UUID], search, workspace, author.ID, PurposeUpload, *body.Size, instance, target.Placement,
-			details, *body.Digest,
+			target.Details, *body.Digest,
 		)
 
 		if err != nil {
@@ -188,13 +187,11 @@ func (handler *Handler) beginDownload(
 		return nil, fault.Invalid("An archive cannot use a snapshot.")
 	}
 
-	source, held, err := handler.place(ctx, tx, workspace, instance, access.FileRead, details)
+	source, err := handler.place(ctx, tx, workspace, instance, access.FileRead, details)
 
 	if err != nil {
 		return nil, err
 	}
-
-	source.Details.Reveal = slices.Contains(held, access.SecretReveal)
 
 	begun, err := handler.Begin(ctx, tx, Draft{
 		Workspace: workspace, Purpose: PurposeDownload, Class: interactive, Source: source, Target: End{Kind: KindClient},
@@ -212,7 +209,7 @@ func (handler *Handler) beginDownload(
 	return begun, nil
 }
 
-// place returns the end that a file of an instance is, and what the caller may do there.
+// place returns the transfer end with the file restrictions that the agent must enforce.
 func (handler *Handler) place(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -220,7 +217,7 @@ func (handler *Handler) place(
 	instance uuid.UUID,
 	permission access.Permission,
 	details Details,
-) (End, []access.Permission, error) {
+) (End, error) {
 	const search = `
 		SELECT application_id, environment_id, agent_id, placement FROM instances
 		WHERE workspace_id = $1 AND id = $2 AND removed_at IS NULL`
@@ -232,11 +229,11 @@ func (handler *Handler) place(
 	err := tx.QueryRow(ctx, search, workspace, instance).Scan(&end.Scope, end.Environment, &agent, &end.Placement)
 
 	if errors.Is(err, pgx.ErrNoRows) {
-		return End{}, nil, fault.Missing("instance")
+		return End{}, fault.Missing("instance")
 	}
 
 	if err != nil {
-		return End{}, nil, fmt.Errorf("read instance: %w", err)
+		return End{}, fmt.Errorf("read instance: %w", err)
 	}
 
 	var failure *fault.Error
@@ -244,26 +241,37 @@ func (handler *Handler) place(
 	err = admit(ctx, tx, workspace, &end)
 
 	if errors.As(err, &failure) && failure.Status == http.StatusNotFound {
-		return End{}, nil, fault.Missing("instance")
+		return End{}, fault.Missing("instance")
 	}
 
 	if err != nil {
-		return End{}, nil, err
+		return End{}, err
 	}
 
 	if agent == nil {
-		return End{}, nil, fault.Conflict("instance_unplaced", "The instance has not been placed on an agent yet.")
+		return End{}, fault.Conflict("instance_unplaced", "The instance has not been placed on an agent yet.")
 	}
 
 	end.Agent = *agent
 
 	if err := sessions.CheckVolume(ctx, tx, instance, end.Agent, details.Volume); err != nil {
-		return End{}, nil, err
+		return End{}, err
 	}
 
-	held, err := access.Held(ctx, tx, access.Request{Workspace: workspace, Scope: end.Scope, Environment: end.Environment})
+	paths, reveal, err := sessions.FileAccess(ctx, tx, workspace, instance)
 
-	return end, held, err
+	if err != nil {
+		return End{}, err
+	}
+
+	if paths.Blocks(details.Path, true) {
+		return End{}, sessions.Protected()
+	}
+
+	end.Details.Protected = paths
+	end.Details.Reveal = reveal && permission == access.FileRead
+
+	return end, nil
 }
 
 // describeFile records what a transfer does with a file, under the instance that holds it.

@@ -52,6 +52,9 @@ type settings struct {
 
 	// Loop is complete for a loop policy and nil for every other kind.
 	Loop *generated.LoopSettings `json:"loop,omitempty"`
+
+	// Detection is set in the same way for a detection policy.
+	Detection *generated.DetectionSettings `json:"detection,omitempty"`
 }
 
 // rulebook holds the policies of a workspace with the parts of its structure that decide where they apply.
@@ -87,7 +90,7 @@ func loadRules(
 ) (rulebook, error) {
 	const find = `
 		SELECT p.id, p.version, p.kind, p.scope_id, p.environment_id, p.instance_id, p.path, v.mandatory,
-			v.approvals, v.reviewers, v.separate_authors, v.separate_publisher, v.loop
+			v.approvals, v.reviewers, v.separate_authors, v.separate_publisher, v.loop, v.detection
 		FROM policies p JOIN policy_versions v ON v.policy_id = p.id AND v.version = p.version
 		WHERE p.workspace_id = $1 AND p.deleted_at IS NULL AND (cardinality($2::text[]) = 0 OR p.kind = ANY ($2))
 		ORDER BY p.id`
@@ -187,6 +190,7 @@ func scanRule(row pgx.CollectableRow) (policy, error) {
 		&found.settings.Authors,
 		&found.settings.Publisher,
 		&found.settings.Loop,
+		&found.settings.Detection,
 	)
 
 	return found, err
@@ -241,11 +245,19 @@ func (book rulebook) rankPolicies(
 	var sources []source
 
 	for _, policy := range book.coverPlace(kind, scope, environment, instance) {
-		if !protocol.MatchPath(policy.path, name) {
+		if kind == generated.PolicyProtected {
+			if name != "" && !(protocol.Protection{policy.path}).Blocks(name, false) {
+				continue
+			}
+		} else if !protocol.MatchPath(policy.path, name) {
 			continue
 		}
 
 		reason := generated.ReasonReplaced
+
+		if kind == generated.PolicyDetection {
+			reason = generated.ReasonAdded
+		}
 
 		if policy.settings.Mandatory {
 			reason = generated.ReasonMandatory
