@@ -24,41 +24,29 @@ source syntax, protocol values, and machine formats follow the relevant code and
 
 ## Writing for colleagues
 
-Write in the professional register that developers, infrastructure engineers, operators, and administrators
-use with colleagues. Plain language needn't be elementary. When atomic publication, immutable revisions, or
-reproducible releases describe the guarantee precisely, use those terms. “All or nothing” leaves the reader
-to guess which operations succeed or fail together.
+Write in the professional register you would use with a colleague. Assume knowledge of the technical domain,
+but introduce the product’s architecture and vocabulary. Keep precise terms such as atomic publication and
+configuration inheritance. An engineer familiar with inheritance may still need to know what this product calls
+a scope or which settings take precedence.
 
-Use established terms such as configuration inheritance, precedence, outbound connections, deployment recovery,
-resource allocation, and audit integrity where they are precise. “The most specific one applies” leaves
-readers to infer how specificity is determined. An engineer familiar with inheritance may still need to know
-what this product calls a scope.
-
-Consider a group of applications that share a configuration file. If one application needs a different timeout,
-can its maintainer override that value and still inherit future changes to the rest of the file? An explanation
-of how that works gives the reader a reason to care about patches. Once the relationship is clear, a diagram can
-show where the override belongs. In a reference for people already writing patches, the supported operations may
-be exactly the right place to begin.
-
-Introduce unfamiliar concepts as the explanation requires them, with enough context to understand each dependency.
-A useful example may do more than a definition, particularly when a familiar term has a narrower meaning here.
-There is no prescribed opening or sequence of problem, solution, and benefit. Once a term is established, keep it.
+Introduce product terminology as the need arises. Explain what a component is and why it matters before relying
+on its name. Consider other common readings. Someone encountering “Runtime agents” for the first time could
+reasonably expect AI agents. The product name alone tells them nothing about the background service that installs
+releases on a managed host. Once established, use the term consistently.
 
 ### What the sentence is about
 
-There is no default preference for active voice. Making the actor the subject merely to avoid the passive
-can distract from the point of the sentence. In a discussion of publication, “Drafts are published atomically”
-keeps the guarantee in view. Passive voice is often preferable when the subject is an operation, resource, result,
-or constraint, even when everyone knows who performs the work. Mechanically converting active sentences to the
-passive is equally misguided. “Runtime supports Docker” reads naturally in a discussion of compatibility.
+In formal technical prose, prefer the passive when the subject of interest is a capability, operation, resource,
+constraint, or result. “Drafts are published atomically” keeps the guarantee in view. Naming the component that
+publishes them adds little unless its identity affects the reader’s decision.
 
-Artificial agency is a fault when the wording credits a file, journal, policy, record, or setting with an operation
-it doesn't perform. “The server accepts connections” describes real behaviour. In “a journal lets the agent finish”
-and “a policy stops people approving their own work”, the phrasing obscures how recovery works or whose approval
-counts. Where responsibility matters, explain who can act and under what conditions.
+Use the active voice where it reads more naturally or makes the point more effectively. “Runtime supports Docker”
+answers a compatibility question directly. Where responsibility matters, say who can act and under what conditions.
+Keep instructions in the imperative. Never convert sentences mechanically in either direction.
 
-“Each file lists its sources” suggests that provenance is embedded in the file. If the dashboard displays it
-alongside the contents, say so. Someone downloading a copy may need to know whether that information goes with it.
+Check that the subject can perform the action attributed to it. “Each file lists its sources” suggests that
+provenance is embedded in the file. If the sources are displayed alongside the contents in the dashboard, say so.
+Someone downloading a copy may need to know whether that information goes with it.
 
 ## Connections and rhythm
 
@@ -68,15 +56,10 @@ How much of the file will have to be sent again? Where uploads are saved in chun
 what matters most. “If the upload is interrupted, you can resume from the last saved chunk.”
 A succession of short statements can obscure the reasoning just as easily as a long sentence full of qualifications.
 
-Avoid unmotivated coordination. In “Each release has a digest, and building it again gives the same one”, the word
-“again” leaves the inputs unspecified. In a reproducibility guide, the point is that rebuilding for the same target
-from the same revision produces the same manifest digest. On a page about reviewing changes, readers may be more
-interested in which applications will be affected.
-
-When several sentences in a row hinge on “, and”, consider why each pair of clauses belongs together. Sometimes
-the second fact depends on the first, qualifies it, or explains its consequence. Express that relationship where
-it exists. If the subjects need separate explanations, give each room or move the less relevant detail elsewhere.
-Replacing the comma with a full stop still leaves the reader to work out the connection.
+When clauses are repeatedly joined with “and”, look for a condition, qualification, or consequence that would
+explain their relationship. In “Each release has a digest, and building it again gives the same one”, the inputs
+are left unspecified. “Rebuilding for the same target from the same revision produces the same manifest digest”
+states the condition. Splitting the original into two sentences would still leave the reader guessing.
 
 Ordinary conjunctions work well for related observations. “One instance is ready, and the other two are still
 starting” gives a coherent account of a rollout. Parallel labels likewise make equivalent options easy to compare.
@@ -102,25 +85,26 @@ reader is being told, never a ban on particular words or punctuation.
 
 ## Websites and releases
 
-Someone comparing deployment platforms may rule one out immediately if it requires inbound access to every host.
-That network requirement belongs on a product page even though it is technical. The order in which files are
-renamed during recovery usually belongs in the deployment guide. When the mechanism itself distinguishes the
-product, explain what difference it makes and link to the details an operator will need.
+Establish the product’s purpose and capabilities before describing its architecture. Distinguish what is required
+from optional integrations and implementation details. Before presenting a step in one supported workflow
+as a prerequisite, check whether it is required across all the workflows the claim covers.
 
-Read the introduction with the product entry and its links. Under the Vontask name, “Vontask makes software”
-leaves the visitor guessing what kind. A standalone listing might say “Vontask develops Runtime, a self-hosted
-platform for managing application configuration and deployments.” Where the listing already explains this, the
-introduction could instead show how a team would use the product, or the listing could stand on its own.
+Match the depth to the decision at hand. A requirement for inbound access to every host could rule out a platform
+at first glance. The order in which files are renamed during recovery belongs in the deployment guide. Where a
+mechanism distinguishes the product, explain its practical effect and link to the reference.
 
-“Built in the open” leaves several different questions unanswered. A link labelled “Runtime source on GitHub”
-establishes where to inspect the code. Permission to reuse it depends on the licence, while a prospective contributor
-may be looking for the contribution guide. Check that each destination exists and that its label describes it.
-Metadata and social previews must also make sense away from the page.
+Cover fewer points and explain each properly. An example of overriding one timeout while inheriting future changes
+to the rest of a file may be enough for a landing page. Compressing every precedence rule into a few fragments
+would cost the reader the very distinctions that make the reference useful.
 
-Claims such as “simpler deployments for everyone” could describe almost any competitor. A concrete example of what
-happens during a failed rollout gives readers something to assess. Avoid manufacturing a contrast, a third benefit,
-a closing promise, or a list of frequently asked questions to fill a layout or meet a search target. When a section
-is thin, consider what a visitor still needs to understand before deciding whether the section belongs.
+Read the heading, introduction, illustration, caption, and feature list together. Give each a distinct purpose.
+If the illustration demonstrates inheritance, a caption might identify the one setting that changed. Omit a
+feature entry that merely repeats the example. Keep text alternatives equivalent and make sure metadata and
+social previews make sense away from the page.
+
+Avoid claims that could describe any competitor, invented contrasts, and sections written to fill a layout or meet
+a search target. Check that each link exists and its label describes the destination. A source link tells readers
+where to inspect the code. Permission to reuse it depends on the licence.
 
 Keep temporary news separate from enduring product descriptions. A changelog entry such as “Fixed an import failure
 when a CSV header contained a comma” helps someone decide whether to try their file again. In a closure announcement,
@@ -128,7 +112,8 @@ participants need the deadline and instructions for exporting their projects bef
 
 ## Evidence
 
-Check each claim against the relevant implementation, contract, or observed result before reusing an example.
+Verify the scope of product capabilities against the implementation. Check examples against the relevant contract
+or observed result before reuse.
 Distinguish working features from plans and estimates from measurements. A successful test on Minecraft 1.21.4
 establishes compatibility with that version, but it cannot establish the minimum supported version. Include the
 affected feature, platform, format, and version wherever they determine whether the advice applies.
@@ -139,8 +124,8 @@ every pixel survives conversion. Never invent guarantees, measurements, endorsem
 
 ## Interfaces and instructions
 
-Use the imperative for instructions to the reader. “Choose PNG to keep the background transparent” connects a
-specific choice to its purpose. For someone implementing an encoder, details of the alpha channel may be essential.
+“Choose PNG to keep the background transparent” connects a specific choice to its purpose. For someone
+implementing an encoder, details of the alpha channel may be essential.
 Keep terms such as SHA-256, EXIF, OKLCH, and UUID v4 when the distinction matters.
 
 Address the reader as “you”, reserving “players” for other participants or a general rule in a game. A host deciding
@@ -310,5 +295,5 @@ and machine values. Scope product checks to their intended audience and test leg
 Explain narrow exceptions and correct genuine defects. Layout, emphasis, factual accuracy, and the relationship
 between ideas still require human judgement.
 
-[Editorial Cases](editorial-cases.md) follows a product page from its introduction through its licence notice.
+[Editorial Cases](editorial-cases.md) illustrates how to review a homepage and product page together.
 [Editorial Research](editorial-research.md) discusses the evidence behind reviewing a passage in its setting.

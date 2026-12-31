@@ -1,172 +1,109 @@
 # Editorial Cases
 
-Version 1.1 follows the [Runtime page][page] and its shared components in reading order, with the [homepage][home]
-as context. Each case starts with original wording followed by one acceptable treatment. Read the alternatives
-together before judging a new draft. An equally good page could organise the material around a single deployment
-or give more space to a particular operational constraint.
-
-These examples illustrate the [Editorial Standard](editorial-standard.md). They are neither approved product copy
-nor a live feature list. Check claims against the published [roadmap][roadmap], [README][readme], and relevant
-[contracts][guides] before reuse. The links pin the source material for this edition.
+Read the [Vontask homepage][home] and [Runtime product page][page] as a visitor deciding whether Runtime suits
+their applications. Each case illustrates one possible edit under the [Editorial Standard](editorial-standard.md).
+The cases from “Readiness” onwards use an [earlier edition][earlier] of the product page. Check the
+[Runtime roadmap][roadmap] and implementation before reusing an example.
 
 ## Annotated Contents
 
-- [First impressions](#first-impressions) - **Reference:** Organisation, product, previews, and release status.
-- [Configuration](#configuration) - **Reference:** Inheritance, publication, and the example workspace.
-- [Deployment](#deployment) - **Reference:** Network access, recovery, and file ownership.
-- [Review and audit](#review-and-audit) - **Reference:** Approval scope, overrides, and screenshot context.
-- [Product boundaries](#product-boundaries) - **Reference:** Availability, architecture, and licensing.
+- [Homepage](#homepage) - **Reference:** Product scope, deployment progress, and the first mention of an agent.
+- [Configuration](#configuration) - **Reference:** How to divide one example between prose and an illustration.
+- [Deployment](#deployment) - **Reference:** Connection requirements, recovery, and the limits of a workflow.
+- [Review and audit](#review-and-audit) - **Reference:** Separate decisions, evidence, and accessible captions.
 
-## First impressions
+## Homepage
 
-### Organisation and product
+### Opening paragraph
 
-> Know what’s running, and why.
->
-> Vontask makes Runtime, an open-source platform for deploying applications to machines you already have.
+> Vontask develops Runtime, an open-source, self-hosted platform for managing application configuration and
+> deployments on your own infrastructure. Runtime records which scopes contributed to each setting as well as the
+> release each instance is running, so you can trace both where a value came from and what is deployed where.
 
-**Alternative**
+Under “Deploy applications with configuration you can trace”, the second sentence repeats the headline, introduces
+“scopes” without explanation, and anticipates the rollout illustration further down the page. “Self-hosted” and
+“on your own infrastructure” do much the same work here. The introduction can be as short as this.
 
-Vontask develops Runtime, an open-source platform for managing application deployments on your
-own infrastructure.
+> Vontask develops Runtime, a self-hosted platform for managing application configuration and deployments.
 
-The strained pause before “and why” promises an explanation without saying whether it concerns an incident, a
-scheduling decision, or the origin of a setting. If the diagram leads, its caption could explain how a
-particular setting was inherited, leaving the product link to introduce deployments.
+The diagram can then demonstrate how to trace a setting. A link to the source and licence can establish the terms
+of reuse. Keep the pre-release warning visible wherever someone might decide to try the software.
 
-### Product introduction and link preview
+### Deployment progress
 
-> Deploy applications to machines you already have.
->
-> A control plane keeps each application’s configuration, releases, and history. Agents install the releases and
-> report what is running.
+> Deploy a configuration change and the dashboard follows each instance as it moves to the new release.
 
-**Alternative**
+The opening sounds like an instruction to start a deployment. The dashboard becomes the subject, but “follows”
+leaves the reader guessing which details are visible. Beside the sample rollout, describe the information available.
 
-With Vontask Runtime, you can manage configuration centrally and track which release is running
-on each application instance. An agent on each host installs releases and reports the state of its instances.
+> During a rollout, you can see which instances are ready on the new release and which are still waiting to start.
 
-The clipped account of what each component does introduces the control plane before readers know what they can
-manage. A headline about self-hosted deployment could carry that context instead. The search description needs
-the product category even in isolation. If the social image reproduces the headline, update the image and its
-alternative together. “Source on GitHub” and “Roadmap” already identify distinct destinations.
+The screenshot’s text alternative can give the specific states in the example, including the instance waiting
+for its port. The visible caption can identify the data as illustrative.
 
-### Application screenshot
+### First mention of an agent
 
-> An application page in the Runtime dashboard. It wants three instances on release r48 and has one ready, with
-> the other two moving from r46 to r48.
+The next sentence begins with this claim, shortened here to its first clause.
 
-**Alternative**
+> The agent on each machine installs the release.
 
-One of the three instances is ready on r48. The other two are being upgraded from r46.
+Even “the Runtime agent” could mean an AI agent. Installation details interrupt the account of rollout progress,
+so omit the clause here. When introducing the network requirements on the product page, establish the term in
+context.
 
-The application has a configured target, whereas “it wants” gives the page an intention. This alternative conveys
-the discrepancy to someone who cannot see the screenshot. A caption such as “Rollout in progress with sample data”
-can identify the illustration. If the release numbers are immaterial, the alternative could focus on progress alone.
+> A background service called an agent runs on each managed machine. It installs releases and reports the state
+> of each application instance to the Runtime server.
 
-### Release warning
-
-> Runtime is pre-release software. Don’t use it in production. Interfaces and stored data can change without a
-> migration, and nothing has been released yet.
-
-**Alternative**
-
-Runtime is pre-release software. Do not use it in production. Interfaces and stored data may
-change without a migration.
-
-The final “and” tacks a comment about availability onto a warning about incompatible changes. Whether a build is
-available is a separate question best answered beside the download or repository link. A release guide could
-cover both in more detail.
+The network diagram can now use “agent” without a second definition.
 
 ## Configuration
 
-### Inheritance
+### One feature in several places
 
-> Set a value once, then change it only where it differs
->
-> Settings can belong to the workspace, a group, or an application, and can vary by environment. The most specific
-> one applies. A patch changes single values in a YAML, JSON, TOML, or properties file and leaves the rest inherited.
+> Define configuration once and override only what differs
 
-**Alternative**
+The section explains how Northreach inherits a file from the Survival group. A diagram illustrates the same
+relationship, the dashboard capture shows the contributing settings, and the verified feature list returns to
+“Configuration inheritance across groups and environments, with the origin of every value recorded”.
 
-Applications that share a configuration file can inherit it from their group. If one application
-needs a different timeout, you can override that value without maintaining a separate copy of the file. Changes to
-the other inherited settings still apply.
+The repetition makes it harder to find the consequence of an override. Keep the heading and give the example
+room to answer a question the diagram alone cannot settle. What happens when the shared file changes later?
 
-The opening compresses scope and environment into one sentence before explaining inheritance. “The most specific
-one applies” oversimplifies precedence, then the abrupt switch to patch formats reads like a specification. A
-compatibility comparison could also name YAML, JSON, TOML, and properties. A guide to precedence needs the finer
-distinction in Configuration Resolution. An application’s general setting can take precedence over a group’s
-environment-specific setting, while a mandatory entry cannot be overridden by a descendant.
+> Northreach inherits `config/server.yaml` from the Survival group. For a weekend event, the player limit
+> is overridden for Northreach alone. Later changes to the other settings in the shared file still apply.
 
-### Diagram and caption
-
-> Scopes run from general to specific. The outlined mark is a file that Survival provides and Northreach patches.
->
-> Each file and variable lists the scopes that set it. Shown with sample data.
-
-**Alternative**
-
-In this sample workspace, Northreach inherits `config/server.yaml` from the Survival group.
-The outline marks the original file, before the overrides for Northreach are applied.
-
-“Each file and variable lists” gives the data artificial agency. It is the dashboard that displays the sources.
-Keep the accessible indicators for inherited and patched values. Beside the separate screenshot, “Configuration
-sources in the dashboard, using sample data” may suffice. If the distinction matters, explain that a file can
-have several contributing entries whereas a variable shows the winning definition. The source information need
-not be embedded in either.
-
-### Publication
-
-> Publishing a draft is all or nothing. Each release has a digest, and building it again gives the same one.
-
-**Alternative**
-
-Before a draft is published, you can see which applications it would affect. All the changes in
-the draft are published atomically.
-
-“All or nothing” talks around atomic publication. The next sentence joins two implementation facts with “and”
-without explaining what must stay the same for a release to be reproducible. A reproducibility section could instead
-explain that the same revision and target produce the same manifest digest. Atomic publication says nothing about
-whether multiple files on a host are replaced simultaneously.
+Use the diagram to identify the original file and the override, with the same information in its text alternative.
+If the capture adds a way to inspect the result, caption it “Resolved configuration for Northreach, using sample
+data”. Otherwise omit it. Link to the roadmap for verification status and to the configuration guide for precedence
+and mandatory settings. Drop the duplicate feature entry.
 
 ## Deployment
 
-### Connectivity
+### Connection requirements
 
-> Agents open every connection
->
-> The control plane never connects to your machines, so they need no inbound port for it. Each agent asks for work
-> over HTTPS. Applications keep running while the control plane is unavailable.
+> Deploy releases without inbound access
 
-**Alternative**
+The heading could be read as a claim about application traffic. Once the agent has been introduced, the network
+requirement can be stated precisely.
 
-Runtime agents connect to the control plane over outbound HTTPS, so managed hosts need no
-inbound access from the control plane.
+> Each agent connects to the Runtime server over HTTPS. No inbound connection from the server to the managed
+> machine is required.
 
-Forcing the heading into active voice shifts attention from connection direction to who opens every connection,
-which could include application traffic. “Asks for work” gives a conversational account of polling where the
-direction of access matters more. A heading such as “Outbound agent connections” could carry the distinction if
-the accompanying diagram identifies both endpoints. Its text alternative should convey the direction even
-without the arrows. The legend can retain the names of the components. Availability belongs with failure
-behaviour, where it is worth explaining that running applications continue during a control plane outage.
+The active clause identifies which end initiates the connection. The passive clause states the firewall requirement
+without naming the server as the actor again. Preserve the direction of the connection in the diagram’s text alternative.
 
-### Installation and recovery
+### Scope of a workflow
 
-> Stage / Stop / Promote / Start / Ready
->
-> Replace the files that differ. A journal lets the agent finish after a crash.
+> Stop the running application, unless it is configured for live updates, so that it never reads files from two
+> releases at once.
 
-**Alternative**
+In a general account of deployment, the imperative assigns the step to the operator and assumes control over the
+running process. The distinction between the two supported workflows matters more here than the installation steps.
 
-If the agent crashes while replacing files, it uses the deployment journal on restart to recover
-the interrupted promotion.
+> Runtime can manage Docker containers or deploy files for applications managed by another system. In the latter
+> case, stopping the application remains the responsibility of that system.
 
-The list presents a specification as instructions for the operator. “A journal lets the agent finish” gives the
-journal artificial agency while leaving the interrupted operation unnamed. A troubleshooting guide could keep
-the sequence and explain how the incoming tree is verified, when the previous tree is restored, and why an
-instance remains stopped if neither verifies. A product overview could concentrate on recovery without
-mentioning the journal.
+Keep the installation sequence in a guide that identifies which workflow it covers.
 
 ### Readiness
 
@@ -174,8 +111,8 @@ mentioning the journal.
 
 **Alternative**
 
-If an instance fails its readiness check, the agent restores the last known good release when
-one is available. A failed first deployment leaves the instance stopped.
+If an instance fails its readiness check, the last known good release is restored if one
+is available. A failed first deployment leaves the instance stopped.
 
 “Promotes the last good release and starts that” spells out the mechanics of rollback in awkward conversational
 terms and assumes a previous release exists. Where space is limited, the condition can be stated alongside the
@@ -194,8 +131,8 @@ replacing it.
 
 “Stay where they are” sounds reassuring but obscures the condition for preservation. Ownership depends on the
 path, regardless of file type. A guide about persistent data could instead recommend
-keeping database files outside release-managed paths. Deployment Integrity also explains backup limits and what
-happens to a managed file edited on the host.
+keeping database files outside release-managed paths. The deployment guide can explain backup limits and how
+local edits are handled.
 
 ## Review and audit
 
@@ -235,70 +172,13 @@ rollback. Signing each record individually would be a different claim.
 
 **Alternative**
 
-In this example with sample data, reviewers have approved an increase in the player limit from
-200 to 260.
+In this sample workspace, reviewers have approved an increase in the player limit from 200 to 260.
 
 The caption narrates the obvious by repeating the approval status while omitting what the reviewers approved. If
 the alternative text already describes the change and its readiness for publication, a shorter visible caption
 identifying the sample data is equally reasonable. Approval alone does not establish that the change is live.
 
-## Product boundaries
-
-### Availability and providers
-
-> An item counts as verified when a test or an observed run has proved it.
-> The roadmap has the status of everything else.
->
-> Docker containers, and files for applications that something else runs
-
-**Alternative**
-
-Runtime can manage Docker containers or deploy files for applications managed by another system.
-The roadmap distinguishes verified capabilities from partial implementations and planned work.
-
-The list item awkwardly joins a container type to a file description. “Something else runs” talks around the
-important distinction of who controls the process. A comparison table could make this even clearer by
-showing that the file provider cannot stop an application during promotion. If retaining a status list, distinguish
-missing verification from missing functionality. Check dashboard coverage, asset storage, providers, hooks,
-telemetry, live changes, and access controls individually before carrying a list forward.
-
-### Architecture
-
-> Runtime is four programs
->
-> Uses the same public API as the CLI.
->
-> It doesn’t create machines, networks, or operating systems.
-
-**Alternative**
-
-The dashboard and CLI use the same public API. Runtime places application instances on machines
-you provision separately.
-
-“Runtime is four programs” is a strained heading. The clipped descriptions that follow read like an inventory
-before the abrupt switch to provisioning. An architecture section could
-instead describe the server, agent, CLI, and dashboard in relation to one another. Keep the architecture link
-near that explanation, where it offers a natural route to storage and process details.
-
-### Licence
-
-> It’s licensed under the AGPLv3, and the self-hosted product includes every feature. If you modify Runtime and
-> let people use it over a network, the licence requires you to offer them the source for your modified version.
-
-**Alternative**
-
-The self-hosted version of Runtime includes all product features. Runtime is licensed under the
-GNU Affero General Public License v3.0 (AGPLv3).
-
-The opening “and” joins unrelated claims, potentially suggesting that the licence determines feature
-availability. A direct link to the [licence][licence] can carry the detail. If summarising section 13, explain
-that a modified version supporting remote interaction must prominently offer all users interacting with it over
-a network free access to that version’s Corresponding Source through a network server. Keep the licence link
-alongside any summary.
-
-[page]: https://github.com/vontask/web/blob/417077176145e6fa3c303294d6458a8e86bdb628/src/pages/runtime/index.astro
-[home]: https://github.com/vontask/web/blob/417077176145e6fa3c303294d6458a8e86bdb628/src/pages/index.astro
-[roadmap]: https://github.com/vontask/runtime/blob/61a60198881355746d8ea00b46f2262619626e91/ROADMAP.md
-[readme]: https://github.com/vontask/runtime/blob/61a60198881355746d8ea00b46f2262619626e91/README.md
-[guides]: https://github.com/vontask/runtime/tree/61a60198881355746d8ea00b46f2262619626e91/+docs
-[licence]: https://github.com/vontask/runtime/blob/61a60198881355746d8ea00b46f2262619626e91/LICENSE
+[page]: https://github.com/vontask/web/blob/dfba85ebd5628b9b147878794dffc20ba238a987/src/pages/runtime/index.astro
+[home]: https://github.com/vontask/web/blob/dfba85ebd5628b9b147878794dffc20ba238a987/src/pages/index.astro
+[earlier]: https://github.com/vontask/web/blob/417077176145e6fa3c303294d6458a8e86bdb628/src/pages/runtime/index.astro
+[roadmap]: https://github.com/vontask/runtime/blob/86fe8367b85f23f9f033ada2fb9ab30a381dc275/ROADMAP.md
