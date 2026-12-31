@@ -35,7 +35,11 @@ something has failed.
 | Large, confident page names in Familjen Grotesk | Small capitals, wide letter spacing, and decorative figures |
 | Dense rows with room around the sections | Tiles of large statistics |
 
-Dark is the leading theme, so judge new work there first. Light remains complete and must meet the same rules.
+Dark is the leading theme, so judge new work there first. Light remains complete and must meet the same rules. It is
+light throughout, including the rail and the application list, just as dark is dark throughout. Its page is white, its
+text near-black, and its few greys neutral and pale. Never use a mid-grey or tinted surface.
+
+Show the mark whole, in its own proportions, and never crop it or enlarge a part of it as decoration.
 
 ### References
 
