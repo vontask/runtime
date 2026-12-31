@@ -238,6 +238,17 @@ func (snapshot *snapshot) loadBindings(
 
 	snapshot.bindings = map[layerKey][]resolve.Entry{}
 
+	// A rollback below the datastores migration leaves no bindings to apply while revisions still resolve.
+	var present bool
+
+	if err := source.QueryRow(ctx, "SELECT to_regclass('datastore_bindings') IS NOT NULL").Scan(&present); err != nil {
+		return fmt.Errorf("check datastore bindings table: %w", err)
+	}
+
+	if !present {
+		return nil
+	}
+
 	rows, err := source.Query(ctx, statement, snapshot.workspace, scopes, environments)
 
 	if err != nil {
