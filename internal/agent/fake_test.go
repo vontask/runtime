@@ -17,9 +17,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 )
+
+// identity differs between runs, because an agent removes unused networks that carry its ID, and two runs can share an
+// engine.
+var identity = "agent-" + uuid.NewString()
 
 type fakeClock struct {
 	mutex   sync.Mutex
@@ -159,7 +165,7 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 
 			return
 		}
-		_ = json.NewEncoder(writer).Encode(protocol.Identity{AgentID: "agent", Name: "host"})
+		_ = json.NewEncoder(writer).Encode(protocol.Identity{AgentID: identity, Name: "host"})
 
 		return
 	}
@@ -549,7 +555,7 @@ func (r *rig) push(operation protocol.Operation) {
 		operation.InstanceID = "i1"
 	}
 	if operation.AgentID == "" {
-		operation.AgentID = "agent"
+		operation.AgentID = identity
 	}
 	operation.Name = "lobby"
 	r.plane.with(func() { r.plane.queue = append(r.plane.queue, operation) })

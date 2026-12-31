@@ -68,7 +68,7 @@ func TestRoutesOfThisMachineAreFound(t *testing.T) {
 func TestInstancesOfAnotherAgentAreNotReported(t *testing.T) {
 	r := newRig(t)
 	r.engine.processes["theirs"] = &process{running: true, owner: "another"}
-	r.engine.processes["ours"] = &process{running: true, owner: "agent"}
+	r.engine.processes["ours"] = &process{running: true, owner: identity}
 	r.engine.processes["unmarked"] = &process{running: true}
 	r.start()
 	report := r.latest(func(report protocol.Report) bool { return len(report.Instances) > 0 })

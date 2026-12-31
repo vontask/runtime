@@ -232,10 +232,20 @@ func (docker *Docker) Orphans(ctx context.Context, owner string) ([]string, erro
 		return nil, err
 	}
 
-	occupied := make(map[string]bool, len(items))
+	runs, err := docker.find(ctx, client.Filters{}.Add("label", labelSubject))
+
+	if err != nil {
+		return nil, err
+	}
+
+	occupied := make(map[string]bool, len(items)+len(runs))
 
 	for _, item := range items {
 		occupied[item.Labels[labelInstance]] = true
+	}
+
+	for _, item := range runs {
+		occupied[item.Labels[labelSubject]] = true
 	}
 
 	var orphans []string
@@ -254,6 +264,13 @@ func (docker *Docker) Reclaim(ctx context.Context, owner, instance string) error
 	items, err := docker.find(ctx, client.Filters{}.Add("label", labelInstance+"="+instance))
 
 	if err != nil || len(items) > 0 {
+		return err
+	}
+
+	// The engine would remove the network of a procedure that has a container but has not started yet.
+	runs, err := docker.find(ctx, client.Filters{}.Add("label", labelSubject+"="+instance))
+
+	if err != nil || len(runs) > 0 {
 		return err
 	}
 

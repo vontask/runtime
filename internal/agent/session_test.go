@@ -134,7 +134,7 @@ func (h *host) connected() {
 
 func (h *host) session(access protocol.Access) protocol.Session {
 	return protocol.Session{
-		ID: uuid.NewString(), AgentID: "agent", InstanceID: "i1", Placement: 1, Access: access,
+		ID: uuid.NewString(), AgentID: identity, InstanceID: "i1", Placement: 1, Access: access,
 		ExpiresAt: h.clock.Now().Add(10 * 365 * 24 * time.Hour),
 	}
 }

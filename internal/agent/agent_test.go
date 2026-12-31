@@ -91,7 +91,7 @@ func TestEnrolmentIsRepeatedWithTheSameCredential(t *testing.T) {
 		}
 	})
 	var stored credentials
-	if err := readRecord(filepath.Join(r.directory, "identity.json"), &stored); err != nil || stored.Identity.AgentID != "agent" {
+	if err := readRecord(filepath.Join(r.directory, "identity.json"), &stored); err != nil || stored.Identity.AgentID != identity {
 		t.Fatalf("stored = %+v, %v", stored, err)
 	}
 	if text := r.logs.String(); strings.Contains(text, stored.Credential) {

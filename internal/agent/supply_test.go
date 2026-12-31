@@ -42,7 +42,7 @@ func TestAgentSuppliesInstanceValues(t *testing.T) {
 	}
 	succeed(t, push("o1", r.serving("r1", text, "web")))
 	fields := strings.Fields(r.live("i1", "app.yml"))
-	if len(fields) != 5 || fields[0] != "2" || fields[1] != "agent" || fields[3] != "203.0.113.7" {
+	if len(fields) != 5 || fields[0] != "2" || fields[1] != identity || fields[3] != "203.0.113.7" {
 		t.Fatalf("rendered = %q", fields)
 	}
 	number, err := strconv.Atoi(fields[4])
