@@ -8,6 +8,7 @@ interface Area {
         | "/$workspace/deployments"
         | "/$workspace/workflows"
         | "/$workspace/instances"
+        | "/$workspace/monitoring"
         | "/$workspace/agents"
         | "/$workspace/secrets"
         | "/$workspace/templates"
@@ -45,6 +46,7 @@ export const AREAS: readonly Area[] = [
         pages: ["workflow-runs"],
     },
     {to: "/$workspace/instances", icon: "instance", label: "Instances", needs: "instance.read", pages: INSTANCE_PAGES},
+    {to: "/$workspace/monitoring", icon: "capacity", label: "Monitoring", needs: "instance.read"},
     {to: "/$workspace/agents", icon: "agent", label: "Agents", needs: "agent.read"},
     {to: "/$workspace/secrets", icon: "secret", label: "Secrets", needs: "secret.read"},
     {to: "/$workspace/templates", icon: "template", label: "Templates", needs: "config.read"},

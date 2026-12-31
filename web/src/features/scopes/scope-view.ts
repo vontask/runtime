@@ -1,10 +1,10 @@
 import type {Scope} from "@/api/access";
 
 /** The pages of a scope. The value is the last segment of the address. */
-export type ScopeView = "state" | "instances" | "configuration" | "releases" | "policies";
+export type ScopeView = "state" | "instances" | "monitoring" | "configuration" | "releases" | "policies";
 
 const VIEWS: readonly string[] = [
-    "state", "instances", "configuration", "releases", "policies",
+    "state", "instances", "monitoring", "configuration", "releases", "policies",
 ] satisfies readonly ScopeView[];
 
 /** The page to show for a scope that may not have the requested one. */

@@ -9,7 +9,9 @@ installation. Measured use describes machines and instances to the members of a 
 - [Labels](#labels) - **Mandatory:** What a metric may never contain.
 - [Server metrics](#server-metrics) - **Reference:** Names, and how to combine several servers.
 - [Agent metrics](#agent-metrics) - **Reference:** Names, and the state of the machine.
-- [Measured use](#measured-use) - **Mandatory:** Values, freshness, unknown values, and retention.
+- [Measured use](#measured-use) - **Mandatory:** Values, freshness, unknown values, history, and retention.
+- [Live use](#live-use) - **Mandatory:** The instance stream, its permissions, and resuming after a disconnect.
+- [Monitoring overview](#monitoring-overview) - **Mandatory:** Fleet, group, and application use, comparison, and attention.
 - [Measuring providers](#measuring-providers) - **Mandatory:** What a provider supplies, and what it may leave out.
 
 ## Serving metrics
@@ -88,15 +90,98 @@ the current use of every machine.
 
 - **Source and time.** A measurement names what measured it, which is `machine` or a provider, and when. The time comes
   from the server's clock and the age that the agent sent.
-- **Freshness.** A measurement is `fresh` for 90 seconds while its agent reports. An older one stays visible with its
-  time and must not be shown as the present.
+- **Freshness.** A measurement is `fresh` for 90 seconds while its agent reports and still holds the instance. If the
+  agent stops reporting, the instance moves, or the measurement ages past 90 seconds, it stays visible with its time
+  and `fresh: false`. It must not be shown as the present or mixed into a current total.
 - **Unknown values.** What could not be measured is absent and listed in `unknown`. It is never zero, an estimate, or
   the limit of the instance. Rates are unknown until the second measurement and after a restart. The size of an
   instance with more than 500,000 files and directories is unknown, because counting them would load the disk.
-- **Retention.** The last measurement of every five minutes is kept for 24 hours. Longer histories belong in a metrics
-  system.
+- **Retention.** The last measurement of every five minutes is kept for 24 hours (`retentionSeconds: 86400`). Each
+  stored point is the latest accepted sample of its five-minute bucket. Longer histories belong in a metrics system.
 
-Use informs people and external provisioners. Placement, policies, and deployments never depend on it.
+### History
+
+`GET /instances/{instanceId}/usage` returns `current` and a `points` history from the same stored measurements. Both
+keep the rule that an absent value is unknown and never zero. `current` is the latest accepted measurement within the
+retention window, even when it is stale; its `fresh` flag says whether it describes the present.
+
+The history is explicit about its range and summary:
+
+| Parameter or field | Meaning |
+| --- | --- |
+| `from`, `to` | Inclusive range, defaulting to the last 24 hours. `from` is clamped to the retention window and `to` to now. `from` after `to` is refused. |
+| `bucket` | `5m` (default), `15m`, or `1h`. Points are grouped from stored five-minute points by their measurement time. |
+| `aggregate` | `last` (default), `avg`, or `max`. `last` is the newest sample in each bucket. `avg` rounds to the nearest whole value, and `max` takes the largest. Unknown samples do not contribute. |
+| `points` | Oldest first. Each point keeps the latest source and measurement time of its bucket. A metric with no known sample in the bucket stays absent and in `unknown`. |
+| `bucketSeconds`, `aggregation`, `from`, `to`, `retentionSeconds`, `freshnessDeadlineSeconds` | State how the range was resolved, how values were combined, and the limits that applied. |
+
+`GET /agents/{agentId}/usage` uses the same `Usage` shape for a whole machine and keeps its five-minute day.
+
+## Live use
+
+`GET /instances/{instanceId}/usage/stream` follows one instance's latest accepted measurement without polling the
+history endpoint. It needs `instance.read` at the instance and authenticates with the session cookie or an API token
+as every other request; no credential appears in the address. The server repeats authentication, the permission check,
+the placement, and the agent's report state every five seconds while the stream is open.
+
+The stream is server-sent events:
+
+| Event | Data | Meaning |
+| --- | --- | --- |
+| `usage` | `Usage` | The latest measurement, or an unknown measurement with all four metrics in `unknown`. Its `id` is the measurement time in UTC RFC 3339, when one exists. A value that becomes stale is sent again with `fresh: false`; stale and unknown values are never sent as current numbers. |
+| `usage.reset` | `UsageStreamReset` | The resume position was outside the retention window, ahead of the server, or malformed for the stored reference. The next `usage` event is a complete current value. |
+| `end` | `SessionEnd` | The stream ends because access, the credential, the instance, or the server ended. Nothing follows. The `code` is from the error vocabulary, such as `forbidden`, `unauthenticated`, `not_found`, or `server_stopping`. |
+
+- **Resume.** A client reconnects with `Last-Event-ID` set to the id of the last `usage` event it received. A valid
+  position within retention receives only a measurement newer than it, without duplicates. There is no gap-filling
+  promise between stored buckets: a disconnected client reads the history endpoint for the window it missed.
+- **Idle and slow clients.** A comment arrives every 15 seconds while no measurement changes. A client should
+  reconnect after about 45 seconds of silence. The stream ends after the 12-hour maximum lifetime of a stream; a
+  client reopens it with its last event id.
+- **Unknown and stale.** On opening with no position, the stream sends the latest `Usage` immediately, including an
+  all-unknown value when the instance has never been measured. When a fresh measurement ages past the deadline it is
+  sent again with `fresh: false`. The stream never emits an older measurement as fresh.
+
+## Monitoring overview
+
+`GET /workspaces/{workspaceId}/monitoring/overview` returns the combined health and current use of what a workspace, a
+group, or an application contains. It is the same API for the workspace overview, a group's monitoring page, an
+application's monitoring page, and the dashboard and CLI. `scopeId` selects a group or application; absent means the
+workspace root. The target is fixed for the request and resolved through the same membership and grant rules as group
+listing.
+
+Filters are applied on the server and are part of the address: `applicationId`, `environmentId`, `provider`, and
+`label` (`name=value`). They combine with AND. Only instances that the caller may read with `instance.read` contribute
+to counts, sums, and members. When instances match but the caller cannot see all of them, `incomplete` is true and
+the hidden instances are not named or counted.
+
+`MonitoringOverview` reports:
+
+- **Counts.** Each visible matching instance appears in exactly one health bucket: `running`, `stopped`, `managed`,
+  `failed` (failed or damaged), `transitional` (starting), `pending` (unplaced or pending), `unreachable` (its agent
+  is revoked, incompatible, stale, or its provider is unavailable), or `unknown` (its agent answers but it has no
+  current observation or reports unknown). `total` is their sum. Usage coverage is counted separately as `fresh`,
+  `stale`, and `neverMeasured`.
+- **Use.** `cpu`, `memory`, `disk`, `received`, and `sent` are each a `MonitoringMeasure` with `aggregation: "sum"`.
+  Only fresh, known values contribute to `value`; `known` counts them and `unknown` counts every other visible
+  matching instance. `value` is absent when `known` is zero, so an empty or entirely unknown fleet never shows zero.
+  Stale values are not summed as current. Memory totals and disk totals of machines are not combined into instance
+  use.
+- **Attention.** What needs attention comes first in `members`, sorted by `failed`, `unreachable`, `unknown`,
+  `stale` or `unmeasured` use, `pending` or `transitional`, then the rest, and by name within a rank. `attention`
+  lists the first ten members with a concern. A concern has a `code` (`failed`, `unreachable`, `unknown`, `stale`,
+  `unmeasured`, `pending`, `transitioning`), a `severity` (`critical` for failed and unreachable, `warning`
+  otherwise), and a short message. Stopped and managed instances whose measurement is merely old are counted as stale
+  but do not raise a concern.
+- **Members.** Each member carries its instance and placement, its state and health bucket, its concern when it has
+  one, and its latest `Usage` with the same freshness and unknown rules as above. Members are paged by `limit` and
+  `cursor` in attention-first order, so a large group compares its worst members first; every count leads to this
+  list through the same target and filters.
+
+Alert policies that notify people or webhooks are not part of this overview yet; the concern codes above are the
+policy that decides what needs attention. Placement, policies, and deployments never depend on use. An overview is
+computed with a fixed number of queries for its target, not one query for each member, and the same target and filters
+return the same summary from the API, CLI, and dashboard.
 
 ## Measuring providers
 

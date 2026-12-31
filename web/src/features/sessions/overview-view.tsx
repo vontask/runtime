@@ -1,5 +1,5 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {useState} from "react";
+import {useEffect, useMemo, useState} from "react";
 import type {ReactElement} from "react";
 
 import {api, unwrap, type Schema} from "@/api/client";
@@ -11,9 +11,10 @@ import type {LimitName} from "@/features/configuration/workload-drafts";
 import {formatLimit} from "@/features/configuration/workload-limits";
 import {writeSize} from "@/features/configuration/workload-values";
 import {formatCores} from "@/features/fleet/capacity-bar";
+import {ResourceChart, type ChartPoint} from "@/features/monitoring/resource-chart";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
-import {Field, Input, Select} from "@/ui/field";
+import {Choice, Field, Input, Select} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
@@ -23,6 +24,8 @@ import {useToast} from "@/ui/toast";
 
 import {CrashList} from "./crash-list";
 import {useTerms, type SessionTerms} from "./session-access";
+import {followUsage} from "./usage-stream";
+import type {StreamState} from "./console-stream";
 
 type Instance = Schema<"Instance">;
 
@@ -353,9 +356,56 @@ interface SectionProps {
     readonly terms: SessionTerms;
 }
 
+const RANGES = [
+    {value: "1", label: "Last hour"},
+    {value: "6", label: "Last 6 hours"},
+    {value: "24", label: "Last 24 hours"},
+] as const;
+
+const AGGREGATES: readonly {readonly value: Schema<"UsageAggregation">; readonly label: string}[] = [
+    {value: "last", label: "Latest"},
+    {value: "avg", label: "Average"},
+    {value: "max", label: "Maximum"},
+];
+
+function series(
+    points: readonly Schema<"Usage">[],
+    pick: (usage: Schema<"Usage">) => number | undefined,
+): ChartPoint[] {
+    return points.flatMap(point => point.measuredAt === undefined
+        ? []
+        : [{at: point.measuredAt, value: pick(point)}]);
+}
+
+function liveLabel(state: StreamState): readonly [string, StatusTone] {
+    switch (state.kind) {
+        case "connecting":
+            return ["Connecting live updates", "waiting"];
+        case "live":
+            return ["Live updates connected", "settled"];
+        case "waiting":
+            return ["Live updates interrupted, reconnecting", "unknown"];
+        case "closed":
+            return ["Live updates are unavailable", "idle"];
+    }
+}
+
 function UseSection({instance, terms: {workload, pending, readable}}: SectionProps): ReactElement {
     const {id} = useWorkspace();
-    const {data, error, refetch} = useQuery(usageQuery(id, instance.id));
+    const [hours, setHours] = useState<"1" | "6" | "24">("24");
+    const [aggregate, setAggregate] = useState<Schema<"UsageAggregation">>("avg");
+    const [live, setLive] = useState<Schema<"Usage">>();
+    const [stream, setStream] = useState<StreamState>({kind: "connecting"});
+    const bucket: Schema<"UsageBucket"> = hours === "1" ? "5m" : hours === "6" ? "15m" : "1h";
+    const range = useMemo(() => ({windowHours: Number(hours), bucket, aggregate}), [hours, bucket, aggregate]);
+    const {data, error, refetch} = useQuery(usageQuery(id, instance.id, range));
+
+    useEffect(() => followUsage({
+        workspaceId: id,
+        instanceId: instance.id,
+        onUsage: setLive,
+        onState: setStream,
+    }), [id, instance.id]);
 
     if (error !== null && data === undefined) {
         return (
@@ -369,61 +419,115 @@ function UseSection({instance, terms: {workload, pending, readable}}: SectionPro
         return <Section title="Use and limits"><Pending rows={3} label="Loading use" /></Section>;
     }
 
-    const {current} = data;
+    const current = live ?? data.current;
+    const points = data.points ?? [];
     const {limits = {}, resources = {}} = workload ?? {};
     const others = OTHERS.filter(([name]) => (limits[name] ?? 0) > 0);
     const absent: string = workload === undefined ? "limit unknown" : "no limit";
+    const interval = bucket === "5m" ? "five-minute" : bucket === "15m" ? "fifteen-minute" : "hourly";
+    const combine = aggregate === "last" ? "latest sample" : aggregate === "avg" ? "average" : "maximum";
 
     return (
-        <Section title="Use and limits">
-            {current.measuredAt !== undefined && !current.fresh && (
-                <Callout tone="warning">
-                    These values are out of date. They were measured <Moment at={current.measuredAt} />.
-                </Callout>
-            )}
-            <dl className="mt-2 grid gap-x-8 sm:grid-cols-3">
-                <UseMeter
-                    label="CPU"
-                    used={current.cpuMillis}
-                    limit={limits.cpuMillis || resources.cpuMillis || undefined}
-                    absent={absent}
-                    format={formatCores}
-                />
-                <UseMeter
-                    label="Memory"
-                    used={current.memoryBytes}
-                    limit={limits.memoryBytes || resources.memoryBytes || undefined}
-                    absent={absent}
-                    format={formatBytes}
-                />
-                <UseMeter
-                    label="Disk"
-                    used={current.diskBytes}
-                    limit={limits.diskBytes || undefined}
-                    absent={absent}
-                    format={formatBytes}
-                />
-            </dl>
-            <div className="grid gap-0.5 text-note text-ink-mute">
-                {current.receivedBytesPerSecond !== undefined && current.sentBytesPerSecond !== undefined && (
-                    <p>
-                        Network: receiving {formatBytes(current.receivedBytesPerSecond)} and
-                        sending {formatBytes(current.sentBytesPerSecond)} per second.
-                    </p>
+        <>
+            <Section title="Use and limits">
+                {current.measuredAt !== undefined && !current.fresh && (
+                    <Callout tone="warning">
+                        These values are out of date. They were measured <Moment at={current.measuredAt} />.
+                    </Callout>
                 )}
-                {others.length > 0 && (
-                    <p>
-                        Also enforced:{" "}
-                        {others.map(([name, noun]) => `${formatLimit(name, limits[name])} ${noun}`).join(", ")}.
-                    </p>
-                )}
-                {!readable && <p>The release sets the limits, and your roles do not allow you to read it.</p>}
-                {current.measuredAt === undefined && <p>The agent has not measured this instance yet.</p>}
-                {current.measuredAt !== undefined && current.fresh && (
-                    <p>Measured <Moment at={current.measuredAt} />.</p>
-                )}
-            </div>
-        </Section>
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-note text-ink-soft">
+                    <Status tone={liveLabel(stream)[1]}>{liveLabel(stream)[0]}</Status>
+                    {live !== undefined && live.measuredAt !== undefined && (
+                        <span>Latest live measurement <Moment at={live.measuredAt} />.</span>
+                    )}
+                </p>
+                <dl className="mt-3 grid gap-x-8 sm:grid-cols-3">
+                    <UseMeter
+                        label="CPU"
+                        used={current.cpuMillis}
+                        limit={limits.cpuMillis || resources.cpuMillis || undefined}
+                        absent={absent}
+                        format={formatCores}
+                    />
+                    <UseMeter
+                        label="Memory"
+                        used={current.memoryBytes}
+                        limit={limits.memoryBytes || resources.memoryBytes || undefined}
+                        absent={absent}
+                        format={formatBytes}
+                    />
+                    <UseMeter
+                        label="Disk"
+                        used={current.diskBytes}
+                        limit={limits.diskBytes || undefined}
+                        absent={absent}
+                        format={formatBytes}
+                    />
+                </dl>
+                <div className="grid gap-0.5 text-note text-ink-mute">
+                    {current.receivedBytesPerSecond !== undefined && current.sentBytesPerSecond !== undefined && (
+                        <p>
+                            Network: receiving {formatBytes(current.receivedBytesPerSecond)} and
+                            sending {formatBytes(current.sentBytesPerSecond)} per second.
+                        </p>
+                    )}
+                    {current.measuredAt !== undefined && current.cpuMillis === undefined && (
+                        <p>The latest measurement did not include CPU use.</p>
+                    )}
+                    {others.length > 0 && (
+                        <p>
+                            Also enforced:{" "}
+                            {others.map(([name, noun]) => `${formatLimit(name, limits[name])} ${noun}`).join(", ")}.
+                        </p>
+                    )}
+                    {!readable && <p>The release sets the limits, and your roles do not allow you to read it.</p>}
+                    {current.measuredAt === undefined && <p>The agent has not measured this instance yet.</p>}
+                    {current.measuredAt !== undefined && current.fresh && (
+                        <p>Measured <Moment at={current.measuredAt} />.</p>
+                    )}
+                </div>
+            </Section>
+            <Section
+                title="Resource history"
+                note={`Stored five-minute points from the last 24 hours, shown in ${interval} buckets by ${combine}.
+                    Unknown values are gaps, not zero.`}
+            >
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                    <Choice label="History range" value={hours} options={RANGES} onChange={setHours} />
+                    <Choice label="History summary" value={aggregate} options={AGGREGATES} onChange={setAggregate} />
+                </div>
+                <p className="mt-3 text-note text-ink-soft">
+                    Showing {points.length} {points.length === 1 ? "bucket" : "buckets"} from{" "}
+                    <Moment at={data.from} /> to <Moment at={data.to} />.
+                </p>
+                {points.length === 0
+                    ? <p className="mt-3 text-ink-mute">No measurements were kept in this range.</p>
+                    : (
+                        <div className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+                            <ResourceChart
+                                label="CPU"
+                                points={series(points, point => point.cpuMillis)}
+                                format={formatCores}
+                            />
+                            <ResourceChart
+                                label="Memory"
+                                points={series(points, point => point.memoryBytes)}
+                                format={formatBytes}
+                            />
+                            <ResourceChart
+                                label="Disk"
+                                points={series(points, point => point.diskBytes)}
+                                format={formatBytes}
+                            />
+                            <ResourceChart
+                                label="Network received"
+                                points={series(points, point => point.receivedBytesPerSecond)}
+                                format={value => `${formatBytes(value)}/s`}
+                            />
+                        </div>
+                    )}
+            </Section>
+        </>
     );
 }
 

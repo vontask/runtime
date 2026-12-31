@@ -1542,6 +1542,49 @@ export const fileChange: Schema<"FileChange"> = {
     digest: "f".repeat(64),
 };
 
+function usagePoint(minutesAgo: number, values: Partial<Schema<"Usage">>): Schema<"Usage"> {
+    return {
+        source: "docker",
+        measuredAt: ago(minutesAgo),
+        fresh: minutesAgo < 0.5,
+        unknown: [],
+        ...values,
+    };
+}
+
+function usageSample(
+    minutes: number,
+    cpu: number,
+    memory: number | null,
+    disk: number | null,
+    received: number | null,
+    sent: number | null,
+): Schema<"Usage"> {
+    const unknown: Schema<"UsageMetric">[] = [];
+    const values: Partial<Schema<"Usage">> = {cpuMillis: cpu};
+
+    if (memory === null) {
+        unknown.push("memory");
+    } else {
+        values.memoryBytes = memory * GIB;
+    }
+
+    if (disk === null) {
+        unknown.push("disk");
+    } else {
+        values.diskBytes = disk * GIB;
+    }
+
+    if (received === null || sent === null) {
+        unknown.push("network");
+    } else {
+        values.receivedBytesPerSecond = received;
+        values.sentBytesPerSecond = sent;
+    }
+
+    return usagePoint(minutes, {...values, unknown});
+}
+
 export const usage: Schema<"UsageHistory"> = {
     current: {
         source: "docker",
@@ -1554,7 +1597,138 @@ export const usage: Schema<"UsageHistory"> = {
         receivedBytesPerSecond: 48_200,
         sentBytesPerSecond: 312_000,
     },
-    points: [],
+    points: [
+        usageSample(1_440, 540, 6.2, 38.1, 18_000, 41_000),
+        usageSample(1_320, 610, 6.8, null, null, null),
+        usageSample(1_200, 720, 7.4, 38.8, 22_400, 68_000),
+        usageSample(1_080, 840, 8.1, 39.2, 31_900, 92_000),
+        usageSample(960, 930, 8.6, 39.8, 29_500, 121_000),
+        usageSample(840, 1_070, 9.2, 40.2, 41_000, 168_000),
+        usageSample(720, 1_190, 9.8, 40.6, 52_300, 204_000),
+        usageSample(600, 1_340, 10.4, null, null, null),
+        usageSample(480, 1_150, 10.7, 41.0, 44_100, 236_000),
+        usageSample(360, 1_280, 11.0, 41.2, 50_800, 274_000),
+        usageSample(240, 1_410, 11.2, 41.4, 58_600, 302_000),
+        usageSample(120, 1_320, 11.0, 41.5, 51_300, 289_000),
+        usageSample(0.4, 1_240, 11.1, 41.6, 48_200, 312_000),
+    ],
+    from: ago(1_440),
+    to: NOW,
+    bucketSeconds: 3_600,
+    aggregation: "avg",
+    retentionSeconds: 86_400,
+    freshnessDeadlineSeconds: 90,
+};
+
+export const usageStream = `id: ${usage.current.measuredAt}\nevent: usage\ndata: ${JSON.stringify(usage.current)}\n\n`;
+
+const monitoredInstances = instances.slice(0, 5);
+
+function monitoredMember(
+    index: number,
+    health: Schema<"MonitoringHealth">,
+    memberUsage: Schema<"Usage">,
+    concern?: Schema<"MonitoringConcern">,
+): Schema<"MonitoringMember"> {
+    const instance = monitoredInstances[index] ?? instances[0]!;
+
+    return {
+        instanceId: instance.id,
+        name: instance.name,
+        applicationId: instance.applicationId,
+        environmentId: instance.environmentId,
+        agentId: instance.agentId,
+        provider: "docker",
+        labels: instance.labels,
+        state: instance.observed.state,
+        health,
+        ...(concern === undefined ? {} : {concern}),
+        usage: memberUsage,
+    };
+}
+
+const staleUse: Schema<"Usage"> = {
+    source: "docker",
+    measuredAt: ago(9),
+    fresh: false,
+    unknown: ["disk", "network"],
+    cpuMillis: 610,
+    memoryBytes: 4.2 * GIB,
+};
+
+const partialUse: Schema<"Usage"> = {
+    source: "docker",
+    measuredAt: ago(0.6),
+    fresh: true,
+    unknown: ["memory", "network"],
+    cpuMillis: 820,
+    diskBytes: 12.4 * GIB,
+};
+
+export const monitoringMembers: Schema<"MonitoringMember">[] = [
+    monitoredMember(0, "failed", usage.current, {
+        code: "failed",
+        severity: "critical",
+        message: "The instance is in a failed state.",
+    }),
+    monitoredMember(1, "unreachable", staleUse, {
+        code: "unreachable",
+        severity: "critical",
+        message: "The agent that holds the instance is not reporting, or its provider is unavailable.",
+    }),
+    monitoredMember(2, "running", staleUse, {
+        code: "stale",
+        severity: "warning",
+        message: "The latest measurement is out of date.",
+    }),
+    monitoredMember(3, "running", partialUse),
+    monitoredMember(4, "stopped", {
+        source: "docker",
+        measuredAt: ago(0.2),
+        fresh: true,
+        unknown: [],
+        diskBytes: 4.8 * GIB,
+    }),
+];
+
+export const monitoring: Schema<"MonitoringOverview"> = {
+    scope: {id: uuid("root"), kind: "root", name: "Tidewater", path: "/"},
+    generatedAt: NOW,
+    incomplete: false,
+    retentionSeconds: 86_400,
+    freshnessDeadlineSeconds: 90,
+    counts: {
+        total: 5,
+        running: 2,
+        stopped: 1,
+        managed: 0,
+        failed: 1,
+        transitional: 0,
+        pending: 0,
+        unreachable: 1,
+        unknown: 0,
+        fresh: 3,
+        stale: 2,
+        neverMeasured: 0,
+    },
+    usage: {
+        cpu: {aggregation: "sum", value: 3_600, known: 4, unknown: 1},
+        memory: {aggregation: "sum", value: 15.3 * GIB, known: 2, unknown: 3},
+        disk: {aggregation: "sum", value: 54 * GIB, known: 3, unknown: 2},
+        received: {aggregation: "sum", value: 48_200, known: 1, unknown: 4},
+        sent: {aggregation: "sum", value: 312_000, known: 1, unknown: 4},
+    },
+    attention: monitoringMembers.filter(member => member.concern !== undefined).map(member => ({
+        instanceId: member.instanceId,
+        name: member.name,
+        applicationId: member.applicationId,
+        environmentId: member.environmentId,
+        ...member.agentId === undefined ? {} : {agentId: member.agentId},
+        code: member.concern!.code,
+        severity: member.concern!.severity,
+        message: member.concern!.message,
+    })),
+    members: monitoringMembers,
 };
 
 export const crashes: Schema<"CrashList"> = {

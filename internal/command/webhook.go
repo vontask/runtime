@@ -247,31 +247,40 @@ func (cli *console) webhookRetry() *cobra.Command {
 		})
 }
 
-// usageReport builds a command that prints what a machine or an instance uses now. The history is in the JSON output.
+var usageShape = view[client.UsageHistory]{
+	titles: []string{
+		"MEASURED", "FRESH", "SOURCE", "MILLICPUS", "MEMORY BYTES", "MEMORY TOTAL", "DISK BYTES", "DISK TOTAL",
+		"RECEIVED B/S", "SENT B/S",
+	},
+	row: func(item client.UsageHistory) []string {
+		current := item.Current
+
+		return []string{
+			elapsed(current.MeasuredAt), fmt.Sprint(current.Fresh), optional(current.Source), measured(current.CPUMillis),
+			measured(current.MemoryBytes), optional(current.MemoryTotalBytes), measured(current.DiskBytes),
+			optional(current.DiskTotalBytes), measured(current.ReceivedBytesPerSecond),
+			measured(current.SentBytesPerSecond),
+		}
+	},
+	name: func(item client.UsageHistory) string { return elapsed(item.Current.MeasuredAt) },
+}
+
+// usageRow is the table form of one measurement.
+func usageRow(item client.Usage) []string {
+	return []string{
+		elapsed(item.MeasuredAt), fmt.Sprint(item.Fresh), optional(item.Source), measured(item.CPUMillis),
+		measured(item.MemoryBytes), optional(item.MemoryTotalBytes), measured(item.DiskBytes),
+		optional(item.DiskTotalBytes), measured(item.ReceivedBytesPerSecond), measured(item.SentBytesPerSecond),
+	}
+}
+
+// usageReport builds a command that prints what a machine uses now. The history is in the JSON output.
 func (cli *console) usageReport(
 	kind string,
 	short string,
 	send func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error),
 ) *cobra.Command {
-	shape := view[client.UsageHistory]{
-		titles: []string{
-			"MEASURED", "FRESH", "SOURCE", "MILLICPUS", "MEMORY BYTES", "MEMORY TOTAL", "DISK BYTES", "DISK TOTAL",
-			"RECEIVED B/S", "SENT B/S",
-		},
-		row: func(item client.UsageHistory) []string {
-			current := item.Current
-
-			return []string{
-				elapsed(current.MeasuredAt), fmt.Sprint(current.Fresh), optional(current.Source), measured(current.CPUMillis),
-				measured(current.MemoryBytes), optional(current.MemoryTotalBytes), measured(current.DiskBytes),
-				optional(current.DiskTotalBytes), measured(current.ReceivedBytesPerSecond),
-				measured(current.SentBytesPerSecond),
-			}
-		},
-		name: func(item client.UsageHistory) string { return elapsed(item.Current.MeasuredAt) },
-	}
-
-	return shown(cli, "usage <"+kind+"-id>", short, 1, shape,
+	return shown(cli, "usage <"+kind+"-id>", short, 1, usageShape,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, found, err := cli.located(ctx, arguments[0])
 

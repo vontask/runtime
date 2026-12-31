@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -54,6 +55,9 @@ type usageRow struct {
 	ReceivedRate *int64 `json:"received_rate"`
 
 	SentRate *int64 `json:"sent_rate"`
+
+	// held says that the measurement came from the agent that still holds the subject.
+	held bool
 }
 
 func (handler *Handler) GetInstanceUsage(
@@ -61,6 +65,7 @@ func (handler *Handler) GetInstanceUsage(
 	r *http.Request,
 	workspaceID generated.WorkspaceID,
 	instanceID uuid.UUID,
+	params generated.GetInstanceUsageParams,
 ) {
 	const statement = `
 		SELECT i.application_id, i.environment_id, i.agent_id,
@@ -77,13 +82,21 @@ func (handler *Handler) GetInstanceUsage(
 		return
 	}
 
+	from, to, bucket, aggregate, err := resolveUsageHistory(params, now)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
 	var holder *uuid.UUID
-	var fresh bool
+	var reporting bool
 
 	request := access.Request{Workspace: workspaceID, Permission: access.InstanceRead, Instance: instanceID}
 
 	scan := func(row pgx.CollectableRow) (environment uuid.UUID, err error) {
-		err = row.Scan(&request.Scope, &environment, &holder, &fresh)
+		err = row.Scan(&request.Scope, &environment, &holder, &reporting)
 
 		return environment, err
 	}
@@ -106,7 +119,7 @@ func (handler *Handler) GetInstanceUsage(
 		return
 	}
 
-	handler.respondUsage(w, r, instanceID, holder, fresh, now)
+	handler.respondUsage(w, r, instanceID, holder, reporting, now, from, to, bucket, aggregate)
 }
 
 func (handler *Handler) GetAgentUsage(
@@ -139,7 +152,67 @@ func (handler *Handler) GetAgentUsage(
 		return
 	}
 
-	handler.respondUsage(w, r, agentID, &agentID, agent.State == generated.AgentStateOnline, now)
+	handler.respondUsage(
+		w, r, agentID, &agentID, agent.State == generated.AgentStateOnline, now, now.Add(-usageRetention), now,
+		5*60, generated.UsageAggregationLast,
+	)
+}
+
+// resolveUsageHistory resolves the requested range and summary within the retention window.
+func resolveUsageHistory(
+	params generated.GetInstanceUsageParams,
+	now time.Time,
+) (time.Time, time.Time, int64, generated.UsageAggregation, error) {
+	from := now.Add(-usageRetention)
+	to := now
+
+	if params.To != nil {
+		to = params.To.UTC()
+
+		if to.After(now) {
+			to = now
+		}
+	}
+
+	if params.From != nil {
+		from = params.From.UTC()
+
+		if from.Before(now.Add(-usageRetention)) {
+			from = now.Add(-usageRetention)
+		}
+	}
+
+	if from.After(to) {
+		return time.Time{}, time.Time{}, 0, "", fault.Invalid(
+			"The history range is empty. Choose a start before the end and within the last 24 hours.",
+		)
+	}
+
+	bucket := int64(5 * 60)
+
+	if params.Bucket != nil {
+		switch *params.Bucket {
+		case generated.UsageBucketFiveMinutes:
+		case generated.UsageBucketFifteenMinutes:
+			bucket = 15 * 60
+		case generated.UsageBucketHour:
+			bucket = 60 * 60
+		default:
+			return time.Time{}, time.Time{}, 0, "", fault.Invalid("The history bucket must be 5m, 15m, or 1h.")
+		}
+	}
+
+	aggregate := generated.UsageAggregationLast
+
+	if params.Aggregate != nil {
+		aggregate = *params.Aggregate
+
+		if !aggregate.Valid() {
+			return time.Time{}, time.Time{}, 0, "", fault.Invalid("The aggregation must be last, avg, or max.")
+		}
+	}
+
+	return from, to, bucket, aggregate, nil
 }
 
 // respondUsage expects an authorised caller. A measurement by an agent that no longer holds the instance is history.
@@ -148,23 +221,26 @@ func (handler *Handler) respondUsage(
 	r *http.Request,
 	subject uuid.UUID,
 	holder *uuid.UUID,
-	fresh bool,
+	reporting bool,
 	now time.Time,
+	from time.Time,
+	to time.Time,
+	bucket int64,
+	aggregate generated.UsageAggregation,
 ) {
 	const statement = `
 		SELECT ` + usageColumns + `, u.agent_id IS NOT DISTINCT FROM $3 FROM usage_points u
 		WHERE u.subject_id = $1 AND u.measured_at > $2 ORDER BY u.bucket`
 
-	scan := func(row pgx.CollectableRow) (generated.Usage, error) {
+	scan := func(row pgx.CollectableRow) (usageRow, error) {
 		var item usageRow
-		var held bool
 
-		err := row.Scan(append(item.targets(), &held)...)
+		err := row.Scan(append(item.targets(), &item.held)...)
 
-		return item.describe(fresh && held, now), err
+		return item, err
 	}
 
-	points, err := collectRows(
+	rows, err := collectRows(
 		r.Context(), handler.pool, scan, "read usage", statement, subject, now.Add(-usageRetention), holder,
 	)
 
@@ -174,13 +250,141 @@ func (handler *Handler) respondUsage(
 		return
 	}
 
-	history := generated.UsageHistory{Current: usageRow{}.describe(false, now), Points: points}
+	history := generated.UsageHistory{
+		Current:                  usageRow{}.describe(false, now),
+		Points:                   summarizeUsage(rows, now, reporting, from, to, bucket, aggregate),
+		From:                     from,
+		To:                       to,
+		BucketSeconds:            int(bucket),
+		Aggregation:              aggregate,
+		RetentionSeconds:         int(usageRetention.Seconds()),
+		FreshnessDeadlineSeconds: int(usageDeadline.Seconds()),
+	}
 
-	if len(points) > 0 {
-		history.Current = points[len(points)-1]
+	if len(rows) > 0 {
+		latest := rows[len(rows)-1]
+		history.Current = latest.describe(reporting && latest.held, now)
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, history)
+}
+
+type usageTotals struct {
+	latest time.Time
+
+	source string
+
+	held bool
+
+	cpu, memory, disk, received, sent metricTotals
+}
+
+type metricTotals struct {
+	count int64
+
+	sum int64
+
+	max int64
+
+	last int64
+}
+
+func (totals *metricTotals) add(value *int64) {
+	if value == nil {
+		return
+	}
+
+	if totals.count == 0 || *value > totals.max {
+		totals.max = *value
+	}
+
+	totals.count++
+	totals.sum += *value
+	totals.last = *value
+}
+
+func (totals metricTotals) value(aggregate generated.UsageAggregation) *int64 {
+	if totals.count == 0 {
+		return nil
+	}
+
+	var chosen int64
+
+	switch aggregate {
+	case generated.UsageAggregationAverage:
+		chosen = (totals.sum + totals.count/2) / totals.count
+	case generated.UsageAggregationMaximum:
+		chosen = totals.max
+	default:
+		chosen = totals.last
+	}
+
+	return &chosen
+}
+
+// summarizeUsage groups stored points into the requested buckets, skipping samples outside the range.
+func summarizeUsage(
+	rows []usageRow,
+	now time.Time,
+	reporting bool,
+	from time.Time,
+	to time.Time,
+	bucket int64,
+	aggregate generated.UsageAggregation,
+) []generated.Usage {
+	buckets := map[int64]*usageTotals{}
+
+	var order []int64
+
+	for _, row := range rows {
+		if row.Measured.Before(from) || row.Measured.After(to) {
+			continue
+		}
+
+		key := row.Measured.Unix() / bucket
+		totals, known := buckets[key]
+
+		if !known {
+			totals = &usageTotals{}
+			buckets[key] = totals
+			order = append(order, key)
+		}
+
+		if totals.latest.IsZero() || row.Measured.After(totals.latest) {
+			totals.latest = row.Measured
+			totals.source = row.Source
+			totals.held = row.held
+		}
+
+		totals.cpu.add(row.CPUMillis)
+		totals.memory.add(row.MemoryBytes)
+		totals.disk.add(row.DiskBytes)
+		totals.received.add(row.ReceivedRate)
+		totals.sent.add(row.SentRate)
+	}
+
+	slices.Sort(order)
+
+	points := make([]generated.Usage, 0, len(order))
+
+	for _, key := range order {
+		totals := buckets[key]
+
+		summary := usageRow{
+			Measured:     totals.latest,
+			Source:       totals.source,
+			CPUMillis:    totals.cpu.value(aggregate),
+			MemoryBytes:  totals.memory.value(aggregate),
+			DiskBytes:    totals.disk.value(aggregate),
+			ReceivedRate: totals.received.value(aggregate),
+			SentRate:     totals.sent.value(aggregate),
+			held:         totals.held,
+		}
+
+		points = append(points, summary.describe(reporting && totals.held, now))
+	}
+
+	return points
 }
 
 // loadUsages returns the latest measurement of every machine that has not been revoked.

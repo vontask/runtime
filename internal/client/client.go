@@ -1475,6 +1475,108 @@ func (e MasterKeyState) Valid() bool {
 	}
 }
 
+// Defines values for MonitoringConcernCode.
+const (
+	ConcernFailed        MonitoringConcernCode = "failed"
+	ConcernPending       MonitoringConcernCode = "pending"
+	ConcernStale         MonitoringConcernCode = "stale"
+	ConcernTransitioning MonitoringConcernCode = "transitioning"
+	ConcernUnknown       MonitoringConcernCode = "unknown"
+	ConcernUnmeasured    MonitoringConcernCode = "unmeasured"
+	ConcernUnreachable   MonitoringConcernCode = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the MonitoringConcernCode enum.
+func (e MonitoringConcernCode) Valid() bool {
+	switch e {
+	case ConcernFailed:
+		return true
+	case ConcernPending:
+		return true
+	case ConcernStale:
+		return true
+	case ConcernTransitioning:
+		return true
+	case ConcernUnknown:
+		return true
+	case ConcernUnmeasured:
+		return true
+	case ConcernUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonitoringHealth.
+const (
+	MonitoringHealthFailed       MonitoringHealth = "failed"
+	MonitoringHealthManaged      MonitoringHealth = "managed"
+	MonitoringHealthPending      MonitoringHealth = "pending"
+	MonitoringHealthRunning      MonitoringHealth = "running"
+	MonitoringHealthStopped      MonitoringHealth = "stopped"
+	MonitoringHealthTransitional MonitoringHealth = "transitional"
+	MonitoringHealthUnknown      MonitoringHealth = "unknown"
+	MonitoringHealthUnreachable  MonitoringHealth = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the MonitoringHealth enum.
+func (e MonitoringHealth) Valid() bool {
+	switch e {
+	case MonitoringHealthFailed:
+		return true
+	case MonitoringHealthManaged:
+		return true
+	case MonitoringHealthPending:
+		return true
+	case MonitoringHealthRunning:
+		return true
+	case MonitoringHealthStopped:
+		return true
+	case MonitoringHealthTransitional:
+		return true
+	case MonitoringHealthUnknown:
+		return true
+	case MonitoringHealthUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonitoringMeasureAggregation.
+const (
+	MonitoringAggregationSum MonitoringMeasureAggregation = "sum"
+)
+
+// Valid indicates whether the value is a known member of the MonitoringMeasureAggregation enum.
+func (e MonitoringMeasureAggregation) Valid() bool {
+	switch e {
+	case MonitoringAggregationSum:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonitoringSeverity.
+const (
+	Critical MonitoringSeverity = "critical"
+	Warning  MonitoringSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the MonitoringSeverity enum.
+func (e MonitoringSeverity) Valid() bool {
+	switch e {
+	case Critical:
+		return true
+	case Warning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OperationAttemptState.
 const (
 	OperationAttemptStateCancelled OperationAttemptState = "cancelled"
@@ -2249,6 +2351,48 @@ func (e TransferState) Valid() bool {
 	case TransferStateVerifying:
 		return true
 	case TransferStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsageAggregation.
+const (
+	UsageAggregationAverage UsageAggregation = "avg"
+	UsageAggregationLast    UsageAggregation = "last"
+	UsageAggregationMaximum UsageAggregation = "max"
+)
+
+// Valid indicates whether the value is a known member of the UsageAggregation enum.
+func (e UsageAggregation) Valid() bool {
+	switch e {
+	case UsageAggregationAverage:
+		return true
+	case UsageAggregationLast:
+		return true
+	case UsageAggregationMaximum:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsageBucket.
+const (
+	UsageBucketFifteenMinutes UsageBucket = "15m"
+	UsageBucketFiveMinutes    UsageBucket = "5m"
+	UsageBucketHour           UsageBucket = "1h"
+)
+
+// Valid indicates whether the value is a known member of the UsageBucket enum.
+func (e UsageBucket) Valid() bool {
+	switch e {
+	case UsageBucketFifteenMinutes:
+		return true
+	case UsageBucketFiveMinutes:
+		return true
+	case UsageBucketHour:
 		return true
 	default:
 		return false
@@ -5863,6 +6007,129 @@ type MemberPage struct {
 	NextCursor *string  `json:"nextCursor,omitempty"`
 }
 
+// MonitoringAttention defines model for MonitoringAttention.
+type MonitoringAttention struct {
+	AgentID       *openapi_types.UUID   `json:"agentId,omitempty"`
+	ApplicationID openapi_types.UUID    `json:"applicationId"`
+	Code          MonitoringConcernCode `json:"code"`
+	EnvironmentID openapi_types.UUID    `json:"environmentId"`
+	InstanceID    openapi_types.UUID    `json:"instanceId"`
+	Message       string                `json:"message"`
+	Name          string                `json:"name"`
+	Severity      MonitoringSeverity    `json:"severity"`
+}
+
+// MonitoringConcern defines model for MonitoringConcern.
+type MonitoringConcern struct {
+	Code     MonitoringConcernCode `json:"code"`
+	Message  string                `json:"message"`
+	Severity MonitoringSeverity    `json:"severity"`
+}
+
+// MonitoringConcernCode defines model for MonitoringConcernCode.
+type MonitoringConcernCode string
+
+// MonitoringCounts defines model for MonitoringCounts.
+type MonitoringCounts struct {
+	Failed int `json:"failed"`
+
+	// Fresh Instances whose latest measurement is fresh.
+	Fresh   int `json:"fresh"`
+	Managed int `json:"managed"`
+
+	// NeverMeasured Instances with no measurement in the retention window.
+	NeverMeasured int `json:"neverMeasured"`
+	Pending       int `json:"pending"`
+	Running       int `json:"running"`
+
+	// Stale Instances whose latest measurement is no longer fresh.
+	Stale   int `json:"stale"`
+	Stopped int `json:"stopped"`
+
+	// Total Visible matching instances, the sum of the eight health counts.
+	Total        int `json:"total"`
+	Transitional int `json:"transitional"`
+	Unknown      int `json:"unknown"`
+	Unreachable  int `json:"unreachable"`
+}
+
+// MonitoringHealth defines model for MonitoringHealth.
+type MonitoringHealth string
+
+// MonitoringMeasure A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+type MonitoringMeasure struct {
+	Aggregation MonitoringMeasureAggregation `json:"aggregation"`
+
+	// Known Fresh instances with a known value for this metric.
+	Known int `json:"known"`
+
+	// Unknown Visible matching instances that did not contribute.
+	Unknown int `json:"unknown"`
+
+	// Value Absent when no fresh, known value exists.
+	Value *int64 `json:"value,omitempty"`
+}
+
+// MonitoringMeasureAggregation defines model for MonitoringMeasure.Aggregation.
+type MonitoringMeasureAggregation string
+
+// MonitoringMember defines model for MonitoringMember.
+type MonitoringMember struct {
+	AgentID       *openapi_types.UUID `json:"agentId,omitempty"`
+	ApplicationID openapi_types.UUID  `json:"applicationId"`
+	Concern       *MonitoringConcern  `json:"concern,omitempty"`
+	EnvironmentID openapi_types.UUID  `json:"environmentId"`
+	Health        MonitoringHealth    `json:"health"`
+	InstanceID    openapi_types.UUID  `json:"instanceId"`
+	Labels        *Labels             `json:"labels,omitempty"`
+	Name          string              `json:"name"`
+	Provider      *string             `json:"provider,omitempty"`
+
+	// State `pending` has no agent, `unknown` has no recent report, and every other value came from the agent.
+	State InstanceState `json:"state"`
+
+	// Usage One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero.
+	Usage Usage `json:"usage"`
+}
+
+// MonitoringOverview defines model for MonitoringOverview.
+type MonitoringOverview struct {
+	// Attention Up to ten visible members with a concern, most severe first.
+	Attention                []MonitoringAttention `json:"attention"`
+	Counts                   MonitoringCounts      `json:"counts"`
+	FreshnessDeadlineSeconds int                   `json:"freshnessDeadlineSeconds"`
+	GeneratedAt              time.Time             `json:"generatedAt"`
+
+	// Incomplete Whether invisible instances match the target and filters.
+	Incomplete       bool               `json:"incomplete"`
+	Members          []MonitoringMember `json:"members"`
+	NextCursor       *string            `json:"nextCursor,omitempty"`
+	RetentionSeconds int                `json:"retentionSeconds"`
+	Scope            ScopeReference     `json:"scope"`
+	Usage            MonitoringUsage    `json:"usage"`
+}
+
+// MonitoringSeverity defines model for MonitoringSeverity.
+type MonitoringSeverity string
+
+// MonitoringUsage defines model for MonitoringUsage.
+type MonitoringUsage struct {
+	// CPU A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+	CPU MonitoringMeasure `json:"cpu"`
+
+	// Disk A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+	Disk MonitoringMeasure `json:"disk"`
+
+	// Memory A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+	Memory MonitoringMeasure `json:"memory"`
+
+	// Received A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+	Received MonitoringMeasure `json:"received"`
+
+	// Sent A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+	Sent MonitoringMeasure `json:"sent"`
+}
+
 // MovedData Files and volumes that a relocation left on its former machine.
 type MovedData struct {
 	AcceptedAt    *time.Time          `json:"acceptedAt,omitempty"`
@@ -7378,17 +7645,48 @@ type Usage struct {
 	Unknown []UsageMetric `json:"unknown"`
 }
 
+// UsageAggregation defines model for UsageAggregation.
+type UsageAggregation string
+
+// UsageBucket defines model for UsageBucket.
+type UsageBucket string
+
 // UsageHistory defines model for UsageHistory.
 type UsageHistory struct {
+	Aggregation UsageAggregation `json:"aggregation"`
+
+	// BucketSeconds The size of each history bucket in seconds.
+	BucketSeconds int `json:"bucketSeconds"`
+
 	// Current One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero.
 	Current Usage `json:"current"`
 
-	// Points The last measurement of every five minutes for one day, oldest first.
+	// FreshnessDeadlineSeconds How long a measurement describes the present, in seconds.
+	FreshnessDeadlineSeconds int `json:"freshnessDeadlineSeconds"`
+
+	// From The resolved start of the range, clamped to retention.
+	From time.Time `json:"from"`
+
+	// Points Summaries of stored five-minute measurements over the requested range, oldest first.
 	Points []Usage `json:"points"`
+
+	// RetentionSeconds How long five-minute points are kept, in seconds.
+	RetentionSeconds int `json:"retentionSeconds"`
+
+	// To The resolved end of the range, clamped to now.
+	To time.Time `json:"to"`
 }
 
 // UsageMetric defines model for UsageMetric.
 type UsageMetric string
+
+// UsageStreamReset defines model for UsageStreamReset.
+type UsageStreamReset struct {
+	At time.Time `json:"at"`
+
+	// Reason Why the stream could not resume from the previous position.
+	Reason *string `json:"reason,omitempty"`
+}
 
 // User defines model for User.
 type User struct {
@@ -8740,6 +9038,23 @@ type BeginFileTransferParams struct {
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
+// GetInstanceUsageParams defines parameters for GetInstanceUsage.
+type GetInstanceUsageParams struct {
+	// From Oldest measurement time included
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Newest measurement time included
+	To        *time.Time        `form:"to,omitempty" json:"to,omitempty"`
+	Bucket    *UsageBucket      `form:"bucket,omitempty" json:"bucket,omitempty"`
+	Aggregate *UsageAggregation `form:"aggregate,omitempty" json:"aggregate,omitempty"`
+}
+
+// StreamInstanceUsageParams defines parameters for StreamInstanceUsage.
+type StreamInstanceUsageParams struct {
+	// LastEventID The measurement time to continue after, in UTC RFC 3339.
+	LastEventID *string `json:"Last-Event-ID,omitempty"`
+}
+
 // TakeVolumeParams defines parameters for TakeVolume.
 type TakeVolumeParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
@@ -8749,6 +9064,22 @@ type TakeVolumeParams struct {
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetMonitoringOverviewParams defines parameters for GetMonitoringOverview.
+type GetMonitoringOverviewParams struct {
+	// ScopeID Group or application to summarize. Absent means the workspace root.
+	ScopeID       *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	ApplicationID *ApplicationFilter  `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Provider      *string             `form:"provider,omitempty" json:"provider,omitempty"`
+
+	// Label One label as name=value.
+	Label *string `form:"label,omitempty" json:"label,omitempty"`
+	Limit *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -11706,8 +12037,17 @@ type ClientInterface interface {
 
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	//
+	// Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and the kept five-minute points summarized over the chosen range. A value that was not measured is absent and named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
+	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
-	GetInstanceUsage(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetInstanceUsage(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *GetInstanceUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StreamInstanceUsage Follow the latest measurement of an instance as server-sent events.
+	//
+	// Needs `instance.read`. A `usage` event has a `Usage` as `data` and the measurement time as `id`, when there is one. Send that id as `Last-Event-ID` to continue without duplicates. A `usage.reset` event has a `UsageStreamReset` as `data`, followed by a complete current measurement. An `end` event has a `SessionEnd` as `data` and is the last one. The server repeats authentication, the permission check, and placement while the stream is open. Unknown and stale values carry `fresh: false` and absent values, never zero.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage/stream (the `StreamInstanceUsage` operationId).
+	StreamInstanceUsage(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *StreamInstanceUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// TakeVolumeWithBody Give an instance a volume that a removed instance left.
 	//
@@ -11754,6 +12094,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/members/{userId} (the `DeleteMember` operationId).
 	DeleteMember(ctx context.Context, workspaceID WorkspaceID, userID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMonitoringOverview Combined health and current use of a workspace, group, or application.
+	//
+	// Needs `instance.read` somewhere the target reaches. `scopeId` selects a group or application; without it the workspace root is used. Only instances the caller may read contribute. Counts that would include hidden instances set `incomplete`. Use sums include only fresh, known values. Members are ordered with attention first and carry the same freshness and unknown rules as the instance history.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/monitoring/overview (the `GetMonitoringOverview` operationId).
+	GetMonitoringOverview(ctx context.Context, workspaceID WorkspaceID, params *GetMonitoringOverviewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListOperations List operations, newest first.
 	//
@@ -17951,9 +18298,28 @@ func (c *Client) SetInstanceLabels(ctx context.Context, workspaceID WorkspaceID,
 
 // GetInstanceUsage Report what an instance uses now and used in the last day.
 //
+// Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and the kept five-minute points summarized over the chosen range. A value that was not measured is absent and named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
+//
 // Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
-func (c *Client) GetInstanceUsage(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetInstanceUsageRequest(c.Server, workspaceID, instanceID)
+func (c *Client) GetInstanceUsage(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *GetInstanceUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstanceUsageRequest(c.Server, workspaceID, instanceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StreamInstanceUsage Follow the latest measurement of an instance as server-sent events.
+//
+// Needs `instance.read`. A `usage` event has a `Usage` as `data` and the measurement time as `id`, when there is one. Send that id as `Last-Event-ID` to continue without duplicates. A `usage.reset` event has a `UsageStreamReset` as `data`, followed by a complete current measurement. An `end` event has a `SessionEnd` as `data` and is the last one. The server repeats authentication, the permission check, and placement while the stream is open. Unknown and stale values carry `fresh: false` and absent values, never zero.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage/stream (the `StreamInstanceUsage` operationId).
+func (c *Client) StreamInstanceUsage(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *StreamInstanceUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStreamInstanceUsageRequest(c.Server, workspaceID, instanceID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -18060,6 +18426,23 @@ func (c *Client) CreateMember(ctx context.Context, workspaceID WorkspaceID, body
 // Corresponds with DELETE /workspaces/{workspaceId}/members/{userId} (the `DeleteMember` operationId).
 func (c *Client) DeleteMember(ctx context.Context, workspaceID WorkspaceID, userID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteMemberRequest(c.Server, workspaceID, userID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMonitoringOverview Combined health and current use of a workspace, group, or application.
+//
+// Needs `instance.read` somewhere the target reaches. `scopeId` selects a group or application; without it the workspace root is used. Only instances the caller may read contribute. Counts that would include hidden instances set `incomplete`. Use sums include only fresh, known values. Members are ordered with attention first and carry the same freshness and unknown rules as the instance history.
+//
+// Corresponds with GET /workspaces/{workspaceId}/monitoring/overview (the `GetMonitoringOverview` operationId).
+func (c *Client) GetMonitoringOverview(ctx context.Context, workspaceID WorkspaceID, params *GetMonitoringOverviewParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMonitoringOverviewRequest(c.Server, workspaceID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -33030,7 +33413,7 @@ func NewSetInstanceLabelsRequestWithBody(server string, workspaceID WorkspaceID,
 }
 
 // NewGetInstanceUsageRequest constructs an http.Request for the GetInstanceUsage method
-func NewGetInstanceUsageRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID) (*http.Request, error) {
+func NewGetInstanceUsageRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *GetInstanceUsageParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -33062,9 +33445,128 @@ func NewGetInstanceUsageRequest(server string, workspaceID WorkspaceID, instance
 		return nil, err
 	}
 
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", *params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "to", *params.To, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Bucket != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "bucket", *params.Bucket, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Aggregate != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "aggregate", *params.Aggregate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStreamInstanceUsageRequest constructs an http.Request for the StreamInstanceUsage method
+func NewStreamInstanceUsageRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *StreamInstanceUsageParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/usage/stream"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.LastEventID != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Last-Event-ID", *params.LastEventID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Last-Event-ID", headerParam0)
+		}
+
 	}
 
 	return req, nil
@@ -33300,6 +33802,139 @@ func NewDeleteMemberRequest(server string, workspaceID WorkspaceID, userID opena
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMonitoringOverviewRequest constructs an http.Request for the GetMonitoringOverview method
+func NewGetMonitoringOverviewRequest(server string, workspaceID WorkspaceID, params *GetMonitoringOverviewParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/monitoring/overview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ApplicationID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "applicationId", *params.ApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Provider != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "provider", *params.Provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Label != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "label", *params.Label, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -43049,10 +43684,21 @@ type ClientWithResponsesInterface interface {
 
 	// GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 	//
+	// Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and the kept five-minute points summarized over the chosen range. A value that was not measured is absent and named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
-	GetInstanceUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetInstanceUsageResponse, error)
+	GetInstanceUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *GetInstanceUsageParams, reqEditors ...RequestEditorFn) (*GetInstanceUsageResponse, error)
+
+	// StreamInstanceUsageWithResponse Follow the latest measurement of an instance as server-sent events.
+	//
+	// Needs `instance.read`. A `usage` event has a `Usage` as `data` and the measurement time as `id`, when there is one. Send that id as `Last-Event-ID` to continue without duplicates. A `usage.reset` event has a `UsageStreamReset` as `data`, followed by a complete current measurement. An `end` event has a `SessionEnd` as `data` and is the last one. The server repeats authentication, the permission check, and placement while the stream is open. Unknown and stale values carry `fresh: false` and absent values, never zero.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage/stream (the `StreamInstanceUsage` operationId).
+	StreamInstanceUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *StreamInstanceUsageParams, reqEditors ...RequestEditorFn) (*StreamInstanceUsageResponse, error)
 
 	// TakeVolumeWithBodyWithResponse Give an instance a volume that a removed instance left.
 	//
@@ -43103,6 +43749,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/members/{userId} (the `DeleteMember` operationId).
 	DeleteMemberWithResponse(ctx context.Context, workspaceID WorkspaceID, userID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteMemberResponse, error)
+
+	// GetMonitoringOverviewWithResponse Combined health and current use of a workspace, group, or application.
+	//
+	// Needs `instance.read` somewhere the target reaches. `scopeId` selects a group or application; without it the workspace root is used. Only instances the caller may read contribute. Counts that would include hidden instances set `incomplete`. Use sums include only fresh, known values. Members are ordered with attention first and carry the same freshness and unknown rules as the instance history.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/monitoring/overview (the `GetMonitoringOverview` operationId).
+	GetMonitoringOverviewWithResponse(ctx context.Context, workspaceID WorkspaceID, params *GetMonitoringOverviewParams, reqEditors ...RequestEditorFn) (*GetMonitoringOverviewResponse, error)
 
 	// ListOperationsWithResponse List operations, newest first.
 	//
@@ -54519,6 +55174,47 @@ func (r GetInstanceUsageResponse) ContentType() string {
 	return ""
 }
 
+type StreamInstanceUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StreamInstanceUsageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StreamInstanceUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StreamInstanceUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StreamInstanceUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StreamInstanceUsageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type TakeVolumeResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -54698,6 +55394,54 @@ func (r DeleteMemberResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMonitoringOverviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MonitoringOverview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMonitoringOverviewResponse) GetJSON200() *MonitoringOverview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMonitoringOverviewResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMonitoringOverviewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMonitoringOverviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMonitoringOverviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMonitoringOverviewResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -64677,15 +65421,32 @@ func (c *ClientWithResponses) SetInstanceLabelsWithResponse(ctx context.Context,
 
 // GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 //
+// Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and the kept five-minute points summarized over the chosen range. A value that was not measured is absent and named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
-func (c *ClientWithResponses) GetInstanceUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetInstanceUsageResponse, error) {
-	rsp, err := c.GetInstanceUsage(ctx, workspaceID, instanceID, reqEditors...)
+func (c *ClientWithResponses) GetInstanceUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *GetInstanceUsageParams, reqEditors ...RequestEditorFn) (*GetInstanceUsageResponse, error) {
+	rsp, err := c.GetInstanceUsage(ctx, workspaceID, instanceID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseGetInstanceUsageResponse(rsp)
+}
+
+// StreamInstanceUsageWithResponse Follow the latest measurement of an instance as server-sent events.
+//
+// Needs `instance.read`. A `usage` event has a `Usage` as `data` and the measurement time as `id`, when there is one. Send that id as `Last-Event-ID` to continue without duplicates. A `usage.reset` event has a `UsageStreamReset` as `data`, followed by a complete current measurement. An `end` event has a `SessionEnd` as `data` and is the last one. The server repeats authentication, the permission check, and placement while the stream is open. Unknown and stale values carry `fresh: false` and absent values, never zero.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage/stream (the `StreamInstanceUsage` operationId).
+func (c *ClientWithResponses) StreamInstanceUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *StreamInstanceUsageParams, reqEditors ...RequestEditorFn) (*StreamInstanceUsageResponse, error) {
+	rsp, err := c.StreamInstanceUsage(ctx, workspaceID, instanceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStreamInstanceUsageResponse(rsp)
 }
 
 // TakeVolumeWithBodyWithResponse Give an instance a volume that a removed instance left.
@@ -64772,6 +65533,21 @@ func (c *ClientWithResponses) DeleteMemberWithResponse(ctx context.Context, work
 		return nil, err
 	}
 	return ParseDeleteMemberResponse(rsp)
+}
+
+// GetMonitoringOverviewWithResponse Combined health and current use of a workspace, group, or application.
+//
+// Needs `instance.read` somewhere the target reaches. `scopeId` selects a group or application; without it the workspace root is used. Only instances the caller may read contribute. Counts that would include hidden instances set `incomplete`. Use sums include only fresh, known values. Members are ordered with attention first and carry the same freshness and unknown rules as the instance history.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/monitoring/overview (the `GetMonitoringOverview` operationId).
+func (c *ClientWithResponses) GetMonitoringOverviewWithResponse(ctx context.Context, workspaceID WorkspaceID, params *GetMonitoringOverviewParams, reqEditors ...RequestEditorFn) (*GetMonitoringOverviewResponse, error) {
+	rsp, err := c.GetMonitoringOverview(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMonitoringOverviewResponse(rsp)
 }
 
 // ListOperationsWithResponse List operations, newest first.
@@ -74079,6 +74855,32 @@ func ParseGetInstanceUsageResponse(rsp *http.Response) (*GetInstanceUsageRespons
 	return response, nil
 }
 
+// ParseStreamInstanceUsageResponse parses an HTTP response from a StreamInstanceUsageWithResponse call
+func ParseStreamInstanceUsageResponse(rsp *http.Response) (*StreamInstanceUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StreamInstanceUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseTakeVolumeResponse parses an HTTP response from a TakeVolumeWithResponse call
 func ParseTakeVolumeResponse(rsp *http.Response) (*TakeVolumeResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -74194,6 +74996,39 @@ func ParseDeleteMemberResponse(rsp *http.Response) (*DeleteMemberResponse, error
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMonitoringOverviewResponse parses an HTTP response from a GetMonitoringOverviewWithResponse call
+func ParseGetMonitoringOverviewResponse(rsp *http.Response) (*GetMonitoringOverviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMonitoringOverviewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MonitoringOverview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

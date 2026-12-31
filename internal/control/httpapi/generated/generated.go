@@ -1474,6 +1474,108 @@ func (e MasterKeyState) Valid() bool {
 	}
 }
 
+// Defines values for MonitoringConcernCode.
+const (
+	ConcernFailed        MonitoringConcernCode = "failed"
+	ConcernPending       MonitoringConcernCode = "pending"
+	ConcernStale         MonitoringConcernCode = "stale"
+	ConcernTransitioning MonitoringConcernCode = "transitioning"
+	ConcernUnknown       MonitoringConcernCode = "unknown"
+	ConcernUnmeasured    MonitoringConcernCode = "unmeasured"
+	ConcernUnreachable   MonitoringConcernCode = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the MonitoringConcernCode enum.
+func (e MonitoringConcernCode) Valid() bool {
+	switch e {
+	case ConcernFailed:
+		return true
+	case ConcernPending:
+		return true
+	case ConcernStale:
+		return true
+	case ConcernTransitioning:
+		return true
+	case ConcernUnknown:
+		return true
+	case ConcernUnmeasured:
+		return true
+	case ConcernUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonitoringHealth.
+const (
+	MonitoringHealthFailed       MonitoringHealth = "failed"
+	MonitoringHealthManaged      MonitoringHealth = "managed"
+	MonitoringHealthPending      MonitoringHealth = "pending"
+	MonitoringHealthRunning      MonitoringHealth = "running"
+	MonitoringHealthStopped      MonitoringHealth = "stopped"
+	MonitoringHealthTransitional MonitoringHealth = "transitional"
+	MonitoringHealthUnknown      MonitoringHealth = "unknown"
+	MonitoringHealthUnreachable  MonitoringHealth = "unreachable"
+)
+
+// Valid indicates whether the value is a known member of the MonitoringHealth enum.
+func (e MonitoringHealth) Valid() bool {
+	switch e {
+	case MonitoringHealthFailed:
+		return true
+	case MonitoringHealthManaged:
+		return true
+	case MonitoringHealthPending:
+		return true
+	case MonitoringHealthRunning:
+		return true
+	case MonitoringHealthStopped:
+		return true
+	case MonitoringHealthTransitional:
+		return true
+	case MonitoringHealthUnknown:
+		return true
+	case MonitoringHealthUnreachable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonitoringMeasureAggregation.
+const (
+	MonitoringAggregationSum MonitoringMeasureAggregation = "sum"
+)
+
+// Valid indicates whether the value is a known member of the MonitoringMeasureAggregation enum.
+func (e MonitoringMeasureAggregation) Valid() bool {
+	switch e {
+	case MonitoringAggregationSum:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonitoringSeverity.
+const (
+	Critical MonitoringSeverity = "critical"
+	Warning  MonitoringSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the MonitoringSeverity enum.
+func (e MonitoringSeverity) Valid() bool {
+	switch e {
+	case Critical:
+		return true
+	case Warning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OperationAttemptState.
 const (
 	OperationAttemptStateCancelled OperationAttemptState = "cancelled"
@@ -2248,6 +2350,48 @@ func (e TransferState) Valid() bool {
 	case TransferStateVerifying:
 		return true
 	case TransferStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsageAggregation.
+const (
+	UsageAggregationAverage UsageAggregation = "avg"
+	UsageAggregationLast    UsageAggregation = "last"
+	UsageAggregationMaximum UsageAggregation = "max"
+)
+
+// Valid indicates whether the value is a known member of the UsageAggregation enum.
+func (e UsageAggregation) Valid() bool {
+	switch e {
+	case UsageAggregationAverage:
+		return true
+	case UsageAggregationLast:
+		return true
+	case UsageAggregationMaximum:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsageBucket.
+const (
+	UsageBucketFifteenMinutes UsageBucket = "15m"
+	UsageBucketFiveMinutes    UsageBucket = "5m"
+	UsageBucketHour           UsageBucket = "1h"
+)
+
+// Valid indicates whether the value is a known member of the UsageBucket enum.
+func (e UsageBucket) Valid() bool {
+	switch e {
+	case UsageBucketFifteenMinutes:
+		return true
+	case UsageBucketFiveMinutes:
+		return true
+	case UsageBucketHour:
 		return true
 	default:
 		return false
@@ -5862,6 +6006,129 @@ type MemberPage struct {
 	NextCursor *string  `json:"nextCursor,omitempty"`
 }
 
+// MonitoringAttention defines model for MonitoringAttention.
+type MonitoringAttention struct {
+	AgentID       *openapi_types.UUID   `json:"agentId,omitempty"`
+	ApplicationID openapi_types.UUID    `json:"applicationId"`
+	Code          MonitoringConcernCode `json:"code"`
+	EnvironmentID openapi_types.UUID    `json:"environmentId"`
+	InstanceID    openapi_types.UUID    `json:"instanceId"`
+	Message       string                `json:"message"`
+	Name          string                `json:"name"`
+	Severity      MonitoringSeverity    `json:"severity"`
+}
+
+// MonitoringConcern defines model for MonitoringConcern.
+type MonitoringConcern struct {
+	Code     MonitoringConcernCode `json:"code"`
+	Message  string                `json:"message"`
+	Severity MonitoringSeverity    `json:"severity"`
+}
+
+// MonitoringConcernCode defines model for MonitoringConcernCode.
+type MonitoringConcernCode string
+
+// MonitoringCounts defines model for MonitoringCounts.
+type MonitoringCounts struct {
+	Failed int `json:"failed"`
+
+	// Fresh Instances whose latest measurement is fresh.
+	Fresh   int `json:"fresh"`
+	Managed int `json:"managed"`
+
+	// NeverMeasured Instances with no measurement in the retention window.
+	NeverMeasured int `json:"neverMeasured"`
+	Pending       int `json:"pending"`
+	Running       int `json:"running"`
+
+	// Stale Instances whose latest measurement is no longer fresh.
+	Stale   int `json:"stale"`
+	Stopped int `json:"stopped"`
+
+	// Total Visible matching instances, the sum of the eight health counts.
+	Total        int `json:"total"`
+	Transitional int `json:"transitional"`
+	Unknown      int `json:"unknown"`
+	Unreachable  int `json:"unreachable"`
+}
+
+// MonitoringHealth defines model for MonitoringHealth.
+type MonitoringHealth string
+
+// MonitoringMeasure A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+type MonitoringMeasure struct {
+	Aggregation MonitoringMeasureAggregation `json:"aggregation"`
+
+	// Known Fresh instances with a known value for this metric.
+	Known int `json:"known"`
+
+	// Unknown Visible matching instances that did not contribute.
+	Unknown int `json:"unknown"`
+
+	// Value Absent when no fresh, known value exists.
+	Value *int64 `json:"value,omitempty"`
+}
+
+// MonitoringMeasureAggregation defines model for MonitoringMeasure.Aggregation.
+type MonitoringMeasureAggregation string
+
+// MonitoringMember defines model for MonitoringMember.
+type MonitoringMember struct {
+	AgentID       *openapi_types.UUID `json:"agentId,omitempty"`
+	ApplicationID openapi_types.UUID  `json:"applicationId"`
+	Concern       *MonitoringConcern  `json:"concern,omitempty"`
+	EnvironmentID openapi_types.UUID  `json:"environmentId"`
+	Health        MonitoringHealth    `json:"health"`
+	InstanceID    openapi_types.UUID  `json:"instanceId"`
+	Labels        *Labels             `json:"labels,omitempty"`
+	Name          string              `json:"name"`
+	Provider      *string             `json:"provider,omitempty"`
+
+	// State `pending` has no agent, `unknown` has no recent report, and every other value came from the agent.
+	State InstanceState `json:"state"`
+
+	// Usage One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero.
+	Usage Usage `json:"usage"`
+}
+
+// MonitoringOverview defines model for MonitoringOverview.
+type MonitoringOverview struct {
+	// Attention Up to ten visible members with a concern, most severe first.
+	Attention                []MonitoringAttention `json:"attention"`
+	Counts                   MonitoringCounts      `json:"counts"`
+	FreshnessDeadlineSeconds int                   `json:"freshnessDeadlineSeconds"`
+	GeneratedAt              time.Time             `json:"generatedAt"`
+
+	// Incomplete Whether invisible instances match the target and filters.
+	Incomplete       bool               `json:"incomplete"`
+	Members          []MonitoringMember `json:"members"`
+	NextCursor       *string            `json:"nextCursor,omitempty"`
+	RetentionSeconds int                `json:"retentionSeconds"`
+	Scope            ScopeReference     `json:"scope"`
+	Usage            MonitoringUsage    `json:"usage"`
+}
+
+// MonitoringSeverity defines model for MonitoringSeverity.
+type MonitoringSeverity string
+
+// MonitoringUsage defines model for MonitoringUsage.
+type MonitoringUsage struct {
+	// CPU A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+	CPU MonitoringMeasure `json:"cpu"`
+
+	// Disk A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+	Disk MonitoringMeasure `json:"disk"`
+
+	// Memory A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+	Memory MonitoringMeasure `json:"memory"`
+
+	// Received A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+	Received MonitoringMeasure `json:"received"`
+
+	// Sent A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+	Sent MonitoringMeasure `json:"sent"`
+}
+
 // MovedData Files and volumes that a relocation left on its former machine.
 type MovedData struct {
 	AcceptedAt    *time.Time          `json:"acceptedAt,omitempty"`
@@ -7377,17 +7644,48 @@ type Usage struct {
 	Unknown []UsageMetric `json:"unknown"`
 }
 
+// UsageAggregation defines model for UsageAggregation.
+type UsageAggregation string
+
+// UsageBucket defines model for UsageBucket.
+type UsageBucket string
+
 // UsageHistory defines model for UsageHistory.
 type UsageHistory struct {
+	Aggregation UsageAggregation `json:"aggregation"`
+
+	// BucketSeconds The size of each history bucket in seconds.
+	BucketSeconds int `json:"bucketSeconds"`
+
 	// Current One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero.
 	Current Usage `json:"current"`
 
-	// Points The last measurement of every five minutes for one day, oldest first.
+	// FreshnessDeadlineSeconds How long a measurement describes the present, in seconds.
+	FreshnessDeadlineSeconds int `json:"freshnessDeadlineSeconds"`
+
+	// From The resolved start of the range, clamped to retention.
+	From time.Time `json:"from"`
+
+	// Points Summaries of stored five-minute measurements over the requested range, oldest first.
 	Points []Usage `json:"points"`
+
+	// RetentionSeconds How long five-minute points are kept, in seconds.
+	RetentionSeconds int `json:"retentionSeconds"`
+
+	// To The resolved end of the range, clamped to now.
+	To time.Time `json:"to"`
 }
 
 // UsageMetric defines model for UsageMetric.
 type UsageMetric string
+
+// UsageStreamReset defines model for UsageStreamReset.
+type UsageStreamReset struct {
+	At time.Time `json:"at"`
+
+	// Reason Why the stream could not resume from the previous position.
+	Reason *string `json:"reason,omitempty"`
+}
 
 // User defines model for User.
 type User struct {
@@ -8739,6 +9037,23 @@ type BeginFileTransferParams struct {
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
+// GetInstanceUsageParams defines parameters for GetInstanceUsage.
+type GetInstanceUsageParams struct {
+	// From Oldest measurement time included
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Newest measurement time included
+	To        *time.Time        `form:"to,omitempty" json:"to,omitempty"`
+	Bucket    *UsageBucket      `form:"bucket,omitempty" json:"bucket,omitempty"`
+	Aggregate *UsageAggregation `form:"aggregate,omitempty" json:"aggregate,omitempty"`
+}
+
+// StreamInstanceUsageParams defines parameters for StreamInstanceUsage.
+type StreamInstanceUsageParams struct {
+	// LastEventID The measurement time to continue after, in UTC RFC 3339.
+	LastEventID *string `json:"Last-Event-ID,omitempty"`
+}
+
 // TakeVolumeParams defines parameters for TakeVolume.
 type TakeVolumeParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
@@ -8748,6 +9063,22 @@ type TakeVolumeParams struct {
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetMonitoringOverviewParams defines parameters for GetMonitoringOverview.
+type GetMonitoringOverviewParams struct {
+	// ScopeID Group or application to summarize. Absent means the workspace root.
+	ScopeID       *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	ApplicationID *ApplicationFilter  `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Provider      *string             `form:"provider,omitempty" json:"provider,omitempty"`
+
+	// Label One label as name=value.
+	Label *string `form:"label,omitempty" json:"label,omitempty"`
+	Limit *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -10132,7 +10463,10 @@ type ServerInterface interface {
 	SetInstanceLabels(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/usage)
-	GetInstanceUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID)
+	GetInstanceUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID, params GetInstanceUsageParams)
+	// StreamInstanceUsage Follow the latest measurement of an instance as server-sent events.
+	// (GET /workspaces/{workspaceId}/instances/{instanceId}/usage/stream)
+	StreamInstanceUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID, params StreamInstanceUsageParams)
 	// TakeVolume Give an instance a volume that a removed instance left.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover)
 	TakeVolume(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params TakeVolumeParams)
@@ -10145,6 +10479,9 @@ type ServerInterface interface {
 	// DeleteMember Remove a member and all of their grants in the workspace.
 	// (DELETE /workspaces/{workspaceId}/members/{userId})
 	DeleteMember(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, userID openapi_types.UUID)
+	// GetMonitoringOverview Combined health and current use of a workspace, group, or application.
+	// (GET /workspaces/{workspaceId}/monitoring/overview)
+	GetMonitoringOverview(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params GetMonitoringOverviewParams)
 	// ListOperations List operations, newest first.
 	// (GET /workspaces/{workspaceId}/operations)
 	ListOperations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListOperationsParams)
@@ -19774,8 +20111,122 @@ func (siw *ServerInterfaceWrapper) GetInstanceUsage(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetInstanceUsageParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "bucket" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "bucket", r.URL.Query(), &params.Bucket, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "bucket"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bucket", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "aggregate" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "aggregate", r.URL.Query(), &params.Aggregate, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "aggregate"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "aggregate", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetInstanceUsage(w, r, workspaceID, instanceID)
+		siw.Handler.GetInstanceUsage(w, r, workspaceID, instanceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StreamInstanceUsage operation middleware
+func (siw *ServerInterfaceWrapper) StreamInstanceUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StreamInstanceUsageParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Last-Event-ID" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Last-Event-ID")]; found {
+		var LastEventID string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Last-Event-ID", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Last-Event-ID", valueList[0], &LastEventID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Last-Event-ID", Err: err})
+			return
+		}
+
+		params.LastEventID = &LastEventID
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StreamInstanceUsage(w, r, workspaceID, instanceID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19960,6 +20411,126 @@ func (siw *ServerInterfaceWrapper) DeleteMember(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteMember(w, r, workspaceID, userID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMonitoringOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetMonitoringOverview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMonitoringOverviewParams
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "applicationId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "applicationId", r.URL.Query(), &params.ApplicationID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "applicationId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "applicationId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "provider" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "provider", r.URL.Query(), &params.Provider, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "provider"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "label" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "label", r.URL.Query(), &params.Label, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "label"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "label", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMonitoringOverview(w, r, workspaceID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26113,6 +26684,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/operations", wrapper.ListOperations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/operations/{operationId}", wrapper.GetOperation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/usage", wrapper.GetInstanceUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/usage/stream", wrapper.StreamInstanceUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/monitoring/overview", wrapper.GetMonitoringOverview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/console/stream", wrapper.StreamConsole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/console/history", wrapper.ReadConsole)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/console/commands", wrapper.SendConsoleCommand)

@@ -3665,8 +3665,63 @@ paths:
       operationId: getInstanceUsage
       tags: [fleet]
       summary: Report what an instance uses now and used in the last day.
+      description: >-
+        Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and
+        the kept five-minute points summarized over the chosen range. A value that was not measured is absent and
+        named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
+      parameters:
+        - {name: from, in: query, description: Oldest measurement time included, clamped to the 24-hour retention window., schema: {type: string, format: date-time}}
+        - {name: to, in: query, description: Newest measurement time included, clamped to now., schema: {type: string, format: date-time}}
+        - {name: bucket, in: query, schema: {$ref: '#/components/schemas/UsageBucket'}}
+        - {name: aggregate, in: query, schema: {$ref: '#/components/schemas/UsageAggregation'}}
       responses:
         '200': {description: Usage, content: {application/json: {schema: {$ref: '#/components/schemas/UsageHistory'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/usage/stream:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: streamInstanceUsage
+      x-rate-limit: expensive
+      tags: [fleet]
+      summary: Follow the latest measurement of an instance as server-sent events.
+      description: >-
+        Needs `instance.read`. A `usage` event has a `Usage` as `data` and the measurement time as `id`, when there is
+        one. Send that id as `Last-Event-ID` to continue without duplicates. A `usage.reset` event has a
+        `UsageStreamReset` as `data`, followed by a complete current measurement. An `end` event has a `SessionEnd` as
+        `data` and is the last one. The server repeats authentication, the permission check, and placement while the
+        stream is open. Unknown and stale values carry `fresh: false` and absent values, never zero.
+      parameters:
+        - {name: Last-Event-ID, in: header, description: 'The measurement time to continue after, in UTC RFC 3339.', schema: {type: string, maxLength: 64}}
+      responses:
+        '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/monitoring/overview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getMonitoringOverview
+      x-rate-limit: expensive
+      tags: [fleet]
+      summary: Combined health and current use of a workspace, group, or application.
+      description: >-
+        Needs `instance.read` somewhere the target reaches. `scopeId` selects a group or application; without it the
+        workspace root is used. Only instances the caller may read contribute. Counts that would include hidden
+        instances set `incomplete`. Use sums include only fresh, known values. Members are ordered with attention
+        first and carry the same freshness and unknown rules as the instance history.
+      parameters:
+        - {name: scopeId, in: query, description: Group or application to summarize. Absent means the workspace root., schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/ApplicationFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - {name: provider, in: query, schema: {type: string, maxLength: 100}}
+        - {name: label, in: query, description: 'One label as name=value.', schema: {type: string, maxLength: 201, pattern: '^[^=]{1,100}=.*$'}}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Overview, content: {application/json: {schema: {$ref: '#/components/schemas/MonitoringOverview'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/instances/{instanceId}/console/stream:
@@ -8412,12 +8467,146 @@ components:
         diskTotalBytes: {type: integer, format: int64, description: Only for a machine.}
         receivedBytesPerSecond: {type: integer, format: int64}
         sentBytesPerSecond: {type: integer, format: int64}
+    UsageBucket:
+      type: string
+      enum: [5m, 15m, 1h]
+      x-enum-varnames: [UsageBucketFiveMinutes, UsageBucketFifteenMinutes, UsageBucketHour]
+    UsageAggregation:
+      type: string
+      enum: [last, avg, max]
+      x-enum-varnames: [UsageAggregationLast, UsageAggregationAverage, UsageAggregationMaximum]
     UsageHistory:
       type: object
-      required: [current, points]
+      required:
+        - current
+        - points
+        - from
+        - to
+        - bucketSeconds
+        - aggregation
+        - retentionSeconds
+        - freshnessDeadlineSeconds
       properties:
         current: {$ref: '#/components/schemas/Usage'}
-        points: {type: array, description: 'The last measurement of every five minutes for one day, oldest first.', items: {$ref: '#/components/schemas/Usage'}}
+        points: {type: array, description: 'Summaries of stored five-minute measurements over the requested range, oldest first.', items: {$ref: '#/components/schemas/Usage'}}
+        from: {type: string, format: date-time, description: 'The resolved start of the range, clamped to retention.'}
+        to: {type: string, format: date-time, description: 'The resolved end of the range, clamped to now.'}
+        bucketSeconds: {type: integer, description: 'The size of each history bucket in seconds.'}
+        aggregation: {$ref: '#/components/schemas/UsageAggregation'}
+        retentionSeconds: {type: integer, description: 'How long five-minute points are kept, in seconds.'}
+        freshnessDeadlineSeconds: {type: integer, description: 'How long a measurement describes the present, in seconds.'}
+    UsageStreamReset:
+      type: object
+      required: [at]
+      properties:
+        at: {type: string, format: date-time}
+        reason: {type: string, description: 'Why the stream could not resume from the previous position.'}
+    MonitoringHealth:
+      type: string
+      enum: [running, stopped, managed, failed, transitional, pending, unreachable, unknown]
+      x-enum-varnames:
+        - MonitoringHealthRunning
+        - MonitoringHealthStopped
+        - MonitoringHealthManaged
+        - MonitoringHealthFailed
+        - MonitoringHealthTransitional
+        - MonitoringHealthPending
+        - MonitoringHealthUnreachable
+        - MonitoringHealthUnknown
+    MonitoringCounts:
+      type: object
+      required: [total, running, stopped, managed, failed, transitional, pending, unreachable, unknown, fresh, stale, neverMeasured]
+      properties:
+        total: {type: integer, description: 'Visible matching instances, the sum of the eight health counts.'}
+        running: {type: integer}
+        stopped: {type: integer}
+        managed: {type: integer}
+        failed: {type: integer}
+        transitional: {type: integer}
+        pending: {type: integer}
+        unreachable: {type: integer}
+        unknown: {type: integer}
+        fresh: {type: integer, description: 'Instances whose latest measurement is fresh.'}
+        stale: {type: integer, description: 'Instances whose latest measurement is no longer fresh.'}
+        neverMeasured: {type: integer, description: 'Instances with no measurement in the retention window.'}
+    MonitoringMeasure:
+      type: object
+      description: A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+      required: [aggregation, known, unknown]
+      properties:
+        aggregation: {type: string, enum: [sum], x-enum-varnames: [MonitoringAggregationSum]}
+        value: {type: integer, format: int64, description: 'Absent when no fresh, known value exists.'}
+        known: {type: integer, description: 'Fresh instances with a known value for this metric.'}
+        unknown: {type: integer, description: 'Visible matching instances that did not contribute.'}
+    MonitoringUsage:
+      type: object
+      required: [cpu, memory, disk, received, sent]
+      properties:
+        cpu: {$ref: '#/components/schemas/MonitoringMeasure'}
+        memory: {$ref: '#/components/schemas/MonitoringMeasure'}
+        disk: {$ref: '#/components/schemas/MonitoringMeasure'}
+        received: {$ref: '#/components/schemas/MonitoringMeasure'}
+        sent: {$ref: '#/components/schemas/MonitoringMeasure'}
+    MonitoringConcernCode:
+      type: string
+      enum: [failed, unreachable, unknown, stale, unmeasured, pending, transitioning]
+      x-enum-varnames:
+        - ConcernFailed
+        - ConcernUnreachable
+        - ConcernUnknown
+        - ConcernStale
+        - ConcernUnmeasured
+        - ConcernPending
+        - ConcernTransitioning
+    MonitoringSeverity: {type: string, enum: [critical, warning]}
+    MonitoringConcern:
+      type: object
+      required: [code, severity, message]
+      properties:
+        code: {$ref: '#/components/schemas/MonitoringConcernCode'}
+        severity: {$ref: '#/components/schemas/MonitoringSeverity'}
+        message: {type: string}
+    MonitoringAttention:
+      type: object
+      required: [instanceId, name, applicationId, environmentId, code, severity, message]
+      properties:
+        instanceId: {type: string, format: uuid}
+        name: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        code: {$ref: '#/components/schemas/MonitoringConcernCode'}
+        severity: {$ref: '#/components/schemas/MonitoringSeverity'}
+        message: {type: string}
+    MonitoringMember:
+      type: object
+      required: [instanceId, name, applicationId, environmentId, state, health, usage]
+      properties:
+        instanceId: {type: string, format: uuid}
+        name: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        provider: {type: string}
+        labels: {$ref: '#/components/schemas/Labels'}
+        state: {$ref: '#/components/schemas/InstanceState'}
+        health: {$ref: '#/components/schemas/MonitoringHealth'}
+        concern: {$ref: '#/components/schemas/MonitoringConcern'}
+        usage: {$ref: '#/components/schemas/Usage'}
+    MonitoringOverview:
+      type: object
+      required: [scope, generatedAt, incomplete, retentionSeconds, freshnessDeadlineSeconds, counts, usage, attention, members]
+      properties:
+        scope: {$ref: '#/components/schemas/ScopeReference'}
+        generatedAt: {type: string, format: date-time}
+        incomplete: {type: boolean, description: 'Whether invisible instances match the target and filters.'}
+        retentionSeconds: {type: integer}
+        freshnessDeadlineSeconds: {type: integer}
+        counts: {$ref: '#/components/schemas/MonitoringCounts'}
+        usage: {$ref: '#/components/schemas/MonitoringUsage'}
+        attention: {type: array, description: 'Up to ten visible members with a concern, most severe first.', items: {$ref: '#/components/schemas/MonitoringAttention'}}
+        members: {type: array, items: {$ref: '#/components/schemas/MonitoringMember'}}
+        nextCursor: {type: string}
 
     AuditOutcome: {type: string, enum: [succeeded, failed, denied]}
     Audit:

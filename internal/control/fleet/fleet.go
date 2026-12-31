@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
@@ -94,6 +95,9 @@ type Options struct {
 	// Refuse records an attempt that was denied, outside the transaction that failed.
 	Refuse func(ctx context.Context, record audit.Record)
 
+	// Verify repeats authentication for streams. Without it, a stream still rechecks its permission and placement.
+	Verify func(*http.Request) error
+
 	// Closing ends long polls when the server shuts down.
 	Closing <-chan struct{}
 }
@@ -127,6 +131,8 @@ type Handler struct {
 
 	grace grace
 
+	verify func(*http.Request) error
+
 	closing <-chan struct{}
 
 	signals *switchboard
@@ -153,6 +159,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		transfers:  options.Transfers,
 		policy:     options.Policy,
 		refuse:     options.Refuse,
+		verify:     options.Verify,
 		closing:    options.Closing,
 		signals:    newSwitchboard(pool),
 	}

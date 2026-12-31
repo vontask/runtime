@@ -232,11 +232,7 @@ func (cli *console) instances() *cobra.Command {
 	}
 
 	return group("instance", "Inspect and control instances.", list, get, label, start, stop, restart, reinstall,
-		crashed,
-		cli.usageReport("instance", "Show what an instance uses now.",
-			func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
-				return api.GetInstanceUsage(ctx, space, found)
-			}))
+		crashed, cli.instanceUsage())
 }
 
 func (cli *console) labelling(app, env *string) *cobra.Command {

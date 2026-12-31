@@ -106,6 +106,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     "instance-access-requests": () => page([]),
     "instance-grants": () => page([]),
     environments: () => page(data.environments),
+    monitoring: () => data.monitoring,
     agents: () => page(data.agents),
     capacity: () => data.capacity,
     enrolments: () => page(data.enrolments),
@@ -113,6 +114,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     instances: (address, [, id, part, detail]) => {
         const file = address.searchParams.get("path") ?? "";
         const directory = address.searchParams.has("volume") ? volumeListings : data.listings;
+
+        if (part === "usage" && detail === "stream") {
+            return data.usageStream;
+        }
 
         if (part === "usage") {
             return data.usage;

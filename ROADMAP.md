@@ -481,7 +481,9 @@ The API document and the ledger of audit actions are shared. The first workstrea
 #### Console, files, and automation
 
 - [x] Live console, commands, and searchable history with retention
-- [ ] Live and historical resource use for each instance
+- [x] Live and historical resource use for each instance, with explicit range and aggregation, freshness and unknown
+  rules, and a resumable live stream. **Verified:** history range, aggregation and retention, stale and unknown values,
+  live stream resume, freshness flips and permission loss, and the CLI and dashboard views are tested
 - [x] File browsing and editing that shows which paths Runtime manages
 - [x] Uploads, downloads, compression, and extraction
 - [ ] Copying files, changing their mode, and searching for them
@@ -523,9 +525,11 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [ ] **Partial:** Backup policies can be shared by workspace, group, application, or instance targets, with coverage
   previews and recorded exemptions. The other policy families still use the earlier governance shape
 - [ ] **Partial:** Backup policies with optional schedules, coverage, storage used, and bulk backup and restore batches
-  work at workspace, group, application, and instance level, with per-target results and retries. Group resolution uses
-  the base scope tree through the resolver interface until the included-groups workstream replaces it
-- [ ] Monitoring for a workspace or group: combined health and use, comparison of members, and alert policies
+  work at workspace, group, application, and instance level, with per-target results and retries. Group resolution
+  includes home, included, and rule-matched members
+- [ ] **Partial:** Monitoring for a workspace or group: combined health and use, comparison of members, and published
+  attention rules work through the overview API, CLI, and dashboard, with hidden members counted as incomplete and
+  bounded queries tested at 300 instances. Configurable alert policies and notifications are still planned
 - [ ] Transfers for a workspace or group, and one file sent to many instances
 - [ ] Commands sent to many instances, with the answer of each
 - [ ] Lists and overviews tested with 5,000 instances, 500 groups, and 1,000 people

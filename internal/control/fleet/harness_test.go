@@ -143,8 +143,14 @@ func newGoverned(t *testing.T) *world { return buildWorld(t, true) }
 
 func buildWorld(t *testing.T, governed bool) *world {
 	t.Helper()
+
+	return buildWorldOn(t, databasetest.Open(t), governed)
+}
+
+func buildWorldOn(t *testing.T, pool *pgxpool.Pool, governed bool) *world {
+	t.Helper()
 	world := &world{
-		pool: databasetest.Open(t), clock: &clock{now: time.Now().UTC().Truncate(time.Millisecond)}, logs: &buffer{},
+		pool: pool, clock: &clock{now: time.Now().UTC().Truncate(time.Millisecond)}, logs: &buffer{},
 	}
 	world.transfers = newFakeTransfers(world.pool)
 	former := slog.Default()

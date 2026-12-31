@@ -196,6 +196,7 @@ func New(
 		Sessions:   exchange,
 		Transfers:  carrier,
 		Policy:     gate,
+		Verify:     verify,
 	})
 
 	archives := backups.NewHandler(pool, backups.Options{

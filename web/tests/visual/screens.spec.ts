@@ -514,6 +514,44 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "instance-resource-history",
+        path: PEER,
+        act: async page => {
+            const history = page.locator("section")
+                .filter({has: page.getByRole("heading", {name: "Resource history"})});
+
+            await expect(history.getByRole("img", {name: /Memory: 13 known points/})).toBeVisible();
+            await history.getByRole("radio", {name: "Last 6 hours"}).check({force: true});
+            await expect(history.getByText(/Showing 13 buckets from/)).toBeVisible();
+            await history.getByRole("radio", {name: "Maximum"}).check({force: true});
+            await history.getByText("Show numbers").first().click();
+            await expect(history.getByRole("table")).toContainText("1.41 cores");
+            await expect(page.getByText(/Live updates/).first()).toBeVisible();
+        },
+    },
+    {
+        name: "monitoring",
+        path: `${base}/monitoring`,
+        act: async page => {
+            await expect(page.getByRole("heading", {name: "Health"})).toBeVisible();
+            await expect(page.getByRole("heading", {name: "What needs attention"})).toBeVisible();
+            await expect(page.getByText("Stale measurement").first()).toBeVisible();
+            await expect(page.getByText("Not measured").first()).toBeVisible();
+            await expect(page.getByText("Stale, not current").first()).toBeVisible();
+        },
+    },
+    {
+        name: "monitoring-incomplete",
+        path: `${base}/monitoring`,
+        overrides: {"monitoring/overview": {...data.monitoring, incomplete: true}},
+        act: page => expect(page.getByText(/Some instances that match/)).toBeVisible(),
+    },
+    {
+        name: "monitoring-group",
+        path: `${base}/scopes/${uuid("games")}/monitoring`,
+        act: page => expect(page.getByRole("heading", {name: "Health"})).toBeVisible(),
+    },
+    {
         name: "instance-crashes",
         path: PEER,
         act: async page => {

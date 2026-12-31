@@ -118,15 +118,59 @@ export function instanceQuery(workspaceId: string, instanceId: string) {
 
 const MEASURE_PERIOD = 30_000;
 
+export interface UsageRange {
+    readonly from?: string;
+    readonly to?: string;
+    readonly windowHours?: number;
+    readonly bucket?: Schema<"UsageBucket">;
+    readonly aggregate?: Schema<"UsageAggregation">;
+}
+
 /** Agents measure use on their own schedule and no event announces it, so an open page asks again. */
-export function usageQuery(workspaceId: string, instanceId: string) {
+export function usageQuery(workspaceId: string, instanceId: string, range: UsageRange = {}) {
     return queryOptions({
-        queryKey: [workspaceId, "instance", "usage", instanceId],
-        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/usage", {
-            signal,
-            params: {path: {workspaceId, instanceId}},
-        })),
+        queryKey: [workspaceId, "instance", "usage", instanceId, range],
+        queryFn: ({signal}) => {
+            const {windowHours, ...rest} = range;
+
+            const from: string | undefined = windowHours === undefined
+                ? rest.from
+                : new Date(Date.now() - windowHours * 3_600_000).toISOString();
+
+            return unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/usage", {
+                signal,
+                params: {
+                    path: {workspaceId, instanceId},
+                    query: {...rest, ...(from === undefined ? {} : {from})},
+                },
+            }));
+        },
         refetchInterval: MEASURE_PERIOD,
+    });
+}
+
+export interface MonitoringFilter {
+    readonly scopeId?: string;
+    readonly applicationId?: string;
+    readonly environmentId?: string;
+    readonly provider?: string;
+    readonly label?: string;
+    readonly limit?: number;
+}
+
+/** The same overview API serves the workspace, a group, an application, and the CLI. */
+export function monitoringOverviewQuery(workspaceId: string, filter: MonitoringFilter) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "monitoring", filter],
+        initialPageParam: undefined as string | undefined,
+        getNextPageParam: (last: {readonly nextCursor?: string}) => last.nextCursor || undefined,
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/monitoring/overview", {
+            signal,
+            params: {
+                path: {workspaceId},
+                query: {...filter, limit: filter.limit ?? 50, cursor: pageParam},
+            },
+        })),
     });
 }
 

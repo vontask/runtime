@@ -4047,8 +4047,56 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Report what an instance uses now and used in the last day. */
+        /**
+         * Report what an instance uses now and used in the last day.
+         * @description Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and the kept five-minute points summarized over the chosen range. A value that was not measured is absent and named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
+         */
         get: operations["getInstanceUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/usage/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Follow the latest measurement of an instance as server-sent events.
+         * @description Needs `instance.read`. A `usage` event has a `Usage` as `data` and the measurement time as `id`, when there is one. Send that id as `Last-Event-ID` to continue without duplicates. A `usage.reset` event has a `UsageStreamReset` as `data`, followed by a complete current measurement. An `end` event has a `SessionEnd` as `data` and is the last one. The server repeats authentication, the permission check, and placement while the stream is open. Unknown and stale values carry `fresh: false` and absent values, never zero.
+         */
+        get: operations["streamInstanceUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/monitoring/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Combined health and current use of a workspace, group, or application.
+         * @description Needs `instance.read` somewhere the target reaches. `scopeId` selects a group or application; without it the workspace root is used. Only instances the caller may read contribute. Counts that would include hidden instances set `incomplete`. Use sums include only fresh, known values. Members are ordered with attention first and carry the same freshness and unknown rules as the instance history.
+         */
+        get: operations["getMonitoringOverview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8863,10 +8911,133 @@ export interface components {
             /** Format: int64 */
             sentBytesPerSecond?: number;
         };
+        /** @enum {string} */
+        UsageBucket: "5m" | "15m" | "1h";
+        /** @enum {string} */
+        UsageAggregation: "last" | "avg" | "max";
         UsageHistory: {
             current: components["schemas"]["Usage"];
-            /** @description The last measurement of every five minutes for one day, oldest first. */
+            /** @description Summaries of stored five-minute measurements over the requested range, oldest first. */
             points: components["schemas"]["Usage"][];
+            /**
+             * Format: date-time
+             * @description The resolved start of the range, clamped to retention.
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description The resolved end of the range, clamped to now.
+             */
+            to: string;
+            /** @description The size of each history bucket in seconds. */
+            bucketSeconds: number;
+            aggregation: components["schemas"]["UsageAggregation"];
+            /** @description How long five-minute points are kept, in seconds. */
+            retentionSeconds: number;
+            /** @description How long a measurement describes the present, in seconds. */
+            freshnessDeadlineSeconds: number;
+        };
+        UsageStreamReset: {
+            /** Format: date-time */
+            at: string;
+            /** @description Why the stream could not resume from the previous position. */
+            reason?: string;
+        };
+        /** @enum {string} */
+        MonitoringHealth: "running" | "stopped" | "managed" | "failed" | "transitional" | "pending" | "unreachable" | "unknown";
+        MonitoringCounts: {
+            /** @description Visible matching instances, the sum of the eight health counts. */
+            total: number;
+            running: number;
+            stopped: number;
+            managed: number;
+            failed: number;
+            transitional: number;
+            pending: number;
+            unreachable: number;
+            unknown: number;
+            /** @description Instances whose latest measurement is fresh. */
+            fresh: number;
+            /** @description Instances whose latest measurement is no longer fresh. */
+            stale: number;
+            /** @description Instances with no measurement in the retention window. */
+            neverMeasured: number;
+        };
+        /** @description A sum over fresh, known measurements. Unknown values never contribute and are counted separately. */
+        MonitoringMeasure: {
+            /** @enum {string} */
+            aggregation: "sum";
+            /**
+             * Format: int64
+             * @description Absent when no fresh, known value exists.
+             */
+            value?: number;
+            /** @description Fresh instances with a known value for this metric. */
+            known: number;
+            /** @description Visible matching instances that did not contribute. */
+            unknown: number;
+        };
+        MonitoringUsage: {
+            cpu: components["schemas"]["MonitoringMeasure"];
+            memory: components["schemas"]["MonitoringMeasure"];
+            disk: components["schemas"]["MonitoringMeasure"];
+            received: components["schemas"]["MonitoringMeasure"];
+            sent: components["schemas"]["MonitoringMeasure"];
+        };
+        /** @enum {string} */
+        MonitoringConcernCode: "failed" | "unreachable" | "unknown" | "stale" | "unmeasured" | "pending" | "transitioning";
+        /** @enum {string} */
+        MonitoringSeverity: "critical" | "warning";
+        MonitoringConcern: {
+            code: components["schemas"]["MonitoringConcernCode"];
+            severity: components["schemas"]["MonitoringSeverity"];
+            message: string;
+        };
+        MonitoringAttention: {
+            /** Format: uuid */
+            instanceId: string;
+            name: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            agentId?: string;
+            code: components["schemas"]["MonitoringConcernCode"];
+            severity: components["schemas"]["MonitoringSeverity"];
+            message: string;
+        };
+        MonitoringMember: {
+            /** Format: uuid */
+            instanceId: string;
+            name: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            agentId?: string;
+            provider?: string;
+            labels?: components["schemas"]["Labels"];
+            state: components["schemas"]["InstanceState"];
+            health: components["schemas"]["MonitoringHealth"];
+            concern?: components["schemas"]["MonitoringConcern"];
+            usage: components["schemas"]["Usage"];
+        };
+        MonitoringOverview: {
+            scope: components["schemas"]["ScopeReference"];
+            /** Format: date-time */
+            generatedAt: string;
+            /** @description Whether invisible instances match the target and filters. */
+            incomplete: boolean;
+            retentionSeconds: number;
+            freshnessDeadlineSeconds: number;
+            counts: components["schemas"]["MonitoringCounts"];
+            usage: components["schemas"]["MonitoringUsage"];
+            /** @description Up to ten visible members with a concern, most severe first. */
+            attention: components["schemas"]["MonitoringAttention"][];
+            members: components["schemas"]["MonitoringMember"][];
+            nextCursor?: string;
         };
         /** @enum {string} */
         AuditOutcome: "succeeded" | "failed" | "denied";
@@ -16965,7 +17136,14 @@ export interface operations {
     };
     getInstanceUsage: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Oldest measurement time included */
+                from?: string;
+                /** @description Newest measurement time included */
+                to?: string;
+                bucket?: components["schemas"]["UsageBucket"];
+                aggregate?: components["schemas"]["UsageAggregation"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -16982,6 +17160,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageHistory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    streamInstanceUsage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The measurement time to continue after, in UTC RFC 3339. */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Event stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMonitoringOverview: {
+        parameters: {
+            query?: {
+                /** @description Group or application to summarize. Absent means the workspace root. */
+                scopeId?: string;
+                applicationId?: components["parameters"]["ApplicationFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                provider?: string;
+                /** @description One label as name=value. */
+                label?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringOverview"];
                 };
             };
             default: components["responses"]["Error"];

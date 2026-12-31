@@ -19,6 +19,7 @@ import {DeploymentPage, DeploymentsPage, OperationPage} from "@/features/fleet/d
 import {InstancesPage} from "@/features/fleet/instances-page";
 import {RetainedPage} from "@/features/fleet/retained-page";
 import {ProposalPage} from "@/features/governance/proposal-page";
+import {MonitoringPage} from "@/features/monitoring/monitoring-page";
 import {ActivityPage} from "@/features/history/activity-page";
 import {AccountPage} from "@/features/identity/account-page";
 import {ResetPage} from "@/features/identity/reset-page";
@@ -199,6 +200,7 @@ const pages = [
     createRoute({getParentRoute, path: "/operations/$operationId", component: OperationPage}),
     createRoute({getParentRoute, path: "/releases/$releaseId", component: ReleasePage}),
     createRoute({getParentRoute, path: "/instances", component: InstancesPage, staticData}),
+    createRoute({getParentRoute, path: "/monitoring", component: MonitoringPage, staticData}),
     createRoute({getParentRoute, path: "/instances/$instanceId", component: InstancePage}),
     createRoute({getParentRoute, path: "/instances/$instanceId/$view", component: InstancePage}),
     createRoute({getParentRoute, path: "/bulk-operations", component: BulksPage}),
