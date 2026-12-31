@@ -272,8 +272,9 @@ func TestDockerDistinguishesAnEngineRestart(t *testing.T) {
 	}
 }
 
+// engineName includes the process, because several checkouts can test against one engine at the same time.
 func engineName(t *testing.T) string {
-	return "vontask-test-engine-" + strings.ToLower(t.Name())
+	return fmt.Sprintf("vontask-test-engine-%s-%d", strings.ToLower(t.Name()), os.Getpid())
 }
 
 func freePort(t *testing.T) string {
