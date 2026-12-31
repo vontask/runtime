@@ -804,6 +804,9 @@ type ApprovalCreate struct {
 
 // ApprovalReadiness Calculated for the caller when it is read. It is never stored.
 type ApprovalReadiness struct {
+	// Authors The users behind the change. A token counts as the user who created it.
+	Authors []openapi_types.UUID `json:"authors"`
+
 	// Blockers Problems that approval cannot resolve.
 	Blockers []Blocker `json:"blockers"`
 
@@ -1883,7 +1886,7 @@ type PrincipalGrant struct {
 	ScopeID openapi_types.UUID `json:"scopeId"`
 }
 
-// Proposal A listing leaves out the readiness.
+// Proposal A listing includes the readiness only on request.
 type Proposal struct {
 	// Change One administrative request, with the properties its own endpoint takes.
 	Change    *ProposalChange     `json:"change,omitempty"`
@@ -1904,6 +1907,9 @@ type Proposal struct {
 	// Submitter Who performed an action. The name is the one recorded at the time.
 	Submitter Actor    `json:"submitter"`
 	Tickets   []string `json:"tickets"`
+
+	// Title The title of its draft.
+	Title *string `json:"title,omitempty"`
 }
 
 // ProposalAction defines model for ProposalAction.
@@ -2784,6 +2790,9 @@ type ListProposalsParams struct {
 	State   *ProposalState      `form:"state,omitempty" json:"state,omitempty"`
 	Kind    *ProposalKind       `form:"kind,omitempty" json:"kind,omitempty"`
 	DraftID *openapi_types.UUID `form:"draftId,omitempty" json:"draftId,omitempty"`
+
+	// Readiness Also calculate the readiness of open proposals. A page then holds at most 20.
+	Readiness *bool `form:"readiness,omitempty" json:"readiness,omitempty"`
 }
 
 // ListProposalDecisionsParams defines parameters for ListProposalDecisions.
@@ -3553,6 +3562,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/drafts/{draftId}/publish (the `PublishDraft` operationId).
 	PublishDraft(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, body PublishDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDraftReadiness Read what stands between a draft and its publication.
+	//
+	// An unmet requirement means that the draft has to be submitted as a proposal. Publishing checks everything again.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/drafts/{draftId}/readiness (the `GetDraftReadiness` operationId).
+	GetDraftReadiness(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetEffectivePolicy Explain which policies decide a change at one place.
 	//
@@ -5266,6 +5282,23 @@ func (c *Client) PublishDraftWithBody(ctx context.Context, workspaceID Workspace
 // Corresponds with POST /workspaces/{workspaceId}/drafts/{draftId}/publish (the `PublishDraft` operationId).
 func (c *Client) PublishDraft(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, body PublishDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPublishDraftRequest(c.Server, workspaceID, draftID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDraftReadiness Read what stands between a draft and its publication.
+//
+// An unmet requirement means that the draft has to be submitted as a proposal. Publishing checks everything again.
+//
+// Corresponds with GET /workspaces/{workspaceId}/drafts/{draftId}/readiness (the `GetDraftReadiness` operationId).
+func (c *Client) GetDraftReadiness(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDraftReadinessRequest(c.Server, workspaceID, draftID)
 	if err != nil {
 		return nil, err
 	}
@@ -9797,6 +9830,47 @@ func NewPublishDraftRequestWithBody(server string, workspaceID WorkspaceID, draf
 	return req, nil
 }
 
+// NewGetDraftReadinessRequest constructs an http.Request for the GetDraftReadiness method
+func NewGetDraftReadinessRequest(server string, workspaceID WorkspaceID, draftID DraftPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "draftId", draftID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/drafts/" + pathParam1 + "/readiness"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetEffectivePolicyRequest constructs an http.Request for the GetEffectivePolicy method
 func NewGetEffectivePolicyRequest(server string, workspaceID WorkspaceID, params *GetEffectivePolicyParams) (*http.Request, error) {
 	var err error
@@ -11615,6 +11689,18 @@ func NewListProposalsRequest(server string, workspaceID WorkspaceID, params *Lis
 		if params.DraftID != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "draftId", *params.DraftID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Readiness != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "readiness", *params.Readiness, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -14154,6 +14240,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/drafts/{draftId}/publish (the `PublishDraft` operationId).
 	PublishDraftWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, body PublishDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*PublishDraftResponse, error)
+
+	// GetDraftReadinessWithResponse Read what stands between a draft and its publication.
+	//
+	// An unmet requirement means that the draft has to be submitted as a proposal. Publishing checks everything again.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/drafts/{draftId}/readiness (the `GetDraftReadiness` operationId).
+	GetDraftReadinessWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, reqEditors ...RequestEditorFn) (*GetDraftReadinessResponse, error)
 
 	// GetEffectivePolicyWithResponse Explain which policies decide a change at one place.
 	//
@@ -17322,6 +17417,54 @@ func (r PublishDraftResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PublishDraftResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDraftReadinessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ApprovalReadiness
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDraftReadinessResponse) GetJSON200() *ApprovalReadiness {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDraftReadinessResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDraftReadinessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDraftReadinessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDraftReadinessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDraftReadinessResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -21150,6 +21293,21 @@ func (c *ClientWithResponses) PublishDraftWithResponse(ctx context.Context, work
 	return ParsePublishDraftResponse(rsp)
 }
 
+// GetDraftReadinessWithResponse Read what stands between a draft and its publication.
+//
+// An unmet requirement means that the draft has to be submitted as a proposal. Publishing checks everything again.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/drafts/{draftId}/readiness (the `GetDraftReadiness` operationId).
+func (c *ClientWithResponses) GetDraftReadinessWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, reqEditors ...RequestEditorFn) (*GetDraftReadinessResponse, error) {
+	rsp, err := c.GetDraftReadiness(ctx, workspaceID, draftID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDraftReadinessResponse(rsp)
+}
+
 // GetEffectivePolicyWithResponse Explain which policies decide a change at one place.
 //
 // A real change takes the combined requirements of every place it touches and every application it affects.
@@ -24012,6 +24170,39 @@ func ParsePublishDraftResponse(rsp *http.Response) (*PublishDraftResponse, error
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDraftReadinessResponse parses an HTTP response from a GetDraftReadinessWithResponse call
+func ParseGetDraftReadinessResponse(rsp *http.Response) (*GetDraftReadinessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDraftReadinessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ApprovalReadiness
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

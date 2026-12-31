@@ -64,7 +64,6 @@ export type Barrier =
 
 interface Reader {
     readonly person: string;
-    /** People known to have written the change. The server may know more. */
     readonly authors: ReadonlySet<string>;
     /** Whether the reader holds `proposal.review` at every place concerned. */
     readonly permitted: boolean;

@@ -16,7 +16,7 @@ linters:
       - std-error-handling
     rules:
       # Every response goes through receive, which closes it. The linter cannot follow that.
-      - path: internal[/\\]command[/\\]
+      - path: internal[/\\](command|mcp)[/\\]
         linters:
           - bodyclose
 formatters:

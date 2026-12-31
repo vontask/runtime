@@ -1,0 +1,366 @@
+package mcp
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/vontask/runtime/internal/client"
+)
+
+const (
+	waitDefault = 30
+	waitCeiling = 600
+
+	pollDelay   = 500 * time.Millisecond
+	pollCeiling = 5 * time.Second
+
+	awaiting = "A policy requires approval before this deployment starts. A reviewer reads it with inspect and " +
+		"approves it with decide, then someone allowed to deploy starts it with control. Do not try another route."
+)
+
+var settled = []string{"succeeded", "failed", "cancelled", "awaiting_approval"}
+
+type deployInput struct {
+	Application string `json:"application" jsonschema:"application path or ID"`
+	Environment string `json:"environment" jsonschema:"environment slug or ID"`
+
+	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
+	Release   string `json:"release,omitempty" jsonschema:"existing release ID to deploy"`
+	Revision  int64  `json:"revision,omitempty" jsonschema:"revision to release, default latest"`
+	Key       string `json:"idempotencyKey,omitempty" jsonschema:"repeat the same request safely"`
+}
+
+type rollbackInput struct {
+	Application string `json:"application" jsonschema:"application path or ID"`
+	Environment string `json:"environment" jsonschema:"environment slug or ID"`
+
+	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
+	Release   string `json:"release,omitempty" jsonschema:"release ID, default the previous successful one"`
+	Key       string `json:"idempotencyKey,omitempty" jsonschema:"repeat the same request safely"`
+}
+
+type followInput struct {
+	Kind      string `json:"kind" jsonschema:"what to follow"`
+	Reference string `json:"id" jsonschema:"deployment or operation ID"`
+	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
+	Wait      int    `json:"waitSeconds,omitempty" jsonschema:"longest wait, default 30, at most 600"`
+}
+
+type controlInput struct {
+	Kind      string `json:"kind" jsonschema:"what to act on"`
+	Reference string `json:"id" jsonschema:"deployment or instance ID"`
+	Action    string `json:"action" jsonschema:"deployment: start or cancel. instance: start, stop, or restart"`
+	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
+	Key       string `json:"idempotencyKey,omitempty" jsonschema:"repeat an instance command safely"`
+}
+
+func (link *bridge) deployment() {
+	register(link, "follow",
+		"Wait for a deployment or operation to finish, reporting progress. Returns the current state if it is still "+
+			"running when the wait ends.",
+		reads, choices[followInput](map[string][]string{"kind": {"deployment", "operation"}}), link.follow)
+
+	register(link, "deploy", "Release a revision of an application and roll it out to an environment.",
+		replaces, nil, bounded(link, link.deploy))
+
+	register(link, "rollback", "Deploy an earlier release again. It passes the same policy checks as a deployment.",
+		replaces, nil, bounded(link, link.rollback))
+
+	register(link, "control",
+		"Start an approved deployment or cancel one, or start, stop, or restart an instance.",
+		replaces, choices[controlInput](map[string][]string{
+			"kind":   {"deployment", "instance"},
+			"action": {"start", "stop", "restart", "cancel"},
+		}), bounded(link, link.control))
+}
+
+func (link *bridge) follow(ctx context.Context, request *sdk.CallToolRequest, input followInput) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+
+	seconds := input.Wait
+
+	if seconds <= 0 {
+		seconds = waitDefault
+	}
+
+	wait := time.Duration(min(seconds, waitCeiling)) * time.Second
+
+	limited, cancel := context.WithTimeout(ctx, link.options.Timeout+wait)
+
+	defer cancel()
+
+	space, found, err := link.target(limited, input.Workspace, input.Kind, input.Reference)
+
+	if err != nil {
+		return result, err
+	}
+
+	deadline := time.Now().Add(wait)
+	token := request.Params.GetProgressToken()
+	delay := pollDelay
+
+	for attempt := 1; ; attempt++ {
+		if input.Kind == "operation" {
+			result.Record, err = record(link.api.GetOperation(limited, space, found))
+		} else {
+			result.Record, err = record(link.api.GetDeployment(limited, space, found))
+		}
+
+		if err != nil {
+			return result, err
+		}
+
+		state, _ := result.Record["state"].(string)
+
+		if slices.Contains(settled, state) {
+			if state == "awaiting_approval" {
+				result.Next = awaiting
+			}
+
+			return result, nil
+		}
+
+		if !time.Now().Before(deadline) {
+			result.Next = "Still " + state + ". Call follow again to keep waiting."
+
+			return result, nil
+		}
+
+		if token != nil {
+			// A client that stops listening does not end the wait.
+			_ = request.Session.NotifyProgress(limited, &sdk.ProgressNotificationParams{
+				ProgressToken: token, Progress: float64(attempt), Message: state,
+			})
+		}
+
+		select {
+		case <-limited.Done():
+			return result, limited.Err()
+		case <-time.After(min(delay, time.Until(deadline))):
+		}
+
+		delay = min(delay*2, pollCeiling)
+	}
+}
+
+// launch creates the deployment and says what is outstanding.
+func (link *bridge) launch(ctx context.Context, space, release uuid.UUID, key string) (report, error) {
+	result := report{Record: map[string]any{}, Related: map[string]any{"idempotencyKey": key}, Notice: notice}
+
+	params := &client.CreateDeploymentParams{IdempotencyKey: &key}
+	body := client.DeploymentCreate{ReleaseID: release}
+
+	var err error
+
+	result.Record, err = record(link.api.CreateDeployment(ctx, space, params, body))
+
+	if err != nil {
+		return result, err
+	}
+
+	result.Next = "Call follow with this deployment ID."
+
+	if result.Record["state"] == "awaiting_approval" {
+		result.Next = awaiting
+	}
+
+	return result, nil
+}
+
+func (link *bridge) deploy(ctx context.Context, input deployInput) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+
+	if input.Release != "" && input.Revision > 0 {
+		return result, invalid("Give a release or a revision, not both.")
+	}
+
+	space, err := link.workspace(ctx, input.Workspace)
+
+	if err != nil {
+		return result, err
+	}
+
+	scope, stage, err := link.pair(ctx, space, input.Application, input.Environment)
+
+	if err != nil {
+		return result, err
+	}
+
+	key := input.Key
+
+	if key == "" {
+		key = uuid.NewString()
+	}
+
+	var release uuid.UUID
+
+	if input.Release != "" {
+		release, err = link.owned(ctx, space, scope, stage, input.Release)
+	} else {
+		body := client.ReleaseCreate{ApplicationID: scope, EnvironmentID: stage}
+
+		if input.Revision > 0 {
+			body.Revision = &input.Revision
+		}
+
+		// The two creations need distinct keys that both follow from the caller's one.
+		token := key + "-release"
+
+		params := &client.CreateReleaseParams{IdempotencyKey: &token}
+
+		var created client.Release
+
+		created, err = fetch[client.Release](link.api.CreateRelease(ctx, space, params, body))
+
+		release = created.ID
+	}
+
+	if err != nil {
+		return result, err
+	}
+
+	return link.launch(ctx, space, release, key)
+}
+
+// owned checks that a named release belongs to the application and environment the caller meant.
+func (link *bridge) owned(ctx context.Context, space, scope, stage uuid.UUID, reference string) (uuid.UUID, error) {
+	release, err := identifier("release", reference)
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	found, err := fetch[client.Release](link.api.GetRelease(ctx, space, release))
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	if found.ApplicationID != scope || found.EnvironmentID != stage {
+		return uuid.Nil, invalid("That release belongs to another application or environment.")
+	}
+
+	return release, nil
+}
+
+// earlier finds the most recent successfully deployed release other than the active one.
+func (link *bridge) earlier(ctx context.Context, space, scope, stage uuid.UUID) (uuid.UUID, error) {
+	target, err := fetch[client.Target](link.api.GetTarget(ctx, space, scope, stage))
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	history, err := drain[client.Deployment](func(limit *int, cursor *string) (*http.Response, error) {
+		state := client.DeploymentStateSucceeded
+
+		return link.api.ListDeployments(ctx, space, &client.ListDeploymentsParams{
+			Limit: limit, Cursor: cursor, ApplicationID: &scope, EnvironmentID: &stage, State: &state,
+		})
+	})
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	active := target.ActiveReleaseID
+
+	for _, item := range history {
+		if active == nil || item.ReleaseID != *active {
+			return item.ReleaseID, nil
+		}
+	}
+
+	return uuid.Nil, &refusal{
+		Code: "not_found", Message: "There is no earlier successful release.", Next: "Name a release to roll back to.",
+	}
+}
+
+func (link *bridge) rollback(ctx context.Context, input rollbackInput) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+
+	space, err := link.workspace(ctx, input.Workspace)
+
+	if err != nil {
+		return result, err
+	}
+
+	scope, stage, err := link.pair(ctx, space, input.Application, input.Environment)
+
+	if err != nil {
+		return result, err
+	}
+
+	var release uuid.UUID
+
+	if input.Release != "" {
+		release, err = link.owned(ctx, space, scope, stage, input.Release)
+	} else {
+		release, err = link.earlier(ctx, space, scope, stage)
+	}
+
+	if err != nil {
+		return result, err
+	}
+
+	key := input.Key
+
+	if key == "" {
+		key = uuid.NewString()
+	}
+
+	return link.launch(ctx, space, release, key)
+}
+
+func (link *bridge) control(ctx context.Context, input controlInput) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+
+	allowed := []string{"start", "stop", "restart"}
+
+	if input.Kind == "deployment" {
+		allowed = []string{"start", "cancel"}
+	}
+
+	if !slices.Contains(allowed, input.Action) {
+		return result, invalid("For this kind the action is one of " + strings.Join(allowed, ", ") + ".")
+	}
+
+	space, found, err := link.target(ctx, input.Workspace, input.Kind, input.Reference)
+
+	if err != nil {
+		return result, err
+	}
+
+	switch {
+	case input.Kind == "instance":
+		key := input.Key
+
+		if key == "" {
+			key = uuid.NewString()
+		}
+
+		params := &client.CommandInstanceParams{IdempotencyKey: &key}
+		body := client.InstanceCommand{Action: client.InstanceCommandAction(input.Action)}
+
+		result.Related = map[string]any{"idempotencyKey": key}
+		result.Record, err = record(link.api.CommandInstance(ctx, space, found, params, body))
+		result.Next = "Call follow with this operation ID."
+	case input.Action == "start":
+		result.Record, err = record(link.api.ResumeDeployment(ctx, space, found))
+		result.Next = "Call follow with this deployment ID."
+	default:
+		result.Record, err = record(link.api.CancelDeployment(ctx, space, found))
+	}
+
+	if err != nil {
+		result.Next = ""
+	}
+
+	return result, err
+}

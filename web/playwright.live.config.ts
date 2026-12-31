@@ -8,6 +8,7 @@ export default defineConfig({
     timeout: 120_000,
     expect: {timeout: 15_000},
     use: {
+        actionTimeout: 20_000,
         baseURL: process.env["LIVE_ADDRESS"],
         viewport: {width: 1440, height: 900},
         locale: "en-AU",

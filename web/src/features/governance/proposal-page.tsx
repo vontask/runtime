@@ -6,6 +6,7 @@ import type {ReactElement} from "react";
 import type {Place} from "@/api/access";
 import {api, unwrap, type Schema} from "@/api/client";
 import {changesQuery, decisionsQuery, draftQuery, previewQuery, proposalQuery} from "@/api/queries";
+import {refreshResources} from "@/api/refresh";
 import {useWorkspace} from "@/app/workspace";
 import {ChangeReview} from "@/features/drafts/change-review";
 import {ImpactList} from "@/features/drafts/impact-list";
@@ -45,7 +46,12 @@ type Proposal = Schema<"Proposal">;
 type Decision = Schema<"Decision">;
 type Change = Schema<"Change">;
 
-const NOTHING_KNOWN: Schema<"ApprovalReadiness"> = {ready: false, requirements: [], blockers: []};
+const NOTHING_KNOWN: Schema<"ApprovalReadiness"> = {
+    ready: false,
+    authors: [],
+    requirements: [],
+    blockers: [],
+};
 
 /** Loads what the page needs to say anything true about a proposal. */
 export function ProposalPage(): ReactElement {
@@ -109,7 +115,7 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
     const open: boolean = state === "open";
     const person: string = identifyPerson(principal);
     const origin: Decision | undefined = decisions.find(decision => decision.action === "submitted");
-    const authors = new Set([origin?.personId, draft?.author.id].filter(value => value !== undefined));
+    const authors = new Set(readiness.authors);
     const demand: Demand | undefined = change === undefined ? undefined : readDemand(change, directory);
 
     const places: readonly Place[] = publication
@@ -119,7 +125,8 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
     const reviewer: boolean = places.every(place => can("proposal.review", place));
     const carrier: boolean = places.every(place => can(demand?.permission ?? "config.publish", place));
     const overrider: boolean = places.every(place => can("governance.override", place));
-    const owner: boolean = authors.has(person);
+    // Whoever submitted the proposal or created its draft may withdraw it.
+    const owner: boolean = person === origin?.personId || person === draft?.author.id;
     const barrier: Barrier | undefined = findBarrier(readiness, decisions, {person, authors, permitted: reviewer});
     const digests: Digests | undefined = reviewed ?? readDigests(readiness);
     const moved: boolean = hasMoved(reviewed, readiness);
@@ -150,7 +157,7 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
     });
 
     const title: string = change === undefined
-        ? draft?.title ?? "A draft"
+        ? proposal.title ?? "A draft"
         : describeChange(change, directory);
 
     const matter = {kind: "proposal", id: proposalId} as const;
@@ -181,7 +188,9 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
                             )}
                         </Menu>
                     )}
-                    {reviewer && !owner && <Button onClick={() => setQuestion("reject")}>Reject</Button>}
+                    {reviewer && !owner && !authors.has(person) && (
+                        <Button onClick={() => setQuestion("reject")}>Reject</Button>
+                    )}
                     {approvable && <Button tone="primary" onClick={() => setQuestion("approve")}>Approve</Button>}
                     {ready && carrier && (
                         <Button tone="primary" busy={publishing.isPending} onClick={() => publishing.mutate()}>
@@ -436,9 +445,7 @@ function CancelDialog({proposal: {id: proposalId, draftId}, onClose}: CancelProp
 
             onClose();
         },
-        onSettled: () => Promise.all(["proposal", "draft"].map(resource => client.invalidateQueries({
-            queryKey: [id, resource],
-        }))),
+        onSettled: () => refreshResources(client, id, resource => resource === "proposal" || resource === "draft"),
     });
 
     return (

@@ -71,9 +71,13 @@ func Fail(w http.ResponseWriter, r *http.Request, err error) {
 
 	var failure *fault.Error
 
-	if !errors.As(err, &failure) && errors.Is(ctx.Err(), context.Canceled) {
+	known := errors.As(err, &failure)
+	disconnected := errors.Is(ctx.Err(), context.Canceled)
+
+	// A refusal stands even when nobody waits for it, unless the disconnection itself caused it.
+	if disconnected && (!known || errors.Is(failure.Cause, context.Canceled)) {
 		failure = fault.New(statusClientClosed, "client_closed", "The client closed the connection first.")
-	} else if failure == nil {
+	} else if !known {
 		if ctx.Err() == nil {
 			slog.ErrorContext(ctx, "Request failed.", "error", err, "requestId", Correlation(ctx))
 		}

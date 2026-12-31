@@ -27,7 +27,7 @@ configuration, deploying it, rolling back a failed release, and following each s
   and for files that another system runs.
 - **Control:** scoped permissions, optional approval policies, and a tamper-evident audit log.
 
-Not available yet: Pterodactyl and other providers, storage for large assets, lifecycle hooks, metrics, an MCP server,
+Not available yet: Pterodactyl and other providers, storage for large assets, lifecycle hooks, metrics,
 and Loop, which will reconcile changes made directly on instances. The [roadmap](ROADMAP.md) has the exact status.
 
 ## Development

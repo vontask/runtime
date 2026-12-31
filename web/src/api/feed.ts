@@ -1,5 +1,7 @@
 import type {QueryClient} from "@tanstack/react-query";
 
+import {refreshResources} from "./refresh";
+
 export type FeedState = "connecting" | "live" | "lost";
 
 export interface FeedMessage {
@@ -62,7 +64,7 @@ const DEPENDANTS: Readonly<Record<string, readonly string[]>> = {
     attention: [],
     audit: ["retention"],
     governance: ["proposal", "deployment"],
-    policy: ["proposal", "deployment"],
+    policy: ["proposal", "deployment", "draft"],
     proposal: ["draft"],
     retention: [],
     agent: ["capacity", "instance", "target", "enrolment"],
@@ -117,22 +119,17 @@ export function followEvents({workspaceId, client, onState, onDenied}: FeedOptio
     function refreshAll(): void {
         pending.clear();
 
-        void client.invalidateQueries({
-            queryKey: [workspaceId],
-            predicate: query => query.queryKey[1] !== "history",
-        });
+        void refreshResources(client, workspaceId, resource => resource !== "history");
     }
 
     function flushPending(): void {
         timer = undefined;
 
-        pending.add("audit");
-
-        for (const resource of pending) {
-            void client.invalidateQueries({queryKey: [workspaceId, resource]});
-        }
+        const changed: ReadonlySet<string> = new Set([...pending, "audit"]);
 
         pending.clear();
+
+        void refreshResources(client, workspaceId, resource => changed.has(resource));
     }
 
     function receive({id, type}: FeedMessage): void {

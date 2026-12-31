@@ -29,7 +29,7 @@ export function ProposalList(): ReactElement | null {
     const {id} = useWorkspace();
     const [state, setStateFilter] = useState<Schema<"ProposalState">>("open");
     const everything = useInfiniteQuery(proposalsQuery(id));
-    const query = useInfiniteQuery(proposalsQuery(id, {state}));
+    const query = useInfiniteQuery(proposalsQuery(id, {state, readiness: state === "open"}));
     const proposals: readonly Schema<"Proposal">[] = query.data?.pages.flatMap(page => page.items) ?? [];
 
     if (everything.error === null && (everything.data?.pages[0]?.items.length ?? 0) === 0) {
@@ -61,7 +61,7 @@ function ProposalTable({proposals}: {readonly proposals: readonly Schema<"Propos
     return (
         <Ledger label="Proposals" columns={["Reason", "Proposes", "State", "Submitted"]}>
             {proposals.map(proposal => {
-                const {id, reason, change, revision, tickets, submitter, createdAt} = proposal;
+                const {id, reason, title, change, revision, tickets, submitter, createdAt} = proposal;
                 const {tone, label} = assessProposal(proposal);
 
                 return (
@@ -80,7 +80,9 @@ function ProposalTable({proposals}: {readonly proposals: readonly Schema<"Propos
                             )}
                         </Cell>
                         <Cell label="Proposes">
-                            {change === undefined ? "Publish a draft" : describeChange(change, directory)}
+                            {change === undefined
+                                ? `Publish ${title ?? "a draft"}`
+                                : describeChange(change, directory)}
                         </Cell>
                         <Cell label="State">
                             <Status tone={tone}>{revision === undefined ? label : `${label} as r${revision}`}</Status>

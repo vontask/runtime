@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/google/uuid"
@@ -21,10 +22,13 @@ import (
 )
 
 const describeProposal = `
-	SELECT p.id, p.kind, p.state, p.reason, p.tickets, p.draft_id, d.revision, p.change, p.submitter_kind,
+	SELECT p.id, p.kind, p.state, p.reason, p.tickets, p.draft_id, d.title, d.revision, p.change, p.submitter_kind,
 		p.submitter_id, p.submitter_name, p.created_at, p.closed_at, p.submitter_person
 	FROM proposals p LEFT JOIN drafts d ON d.id = p.draft_id
 	WHERE p.workspace_id = $1`
+
+// examinedLimit bounds a listing that also calculates readiness.
+const examinedLimit = 20
 
 // record is a proposal with the person behind its submitter.
 type record struct {
@@ -71,6 +75,12 @@ func (handler *Handler) ListProposals(
 	}
 
 	limit := httpapi.Limit(params.Limit)
+	examining := params.Readiness != nil && *params.Readiness
+
+	if examining {
+		limit = min(limit, examinedLimit)
+	}
+
 	subject := access.Current(ctx).ID
 	readers := access.Roles(access.ConfigRead)
 	reviewers := access.Roles(access.ProposalReview)
@@ -103,6 +113,14 @@ func (handler *Handler) ListProposals(
 		return
 	}
 
+	if examining {
+		if err := handler.examineRecords(ctx, workspace, records); err != nil {
+			httpapi.Fail(w, r, protectReading(err))
+
+			return
+		}
+	}
+
 	items := make([]generated.Proposal, len(records))
 
 	for index, record := range records {
@@ -110,6 +128,68 @@ func (handler *Handler) ListProposals(
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, generated.ProposalPage{Items: items, NextCursor: next})
+}
+
+// examineRecords adds the readiness of each open proposal, a few at a time because each one measures its whole impact.
+// One that closed or became unreadable since it was listed keeps none.
+func (handler *Handler) examineRecords(ctx context.Context, workspace uuid.UUID, records []record) error {
+	var group sync.WaitGroup
+
+	failures := make([]error, len(records))
+	slots := make(chan struct{}, 4)
+
+	for index := range records {
+		record := &records[index]
+
+		if record.State != generated.ProposalOpen {
+			continue
+		}
+
+		slots <- struct{}{}
+
+		group.Go(func() {
+			defer func() { <-slots }()
+
+			examined, err := handler.examineProposal(ctx, workspace, *record)
+
+			var refused *fault.Error
+
+			switch {
+			case err == nil:
+				record.Readiness = &examined.readiness
+			case !errors.As(err, &refused) || refused.Status >= http.StatusInternalServerError:
+				failures[index] = err
+			}
+		})
+	}
+
+	group.Wait()
+
+	return errors.Join(failures...)
+}
+
+func (handler *Handler) GetDraftReadiness(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	draft generated.DraftPath,
+) {
+	examined, err := handler.examineDraft(r.Context(), matter{workspace: workspace, draft: draft})
+
+	if err != nil {
+		httpapi.Fail(w, r, protectReading(err))
+
+		return
+	}
+
+	if len(examined.matter.places) == 0 {
+		examined.readiness.Ready = false
+		examined.readiness.Blockers = append(examined.readiness.Blockers, generated.Blocker{
+			Code: "empty_draft", Message: "This draft has no changes to publish.",
+		})
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, examined.readiness)
 }
 
 func (handler *Handler) CreateProposal(w http.ResponseWriter, r *http.Request, workspace generated.WorkspaceID) {
@@ -732,58 +812,70 @@ func (handler *Handler) examineProposal(
 	workspace uuid.UUID,
 	found record,
 ) (examination, error) {
-	examined := examination{readiness: generated.ApprovalReadiness{
-		Requirements: []generated.Requirement{}, Blockers: []generated.Blocker{},
-	}}
-
-	var judge func(tx pgx.Tx) ([]policy, error)
-
 	if found.DraftID != nil {
-		review, err := handler.drafts.ReviewDraft(ctx, workspace, *found.DraftID)
-
-		if err != nil {
-			return examination{}, err
-		}
-
-		examined.readiness.Blockers = describeBlockers(review)
-		examined.matter = matter{
-			workspace: workspace,
-			proposal:  found.ID,
-			content:   review.Content,
-			impact:    review.Impact,
-			places:    publicationPlaces(review.Publication),
-		}
-
-		judge = func(tx pgx.Tx) ([]policy, error) {
-			return rulePublication(ctx, tx, review.Publication)
-		}
-	} else {
-		// The submitter could make the change when they proposed it. A reviewer need not be able to.
-		change, err := handler.rehearseChange(access.Attach(ctx, found.submitter()), workspace, *found.Change)
-
-		var refused *fault.Error
-
-		if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
-			examined.readiness.Blockers = []generated.Blocker{{Code: refused.Code, Message: refused.Message}}
-
-			return examined, nil
-		}
-
-		if err != nil {
-			return examination{}, err
-		}
-
-		examined.matter, err = describeChange(change, found.ID)
-
-		if err != nil {
-			return examination{}, err
-		}
-
-		judge = func(tx pgx.Tx) ([]policy, error) {
-			return ruleChange(ctx, tx, change)
-		}
+		return handler.examineDraft(ctx, matter{workspace: workspace, proposal: found.ID, draft: *found.DraftID})
 	}
 
+	// The submitter could make the change when they proposed it. A reviewer need not be able to.
+	change, err := handler.rehearseChange(access.Attach(ctx, found.submitter()), workspace, *found.Change)
+
+	var refused *fault.Error
+
+	if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
+		blocked := examination{readiness: generated.ApprovalReadiness{
+			Requirements: []generated.Requirement{},
+			Blockers:     []generated.Blocker{{Code: refused.Code, Message: refused.Message}},
+		}}
+
+		blocked.readiness.Authors, err = findAuthors(ctx, handler.pool, matter{proposal: found.ID})
+
+		return blocked, err
+	}
+
+	if err != nil {
+		return examination{}, err
+	}
+
+	examined := examination{readiness: generated.ApprovalReadiness{Blockers: []generated.Blocker{}}}
+
+	examined.matter, err = describeChange(change, found.ID)
+
+	if err != nil {
+		return examination{}, err
+	}
+
+	return handler.assessExamination(ctx, examined, func(tx pgx.Tx) ([]policy, error) {
+		return ruleChange(ctx, tx, change)
+	})
+}
+
+// examineDraft measures a draft, with or without a proposal. Without one, nobody can have approved it yet.
+func (handler *Handler) examineDraft(ctx context.Context, subject matter) (examination, error) {
+	review, err := handler.drafts.ReviewDraft(ctx, subject.workspace, subject.draft)
+
+	if err != nil {
+		return examination{}, err
+	}
+
+	subject.content = review.Content
+	subject.impact = review.Impact
+	subject.places = publicationPlaces(review.Publication)
+
+	examined := examination{
+		matter:    subject,
+		readiness: generated.ApprovalReadiness{Blockers: describeBlockers(review)},
+	}
+
+	return handler.assessExamination(ctx, examined, func(tx pgx.Tx) ([]policy, error) {
+		return rulePublication(ctx, tx, review.Publication)
+	})
+}
+
+func (handler *Handler) assessExamination(
+	ctx context.Context,
+	examined examination,
+	judge func(tx pgx.Tx) ([]policy, error),
+) (examination, error) {
 	options := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 
 	err := pgx.BeginTxFunc(ctx, handler.pool, options, func(tx pgx.Tx) (err error) {
@@ -794,6 +886,12 @@ func (handler *Handler) examineProposal(
 		}
 
 		examined.readiness.Requirements, err = assessPolicies(ctx, tx, examined.matter, examined.policies)
+
+		if err != nil {
+			return err
+		}
+
+		examined.readiness.Authors, err = findAuthors(ctx, tx, examined.matter)
 
 		return err
 	})
@@ -876,6 +974,7 @@ func scanProposal(row pgx.CollectableRow) (record, error) {
 		&found.Reason,
 		&found.Tickets,
 		&found.DraftID,
+		&found.Title,
 		&found.Revision,
 		&found.Change,
 		&submitter.Kind,

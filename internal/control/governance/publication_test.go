@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -568,4 +569,56 @@ func TestMandatoryPoliciesOnlyTighten(t *testing.T) {
 	f.policy(t, "publication", f.base, asks(1, object{"mandatory": true}))
 	draft := f.draft(t, f.ada, file(f.app, "b.txt", "b"))
 	refuse(t, f.ada, "approval_required", post, f.draftPath(draft)+"/publish", object{})
+}
+
+func TestReadinessIsKnownBeforePublishing(t *testing.T) {
+	f := newFixture(t)
+	draft := f.draft(t, f.ada)
+	path := f.draftPath(draft) + "/readiness"
+
+	if found := expect[generated.ApprovalReadiness](t, f.ada, 200, get, path, nil); found.Ready || found.Blockers[0].Code != "empty_draft" {
+		t.Fatalf("an empty draft is %+v", found)
+	}
+
+	expect[any](t, f.ada, 200, put, f.draftPath(draft)+"/changes", file(f.app, "a.txt", "a"))
+
+	if found := expect[generated.ApprovalReadiness](t, f.ada, 200, get, path, nil); !found.Ready || len(found.Requirements) != 0 {
+		t.Fatalf("a draft without policies is %+v", found)
+	}
+
+	f.policy(t, "publication", f.app, asks(1))
+
+	found := expect[generated.ApprovalReadiness](t, f.ada, 200, get, path, nil)
+
+	if found.Ready || len(references(found.Requirements)) != 1 || !slices.Equal(found.Authors, []uuid.UUID{f.ada.id}) {
+		t.Fatalf("a governed draft is %+v", found)
+	}
+
+	refuse(t, f.member(t, "dan", "developer", f.far, nil), "not_found", get, path, nil)
+}
+
+func TestListingShowsTitleAndReadiness(t *testing.T) {
+	f := newFixture(t)
+	f.policy(t, "publication", f.base, asks(1))
+	approved := f.submit(t, f.ada, file(f.app, "a.txt", "a"))
+	f.submit(t, f.token(t, f.ada, "developer"), file(f.app, "b.txt", "b"))
+	approve(t, f.ben, approved)
+	expect[any](t, f.cat, 200, post, f.submit(t, f.cat, file(f.app, "c.txt", "c"))+"/cancel", nil)
+
+	if plain := expect[generated.ProposalPage](t, f.ben, 200, get, f.prefix+"/proposals", nil).Items; plain[0].Readiness != nil {
+		t.Fatal("a plain listing calculates readiness")
+	}
+
+	items := expect[generated.ProposalPage](t, f.ben, 200, get, f.prefix+"/proposals?readiness=true", nil).Items
+
+	if items[0].Readiness != nil || items[1].Readiness.Ready || !items[2].Readiness.Ready || *items[0].Title != "Draft" {
+		t.Fatalf("unexpected listing: %+v", items)
+	}
+
+	// A token's change belongs to the person who created the token.
+	for _, item := range items[1:] {
+		if !slices.Equal(item.Readiness.Authors, []uuid.UUID{f.ada.id}) {
+			t.Fatalf("the authors are %v", item.Readiness.Authors)
+		}
+	}
 }

@@ -274,7 +274,7 @@ const SCREENS: readonly Screen[] = [
         name: "draft-submit",
         path: `${base}/drafts/${uuid("draft")}`,
         overrides: {...GOVERNED, [`drafts/${uuid("draft")}`]: data.draft, proposals: EMPTY},
-        act: page => openAction(page, "Draft actions", "Submit for approval"),
+        act: page => page.getByRole("button", {name: "Submit for approval"}).click(),
     },
     {
         name: "draft-publish-refused",
@@ -332,6 +332,7 @@ const SCREENS: readonly Screen[] = [
         overrides: review({
             readiness: {
                 ready: false,
+                authors: data.readiness.authors,
                 requirements: data.readiness.requirements,
                 blockers: [{code: "conflict", message: "config/server.yaml was changed in r49."}],
             },

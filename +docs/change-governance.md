@@ -102,7 +102,12 @@ Deployment never treats unapproved drift as approved. It follows the backup rule
 A proposal is a submitted draft, or one [administrative change](#administrative-changes), with a reason and optional
 external ticket references. It is `open`, then `published`, `rejected`, or `cancelled`. Readiness is calculated from its
 approvals and the current policies and is not stored as a state that could go stale. It is calculated for the reader,
-because `separatePublisher` depends on who publishes.
+because `separatePublisher` depends on who publishes. It names the authors, so a client can tell people that a change is
+their own before they try to approve it. A listing includes readiness only on request, because each open proposal has to
+be calculated.
+
+`GET /drafts/{draftId}/readiness` answers the same question for a draft before anyone submits it, so a client knows
+whether publishing needs approval. It is a forecast. Only the gate decides, when the change is published.
 
 A submitted draft cannot be edited and is published only through its proposal. Rejecting or cancelling the proposal
 returns the draft to `open`. Submitting it again creates a new proposal that needs new approvals.

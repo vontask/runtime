@@ -229,6 +229,17 @@ export function draftQuery(workspaceId: string, draftId: string) {
     });
 }
 
+/** What stands between a draft and its publication, before anyone tries. */
+export function readinessQuery(workspaceId: string, draftId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "draft", "readiness", draftId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/drafts/{draftId}/readiness", {
+            signal,
+            params: {path: {workspaceId, draftId}},
+        })),
+    });
+}
+
 export function changesQuery(workspaceId: string, draftId: string) {
     return queryOptions({
         queryKey: [workspaceId, "draft", "changes", draftId],
@@ -389,6 +400,8 @@ export function operationQuery(workspaceId: string, operationId: string) {
 export interface ProposalFilter {
     readonly state?: Schema<"ProposalState"> | undefined;
     readonly draftId?: string | undefined;
+    /** Also asks whether each open proposal is ready, which takes the server longer. */
+    readonly readiness?: boolean | undefined;
 }
 
 export function proposalsQuery(workspaceId: string, filter: ProposalFilter = {}) {

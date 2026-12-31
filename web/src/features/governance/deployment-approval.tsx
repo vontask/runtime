@@ -78,9 +78,9 @@ function WaitingApproval({deployment, approval}: WaitingProps): ReactElement {
     // Fixed when the page opens, so an approval never covers a state that the reader has not seen.
     const [reviewed, setReviewedDigests] = useState<Digests | undefined>(() => readDigests(readiness));
     const client = useQueryClient();
-    const {id: deploymentId, applicationId, environmentId, author} = deployment;
+    const {id: deploymentId, applicationId, environmentId} = deployment;
     const place = {scopeId: applicationId, environmentId};
-    const authors = new Set(author.id === undefined ? [] : [author.id]);
+    const authors = new Set(readiness.authors);
     const permitted: boolean = can("proposal.review", place);
     const person: string = identifyPerson(principal);
     const barrier: Barrier | undefined = findBarrier(readiness, decisions, {person, authors, permitted});

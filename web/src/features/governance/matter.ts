@@ -1,6 +1,7 @@
 import {useMutation, useQueryClient, type UseMutationResult} from "@tanstack/react-query";
 
 import {api, unwrap, type Schema} from "@/api/client";
+import {refreshResources} from "@/api/refresh";
 import {useWorkspace} from "@/app/workspace";
 
 /** What a decision is about. Both kinds take the same decisions through different endpoints. */
@@ -53,9 +54,6 @@ export function useVerdict(
             ? sendProposal(id, subject, verdict)
             : sendDeployment(id, subject, verdict),
         onSuccess: onDone,
-        onSettled: () => client.invalidateQueries({
-            queryKey: [id],
-            predicate: query => query.queryKey[1] !== "history",
-        }),
+        onSettled: () => refreshResources(client, id, resource => resource !== "history"),
     });
 }

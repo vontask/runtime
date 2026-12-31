@@ -28,6 +28,8 @@ type appraisal struct {
 	policies []policy
 
 	requirements []generated.Requirement
+
+	authors []uuid.UUID
 }
 
 func (handler *Handler) GetDeploymentApproval(
@@ -252,6 +254,7 @@ func (handler *Handler) respondDeployment(
 			Ready:        len(unmetRequirements(appraised.requirements)) == 0,
 			Content:      &matter.content,
 			Impact:       &matter.impact,
+			Authors:      appraised.authors,
 			Requirements: appraised.requirements,
 			Blockers:     []generated.Blocker{},
 		}
@@ -309,6 +312,12 @@ func appraiseDeployment(
 	}
 
 	appraised.requirements, err = assessPolicies(ctx, tx, appraised.matter, appraised.policies)
+
+	if err != nil {
+		return appraisal{}, err
+	}
+
+	appraised.authors, err = findAuthors(ctx, tx, appraised.matter)
 
 	return appraised, err
 }

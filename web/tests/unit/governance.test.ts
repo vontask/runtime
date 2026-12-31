@@ -28,6 +28,7 @@ function readiness(...rules: readonly Partial<Schema<"Requirement">>[]): Schema<
         ready: false,
         content: "c1",
         impact: "i1",
+        authors: ["jonas"],
         requirements: rules.map(rule => ({...RULE, ...rule})),
         blockers: [],
     };

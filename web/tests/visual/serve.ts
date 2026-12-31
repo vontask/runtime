@@ -75,7 +75,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             return {
                 deploymentId: id,
                 state: "succeeded",
-                readiness: {ready: true, requirements: [], blockers: []},
+                readiness: {ready: true, authors: [], requirements: [], blockers: []},
                 decisions: [],
             };
         }
@@ -107,6 +107,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
                 return page(data.changes);
             case "preview":
                 return data.preview;
+            case "readiness":
+                return data.lapsedReadiness;
             case "diff":
                 return data.diff;
             default:

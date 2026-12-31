@@ -1,7 +1,8 @@
-import {QueryClient} from "@tanstack/react-query";
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {Query, QueryClient, QueryObserver} from "@tanstack/react-query";
+import {afterEach, beforeEach, describe, expect, it, vi, type MockInstance} from "vitest";
 
 import {createParser, followEvents, resolveResources, type FeedMessage} from "@/api/feed";
+import {refreshResources} from "@/api/refresh";
 
 function parseAll(...chunks: readonly string[]): readonly FeedMessage[] {
     const messages: FeedMessage[] = [];
@@ -37,9 +38,11 @@ describe("followEvents", () => {
     let streams: ReadableStreamDefaultController<Uint8Array>[];
     let stop: () => void;
     let fetcher: ReturnType<typeof vi.fn<(url: string, init: RequestInit) => Promise<Response>>>;
-    let refresh: ReturnType<typeof vi.fn>;
+    let refresh: MockInstance<Query["invalidate"]>;
 
     const onDenied = vi.fn();
+    const EVERYTHING = [["w", "secret", "list"], ["w", "audit", "list"], ["w", "scope"]];
+    const CACHED = [...EVERYTHING, ["w", "history", "release"], ["other", "secret", "list"]];
 
     function send(index: number, text: string): Promise<unknown> {
         streams[index]!.enqueue(encoder.encode(text));
@@ -63,8 +66,9 @@ describe("followEvents", () => {
 
         const client = new QueryClient();
 
-        refresh = vi.fn(() => Promise.resolve());
-        client.invalidateQueries = refresh as typeof client.invalidateQueries;
+        CACHED.forEach(key => client.setQueryData(key, {}));
+
+        refresh = vi.spyOn(Query.prototype, "invalidate");
         stop = followEvents({workspaceId: "w", client, onState: state => states.push(state), onDenied});
     });
 
@@ -72,10 +76,11 @@ describe("followEvents", () => {
         stop();
         vi.useRealTimers();
         vi.unstubAllGlobals();
+        refresh.mockRestore();
     });
 
     function refreshedKeys(): readonly unknown[] {
-        return refresh.mock.calls.map(([filter]) => (filter as {queryKey: unknown}).queryKey);
+        return (refresh.mock.contexts as Query[]).map(query => query.queryKey);
     }
 
     it("coalesces a burst into one refresh for each resource", async () => {
@@ -83,7 +88,7 @@ describe("followEvents", () => {
         await send(0, "id: 1\nevent: secret.created\ndata: {}\n\nid: 2\nevent: secret.updated\ndata: {}\n\n");
 
         expect(states).toEqual(["live"]);
-        expect(refreshedKeys()).toEqual([["w", "secret"], ["w", "audit"]]);
+        expect(refreshedKeys()).toEqual([["w", "secret", "list"], ["w", "audit", "list"]]);
     });
 
     it("resumes from the last event and does not reload when the server replays", async () => {
@@ -95,7 +100,7 @@ describe("followEvents", () => {
 
         expect(new Headers(fetcher.mock.calls[1]![1].headers).get("Last-Event-ID")).toBe("41");
         await send(1, "id: 42\nevent: secret.updated\ndata: {}\n\n");
-        expect(refreshedKeys()).not.toContainEqual(["w"]);
+        expect(refreshedKeys()).toEqual([["w", "secret", "list"], ["w", "audit", "list"]]);
     });
 
     it("reloads everything when the server could not resume", async () => {
@@ -104,14 +109,14 @@ describe("followEvents", () => {
         refresh.mockClear();
         await send(0, "id: 90\nevent: stream.reset\ndata: {}\n\n");
 
-        expect(refreshedKeys()).toEqual([["w"]]);
+        expect(refreshedKeys()).toEqual(EVERYTHING);
     });
 
     it("reloads everything for an event it does not know", async () => {
         await vi.advanceTimersByTimeAsync(0);
         await send(0, "id: 5\nevent: asset.created\ndata: {}\n\n");
 
-        expect(refreshedKeys()).toEqual([["w"]]);
+        expect(refreshedKeys()).toEqual(EVERYTHING);
     });
 
     it("reports a lost connection, recovers, and stops when asked", async () => {
@@ -134,4 +139,28 @@ describe("followEvents", () => {
 
         expect(onDenied).toHaveBeenCalled();
     });
+});
+
+it("asks for the impact of a draft only after the page knows whether it is still open", async () => {
+    const client = new QueryClient();
+    const preview = vi.fn(() => Promise.resolve("impact"));
+    const observer = new QueryObserver(client, {queryKey: ["w", "draft", "preview", "d"], queryFn: preview});
+    const leave = observer.subscribe(() => undefined);
+
+    const standing = new QueryObserver(client, {
+        queryKey: ["w", "proposal", "one", "p"],
+        queryFn: () => Promise.resolve(preview.mock.calls.length === 0 ? "open" : "published"),
+    });
+
+    // Stands for a page that stops showing the impact once the proposal has closed.
+    const close = standing.subscribe(({data}) => data === "published" && leave());
+
+    await vi.waitFor(() => expect(preview).toHaveBeenCalledTimes(1));
+
+    await refreshResources(client, "w", () => true);
+
+    expect(standing.getCurrentResult().data).toBe("published");
+    expect(preview).toHaveBeenCalledTimes(1);
+
+    close();
 });

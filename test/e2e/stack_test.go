@@ -34,9 +34,15 @@ const (
 
 	label = "com.vontask.runtime.e2e"
 
+	// exported is the file of audit records that the browser saves.
+	exported = "exported.ndjson"
+
 	email    = "ada@example.com"
 	password = "correct-horse-battery-staple-e2e"
 	setup    = "setup-token-for-end-to-end-tests"
+
+	reviewerEmail    = "ben@example.com"
+	reviewerPassword = "correct-horse-battery-staple-ben"
 
 	// patience bounds one wait. Reissuing a lost lease takes up to a minute.
 	patience = 2 * time.Minute
@@ -74,6 +80,9 @@ type stack struct {
 	token     string
 	database  *postgres.PostgresContainer
 	agent     *exec.Cmd
+
+	// client names the settings file of whoever is using the command-line client, and so their session.
+	client string
 
 	// journals holds the output of each component. The names say which one leaked.
 	journals map[string]*journal
@@ -120,7 +129,7 @@ func newStack(t *testing.T, browser bool) *stack {
 	}
 
 	stack := &stack{
-		t: t, ctx: ctx, root: root, directory: directory,
+		t: t, ctx: ctx, root: root, directory: directory, client: "client.json",
 		journals: map[string]*journal{"server": {}, "agent": {}, "client": {}, "api": {}},
 	}
 
@@ -190,7 +199,8 @@ func (stack *stack) web(arguments ...string) {
 	command.Dir = filepath.Join(stack.root, "web")
 	command.Env = append(
 		clean(), "LIVE_ADDRESS="+stack.address, "LIVE_EMAIL="+email, "LIVE_PASSWORD="+password,
-		"LIVE_SETUP_TOKEN="+setup,
+		"LIVE_SETUP_TOKEN="+setup, "LIVE_REVIEWER_EMAIL="+reviewerEmail, "LIVE_REVIEWER_PASSWORD="+reviewerPassword,
+		"LIVE_EXPORT="+filepath.Join(stack.directory, exported),
 	)
 
 	output := io.MultiWriter(os.Stderr, stack.journals["browser"])
@@ -345,7 +355,7 @@ func (stack *stack) run(input string, arguments ...string) outcome {
 	command := exec.CommandContext(stack.ctx, stack.program("runtime"), arguments...)
 
 	command.Env = append(
-		clean(), "RUNTIME_CONFIG="+filepath.Join(stack.directory, "client.json"), "RUNTIME_SERVER="+stack.address,
+		clean(), "RUNTIME_CONFIG="+filepath.Join(stack.directory, stack.client), "RUNTIME_SERVER="+stack.address,
 	)
 	command.Stdin = strings.NewReader(input)
 	command.Stdout = &output
@@ -364,6 +374,17 @@ func (stack *stack) run(input string, arguments ...string) outcome {
 	fmt.Fprintf(stack.journals["client"], "$ %v\n%s%s", arguments, result.output, result.errors)
 
 	return result
+}
+
+// refused runs the client and requires a refusal with a certain code.
+func (stack *stack) refused(code string, arguments ...string) {
+	stack.t.Helper()
+
+	result := stack.run("", append(arguments, "-o", "json")...)
+
+	if result.code == 0 || !strings.Contains(result.errors, code) {
+		stack.t.Errorf("runtime %v exited %d without %s: %s", arguments, result.code, code, result.errors)
+	}
 }
 
 // must runs the client, requires success, and decodes its JSON output.

@@ -3,7 +3,7 @@ import type {Condition} from "@/features/fleet/condition";
 
 type Subject = Pick<Schema<"Proposal">, "kind" | "state" | "readiness">;
 
-/** A listing has no readiness, so there an open proposal can only be called open. */
+/** Without its readiness, an open proposal can only be called open. */
 export function assessProposal({kind, state, readiness}: Subject): Condition {
     const publication: boolean = kind === "publication";
 

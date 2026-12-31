@@ -803,6 +803,9 @@ type ApprovalCreate struct {
 
 // ApprovalReadiness Calculated for the caller when it is read. It is never stored.
 type ApprovalReadiness struct {
+	// Authors The users behind the change. A token counts as the user who created it.
+	Authors []openapi_types.UUID `json:"authors"`
+
 	// Blockers Problems that approval cannot resolve.
 	Blockers []Blocker `json:"blockers"`
 
@@ -1882,7 +1885,7 @@ type PrincipalGrant struct {
 	ScopeID openapi_types.UUID `json:"scopeId"`
 }
 
-// Proposal A listing leaves out the readiness.
+// Proposal A listing includes the readiness only on request.
 type Proposal struct {
 	// Change One administrative request, with the properties its own endpoint takes.
 	Change    *ProposalChange     `json:"change,omitempty"`
@@ -1903,6 +1906,9 @@ type Proposal struct {
 	// Submitter Who performed an action. The name is the one recorded at the time.
 	Submitter Actor    `json:"submitter"`
 	Tickets   []string `json:"tickets"`
+
+	// Title The title of its draft.
+	Title *string `json:"title,omitempty"`
 }
 
 // ProposalAction defines model for ProposalAction.
@@ -2783,6 +2789,9 @@ type ListProposalsParams struct {
 	State   *ProposalState      `form:"state,omitempty" json:"state,omitempty"`
 	Kind    *ProposalKind       `form:"kind,omitempty" json:"kind,omitempty"`
 	DraftID *openapi_types.UUID `form:"draftId,omitempty" json:"draftId,omitempty"`
+
+	// Readiness Also calculate the readiness of open proposals. A page then holds at most 20.
+	Readiness *bool `form:"readiness,omitempty" json:"readiness,omitempty"`
 }
 
 // ListProposalDecisionsParams defines parameters for ListProposalDecisions.
@@ -3155,6 +3164,9 @@ type ServerInterface interface {
 	// PublishDraft Publish a draft as the next revision.
 	// (POST /workspaces/{workspaceId}/drafts/{draftId}/publish)
 	PublishDraft(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, draftID DraftPath)
+	// GetDraftReadiness Read what stands between a draft and its publication.
+	// (GET /workspaces/{workspaceId}/drafts/{draftId}/readiness)
+	GetDraftReadiness(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, draftID DraftPath)
 	// GetEffectivePolicy Explain which policies decide a change at one place.
 	// (GET /workspaces/{workspaceId}/effective-policy)
 	GetEffectivePolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params GetEffectivePolicyParams)
@@ -5806,6 +5818,41 @@ func (siw *ServerInterfaceWrapper) PublishDraft(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetDraftReadiness operation middleware
+func (siw *ServerInterfaceWrapper) GetDraftReadiness(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "draftId" -------------
+	var draftID DraftPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "draftId", r.PathValue("draftId"), &draftID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDraftReadiness(w, r, workspaceID, draftID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEffectivePolicy operation middleware
 func (siw *ServerInterfaceWrapper) GetEffectivePolicy(w http.ResponseWriter, r *http.Request) {
 
@@ -7253,6 +7300,19 @@ func (siw *ServerInterfaceWrapper) ListProposals(w http.ResponseWriter, r *http.
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "draftId"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "readiness" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "readiness", r.URL.Query(), &params.Readiness, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "readiness"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "readiness", Err: err})
 		}
 		return
 	}
@@ -8891,6 +8951,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}", wrapper.RemoveChange)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/content", wrapper.ReadChange)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/preview", wrapper.PreviewDraft)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/readiness", wrapper.GetDraftReadiness)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/diff", wrapper.DiffDraft)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/publish", wrapper.PublishDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/revisions", wrapper.ListRevisions)

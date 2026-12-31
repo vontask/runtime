@@ -989,6 +989,7 @@ export const readiness: Schema<"ApprovalReadiness"> = {
     ready: false,
     content: CONTENT,
     impact: IMPACT,
+    authors: [uuid("jonas")],
     requirements: [requirement(floor, 1), requirement(quorum, 1)],
     blockers: [],
 };
@@ -1013,6 +1014,7 @@ export const proposal: Schema<"Proposal"> = {
     reason: "Weekend event needs room for 260 players on Northreach. Load tests held at 280.",
     tickets: ["OPS-412"],
     draftId: draft.id,
+    title: draft.title,
     submitter: jonas,
     createdAt: ago(40),
     readiness,
@@ -1033,13 +1035,7 @@ export const moveProposal: Schema<"Proposal"> = {
     readiness: {...readiness, requirements: [requirement(control, 0)]},
 };
 
-export const proposals: Schema<"Proposal">[] = [proposal, moveProposal].map(item => {
-    const listed = {...item};
-
-    delete listed.readiness;
-
-    return listed;
-});
+export const proposals: Schema<"Proposal">[] = [proposal, moveProposal];
 
 export const submittedDraft: Schema<"Draft"> = {...draft, state: "submitted", author: jonas};
 

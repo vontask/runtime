@@ -14,11 +14,17 @@ import (
 )
 
 var proposals = view[client.Proposal]{
-	titles: []string{"ID", "KIND", "STATE", "SUBMITTER", "CREATED", "REASON"},
+	titles: []string{"ID", "KIND", "STATE", "READY", "TITLE", "SUBMITTER", "CREATED", "REASON"},
 	row: func(item client.Proposal) []string {
+		var ready string
+
+		if item.Readiness != nil {
+			ready = strconv.FormatBool(item.Readiness.Ready)
+		}
+
 		return []string{
-			item.ID.String(), string(item.Kind), string(item.State), item.Submitter.Name, moment(item.CreatedAt),
-			item.Reason,
+			item.ID.String(), string(item.Kind), string(item.State), ready, optional(item.Title), item.Submitter.Name,
+			moment(item.CreatedAt), item.Reason,
 		}
 	},
 	name: func(item client.Proposal) string { return item.ID.String() },
@@ -50,6 +56,14 @@ var proposalDetails = view[client.Proposal]{
 		}
 	},
 	name: proposals.name,
+}
+
+var readinesses = view[client.ApprovalReadiness]{
+	titles: []string{"READY", "CONTENT", "IMPACT"},
+	row: func(item client.ApprovalReadiness) []string {
+		return []string{strconv.FormatBool(item.Ready), optional(item.Content), optional(item.Impact)}
+	},
+	name: func(item client.ApprovalReadiness) string { return strconv.FormatBool(item.Ready) },
 }
 
 var decisions = view[client.Decision]{
@@ -219,6 +233,7 @@ func (cli *console) proposals() *cobra.Command {
 
 func (cli *console) proposalReads() (*cobra.Command, *cobra.Command) {
 	var state, kind string
+	var examine bool
 
 	list := listed(cli, "list", "List proposals, newest first.", 0, proposals,
 		func(ctx context.Context, _ []string) (pager, error) {
@@ -239,12 +254,17 @@ func (cli *console) proposalReads() (*cobra.Command, *cobra.Command) {
 					params.Kind = new(client.ProposalKind(kind))
 				}
 
+				if examine {
+					params.Readiness = &examine
+				}
+
 				return api.ListProposals(ctx, space, params)
 			}, nil
 		})
 
 	list.Flags().StringVar(&state, "state", "", "open, published, rejected, or cancelled")
 	list.Flags().StringVar(&kind, "kind", "", "publication or administration")
+	list.Flags().BoolVar(&examine, "readiness", false, "also calculate whether each open proposal is ready")
 
 	history := listed(cli, "history <proposal-id>", "List every decision on a proposal.", 1, decisions,
 		func(ctx context.Context, arguments []string) (pager, error) {

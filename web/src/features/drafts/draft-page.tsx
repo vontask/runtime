@@ -4,9 +4,12 @@ import {useState} from "react";
 import type {ReactElement} from "react";
 
 import {api, isCode, settle, unwrap, type Schema} from "@/api/client";
-import {changesQuery, draftQuery, policiesQuery, previewQuery, proposalsQuery} from "@/api/queries";
+import {changesQuery, draftQuery, policiesQuery, previewQuery, proposalsQuery, readinessQuery} from "@/api/queries";
 import {useWorkspace, type Workspace} from "@/app/workspace";
+import {useDirectory} from "@/features/governance/directory";
 import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
+import {RequirementList} from "@/features/governance/requirement-list";
+import {listUnmet} from "@/features/governance/standing";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Textarea} from "@/ui/field";
@@ -35,6 +38,14 @@ export function DraftPage(): ReactElement {
     const submitted: boolean = draft?.state === "submitted";
     const preview = useInfiniteQuery({...previewQuery(id, draftId), enabled: open && (draft?.changeCount ?? 0) > 0});
     const policies = useQuery({...policiesQuery(id), enabled: open});
+    const governed: boolean = policies.data?.some(policy => policy.kind === "publication") ?? false;
+
+    const standing = useQuery({
+        ...readinessQuery(id, draftId),
+        enabled: open && governed && (draft?.changeCount ?? 0) > 0,
+    });
+
+    const {names} = useDirectory();
     const proposals = useInfiniteQuery({...proposalsQuery(id, {state: "open", draftId}), enabled: submitted});
     const client = useQueryClient();
     const navigate = useNavigate();
@@ -83,8 +94,9 @@ export function DraftPage(): ReactElement {
     ));
 
     const stuck: boolean = introduced.length > 0 || conflicts.length > 0;
-    const governed: boolean = policies.data?.some(policy => policy.kind === "publication") ?? false;
-    const unready: boolean = items.length === 0 || stuck || !preview.isSuccess;
+    const demands: readonly Schema<"Requirement">[] = standing.data === undefined ? [] : listUnmet(standing.data);
+    const direct: boolean = publishable && demands.length === 0;
+    const unready: boolean = items.length === 0 || stuck || !preview.isSuccess || standing.isLoading;
     const proposal: Schema<"Proposal"> | undefined = proposals.data?.pages[0]?.items[0];
 
     return (
@@ -106,12 +118,12 @@ export function DraftPage(): ReactElement {
                         {working?.id === draft.id
                             ? <Item onSelect={() => select(undefined)}>Stop working in this draft</Item>
                             : <Item onSelect={() => select(draft.id)}>Add my edits to this draft</Item>}
-                        {governed && publishable && !unready && (
+                        {governed && direct && !unready && (
                             <Item onSelect={() => setSubmitOpen(true)}>Submit for approval</Item>
                         )}
                         <Item icon="remove" danger onSelect={() => disposal.mutate()}>Discard draft</Item>
                     </Menu>
-                    {publishable || items.length === 0
+                    {direct || items.length === 0
                         ? (
                             <Button tone="primary" disabled={unready} onClick={() => setPublishOpen(true)}>
                                 Publish
@@ -130,6 +142,11 @@ export function DraftPage(): ReactElement {
                     You can edit this draft but not publish it. Submit it, and somebody with access to every scope it
                     changes can review and publish it.
                 </Callout>
+            )}
+            {open && publishable && demands.length > 0 && (
+                <Section title="Approval needed" note="Submit this draft. It is published once these are met.">
+                    <RequirementList requirements={demands} names={names} />
+                </Section>
             )}
             {submitted && (
                 <Callout>

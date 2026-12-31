@@ -25,6 +25,9 @@ type matter struct {
 
 	deployment uuid.UUID
 
+	// draft is set only while a draft has no proposal yet.
+	draft uuid.UUID
+
 	content string
 
 	impact string
@@ -124,19 +127,6 @@ func loadStanding(ctx context.Context, reader database.Source, matter matter) (s
 		SELECT DISTINCT actor_id, person_id FROM decisions
 		WHERE (proposal_id = $1 OR deployment_id = $2) AND action = 'approved' AND content = $3 AND impact = $4`
 
-	// Everyone who edited the draft stays an author, even when somebody else replaced their change.
-	const authors = `
-		WITH involved AS (
-			SELECT p.submitter_kind AS kind, p.submitter_id AS id FROM proposals p WHERE p.id = $1
-			UNION SELECT d.author_kind, d.author_id FROM proposals p JOIN drafts d ON d.id = p.draft_id WHERE p.id = $1
-			UNION SELECT c.kind, c.principal_id FROM proposals p JOIN draft_contributors c ON c.draft_id = p.draft_id
-				WHERE p.id = $1
-			UNION SELECT author_kind, author_id FROM deployments WHERE id = $2
-		)
-		SELECT DISTINCT CASE WHEN i.kind = 'user' THEN i.id ELSE t.owner_id END
-		FROM involved i LEFT JOIN tokens t ON t.id = i.id AND i.kind = 'token'
-		WHERE i.kind = 'user' OR t.id IS NOT NULL`
-
 	const overridden = `
 		SELECT DISTINCT (item->>'policyId')::uuid, (item->>'version')::integer
 		FROM decisions d CROSS JOIN LATERAL jsonb_array_elements(d.requirements) item
@@ -156,16 +146,10 @@ func loadStanding(ctx context.Context, reader database.Source, matter matter) (s
 		return standing{}, fmt.Errorf("read approvals: %w", err)
 	}
 
-	rows, err = reader.Query(ctx, authors, matter.proposal, matter.deployment)
+	known.authors, err = findAuthors(ctx, reader, matter)
 
 	if err != nil {
-		return standing{}, fmt.Errorf("read authors: %w", err)
-	}
-
-	known.authors, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-
-	if err != nil {
-		return standing{}, fmt.Errorf("read authors: %w", err)
+		return standing{}, err
 	}
 
 	known.eligible, err = findReviewers(ctx, reader, matter)
@@ -193,6 +177,38 @@ func loadStanding(ctx context.Context, reader database.Source, matter matter) (s
 	}
 
 	return known, nil
+}
+
+// findAuthors lists the people behind the matter. Everyone who edited the draft stays one, even when somebody else
+// replaced their change.
+func findAuthors(ctx context.Context, reader database.Source, matter matter) ([]uuid.UUID, error) {
+	const statement = `
+		WITH drafted AS (
+			SELECT d.id, d.author_kind, d.author_id FROM drafts d
+			WHERE d.id = $3 OR d.id = (SELECT p.draft_id FROM proposals p WHERE p.id = $1)
+		), involved AS (
+			SELECT p.submitter_kind AS kind, p.submitter_id AS id FROM proposals p WHERE p.id = $1
+			UNION SELECT author_kind, author_id FROM drafted
+			UNION SELECT c.kind, c.principal_id FROM drafted d JOIN draft_contributors c ON c.draft_id = d.id
+			UNION SELECT author_kind, author_id FROM deployments WHERE id = $2
+		)
+		SELECT DISTINCT CASE WHEN i.kind = 'user' THEN i.id ELSE t.owner_id END
+		FROM involved i LEFT JOIN tokens t ON t.id = i.id AND i.kind = 'token'
+		WHERE i.kind = 'user' OR t.id IS NOT NULL`
+
+	rows, err := reader.Query(ctx, statement, matter.proposal, matter.deployment, matter.draft)
+
+	if err != nil {
+		return nil, fmt.Errorf("read authors: %w", err)
+	}
+
+	found, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+
+	if err != nil {
+		return nil, fmt.Errorf("read authors: %w", err)
+	}
+
+	return found, nil
 }
 
 // findReviewers lists everyone who may review at every place now. A token stops counting when it is revoked or

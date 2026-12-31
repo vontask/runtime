@@ -660,7 +660,7 @@ func (app *journey) search() {
 
 	private := map[string]string{
 		"first secret": firstSecret, "second secret": secondSecret, "password": password, "setup token": setup,
-		"API token": app.token,
+		"API token": app.token, "reviewer password": reviewerPassword,
 	}
 
 	for source, content := range sources {

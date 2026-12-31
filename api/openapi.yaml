@@ -542,6 +542,21 @@ paths:
         '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/Preview'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/drafts/{draftId}/readiness:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DraftPath'
+    get:
+      operationId: getDraftReadiness
+      tags: [governance]
+      summary: Read what stands between a draft and its publication.
+      description: >-
+        An unmet requirement means that the draft has to be submitted as a proposal. Publishing checks everything
+        again.
+      responses:
+        '200': {description: Readiness, content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalReadiness'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/drafts/{draftId}/diff:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -1087,6 +1102,7 @@ paths:
         - {name: state, in: query, schema: {$ref: '#/components/schemas/ProposalState'}}
         - {name: kind, in: query, schema: {$ref: '#/components/schemas/ProposalKind'}}
         - {name: draftId, in: query, schema: {type: string, format: uuid}}
+        - {name: readiness, in: query, description: Also calculate the readiness of open proposals. A page then holds at most 20., schema: {type: boolean}}
       responses:
         '200': {description: Proposals, content: {application/json: {schema: {$ref: '#/components/schemas/ProposalPage'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -2728,11 +2744,12 @@ components:
       type: object
       description: >-
         Calculated for the caller when it is read. It is never stored.
-      required: [ready, requirements, blockers]
+      required: [ready, authors, requirements, blockers]
       properties:
         ready: {type: boolean}
         content: {type: string, description: Identifies what would be published. Send it back to approve.}
         impact: {type: string, description: Identifies the outcome of publishing now. Send it back to approve.}
+        authors: {type: array, description: The users behind the change. A token counts as the user who created it., items: {type: string, format: uuid}}
         requirements: {type: array, items: {$ref: '#/components/schemas/Requirement'}}
         blockers: {type: array, description: Problems that approval cannot resolve., items: {$ref: '#/components/schemas/Blocker'}}
     ProposalKind:
@@ -2787,7 +2804,7 @@ components:
     Proposal:
       type: object
       description: >-
-        A listing leaves out the readiness.
+        A listing includes the readiness only on request.
       required: [id, kind, state, reason, tickets, submitter, createdAt]
       properties:
         id: {type: string, format: uuid}
@@ -2796,6 +2813,7 @@ components:
         reason: {type: string}
         tickets: {type: array, items: {type: string}}
         draftId: {type: string, format: uuid}
+        title: {type: string, description: The title of its draft.}
         revision: {type: integer, format: int64, description: The revision its draft was published as.}
         change: {$ref: '#/components/schemas/ProposalChange'}
         submitter: {$ref: '#/components/schemas/Actor'}

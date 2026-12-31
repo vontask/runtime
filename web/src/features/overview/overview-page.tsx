@@ -260,7 +260,12 @@ function DraftList(): ReactElement | null {
 /** Someone has to decide these, so they come before drafts, which only wait for their author. */
 function ProposalQueue(): ReactElement | null {
     const {id, slug, holds} = useWorkspace();
-    const {data} = useInfiniteQuery({...proposalsQuery(id, {state: "open"}), enabled: holds("config.read")});
+
+    const {data} = useInfiniteQuery({
+        ...proposalsQuery(id, {state: "open", readiness: true}),
+        enabled: holds("config.read"),
+    });
+
     const proposals: readonly Schema<"Proposal">[] = data?.pages[0]?.items ?? [];
 
     if (proposals.length === 0) {
@@ -270,7 +275,7 @@ function ProposalQueue(): ReactElement | null {
     return (
         <Section title="Proposals to decide">
             <ul className="border-t border-edge">
-                {proposals.slice(0, 5).map(({id: proposalId, reason, submitter, createdAt}) => (
+                {proposals.slice(0, 5).map(({id: proposalId, reason, submitter, createdAt, readiness}) => (
                     <li key={proposalId} className="flex flex-wrap items-center gap-x-3 border-b border-rule py-2.5">
                         <Glyph tone="waiting" />
                         <Link
@@ -281,7 +286,9 @@ function ProposalQueue(): ReactElement | null {
                         >
                             {reason}
                         </Link>
-                        <span className="text-ink-soft">by {submitter.name}, <Moment at={createdAt} /></span>
+                        <span className="text-ink-soft">
+                            by {submitter.name}, <Moment at={createdAt} />{readiness?.ready === true && ", approved"}
+                        </span>
                     </li>
                 ))}
             </ul>

@@ -529,6 +529,25 @@ func (cli *console) drafts() *cobra.Command {
 			return cli.summarise(result, false)
 		})
 
+	stand := leaf("readiness <draft>", "Show whether a draft can be published or needs approval first.", 1,
+		func(ctx context.Context, arguments []string) error {
+			api, space, found, err := cli.selection(ctx, arguments[0])
+
+			if err != nil {
+				return err
+			}
+
+			item, err := fetch[client.ApprovalReadiness](api.GetDraftReadiness(ctx, space, found))
+
+			if err != nil {
+				return err
+			}
+
+			cli.outstanding(item.value)
+
+			return show(cli, readinesses, item)
+		})
+
 	compare := leaf("diff <draft>", "Compare an application's configuration with and without a draft.", 1,
 		func(ctx context.Context, arguments []string) error {
 			if app == "" {
@@ -581,7 +600,7 @@ func (cli *console) drafts() *cobra.Command {
 	publish.Flags().StringVarP(&message, "message", "m", "", "revision message (default the draft title)")
 
 	return group("draft", "Edit and publish configuration drafts.",
-		list, get, create, abandon, entries, cli.assignments(), content, deletion, remove, inspect, compare, publish)
+		list, get, create, abandon, entries, cli.assignments(), content, deletion, remove, inspect, stand, compare, publish)
 }
 
 // difference prints a diff as statuses and paths, or the whole document in a structured format.

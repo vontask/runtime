@@ -563,6 +563,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/drafts/{draftId}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                draftId: components["parameters"]["DraftPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read what stands between a draft and its publication.
+         * @description An unmet requirement means that the draft has to be submitted as a proposal. Publishing checks everything again.
+         */
+        get: operations["getDraftReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/drafts/{draftId}/diff": {
         parameters: {
             query?: never;
@@ -2803,6 +2826,8 @@ export interface components {
             content?: string;
             /** @description Identifies the outcome of publishing now. Send it back to approve. */
             impact?: string;
+            /** @description The users behind the change. A token counts as the user who created it. */
+            authors: string[];
             requirements: components["schemas"]["Requirement"][];
             /** @description Problems that approval cannot resolve. */
             blockers: components["schemas"]["Blocker"][];
@@ -2840,7 +2865,7 @@ export interface components {
             /** @description References to an external tracker. */
             tickets?: string[];
         };
-        /** @description A listing leaves out the readiness. */
+        /** @description A listing includes the readiness only on request. */
         Proposal: {
             /** Format: uuid */
             id: string;
@@ -2850,6 +2875,8 @@ export interface components {
             tickets: string[];
             /** Format: uuid */
             draftId?: string;
+            /** @description The title of its draft. */
+            title?: string;
             /**
              * Format: int64
              * @description The revision its draft was published as.
@@ -4374,6 +4401,30 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getDraftReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                draftId: components["parameters"]["DraftPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Readiness */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalReadiness"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     diffDraft: {
         parameters: {
             query: {
@@ -5366,6 +5417,8 @@ export interface operations {
                 state?: components["schemas"]["ProposalState"];
                 kind?: components["schemas"]["ProposalKind"];
                 draftId?: string;
+                /** @description Also calculate the readiness of open proposals. A page then holds at most 20. */
+                readiness?: boolean;
             };
             header?: never;
             path: {
