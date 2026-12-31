@@ -33,6 +33,9 @@ type exchange struct {
 
 	Name string `json:"name"`
 
+	// Origin is what the control plane knew about the removed instance when it queued the takeover.
+	Origin *protocol.TakeoverSource `json:"origin,omitempty"`
+
 	// Claimed is true once the volume has left its former owner. Only then is the instance's own volume moved.
 	Claimed bool `json:"claimed,omitempty"`
 }
@@ -56,7 +59,7 @@ func (task *errand) takeover(engine *deploy.Engine) error {
 
 	// An earlier attempt was interrupted after it had recorded the takeover, and recovery has finished it.
 	if task.item.settlement().Exchanged == task.operation.ID {
-		return nil
+		return task.witnessExchange(request, func() error { return nil })
 	}
 
 	if err := task.mounts(engine, request.Name); err != nil {
@@ -103,6 +106,7 @@ func (task *errand) takeover(engine *deploy.Engine) error {
 	settled := task.item.settlement()
 	settled.Exchange = exchange{
 		Operation: task.operation.ID, Source: source.id, Volume: request.Volume, Name: request.Name,
+		Origin: request.Source,
 	}
 
 	if err := task.item.persist(settled); err != nil {
@@ -111,7 +115,7 @@ func (task *errand) takeover(engine *deploy.Engine) error {
 
 	task.journey.record("takeover", "Taking over the volume of the removed instance.")
 
-	err = task.witness(protocol.ActionExchange, task.item.active(), codeInternal, func() error {
+	err = task.witnessExchange(request, func() error {
 		return task.agent.transplant(task.item)
 	})
 
@@ -123,6 +127,18 @@ func (task *errand) takeover(engine *deploy.Engine) error {
 	}
 
 	return nil
+}
+
+// witnessExchange journals what the takeover adopted and records whether the exchange completed.
+func (task *errand) witnessExchange(request *protocol.Takeover, act func() error) error {
+	record := task.record("")
+	record.Action = protocol.ActionExchange
+	record.ReleaseID = task.item.active()
+	record.Exchange = &protocol.VolumeExchange{
+		Volume: request.Name, SourceInstanceID: request.InstanceID, SourceVolume: request.Volume, Source: request.Source,
+	}
+
+	return task.agent.witness(record, codeInternal, act)
 }
 
 // mounts refuses a volume that the active release does not mount, because its content would seem to be lost.

@@ -12,6 +12,7 @@ import {DeployDialog} from "@/features/releases/deploy-dialog";
 import {ReleaseName} from "@/features/releases/release-name";
 import {Button} from "@/ui/button";
 import {Choice} from "@/ui/field";
+import {Cell, Ledger} from "@/ui/ledger";
 import {Moment, formatExact, formatSpan, useClock} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
@@ -23,6 +24,7 @@ import {DeploymentTable, describeProgress} from "./deployment-table";
 import {EventList} from "./event-list";
 import {AgentLink} from "./instance-table";
 import {ScopeLink} from "./scope-link";
+import {verificationLabel} from "./takeover-provenance";
 
 type StateFilter = Schema<"DeploymentState"> | "any";
 
@@ -306,7 +308,7 @@ const OUTCOMES: Readonly<Record<Schema<"OperationAttempt">["state"], string>> = 
 };
 
 export function OperationPage(): ReactElement {
-    const {id, slug, findEnvironment, holds} = useWorkspace();
+    const {id, slug, findEnvironment, findScope, holds} = useWorkspace();
     const {operationId = ""} = useParams({strict: false});
     const {data, error, refetch} = useQuery(operationQuery(id, operationId));
     const agents = useQuery({...agentsQuery(id), enabled: holds("agent.read")});
@@ -320,7 +322,11 @@ export function OperationPage(): ReactElement {
         return <div className="px-4 pt-7 sm:px-8"><Pending /></div>;
     }
 
-    const {kind, state, applicationId, environmentId, agentId, deploymentId, attempts = [], events = []} = data;
+    const {
+        kind, state, applicationId, environmentId, agentId, deploymentId, attempts = [], events = [],
+        takenVolumes = [],
+    } = data;
+
     const {tone, label} = assessOperation(data);
     const environment = findEnvironment(environmentId);
 
@@ -369,6 +375,70 @@ export function OperationPage(): ReactElement {
             )}
             {data.rolledBack && (
                 <p className="mt-3 text-ink-soft">The instance returned to its last working release.</p>
+            )}
+            {takenVolumes.length > 0 && (
+                <Section
+                    title="Taken volumes"
+                    note="Each adopted volume names the removed instance and placement it came from, and whether the
+                        exchange was confirmed."
+                >
+                    <Ledger
+                        label="Taken volumes"
+                        columns={["Volume", "Source", "Verification", "Captured", "Verified"]}
+                    >
+                        {takenVolumes.map(item => (
+                            <tr key={item.volume}>
+                                <Cell>
+                                    <span className="font-mono text-code font-semibold">{item.volume}</span>
+                                    <span className="block text-note text-ink-mute">from {item.sourceVolume}</span>
+                                </Cell>
+                                <Cell label="Source">
+                                    {item.source === undefined
+                                        ? <span className="text-ink-mute">Source unavailable</span>
+                                        : (
+                                            <>
+                                                <span className="font-medium">
+                                                    {item.source.instanceName ?? "Removed instance"}
+                                                </span>
+                                                <span className="block font-mono text-note break-all text-ink-mute">
+                                                    {item.source.instanceId}
+                                                </span>
+                                                <span className="block text-note text-ink-soft">
+                                                    <AgentLink
+                                                        agentId={item.source.agentId}
+                                                        name={nameAgent(item.source.agentId)}
+                                                    />
+                                                    {`, placement ${item.source.placement}`}
+                                                    {item.source.provider === undefined
+                                                        ? ""
+                                                        : `, ${item.source.provider}`}
+                                                </span>
+                                                {item.source.applicationId !== undefined
+                                                    && item.source.environmentId !== undefined && (
+                                                    <span className="block text-note text-ink-soft">
+                                                        {findScope(item.source.applicationId)?.scope.name
+                                                            ?? "Removed or not visible"}
+                                                        {" in "}
+                                                        {findEnvironment(item.source.environmentId)?.name
+                                                            ?? "a removed environment"}
+                                                    </span>
+                                                )}
+                                            </>
+                                        )}
+                                </Cell>
+                                <Cell label="Verification">
+                                    <span className="font-medium">{verificationLabel(item.verification)}</span>
+                                </Cell>
+                                <Cell label="Captured"><Moment at={item.capturedAt} /></Cell>
+                                <Cell label="Verified">
+                                    {item.verifiedAt === undefined
+                                        ? <span className="text-ink-mute">Not verified</span>
+                                        : <Moment at={item.verifiedAt} />}
+                                </Cell>
+                            </tr>
+                        ))}
+                    </Ledger>
+                </Section>
             )}
             <Section title="Events">
                 {events.length === 0

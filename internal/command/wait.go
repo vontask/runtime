@@ -132,7 +132,7 @@ func (cli *console) watch(ctx context.Context, space, operation uuid.UUID) error
 				if !seen[identity] {
 					seen[identity] = true
 
-					cli.note("%s: %s", event.Stage, event.Message)
+					cli.note("%s", describeEvent(event))
 				}
 			}
 		}
@@ -149,7 +149,7 @@ func (cli *console) watch(ctx context.Context, space, operation uuid.UUID) error
 		return err
 	}
 
-	if err := show(cli, operations, last); err != nil {
+	if err := show(cli, operationDetail, last); err != nil {
 		return err
 	}
 
@@ -164,4 +164,19 @@ func (cli *console) watch(ctx context.Context, space, operation uuid.UUID) error
 	message := fmt.Sprintf("Operation %s %s. %s %s", operation, value.State, code, detail)
 
 	return &failure{Code: "operation_failed", Message: message, exit: exitFailed}
+}
+
+// describeEvent names the source of an event, including the procedure that produced it.
+func describeEvent(event client.OperationEvent) string {
+	if event.Procedure != nil {
+		label := fmt.Sprintf("%s procedure %s", event.Procedure.Name, event.Procedure.Phase)
+
+		if code := optional(event.Procedure.Code); code != "" {
+			label += " (" + code + ")"
+		}
+
+		return label + ": " + event.Message
+	}
+
+	return fmt.Sprintf("%s: %s", event.Stage, event.Message)
 }

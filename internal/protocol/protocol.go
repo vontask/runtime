@@ -8,7 +8,7 @@ import (
 )
 
 // Version changes when an older agent or server could misinterpret a message.
-const Version = 2
+const Version = 3
 
 const (
 	// LeaseDuration is how long an attempt remains valid without renewal.
@@ -328,6 +328,21 @@ type Event struct {
 
 	// Hook is set when the event is about one run of a lifecycle hook. The message then ends with its output.
 	Hook *Passage `json:"hook,omitempty"`
+
+	// Procedure is set when the event is the agent's report about a procedure or output from it.
+	Procedure *ProcedurePassage `json:"procedure,omitempty"`
+}
+
+// ProcedurePassage marks one event from an installation or upgrade procedure.
+type ProcedurePassage struct {
+	// Name is the procedure that produced the event.
+	Name string `json:"name"`
+
+	// Phase is started, output, succeeded, or failed.
+	Phase string `json:"phase"`
+
+	// Code explains a failure.
+	Code string `json:"code,omitempty"`
 }
 
 // Passage describes one run of a lifecycle hook.
@@ -423,6 +438,9 @@ type Record struct {
 
 	// Paths names affected managed files, up to a fixed limit.
 	Paths []string `json:"paths,omitempty"`
+
+	// Exchange describes the volume a takeover exchanged and how far the agent verified it.
+	Exchange *VolumeExchange `json:"exchange,omitempty"`
 
 	// Count is how many identical observations the record represents.
 	Count int `json:"count"`

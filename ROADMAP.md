@@ -397,7 +397,7 @@ Depends on phase A and milestones 5, 9, 10, and 11.
   `internal/release/procedure_test.go`, `internal/control/templates/templates_test.go::TestTemplateProceduresKeepCommandUserAndCPU`,
   `internal/agent/docker_procedures_test.go::TestDockerProcedureHonoursCommandUserAndCPU`,
   `internal/egg/egg_test.go::TestInstallationSettingsAreMappedOrReported`, and `web/tests/unit/procedure.test.ts`
-- [ ] Operations that name the source of a taken-over volume, and mark which of their output comes from a procedure
+- [x] Operations that name the source of a taken-over volume, and mark which of their output comes from a procedure
 - [ ] Files that Egg configuration changes in formats without semantic patches, and wildcards in the others
 - [ ] Placement constraints, affinity, and dynamic scaling
 - [x] Instance cloning, and migration between machines with one writer at all times, using the

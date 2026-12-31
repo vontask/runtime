@@ -210,18 +210,20 @@ export const reinstalled: Schema<"Operation"> = {
     attempt: 1,
     attempts: [],
     events: ([
-        ["install", "Running the installation in a container of its own."],
+        ["install", "started", "Running the installation in a container of its own."],
         [
             "install",
+            "output",
             "Looking up Blockfield 1.21.4\n  % Total    % Received  Time\n 38 48.1M   38 18.3M  0:00:06\n"
                 + "100 48.1M  100 48.1M  0:00:11\n<b>Markup is text here as well</b>",
         ],
-        ["install", "(212 lines were left out)\nVerified server.jar"],
-        ["install", "The installation is complete."],
-        ["stop", "Stopped the previous container in 4 s."],
-        ["start", "Started the container."],
-    ] as const).map(([stage, message], index) => ({
+        ["install", "output", "(212 lines were left out)\nVerified server.jar"],
+        ["install", "succeeded", "The installation is complete."],
+        ["stop", undefined, "Stopped the previous container in 4 s."],
+        ["start", undefined, "Started the container."],
+    ] as const).map(([stage, phase, message], index) => ({
         attempt: 1, sequence: index + 1, stage, message, at: ago(2.6 - index * 0.3),
+        ...(phase === undefined ? {} : {procedure: {name: "install", phase}}),
     })),
 };
 

@@ -122,7 +122,7 @@ func (text *transcript) flush(final bool) {
 		content = fmt.Sprintf("(%d lines were left out)\n%s", text.omitted, content)
 	}
 
-	text.journey.record(text.stage, content)
+	text.journey.procedure(protocol.ProcedurePassage{Name: text.stage, Phase: protocol.ProcedureOutput}, content)
 
 	text.pending = nil
 	text.size = 0
@@ -200,6 +200,13 @@ func (task *errand) conduct(
 	}
 }
 
+// failureCode returns the stable code of an ended procedure, or nothing when it has none.
+func failureCode(err error) string {
+	_, code := judge(err, "")
+
+	return code
+}
+
 // blame gives a failed procedure its code. Cancellation stays recognisable.
 func blame(ctx context.Context, code string, err error) error {
 	switch {
@@ -258,7 +265,9 @@ func (task *errand) install(engine *deploy.Engine, spec Spec, masks []string, re
 		return "", task.interpret(codePrepare, err)
 	}
 
-	task.journey.record(release.ProcedureInstall, "Running the installation in a container of its own.")
+	task.journey.procedure(protocol.ProcedurePassage{
+		Name: release.ProcedureInstall, Phase: protocol.ProcedureStarted,
+	}, "Running the installation in a container of its own.")
 
 	run := Run{Name: release.ProcedureInstall, Key: id, Procedure: *procedure, Directory: directory}
 
@@ -273,14 +282,22 @@ func (task *errand) install(engine *deploy.Engine, spec Spec, masks []string, re
 	})
 
 	if err != nil {
+		failure := blame(task.soft, codeInstall, err)
+
+		task.journey.procedure(protocol.ProcedurePassage{
+			Name: release.ProcedureInstall, Phase: protocol.ProcedureFailed, Code: failureCode(failure),
+		}, "The installation procedure failed.")
+
 		if failure := engine.Abandon(id); failure != nil {
 			task.agent.logger.Warn("Removing a failed installation failed.", "instance", spec.Instance, "error", failure)
 		}
 
-		return "", blame(task.soft, codeInstall, err)
+		return "", failure
 	}
 
-	task.journey.record(release.ProcedureInstall, "The installation is complete.")
+	task.journey.procedure(protocol.ProcedurePassage{
+		Name: release.ProcedureInstall, Phase: protocol.ProcedureSucceeded,
+	}, "The installation is complete.")
 
 	if !renew {
 		return id, nil
@@ -445,7 +462,9 @@ func (task *errand) upgrade(engine *deploy.Engine, spec Spec) error {
 		return fail(codeInternal, err)
 	}
 
-	task.journey.record(run.Name, "Running the upgrade procedure in a container of its own.")
+	task.journey.procedure(protocol.ProcedurePassage{
+		Name: run.Name, Phase: protocol.ProcedureStarted,
+	}, "Running the upgrade procedure in a container of its own.")
 
 	err = task.witness(protocol.ActionProcedure+run.Name, task.label(), codeUpgrade, func() error {
 		return task.persevere(spec, run, masks)
@@ -462,18 +481,26 @@ func (task *errand) upgrade(engine *deploy.Engine, spec Spec) error {
 	}
 
 	if err != nil {
+		failure := blame(task.hard, codeUpgrade, err)
+
+		task.journey.procedure(protocol.ProcedurePassage{
+			Name: run.Name, Phase: protocol.ProcedureFailed, Code: failureCode(failure),
+		}, "The upgrade procedure failed.")
+
 		if failure := task.item.progress("", false); failure != nil {
 			task.agent.logger.Error("Recording an upgrade failed.", "instance", spec.Instance, "error", failure)
 		}
 
-		return blame(task.hard, codeUpgrade, err)
+		return failure
 	}
 
 	if err := task.item.progress(key, true); err != nil {
 		return fail(codeInternal, err)
 	}
 
-	task.journey.record(run.Name, "The upgrade procedure is complete.")
+	task.journey.procedure(protocol.ProcedurePassage{
+		Name: run.Name, Phase: protocol.ProcedureSucceeded,
+	}, "The upgrade procedure is complete.")
 
 	return nil
 }
@@ -490,7 +517,9 @@ func (task *errand) persevere(spec Spec, run Run, masks []string) error {
 		return err
 	}
 
-	task.journey.record(run.Name, "Running the upgrade procedure again after an interruption.")
+	task.journey.procedure(protocol.ProcedurePassage{
+		Name: run.Name, Phase: protocol.ProcedureStarted,
+	}, "Running the upgrade procedure again after an interruption.")
 
 	if err := task.provider.(Performer).Discard(task.hard, spec.Instance, run.Name); err != nil {
 		return err

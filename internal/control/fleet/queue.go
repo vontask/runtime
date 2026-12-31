@@ -350,10 +350,11 @@ func storeEvents(
 	received []protocol.Event,
 ) (bool, error) {
 	const statement = `
-		INSERT INTO operation_events (workspace_id, operation_id, attempt, sequence, stage, message, at, hook)
-		SELECT $1, $2, $3, item.sequence, item.stage, item.message, item.at, item.hook
-		FROM unnest($4::int[], $5::text[], $6::text[], $7::timestamptz[], $8::jsonb[])
-			AS item (sequence, stage, message, at, hook)
+		INSERT INTO operation_events (workspace_id, operation_id, attempt, sequence, stage, message, at, hook,
+			procedure)
+		SELECT $1, $2, $3, item.sequence, item.stage, item.message, item.at, item.hook, item.procedure
+		FROM unnest($4::int[], $5::text[], $6::text[], $7::timestamptz[], $8::jsonb[], $9::jsonb[])
+			AS item (sequence, stage, message, at, hook, procedure)
 		ON CONFLICT DO NOTHING`
 
 	received = received[:min(len(received), eventLimit)]
@@ -367,6 +368,7 @@ func storeEvents(
 	messages := make([]string, len(received))
 	times := make([]time.Time, len(received))
 	hooks := make([]*generated.HookPassage, len(received))
+	procedures := make([]*generated.ProcedurePassage, len(received))
 
 	for index, event := range received {
 		if event.Sequence < 1 || event.Sequence > eventLimit {
@@ -378,9 +380,12 @@ func storeEvents(
 		messages[index] = cleanText(event.Message, messageLimit)
 		times[index] = event.At
 		hooks[index] = describePassage(event.Hook)
+		procedures[index] = describeProcedure(event.Procedure)
 	}
 
-	tag, err := tx.Exec(ctx, statement, workspace, operation, attempt, sequences, stages, messages, times, hooks)
+	tag, err := tx.Exec(
+		ctx, statement, workspace, operation, attempt, sequences, stages, messages, times, hooks, procedures,
+	)
 
 	if err != nil {
 		return false, fmt.Errorf("store operation events: %w", err)
@@ -411,6 +416,26 @@ func describePassage(passage *protocol.Passage) *generated.HookPassage {
 	return described
 }
 
+// describeProcedure returns nil for a report it does not recognise. The event keeps its message either way.
+func describeProcedure(passage *protocol.ProcedurePassage) *generated.ProcedurePassage {
+	if passage == nil {
+		return nil
+	}
+
+	name := generated.ProcedurePassageName(passage.Name)
+	phase := generated.ProcedurePassagePhase(passage.Phase)
+
+	if !name.Valid() || !phase.Valid() {
+		return nil
+	}
+
+	return &generated.ProcedurePassage{
+		Name:  name,
+		Phase: phase,
+		Code:  optionalText(cleanCode(passage.Code)),
+	}
+}
+
 // concludeOperation ends an open operation and records what that means for its attempt, instance, and deployment step.
 // The caller holds the target.
 func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ended outcome, now time.Time) error {
@@ -428,6 +453,9 @@ func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ende
 
 	const steps = `
 		UPDATE deployment_steps SET state = $2, message = $3 WHERE operation_id = $1 AND state = 'running'`
+
+	const provenance = `
+		UPDATE volume_takeovers SET verification = 'unverified' WHERE operation_id = $1 AND verification = 'pending'`
 
 	const forget = `
 		WITH crashes AS (DELETE FROM instance_crashes WHERE instance_id = $1)
@@ -470,6 +498,10 @@ func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ende
 	}
 
 	if err := runStatement(ctx, tx, "finish deployment step", steps, operation, ended.status, message); err != nil {
+		return err
+	}
+
+	if err := runStatement(ctx, tx, "settle takeover provenance", provenance, operation); err != nil {
 		return err
 	}
 

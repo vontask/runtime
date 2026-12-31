@@ -80,7 +80,9 @@ unless the procedure is marked `repeatable`. A failed upgrade restores the previ
 Runtime cannot undo what the program did to data.
 
 The output of both is recorded with the operation while they run, with secret values replaced. The first 60 parts of up
-to 2,000 bytes are kept, then only the end.
+to 2,000 bytes are kept, then only the end. Each event is marked as coming from its procedure, naming the procedure and
+its phase: `started`, `output`, `succeeded`, or `failed` with the failure code. That marker distinguishes procedure
+output from deployment progress and lifecycle hook output in the public API and dashboard.
 
 | Code | Meaning |
 | --- | --- |

@@ -194,6 +194,11 @@ func (journey *recorder) report(passage protocol.Passage, message string) {
 	journey.add(protocol.Event{Stage: "hook", Message: message, Hook: &passage})
 }
 
+// procedure records an event from an installation or upgrade procedure.
+func (journey *recorder) procedure(passage protocol.ProcedurePassage, message string) {
+	journey.add(protocol.Event{Stage: passage.Name, Message: message, Procedure: &passage})
+}
+
 func (journey *recorder) add(event protocol.Event) {
 	journey.mutex.Lock()
 

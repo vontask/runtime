@@ -2039,6 +2039,48 @@ func (e PolicyReason) Valid() bool {
 	}
 }
 
+// Defines values for ProcedurePassageName.
+const (
+	Install ProcedurePassageName = "install"
+	Upgrade ProcedurePassageName = "upgrade"
+)
+
+// Valid indicates whether the value is a known member of the ProcedurePassageName enum.
+func (e ProcedurePassageName) Valid() bool {
+	switch e {
+	case Install:
+		return true
+	case Upgrade:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProcedurePassagePhase.
+const (
+	ProcedurePassagePhaseFailed    ProcedurePassagePhase = "failed"
+	ProcedurePassagePhaseOutput    ProcedurePassagePhase = "output"
+	ProcedurePassagePhaseStarted   ProcedurePassagePhase = "started"
+	ProcedurePassagePhaseSucceeded ProcedurePassagePhase = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ProcedurePassagePhase enum.
+func (e ProcedurePassagePhase) Valid() bool {
+	switch e {
+	case ProcedurePassagePhaseFailed:
+		return true
+	case ProcedurePassagePhaseOutput:
+		return true
+	case ProcedurePassagePhaseStarted:
+		return true
+	case ProcedurePassagePhaseSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProposalAction.
 const (
 	ActionAuditRestart          ProposalAction = "audit.restart"
@@ -2396,6 +2438,30 @@ func (e SubjectKind) Valid() bool {
 	case SubjectKindToken:
 		return true
 	case SubjectKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TakenVolumeVerification.
+const (
+	TakenVolumeVerificationPending     TakenVolumeVerification = "pending"
+	TakenVolumeVerificationUnavailable TakenVolumeVerification = "unavailable"
+	TakenVolumeVerificationUnverified  TakenVolumeVerification = "unverified"
+	TakenVolumeVerificationVerified    TakenVolumeVerification = "verified"
+)
+
+// Valid indicates whether the value is a known member of the TakenVolumeVerification enum.
+func (e TakenVolumeVerification) Valid() bool {
+	switch e {
+	case TakenVolumeVerificationPending:
+		return true
+	case TakenVolumeVerificationUnavailable:
+		return true
+	case TakenVolumeVerificationUnverified:
+		return true
+	case TakenVolumeVerificationVerified:
 		return true
 	default:
 		return false
@@ -6569,6 +6635,9 @@ type Operation struct {
 	RolledBack  bool                `json:"rolledBack"`
 	StartedAt   *time.Time          `json:"startedAt,omitempty"`
 	State       OperationState      `json:"state"`
+
+	// TakenVolumes The volumes this operation took over and where each came from. Present for a takeover operation.
+	TakenVolumes *[]TakenVolume `json:"takenVolumes,omitempty"`
 }
 
 // OperationAttempt defines model for OperationAttempt.
@@ -6591,10 +6660,13 @@ type OperationEvent struct {
 	Attempt int       `json:"attempt"`
 
 	// Hook What one run of a lifecycle hook did. The event's message holds its output.
-	Hook     *HookPassage `json:"hook,omitempty"`
-	Message  string       `json:"message"`
-	Sequence int          `json:"sequence"`
-	Stage    string       `json:"stage"`
+	Hook    *HookPassage `json:"hook,omitempty"`
+	Message string       `json:"message"`
+
+	// Procedure Marks an event as the agent's report about an install or upgrade procedure or as output of that procedure. The event's message holds the report or output, with secret values replaced and the same truncation limits as other operation output.
+	Procedure *ProcedurePassage `json:"procedure,omitempty"`
+	Sequence  int               `json:"sequence"`
+	Stage     string            `json:"stage"`
 }
 
 // OperationKind defines model for OperationKind.
@@ -6967,6 +7039,20 @@ type Procedure struct {
 	// User A non-negative numeric user, or a user and group joined by a colon, such as `1000` or `1000:1001`. When absent, the workload's user applies if the procedure uses the workload's image; otherwise the image's own user applies, which is root for the images of both panels and the shipped templates.
 	User *string `json:"user,omitempty"`
 }
+
+// ProcedurePassage Marks an event as the agent's report about an install or upgrade procedure or as output of that procedure. The event's message holds the report or output, with secret values replaced and the same truncation limits as other operation output.
+type ProcedurePassage struct {
+	// Code The stable failure code when the procedure failed.
+	Code  *string               `json:"code,omitempty"`
+	Name  ProcedurePassageName  `json:"name"`
+	Phase ProcedurePassagePhase `json:"phase"`
+}
+
+// ProcedurePassageName defines model for ProcedurePassage.Name.
+type ProcedurePassageName string
+
+// ProcedurePassagePhase defines model for ProcedurePassage.Phase.
+type ProcedurePassagePhase string
 
 // Proposal A listing includes the readiness only on request.
 type Proposal struct {
@@ -7721,6 +7807,41 @@ type Subject struct {
 
 // SubjectKind defines model for SubjectKind.
 type SubjectKind string
+
+// TakenVolume One volume a takeover operation adopted, with as much of its original source as Runtime can establish.
+type TakenVolume struct {
+	// CapturedAt When Runtime recorded what it knew about the source as the takeover was queued.
+	CapturedAt time.Time `json:"capturedAt"`
+
+	// Source The removed instance and placement that held the adopted volume.
+	Source *TakenVolumeSource `json:"source,omitempty"`
+
+	// SourceVolume The removed instance's volume that was adopted.
+	SourceVolume string `json:"sourceVolume"`
+
+	// Verification `pending` until the takeover ends, `verified` once agent evidence confirmed the exchange, `unverified` when it ended without that confirmation, and `unavailable` when the source could not be established.
+	Verification TakenVolumeVerification `json:"verification"`
+
+	// VerifiedAt When agent evidence confirmed the exchange.
+	VerifiedAt *time.Time `json:"verifiedAt,omitempty"`
+
+	// Volume The receiving instance's volume that now holds the data.
+	Volume string `json:"volume"`
+}
+
+// TakenVolumeVerification `pending` until the takeover ends, `verified` once agent evidence confirmed the exchange, `unverified` when it ended without that confirmation, and `unavailable` when the source could not be established.
+type TakenVolumeVerification string
+
+// TakenVolumeSource The removed instance and placement that held the adopted volume.
+type TakenVolumeSource struct {
+	AgentID       openapi_types.UUID  `json:"agentId"`
+	ApplicationID *openapi_types.UUID `json:"applicationId,omitempty"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	InstanceID    openapi_types.UUID  `json:"instanceId"`
+	InstanceName  *string             `json:"instanceName,omitempty"`
+	Placement     int64               `json:"placement"`
+	Provider      *string             `json:"provider,omitempty"`
+}
 
 // Target defines model for Target.
 type Target struct {

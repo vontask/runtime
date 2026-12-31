@@ -476,6 +476,16 @@ const SCREENS: readonly Screen[] = [
         act: page => expect(page.getByText("<b>Markup is text here as well</b>")).toBeVisible(),
     },
     {
+        name: "operation-takeover",
+        path: `${base}/operations/${data.takenOperation.id}`,
+        overrides: {[`operations/${data.takenOperation.id}`]: data.takenOperation},
+        act: async page => {
+            await expect(page.getByRole("heading", {name: "Taken volumes"})).toBeVisible();
+            await expect(page.getByText("southmere-production-3")).toBeVisible();
+            await expect(page.locator("tbody").getByText("Verified", {exact: true})).toBeVisible();
+        },
+    },
+    {
         name: "volume-takeover",
         path: `${base}/retained-data?env=production`,
         overrides: RESTING,

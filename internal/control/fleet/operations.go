@@ -69,6 +69,12 @@ func (handler *Handler) ListOperations(
 		return
 	}
 
+	if err := attachTakeovers(ctx, handler.pool, workspaceID, operations); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
 	items, next, err := httpapi.Paginate(operations, limit, func(operation generated.Operation) uuid.UUID {
 		return operation.ID
 	})
@@ -93,7 +99,7 @@ func (handler *Handler) GetOperation(
 		WHERE operation_id = $1 ORDER BY attempt`
 
 	const history = `
-		SELECT attempt, sequence, stage, message, at, hook FROM (
+		SELECT attempt, sequence, stage, message, at, hook, procedure FROM (
 			SELECT * FROM operation_events WHERE operation_id = $1 ORDER BY attempt DESC, sequence DESC LIMIT $2
 		) recent ORDER BY attempt, sequence`
 
@@ -153,7 +159,19 @@ func readOperation(
 ) (generated.Operation, error) {
 	const statement = describeOperations + " WHERE o.workspace_id = $1 AND o.id = $2"
 
-	return collectOne(ctx, source, scanOperation, "operation", statement, workspace, id)
+	operation, err := collectOne(ctx, source, scanOperation, "operation", statement, workspace, id)
+
+	if err != nil {
+		return generated.Operation{}, err
+	}
+
+	operations := []generated.Operation{operation}
+
+	if err := attachTakeovers(ctx, source, workspace, operations); err != nil {
+		return generated.Operation{}, err
+	}
+
+	return operations[0], nil
 }
 
 func scanOperation(row pgx.CollectableRow) (generated.Operation, error) {
@@ -207,7 +225,8 @@ func scanAttempt(row pgx.CollectableRow) (generated.OperationAttempt, error) {
 func scanEvent(row pgx.CollectableRow) (generated.OperationEvent, error) {
 	var event generated.OperationEvent
 
-	err := row.Scan(&event.Attempt, &event.Sequence, &event.Stage, &event.Message, &event.At, &event.Hook)
+	err := row.Scan(&event.Attempt, &event.Sequence, &event.Stage, &event.Message, &event.At, &event.Hook,
+		&event.Procedure)
 
 	return event, err
 }

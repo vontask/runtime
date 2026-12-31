@@ -216,7 +216,10 @@ reduced motion.
 - **Reinstalling and taking over.** Both lead to the operation, where the progress and output of a procedure appear.
   The dialog for reinstalling lists what is replaced, kept, and written again. The one for a takeover says that two
   volumes change places, and why the instance that receives the data has to be stopped. A replacement often has the
-  name of the instance it replaced, so the text calls the other one the removed instance.
+  name of the instance it replaced, so the text calls the other one the removed instance. The operation page names the
+  removed instance, agent, placement, and verification state of each taken volume, and says when its source is
+  unavailable. Procedure output is labelled with the procedure name and phase so it stays distinct from deployment
+  progress and hook output.
 - **Permanent deletion.** Deleting data that nothing can restore lists each item with its size and asks for the name of
   what it belonged to. A size that was not measured is called unknown, and a total that omits one says "at least".
 - **Home and included.** Something lives in its home and is also in other groups. An included entry carries a link symbol

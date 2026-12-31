@@ -390,7 +390,133 @@ func (intake *intake) take(ctx context.Context, record protocol.Record) error {
 		return intake.refuse(ctx, "reference_refused", position)
 	}
 
+	confirmed, err := intake.confirmExchange(ctx, record, about)
+
+	if err != nil {
+		return err
+	}
+
+	if !confirmed {
+		return intake.refuse(ctx, "provenance_mismatch", position)
+	}
+
 	return intake.write(ctx, record, about)
+}
+
+func parseIdentifier(text string) (uuid.UUID, bool) {
+	id, err := uuid.Parse(text)
+
+	return id, err == nil
+}
+
+// confirmExchange checks a takeover's exchange evidence against the recorded source and advances verification.
+// Evidence from an older agent carries no exchange and is still accepted without changing the record.
+func (intake *intake) confirmExchange(
+	ctx context.Context,
+	record protocol.Record,
+	about reference,
+) (bool, error) {
+	exchange := record.Exchange
+
+	if exchange == nil {
+		return true, nil
+	}
+
+	if record.Action != protocol.ActionExchange || about.operation == uuid.Nil || record.Phase == protocol.PhaseObserved {
+		return false, nil
+	}
+
+	verification := protocol.VerificationUnverified
+
+	switch {
+	case record.Phase == protocol.PhaseAnnounced:
+		verification = protocol.VerificationPending
+	case record.Phase == protocol.PhaseEnded && record.Outcome == protocol.StatusSucceeded:
+		verification = protocol.VerificationVerified
+	case record.Phase != protocol.PhaseEnded:
+		return false, nil
+	}
+
+	if exchange.Verification != verification {
+		return false, nil
+	}
+
+	sourceInstance, parsed := parseIdentifier(exchange.SourceInstanceID)
+
+	if !parsed {
+		return false, nil
+	}
+
+	const read = `
+		SELECT source_instance_name, source_application_id, source_environment_id, source_agent_id,
+			source_placement, source_provider, captured_at, verification
+		FROM volume_takeovers
+		WHERE workspace_id = $1 AND operation_id = $2 AND volume = $3
+			AND source_instance_id = $4 AND source_volume = $5
+		FOR UPDATE`
+
+	var name, provider *string
+	var application, environment, agent *uuid.UUID
+	var placement *int64
+	var captured time.Time
+	var current string
+
+	err := intake.tx.QueryRow(
+		ctx, read, intake.caller.workspace, about.operation, exchange.Volume, sourceInstance, exchange.SourceVolume,
+	).Scan(&name, &application, &environment, &agent, &placement, &provider, &captured, &current)
+
+	found := true
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		found, err = false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("read takeover provenance: %w", err)
+	}
+
+	if !found {
+		return false, nil
+	}
+
+	if exchange.Source != nil {
+		source := exchange.Source
+
+		if name == nil || application == nil || environment == nil || agent == nil || placement == nil ||
+			provider == nil || source.AgentID != agent.String() || source.Placement != *placement ||
+			source.InstanceName != *name || source.ApplicationID != application.String() ||
+			source.EnvironmentID != environment.String() || source.Provider != *provider ||
+			!source.CapturedAt.Equal(captured) || current == protocol.VerificationUnavailable {
+			return false, nil
+		}
+	}
+
+	if current == protocol.VerificationUnavailable {
+		return false, nil
+	}
+
+	const update = `
+		UPDATE volume_takeovers SET
+			verification = CASE
+				WHEN $6 = 'verified' THEN 'verified'
+				WHEN $6 = 'unverified' AND verification = 'pending' THEN 'unverified'
+				ELSE verification END,
+			verified_at = CASE
+				WHEN $6 = 'verified' THEN coalesce(verified_at, $7)
+				ELSE verified_at END
+		WHERE workspace_id = $1 AND operation_id = $2 AND volume = $3
+			AND source_instance_id = $4 AND source_volume = $5`
+
+	_, err = intake.tx.Exec(
+		ctx, update, intake.caller.workspace, about.operation, exchange.Volume, sourceInstance, exchange.SourceVolume,
+		verification, intake.now,
+	)
+
+	if err != nil {
+		return false, fmt.Errorf("record exchange verification: %w", err)
+	}
+
+	return true, nil
 }
 
 func (intake *intake) stamp(sequence int64, received stamp) {
@@ -497,6 +623,21 @@ func (intake *intake) write(ctx context.Context, record protocol.Record, about r
 		"reportedAt": record.At.UTC(),
 		// The agent's clock may be wrong, so this only helps a reader and decides nothing.
 		"late": !record.Connected || intake.now.Sub(record.At) > protocol.ReportDeadline,
+	}
+
+	if record.Exchange != nil {
+		exchange := map[string]any{
+			"volume":           record.Exchange.Volume,
+			"sourceInstanceId": record.Exchange.SourceInstanceID,
+			"sourceVolume":     record.Exchange.SourceVolume,
+			"verification":     record.Exchange.Verification,
+		}
+
+		if source := record.Exchange.Source; source != nil {
+			exchange["source"] = source
+		}
+
+		details["exchange"] = exchange
 	}
 
 	entry := audit.Record{

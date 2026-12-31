@@ -105,6 +105,11 @@ because an operation holds the instance for as long as it runs.
 Operations that stop or start an application run the hooks of its release, as `deployment-rollouts.md` defines. Each
 run is an event with a `hook` object. The server keeps the message of an event whose `hook` it does not recognise.
 
+Installation and upgrade procedures mark their events with a `procedure` object naming the procedure and its phase:
+`started`, `output`, `succeeded`, or `failed` with the failure code. The message holds the same redacted, truncated
+output, so procedure output stays distinct from deployment progress and hook output. The server keeps the message of an
+event whose `procedure` it does not recognise.
+
 ## Instance values
 
 The agent supplies values that differ between instances of one release. A file marked as a template, or a workload
@@ -252,6 +257,14 @@ needs `instance.control` and `file.write` for both, and is audited as `instance.
   `replace`.
 - Each step is a rename on one filesystem and is recorded first. An interrupted takeover is finished before anything
   else happens to the instance.
+
+The operation names the source of each adopted volume as it was known when queued: the removed instance's identity and
+name, its application and environment, agent, placement, provider, and the time that identity was captured. The agent
+keeps that provenance in its exchange record and journals `instance.volume_exchanged` evidence with the receiving and
+source volume and a verification state. The server rejects evidence that names another source. An operation lists its
+adopted volumes under `takenVolumes`: verification is `pending` while the operation is open, `verified` once matching
+agent evidence confirms the exchange, and `unverified` when it ends without that confirmation. A source identity that
+could not be established is marked `unavailable` with no source object rather than guessed.
 
 `GET /retained-data` lists what removed instances left, and `DELETE /retained-data/{instanceId}` queues the `erase`
 operation. The request needs both `instance.control` and `file.write`, and names the volumes in the audit log.

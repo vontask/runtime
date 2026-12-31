@@ -591,6 +591,40 @@ export const drained: Schema<"Operation"> = {
     ],
 };
 
+export const takenOperation: Schema<"Operation"> = {
+    ...operation,
+    id: uuid("operation/takeover"),
+    kind: "takeover",
+    state: "succeeded",
+    attempt: 1,
+    attempts: [],
+    takenVolumes: [{
+        volume: "world",
+        sourceVolume: "world",
+        capturedAt: ago(24),
+        verification: "verified",
+        verifiedAt: ago(22),
+        source: {
+            instanceId: uuid("retained/south"),
+            instanceName: "southmere-production-3",
+            applicationId: apps.south.id,
+            environmentId: production.id,
+            agentId: uuid("syd-02"),
+            placement: 2,
+            provider: "docker",
+        },
+    }],
+    events: [
+        {
+            attempt: 1,
+            sequence: 1,
+            stage: "takeover",
+            message: "Taking over the volume of the removed instance.",
+            at: ago(23),
+        },
+    ],
+};
+
 const SERVER_YAML = `# Shared by every survival server.
 server:
   name: Northreach

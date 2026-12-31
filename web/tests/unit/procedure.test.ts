@@ -12,7 +12,7 @@ import {
 } from "@/features/configuration/procedure-drafts";
 import {readDrafts, writeDrafts, type WorkloadDrafts, type WrittenLayer} from "@/features/configuration/workload-drafts";
 import {mergeFields, type Fields} from "@/features/configuration/workload-layers";
-import {holdsOutput} from "@/features/fleet/event-list";
+import {describeProcedure as describeProcedureEvent, holdsOutput} from "@/features/fleet/event-list";
 
 const MIB = 1024 ** 2;
 
@@ -218,4 +218,25 @@ it("tells the output of a procedure from what the agent reports", () => {
     expect(holdsOutput({stage: "upgrade", message: "The upgrade procedure is complete."})).toBe(false);
     expect(holdsOutput({stage: "install", message: "Resolving paper.jar\n  100%"})).toBe(true);
     expect(holdsOutput({stage: "start", message: "Starting."})).toBe(false);
+});
+
+it("uses explicit procedure markers in preference to stages", () => {
+    expect(holdsOutput({
+        stage: "install",
+        message: "Running the installation in a container of its own.",
+        procedure: {name: "install", phase: "output"},
+    })).toBe(true);
+
+    expect(holdsOutput({
+        stage: "anything",
+        message: "Resolving paper.jar\n  100%",
+        procedure: {name: "upgrade", phase: "started"},
+    })).toBe(false);
+
+    expect(holdsOutput({stage: "hook", message: "output"})).toBe(false);
+    expect(describeProcedureEvent({name: "install", phase: "started"})).toBe("install procedure started");
+    expect(describeProcedureEvent({name: "upgrade", phase: "succeeded"})).toBe("upgrade procedure completed");
+
+    expect(describeProcedureEvent({name: "install", phase: "failed", code: "install_failed"}))
+        .toBe("install procedure failed with install_failed");
 });

@@ -9225,6 +9225,8 @@ export interface components {
             attempts?: components["schemas"]["OperationAttempt"][];
             /** @description The most recent events in order. Present only when reading one operation. */
             events?: components["schemas"]["OperationEvent"][];
+            /** @description The volumes this operation took over and where each came from. Present for a takeover operation. */
+            takenVolumes?: components["schemas"]["TakenVolume"][];
         };
         OperationAttempt: {
             attempt: number;
@@ -9247,6 +9249,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             hook?: components["schemas"]["HookPassage"];
+            procedure?: components["schemas"]["ProcedurePassage"];
         };
         /** @description What one run of a lifecycle hook did. The event's message holds its output. */
         HookPassage: {
@@ -9258,6 +9261,53 @@ export interface components {
             try: number;
             /** Format: int64 */
             milliseconds: number;
+        };
+        /** @description Marks an event as the agent's report about an install or upgrade procedure or as output of that procedure. The event's message holds the report or output, with secret values replaced and the same truncation limits as other operation output. */
+        ProcedurePassage: {
+            /** @enum {string} */
+            name: "install" | "upgrade";
+            /** @enum {string} */
+            phase: "started" | "output" | "succeeded" | "failed";
+            /** @description The stable failure code when the procedure failed. */
+            code?: string;
+        };
+        /** @description One volume a takeover operation adopted, with as much of its original source as Runtime can establish. */
+        TakenVolume: {
+            /** @description The receiving instance's volume that now holds the data. */
+            volume: string;
+            /** @description The removed instance's volume that was adopted. */
+            sourceVolume: string;
+            source?: components["schemas"]["TakenVolumeSource"];
+            /**
+             * Format: date-time
+             * @description When Runtime recorded what it knew about the source as the takeover was queued.
+             */
+            capturedAt: string;
+            /**
+             * @description `pending` until the takeover ends, `verified` once agent evidence confirmed the exchange, `unverified` when it ended without that confirmation, and `unavailable` when the source could not be established.
+             * @enum {string}
+             */
+            verification: "pending" | "verified" | "unverified" | "unavailable";
+            /**
+             * Format: date-time
+             * @description When agent evidence confirmed the exchange.
+             */
+            verifiedAt?: string;
+        };
+        /** @description The removed instance and placement that held the adopted volume. */
+        TakenVolumeSource: {
+            /** Format: uuid */
+            instanceId: string;
+            instanceName?: string;
+            /** Format: uuid */
+            applicationId?: string;
+            /** Format: uuid */
+            environmentId?: string;
+            /** Format: uuid */
+            agentId: string;
+            /** Format: int64 */
+            placement: number;
+            provider?: string;
         };
         OperationPage: {
             items: components["schemas"]["Operation"][];

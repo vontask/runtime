@@ -78,6 +78,53 @@ var operations = view[client.Operation]{
 	name: func(item client.Operation) string { return item.ID.String() },
 }
 
+var operationDetail = view[client.Operation]{
+	titles: []string{"ID", "KIND", "STATE", "INSTANCE ID", "ATTEMPT", "CODE", "MESSAGE", "TAKEN VOLUMES"},
+	row: func(item client.Operation) []string {
+		return append(operations.row(item), describeTakenVolumes(item.TakenVolumes))
+	},
+	name: operations.name,
+}
+
+func describeTakenVolumes(taken *[]client.TakenVolume) string {
+	if taken == nil || len(*taken) == 0 {
+		return ""
+	}
+
+	entries := make([]string, len(*taken))
+
+	for index, item := range *taken {
+		source := "source unavailable"
+
+		if item.Source != nil {
+			name := optional(item.Source.InstanceName)
+			if name == "" {
+				name = item.Source.InstanceID.String()
+			}
+
+			source = fmt.Sprintf("%s (agent %s, placement %d", name, item.Source.AgentID.String(),
+				item.Source.Placement)
+
+			if item.Source.Provider != nil {
+				source += ", " + *item.Source.Provider
+			}
+
+			source += ")"
+		}
+
+		entry := fmt.Sprintf("%s from %s of %s: %s, captured %s", item.Volume, item.SourceVolume, source,
+			item.Verification, moment(item.CapturedAt))
+
+		if item.VerifiedAt != nil {
+			entry += ", verified " + moment(*item.VerifiedAt)
+		}
+
+		entries[index] = entry
+	}
+
+	return strings.Join(entries, "; ")
+}
+
 func (cli *console) instance(ctx context.Context, space uuid.UUID, reference, app, env string) (uuid.UUID, error) {
 	scope, stage, err := cli.filters(ctx, space, app, env)
 
@@ -594,7 +641,7 @@ func (cli *console) operations() *cobra.Command {
 	flags.StringVar(&deployment, "deployment", "", "only this deployment ID")
 	flags.StringVar(&state, "state", "", "queued, leased, succeeded, failed, or cancelled")
 
-	get := shown(cli, "get <operation-id>", "Show an operation and its history.", 1, operations,
+	get := shown(cli, "get <operation-id>", "Show an operation and its history.", 1, operationDetail,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			found, err := identifier(arguments[0])
 

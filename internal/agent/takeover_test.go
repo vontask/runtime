@@ -4,8 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
@@ -81,6 +83,67 @@ func TestTakeoverExchangesVolumes(t *testing.T) {
 	r.push(take("b6", true))
 	if result := r.result("b6"); result.Code != codeAbsent || r.kept("i1", "world") != "new world" {
 		t.Fatalf("a missing volume was taken over: %+v", result)
+	}
+}
+
+func TestTakeoverEvidenceNamesSourceAndVerification(t *testing.T) {
+	r := newRig(t)
+	newGuarded(r)
+	r.start()
+	r.bereave()
+	r.push(protocol.Operation{ID: "b1", Kind: protocol.KindStop})
+	succeed(t, r.result("b1"))
+	source := &protocol.TakeoverSource{
+		InstanceName: "old-world", ApplicationID: "11111111-1111-1111-1111-111111111111",
+		EnvironmentID: "22222222-2222-2222-2222-222222222222", AgentID: identity, Placement: 4,
+		Provider: "docker", CapturedAt: time.Unix(1_800_000_000, 0).UTC(),
+	}
+	r.push(protocol.Operation{ID: "b2", Kind: protocol.KindTakeover, Takeover: &protocol.Takeover{
+		InstanceID: "old", Volume: "world", Name: "world", Replace: true, Source: source,
+	}})
+	succeed(t, r.result("b2"))
+	r.until("the exchange evidence ends", func() bool {
+		ended := false
+		r.plane.with(func() {
+			for _, record := range r.plane.auditor.records {
+				if record.Action == protocol.ActionExchange && record.Phase == protocol.PhaseEnded {
+					ended = true
+				}
+			}
+		})
+
+		return ended
+	})
+	var records []protocol.Record
+	r.plane.with(func() { records = append(records, r.plane.auditor.records...) })
+	announced, ended := false, false
+	for _, record := range records {
+		if record.Action != protocol.ActionExchange || record.OperationID != "b2" {
+			continue
+		}
+		if record.Exchange == nil {
+			t.Fatalf("exchange evidence has no provenance: %+v", record)
+		}
+		exchange := record.Exchange
+		if exchange.Volume != "world" || exchange.SourceInstanceID != "old" || exchange.SourceVolume != "world" ||
+			!reflect.DeepEqual(exchange.Source, source) {
+			t.Fatalf("exchange provenance = %+v", exchange)
+		}
+		switch record.Phase {
+		case protocol.PhaseAnnounced:
+			announced = true
+			if exchange.Verification != protocol.VerificationPending || record.Outcome != "" {
+				t.Fatalf("announced exchange = %+v, %+v", record, exchange)
+			}
+		case protocol.PhaseEnded:
+			ended = true
+			if exchange.Verification != protocol.VerificationVerified || record.Outcome != protocol.StatusSucceeded {
+				t.Fatalf("ended exchange = %+v, %+v", record, exchange)
+			}
+		}
+	}
+	if !announced || !ended {
+		t.Fatalf("announced = %v, ended = %v, records = %+v", announced, ended, records)
 	}
 }
 

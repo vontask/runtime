@@ -179,7 +179,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     },
     operations: (_, [, id]) => id === undefined
         ? page([data.operation])
-        : [data.operation, data.drained].find(item => item.id === id) ?? data.operation,
+        : [data.operation, data.drained, data.takenOperation].find(item => item.id === id) ?? data.operation,
     releases: (address, [, id, part]) => {
         if (part === "manifest") {
             return data.manifest;
