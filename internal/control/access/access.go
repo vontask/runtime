@@ -51,6 +51,10 @@ func Require(ctx context.Context, source database.Source, request Request) error
 	}
 
 	if slices.Contains(held, request.Permission) {
+		if frozen[request.Permission] {
+			return RefuseArchived(ctx, source, request.Workspace, request.Scope)
+		}
+
 		return nil
 	}
 

@@ -7,6 +7,7 @@ import {ViewTabs} from "@/ui/view-tabs";
 import {Page} from "@/ui/page";
 
 import {AccountPanel} from "./account-panel";
+import {ArchivePanel} from "./archive-panel";
 import {EnvironmentPanel} from "./environment-panel";
 import {GeneralPanel} from "./general-panel";
 import {KeyPanel} from "./key-panel";
@@ -38,6 +39,7 @@ const PANELS: readonly Panel[] = [
     {key: "policies", label: "Policies", view: PolicyPanel, allowed: ({holds}) => holds("config.read")},
     {key: "registries", label: "Image registries", view: RegistryPanel, allowed: ({can}) => can("secret.read")},
     {key: "retention", label: "Retention", view: RetentionPanel, allowed: ({can}) => can("config.read")},
+    {key: "archive", label: "Archive", view: ArchivePanel, allowed: ({holds}) => holds("config.read")},
     {key: "workspace", label: "Workspace", view: GeneralPanel, allowed: ({can}) => can("workspace.manage")},
     {key: "providers", label: "Identity providers", view: ProviderPanel, allowed: administers},
     {key: "users", label: "User accounts", view: UserPanel, allowed: administers},

@@ -298,6 +298,7 @@ func readUsage(
 		SELECT p.application_id, p.environment_id, base.id, base.revision, base.deployed, held.version, newer.id
 		FROM places p
 		JOIN environments e ON e.id = p.environment_id AND e.archived_at IS NULL
+		JOIN scopes s ON s.id = p.application_id AND s.archived_at IS NULL
 		CROSS JOIN LATERAL (
 			SELECT r.id, r.revision, t.active_release_id IS NOT NULL AS deployed
 			FROM releases r LEFT JOIN targets t

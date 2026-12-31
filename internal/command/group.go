@@ -295,20 +295,9 @@ func (cli *console) groups() *cobra.Command {
 			return api.GetGroupContents(ctx, space, found)
 		})
 
-	remove := removal("delete <group>", "Delete a group in which nothing lives and that nothing uses.", 1,
-		func(ctx context.Context, arguments []string) (*http.Response, error) {
-			api, space, found, err := cli.placed(ctx, arguments[0])
-
-			if err != nil {
-				return nil, err
-			}
-
-			return api.DeleteScope(ctx, space, found)
-		})
-
 	return group("group", "Manage groups, what lives in them, and what they include.",
 		create, get, cli.memberList(), cli.instanceList(), cli.explanation(), cli.inclusion(), cli.exclusion(),
-		cli.ruling(), remove)
+		cli.ruling())
 }
 
 // placed resolves the workspace and one scope in it.

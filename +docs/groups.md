@@ -10,7 +10,7 @@ bulk operations exist. Workflows, backups, and monitoring for groups are contrac
 
 - [Home and included](#home-and-included) - **Mandatory:** The one difference that everything else follows from.
 - [Membership](#membership) - **Mandatory:** What a group can contain, and how its instances are resolved.
-- [Changing groups](#changing-groups) - **Mandatory:** Moving, including, circles, permissions, and deletion.
+- [Changing groups](#changing-groups) - **Mandatory:** Moving, including, circles, permissions, archiving, and deletion.
 - [Provenance](#provenance) - **Mandatory:** Explaining where a setting and a membership come from.
 - [Access](#access) - **Mandatory:** What a grant reaches, inheritance, and changes that would widen access.
 - [Workflows and bulk operations](#workflows-and-bulk-operations) - **Mandatory:** When targets are fixed, and what may
@@ -83,9 +83,11 @@ has it, so that somebody can organise operations without being able to change co
 itself is refused with the path that would close the circle. Changes of the graph in a workspace take turns, because two
 that are each valid alone can form a circle together.
 
-**Deleting.** A group cannot be deleted while anything has its home in it, or while another group, a grant, or a
-workflow uses it. The error lists the uses that the caller can see and says if there are others. Included members are
-unaffected.
+**Archiving and deleting.** A group is taken out of use as
+[domain-model.md](domain-model.md#archiving-and-deleting) defines, along with everything that lives in it. What it only
+includes is unaffected. An archived scope brings nothing to the groups that include it. The inclusion is kept, and
+counts again after a restoration, when access through it is assessed as for a new member. Deleting ends every inclusion
+that names the group.
 
 Every change is audited. Before it is saved, a preview lists the instances that would join or leave the group and each
 group above it, and the grants and workflows affected.

@@ -879,7 +879,7 @@ export interface paths {
         };
         /**
          * List the scope tree.
-         * @description Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages.
+         * @description Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages. Archived and deleted scopes are left out unless they are asked for.
          */
         get: operations["listScopes"];
         put?: never;
@@ -909,8 +909,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete a group that nothing uses.
-         * @description Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+         * Delete an archived application or group, and keep its history.
+         * @description Needs `scope.manage` at the scope and its home. For a group in which nothing lives, `group.manage` at both is enough. Everything beneath the scope is deleted with it, and nothing can be restored afterwards. Its name, path, revisions, releases, and audit records stay readable, and its slug becomes free. Grants, policies, and inclusions that name it end. Fails with `scope_active` unless it is archived, with `confirmation_mismatch` unless `confirm` is its exact path, and with `scope_in_use` while an instance has not been removed yet.
          */
         delete: operations["deleteScope"];
         options?: never;
@@ -920,6 +920,56 @@ export interface paths {
          * @description Moving a scope gives it another home, which changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that the caller may not give. Renaming publishes nothing.
          */
         patch: operations["updateScope"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read what archiving a scope would cover, or what stops its restoration.
+         * @description Needs `config.read` at the scope for every environment. For a scope that is in use it counts what archiving it would cover. For an archived one it counts what restoring it would bring back, and lists the violations that its configuration would have in the present tree.
+         */
+        get: operations["getScopeArchive"];
+        put?: never;
+        /**
+         * Archive an application or group, with everything beneath it.
+         * @description Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+         */
+        post: operations["archiveScope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived application or group.
+         * @description Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+         */
+        post: operations["restoreScope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/workspaces/{workspaceId}/scopes/{scopeId}/contents": {
@@ -4994,6 +5044,18 @@ export interface components {
             includes: boolean;
             /** Format: date-time */
             createdAt: string;
+            /** Format: date-time */
+            archivedAt?: string;
+            /**
+             * Format: uuid
+             * @description The scope that was archived, which is this one or a group above it. Restoring that scope restores this one.
+             */
+            archivedWith?: string;
+            /**
+             * Format: date-time
+             * @description Only its history remains.
+             */
+            deletedAt?: string;
         };
         /** @enum {string} */
         ScopeKind: "root" | "group" | "application";
@@ -5014,6 +5076,30 @@ export interface components {
             parentId?: string;
             slug?: components["schemas"]["Slug"];
             name?: components["schemas"]["DisplayName"];
+        };
+        ScopeArchive: {
+            /** @description Groups that are covered, including the scope itself. */
+            groups: number;
+            /** @description Applications that are covered, including the scope itself. */
+            applications: number;
+            /** @description Instances that have not been removed. */
+            instances: number;
+            /** @description What stops the restoration. Empty for a scope that is not archived. */
+            violations: components["schemas"]["Violation"][];
+        };
+        ScopeArchival: {
+            /**
+             * @description Scale every target beneath the scope to zero.
+             * @default false
+             */
+            retireInstances?: boolean;
+        };
+        ScopeRestoration: {
+            /**
+             * @description Restore although the configuration cannot be resolved, for example to repair it.
+             * @default false
+             */
+            allowViolations?: boolean;
         };
         /** @enum {string} */
         EntryKind: "file" | "patch" | "exclusion" | "variable" | "workload" | "asset";
@@ -6482,7 +6568,7 @@ export interface components {
         /** @enum {string} */
         ProposalState: "open" | "published" | "rejected" | "cancelled";
         /** @enum {string} */
-        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete" | "instance_grant.create" | "instance_grant.delete" | "instance_access.approve" | "grant.update" | "group.update";
+        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete" | "instance_grant.create" | "instance_grant.delete" | "instance_access.approve" | "grant.update" | "group.update" | "scope.archive" | "scope.restore" | "scope.delete";
         /** @description One administrative request, with the properties its own endpoint takes. */
         ProposalChange: {
             action: components["schemas"]["ProposalAction"];
@@ -6511,6 +6597,10 @@ export interface components {
             approval?: components["schemas"]["InstanceAccessChoice"];
             grantUpdate?: components["schemas"]["GrantUpdate"];
             group?: components["schemas"]["GroupUpdate"];
+            archival?: components["schemas"]["ScopeArchival"];
+            restoration?: components["schemas"]["ScopeRestoration"];
+            /** @description The exact path of a scope to delete. */
+            confirmation?: string;
         };
         /** @description Takes either a draft or a change. */
         ProposalCreate: {
@@ -9687,6 +9777,10 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Include archived scopes. */
+                archived?: boolean;
+                /** @description Include archived and deleted scopes. Several may have the same path. */
+                deleted?: boolean;
             };
             header?: never;
             path: {
@@ -9761,7 +9855,10 @@ export interface operations {
     };
     deleteScope: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description The exact path of the scope, such as `bukkit/practice/lobby`. */
+                confirm: string;
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -9771,7 +9868,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Group deleted */
+            /** @description Scope deleted */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -9794,6 +9891,86 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ScopeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Scope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getScopeArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archive */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeArchive"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    archiveScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeArchival"];
+            };
+        };
+        responses: {
+            /** @description Scope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeRestoration"];
             };
         };
         responses: {

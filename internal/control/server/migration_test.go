@@ -139,8 +139,8 @@ func TestAccessMigrationsMoveBothWays(t *testing.T) {
 // Upgrading records nothing about earlier moves, so old revisions use the tree of the upgrade. Downgrading loses the
 // recorded homes in the same way but keeps every revision.
 func TestScopeMoveMigrationKeepsRevisions(t *testing.T) {
-	// The server needs the schema of groups as well.
-	const before, after = 147, 149
+	// The server needs every later schema as well.
+	const before, after = 147, 180
 
 	control := controltest.Start(t)
 	root := control.Setup(t)

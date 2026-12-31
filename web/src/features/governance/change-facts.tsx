@@ -223,6 +223,39 @@ export function ChangeFacts({change, directory, open}: FactsProps): ReactElement
         );
     }
 
+    if (action === "scope.archive") {
+        return (
+            <dl className="border-t border-edge">
+                <Fact label="Instances">
+                    {change.archival?.retireInstances === true
+                        ? "Every instance is retired. Its data is retained as usual."
+                        : "Refused while an instance exists."}
+                </Fact>
+                <Fact label="Settings and history">Kept, and can be restored</Fact>
+            </dl>
+        );
+    }
+
+    if (action === "scope.restore") {
+        return (
+            <dl className="border-t border-edge">
+                <Fact label="Configuration">
+                    {change.restoration?.allowViolations === true
+                        ? "Restored even when it does not fit what is in use now."
+                        : "Must fit what is in use now."}
+                </Fact>
+            </dl>
+        );
+    }
+
+    if (action === "scope.delete") {
+        return (
+            <p className="text-ink-soft">
+                It can never be restored. Its revisions, releases, and audit records stay readable.
+            </p>
+        );
+    }
+
     if (action === "retention.update" && retention?.days !== undefined) {
         return <p className="text-ink-soft">Older records are removed for good. An export keeps them elsewhere.</p>;
     }

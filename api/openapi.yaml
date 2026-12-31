@@ -858,10 +858,12 @@ paths:
       summary: List the scope tree.
       description: >-
         Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes
-        its children, including across pages.
+        its children, including across pages. Archived and deleted scopes are left out unless they are asked for.
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
+        - {name: archived, in: query, description: Include archived scopes., schema: {type: boolean, default: false}}
+        - {name: deleted, in: query, description: 'Include archived and deleted scopes. Several may have the same path.', schema: {type: boolean, default: false}}
       responses:
         '200': {description: Scopes, content: {application/json: {schema: {$ref: '#/components/schemas/ScopePage'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -911,13 +913,73 @@ paths:
       operationId: deleteScope
       x-audit: scope.deleted
       tags: [workspaces]
-      summary: Delete a group that nothing uses.
+      summary: Delete an archived application or group, and keep its history.
       description: >-
-        Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has
-        its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it.
-        The details list the uses that the caller can see and count the others. Included members are unaffected.
+        Needs `scope.manage` at the scope and its home. For a group in which nothing lives, `group.manage` at both is
+        enough. Everything beneath the scope is deleted with it, and nothing can be restored afterwards. Its name, path,
+        revisions, releases, and audit records stay readable, and its slug becomes free. Grants, policies, and
+        inclusions that name it end. Fails with `scope_active` unless it is archived, with `confirmation_mismatch`
+        unless `confirm` is its exact path, and with `scope_in_use` while an instance has not been removed yet.
+      parameters:
+        - {name: confirm, in: query, required: true, description: 'The exact path of the scope, such as `bukkit/practice/lobby`.', schema: {type: string, minLength: 1, maxLength: 4000}}
       responses:
-        '204': {description: Group deleted}
+        '204': {description: Scope deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/archive:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: getScopeArchive
+      x-rate-limit: expensive
+      tags: [workspaces]
+      summary: Read what archiving a scope would cover, or what stops its restoration.
+      description: >-
+        Needs `config.read` at the scope for every environment. For a scope that is in use it counts what archiving it
+        would cover. For an archived one it counts what restoring it would bring back, and lists the violations that its
+        configuration would have in the present tree.
+      responses:
+        '200': {description: Archive, content: {application/json: {schema: {$ref: '#/components/schemas/ScopeArchive'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: archiveScope
+      x-audit: scope.archived
+      tags: [workspaces]
+      summary: Archive an application or group, with everything beneath it.
+      description: >-
+        Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived
+        scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history,
+        settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target
+        beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs
+        `target.write` there. Their data is retained like that of every removed instance.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ScopeArchival'}}}
+      responses:
+        '200': {description: Scope, content: {application/json: {schema: {$ref: '#/components/schemas/Scope'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    post:
+      operationId: restoreScope
+      x-audit: scope.restored
+      x-rate-limit: expensive
+      tags: [workspaces]
+      summary: Restore an archived application or group.
+      description: >-
+        Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes
+        no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration
+        unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails
+        with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ScopeRestoration'}}}
+      responses:
+        '200': {description: Scope, content: {application/json: {schema: {$ref: '#/components/schemas/Scope'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/scopes/{scopeId}/contents:
@@ -4740,6 +4802,9 @@ components:
         path: {type: string, description: 'Slugs from the root, such as `bukkit/practice/lobby`. Empty for the root.'}
         includes: {type: boolean, description: 'Whether it includes members directly or has a rule. Listing its members shows them.'}
         createdAt: {type: string, format: date-time}
+        archivedAt: {type: string, format: date-time}
+        archivedWith: {type: string, format: uuid, description: 'The scope that was archived, which is this one or a group above it. Restoring that scope restores this one.'}
+        deletedAt: {type: string, format: date-time, description: Only its history remains.}
     ScopeKind: {type: string, enum: [root, group, application]}
     ScopePage:
       type: object
@@ -4762,6 +4827,22 @@ components:
         parentId: {type: string, format: uuid}
         slug: {$ref: '#/components/schemas/Slug'}
         name: {$ref: '#/components/schemas/DisplayName'}
+    ScopeArchive:
+      type: object
+      required: [groups, applications, instances, violations]
+      properties:
+        groups: {type: integer, description: 'Groups that are covered, including the scope itself.'}
+        applications: {type: integer, description: 'Applications that are covered, including the scope itself.'}
+        instances: {type: integer, description: Instances that have not been removed.}
+        violations: {type: array, description: 'What stops the restoration. Empty for a scope that is not archived.', items: {$ref: '#/components/schemas/Violation'}}
+    ScopeArchival:
+      type: object
+      properties:
+        retireInstances: {type: boolean, default: false, description: Scale every target beneath the scope to zero.}
+    ScopeRestoration:
+      type: object
+      properties:
+        allowViolations: {type: boolean, default: false, description: 'Restore although the configuration cannot be resolved, for example to repair it.'}
 
     EntryKind: {type: string, enum: [file, patch, exclusion, variable, workload, asset]}
     Entry:
@@ -6141,7 +6222,7 @@ components:
         - ProposalCancelled
     ProposalAction:
       type: string
-      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update, audit.restart, destination.update, destination.delete, role.update, group_mapping.create, group_mapping.delete, content_retention.update, webhook.update, webhook.delete, instance_grant.create, instance_grant.delete, instance_access.approve, grant.update, group.update]
+      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update, audit.restart, destination.update, destination.delete, role.update, group_mapping.create, group_mapping.delete, content_retention.update, webhook.update, webhook.delete, instance_grant.create, instance_grant.delete, instance_access.approve, grant.update, group.update, scope.archive, scope.restore, scope.delete]
       x-enum-varnames:
         - ActionPolicyCreate
         - ActionPolicyUpdate
@@ -6165,6 +6246,9 @@ components:
         - ActionInstanceAccessApprove
         - ActionGrantUpdate
         - ActionGroupUpdate
+        - ActionScopeArchive
+        - ActionScopeRestore
+        - ActionScopeDelete
     ProposalChange:
       type: object
       description: >-
@@ -6188,6 +6272,9 @@ components:
         approval: {$ref: '#/components/schemas/InstanceAccessChoice'}
         grantUpdate: {$ref: '#/components/schemas/GrantUpdate'}
         group: {$ref: '#/components/schemas/GroupUpdate'}
+        archival: {$ref: '#/components/schemas/ScopeArchival'}
+        restoration: {$ref: '#/components/schemas/ScopeRestoration'}
+        confirmation: {type: string, minLength: 1, maxLength: 4000, description: The exact path of a scope to delete.}
     ProposalCreate:
       type: object
       description: >-

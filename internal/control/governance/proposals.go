@@ -746,9 +746,9 @@ func (handler *Handler) rehearseChange(
 	return access.Change{}, err
 }
 
-// runChange makes a change in a transaction that commits only when the conclusion is nil. A move validates everything
-// beneath the scope before it locks anything, so it opens its own transactions. The gate ends its trial run as well, and
-// a move that would change nothing fails without the conclusion.
+// runChange makes a change in a transaction that commits only when the conclusion is nil. A move or a restoration
+// validates everything beneath the scope before it locks anything, so it opens its own transactions. The gate ends its
+// trial run as well, and a move that would change nothing fails without the conclusion.
 func (handler *Handler) runChange(
 	ctx context.Context,
 	workspace uuid.UUID,
@@ -757,6 +757,10 @@ func (handler *Handler) runChange(
 ) error {
 	if change.Action == generated.ActionScopeMove && change.ResourceID != nil && change.ParentID != nil {
 		return handler.scopes.MoveScope(ctx, workspace, *change.ResourceID, *change.ParentID)
+	}
+
+	if change.Action == generated.ActionScopeRestore && change.ResourceID != nil && change.Restoration != nil {
+		return handler.scopes.RestoreTree(ctx, workspace, *change.ResourceID, *change.Restoration)
 	}
 
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
@@ -823,6 +827,10 @@ func (handler *Handler) performChange(
 		_, err = handler.members.ChangeGrant(ctx, tx, workspace, resource, *change.GrantUpdate)
 	case change.Action == generated.ActionGroupUpdate && change.Group != nil:
 		err = handler.groups.ChangeContents(ctx, tx, workspace, resource, *change.Group)
+	case change.Action == generated.ActionScopeArchive && change.Archival != nil:
+		err = handler.scopes.ArchiveTree(ctx, tx, workspace, resource, *change.Archival)
+	case change.Action == generated.ActionScopeDelete && change.Confirmation != nil:
+		err = handler.scopes.DeleteTree(ctx, tx, workspace, resource, *change.Confirmation)
 	case change.Action == generated.ActionInstanceGrantDelete:
 		err = handler.members.RemoveInstanceGrant(ctx, tx, workspace, resource)
 	case change.Action == generated.ActionInstanceAccessApprove && change.Approval != nil:

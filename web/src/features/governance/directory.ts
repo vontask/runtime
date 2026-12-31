@@ -3,6 +3,7 @@ import {useMemo} from "react";
 
 import {grantsQuery, membersQuery, policiesQuery, rolesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {findUsed, useFormer} from "@/features/scopes/former";
 import {describePath} from "@/features/scopes/place-field";
 
 import type {Directory} from "./change-text";
@@ -22,6 +23,8 @@ export function useDirectory(): Lookup {
     const roles = useQuery({...rolesQuery(id), enabled: administers});
     const policies = useQuery({...policiesQuery(id), enabled: holds("config.read")});
 
+    const former = useFormer();
+
     return useMemo(() => {
         const names = new Map((members.data ?? []).map(member => [member.userId, member.name]));
         const subjects = new Map((grants.data ?? []).map(({subject}) => [subject.id, subject.name]));
@@ -35,7 +38,9 @@ export function useDirectory(): Lookup {
             nameScope: scopeId => {
                 const node = scopeId === undefined ? undefined : findScope(scopeId);
 
-                return node === undefined ? undefined : describePath(node, name).replace(/^All/, "all");
+                return node === undefined
+                    ? former.get(scopeId ?? "")?.path
+                    : describePath(node, name).replace(/^All/, "all");
             },
             nameContainer: scopeId => {
                 const node = scopeId === undefined ? undefined : findScope(scopeId);
@@ -47,9 +52,10 @@ export function useDirectory(): Lookup {
                 return node.parent === undefined ? name : describePath(node, name);
             },
             nameSubject: subjectId => names.get(subjectId ?? "") ?? subjects.get(subjectId ?? ""),
+            findUsed: scopeId => findUsed(former, known => findScope(known) !== undefined, scopeId),
             findPolicy: policyId => policies.data?.find(policy => policy.id === policyId),
             findGrant: grantId => grants.data?.find(grant => grant.id === grantId),
             findRole: roleId => roleId === undefined ? undefined : roles.data?.items.find(role => role.id === roleId),
         };
-    }, [members.data, grants.data, roles.data, policies.data, principal, findScope, name]);
+    }, [members.data, grants.data, roles.data, policies.data, principal, findScope, name, former]);
 }

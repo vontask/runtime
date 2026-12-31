@@ -119,6 +119,16 @@ const apps = {
 
 export const scopes: Schema<"Scope">[] = [root, bots, games, web, survival, ...Object.values(apps)];
 
+const seasonal: Schema<"Scope"> = {...scope("Seasonal", "seasonal", "group", games), archivedAt: ago(60 * 24 * 9)};
+
+/** A group archived with an application in it, and an application that was archived in that group before. */
+export const formerScopes: Schema<"Scope">[] = [
+    {...seasonal, archivedWith: seasonal.id},
+    {...scope("Harvest", "harvest", "application", seasonal), archivedAt: ago(60 * 24 * 9), archivedWith: seasonal.id},
+    ...[scope("Lanterns", "lanterns", "application", seasonal)]
+        .map(item => ({...item, archivedAt: ago(60 * 24 * 40), archivedWith: item.id})),
+];
+
 function environment(name: string, slug: string): Schema<"Environment"> {
     return {id: uuid(slug), slug, name, createdAt: ago(60 * 24 * 80)};
 }

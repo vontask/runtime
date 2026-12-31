@@ -116,16 +116,21 @@ func (cli *console) scoped(ctx context.Context) (*client.Client, uuid.UUID, erro
 	return api, found.ID, err
 }
 
-func (cli *console) branches(ctx context.Context, space uuid.UUID) ([]record[client.Scope], error) {
-	if cli.tree != nil {
+// branches lists the tree with archived scopes, which commands can still name. Deleted ones may share a path with others.
+func (cli *console) branches(ctx context.Context, space uuid.UUID, deleted bool) ([]record[client.Scope], error) {
+	if cli.tree != nil && !deleted {
 		return cli.tree, nil
 	}
 
 	items, err := all[client.Scope](func(limit *int, cursor *string) (*http.Response, error) {
-		return cli.api.ListScopes(ctx, space, &client.ListScopesParams{Limit: limit, Cursor: cursor})
+		return cli.api.ListScopes(ctx, space, &client.ListScopesParams{
+			Limit: limit, Cursor: cursor, Archived: new(true), Deleted: &deleted,
+		})
 	})
 
-	cli.tree = items
+	if !deleted {
+		cli.tree = items
+	}
 
 	return items, err
 }
@@ -140,7 +145,7 @@ func (cli *console) scope(ctx context.Context, space uuid.UUID, reference string
 		return uuid.Nil, usage("A scope path or ID is required.")
 	}
 
-	items, err := cli.branches(ctx, space)
+	items, err := cli.branches(ctx, space, false)
 
 	if err != nil {
 		return uuid.Nil, err
@@ -164,7 +169,14 @@ func (cli *console) scope(ctx context.Context, space uuid.UUID, reference string
 	exact := slices.ContainsFunc(items, func(item record[client.Scope]) bool { return item.value.Path == trimmed })
 
 	if !exact && !strings.Contains(trimmed, "/") {
-		keys = append(keys, func(item client.Scope) string { return item.Slug })
+		keys = append(keys, func(item client.Scope) string {
+			// An archived scope needs its path, so that it never makes the slug of another one ambiguous.
+			if item.ArchivedAt != nil {
+				return ""
+			}
+
+			return item.Slug
+		})
 	}
 
 	found, err := match("scope", trimmed, items, identify, keys...)

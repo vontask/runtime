@@ -7,6 +7,7 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 - [Concepts](#concepts) - **Mandatory:** The vocabulary used in code, the API, and the dashboard.
 - [Desired and observed state](#desired-and-observed-state) - **Mandatory:** Two records that must never overwrite each other.
 - [Scopes](#scopes) - **Mandatory:** The tree that carries both inheritance and permissions.
+- [Archiving and deleting](#archiving-and-deleting) - **Mandatory:** Taking a scope out of use, restoring it, and what remains of it.
 - [Drafts and revisions](#drafts-and-revisions) - **Mandatory:** Atomic publication and optimistic conflicts.
 - [Reverting](#reverting) - **Mandatory:** Returning to a revision or undoing one, and what is left out.
 - [Permissions](#permissions) - **Mandatory:** Roles, grants, delegation, and impact-based authorisation.
@@ -62,6 +63,46 @@ Moving a scope changes what it inherits, so it publishes a revision and is autho
 it. A revision includes the tree as it was. Permissions and governance always use the present tree. Renaming a scope
 changes no configuration and publishes nothing, because releases contain no slugs.
 
+## Archiving and deleting
+
+An application or a group is archived together with everything in use that lives beneath it. The root cannot be. This
+needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough.
+
+An archived scope is out of use and keeps everything it holds:
+
+- Ordinary lists leave it out. A list that asks for archived scopes includes it.
+- Its settings, secrets, targets, and releases cannot be written, deployed, or scaled. Such a request fails with
+  `scope_archived`. Reading remains possible with the same permissions.
+- It takes no part in resolution for a preview or publication, so it can neither block one nor appear in its impact. A
+  draft that still changes it cannot be published until those changes are removed. Older revisions show it as before.
+- Groups that include it, and rules that would match it, receive nothing from it, and access to its instances through
+  those groups ends.
+- Its slug stays taken, so that it can return to the same path.
+
+Archiving is refused with `scope_in_use` while a target beneath it wants instances or an instance has not been removed.
+The request can ask to retire them, which also needs `target.write`. Every target is then scaled to zero, and agents
+remove the instances as after any other scaling, with their data retained. Unfinished deployments are cancelled in any
+case.
+
+**Restoring** brings back what was archived in the same step. A scope beneath it that had been archived before stays
+archived. If the group that it lives in is archived, that group comes first, and the request fails with `home_archived`.
+The configuration of every restored application is resolved in the present tree, because its groups may have changed or
+moved. A violation refuses the restoration with `configuration_invalid`, unless the request allows it so that the
+configuration can be repaired afterwards. Restoring publishes no revision and starts nothing. Targets keep zero
+replicas, and access that groups gave to its instances is assessed again.
+
+**Deleting** is possible only for an archived scope from which every instance has been removed. It needs the exact path
+as confirmation, and the same permission at its home as well. Everything beneath it is deleted with it, and nothing can
+be restored. A tombstone remains with its ID, kind, name, and path, so that revisions, releases, deployments, and audit
+records stay readable and keep their place in permissions. Grants, group mappings, inclusions, rules, and policies at
+the scope end. Its assets and templates are archived, and its secrets stay encrypted for old releases but are no longer
+listed. Its slug becomes free, so several tombstones can have the same path.
+
+These three are [administrative changes](change-governance.md#administrative-changes). Each covers a whole subtree in
+one transaction, so many scopes are archived at once by archiving the group that they live in. They are not
+[bulk operations](fleet-management.md#bulk-operations), which record a result for each instance and carry on after a
+failure. A scope is not an instance, and each archived scope is governed as one change.
+
 ## Drafts and revisions
 
 A draft records the workspace revision it began from. Publishing takes the workspace's publication lock, rejects the
@@ -116,6 +157,7 @@ if entries that they cannot read changed as well. If no change remains, no draft
 | `forbidden` | The author lacks `config.read` or `config.write` where the entry is held |
 | `enforcement` | The entry is mandatory now, or was then, and the author lacks `config.enforce` |
 | `environment_archived` | The content belongs to an archived environment. An entry can still be deleted there |
+| `scope_archived` | The entry is held by an archived or deleted scope |
 | `invalid_selector` | The entry selected a scope that is no longer beneath it. Dropping the selector would widen its effect |
 | `secret_unavailable` | The secret, or the version the entry pins, is not available to the author at this place |
 | `asset_unavailable` | The content of the asset version was deleted, or the author may not read it |

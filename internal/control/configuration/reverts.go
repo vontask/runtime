@@ -21,9 +21,9 @@ type span struct {
 	floor, ceiling, base int64
 }
 
-// standing says what the caller may do with one entry and whether its environment is archived.
+// standing says what the caller may do with one entry and whether its environment or its scope is archived.
 type standing struct {
-	readable, writable, enforceable, archived bool
+	readable, writable, enforceable, archived, frozen bool
 }
 
 // skipReasons explains each code of a skipped entry.
@@ -32,6 +32,7 @@ var skipReasons = map[string]string{
 	"forbidden":            "You need the config.read and config.write permissions where this entry is held.",
 	"enforcement":          "This entry is or was mandatory, so changing it needs the config.enforce permission.",
 	"environment_archived": "The environment of this entry is archived.",
+	"scope_archived":       "The application or group that holds this entry is archived or deleted.",
 	"invalid_selector":     "A scope that this entry selected is no longer beneath it.",
 	"secret_unavailable":   "The secret or version is not available to you here.",
 	"asset_unavailable":    "The content of this asset version was deleted, or is not available to you.",
@@ -274,6 +275,8 @@ func planRevert(
 			skip(found, "changed_since")
 		case !standing.writable:
 			skip(found, "forbidden")
+		case standing.frozen:
+			skip(found, "scope_archived")
 		case enforced && !standing.enforceable:
 			skip(found, "enforcement")
 		case standing.archived && !wanted.deleted:
@@ -312,7 +315,8 @@ func readStandings(
 		SELECT e.id, ` + readableEntry(7) + `,
 			` + access.Clause("e.scope_id", "e.environment_id", 7) + `
 				AND ` + access.Clause("e.scope_id", "e.environment_id", 9) + `,
-			` + access.Clause("e.scope_id", "e.environment_id", 11) + `, coalesce(stage.archived_at IS NOT NULL, false)
+			` + access.Clause("e.scope_id", "e.environment_id", 11) + `, coalesce(stage.archived_at IS NOT NULL, false),
+			s.archived_at IS NOT NULL
 		FROM ` + entrySources(2) + `
 		JOIN scopes s ON s.id = e.scope_id
 		LEFT JOIN environments stage ON stage.id = e.environment_id
@@ -338,7 +342,7 @@ func readStandings(
 	var found standing
 
 	standings := map[uuid.UUID]standing{}
-	fields := []any{&id, &found.readable, &found.writable, &found.enforceable, &found.archived}
+	fields := []any{&id, &found.readable, &found.writable, &found.enforceable, &found.archived, &found.frozen}
 
 	_, err = pgx.ForEachRow(rows, fields, func() error {
 		standings[id] = found

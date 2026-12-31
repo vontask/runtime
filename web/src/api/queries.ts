@@ -75,6 +75,33 @@ export function scopesQuery(workspaceId: string) {
     });
 }
 
+/** What ordinary lists leave out: every scope that is archived or deleted. */
+export function formerScopesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "scope", "former"],
+        queryFn: async ({signal}) => {
+            const scopes = await collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/scopes", {
+                signal,
+                params: {path: {workspaceId}, query: {limit, cursor, deleted: true}},
+            })));
+
+            return scopes.filter(scope => scope.archivedAt !== undefined);
+        },
+        staleTime: 30_000,
+    });
+}
+
+export function scopeArchiveQuery(workspaceId: string, scopeId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "scope", "archive", scopeId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/scopes/{scopeId}/archive", {
+            signal,
+            params: {path: {workspaceId, scopeId}},
+        })),
+        retry: false,
+    });
+}
+
 export function environmentsQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "environment"],

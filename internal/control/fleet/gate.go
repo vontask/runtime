@@ -273,6 +273,10 @@ func (handler *Handler) StartDeployment(ctx context.Context, tx pgx.Tx, workspac
 		return err
 	}
 
+	if err := access.RefuseArchived(ctx, tx, workspace, candidate.Application); err != nil {
+		return err
+	}
+
 	if err := checkCandidate(candidate, owner, state); err != nil {
 		return err
 	}
