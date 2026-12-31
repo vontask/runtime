@@ -97,6 +97,22 @@ tasks:
     cmds:
       - go run ./cmd/devstack contract accept
 
+  docs:dev:
+    desc: Run the public documentation site at http://localhost:4321/docs/runtime
+    cmds:
+      - pnpm -C docs dev
+
+  docs:build:
+    desc: Build the public documentation site into docs/dist
+    cmds:
+      - pnpm -C docs build
+
+  docs:check:
+    desc: Build the public documentation site and run its checks
+    cmds:
+      - pnpm -C docs build
+      - pnpm -C docs check
+
   reset:
     desc: Delete this checkout's development containers, volumes, and .data/
     prompt: This deletes the development database and everything in .data/. Continue?
