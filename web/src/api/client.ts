@@ -28,7 +28,8 @@ interface Outcome<Data> {
     readonly response: Response;
 }
 
-function readFailure(body: unknown, status: number): ApiError {
+/** Explains an unsuccessful response from its body. */
+export function readFailure(body: unknown, status: number): ApiError {
     if (typeof body === "object" && body !== null && "error" in body) {
         const detail = body.error as Partial<Schema<"ErrorDetail">> | null;
 

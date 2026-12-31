@@ -53,7 +53,7 @@ const ALL: Schema<"Permission">[] = [
     "config.publish", "release.create", "deployment.create", "target.write", "instance.control", "secret.write",
     "secret.reveal", "access.manage", "token.manage", "workspace.manage", "environment.manage", "agent.manage",
     "scope.manage", "audit.read", "proposal.review", "policy.manage", "governance.override",
-    "config.enforce",
+    "config.enforce", "console.read", "console.write", "file.read", "file.write",
 ];
 
 export const workspace: Schema<"Workspace"> = {
@@ -143,7 +143,11 @@ function agent(name: string, change: Partial<Schema<"Agent">> = {}): Schema<"Age
         platform: "linux/amd64",
         protocol: 1,
         labels: {region: "syd", disk: "nvme"},
-        providers: [{name: "docker", available: true, capabilities: ["ports", "readiness"]}],
+        providers: [{
+            name: "docker",
+            available: true,
+            capabilities: ["ports", "readiness", "files", "console", "output"],
+        }],
         capacity: {memoryBytes: 64 * GIB, cpuMillis: 16_000},
         reportedAt: ago(0.1),
         createdAt: ago(60 * 24 * 70),
@@ -1389,4 +1393,110 @@ export const masterKeys: Schema<"MasterKeyList"> = {
             usage: {secretVersions: 12, credentials: 0, signInSecrets: 0, auditChains: 1},
         },
     ],
+};
+
+function line(position: number, text: string, extra: Partial<Schema<"ConsoleLine">> = {}): Schema<"ConsoleLine"> {
+    return {
+        position,
+        at: new Date(Date.parse(NOW) - (400 - position) * 900).toISOString(),
+        stream: "stdout",
+        text,
+        dropped: 0,
+        ...extra,
+    };
+}
+
+const ESCAPE = "\u001b[";
+
+const CHATTER: readonly string[] = [
+    `${ESCAPE}32mINFO${ESCAPE}0m  [World] Saved region ${ESCAPE}36mnorthreach/12.-4${ESCAPE}0m in 41 ms`,
+    `${ESCAPE}32mINFO${ESCAPE}0m  [Net] Tamsin joined from the lobby`,
+    `${ESCAPE}2mDEBUG [Tick] 50 ticks in 2,481 ms, 12 entities asleep${ESCAPE}0m`,
+    `${ESCAPE}33mWARN${ESCAPE}0m  [Market] Price feed answered after 2,140 ms`,
+    `${ESCAPE}32mINFO${ESCAPE}0m  [Chat] <Oru> anyone near the ${ESCAPE}1mold lighthouse${ESCAPE}0m?`,
+    `${ESCAPE}35mTRACE${ESCAPE}0m ${ESCAPE}34mhttps://status.tidewater.example${ESCAPE}0m answered 200`,
+];
+
+/** What an application writes, including colours, a trace on the error stream, and lines that were not kept. */
+export const consoleOutput: Schema<"ConsoleOutput"> = {
+    lines: [
+        ...Array.from({length: 60}, (_, index) => line(index + 300, CHATTER[index % CHATTER.length]!)),
+        line(361, "", {dropped: 1284}),
+        line(362, `${ESCAPE}31mERROR${ESCAPE}0m [Market] Could not store 3 offers`, {stream: "stderr"}),
+        line(363, "java.net.SocketTimeoutException: Read timed out", {stream: "stderr"}),
+        line(364, "\tat tidewater.market.Feed.poll(Feed.java:118)", {stream: "stderr"}),
+        line(365, "<img src=x onerror=alert(1)> is text, like everything else here"),
+        line(366, `${ESCAPE}42m OK ${ESCAPE}0m Market recovered, ${ESCAPE}7m3 offers${ESCAPE}0m stored`),
+        line(367, `${ESCAPE}32mINFO${ESCAPE}0m  [World] Autosave finished`),
+    ],
+    next: 368,
+    lost: false,
+    earlier: true,
+};
+
+export const consoleHistory: Schema<"ConsoleOutput"> = {
+    lines: [
+        line(120, `${ESCAPE}33mWARN${ESCAPE}0m  [Market] Price feed answered after 1,020 ms`),
+        line(181, `${ESCAPE}33mWARN${ESCAPE}0m  [Market] Price feed answered after 1,611 ms`),
+        line(243, `${ESCAPE}31mERROR${ESCAPE}0m [Market] Could not store 1 offer`, {stream: "stderr"}),
+        line(303, `${ESCAPE}33mWARN${ESCAPE}0m  [Market] Price feed answered after 2,140 ms`),
+    ],
+    next: 368,
+    lost: false,
+    earlier: true,
+};
+
+function liveEntry(name: string, extra: Partial<Schema<"FileEntry">> = {}): Schema<"FileEntry"> {
+    return {
+        name,
+        kind: "file",
+        size: 2048,
+        modifiedAt: ago(60 * 26),
+        executable: false,
+        managed: false,
+        drifted: false,
+        rendered: false,
+        ...extra,
+    };
+}
+
+const NOTES = "Check the lighthouse quest after the next restart.\nAsk Jonas about the market feed.\n";
+
+export const listings: Readonly<Record<string, Schema<"FileListing">>> = {
+    "": {
+        path: "",
+        truncated: false,
+        entries: [
+            liveEntry("server.jar", {size: 48_300_112, managed: true}),
+            liveEntry("config", {kind: "folder", size: 0, managed: true, rendered: true}),
+            liveEntry("world", {kind: "folder", size: 0, modifiedAt: ago(1)}),
+            liveEntry("logs", {kind: "folder", size: 0, modifiedAt: ago(1)}),
+            liveEntry("server.properties", {size: 912, managed: true, drifted: true, modifiedAt: ago(42)}),
+            liveEntry("credentials.yaml", {size: 311, managed: true, rendered: true}),
+            liveEntry("notes.txt", {size: NOTES.length, modifiedAt: ago(12)}),
+            liveEntry("current", {kind: "link", size: 0}),
+            liveEntry("world-2026-11-29.tar.gz", {size: 734_003_200, modifiedAt: ago(60 * 31)}),
+        ],
+    },
+    config: {path: "config", truncated: false, entries: [liveEntry("market.yaml", {managed: true})]},
+    empty: {path: "empty", truncated: false, entries: []},
+};
+
+export const texts: Readonly<Record<string, string>> = {
+    "notes.txt": NOTES,
+    "server.properties": "max-players=120\nmotd=Welcome to Northreach\nview-distance=12\n",
+    "credentials.yaml": "market:\n  token: example\n",
+};
+
+export function fileText(path: string, content = texts[path] ?? ""): Schema<"FileText"> {
+    const found = listings[""]!.entries.find(item => item.name === path);
+
+    return {path, content, digest: content.length.toString(16).padStart(64, "0"), entry: found ?? liveEntry(path)};
+}
+
+export const fileChange: Schema<"FileChange"> = {
+    sessionId: uuid("session/change"),
+    changed: 1,
+    skipped: 0,
+    digest: "f".repeat(64),
 };

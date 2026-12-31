@@ -2,7 +2,11 @@
 
 package e2e
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 // TestDashboard drives the built dashboard in a browser, and checks its effects outside the browser.
 func TestDashboard(t *testing.T) {
@@ -30,10 +34,29 @@ func TestDashboard(t *testing.T) {
 		t.Errorf("one deployment started the application %d times", count-before)
 	}
 
+	stack.web("playwright", "test", "--config", "playwright.live.config.ts", "sessions")
+	app.edited()
+
 	stack.web("playwright", "test", "--config", "playwright.live.config.ts", "operations")
 	app.survived()
 
 	app.search()
+}
+
+// edited checks on the machine what the browser wrote to the live directory.
+func (app *journey) edited() {
+	app.t.Helper()
+
+	const want = "Berth 4 is free. Ask the pilot."
+
+	content, err := os.ReadFile(filepath.Join(app.directory, "notes.txt"))
+	if err != nil {
+		app.t.Fatal(err)
+	}
+
+	if string(content) != want {
+		app.t.Errorf("notes.txt holds %q, want %q", content, want)
+	}
 }
 
 // survived checks outside the browser that revoking the agent left the application running.

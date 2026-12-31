@@ -389,7 +389,7 @@ channel and milestones 7 and 8.
 - [ ] Data paths a template or administrator protects from delegated users
 - [x] Live file changes subject to ownership, permissions, and governance
 - [ ] Live file changes subject to Loop
-- [ ] Console and file screens in the dashboard
+- [x] Console and file screens in the dashboard
 - [ ] Scheduled operations with time zones, missed-run rules, and recorded results
 - [ ] Backups with schedules, retention, verification, and restoration
 - [ ] Backups protected from retention and removal

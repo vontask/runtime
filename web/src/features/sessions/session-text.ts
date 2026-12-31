@@ -1,0 +1,112 @@
+import {ApiError} from "@/api/client";
+
+export interface SessionText {
+    readonly title: string;
+    readonly detail: string;
+}
+
+/** Refusals whose own message does not say enough to somebody looking at a console or at files. */
+const TEXTS: Readonly<Record<string, SessionText>> = {
+    agent_unreachable: {
+        title: "The agent is not connected",
+        detail: "Runtime cannot reach the machine at the moment. The application may well be running, because it does "
+            + "not depend on this connection.",
+    },
+    approval_required: {
+        title: "A policy requires approval for this",
+        detail: "A live change cannot be approved. Change the configuration instead, where the change can be "
+            + "reviewed, and then deploy it.",
+    },
+    channel_elsewhere: {
+        title: "This server cannot reach the agent",
+        detail: "Another Runtime server holds the agent's connection, and this one does not know its address. An "
+            + "administrator of the installation can set RUNTIME_REPLICA_URL for each server.",
+    },
+    file_exists: {
+        title: "Something with this name already exists",
+        detail: "Choose another name, or replace the existing file.",
+    },
+    file_not_found: {
+        title: "This is no longer here",
+        detail: "It may have been moved or deleted, possibly by the application itself.",
+    },
+    file_not_text: {
+        title: "This file cannot be shown as text",
+        detail: "It holds something other than UTF-8 text. You can download it instead.",
+    },
+    file_too_large: {
+        title: "This file is too large",
+        detail: "Text can be shown and edited up to 1 MiB, and uploads can hold up to 16 GiB.",
+    },
+    forbidden: {
+        title: "You no longer have access",
+        detail: "Your role does not allow this for the application in this environment. A workspace administrator can "
+            + "grant it.",
+    },
+    instance_busy: {
+        title: "The instance is busy",
+        detail: "A deployment or another change is using its files. Nothing was changed, so you can try again in a "
+            + "moment.",
+    },
+    instance_stopped: {
+        title: "The application is not running",
+        detail: "It can receive commands again once it has started.",
+    },
+    instance_unplaced: {
+        title: "The instance has no machine yet",
+        detail: "It is still waiting for an agent that can run it.",
+    },
+    not_deployed: {
+        title: "Nothing has been deployed here yet",
+        detail: "The first deployment creates the instance's files.",
+    },
+    not_found: {
+        title: "This instance no longer exists",
+        detail: "It was removed, or your access to it has ended.",
+    },
+    path_managed: {
+        title: "The active release owns this file",
+        detail: "Changing it here affects only this instance, until the next deployment.",
+    },
+    rate_limited: {
+        title: "Too many requests",
+        detail: "Wait a minute, and then try again.",
+    },
+    secret_protected: {
+        title: "This file may contain secrets",
+        detail: "Runtime wrote variables into it, and your role does not allow you to reveal secret values.",
+    },
+    session_ended: {
+        title: "The session has ended",
+        detail: "Sessions end after 12 hours, or when the instance moves to another machine.",
+    },
+    session_limit: {
+        title: "Too many sessions are open",
+        detail: "One person can have 16 consoles and file requests open at once, and so can everybody who uses one "
+            + "instance together. Close a console in another tab, and then try again.",
+    },
+    session_lost: {
+        title: "The connection to the agent was lost",
+        detail: "If you were making a change, check whether it took effect before you repeat it.",
+    },
+    unauthenticated: {
+        title: "You are signed out",
+        detail: "Sign in again in another tab, and then continue here.",
+    },
+    unreachable: {
+        title: "The Runtime server is not answering",
+        detail: "Running applications are not affected by this.",
+    },
+    unsupported: {
+        title: "The provider does not support this",
+        detail: "The instance runs through a provider that offers no access of this kind.",
+    },
+};
+
+export function explainSession(error: unknown): SessionText {
+    if (!(error instanceof ApiError)) {
+        return {title: "The request failed", detail: error instanceof Error ? error.message : "The reason is unknown."};
+    }
+
+    return TEXTS[error.code] ?? {title: "The agent refused this", detail: error.message};
+}

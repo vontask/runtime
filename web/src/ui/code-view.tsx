@@ -99,12 +99,14 @@ interface ViewProps {
     readonly value: string;
     /** Shows a unified comparison with this earlier text. */
     readonly original?: string | undefined;
+    /** Splits lines only at line feeds, so that a text with mixed line endings keeps each of them. */
+    readonly exact?: boolean;
     /** Makes the editor writable. The value is then only the initial text. */
     readonly onChange?: ((value: string) => void) | undefined;
 }
 
 /** Load through `CodeView` in `code.tsx`, which keeps the editor out of the first download. */
-export default function CodeEditor({label, path, value, original, onChange}: ViewProps): ReactElement {
+export default function CodeEditor({label, path, value, original, exact = false, onChange}: ViewProps): ReactElement {
     const container = useRef<HTMLDivElement>(null);
     const change = useRef(onChange);
     const editable: boolean = onChange !== undefined;
@@ -123,6 +125,7 @@ export default function CodeEditor({label, path, value, original, onChange}: Vie
             state: EditorState.create({
                 doc: value,
                 extensions: [
+                    exact ? EditorState.lineSeparator.of("\n") : [],
                     lineNumbers(),
                     highlightSpecialChars(),
                     history(),
@@ -134,7 +137,7 @@ export default function CodeEditor({label, path, value, original, onChange}: Vie
                     syntaxHighlighting(SYNTAX),
                     pickLanguage(path),
                     THEME,
-                    EditorView.contentAttributes.of({"aria-label": label, ...(editable ? {} : {tabindex: "0"})}),
+                    EditorView.contentAttributes.of({"aria-label": label, tabindex: "0"}),
                     editable
                         ? [
                             highlightActiveLine(),
@@ -159,7 +162,7 @@ export default function CodeEditor({label, path, value, original, onChange}: Vie
         return () => view.destroy();
         // A writable editor owns its text after mounting. Callers change `key` to start again.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [path, label, original, editable, editable ? undefined : value]);
+    }, [path, label, original, exact, editable, editable ? undefined : value]);
 
     return <div ref={container} className="min-w-0" />;
 }

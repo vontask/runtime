@@ -1,0 +1,50 @@
+export interface PathParts {
+    /** The folder that holds the entry. Empty for the live directory itself. */
+    readonly folder: string;
+    readonly name: string;
+}
+
+export function splitPath(path: string): PathParts {
+    const slash: number = path.lastIndexOf("/");
+
+    return {folder: path.slice(0, Math.max(0, slash)), name: path.slice(slash + 1)};
+}
+
+export function joinPath(folder: string, name: string): string {
+    return folder === "" ? name : `${folder}/${name}`;
+}
+
+export interface PathCrumb {
+    readonly name: string;
+    readonly path: string;
+}
+
+/** Lists every folder on the way to a path, and the path itself. */
+export function listCrumbs(path: string): readonly PathCrumb[] {
+    return path === ""
+        ? []
+        : path.split("/").map((name, index, names) => ({name, path: names.slice(0, index + 1).join("/")}));
+}
+
+/** Accepts a folder as people type it, such as `/plugins/`. */
+export function cleanFolder(folder: string): string {
+    return folder.trim().replace(/^[/\s]+|[/\s]+$/g, "");
+}
+
+/** Explains why a name cannot be used. The agent applies the final rules. */
+export function checkName(name: string): string | undefined {
+    if (name === "." || name === "..") {
+        return "This name has a special meaning. Choose another one.";
+    }
+
+    return /[/\\]/.test(name) ? "A name cannot contain a slash." : undefined;
+}
+
+export function checkArchive(name: string): boolean {
+    return /\.(zip|tar\.gz|tgz)$/i.test(name);
+}
+
+/** The address of a file's content. The browser downloads it with the reader's own session. */
+export function buildAddress(workspaceId: string, instanceId: string, path: string): string {
+    return `/api/v1/workspaces/${workspaceId}/instances/${instanceId}/files/content?${new URLSearchParams({path})}`;
+}

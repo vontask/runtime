@@ -5,7 +5,7 @@
 import {expect, test, type Locator, type Page} from "@playwright/test";
 
 import {uuid} from "./fixtures";
-import {serve} from "./serve";
+import {encodeOutput, serve} from "./serve";
 
 const base = "/tidewater";
 const north = uuid("northreach");
@@ -272,4 +272,120 @@ test.describe("with forced colours", () => {
 
         await page.screenshot({path: "../.data/screenshots/forced-colours-dialog.png"});
     });
+});
+
+const peer = `${base}/instances/${uuid("instance/north/production/1")}`;
+
+function output(text: string, count: number, start: number): string {
+    const lines = Array.from({length: count}, (_, index) => ({
+        position: start + index,
+        at: "2026-12-01T02:00:00Z",
+        stream: "stdout" as const,
+        text: `${text} ${index}`,
+        dropped: 0,
+    }));
+
+    return encodeOutput({lines, next: start + count, lost: false, earlier: false});
+}
+
+test("holds the output still for a reader, and returns to the newest from the keyboard", async ({page}) => {
+    await visit(page, `${peer}/console`);
+
+    const log = page.getByRole("log");
+
+    await expect(page.getByText("Autosave finished")).toBeInViewport();
+    await tabTo(page, log);
+    await expectOutline(page);
+    await page.keyboard.press("PageUp");
+    await expect(page.getByText("Paused")).toBeVisible();
+
+    // The browser scrolls smoothly for a key, so the place is known only once that has ended.
+    await page.waitForTimeout(500);
+
+    const top = await log.evaluate(element => element.scrollTop);
+
+    await page.evaluate(event => window.pushConsole(event), output("later", 40, 400));
+    await expect(page.getByRole("button", {name: "40 lines below"})).toBeVisible();
+
+    expect(Math.abs(await log.evaluate(element => element.scrollTop) - top)).toBeLessThan(2);
+
+    await tabTo(page, page.getByRole("button", {name: "40 lines below"}));
+    await page.keyboard.press("Enter");
+
+    await expect(page.getByText("later 39", {exact: true})).toBeInViewport();
+    await expect(log).toBeFocused();
+    await expect(page.getByRole("status").filter({hasText: "Live"})).toBeVisible();
+});
+
+test("draws only what is visible while output floods in", async ({page}) => {
+    await visit(page, `${peer}/console`);
+    await expect(page.getByText("Autosave finished")).toBeVisible();
+
+    await page.evaluate(events => events.forEach(event => window.pushConsole(event)), Array.from(
+        {length: 60},
+        (_, index) => output(`flood ${index}`, 500, 1000 + index * 500),
+    ));
+
+    await expect(page.getByText("flood 59 499", {exact: true})).toBeInViewport();
+
+    expect(await page.getByRole("log").locator("[data-key]").count()).toBeLessThan(120);
+});
+
+test("continues after a lost connection where the output stopped", async ({page}) => {
+    await visit(page, `${peer}/console`);
+    await expect(page.getByText("Autosave finished")).toBeVisible();
+
+    await page.evaluate(() => window.dropConsole());
+    await expect(page.getByRole("status").filter({hasText: "Reconnecting"})).toBeVisible();
+    await expect(page.getByRole("status").filter({hasText: "Live"})).toBeVisible();
+
+    expect(await page.evaluate(() => window.consoleRequests)).toEqual([null, "368"]);
+
+    await expect(page.getByText("Autosave finished")).toBeVisible();
+});
+
+test("recalls earlier commands, announces what follows one, and stores none", async ({page}) => {
+    await serve(page, {[`POST instances/${uuid("instance/north/production/1")}/console/commands`]: {}});
+    await page.goto(`${peer}/console`);
+
+    const command = page.getByLabel("Command");
+
+    await command.fill("say secret-greeting");
+    await page.keyboard.press("Enter");
+    await expect(command).toHaveValue("");
+    await page.evaluate(event => window.pushConsole(event), output("heard", 2, 400));
+    await expect(page.getByRole("status").filter({hasText: "heard 1"})).toBeAttached();
+
+    await page.getByRole("link", {name: "Files", exact: true}).click();
+    await page.getByRole("link", {name: "Console", exact: true}).click();
+    await command.fill("draft");
+    await page.keyboard.press("ArrowUp");
+    await expect(command).toHaveValue("say secret-greeting");
+    await page.keyboard.press("ArrowDown");
+    await expect(command).toHaveValue("draft");
+
+    const stored = await page.evaluate(() => JSON.stringify([{...localStorage}, {...sessionStorage}, history.state]));
+
+    expect(stored).not.toContain("secret-greeting");
+});
+
+test("warns before unsaved text is lost, and moves focus with the folder", async ({page}) => {
+    await visit(page, `${peer}/files`);
+
+    const link = page.getByRole("link", {name: "notes.txt"});
+
+    await tabTo(page, link);
+    await page.keyboard.press("Enter");
+    await expect(page.locator("[aria-current=page]", {hasText: "notes.txt"})).toBeFocused();
+
+    await page.locator(".cm-content").click();
+    await page.keyboard.type("Mine. ");
+    await page.getByRole("navigation", {name: "Folder"}).getByRole("link", {name: "All files"}).click();
+    await expect(page.getByRole("dialog", {name: "Leave without saving?"})).toBeVisible();
+    await page.getByRole("button", {name: "Keep editing"}).click();
+    await expect(page.locator(".cm-content")).toContainText("Mine. ");
+
+    await page.getByRole("navigation", {name: "Folder"}).getByRole("link", {name: "All files"}).click();
+    await page.getByRole("button", {name: "Leave", exact: true}).click();
+    await expect(link).toBeFocused();
 });

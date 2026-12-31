@@ -3,7 +3,7 @@ import {expect, test, type Page} from "@playwright/test";
 
 import * as data from "./fixtures";
 import {changes, preview, principal, uuid} from "./fixtures";
-import {refuse, serve, Status, type Overrides} from "./serve";
+import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
 
 const OUTPUT = "../.data/screenshots";
 
@@ -88,7 +88,167 @@ async function openAction(page: Page, menu: string, item: string): Promise<void>
     await expect(page.getByRole("dialog")).toBeVisible();
 }
 
+const SESSION = `instances/${uuid("instance/north/production/1")}`;
+
+const PEER = `${base}/${SESSION}`;
+
+const STOPPED = {
+    ...data.instances.find(item => SESSION.endsWith(item.id))!,
+    desired: {...data.instances[0]!.desired, running: false},
+    observed: {...data.instances[0]!.observed, state: "stopped", ready: false},
+};
+
+/** Opens the notes, changes them, and saves. */
+async function editNotes(page: Page): Promise<void> {
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.type("Order more lamp oil.");
+    await page.getByRole("button", {name: "Save"}).click();
+}
+
 const SCREENS: readonly Screen[] = [
+    {
+        name: "console",
+        path: `${PEER}/console`,
+        act: page => expect(page.getByText("Autosave finished")).toBeVisible(),
+    },
+    {
+        name: "console-paused",
+        path: `${PEER}/console`,
+        act: async page => {
+            await expect(page.getByText("Autosave finished")).toBeVisible();
+            await page.getByRole("button", {name: "Times"}).click();
+            await page.getByRole("log").evaluate(element => element.scrollBy({top: -160}));
+            await expect(page.getByRole("button", {name: "Newest output"})).toBeVisible();
+
+            await page.evaluate(event => window.pushConsole(event), encodeOutput({
+                ...data.consoleOutput,
+                lines: data.consoleOutput.lines.slice(-3).map((line, index) => ({...line, position: 370 + index})),
+                next: 374,
+            }));
+
+            await expect(page.getByRole("button", {name: "3 lines below"})).toBeVisible();
+        },
+    },
+    {
+        name: "console-search",
+        path: `${PEER}/console`,
+        act: async page => {
+            await page.getByLabel("Search the output").fill("market");
+            await page.keyboard.press("Enter");
+            await expect(page.getByText("4 lines or more")).toBeVisible();
+        },
+    },
+    {
+        name: "console-stopped",
+        path: `${PEER}/console`,
+        overrides: {[SESSION]: STOPPED},
+        act: page => expect(page.getByText("The application is not running")).toBeVisible(),
+    },
+    {
+        name: "console-unreachable",
+        path: `${PEER}/console`,
+        overrides: {[`${SESSION}/console/stream`]: refuse(503, "agent_unreachable", "The agent is not connected.")},
+        act: page => expect(page.getByText("The agent is not connected")).toBeVisible(),
+    },
+    {
+        name: "console-limited",
+        path: `${PEER}/console`,
+        overrides: {[`${SESSION}/console/stream`]: refuse(429, "session_limit", "Too many sessions are open.")},
+        act: page => expect(page.getByText("Too many sessions are open")).toBeVisible(),
+    },
+    {
+        name: "console-read-only",
+        path: `${PEER}/console`,
+        overrides: {me: principal(["config.read", "instance.read", "console.read"])},
+        act: page => expect(page.getByText("does not allow you to send commands")).toBeVisible(),
+    },
+    {
+        name: "console-forbidden",
+        path: `${PEER}/console`,
+        overrides: {me: principal(["config.read", "instance.read"])},
+        act: page => expect(page.getByText("You cannot read this console")).toBeVisible(),
+    },
+    {
+        name: "files",
+        path: `${PEER}/files`,
+        act: page => expect(page.getByRole("link", {name: "notes.txt"})).toBeVisible(),
+    },
+    {
+        name: "files-selected",
+        path: `${PEER}/files`,
+        act: async page => {
+            await page.getByRole("checkbox", {name: "Select notes.txt"}).check();
+            await page.getByRole("checkbox", {name: "Select logs"}).check();
+            await expect(page.getByText("2 selected")).toBeVisible();
+        },
+    },
+    {
+        name: "files-delete-managed",
+        path: `${PEER}/files`,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for server.properties"}).click();
+            await page.getByRole("menuitem", {name: "Delete"}).click();
+            await expect(page.getByText("This file comes from the configuration")).toBeVisible();
+        },
+    },
+    {
+        name: "files-upload",
+        path: `${PEER}/files`,
+        act: async page => {
+            await expect(page.getByRole("link", {name: "notes.txt"})).toBeVisible();
+
+            await page.getByLabel("Choose files to upload").setInputFiles([
+                {name: "spawn.schem", mimeType: "application/octet-stream", buffer: Buffer.alloc(180_000)},
+                {name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("Other notes")},
+                {name: "server.properties", mimeType: "text/plain", buffer: Buffer.from("max-players=80")},
+            ]);
+
+            await expect(page.getByText("2 of 3 not uploaded")).toBeVisible();
+        },
+    },
+    {
+        name: "files-empty",
+        path: `${PEER}/files?path=empty`,
+        act: page => expect(page.getByText("This folder is empty")).toBeVisible(),
+    },
+    {
+        name: "file-editor",
+        path: `${PEER}/files?file=notes.txt`,
+        act: async page => {
+            await page.locator(".cm-content").click();
+            await page.keyboard.type("First: ");
+            await expect(page.getByText("Unsaved changes")).toBeVisible();
+        },
+    },
+    {
+        name: "file-managed",
+        path: `${PEER}/files?file=server.properties`,
+        act: page => expect(page.getByRole("button", {name: "Edit on this instance"})).toBeVisible(),
+    },
+    {
+        name: "file-secret",
+        path: `${PEER}/files?file=credentials.yaml`,
+        act: page => expect(page.getByRole("button", {name: "Show the content"})).toBeVisible(),
+    },
+    {
+        name: "file-conflict",
+        path: `${PEER}/files?file=notes.txt`,
+        overrides: {
+            [`PUT ${SESSION}/files/text`]: refuse(409, "file_changed", "The file has changed."),
+        },
+        act: async page => {
+            await expect(page.locator(".cm-content")).toBeVisible();
+
+            await page.route("**/files/text?path=notes.txt", route => route.fulfill({
+                json: data.fileText("notes.txt", data.texts["notes.txt"]!.replace("after the next restart", "today")),
+            }));
+
+            await editNotes(page);
+            await expect(page.getByText("This file changed while you were editing it")).toBeVisible();
+            await expect(page.locator(".cm-content")).toContainText("Order more lamp oil.");
+        },
+    },
     {name: "setup", path: "/setup", overrides: {setup: {required: true}}},
     {name: "sign-in", path: "/sign-in"},
     {

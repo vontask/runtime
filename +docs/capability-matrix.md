@@ -63,7 +63,7 @@ commits and replace the source table in the same change.
 | Crash record with recent output | `LW:server/crash.go` | **Implemented** | Pelican only. `internal/control/fleet/remains_test.go::TestCrashesAreKeptAndBounded`, `internal/agent/docker_native_test.go::TestDockerReportsMemoryExhaustion` |
 | Same state after a machine restart | `W:cmd/root.go` | **Implemented** | `internal/agent/offline_test.go::TestMachineRestartDuringOutageStartsApplications` |
 | Start while the control plane is down | None. `W:server/power.go` needs the panel | **Implemented** | Neither panel offers it. Same test |
-| Live console and history | `W:router/websocket/websocket.go` | **Implemented** | Docker provider, through the API and CLI. History is searchable and survives restarts and crashes. `internal/control/sessions/sessions_test.go::TestConsoleAcrossServers`. See [design choices](#design-choices) |
+| Live console and history | `W:router/websocket/websocket.go` | **Implemented** | Docker provider, through the API, CLI, and dashboard. History is searchable and survives restarts and crashes. `internal/control/sessions/sessions_test.go::TestConsoleAcrossServers`, `web/tests/live/sessions.spec.ts`. See [design choices](#design-choices) |
 | Send console commands | `W:router/router_server.go` | **Implemented** | A permission of its own. The text is never recorded. `internal/control/sessions/sessions_test.go::TestConsoleAcrossServers` |
 | Console output throttling | `W:server/console.go` | **Implemented** | Lines beyond the limit are counted and shown as missing. `internal/agent/session_test.go::TestSessionFloodIsBoundedAndCounted` |
 | Log excerpt through the API | `P2:routes/api-client.php` | **Implemented** | Pterodactyl 2.x only. `GET /console/history`, with a search. `internal/control/sessions/sessions_test.go::TestConsoleAcrossServers` |
@@ -76,7 +76,7 @@ commits and replace the source table in the same change.
 
 | Capability | Evidence | Status | Runtime |
 | --- | --- | --- | --- |
-| Browse, read, and edit files | `W:router/router_server_files.go` | **Implemented** | Docker provider, through the API and CLI. Marks managed, rendered, and drifted files. `internal/control/sessions/sessions_test.go::TestFilesAcrossServers` |
+| Browse, read, and edit files | `W:router/router_server_files.go` | **Implemented** | Docker provider, through the API, CLI, and dashboard. Marks managed, rendered, and drifted files. `internal/control/sessions/sessions_test.go::TestFilesAcrossServers`, `web/tests/live/sessions.spec.ts` |
 | Create, rename, copy, delete, and change mode | `W:router/router_server_files.go` | **Partial** | Copying and changing the mode are missing, and belong to [17C](../ROADMAP.md#phase-c-operational-management). `internal/agent/files/files_test.go::TestMoveAndDelete` |
 | Upload and download through signed links | `W:router/router_download.go`, `W:router/tokens/upload.go` | **Implemented** | Authenticated requests instead of links. `internal/control/sessions/sessions_test.go::TestFilesAcrossServers` |
 | Compress and extract | `W:server/filesystem/compress.go` | **Implemented** | ZIP and gzip-compressed TAR. `internal/agent/files/files_test.go::TestHostileArchivesAreRefusedWhole` |

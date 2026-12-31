@@ -19,6 +19,7 @@ The dashboard is built to WCAG 2.2 AA. This guide says how that is checked and w
 | No sideways scrolling at those sizes, or in a 320 by 256 window, which is 400% zoom of 1280 by 1024 | `screens.spec.ts` | 1.4.4, 1.4.10 |
 | Skip link, keyboard paths, focus order, focus return, visible focus, and no one-character shortcut | `accessibility.spec.ts` | 2.1, 2.4 |
 | A rollout's state and progress in one status region | `accessibility.spec.ts` | 4.1.3 |
+| Console output that holds still for a reader, and the likely answer to a command in a status region | `accessibility.spec.ts` | 2.1, 2.2.2, 4.1.3 |
 | Reduced motion and forced colours | `accessibility.spec.ts` | 1.4.1, 2.3.3 |
 
 A new screen goes into the list in `screens.spec.ts`. A new way of moving around, such as a panel that replaces
@@ -33,6 +34,8 @@ boundaries are drawn, because an outline can exist and still be on the wrong ele
   menu button. Radix alone does this only for its own trigger.
 - **Replaced content** takes focus on its heading, as the configuration editor does. Going back returns focus to what
   was chosen.
+- **Output that keeps arriving** is never announced as a whole, because speech could not keep up. The console is a log
+  with announcements off, and only a few lines that follow a command are read out.
 - **Shortcuts** need a modifier. A single character fires for people who dictate.
 - **Status regions** exist before their text changes. One that arrives together with its text is often not announced.
 - **Backgrounds and shadows** disappear in forced colours. Anything they mark alone needs a rule in the

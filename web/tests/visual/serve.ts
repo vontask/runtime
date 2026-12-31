@@ -71,7 +71,25 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     capacity: () => data.capacity,
     enrolments: () => page(data.enrolments),
     targets: address => page(choose(data.targets, address)),
-    instances: address => {
+    instances: (address, [, id, part, detail]) => {
+        const file = address.searchParams.get("path") ?? "";
+
+        if (part === "console") {
+            return data.consoleHistory;
+        }
+
+        if (part === "files" && detail === undefined) {
+            return data.listings[file] ?? refuse(404, "file_not_found", "The file does not exist.");
+        }
+
+        if (part === "files") {
+            return detail === "text" ? data.fileText(file) : data.fileChange;
+        }
+
+        if (id !== undefined) {
+            return find(data.instances, id);
+        }
+
         const agent = address.searchParams.get("agentId");
 
         return page(choose(data.instances, address).filter(item => agent === null || item.agentId === agent));
@@ -183,9 +201,60 @@ async function answer(route: Route, result: unknown): Promise<void> {
     }
 }
 
+declare global {
+    interface Window {
+        /** Adds an event to the open console, as the server would. */
+        pushConsole: (event: string) => void;
+        /** Closes the open console, as a lost connection would. */
+        dropConsole: () => void;
+        /** The position from which each console connection asked to continue. */
+        consoleRequests: (string | null)[];
+    }
+}
+
+export function encodeOutput(output: typeof data.consoleOutput): string {
+    return `id: ${output.next}\nevent: output\ndata: ${JSON.stringify(output)}\n\n`;
+}
+
+/** A fulfilled route cannot stay open, so an open console is imitated inside the page. */
+async function openConsole(target: Page): Promise<void> {
+    await target.addInitScript(first => {
+        const original = window.fetch.bind(window);
+
+        window.consoleRequests = [];
+
+        window.fetch = (input, init) => {
+            if (!(input instanceof Request) || !input.url.includes("/console/stream")) {
+                return original(input, init);
+            }
+
+            window.consoleRequests.push(input.headers.get("Last-Event-ID"));
+
+            const encoder = new TextEncoder();
+
+            const body = new ReadableStream<Uint8Array>({
+                start: controller => {
+                    window.pushConsole = event => controller.enqueue(encoder.encode(event));
+                    window.dropConsole = () => controller.error(new TypeError("network error"));
+
+                    if (window.consoleRequests.length === 1) {
+                        window.pushConsole(first);
+                    }
+                },
+            });
+
+            return Promise.resolve(new Response(body, {headers: {"Content-Type": "text/event-stream"}}));
+        };
+    }, encodeOutput(data.consoleOutput));
+}
+
 /** Answers the API from fixtures. A request that no fixture covers fails, so a missing one is noticed. */
 export async function serve(target: Page, overrides: Overrides = {}): Promise<void> {
     await target.clock.setFixedTime(data.NOW);
+
+    if (!Object.keys(overrides).some(key => key.endsWith("/console/stream"))) {
+        await openConsole(target);
+    }
 
     await target.route("**/api/v1/**", async route => {
         const address = new URL(route.request().url());

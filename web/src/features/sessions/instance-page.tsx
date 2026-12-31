@@ -1,0 +1,185 @@
+import {useQuery} from "@tanstack/react-query";
+import {Link, useParams} from "@tanstack/react-router";
+import {useState} from "react";
+import type {ReactElement} from "react";
+
+import type {Schema} from "@/api/client";
+import {agentsQuery, instanceQuery} from "@/api/queries";
+import {useWorkspace} from "@/app/workspace";
+import {assessInstance} from "@/features/fleet/condition";
+import {AgentLink, InstanceMenu} from "@/features/fleet/instance-table";
+import {ScopeLink} from "@/features/fleet/scope-link";
+import {Empty, Failure, Pending} from "@/ui/notice";
+import {Page} from "@/ui/page";
+import {Status} from "@/ui/status";
+import {ViewTabs} from "@/ui/view-tabs";
+
+import {rememberCommand} from "./command-field";
+import {ConsoleView} from "./console-view";
+import {FilesView} from "./files-view";
+import {resolveAccess, useProvider, type SessionAccess, type SessionView} from "./session-access";
+
+type Instance = Schema<"Instance">;
+
+const LABELS: Readonly<Record<SessionView, string>> = {console: "Console", files: "Files"};
+
+export function InstancePage(): ReactElement {
+    const {id} = useWorkspace();
+    const {instanceId = ""} = useParams({strict: false});
+    const {data, error, refetch} = useQuery(instanceQuery(id, instanceId));
+
+    if (error !== null && data === undefined) {
+        return <div className="px-4 pt-4 sm:px-8"><Failure error={error} subject="this instance" retry={refetch} /></div>;
+    }
+
+    if (data === undefined) {
+        return <div className="px-4 pt-7 sm:px-8"><Pending /></div>;
+    }
+
+    return <InstanceSession key={data.id} instance={data} />;
+}
+
+function InstanceSession({instance}: {readonly instance: Instance}): ReactElement {
+    const {id, slug, can, holds, findEnvironment} = useWorkspace();
+    const {view: requested} = useParams({strict: false});
+    const agents = useQuery({...agentsQuery(id), enabled: holds("agent.read")});
+
+    /** Kept here so that they survive a look at the files, and nowhere else, because they may hold secrets. */
+    const [commands, setSentCommands] = useState<readonly string[]>([]);
+    const access: SessionAccess = resolveAccess(can, instance);
+    const agent = agents.data?.find(item => item.id === instance.agentId);
+    const {name, agentId, applicationId, environmentId} = instance;
+    const {tone, label} = assessInstance(instance);
+
+    const view: SessionView = requested === "files" || requested === "console"
+        ? requested
+        : access.views[0] ?? "console";
+
+    return (
+        <Page
+            fill={view === "console"}
+            title={name}
+            trail={(
+                <span className="flex min-h-7 items-center justify-between gap-3">
+                    <Link
+                        to="/$workspace/instances"
+                        params={{workspace: slug}}
+                        search={previous => ({env: previous.env})}
+                        className="hover:text-ink hover:underline"
+                    >
+                        Instances
+                    </Link>
+                    <InstanceMenu instance={instance} />
+                </span>
+            )}
+            summary={(
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <Status tone={tone}>{label}</Status>
+                    <span>
+                        <ScopeLink scopeId={applicationId} environmentId={environmentId} />
+                        {" in "}
+                        {findEnvironment(environmentId)?.name ?? "a removed environment"}
+                    </span>
+                    {agentId !== undefined && holds("agent.read") && (
+                        <span>
+                            On <AgentLink agentId={agentId} name={agent?.name} />
+                        </span>
+                    )}
+                </span>
+            )}
+            tabs={access.views.length > 0 && (
+                <ViewTabs
+                    label="Instance"
+                    tabs={access.views.map(key => ({
+                        key,
+                        label: LABELS[key],
+                        selected: key === view,
+                        link: {
+                            to: "/$workspace/instances/$instanceId/$view",
+                            params: {workspace: slug, instanceId: instance.id, view: key},
+                        },
+                    }))}
+                />
+            )}
+        >
+            <SessionContent
+                instance={instance}
+                access={access}
+                view={view}
+                commands={commands}
+                onCommand={command => setSentCommands(current => rememberCommand(current, command))}
+            />
+        </Page>
+    );
+}
+
+interface ContentProps {
+    readonly instance: Instance;
+    readonly access: SessionAccess;
+    readonly view: SessionView;
+    readonly commands: readonly string[];
+    readonly onCommand: (command: string) => void;
+}
+
+/** Shows a view, or says why this instance or this reader has none. */
+function SessionContent({instance, access, view, commands, onCommand}: ContentProps): ReactElement {
+    const provider = useProvider(instance);
+    const {desired, agentId, observed} = instance;
+
+    if (!access.views.includes(view)) {
+        return (
+            <Empty title={view === "console" ? "You cannot read this console" : "You cannot read these files"}>
+                {view === "console"
+                    ? "An application may write anything to its console, so reading it needs its own permission. "
+                    : "An application may store anything in its files, so reading them needs its own permission. "}
+                A workspace administrator can grant it for this application and environment.
+            </Empty>
+        );
+    }
+
+    if (agentId === undefined) {
+        return (
+            <Empty title="This instance has no machine yet">
+                It is waiting for an agent that can run it. Its console and files become available once it is placed.
+            </Empty>
+        );
+    }
+
+    if (desired.removed) {
+        return (
+            <Empty title="This instance is being removed">
+                Its console and files are no longer available.
+            </Empty>
+        );
+    }
+
+    if (view === "files") {
+        return provider?.capabilities.has("files") === false
+            ? (
+                <Empty title="Files are not available here">
+                    The <span className="font-mono">{provider.name}</span> provider gives Runtime no access to live files.
+                </Empty>
+            )
+            : <FilesView key={agentId} instance={instance} access={access} />;
+    }
+
+    if (observed.state === "managed" || (provider !== undefined
+        && !provider.capabilities.has("output") && !provider.capabilities.has("console"))) {
+        return (
+            <Empty title="This instance has no console">
+                Runtime only maintains its files, so there is no process whose output it could show.
+            </Empty>
+        );
+    }
+
+    return (
+        <ConsoleView
+            key={agentId}
+            instance={instance}
+            access={access}
+            provider={provider}
+            commands={commands}
+            onCommand={onCommand}
+        />
+    );
+}

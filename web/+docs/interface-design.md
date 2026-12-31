@@ -83,6 +83,10 @@ navigation. "All environments" compares environments and is not merely an absent
 A scope has the views Running (Contents for a group), Configuration, and, for an application, Releases. A scope that
 holds a policy also has Policies, which shows every rule in effect there and the policy it comes from.
 
+An instance has the views Console and Files. Its name leads there from every list of instances, and so does its actions
+menu. A view that the reader may not use has no tab, and its address explains which permission is missing. A view that
+the instance's provider cannot offer says so in its place.
+
 Activity has the views Records, Integrity and Delivery for those who may read every record, and Installation for
 administrators.
 
@@ -130,11 +134,17 @@ meaning alone, but control borders keep a contrast of at least 3:1 and text at l
 | `warn` | Someone should look at it |
 | `fail` | It failed |
 | `gain` | Added lines in a diff, and nothing else |
+| `ansi-*` | Colours that an application asked for in its own output, and nothing else |
 
 **Azure is the only accent.** Every accent token derives its hue from `--azure` with the relative `oklch(from …)` syntax,
 because azure itself is too dark for small text on near-black and too light behind white text. Only the lightness and
 chroma may change. All greys are neutral. Never write a colour outside `index.css`, and never add an accent of another
 hue. `theme.test.ts` enforces these rules. Success is never green.
+
+**Output keeps its own colours.** An application's console output is content, and its colours carry meaning that Runtime
+did not choose. The six `ansi-*` tokens exist for it alone. Every colour that an application can ask for becomes the
+nearest of these or a neutral, so all output stays legible in both themes, and blue is azure. Only
+`features/sessions/output-row.tsx` may use them, which the same test enforces.
 
 ## Status
 
@@ -198,6 +208,17 @@ reduced motion.
   another look before it offers approval again.
 - **Emergency override.** Lives in the actions menu, never beside Approve. The dialog lists the exact requirements that
   would be skipped, and asks for a reason and a confirmation.
+- **Console.** Fills the window and scrolls by itself. It follows the newest output until the reader scrolls up or
+  selects text, and then holds still and offers the way back. Missing lines are shown where they are missing. Only rows
+  in sight are drawn, and memory is bounded. Commands can be recalled until the page is left. They are never stored,
+  because they may hold secrets.
+- **Live files.** A change takes effect at once, so it never joins the working draft. Before a file from the
+  configuration is changed, a notice says that the change affects one instance and lasts until the next deployment, and
+  offers to change the configuration instead. A file that may hold secrets is requested only after the reader asks for
+  its content.
+- **Unsaved text.** Nothing but the reader's own choice discards it. If a file changed in the meantime, the page keeps
+  the text, compares it with the other version, and lets the reader combine them. Saving then replaces exactly the
+  version that was shown.
 - **Radix.** Supplies behaviour only. Its styling, and that of any copied component, is replaced.
 
 Each page designs these states:

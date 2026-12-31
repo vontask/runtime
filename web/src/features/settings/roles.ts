@@ -62,6 +62,15 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
         ],
     },
     {
+        label: "Consoles and files",
+        items: [
+            ["console.read", "Read consoles"],
+            ["console.write", "Send console commands"],
+            ["file.read", "Read live files"],
+            ["file.write", "Change live files"],
+        ],
+    },
+    {
         label: "Secrets",
         items: [
             ["secret.read", "Read secret names"],

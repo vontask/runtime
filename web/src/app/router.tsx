@@ -24,6 +24,7 @@ import {OverviewPage} from "@/features/overview/overview-page";
 import {ReleasePage} from "@/features/releases/release-page";
 import {ScopePage} from "@/features/scopes/scope-page";
 import {SecretsPage} from "@/features/secrets/secrets-page";
+import {InstancePage} from "@/features/sessions/instance-page";
 import {SettingsPage} from "@/features/settings/settings-page";
 import {buttonClass} from "@/ui/button";
 import {Failure} from "@/ui/notice";
@@ -36,6 +37,10 @@ interface AddressSearch {
     readonly env?: string;
     /** The configuration entry open on a scope. */
     readonly item?: string;
+    /** The folder open among an instance's files. */
+    readonly path?: string;
+    /** The name of the file open in that folder. */
+    readonly file?: string;
 }
 
 function readText(value: unknown): string | undefined {
@@ -47,13 +52,17 @@ function readText(value: unknown): string | undefined {
     return typeof value === "number" ? String(value) : undefined;
 }
 
-function readAddress({env, item}: Record<string, unknown>): AddressSearch {
+function readAddress({env, item, path, file}: Record<string, unknown>): AddressSearch {
     const environment: string | undefined = readText(env);
     const entry: string | undefined = readText(item);
+    const folder: string | undefined = readText(path);
+    const name: string | undefined = readText(file);
 
     return {
         ...(environment === undefined ? {} : {env: environment}),
         ...(entry === undefined ? {} : {item: entry}),
+        ...(folder === undefined ? {} : {path: folder}),
+        ...(name === undefined ? {} : {file: name}),
     };
 }
 
@@ -160,6 +169,8 @@ const pages = [
     createRoute({getParentRoute, path: "/operations/$operationId", component: OperationPage}),
     createRoute({getParentRoute, path: "/releases/$releaseId", component: ReleasePage}),
     createRoute({getParentRoute, path: "/instances", component: InstancesPage, staticData}),
+    createRoute({getParentRoute, path: "/instances/$instanceId", component: InstancePage}),
+    createRoute({getParentRoute, path: "/instances/$instanceId/$view", component: InstancePage}),
     createRoute({getParentRoute, path: "/agents", component: AgentsPage}),
     createRoute({getParentRoute, path: "/agents/$agentId", component: AgentPage}),
     createRoute({getParentRoute, path: "/secrets", component: SecretsPage, staticData}),

@@ -1,5 +1,5 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {Link} from "@tanstack/react-router";
+import {Link, useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -11,7 +11,7 @@ import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
-import {Item, Menu} from "@/ui/menu";
+import {Divider, Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
 import {Pair} from "@/ui/pair";
@@ -90,20 +90,21 @@ export function InstanceTable({query, hidden = [], empty}: TableProps): ReactEle
                 const {tone, label} = assessInstance(instance);
                 const {desired, observed} = instance;
 
-                const title: ReactElement = (
-                    <span className="font-mono text-code font-semibold sm:whitespace-nowrap">{instance.name}</span>
-                );
+                const title: ReactElement = <InstanceName instance={instance} />;
 
                 return (
                     <tr key={instance.id}>
                         <Cell>
                             {selectable && choices.includes(instance)
                                 ? (
-                                    <Checkbox
-                                        label={title}
-                                        checked={marked.has(instance.id)}
-                                        onChange={chosen => mark(instance.id, chosen)}
-                                    />
+                                    <span className="flex items-start">
+                                        <Checkbox
+                                            label={<span className="sr-only">{instance.name}</span>}
+                                            checked={marked.has(instance.id)}
+                                            onChange={chosen => mark(instance.id, chosen)}
+                                        />
+                                        <span className="mt-0.5">{title}</span>
+                                    </span>
                                 )
                                 : title}
                             {observed.ports.map(port => port.host !== undefined && (
@@ -152,7 +153,7 @@ export function InstanceTable({query, hidden = [], empty}: TableProps): ReactEle
                                 moving={instance.operationId !== undefined}
                             />
                         </Cell>
-                        <Cell><InstanceMenu instance={instance} /></Cell>
+                        <Cell><InstanceMenu linked instance={instance} /></Cell>
                     </tr>
                 );
             })}
@@ -196,15 +197,48 @@ export function AgentLink({agentId, name}: AgentProps): ReactElement {
     );
 }
 
+/** Leads to the console and the files where the reader may use either of them. */
+function InstanceName({instance}: {readonly instance: Instance}): ReactElement {
+    const {slug, can} = useWorkspace();
+    const {id, name, applicationId: scopeId, environmentId} = instance;
+    const open: boolean = can("console.read", {scopeId, environmentId}) || can("file.read", {scopeId, environmentId});
+
+    if (!open) {
+        return <span className="font-mono text-code font-semibold sm:whitespace-nowrap">{name}</span>;
+    }
+
+    return (
+        <Link
+            to="/$workspace/instances/$instanceId"
+            params={{workspace: slug, instanceId: id}}
+            search={previous => ({env: previous.env})}
+            className="font-mono text-code font-semibold decoration-edge underline-offset-3 hover:underline sm:whitespace-nowrap"
+        >
+            {name}
+        </Link>
+    );
+}
+
 const DONE: Readonly<Record<Action, string>> = {start: "Start", stop: "Stop", restart: "Restart"};
 
-function InstanceMenu({instance}: {readonly instance: Instance}): ReactElement | null {
+interface MenuProps {
+    readonly instance: Instance;
+    /** Leads to the console and the files, which the instance's own page already shows. */
+    readonly linked?: boolean;
+}
+
+export function InstanceMenu({instance, linked = false}: MenuProps): ReactElement | null {
     const {id, slug, can, findScope, findEnvironment} = useWorkspace();
     const {applicationId, environmentId, desired, observed, name, operationId} = instance;
     const [confirming, setConfirmAction] = useState<Action>();
     const client = useQueryClient();
     const announce = useToast();
-    const controllable: boolean = can("instance.control", {scopeId: applicationId, environmentId});
+    const navigate = useNavigate();
+    const place = {scopeId: applicationId, environmentId};
+    const controllable: boolean = observed.state !== "managed" && can("instance.control", place);
+    const console: boolean = linked && observed.state !== "managed" && can("console.read", place);
+    const files: boolean = linked && can("file.read", place);
+    const operable: boolean = controllable || console || files;
 
     const mutation = useMutation({
         mutationFn: ({action, key}: {readonly action: Action; readonly key: string}) => unwrap(api.POST(
@@ -226,8 +260,16 @@ function InstanceMenu({instance}: {readonly instance: Instance}): ReactElement |
         ]),
     });
 
-    if (observed.state === "managed" || desired.removed || (!controllable && operationId === undefined)) {
+    if (desired.removed || (!operable && operationId === undefined)) {
         return null;
+    }
+
+    function openView(view: string): void {
+        void navigate({
+            to: "/$workspace/instances/$instanceId/$view",
+            params: {workspace: slug, instanceId: instance.id, view},
+            search: previous => ({env: previous.env}),
+        });
     }
 
     return (
@@ -242,14 +284,17 @@ function InstanceMenu({instance}: {readonly instance: Instance}): ReactElement |
                     Follow
                 </Link>
             )}
-            {controllable && (
+            {operable && (
                 <Menu trigger={<Button small tone="quiet" icon="more" aria-label={`Actions for ${name}`} />}>
-                    {!desired.running && (
+                    {console && <Item icon="workload" onSelect={() => openView("console")}>Console</Item>}
+                    {files && <Item icon="file" onSelect={() => openView("files")}>Files</Item>}
+                    {controllable && (console || files) && <Divider />}
+                    {controllable && !desired.running && (
                         <Item icon="start" onSelect={() => mutation.mutate({action: "start", key: createKey()})}>
                             Start
                         </Item>
                     )}
-                    {desired.running && (
+                    {controllable && desired.running && (
                         <>
                             <Item icon="restart" onSelect={() => setConfirmAction("restart")}>Restart</Item>
                             <Item icon="stop" onSelect={() => setConfirmAction("stop")}>Stop</Item>

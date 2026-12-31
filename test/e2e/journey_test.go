@@ -35,9 +35,12 @@ type journey struct {
 	directory string
 }
 
-// workload counts its own starts in a file Runtime does not manage, which shows whether a step was repeated.
+// workload counts its own starts in a file Runtime does not manage, which shows whether a step was repeated. It answers
+// every line that it receives on its console.
 func workload(delay int) map[string]any {
-	command := fmt.Sprintf("echo started >> /data/starts.log; sleep %d; exec httpd -f -p 8080 -h /data", delay)
+	const serve = `httpd -f -p 8080 -h /data & while read -r line; do echo "heard $line"; done; wait`
+
+	command := fmt.Sprintf("echo started >> /data/starts.log; sleep %d; %s", delay, serve)
 
 	return map[string]any{
 		"image":       image,

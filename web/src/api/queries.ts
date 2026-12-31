@@ -106,6 +106,47 @@ export function instancesQuery(workspaceId: string, filter: Filter & {readonly a
     });
 }
 
+export function instanceQuery(workspaceId: string, instanceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "instance", "one", instanceId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}", {
+            signal,
+            params: {path: {workspaceId, instanceId}},
+        })),
+    });
+}
+
+/*
+ * Live files are read from the machine, and reading their content is recorded. These keys therefore stay outside the
+ * workspace's, so that neither the event feed nor its polling while disconnected ever repeats such a request.
+ */
+
+export function listingQuery(workspaceId: string, instanceId: string, path: string) {
+    return queryOptions({
+        queryKey: ["live", workspaceId, instanceId, "listing", path],
+        refetchOnWindowFocus: false,
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/files", {
+            signal,
+            params: {path: {workspaceId, instanceId}, query: path === "" ? {} : {path}},
+        })),
+        retry: false,
+    });
+}
+
+export function textQuery(workspaceId: string, instanceId: string, path: string) {
+    return queryOptions({
+        queryKey: ["live", workspaceId, instanceId, "text", path],
+        refetchOnWindowFocus: false,
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/files/text", {
+            signal,
+            params: {path: {workspaceId, instanceId}, query: {path}},
+        })),
+        retry: false,
+        staleTime: Infinity,
+        gcTime: 0,
+    });
+}
+
 export function agentsQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "agent"],

@@ -7,12 +7,14 @@ interface PageProps {
     readonly summary?: ReactNode;
     readonly actions?: ReactNode;
     readonly tabs?: ReactNode;
+    /** Fits the page into the window, for content that scrolls by itself. */
+    readonly fill?: boolean;
     readonly children: ReactNode;
 }
 
-export function Page({title, trail, summary, actions, tabs, children}: PageProps): ReactElement {
+export function Page({title, trail, summary, actions, tabs, fill = false, children}: PageProps): ReactElement {
     return (
-        <div className="px-4 pt-5 pb-24 sm:px-8 sm:pt-7">
+        <div className={`px-4 pt-5 sm:px-8 sm:pt-7 ${fill ? "flex h-full min-h-120 flex-col pb-4" : "pb-24"}`}>
             <title>{`${title} · Vontask Runtime`}</title>
             <header>
                 {trail !== undefined && <div className="mb-1 text-ink-mute">{trail}</div>}
@@ -25,7 +27,9 @@ export function Page({title, trail, summary, actions, tabs, children}: PageProps
                 </div>
                 {tabs}
             </header>
-            <div className={tabs === undefined ? "mt-6" : "mt-5"}>{children}</div>
+            <div className={`${tabs === undefined ? "mt-6" : "mt-5"} ${fill ? "flex min-h-0 flex-1 flex-col" : ""}`}>
+                {children}
+            </div>
         </div>
     );
 }

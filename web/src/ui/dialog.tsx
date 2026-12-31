@@ -39,10 +39,15 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
     }
 
     return event => {
-        const target: HTMLElement | null = opener?.isConnected === true ? opener : document.getElementById("content");
+        const present: boolean = opener?.isConnected === true;
+        const target: HTMLElement | null = present ? opener : document.getElementById("content");
 
         event.preventDefault();
-        target?.focus();
+
+        // Whatever replaced the opener may have taken the focus already.
+        if (present || document.activeElement === document.body) {
+            target?.focus();
+        }
     };
 }
 
