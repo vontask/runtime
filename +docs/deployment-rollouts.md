@@ -49,7 +49,7 @@ instance no agent has ever touched is removed at once. Its record is kept, and i
 
 ## Starting
 
-One function creates deployments and another starts them. Starting asks the gate in the transaction that begins the
+Creating a deployment and starting it are separate steps. Starting asks the gate in the transaction that begins the
 rollout, and the gate allows, holds, or refuses. Without a configured gate every deployment starts when it is created. A
 gate that fails returns `policy_unavailable`.
 

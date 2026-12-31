@@ -1,7 +1,8 @@
 # System Architecture
 
 Vontask Runtime manages the lifecycle of applications on infrastructure that already exists. A central control plane
-owns intent and history. Agents beside the applications carry that intent out and report what they observe.
+owns intent and history. A background service called an agent runs beside the applications on each managed machine. It
+carries out that intent and reports what it observes.
 
 ## Annotated Contents
 
@@ -27,7 +28,8 @@ work through the database and none depends on process memory for correctness.
 ## Trust boundaries
 
 - **Users.** Sessions and API tokens identify a principal, as `account-access.md` defines. The server authorises every
-  request against the workspace, scope, and environment it affects. Hiding a control in the dashboard is a convenience.
+  request against the workspace, scope, and environment it affects. Hiding a control in the dashboard is only a
+  convenience.
 - **Workspaces.** Every workspace-owned row carries its workspace ID. A lookup that crosses a workspace returns the
   same `not_found` error as a missing row.
 - **Agents.** An agent exchanges a single-use enrolment token for its own credential and belongs to one workspace. It
@@ -97,9 +99,9 @@ Runtime places instances on enrolled agents. When no eligible agent has room, th
 `GET /capacity` reports the unsatisfied demand. An external provisioner reads that report, creates a machine, and enrols
 an agent. Runtime never buys or creates machines.
 
-The report states what a machine must offer: the provider and its capabilities, labels, memory, CPU, and fixed host ports
-of one instance, with the number of instances and how long the oldest has waited. Its `cause` says whether a machine
-would help:
+The report states what a machine must offer: the provider and its capabilities, labels, memory, CPU, and fixed host
+ports of one instance, with the number of instances and how long the oldest has waited. Its `cause` says whether a
+machine would help:
 
 | Cause | Meaning |
 | --- | --- |

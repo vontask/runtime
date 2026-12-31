@@ -64,7 +64,8 @@ export function RestartDialog({node, environment, target, onClose}: DialogProps)
 
 function describeRestart({replicas, maxUnavailable}: Schema<"Target">): string {
     if (replicas <= maxUnavailable) {
-        return "Every running instance may restart at the same time, so the application is unavailable meanwhile.";
+        return "Every running instance may restart at the same time, so the application is unavailable while they "
+            + "restart.";
     }
 
     return `Running instances restart at most ${maxUnavailable} at a time, and each has to be ready before the next. `

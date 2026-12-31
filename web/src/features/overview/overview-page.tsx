@@ -77,7 +77,8 @@ function GettingStarted({agents, revision}: StartProps): ReactElement {
                 <SetupStep
                     done={environments.length > 0}
                     title="Create an environment"
-                    detail="Somewhere applications run, such as Production. Each one can vary the configuration."
+                    detail="Applications run in environments, such as Production, and their configuration can differ in
+                        each one."
                     link={(
                         <Link
                             to="/$workspace/settings/$section"
@@ -91,7 +92,8 @@ function GettingStarted({agents, revision}: StartProps): ReactElement {
                 <SetupStep
                     done={agents > 0}
                     title="Enrol an agent"
-                    detail="The agent runs on your machine, connects out to Runtime, and starts your applications."
+                    detail="An agent is a background service on a managed machine. It connects out to Runtime and
+                        starts the applications you deploy."
                     link={(
                         <Link
                             to="/$workspace/agents"
@@ -105,7 +107,7 @@ function GettingStarted({agents, revision}: StartProps): ReactElement {
                 <SetupStep
                     done={applications > 0}
                     title="Add an application"
-                    detail="One thing you run, such as a bot, a website, or a game server."
+                    detail="An application is one thing you run, such as a bot, a website, or a game server."
                     link={(
                         <Link
                             to="/$workspace/scopes/$scopeId/$view"
@@ -309,13 +311,13 @@ function describeHealth(workspace: Workspace, instances: readonly Schema<"Instan
 
     if (wanted.length === 1) {
         return healthy === 1
-            ? `The one instance${place} is doing what it should.`
-            : `The one instance${place} is not doing what it should.`;
+            ? `The instance${place} matches its desired state.`
+            : `The instance${place} does not match its desired state.`;
     }
 
     return healthy === wanted.length
-        ? `All ${wanted.length} instances${place} are doing what they should.`
-        : `${healthy} of ${wanted.length} instances${place} are doing what they should.`;
+        ? `All ${wanted.length} instances${place} match their desired state.`
+        : `${healthy} of ${wanted.length} instances${place} match their desired state.`;
 }
 
 const LIVE_STATES: ReadonlySet<Schema<"DeploymentState">> = new Set(["awaiting_approval", "pending", "running"]);
@@ -388,7 +390,7 @@ export function OverviewPage(): ReactElement {
                     {concerns.length === 0
                         ? (
                             <p className="text-ink-soft">
-                                Every instance matches what you asked for, and every agent is reporting.
+                                Every instance matches its desired state, and every agent is reporting.
                             </p>
                         )
                         : (

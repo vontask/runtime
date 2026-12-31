@@ -33,7 +33,7 @@ export function RetentionPreview({rule}: PreviewProps): ReactElement {
     const {releases, versions, dueVersions, size} = data;
 
     if (releases === 0 && versions === 0) {
-        return <p>Nothing at the moment.</p>;
+        return <p>Nothing would be removed at the moment.</p>;
     }
 
     return (

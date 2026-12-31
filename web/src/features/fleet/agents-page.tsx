@@ -36,7 +36,8 @@ export function AgentsPage(): ReactElement {
     return (
         <Page
             title="Agents"
-            summary="An agent runs on each machine and carries out what you deploy."
+            summary="An agent is a background service on a managed machine. It carries out deployments and reports what
+                is running."
             actions={manageable && (agents.data?.length ?? 0) > 0 && enrol}
         >
             {agents.error !== null && <Failure error={agents.error} subject="agents" retry={agents.refetch} />}

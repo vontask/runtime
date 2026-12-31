@@ -9,8 +9,8 @@ import {joinNames} from "./policy-text";
 import {findLapses, listApprovers, type Barrier, type Lapse} from "./standing";
 
 const BARRIERS: Readonly<Record<Exclude<Barrier["kind"], "unneeded">, string>> = {
-    permission: "You can read this but not approve it. Reviewing needs the Developer role or higher on every scope it "
-        + "changes.",
+    permission: "You can read this but not approve it. Reviewing requires permission to review at every scope and "
+        + "environment it changes.",
     author: "This is your own change, so somebody else has to approve it.",
     reviewers: "Your approval would not count. Each policy here names its reviewers, and you are not one of them.",
     approved: "You approved this.",

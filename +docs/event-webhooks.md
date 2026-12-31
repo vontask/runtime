@@ -86,8 +86,9 @@ These events tell an approval system to look:
 | `deployment.held` | A deployment waits for an approval |
 | `deployment.approvals_changed` | A change of policies or access may have invalidated a deployment's approval |
 
-A token that expires or is revoked also invalidates its approvals, without an event. The events only announce. The gate in `change-governance.md` calculates the requirements when somebody publishes or starts the
-change, whether or not an event was delivered. **An endpoint's answer is never an approval**, whatever it contains.
+A token that expires or is revoked also invalidates its approvals, without an event. The events only announce. The gate
+in `change-governance.md` calculates the requirements when somebody publishes or starts the change, whether or not an
+event was delivered. **An endpoint's answer is never an approval**, whatever it contains.
 
 To decide, the system reads the proposal or deployment and calls the ordinary approval or rejection endpoint with an API
 token. Every rule for reviewers applies to it:

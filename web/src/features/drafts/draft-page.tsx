@@ -150,7 +150,7 @@ export function DraftPage(): ReactElement {
             )}
             {submitted && (
                 <Callout>
-                    Under review, so it cannot be edited.{" "}
+                    This draft is under review, so it cannot be edited.{" "}
                     {proposal !== undefined && (
                         <Link
                             to="/$workspace/proposals/$proposalId"
@@ -218,7 +218,7 @@ function Conflicts({conflicts}: {readonly conflicts: readonly Schema<"Conflict">
     return (
         <div className="mb-3">
             <Callout tone="warning">
-                <p className="font-semibold">Someone published over part of this draft</p>
+                <p className="font-semibold">Another publication changed part of this draft</p>
                 <ul className="mt-1">
                     {conflicts.map(({changeId, path, revision}) => (
                         <li key={changeId}>

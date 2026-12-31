@@ -186,7 +186,7 @@ function Entrance({next, providers, failure, onDone, onChallenge}: EntranceProps
                 </div>
             )}
             <p className="mt-6 text-note text-ink-mute">
-                Locked out? An administrator can give you a reset code.
+                If you cannot sign in, an administrator can give you a reset code.
                 {" "}
                 <Link to="/-/reset" className="text-ink-soft underline hover:text-ink">Use a reset code</Link>
             </p>

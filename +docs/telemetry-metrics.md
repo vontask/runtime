@@ -21,16 +21,16 @@ Metrics are off until an operator names an address for them, and the public port
 | `runtime-server` | `RUNTIME_METRICS_LISTEN` |
 | `runtime-agent` | `-metrics` or `RUNTIME_AGENT_METRICS_LISTEN` |
 
-`GET /metrics` on that address needs no credential, so everybody who can connect can read it. Use `127.0.0.1:9090` with a
-collector on the same machine, or an address that only the monitoring network reaches. The process logs a warning when
-the address is not a loopback address. An address that is already in use stops the process at startup.
+`GET /metrics` on that address needs no credential, so everybody who can connect can read it. Use `127.0.0.1:9090`
+with a collector on the same machine, or an address that only the monitoring network reaches. The process logs a
+warning when the address is not a loopback address. An address that is already in use stops the process at startup.
 
 ## Labels
 
-A label holds one of a fixed set of values that the code defines, such as a state, an HTTP method, a class of status such as
-`5xx`, or a route pattern from the OpenAPI document. It never holds a workspace, scope, application, or instance, a name that somebody
-chose, a path from a request, or an error message. Each of these could reveal one tenant to another reader, or create a
-new time series for every value. Requests that match no route share one value.
+A label holds one of a fixed set of values that the code defines, such as a state, an HTTP method, a class of status
+such as `5xx`, or a route pattern from the OpenAPI document. It never holds a workspace, scope, application, or
+instance, a name that somebody chose, a path from a request, or an error message. Each of these could reveal one tenant
+to another reader, or create a new time series for every value. Requests that match no route share one value.
 
 Questions about one workspace belong to the API, which checks permissions.
 
@@ -90,9 +90,9 @@ the current use of every machine.
   from the server's clock and the age that the agent sent.
 - **Freshness.** A measurement is `fresh` for 90 seconds while its agent reports. An older one stays visible with its
   time and must not be shown as the present.
-- **Unknown values.** What could not be measured is absent and listed in `unknown`. It is never zero, an estimate, or the
-  limit of the instance. Rates are unknown until the second measurement and after a restart. The size of an instance with
-  more than 500,000 files and directories is unknown, because counting them would load the disk.
+- **Unknown values.** What could not be measured is absent and listed in `unknown`. It is never zero, an estimate, or
+  the limit of the instance. Rates are unknown until the second measurement and after a restart. The size of an
+  instance with more than 500,000 files and directories is unknown, because counting them would load the disk.
 - **Retention.** The last measurement of every five minutes is kept for 24 hours. Longer histories belong in a metrics
   system.
 
@@ -100,9 +100,9 @@ Use informs people and external provisioners. Placement, policies, and deploymen
 
 ## Measuring providers
 
-A provider that can measure its instances implements `agent.Metered`. It returns counters since each process started, and
-the agent calculates the rates and notices restarts. A provider leaves out a value that it cannot read, and an instance
-that it cannot read at all.
+A provider that can measure its instances implements `agent.Metered`. It returns counters since each process started,
+and the agent calculates the rates and notices restarts. A provider leaves out a value that it cannot read, and an
+instance that it cannot read at all.
 
 The `docker` provider measures processor, memory, and network. The `files` provider runs no process, so only the size of
 the files is known. For any provider without `Metered`, processor, memory, and network are unknown.

@@ -63,7 +63,7 @@ export function RequirementList({requirements, names, approvers = 0}: ListProps)
                             {uncounted > 0 && (
                                 <p className="text-ink-soft">
                                     {uncounted === 1 ? "1 other approval does" : `${uncounted} other approvals do`} not
-                                    count here, because of who gave it.
+                                    count here, because of who gave {uncounted === 1 ? "it" : "them"}.
                                 </p>
                             )}
                             <p className="text-note text-ink-mute">

@@ -259,8 +259,8 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
                     query={instances}
                     hidden={["application", "environment"]}
                     empty={target.replicas === 0
-                        ? "None. Raise the instance count to run this application."
-                        : "Instances appear when an agent has room for them."}
+                        ? "None yet. Raise the instance count to run this application."
+                        : "An instance appears once an agent has capacity for it."}
                 />
             </Section>
             <Section title="Deployments">

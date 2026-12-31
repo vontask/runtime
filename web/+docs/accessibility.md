@@ -29,10 +29,10 @@ boundaries are drawn, because an outline can exist and still be on the wrong ele
 
 ## Rules that keep it passing
 
-- **Dialogs** use `Dialog` from `ui/dialog`, which returns focus to the control that opened it, or to that control's menu
-  button. Radix alone does this only for its own trigger.
-- **Replaced content** takes focus on its heading, as the configuration editor does. Going back returns focus to what was
-  chosen.
+- **Dialogs** use `Dialog` from `ui/dialog`, which returns focus to the control that opened it, or to that control's
+  menu button. Radix alone does this only for its own trigger.
+- **Replaced content** takes focus on its heading, as the configuration editor does. Going back returns focus to what
+  was chosen.
 - **Shortcuts** need a modifier. A single character fires for people who dictate.
 - **Status regions** exist before their text changes. One that arrives together with its text is often not announced.
 - **Backgrounds and shadows** disappear in forced colours. Anything they mark alone needs a rule in the

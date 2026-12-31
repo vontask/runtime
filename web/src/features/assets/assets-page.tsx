@@ -156,7 +156,7 @@ function AssetDialog({asset, onClose}: DialogProps): ReactElement {
                                         Download
                                     </a>
                                 )
-                                : <span className="text-note text-ink-mute">Deleted, nothing used it</span>}
+                                : <span className="text-note text-ink-mute">Deleted because nothing used it</span>}
                         </li>
                     ))}
                 </ul>

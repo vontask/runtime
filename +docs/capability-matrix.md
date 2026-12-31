@@ -1,7 +1,7 @@
 # Capability Matrix
 
-What Pterodactyl and Pelican can do, and what Vontask Runtime does about each capability. The comparison was made from
-source code. The matrix also records which of their code may be reused. How a provider talks to those panels is in
+This matrix records what Pterodactyl and Pelican can do and what Vontask Runtime does about each capability. It was
+compiled from source code and also records which of their code may be reused. How a provider talks to those panels is in
 [`panel-providers.md`](panel-providers.md).
 
 ## Annotated Contents

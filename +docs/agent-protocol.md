@@ -1,7 +1,7 @@
 # Agent Protocol
 
-Agents make outbound HTTPS requests to the control plane. Managed machines need no inbound access. The wire types are in
-`internal/protocol`.
+An agent is a background service on each managed machine that carries out Runtime's work there. It makes outbound HTTPS
+requests to the control plane, so managed machines need no inbound access. The wire types are in `internal/protocol`.
 
 ## Annotated Contents
 

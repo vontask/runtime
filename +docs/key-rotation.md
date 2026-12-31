@@ -42,7 +42,8 @@ and someone who trusted the old public key can follow an export to the new one.
 1. Generate a key with `openssl rand -base64 32`, and add it as a second line of the file on every server. Servers read
    the file again within 10 seconds. If the file is mounted into a container by itself, write to it in place, because an
    editor that replaces the file leaves the container with the old one.
-2. Run `runtime master-key list`. The new key must be `available`, and its server count must match the number of servers.
+2. Run `runtime master-key list`. The new key must be `available`, and its server count must match the number of
+   servers.
 3. Run `runtime master-key activate <key-id> --reason <reason>`. It fails with `master_key_missing` while a running
    server lacks the key. A server that started in the last seconds may not be counted yet, so do not start one with only
    the old key during the change.
@@ -54,8 +55,8 @@ Keep the old key for as long as you keep any database backup made before it reti
 ## Lost master keys
 
 If nobody holds the active key, `--abandon` activates another one. Secrets, credentials, sign-in secrets, and webhook
-signing secrets that only the lost key could decrypt stay unreadable, and need new values. Each audit log that it signed continues in a new
-segment with the cause `key`. Runtime refuses this while any running server holds the old key.
+signing secrets that only the lost key could decrypt stay unreadable, and need new values. Each audit log that it signed
+continues in a new segment with the cause `key`. Runtime refuses this while any running server holds the old key.
 
 ## Adding protected data
 

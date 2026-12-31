@@ -18,10 +18,10 @@ still audited.
 
 ## One gate
 
-Every revision is created by one publication function, and every deployment by one deployment function. The dashboard,
-API, CLI, MCP, Git integrations, Loop, and background work all call them. The function checks permissions, evaluates
-policy, and writes the audit record in the transaction that commits the change. An origin such as `user`, `loop`, or
-`git` is recorded, and never relaxes a check.
+Every revision is created through a single publication path, and every deployment through a single deployment path. The
+dashboard, API, CLI, MCP, Git integrations, Loop, and background work all use them. Both paths check permissions,
+evaluate policy, and write the audit record in the transaction that commits the change. An origin such as `user`,
+`loop`, or `git` is recorded, and never relaxes a check.
 
 Replicas added to a target run its already authorised active release and need no new approval. Restoring the last known
 good release after a failure needs none either. An operator's rollback is a deployment and passes the gate, and so does

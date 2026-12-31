@@ -40,7 +40,7 @@ function explainFailure(error: unknown, subject: string): Explanation {
     if (isCode(error, "not_found")) {
         return {
             icon: "search",
-            title: `Can't find ${subject}`,
+            title: `Could not find ${subject}`,
             detail: "It may have been removed, or your grants may not cover it.",
         };
     }

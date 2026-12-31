@@ -462,7 +462,7 @@ function CancelDialog({proposal: {id: proposalId, draftId}, onClose}: CancelProp
                 <p>
                     {draftId === undefined
                         ? "The change is not made. Approvals given so far are not kept."
-                        : "The draft opens for editing again. Submitting it anew needs new approvals."}
+                        : "The draft opens for editing again. Submitting it again needs new approvals."}
                 </p>
             </Form>
         </Dialog>

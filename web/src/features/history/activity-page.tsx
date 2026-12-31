@@ -34,7 +34,7 @@ export function ActivityPage(): ReactElement {
     return (
         <Page
             title="Activity"
-            summary="What people, tokens, and agents changed, revealed, or were refused."
+            summary="What people, tokens, and agents changed or revealed, and which actions were refused."
             tabs={views.length > 1 && (
                 <ViewTabs
                     label="Activity pages"

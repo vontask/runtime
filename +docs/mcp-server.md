@@ -50,9 +50,10 @@ its own.
 Each tool declares input and output schemas and read-only and destructive annotations. Annotations are hints for the
 client. The server's permission checks are the control.
 
-Not offered: revealing or writing secret values, uploading or downloading assets, tokens, members, grants, policy edits, administrative proposals,
-cancelling proposals, emergency overrides, agent management, audit restarts and destinations, master keys, and
-installation-wide audit history. Use the command line for those, or the dashboard where it has them.
+Not offered: revealing or writing secret values, uploading or downloading assets, tokens, members, grants, policy
+edits, administrative proposals, cancelling proposals, emergency overrides, agent management, audit restarts and
+destinations, master keys, and installation-wide audit history. Use the command line for those, or the dashboard where
+it has them.
 
 ## Results and errors
 

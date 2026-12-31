@@ -164,13 +164,13 @@ export function DeploymentPage(): ReactElement {
             {state === "awaiting_approval" && <DeploymentApproval deployment={data} />}
             {data.automaticRollback && live && state !== "awaiting_approval" && (
                 <p className="mt-3 text-ink-soft">
-                    If this fails after other instances have changed, the previous release returns by itself.
+                    If this fails after other instances have changed, the previous release is restored automatically.
                 </p>
             )}
             {data.cancelling && live && (
                 <p className="mt-3 text-ink-soft">
-                    No further instances will start {restart ? "restarting" : "updating"}. One whose files or process
-                    are already changing finishes first.
+                    No further instances will start {restart ? "restarting" : "updating"}. An instance already changing
+                    its files or process finishes first.
                 </p>
             )}
             <Section title="Instances">

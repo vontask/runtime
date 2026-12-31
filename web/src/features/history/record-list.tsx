@@ -74,7 +74,7 @@ export function RecordList({chain}: ListProps): ReactElement {
             {query.isPending && <Pending rows={8} />}
             {query.isSuccess && records.length === 0 && (
                 <p className="py-2 text-ink-mute">
-                    {countCriteria(criteria) > 0 ? "Nothing matches." : "Nothing recorded."}
+                    {countCriteria(criteria) > 0 ? "No records match." : "Nothing has been recorded."}
                 </p>
             )}
             {records.length > 0 && (

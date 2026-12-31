@@ -18,7 +18,7 @@ export function ChangesPage(): ReactElement {
     return (
         <Page
             title="Changes"
-            summary="Edits collect in a draft. Publishing turns a draft into the next revision, which is never altered."
+            summary="Edits collect in a draft. Publishing creates the next revision, which is never altered."
         >
             <OpenDrafts />
             <ProposalList />
@@ -38,7 +38,9 @@ function OpenDrafts(): ReactElement {
             {query.error !== null && <Failure error={query.error} subject="drafts" retry={query.refetch} />}
             {query.isPending && <Pending rows={2} />}
             {query.isSuccess && drafts.length === 0 && (
-                <p className="py-2 text-ink-mute">None. A draft starts when you edit an application&apos;s configuration.</p>
+                <p className="py-2 text-ink-mute">
+                    No open drafts. A draft starts when you edit an application&apos;s configuration.
+                </p>
             )}
             {drafts.length > 0 && (
                 <Ledger label="Open drafts" columns={["Draft", "Changes", "Based on", "Last edited"]}>
@@ -78,7 +80,9 @@ function Revisions(): ReactElement {
         <Section title="Published revisions">
             {query.error !== null && <Failure error={query.error} subject="revisions" retry={query.refetch} />}
             {query.isPending && <Pending />}
-            {query.isSuccess && revisions.length === 0 && <p className="py-2 text-ink-mute">Nothing has been published.</p>}
+            {query.isSuccess && revisions.length === 0 && (
+                <p className="py-2 text-ink-mute">No revisions have been published yet.</p>
+            )}
             {revisions.length > 0 && (
                 <Ledger label="Published revisions" columns={["Revision", "Message", "Changes", "Published"]}>
                     {revisions.map(revision => (

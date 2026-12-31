@@ -23,7 +23,7 @@ An object holds the bytes. Within a workspace, versions with the same digest sha
 share any. The storage key contains the workspace, the digest, and an ID that is unique to the object, so a key is never
 reused. A delayed deletion of an old object therefore cannot remove newer content with the same digest.
 
-One asset is one file. A directory is either packed into one file or added as several assets.
+Each asset holds one file. A directory is either packed into one file or added as several assets.
 
 ## Storage
 
@@ -135,8 +135,9 @@ version stays in history and is shown as unavailable. A version is reachable whi
 Every revision and release is kept unless the workspace sets a rule. A rule keeps the newest ones by number, those
 younger than an age, or both, and either is enough. Whatever the rule says, a release does not expire while an instance
 runs or should run it, an operation or unfinished deployment refers to it, or it took part in one of the last ten
-deployments of its target, including as the release they replaced. Restarts do not count towards those ten. Only releases
-that use assets expire. An expired release keeps its manifest and history, but deploying it fails with `release_expired`.
+deployments of its target, including as the release they replaced. Restarts do not count towards those ten. Only
+releases that use assets expire. An expired release keeps its manifest and history, but deploying it fails with
+`release_expired`.
 
 Changing the rule needs `policy.manage` for the whole workspace, and approval where an
 [administration policy](change-governance.md#administrative-changes) asks for it. An approval covers the rule being

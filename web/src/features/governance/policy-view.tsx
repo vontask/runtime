@@ -71,7 +71,9 @@ export function PolicyView({node}: {readonly node: ScopeNode}): ReactElement {
                     && <Failure error={policies.error} subject="policies" retry={policies.refetch} />}
                 {policies.isPending && <Pending rows={2} />}
                 {policies.isSuccess && held.length === 0 && (
-                    <p className="py-2 text-ink-mute">None. Whatever applies here comes from above.</p>
+                    <p className="py-2 text-ink-mute">
+                        No policies are set here. Requirements here come from policies above.
+                    </p>
                 )}
                 {held.length > 0 && <PolicyTable policies={held} />}
             </Section>

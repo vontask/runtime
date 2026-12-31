@@ -11,8 +11,8 @@ Deploy, configure, and operate applications on infrastructure you already have.
 ## What Runtime is for
 
 Runtime is intended to manage an application's whole lifecycle, from a single Discord bot to a fleet of independently
-configured servers. A control plane holds application definitions, shared configuration, and history. Agents
-run beside the applications, deploy exact releases, and report what they observe.
+configured servers. A control plane holds application definitions, shared configuration, and history. A background
+service called an agent runs beside the applications, deploys exact releases, and reports what it observes.
 
 It does not create machines, networks, or operating systems. Use Terraform, Ansible, or your existing tools for those.
 
@@ -29,7 +29,7 @@ configuration, deploying it, rolling back a failed release, and following each s
   and for files that another system runs.
 - **Control:** scoped permissions, optional approval policies, and a tamper-evident audit log.
 
-Not available yet: Pterodactyl and other providers, lifecycle hooks, metrics, and Loop, which will reconcile changes
+Not available yet: Docker Compose, Kubernetes, custom application metrics, and Loop, which will reconcile changes
 made directly on instances. The [roadmap](ROADMAP.md) has the exact status.
 
 ## Development

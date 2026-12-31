@@ -1,6 +1,6 @@
 # Runtime Dashboard
 
-The web interface of Vontask Runtime. It uses only the public API in `api/openapi.yaml`. Read
+This is the web interface of Vontask Runtime. It uses only the public API in `api/openapi.yaml`. Read
 [`+docs/interface-design.md`](+docs/interface-design.md) before changing anything a person sees, and
 [`+docs/accessibility.md`](+docs/accessibility.md) for how keyboard use, focus, announcements, and contrast are checked.
 
@@ -38,5 +38,5 @@ Every query key is `[workspaceId, resource, ...]`. The event stream names the re
 refreshes that resource and those that depend on it. When the server cannot resume the stream, or sends an event the
 dashboard does not know, everything is refreshed. While the stream is down the shell says so.
 
-The dashboard hides controls a person has no permission to use. That is a courtesy. The server decides every request.
-A revealed secret stays in component state for 30 seconds and never enters the query cache.
+The dashboard hides controls a person has no permission to use, but that is only a courtesy; the server decides every
+request. A revealed secret stays in component state for 30 seconds and never enters the query cache.

@@ -80,7 +80,7 @@ function VerificationSection({chain}: PanelProps): ReactElement {
                     <dt className="text-ink-mute">Newest checkpoint</dt>
                     <dd>
                         {checkpoint.isPending && "Loading"}
-                        {isCode(checkpoint.error, "not_found") && "None. Nothing has been sealed."}
+                        {isCode(checkpoint.error, "not_found") && "No checkpoint has been sealed yet."}
                         {checkpoint.error !== null && !isCode(checkpoint.error, "not_found") && (
                             <span className="text-warn">{checkpoint.error.message}</span>
                         )}

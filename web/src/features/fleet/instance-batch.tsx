@@ -157,7 +157,7 @@ function describeEffect(action: Action): string {
         case "stop":
             return "They stay stopped until someone starts them again. Their files stay where they are.";
         case "restart":
-            return "They all restart now, however many their applications can spare. "
+            return "They all restart now, regardless of how many instances their applications can spare. "
                 + "To keep an application available, restart it from its own page.";
     }
 }
