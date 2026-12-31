@@ -1697,6 +1697,20 @@ paths:
         '204': {description: Archived}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/templates/{templateId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TemplatePath'
+    post:
+      operationId: restoreTemplate
+      x-audit: template.restored
+      tags: [templates]
+      summary: Restore an archived template.
+      description: Makes the template available again. Fails with name_taken when another template at its scope now has its name.
+      responses:
+        '200': {description: Template, content: {application/json: {schema: {$ref: '#/components/schemas/Template'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/templates/{templateId}/versions:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -5929,6 +5943,8 @@ components:
         scopeId: {type: string, format: uuid}
         content: {type: string, minLength: 1, maxLength: 1048576, description: The exported Egg.}
         name: {type: string, minLength: 1, maxLength: 100, description: Defaults to the Egg's name.}
+        description: {type: string, maxLength: 2000, description: Replaces the template description; defaults to the Egg description.}
+        note: {type: string, maxLength: 500, description: Note stored with the imported version.}
         templateId: {type: string, format: uuid, description: Add a version to this template instead of creating one.}
         port: {type: integer, minimum: 1, maximum: 65535, default: 25565, description: 'The port the application listens on, which an Egg does not say.'}
         preview: {type: boolean, default: false, description: Convert without storing anything.}

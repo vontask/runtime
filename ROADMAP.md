@@ -383,7 +383,9 @@ Depends on phase A and milestones 5, 9, 10, and 11.
 - [x] Pterodactyl and Pelican Egg import, with a report of what could not be converted
 - [x] Templates for a Minecraft Paper server and a Discord bot, verified with stand-ins for their downloads
 - [x] Dashboard screens for templates, Egg import, procedures, and taking over a volume
-- [ ] Restoring an archived template, and a description and note when an Egg is imported
+- [x] Restoring an archived template, and a description and note when an Egg is imported. **Verified:** the template
+  test archives and restores a template, checks its versions remain, and imports Eggs with description and note
+  overrides
 - [ ] Pinning an existing application to a template in the dashboard, and a procedure's command, user, and CPU limit
 - [ ] Operations that name the source of a taken-over volume, and mark which of their output comes from a procedure
 - [ ] Files that Egg configuration changes in formats without semantic patches, and wildcards in the others

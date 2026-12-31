@@ -191,6 +191,17 @@ func (cli *console) templates() *cobra.Command {
 			return api.ArchiveTemplate(ctx, space, found)
 		})
 
+	restore := shown(cli, "restore <template>", "Restore an archived template.", 1, templates,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, found, err := named(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.RestoreTemplate(ctx, space, found)
+		})
+
 	var file string
 
 	add := shown(cli, "add <template>", "Add a version from a definition.", 1, templateVersions,
@@ -221,12 +232,14 @@ func (cli *console) templates() *cobra.Command {
 
 	create, convert := cli.newTemplate(&scope), cli.importTemplate(&scope)
 
-	for _, cmd := range []*cobra.Command{list, get, history, version, usages, update, archive, add, create, convert} {
+	for _, cmd := range []*cobra.Command{
+		list, get, history, version, usages, update, archive, restore, add, create, convert,
+	} {
 		cmd.Flags().StringVar(&scope, "scope", "", "scope that holds the template")
 	}
 
 	return group("template", "Describe applications once and reuse them.",
-		list, get, history, version, usages, create, add, update, convert, cli.useTemplate(), archive)
+		list, get, history, version, usages, create, add, update, convert, cli.useTemplate(), archive, restore)
 }
 
 func (cli *console) outline(path string) (client.TemplateDefinition, error) {
@@ -279,7 +292,7 @@ func (cli *console) newTemplate(scope *string) *cobra.Command {
 }
 
 func (cli *console) importTemplate(scope *string) *cobra.Command {
-	var name, target string
+	var name, description, note, target string
 	var port int
 	var rehearsal bool
 
@@ -305,6 +318,14 @@ func (cli *console) importTemplate(scope *string) *cobra.Command {
 
 			if name != "" {
 				body.Name = &name
+			}
+
+			if description != "" {
+				body.Description = &description
+			}
+
+			if note != "" {
+				body.Note = &note
 			}
 
 			if port != 0 {
@@ -335,6 +356,8 @@ func (cli *console) importTemplate(scope *string) *cobra.Command {
 	cmd.Example = "  runtime template import egg-paper.json --scope minecraft --preview"
 
 	cmd.Flags().StringVar(&name, "name", "", "name of the new template (default the Egg's name)")
+	cmd.Flags().StringVar(&description, "description", "", "description of the new template (default the Egg's description)")
+	cmd.Flags().StringVar(&note, "note", "", "note stored with the imported version")
 	cmd.Flags().StringVar(&target, "template", "", "add a version to this template instead of creating one")
 	cmd.Flags().IntVar(&port, "port", 0, "port the application listens on (default 25565)")
 	cmd.Flags().BoolVar(&rehearsal, "preview", false, "convert without storing anything")

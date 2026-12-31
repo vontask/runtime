@@ -6586,8 +6586,14 @@ type TemplateImport struct {
 	// Content The exported Egg.
 	Content string `json:"content"`
 
+	// Description Replaces the template description; defaults to the Egg description.
+	Description *string `json:"description,omitempty"`
+
 	// Name Defaults to the Egg's name.
 	Name *string `json:"name,omitempty"`
+
+	// Note Note stored with the imported version.
+	Note *string `json:"note,omitempty"`
 
 	// Port The port the application listens on, which an Egg does not say.
 	Port *int `json:"port,omitempty"`
@@ -9813,6 +9819,9 @@ type ServerInterface interface {
 	// UpdateTemplate Change a template's name or description.
 	// (PATCH /workspaces/{workspaceId}/templates/{templateId})
 	UpdateTemplate(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, templateID TemplatePath)
+	// RestoreTemplate Restore an archived template.
+	// (POST /workspaces/{workspaceId}/templates/{templateId}/restore)
+	RestoreTemplate(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, templateID TemplatePath)
 	// ListTemplateUses List the published workload entries that pin the template.
 	// (GET /workspaces/{workspaceId}/templates/{templateId}/uses)
 	ListTemplateUses(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, templateID TemplatePath, params ListTemplateUsesParams)
@@ -22382,6 +22391,41 @@ func (siw *ServerInterfaceWrapper) UpdateTemplate(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// RestoreTemplate operation middleware
+func (siw *ServerInterfaceWrapper) RestoreTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "templateId" -------------
+	var templateID TemplatePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", r.PathValue("templateId"), &templateID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreTemplate(w, r, workspaceID, templateID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTemplateUses operation middleware
 func (siw *ServerInterfaceWrapper) ListTemplateUses(w http.ResponseWriter, r *http.Request) {
 
@@ -24772,6 +24816,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/templates/{templateId}", wrapper.ArchiveTemplate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/templates/{templateId}", wrapper.GetTemplate)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/templates/{templateId}", wrapper.UpdateTemplate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/templates/{templateId}/restore", wrapper.RestoreTemplate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/templates/{templateId}/versions", wrapper.ListTemplateVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/templates/{templateId}/versions", wrapper.CreateTemplateVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/templates/{templateId}/versions/{version}", wrapper.GetTemplateVersion)

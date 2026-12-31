@@ -20,7 +20,9 @@ because that is where they would encounter it.
 
 Versions are numbered from one and never change. Adding the newest definition again returns the version that exists.
 Archiving a template frees its name, and only entries that have used the template before can still pin it. Applications
-therefore keep working and can return to an earlier revision, which is why versions are never deleted.
+therefore keep working and can return to an earlier revision, which is why versions are never deleted. Restoring an
+archived template makes it available again with the same versions; it fails with `name_taken` if another template at
+its scope now has its name.
 
 A version stores the SHA-256 digest of its definition, its author, and a note. A version that came from an Egg also
 stores the Egg's export version and the report of the conversion.
@@ -85,6 +87,9 @@ caller can read them.
 `POST /templates/import` converts an exported Egg of Pterodactyl or Pelican into a template version. It accepts the
 export versions `PTDL_v1`, `PTDL_v2`, `PLCN_v1`, `PLCN_v2`, and `PLCN_v3`, as JSON or YAML. With `preview` nothing is
 stored, and with `templateId` the result becomes the next version of an existing template.
+
+The request can replace the template description with `description` and store a `note` with the imported version. Both
+are checked for control characters and included in the report before saving.
 
 **An Egg is untrusted input.** The import parses it, runs none of its scripts, and opens none of its addresses. YAML
 aliases, nesting beyond 32 levels, and content over 1 MiB are refused. The installation script does run on a machine

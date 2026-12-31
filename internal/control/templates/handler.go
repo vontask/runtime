@@ -257,6 +257,62 @@ func (handler *Handler) ArchiveTemplate(
 	httpapi.Respond(w, r, http.StatusNoContent, nil)
 }
 
+func (handler *Handler) RestoreTemplate(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	id generated.TemplatePath,
+) {
+	ctx := r.Context()
+	var restored generated.Template
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT 1 FROM templates WHERE workspace_id = $1 AND id = $2 FOR UPDATE",
+			workspace, id); err != nil {
+			return fmt.Errorf("lock template: %w", err)
+		}
+
+		found, err := find(ctx, tx, workspace, id)
+
+		if err != nil {
+			return err
+		}
+
+		if err := admit(ctx, tx, workspace, found.ScopeID); err != nil {
+			return err
+		}
+
+		if found.ArchivedAt == nil {
+			restored = found
+
+			return nil
+		}
+
+		updated, err := collect(
+			ctx, tx, scanTemplate,
+			`UPDATE templates AS t SET archived_at = NULL, updated_at = now()
+			WHERE t.workspace_id = $1 AND t.id = $2 RETURNING `+templateColumns,
+			workspace, id,
+		)
+
+		if err != nil {
+			return explain(err)
+		}
+
+		restored = updated[0]
+
+		return record(ctx, tx, workspace, restored, "template.restored", nil)
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, restored)
+}
+
 func (handler *Handler) ListTemplateUses(
 	w http.ResponseWriter,
 	r *http.Request,

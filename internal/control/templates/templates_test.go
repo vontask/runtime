@@ -181,8 +181,14 @@ func TestApplicationsPinTemplateVersions(t *testing.T) {
 		t.Fatalf("listed %+v", page.Items)
 	}
 
+	restored := controltest.Expect[generated.Template](t, f.root, 200, post, own+"/restore", nil)
+
+	if restored.ArchivedAt != nil || restored.LatestVersion != 2 {
+		t.Fatalf("restored %+v", restored)
+	}
+
 	audit := string(f.root.Send(t, get, f.prefix+"/audit?outcome=succeeded&resourceId="+made.ID.String(), nil).Body)
-	for _, action := range []string{"template.created", "template.version_created", "template.archived"} {
+	for _, action := range []string{"template.created", "template.version_created", "template.archived", "template.restored"} {
 		if strings.Count(audit, `"`+action+`"`) != 1 {
 			t.Errorf("%s: %s", action, audit)
 		}
@@ -241,11 +247,17 @@ func TestImportConvertsAnEgg(t *testing.T) {
 		}
 
 		delete(body, "preview")
+		body["description"] = "Imported " + name
+		body["note"] = "from " + name
 		stored := controltest.Expect[generated.TemplateConversion](t, f.root, 200, post, path+"/import", body)
 		version := controltest.Expect[generated.TemplateVersion](t, f.root, 200, get,
 			path+"/"+stored.Template.ID.String()+"/versions/1", nil)
 		if version.Origin == nil || *version.Origin != preview.Origin || version.Report == nil || len(*version.Report) != len(preview.Report) {
 			t.Fatalf("%s: stored %+v", name, version)
+		}
+
+		if version.Note == nil || *version.Note != "from "+name || stored.Template.Description != "Imported "+name {
+			t.Fatalf("%s: import overrides %+v %+v", name, version, stored.Template)
 		}
 
 		// The same Egg again changes nothing, and another one becomes the next version.

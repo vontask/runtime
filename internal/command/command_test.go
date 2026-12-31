@@ -155,6 +155,7 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"file", "compress", id, "a.zip", "a", "b"}, {"file", "extract", id, "a.zip", "--target", "logs"},
 		{"template", "list", "--archived"}, {"template", "get", id}, {"template", "versions", id},
 		{"template", "version", id, "2"}, {"template", "uses", id}, {"template", "archive", id},
+		{"template", "restore", id},
 		{"template", "create", "paper", "--scope", id, "-f", "-"}, {"template", "add", id, "-f", "-", "--note", "Newer"},
 		{"template", "update", id, "--name", "paper", "--description", "Minecraft"},
 		{"template", "import", "-", "--scope", id, "--port", "7777"},

@@ -272,6 +272,26 @@ func (handler *Handler) ImportTemplate(w http.ResponseWriter, r *http.Request, w
 		result.Name = *body.Name
 	}
 
+	if body.Description != nil {
+		if hasControls(*body.Description) {
+			httpapi.Fail(w, r, refuseText())
+
+			return
+		}
+
+		result.Description = *body.Description
+	}
+
+	if body.Note != nil {
+		if hasControls(*body.Note) {
+			httpapi.Fail(w, r, refuseText())
+
+			return
+		}
+
+		fresh.note = body.Note
+	}
+
 	if body.Preview != nil && *body.Preview {
 		httpapi.Respond(w, r, http.StatusOK, result)
 
@@ -322,7 +342,24 @@ func place(
 	result generated.TemplateConversion,
 ) (generated.Template, error) {
 	if body.TemplateID != nil {
-		return hold(ctx, tx, workspace, *body.TemplateID)
+		found, err := hold(ctx, tx, workspace, *body.TemplateID)
+
+		if err != nil || body.Description == nil {
+			return found, err
+		}
+
+		updated, err := collect(
+			ctx, tx, scanTemplate,
+			`UPDATE templates AS t SET description = $3, updated_at = now()
+			WHERE t.workspace_id = $1 AND t.id = $2 RETURNING `+templateColumns,
+			workspace, *body.TemplateID, *body.Description,
+		)
+
+		if err != nil {
+			return found, err
+		}
+
+		return updated[0], nil
 	}
 
 	return create(ctx, tx, workspace, generated.Template{

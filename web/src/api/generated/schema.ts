@@ -1804,6 +1804,29 @@ export interface paths {
         patch: operations["updateTemplate"];
         trace?: never;
     };
+    "/workspaces/{workspaceId}/templates/{templateId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived template.
+         * @description Makes the template available again. Fails with name_taken when another template at its scope now has its name.
+         */
+        post: operations["restoreTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/templates/{templateId}/versions": {
         parameters: {
             query?: never;
@@ -6231,6 +6254,10 @@ export interface components {
             content: string;
             /** @description Defaults to the Egg's name. */
             name?: string;
+            /** @description Replaces the template description; defaults to the Egg description. */
+            description?: string;
+            /** @description Note stored with the imported version. */
+            note?: string;
             /**
              * Format: uuid
              * @description Add a version to this template instead of creating one.
@@ -13038,6 +13065,30 @@ export interface operations {
                 "application/json": components["schemas"]["TemplateUpdate"];
             };
         };
+        responses: {
+            /** @description Template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Template */
             200: {

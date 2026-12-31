@@ -6587,8 +6587,14 @@ type TemplateImport struct {
 	// Content The exported Egg.
 	Content string `json:"content"`
 
+	// Description Replaces the template description; defaults to the Egg description.
+	Description *string `json:"description,omitempty"`
+
 	// Name Defaults to the Egg's name.
 	Name *string `json:"name,omitempty"`
+
+	// Note Note stored with the imported version.
+	Note *string `json:"note,omitempty"`
 
 	// Port The port the application listens on, which an Egg does not say.
 	Port *int `json:"port,omitempty"`
@@ -11794,6 +11800,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /workspaces/{workspaceId}/templates/{templateId} (the `UpdateTemplate` operationId).
 	UpdateTemplate(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, body UpdateTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreTemplate Restore an archived template.
+	//
+	// Makes the template available again. Fails with name_taken when another template at its scope now has its name.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/restore (the `RestoreTemplate` operationId).
+	RestoreTemplate(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTemplateUses List the published workload entries that pin the template.
 	//
@@ -18851,6 +18864,23 @@ func (c *Client) UpdateTemplateWithBody(ctx context.Context, workspaceID Workspa
 // Corresponds with PATCH /workspaces/{workspaceId}/templates/{templateId} (the `UpdateTemplate` operationId).
 func (c *Client) UpdateTemplate(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, body UpdateTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateTemplateRequest(c.Server, workspaceID, templateID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreTemplate Restore an archived template.
+//
+// Makes the template available again. Fails with name_taken when another template at its scope now has its name.
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/restore (the `RestoreTemplate` operationId).
+func (c *Client) RestoreTemplate(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreTemplateRequest(c.Server, workspaceID, templateID)
 	if err != nil {
 		return nil, err
 	}
@@ -36304,6 +36334,47 @@ func NewUpdateTemplateRequestWithBody(server string, workspaceID WorkspaceID, te
 	return req, nil
 }
 
+// NewRestoreTemplateRequest constructs an http.Request for the RestoreTemplate method
+func NewRestoreTemplateRequest(server string, workspaceID WorkspaceID, templateID TemplatePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "templateId", templateID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/templates/" + pathParam1 + "/restore"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListTemplateUsesRequest constructs an http.Request for the ListTemplateUses method
 func NewListTemplateUsesRequest(server string, workspaceID WorkspaceID, templateID TemplatePath, params *ListTemplateUsesParams) (*http.Request, error) {
 	var err error
@@ -42145,6 +42216,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /workspaces/{workspaceId}/templates/{templateId} (the `UpdateTemplate` operationId).
 	UpdateTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, body UpdateTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTemplateResponse, error)
+
+	// RestoreTemplateWithResponse Restore an archived template.
+	//
+	// Makes the template available again. Fails with name_taken when another template at its scope now has its name.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/restore (the `RestoreTemplate` operationId).
+	RestoreTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*RestoreTemplateResponse, error)
 
 	// ListTemplateUsesWithResponse List the published workload entries that pin the template.
 	//
@@ -56140,6 +56220,54 @@ func (r UpdateTemplateResponse) ContentType() string {
 	return ""
 }
 
+type RestoreTemplateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Template
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreTemplateResponse) GetJSON200() *Template {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestoreTemplateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreTemplateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreTemplateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreTemplateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreTemplateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListTemplateUsesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -63776,6 +63904,21 @@ func (c *ClientWithResponses) UpdateTemplateWithResponse(ctx context.Context, wo
 		return nil, err
 	}
 	return ParseUpdateTemplateResponse(rsp)
+}
+
+// RestoreTemplateWithResponse Restore an archived template.
+//
+// Makes the template available again. Fails with name_taken when another template at its scope now has its name.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/restore (the `RestoreTemplate` operationId).
+func (c *ClientWithResponses) RestoreTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*RestoreTemplateResponse, error) {
+	rsp, err := c.RestoreTemplate(ctx, workspaceID, templateID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreTemplateResponse(rsp)
 }
 
 // ListTemplateUsesWithResponse List the published workload entries that pin the template.
@@ -74006,6 +74149,39 @@ func ParseUpdateTemplateResponse(rsp *http.Response) (*UpdateTemplateResponse, e
 	}
 
 	response := &UpdateTemplateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Template
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreTemplateResponse parses an HTTP response from a RestoreTemplateWithResponse call
+func ParseRestoreTemplateResponse(rsp *http.Response) (*RestoreTemplateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreTemplateResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

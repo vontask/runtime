@@ -57,6 +57,8 @@ function ImportFlow({template}: {readonly template: Template | undefined}): Reac
     const [scopeId, setScopeId] = useState(template?.scopeId ?? root);
     const [content, setEggText] = useState("");
     const [port, setPortText] = useState(DEFAULT_PORT);
+    const [description, setDescription] = useState("");
+    const [note, setNote] = useState("");
     const [reading, setEggReading] = useState<Reading>();
     const [returned, setReviewLeft] = useState(false);
     const [name, setTemplateName] = useState("");
@@ -141,6 +143,8 @@ function ImportFlow({template}: {readonly template: Template | undefined}): Reac
                         scopeId,
                         content,
                         port: number,
+                        ...(description.trim() === "" ? {} : {description: description.trim()}),
+                        ...(note.trim() === "" ? {} : {note: note.trim()}),
                         ...(template === undefined ? {} : {templateId: template.id}),
                     });
                 }}
@@ -164,6 +168,32 @@ function ImportFlow({template}: {readonly template: Template | undefined}): Reac
                         )}
                     </Field>
                 </div>
+                <Field
+                    label="Description (optional)"
+                    hint={template === undefined
+                        ? "Defaults to the Egg's description."
+                        : "Leave blank to keep this template's description."}
+                >
+                    {links => (
+                        <Textarea
+                            {...links}
+                            rows={3}
+                            maxLength={2000}
+                            value={description}
+                            onChange={event => setDescription(event.target.value)}
+                        />
+                    )}
+                </Field>
+                <Field label="Version note (optional)" hint="What changed in this imported version.">
+                    {links => (
+                        <Input
+                            {...links}
+                            maxLength={500}
+                            value={note}
+                            onChange={event => setNote(event.target.value)}
+                        />
+                    )}
+                </Field>
                 <DefinitionRefusal error={inspection.error} />
                 <div className="flex flex-wrap gap-2">
                     <Button
