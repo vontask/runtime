@@ -1,6 +1,7 @@
 package command
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 
@@ -9,13 +10,13 @@ import (
 	"github.com/vontask/runtime/internal/client"
 )
 
-const kindText = "publication, deployment, administration, or loop"
+const kindText = "publication, deployment, administration, loop, or detection"
 
 // reaction holds the flags that set how Loop handles live changes.
 type reaction struct {
 	file string
 
-	mode, drift, follow, destination, apply, representation, response string
+	mode, drift, follow, destination, apply, representation, credentials, response string
 
 	discover, volatile []string
 
@@ -37,6 +38,7 @@ func (choice *reaction) bind(cmd *cobra.Command) {
 	flags.StringVar(&choice.destination, "destination", "", "publish for the environment or the whole application")
 	flags.StringVar(&choice.apply, "apply", "", "apply published changes to running instances: manual or live")
 	flags.StringVar(&choice.representation, "representation", "", "record changed keys as a patch, or the whole file")
+	flags.StringVar(&choice.credentials, "credentials", "", "protect credentials, or adopt them as secrets")
 	flags.BoolVar(&choice.assets, "assets", false, "handle changed binaries of managed assets as well")
 	flags.IntVar(&choice.settle, "settle", 0, "seconds a file must stay the same before it is read")
 	flags.StringArrayVar(
@@ -61,9 +63,13 @@ func (choice *reaction) bind(cmd *cobra.Command) {
 // amend replaces the settings whose flags were given. The file, when named, first replaces all of them.
 func (choice *reaction) amend(cli *console, cmd *cobra.Command, settings *client.LoopSettings) error {
 	if cmd.Flags().Changed("loop") {
-		if err := choice.replace(cli, settings); err != nil {
+		replaced, err := decodeSettings[client.LoopSettings](cli, choice.file)
+
+		if err != nil {
 			return err
 		}
+
+		*settings = replaced
 	}
 
 	if cmd.Flags().Changed("mode") {
@@ -103,6 +109,10 @@ func (choice *reaction) amend(cli *console, cmd *cobra.Command, settings *client
 		settings.Representation = new(client.LoopRepresentation(choice.representation))
 	}
 
+	if cmd.Flags().Changed("credentials") {
+		settings.Credentials = new(client.LoopCredentials(choice.credentials))
+	}
+
 	if assets := changed(cmd, "assets", &choice.assets); assets != nil {
 		settings.Assets = assets
 	}
@@ -122,32 +132,31 @@ func (choice *reaction) amend(cli *console, cmd *cobra.Command, settings *client
 	return choice.explore(cmd, settings)
 }
 
-func (choice *reaction) replace(cli *console, settings *client.LoopSettings) error {
-	content, err := cli.source(choice.file)
+// decodeSettings reads a JSON or YAML object and refuses names it does not know.
+func decodeSettings[Settings any](cli *console, path string) (Settings, error) {
+	var settings Settings
+
+	content, err := cli.source(path)
 
 	if err != nil {
-		return err
+		return settings, err
 	}
 
 	encoded, err := document(content)
 
 	if err != nil {
-		return err
+		return settings, err
 	}
 
-	var replaced client.LoopSettings
-
-	decoder := json.NewDecoder(strings.NewReader(string(encoded)))
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
 
 	decoder.DisallowUnknownFields()
 
-	if err := decoder.Decode(&replaced); err != nil {
-		return usage("The loop settings are not valid: " + err.Error())
+	if err := decoder.Decode(&settings); err != nil {
+		return settings, usage("The settings are not valid: " + err.Error())
 	}
 
-	*settings = replaced
-
-	return nil
+	return settings, nil
 }
 
 // protect sets the safeguards. Flags of a group that is not set yet start from the documented defaults.
@@ -324,6 +333,10 @@ func summariseLoop(settings client.LoopSettings) string {
 
 	if response := settings.Noncompliance; response != nil && response.Action != client.NoncomplianceContinue {
 		parts = append(parts, string(response.Action)+" when noncompliant")
+	}
+
+	if settings.Credentials != nil && *settings.Credentials == client.CredentialsAdopt {
+		parts = append(parts, "adopts credentials")
 	}
 
 	if settings.Discovery != nil {

@@ -46,8 +46,11 @@ number of them. Every edit creates an immutable policy version, and decisions re
 | `deployment` | Approvals needed before a release is rolled out |
 | `administration` | Approvals needed for [administrative changes](#administrative-changes) |
 | `loop` | How detected live changes are handled |
+| `detection` | What counts as a credential, in addition to built-in detection |
 
-Only a `loop` policy can be limited to one instance. `loop-synchronisation.md` defines its settings and how they combine.
+Only a `loop` policy can be limited to one instance. `loop-synchronisation.md` defines its settings and how they combine. `sensitive-values.md` does so for `detection`,
+whose policies add up instead of replacing each other. Neither kind asks for approvals, and changing one is an
+[administrative change](#administrative-changes) like any other.
 
 | Setting | Effect |
 | --- | --- |

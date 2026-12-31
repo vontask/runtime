@@ -572,6 +572,42 @@ func (e DestinationStorageLockMode) Valid() bool {
 	}
 }
 
+// Defines values for DetectionIntake.
+const (
+	IntakeProtect DetectionIntake = "protect"
+	IntakeWarn    DetectionIntake = "warn"
+)
+
+// Valid indicates whether the value is a known member of the DetectionIntake enum.
+func (e DetectionIntake) Valid() bool {
+	switch e {
+	case IntakeProtect:
+		return true
+	case IntakeWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DetectionTreatment.
+const (
+	TreatmentOrdinary DetectionTreatment = "ordinary"
+	TreatmentSecret   DetectionTreatment = "secret"
+)
+
+// Valid indicates whether the value is a known member of the DetectionTreatment enum.
+func (e DetectionTreatment) Valid() bool {
+	switch e {
+	case TreatmentOrdinary:
+		return true
+	case TreatmentSecret:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiffStatus.
 const (
 	DiffStatusAdded   DiffStatus = "added"
@@ -953,6 +989,24 @@ func (e LoopApply) Valid() bool {
 	}
 }
 
+// Defines values for LoopCredentials.
+const (
+	CredentialsAdopt   LoopCredentials = "adopt"
+	CredentialsProtect LoopCredentials = "protect"
+)
+
+// Valid indicates whether the value is a known member of the LoopCredentials enum.
+func (e LoopCredentials) Valid() bool {
+	switch e {
+	case CredentialsAdopt:
+		return true
+	case CredentialsProtect:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoopDestination.
 const (
 	DestinationApplication LoopDestination = "application"
@@ -1314,6 +1368,7 @@ func (e Permission) Valid() bool {
 const (
 	PolicyAdministration PolicyKind = "administration"
 	PolicyDeployment     PolicyKind = "deployment"
+	PolicyDetection      PolicyKind = "detection"
 	PolicyLoop           PolicyKind = "loop"
 	PolicyPublication    PolicyKind = "publication"
 )
@@ -1324,6 +1379,8 @@ func (e PolicyKind) Valid() bool {
 	case PolicyAdministration:
 		return true
 	case PolicyDeployment:
+		return true
+	case PolicyDetection:
 		return true
 	case PolicyLoop:
 		return true
@@ -1336,6 +1393,7 @@ func (e PolicyKind) Valid() bool {
 
 // Defines values for PolicyReason.
 const (
+	ReasonAdded        PolicyReason = "added"
 	ReasonMandatory    PolicyReason = "mandatory"
 	ReasonMostSpecific PolicyReason = "most_specific"
 	ReasonReplaced     PolicyReason = "replaced"
@@ -1344,6 +1402,8 @@ const (
 // Valid indicates whether the value is a known member of the PolicyReason enum.
 func (e PolicyReason) Valid() bool {
 	switch e {
+	case ReasonAdded:
+		return true
 	case ReasonMandatory:
 		return true
 	case ReasonMostSpecific:
@@ -3110,6 +3170,35 @@ type DestinationUpdate struct {
 	Name       *string `json:"name,omitempty"`
 }
 
+// DetectionIntake `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found. The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default is `protect`.
+type DetectionIntake string
+
+// DetectionRule defines model for DetectionRule.
+type DetectionRule struct {
+	// Key The fields from the root of the document. `*` matches one field and `**` any number of them. Omit it for the whole file.
+	Key *[]string `json:"key,omitempty"`
+
+	// Pattern The files it applies to. `*` matches within one segment and `**` matches any number of segments.
+	Pattern string `json:"pattern"`
+	Reason  string `json:"reason"`
+
+	// Treatment `secret` always is a credential. `ordinary` never is one, and needs `secret.reveal` as well as `policy.manage`.
+	Treatment DetectionTreatment `json:"treatment"`
+
+	// Variable The variable that a `secret` rule uses for the value.
+	Variable *string `json:"variable,omitempty"`
+}
+
+// DetectionSettings Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+type DetectionSettings struct {
+	// Intake `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found. The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default is `protect`.
+	Intake *DetectionIntake `json:"intake,omitempty"`
+	Rules  *[]DetectionRule `json:"rules,omitempty"`
+}
+
+// DetectionTreatment `secret` always is a credential. `ordinary` never is one, and needs `secret.reveal` as well as `policy.manage`.
+type DetectionTreatment string
+
 // Diff defines model for Diff.
 type Diff struct {
 	// AfterWorkload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
@@ -3250,8 +3339,11 @@ type EffectiveFile struct {
 	Template   bool         `json:"template"`
 }
 
-// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. Without an environment, it leaves out what only one environment has.
+// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. For the kind `detection`, `detection` holds the rules of all policies in order. Without an environment, both leave out what only one environment has.
 type EffectivePolicy struct {
+	// Detection Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+	Detection *DetectionSettings `json:"detection,omitempty"`
+
 	// Loop How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
 	Loop    *LoopSettings  `json:"loop,omitempty"`
 	Sources []PolicySource `json:"sources"`
@@ -4275,6 +4367,9 @@ type LoopChurn struct {
 	WindowMinutes int `json:"windowMinutes"`
 }
 
+// LoopCredentials `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
+type LoopCredentials string
+
 // LoopDestination defines model for LoopDestination.
 type LoopDestination string
 
@@ -4333,7 +4428,10 @@ type LoopSettings struct {
 	Assets *bool `json:"assets,omitempty"`
 
 	// Churn Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is then published, once every `quietMinutes`.
-	Churn       *LoopChurn       `json:"churn,omitempty"`
+	Churn *LoopChurn `json:"churn,omitempty"`
+
+	// Credentials `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
+	Credentials *LoopCredentials `json:"credentials,omitempty"`
 	Destination *LoopDestination `json:"destination,omitempty"`
 
 	// Discovery Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all others. A policy limited to a path cannot have any.
@@ -4596,12 +4694,12 @@ type Policy struct {
 	ID            openapi_types.UUID  `json:"id"`
 	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
 	Kind    PolicyKind         `json:"kind"`
 	Path    *string            `json:"path,omitempty"`
 	ScopeID openapi_types.UUID `json:"scopeId"`
 
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings  PolicySettings `json:"settings"`
 	UpdatedAt time.Time      `json:"updatedAt"`
 	Version   int            `json:"version"`
@@ -4615,18 +4713,18 @@ type PolicyCreate struct {
 	// InstanceID Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
 	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
 	Kind PolicyKind `json:"kind"`
 
 	// Path Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments.
 	Path    *string            `json:"path,omitempty"`
 	ScopeID openapi_types.UUID `json:"scopeId"`
 
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings PolicySettings `json:"settings"`
 }
 
-// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
 type PolicyKind string
 
 // PolicyPage defines model for PolicyPage.
@@ -4635,13 +4733,16 @@ type PolicyPage struct {
 	NextCursor *string  `json:"nextCursor,omitempty"`
 }
 
-// PolicyReason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+// PolicyReason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
 type PolicyReason string
 
-// PolicySettings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+// PolicySettings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 type PolicySettings struct {
 	// Approvals How many different people must approve.
 	Approvals int `json:"approvals"`
+
+	// Detection Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+	Detection *DetectionSettings `json:"detection,omitempty"`
 
 	// Loop How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
 	Loop *LoopSettings `json:"loop,omitempty"`
@@ -4664,13 +4765,13 @@ type PolicySource struct {
 	Applies bool   `json:"applies"`
 	Policy  Policy `json:"policy"`
 
-	// Reason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+	// Reason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
 	Reason PolicyReason `json:"reason"`
 }
 
 // PolicyUpdate defines model for PolicyUpdate.
 type PolicyUpdate struct {
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings PolicySettings `json:"settings"`
 
 	// Version The version being replaced.
@@ -4686,7 +4787,7 @@ type PolicyVersion struct {
 	// Deleted The policy ended with this version.
 	Deleted bool `json:"deleted"`
 
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings PolicySettings `json:"settings"`
 	Version  int            `json:"version"`
 }
@@ -4989,7 +5090,7 @@ type Requirement struct {
 	Approvals     int                 `json:"approvals"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
 	Kind      PolicyKind `json:"kind"`
 	Mandatory bool       `json:"mandatory"`
 	Met       bool       `json:"met"`
