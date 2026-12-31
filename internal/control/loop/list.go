@@ -2,6 +2,7 @@ package loop
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/patch"
 	"github.com/vontask/runtime/internal/protocol"
 )
@@ -310,6 +312,12 @@ func (handler *Handler) GetLoopChange(
 			return err
 		}
 
+		hidden, err := hidesPath(ctx, tx, found[0])
+
+		if err != nil || hidden {
+			return err
+		}
+
 		item.Detail, err = handler.describeDetail(ctx, tx, found)
 
 		return err
@@ -322,6 +330,21 @@ func (handler *Handler) GetLoopChange(
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, item)
+}
+
+// hidesPath reports whether a policy protects the live file from the caller, who may then neither see its content nor
+// bring it into configuration that others can read.
+func hidesPath(ctx context.Context, source database.Source, change change) (bool, error) {
+	protected, _, err := sessions.FileAccess(ctx, source, change.Workspace, change.Instance)
+
+	var refused *fault.Error
+
+	// An agent that cannot enforce protected paths offers nobody without access any file.
+	if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
+		return true, nil
+	}
+
+	return protected.Blocks(change.Path, false), err
 }
 
 // describeDetail shows one change against the source it was made from, and what the source would become now.
