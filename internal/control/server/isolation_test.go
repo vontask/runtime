@@ -244,6 +244,27 @@ func (estate *estate) populate(t *testing.T, environment uuid.UUID) {
 	estate.hide("uploadId", pending.ID)
 	estate.hide("transferId", moving.ID)
 
+	imported := uuid.New()
+
+	// The claim keeps every server from working on it, so it stays as it is and can still be cancelled.
+	execute(t, estate.control, `WITH added AS (
+			INSERT INTO asset_imports (id, workspace_id, profile, commit_id, trial, fingerprint, scopes, author_kind,
+				author_id, author_name, claimed_until, expires_at)
+			SELECT $1, s.workspace_id, 'hidden-profile', repeat('a', 40), false, 'hidden', ARRAY[s.id], 'user', u.id,
+				'root', now() + interval '1 hour', now() + interval '1 day'
+			FROM scopes s CROSS JOIN users u WHERE s.id = $2 AND u.administrator
+			RETURNING id, workspace_id
+		)
+		INSERT INTO asset_import_entries (import_id, position, workspace_id, scope_id, path, name, md5)
+		SELECT id, 1, workspace_id, $2, 'hidden/world.zip', 'hidden-world.zip', repeat('a', 32) FROM added`,
+		imported, estate.near)
+
+	estate.hide("importId", imported)
+	estate.bodies["createAssetImport"] = []any{object{
+		"profile": "stolen", "commit": strings.Repeat("b", 40),
+		"pointers": []object{{"scopeId": estate.near, "path": "stolen.zip", "md5": strings.Repeat("b", 32)}},
+	}}
+
 	outline := object{"workload": object{"image": "example/hidden:1"}}
 	designed := create[generated.Template](t, root, prefix+"/templates", object{
 		"scopeId": estate.near, "name": "hidden-template", "definition": outline,

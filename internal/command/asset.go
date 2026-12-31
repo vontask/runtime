@@ -203,6 +203,7 @@ func (cli *console) assets() *cobra.Command {
 
 	return group(
 		"asset", "Manage plugins, archives, and other large files.", list, get, history, upload, download, archive,
+		cli.assetImport(),
 	)
 }
 

@@ -41,6 +41,9 @@ type Part struct {
 
 	// Strict refuses a part that is not exactly the next one, instead of waiting for its turn or ignoring a repetition.
 	Strict bool
+
+	// save records what an origin needs to continue at an offset, together with the part before it.
+	save func(ctx context.Context, tx pgx.Tx, offset int64) error
 }
 
 // Write accepts one part from the author of a transfer and returns the transfer afterwards.
@@ -399,6 +402,12 @@ func (handler *Handler) advance(
 
 		if _, err := tx.Exec(ctx, record, current.ID, part.Offset, size, part.Digest, tag); err != nil {
 			return fmt.Errorf("record part: %w", err)
+		}
+
+		if part.save != nil {
+			if err := part.save(ctx, tx, part.Offset+size); err != nil {
+				return err
+			}
 		}
 
 		speed := smooth(current.rate, size, time.Since(started))

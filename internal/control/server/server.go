@@ -28,6 +28,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/identity"
+	"github.com/vontask/runtime/internal/control/imports"
 	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/metrics"
@@ -146,6 +147,11 @@ func New(
 		pool, depot.Shelf(asset.PurposeAssets), settings.Assets.Limit, gate, carrier, logger,
 	)
 
+	intake := imports.NewHandler(pool, imports.Options{
+		Shelf: depot.Shelf(asset.PurposeImports), Assets: content, Transfers: carrier,
+		Entries: settings.Archives.Entries, Logger: logger,
+	})
+
 	exchange := sessions.NewExchange(pool, settings.Replica, settings.Masters, settings.Roots, logger)
 
 	shelves := registries.NewHandler(pool, vault)
@@ -201,6 +207,7 @@ func New(
 			Archives: settings.Archives,
 		}),
 		transfersHandler: carrier,
+		importsHandler:   intake,
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)
@@ -264,7 +271,7 @@ func New(
 		exchange: exchange,
 		loops: []func(context.Context){
 			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
-			exchange.Run, depot.Run, carrier.Run,
+			exchange.Run, depot.Run, carrier.Run, intake.Run,
 		},
 		closing: closing,
 	}, nil

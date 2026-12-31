@@ -22,8 +22,9 @@ Entries and releases that use it keep working.
 
 An object holds the bytes. Within a workspace, versions with the same digest share one object, and workspaces never
 share any. The storage key contains the workspace, the digest, and an ID that is unique to the object, so a key is never
-reused. The database records the key and the storage profile of each object. A delayed deletion of an old object
-therefore cannot remove newer content with the same digest.
+reused. In the key of a file imported from DVC, a digest of its origin stands in for that of the content, which is not
+yet known when the upload begins. The database records the key and the storage profile of each object. A delayed deletion
+of an old object therefore cannot remove newer content with the same digest.
 
 Each asset holds one file. A directory is either packed into one file or added as several assets.
 

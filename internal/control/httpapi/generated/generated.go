@@ -70,6 +70,69 @@ func (e AgentState) Valid() bool {
 	}
 }
 
+// Defines values for AssetImportEntryState.
+const (
+	EntryBlocked   AssetImportEntryState = "blocked"
+	EntryCancelled AssetImportEntryState = "cancelled"
+	EntryExpanded  AssetImportEntryState = "expanded"
+	EntryPending   AssetImportEntryState = "pending"
+	EntryPublished AssetImportEntryState = "published"
+	EntryReady     AssetImportEntryState = "ready"
+	EntryRunning   AssetImportEntryState = "running"
+)
+
+// Valid indicates whether the value is a known member of the AssetImportEntryState enum.
+func (e AssetImportEntryState) Valid() bool {
+	switch e {
+	case EntryBlocked:
+		return true
+	case EntryCancelled:
+		return true
+	case EntryExpanded:
+		return true
+	case EntryPending:
+		return true
+	case EntryPublished:
+		return true
+	case EntryReady:
+		return true
+	case EntryRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetImportState.
+const (
+	ImportCancelled  AssetImportState = "cancelled"
+	ImportFailed     AssetImportState = "failed"
+	ImportIncomplete AssetImportState = "incomplete"
+	ImportRunning    AssetImportState = "running"
+	ImportSucceeded  AssetImportState = "succeeded"
+	ImportSurveying  AssetImportState = "surveying"
+)
+
+// Valid indicates whether the value is a known member of the AssetImportState enum.
+func (e AssetImportState) Valid() bool {
+	switch e {
+	case ImportCancelled:
+		return true
+	case ImportFailed:
+		return true
+	case ImportIncomplete:
+		return true
+	case ImportRunning:
+		return true
+	case ImportSucceeded:
+		return true
+	case ImportSurveying:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssetVerification.
 const (
 	AssetVerificationConfirmed AssetVerification = "confirmed"
@@ -391,6 +454,30 @@ func (e DraftState) Valid() bool {
 	case Published:
 		return true
 	case Submitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DvcProblem.
+const (
+	CloudVersioned DvcProblem = "cloud_versioned"
+	OutputUncached DvcProblem = "output_uncached"
+	PointerInvalid DvcProblem = "pointer_invalid"
+	RemoteOther    DvcProblem = "remote_other"
+)
+
+// Valid indicates whether the value is a known member of the DvcProblem enum.
+func (e DvcProblem) Valid() bool {
+	switch e {
+	case CloudVersioned:
+		return true
+	case OutputUncached:
+		return true
+	case PointerInvalid:
+		return true
+	case RemoteOther:
 		return true
 	default:
 		return false
@@ -1602,6 +1689,105 @@ type Asset struct {
 	UpdatedAt  time.Time          `json:"updatedAt"`
 }
 
+// AssetImport defines model for AssetImport.
+type AssetImport struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Blocked Files that could not be imported.
+	Blocked int `json:"blocked"`
+
+	// Code Why the import ended before every file was handled.
+	Code      *string   `json:"code,omitempty"`
+	Commit    string    `json:"commit"`
+	CreatedAt time.Time `json:"createdAt"`
+	DryRun    bool      `json:"dryRun"`
+
+	// ExpiresAt Progress extends this.
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Files Grows while directories are read.
+	Files      int                `json:"files"`
+	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	ID         openapi_types.UUID `json:"id"`
+	Label      *string            `json:"label,omitempty"`
+	Profile    string             `json:"profile"`
+
+	// Published Files whose content is an asset version.
+	Published int `json:"published"`
+
+	// Reason Why nothing is moving at present.
+	Reason *string `json:"reason,omitempty"`
+
+	// Received Bytes of these files that are stored.
+	Received int64 `json:"received"`
+
+	// Size Known size of the files that are not blocked.
+	Size int64 `json:"size"`
+
+	// State An import is `incomplete` when at least one file could not be imported. The others were published, unless it was a dry run.
+	State AssetImportState `json:"state"`
+}
+
+// AssetImportCreate defines model for AssetImportCreate.
+type AssetImportCreate struct {
+	// Commit The commit that the pointers were read from.
+	Commit string `json:"commit"`
+
+	// DryRun Report what would be imported and publish nothing.
+	DryRun *bool `json:"dryRun,omitempty"`
+
+	// Label Label of the versions.
+	Label    *string      `json:"label,omitempty"`
+	Pointers []DvcPointer `json:"pointers"`
+
+	// Profile A storage profile with credentials for `imports`.
+	Profile string `json:"profile"`
+}
+
+// AssetImportEntry defines model for AssetImportEntry.
+type AssetImportEntry struct {
+	AssetID *openapi_types.UUID `json:"assetId,omitempty"`
+
+	// Code Why the file is blocked, such as `object_missing`.
+	Code *string `json:"code,omitempty"`
+
+	// Converted The digest matched only after converting CRLF to LF as DVC 2 did.
+	Converted bool               `json:"converted"`
+	Directory bool               `json:"directory"`
+	Md5       *string            `json:"md5,omitempty"`
+	Name      string             `json:"name"`
+	Path      string             `json:"path"`
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	Size      *int64             `json:"size,omitempty"`
+
+	// State A `ready` file was found with the expected size, and a dry run ends there. The files of an `expanded` directory have entries of their own.
+	State AssetImportEntryState `json:"state"`
+
+	// Stored The workspace already had the content, so it was not read again.
+	Stored     bool                `json:"stored"`
+	TransferID *openapi_types.UUID `json:"transferId,omitempty"`
+	Version    *int                `json:"version,omitempty"`
+}
+
+// AssetImportEntryPage defines model for AssetImportEntryPage.
+type AssetImportEntryPage struct {
+	Items      []AssetImportEntry `json:"items"`
+	NextCursor *string            `json:"nextCursor,omitempty"`
+}
+
+// AssetImportEntryState A `ready` file was found with the expected size, and a dry run ends there. The files of an `expanded` directory have entries of their own.
+type AssetImportEntryState string
+
+// AssetImportPage defines model for AssetImportPage.
+type AssetImportPage struct {
+	Items      []AssetImport `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// AssetImportState An import is `incomplete` when at least one file could not be imported. The others were published, unless it was a dry run.
+type AssetImportState string
+
 // AssetPage defines model for AssetPage.
 type AssetPage struct {
 	Items      []Asset `json:"items"`
@@ -2385,6 +2571,33 @@ type DraftPublish struct {
 
 // DraftState A `submitted` draft belongs to a proposal and cannot be edited.
 type DraftState string
+
+// DvcPointer One output of a `.dvc` file. It needs `md5`, or a `problem` that explains why it cannot be imported.
+type DvcPointer struct {
+	// Legacy The pointer has no `hash`, so DVC 2 or earlier wrote it.
+	Legacy *bool `json:"legacy,omitempty"`
+
+	// Md5 It ends in `.dir` for a directory.
+	Md5 *string `json:"md5,omitempty"`
+
+	// Name Name of the asset, or the beginning of the names for the files of a directory. The default is the last part of the path.
+	Name *string `json:"name,omitempty"`
+
+	// Path The path of the file or directory in the repository.
+	Path string `json:"path"`
+
+	// Problem Why the client could not describe a pointer that the server can import.
+	Problem *DvcProblem `json:"problem,omitempty"`
+
+	// ScopeID The scope that receives the asset.
+	ScopeID openapi_types.UUID `json:"scopeId"`
+
+	// Size Size of the file or of the whole directory.
+	Size *int64 `json:"size,omitempty"`
+}
+
+// DvcProblem Why the client could not describe a pointer that the server can import.
+type DvcProblem string
 
 // Effective defines model for Effective.
 type Effective struct {
@@ -4984,6 +5197,9 @@ type FilePath = string
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
+// ImportPath defines model for ImportPath.
+type ImportPath = openapi_types.UUID
+
 // InstancePath defines model for InstancePath.
 type InstancePath = openapi_types.UUID
 
@@ -5161,6 +5377,23 @@ type ReadEffectiveParams struct {
 type RestartTargetParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListAssetImportsParams defines parameters for ListAssetImports.
+type ListAssetImportsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAssetImportEntriesParams defines parameters for ListAssetImportEntries.
+type ListAssetImportEntriesParams struct {
+	State *AssetImportEntryState `form:"state,omitempty" json:"state,omitempty"`
+	Limit *Limit                 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListAssetsParams defines parameters for ListAssets.
@@ -5827,6 +6060,9 @@ type UpdateAgentJSONRequestBody = AgentUpdate
 // PutTargetJSONRequestBody defines body for PutTarget for application/json ContentType.
 type PutTargetJSONRequestBody = TargetPut
 
+// CreateAssetImportJSONRequestBody defines body for CreateAssetImport for application/json ContentType.
+type CreateAssetImportJSONRequestBody = AssetImportCreate
+
 // CreateDestinationJSONRequestBody defines body for CreateDestination for application/json ContentType.
 type CreateDestinationJSONRequestBody = DestinationCreate
 
@@ -6174,6 +6410,21 @@ type ServerInterface interface {
 	// RestartTarget Restart an application's running instances a few at a time.
 	// (POST /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts)
 	RestartTarget(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, params RestartTargetParams)
+	// ListAssetImports List imports of files that DVC tracks, newest first.
+	// (GET /workspaces/{workspaceId}/asset-imports)
+	ListAssetImports(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListAssetImportsParams)
+	// CreateAssetImport Import files that DVC tracks as assets.
+	// (POST /workspaces/{workspaceId}/asset-imports)
+	CreateAssetImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// CancelAssetImport Cancel an import and its unfinished transfers.
+	// (DELETE /workspaces/{workspaceId}/asset-imports/{importId})
+	CancelAssetImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, importID ImportPath)
+	// GetAssetImport Read an import's state and progress.
+	// (GET /workspaces/{workspaceId}/asset-imports/{importId})
+	GetAssetImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, importID ImportPath)
+	// ListAssetImportEntries Read what became of each file.
+	// (GET /workspaces/{workspaceId}/asset-imports/{importId}/entries)
+	ListAssetImportEntries(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, importID ImportPath, params ListAssetImportEntriesParams)
 	// ListAssets List assets at scopes the caller can read, or that such scopes reference.
 	// (GET /workspaces/{workspaceId}/assets)
 	ListAssets(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListAssetsParams)
@@ -8482,6 +8733,234 @@ func (siw *ServerInterfaceWrapper) RestartTarget(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestartTarget(w, r, workspaceID, scopeID, environmentID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAssetImports operation middleware
+func (siw *ServerInterfaceWrapper) ListAssetImports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAssetImportsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAssetImports(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAssetImport operation middleware
+func (siw *ServerInterfaceWrapper) CreateAssetImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAssetImport(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelAssetImport operation middleware
+func (siw *ServerInterfaceWrapper) CancelAssetImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importID ImportPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelAssetImport(w, r, workspaceID, importID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAssetImport operation middleware
+func (siw *ServerInterfaceWrapper) GetAssetImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importID ImportPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAssetImport(w, r, workspaceID, importID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAssetImportEntries operation middleware
+func (siw *ServerInterfaceWrapper) ListAssetImportEntries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importID ImportPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAssetImportEntriesParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAssetImportEntries(w, r, workspaceID, importID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16781,6 +17260,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads/{uploadId}", wrapper.GetUpload)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads/{uploadId}/content", wrapper.WriteUpload)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads/{uploadId}/complete", wrapper.CompleteUpload)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/asset-imports", wrapper.ListAssetImports)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/asset-imports", wrapper.CreateAssetImport)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/asset-imports/{importId}", wrapper.CancelAssetImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/asset-imports/{importId}", wrapper.GetAssetImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/asset-imports/{importId}/entries", wrapper.ListAssetImportEntries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers", wrapper.ListTransfers)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}", wrapper.CancelTransfer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}", wrapper.GetTransfer)

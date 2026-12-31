@@ -555,15 +555,52 @@ never passes through the client.
 | Output without `hash`, written by DVC 2 | `<first two characters>/<remaining characters>` |
 | Digest that ends in `.dir` | The same path with `.dir`. A JSON array of objects with `md5` and `relpath` |
 
+The import first finds every object and compares its size with the pointer, which is also all that a dry run does. Only
+then does it read content and publish it. Each file becomes an ordinary transfer with the purpose `asset` and an object
+at both ends, so it can be followed, paused, and cancelled like any other.
+
 - The server calculates MD5 and SHA-256 in one read and compares MD5 and size with the pointer. Only then does it
   publish an asset version, whose object is `confirmed`.
 - DVC 2 converted line endings before hashing a file that it took for text, but stored the original. If the digest of
-  such an object differs, the server compares it again after converting CRLF to LF, and notes that in the report.
+  such an object differs, the server compares it again after converting CRLF to LF, and notes that in the report. The
+  conversion works in pieces of 1 MiB, because DVC left a pair alone that two pieces share.
 - The list of a directory is verified against its own digest first. Each member becomes an asset of its own. A path that
-  is absolute or leaves the directory fails the import.
-- Remotes with cloud versioning keep files under their own names and are reported as unsupported.
-- A missing or different object blocks the entry that needs it and appears in the report. It is never skipped silently.
-- Repeating an import from the same commit reads only what is not yet stored, and publishes nothing twice.
+  is absolute or leaves the directory fails the import with `path_unsafe` before anything is published.
+- Remotes with cloud versioning keep files under their own names and are reported as unsupported. The report also names
+  outputs of another remote, outputs with `cache: false`, and pointers that cannot be read.
+- A missing or different object blocks the file that needs it and appears in the report. It is never skipped silently.
+  The other files are published, and the import ends as `incomplete`.
+- Repeating an import reads only what is not yet stored, and publishes nothing twice. The server remembers which content
+  each key held, and only asks the storage whether the object still exists with the same size.
+
+**Names.** An asset takes the last part of its path as its name, and a member of a directory the name of the directory
+followed by its path, with `-` between the parts. If a character has to be replaced, the name is too long, or two
+members of a directory would share one, the name also gets a short digest of the path. Two files with different content
+and the same name at one scope block each other with `name_conflict`. A name in the request resolves that.
+
+**Pointers and paths are untrusted.** The CLI reads them with Git from the commit, never from the working tree, follows
+no links, and reads at most 1 MiB of each. It never sends the address of a remote, which can contain a password. The
+server checks every path and digest again, and derives each key from the digest alone. A list has at most 64 MiB, and an
+import at most `RUNTIME_ARCHIVE_ENTRIES` files.
+
+**Continuing.** A server holds a claim of 30 seconds on an import. The states of both digests are saved with each part,
+so any server continues where the last one stopped. While the storage cannot be used, the import waits with a `reason`
+and tries again after up to 90 seconds. It fails with `expired` when it has made no progress for
+`RUNTIME_TRANSFER_EXPIRY` and no transfer of it is open. Its report is kept for 30 days. A workspace can have 20
+unfinished imports.
+
+| Code of a file | Meaning |
+| --- | --- |
+| `object_missing` | The storage does not have the object |
+| `object_mismatch` | The object, or the list of a directory, has another size or digest than its pointer |
+| `directory_invalid` | The list has the right digest but not the format of DVC |
+| `path_unsafe`, `too_many_files` | The list was refused, which fails the whole import |
+| `name_conflict` | Different content would become versions of one asset |
+| `asset_too_large`, `empty_file` | An asset cannot have this size |
+| `pointer_invalid`, `cloud_versioned`, `remote_other`, `output_uncached` | The CLI found a pointer that cannot be imported |
+| `transfer_cancelled`, `transfer_expired` | Its transfer ended before the file was complete |
+
+`dvc.lock` records the outputs of pipelines, which are not imported. The CLI says how many such files it found.
 
 `migration-considerations.md` defines what becomes of the pointers themselves.
 
@@ -632,7 +669,7 @@ A transfer grants nothing. Its author needs the permission for what it does:
 | Creating or downloading a backup | `backup.create`, or `backup.read` |
 | Restoring | `backup.restore` |
 | Deleting a backup, or taking over an external one | `backup.delete` |
-| Import from DVC | `config.write` at every scope that receives an asset |
+| Import from DVC, and seeing or cancelling it | `config.write` at every scope that receives an asset |
 | Import of a panel's backups | `backup.create`, for the instances that receive them |
 | Profiles, checks, and `storage accept` | Installation administrator |
 
@@ -651,6 +688,11 @@ transfer is recorded as failed. `transfer.paused` and `transfer.resumed` name wh
 transfer serves has its own record, such as `file.uploaded` or `asset.published`. Parts, addresses, and renewals are not
 recorded, but refusals are. Agents journal their side, so that a direct transfer is evidenced by both even if contact is
 lost.
+
+An import from DVC is checked in the same way every 10 seconds, and cancelled with `forbidden` when its author has lost
+the permission at any of its scopes. It is recorded as `import.created`, and as `import.completed` or `import.cancelled`
+with the number of files. Whoever may import can read every object of a profile for `imports` whose digest they know.
+Give such a profile only to storage that all workspaces of the installation may read.
 
 SFTP is a separate interface for people and their tools. It signs in Runtime identities, follows the permissions and
 rules of `instance-sessions.md`, and records each file. Runtime itself never uses it to move anything.
@@ -686,6 +728,13 @@ progress.
 | `GET /transfers/{transferId}/content` | Read the content of a download |
 | `POST /transfers/{transferId}/pause`, `POST /transfers/{transferId}/resume` | Pause and continue |
 | `DELETE /transfers/{transferId}` | Cancel |
+| `POST /asset-imports` | Begin an import from DVC, or return the same one if it is unfinished |
+| `GET /asset-imports`, `GET /asset-imports/{importId}` | List and read, with `files`, `published`, `blocked`, `size`, and `received` |
+| `GET /asset-imports/{importId}/entries` | What became of each file |
+| `DELETE /asset-imports/{importId}` | Cancel an import with its transfers. What it has published remains |
+
+On the command line, `runtime asset import <repository>` reads the pointers and begins an import, and `runtime import`
+lists, shows, and cancels imports. With `--wait` it exits with 7 unless every file was imported.
 
 Storage profiles belong to the installation, so their requests are below `/api/v1`:
 
@@ -743,6 +792,8 @@ A code without a status appears only as the reason why a transfer failed.
 | `outcome_unknown` | - | It cannot be established whether the result was put in place |
 | `transfer_paused`, `transfer_ended`, `transfer_verifying`, `transfer_placing` | 409 | The state does not allow the request |
 | `transfer_limit` | 429 | Too many transfers, or no free slot. `Retry-After` says when to try again |
+| `import_limit` | 429 | The workspace has too many unfinished imports |
+| `import_ended` | 409 | The import has ended and cannot be cancelled |
 | `transfer_too_large` | 413 | A limit of the operator, which `details` names |
 | `transfer_waiting` | 503 | The source has not described or sent the content yet. Try again |
 | `transfer_growing` | 416 | The archive is still being written, so a range needs an end |

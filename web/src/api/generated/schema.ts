@@ -1489,6 +1489,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/asset-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List imports of files that DVC tracks, newest first.
+         * @description Contains the caller's own imports and those for which they hold `config.write` at every scope that receives an asset. Finished imports are kept for 30 days.
+         */
+        get: operations["listAssetImports"];
+        put?: never;
+        /**
+         * Import files that DVC tracks as assets.
+         * @description The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+         */
+        post: operations["createAssetImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/asset-imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["ImportPath"];
+            };
+            cookie?: never;
+        };
+        /** Read an import's state and progress. */
+        get: operations["getAssetImport"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an import and its unfinished transfers.
+         * @description Assets that it has already published remain. Fails with `import_ended` afterwards.
+         */
+        delete: operations["cancelAssetImport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/asset-imports/{importId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["ImportPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read what became of each file.
+         * @description The files of a directory follow after all pointers.
+         */
+        get: operations["listAssetImportEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/transfers": {
         parameters: {
             query?: never;
@@ -4733,6 +4806,129 @@ export interface components {
             items: components["schemas"]["Upload"][];
             nextCursor?: string;
         };
+        /** @description One output of a `.dvc` file. It needs `md5`, or a `problem` that explains why it cannot be imported. */
+        DvcPointer: {
+            /**
+             * Format: uuid
+             * @description The scope that receives the asset.
+             */
+            scopeId: string;
+            /** @description The path of the file or directory in the repository. */
+            path: string;
+            /** @description Name of the asset, or the beginning of the names for the files of a directory. The default is the last part of the path. */
+            name?: string;
+            /** @description It ends in `.dir` for a directory. */
+            md5?: string;
+            /**
+             * @description The pointer has no `hash`, so DVC 2 or earlier wrote it.
+             * @default false
+             */
+            legacy?: boolean;
+            /**
+             * Format: int64
+             * @description Size of the file or of the whole directory.
+             */
+            size?: number;
+            problem?: components["schemas"]["DvcProblem"];
+        };
+        /**
+         * @description Why the client could not describe a pointer that the server can import.
+         * @enum {string}
+         */
+        DvcProblem: "pointer_invalid" | "cloud_versioned" | "remote_other" | "output_uncached";
+        AssetImportCreate: {
+            /** @description A storage profile with credentials for `imports`. */
+            profile: string;
+            /** @description The commit that the pointers were read from. */
+            commit: string;
+            /** @description Label of the versions. */
+            label?: string;
+            /**
+             * @description Report what would be imported and publish nothing.
+             * @default false
+             */
+            dryRun?: boolean;
+            pointers: components["schemas"]["DvcPointer"][];
+        };
+        /**
+         * @description An import is `incomplete` when at least one file could not be imported. The others were published, unless it was a dry run.
+         * @enum {string}
+         */
+        AssetImportState: "surveying" | "running" | "succeeded" | "incomplete" | "failed" | "cancelled";
+        AssetImport: {
+            /** Format: uuid */
+            id: string;
+            profile: string;
+            commit: string;
+            label?: string;
+            dryRun: boolean;
+            state: components["schemas"]["AssetImportState"];
+            /** @description Why nothing is moving at present. */
+            reason?: string;
+            /** @description Why the import ended before every file was handled. */
+            code?: string;
+            /** @description Grows while directories are read. */
+            files: number;
+            /** @description Files whose content is an asset version. */
+            published: number;
+            /** @description Files that could not be imported. */
+            blocked: number;
+            /**
+             * Format: int64
+             * @description Known size of the files that are not blocked.
+             */
+            size: number;
+            /**
+             * Format: int64
+             * @description Bytes of these files that are stored.
+             */
+            received: number;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Progress extends this.
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        AssetImportPage: {
+            items: components["schemas"]["AssetImport"][];
+            nextCursor?: string;
+        };
+        /**
+         * @description A `ready` file was found with the expected size, and a dry run ends there. The files of an `expanded` directory have entries of their own.
+         * @enum {string}
+         */
+        AssetImportEntryState: "pending" | "ready" | "running" | "published" | "expanded" | "blocked" | "cancelled";
+        AssetImportEntry: {
+            /** Format: uuid */
+            scopeId: string;
+            path: string;
+            name: string;
+            md5?: string;
+            directory: boolean;
+            /** Format: int64 */
+            size?: number;
+            state: components["schemas"]["AssetImportEntryState"];
+            /** @description Why the file is blocked, such as `object_missing`. */
+            code?: string;
+            /** @description The workspace already had the content, so it was not read again. */
+            stored: boolean;
+            /** @description The digest matched only after converting CRLF to LF as DVC 2 did. */
+            converted: boolean;
+            /** Format: uuid */
+            transferId?: string;
+            /** Format: uuid */
+            assetId?: string;
+            version?: number;
+        };
+        AssetImportEntryPage: {
+            items: components["schemas"]["AssetImportEntry"][];
+            nextCursor?: string;
+        };
         /** @enum {string} */
         TransferState: "waiting" | "running" | "paused" | "verifying" | "placing" | "succeeded" | "failed" | "cancelled" | "expired";
         /**
@@ -6971,6 +7167,7 @@ export interface components {
         RegistryHost: string;
         TemplatePath: string;
         AssetPath: string;
+        ImportPath: string;
         TransferPath: string;
         UploadPath: string;
         WebhookPath: string;
@@ -9429,6 +9626,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetVersion"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listAssetImports: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetImportPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createAssetImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetImportCreate"];
+            };
+        };
+        responses: {
+            /** @description Import */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAssetImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["ImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelAssetImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["ImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listAssetImportEntries: {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["AssetImportEntryState"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["ImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetImportEntryPage"];
                 };
             };
             default: components["responses"]["Error"];

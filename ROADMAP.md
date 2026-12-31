@@ -286,8 +286,9 @@ recorded as intentionally different, and simulated concurrent edits converge wit
 ## 14. Oceanias migration and dogfooding
 
 - [ ] Import of shared scopes, selectors, environment variants, and variables
-- [ ] Import of DVC pointers and their content from the repository and its storage, verified against the old digest and
-  stored under SHA-256
+- [ ] **Partial:** Import of DVC pointers and their content from the repository and its storage, verified against the old
+  digest and stored under SHA-256. The content is imported through the API and CLI, including files that DVC 2 and
+  DVC 3 wrote. No `asset` entries are drafted at the destinations of the pointers yet
 - [ ] Assets in Cloudflare R2 and backups in Amazon S3, as separate storage profiles
 - [ ] Comparison of imported releases with the reference deployment
 - [ ] Incremental operation beside the reference implementation

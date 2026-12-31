@@ -1383,6 +1383,76 @@ paths:
         '201': {description: Version, content: {application/json: {schema: {$ref: '#/components/schemas/AssetVersion'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/asset-imports:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listAssetImports
+      tags: [assets]
+      summary: List imports of files that DVC tracks, newest first.
+      description: >-
+        Contains the caller's own imports and those for which they hold `config.write` at every scope that receives an
+        asset. Finished imports are kept for 30 days.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Imports, content: {application/json: {schema: {$ref: '#/components/schemas/AssetImportPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createAssetImport
+      x-audit: import.created
+      tags: [assets]
+      summary: Import files that DVC tracks as assets.
+      description: >-
+        The client sends the pointers of one commit, and the server reads the files through a storage profile with
+        credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the
+        request of an unfinished import returns that import.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AssetImportCreate'}}}
+      responses:
+        '201': {description: Import, content: {application/json: {schema: {$ref: '#/components/schemas/AssetImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/asset-imports/{importId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ImportPath'
+    get:
+      operationId: getAssetImport
+      tags: [assets]
+      summary: Read an import's state and progress.
+      responses:
+        '200': {description: Import, content: {application/json: {schema: {$ref: '#/components/schemas/AssetImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: cancelAssetImport
+      x-audit: import.cancelled
+      tags: [assets]
+      summary: Cancel an import and its unfinished transfers.
+      description: Assets that it has already published remain. Fails with `import_ended` afterwards.
+      responses:
+        '204': {description: Cancelled}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/asset-imports/{importId}/entries:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ImportPath'
+    get:
+      operationId: listAssetImportEntries
+      tags: [assets]
+      summary: Read what became of each file.
+      description: The files of a directory follow after all pointers.
+      parameters:
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/AssetImportEntryState'}}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Entries, content: {application/json: {schema: {$ref: '#/components/schemas/AssetImportEntryPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/transfers:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -3492,6 +3562,7 @@ components:
       schema: {type: string, minLength: 1, maxLength: 255, example: registry.example.com}
     TemplatePath: {name: templateId, in: path, required: true, schema: {type: string, format: uuid}}
     AssetPath: {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
+    ImportPath: {name: importId, in: path, required: true, schema: {type: string, format: uuid}}
     TransferPath: {name: transferId, in: path, required: true, schema: {type: string, format: uuid}}
     UploadPath: {name: uploadId, in: path, required: true, schema: {type: string, format: uuid}}
     WebhookPath: {name: webhookId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4517,6 +4588,100 @@ components:
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Upload'}}
+        nextCursor: {type: string}
+    DvcPointer:
+      type: object
+      description: One output of a `.dvc` file. It needs `md5`, or a `problem` that explains why it cannot be imported.
+      required: [scopeId, path]
+      properties:
+        scopeId: {type: string, format: uuid, description: The scope that receives the asset.}
+        path: {type: string, minLength: 1, maxLength: 1024, description: The path of the file or directory in the repository.}
+        name:
+          type: string
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'
+          description: >-
+            Name of the asset, or the beginning of the names for the files of a directory. The default is the last part
+            of the path.
+        md5: {type: string, pattern: '^[0-9a-f]{32}(\.dir)?$', description: It ends in `.dir` for a directory.}
+        legacy: {type: boolean, default: false, description: 'The pointer has no `hash`, so DVC 2 or earlier wrote it.'}
+        size: {type: integer, format: int64, minimum: 0, description: Size of the file or of the whole directory.}
+        problem: {$ref: '#/components/schemas/DvcProblem'}
+    DvcProblem:
+      type: string
+      description: Why the client could not describe a pointer that the server can import.
+      enum: [pointer_invalid, cloud_versioned, remote_other, output_uncached]
+    AssetImportCreate:
+      type: object
+      required: [profile, commit, pointers]
+      properties:
+        profile: {type: string, minLength: 1, maxLength: 63, description: A storage profile with credentials for `imports`.}
+        commit: {type: string, pattern: '^([0-9a-f]{40}|[0-9a-f]{64})$', description: The commit that the pointers were read from.}
+        label: {type: string, maxLength: 100, description: Label of the versions.}
+        dryRun: {type: boolean, default: false, description: Report what would be imported and publish nothing.}
+        pointers: {type: array, minItems: 1, maxItems: 10000, items: {$ref: '#/components/schemas/DvcPointer'}}
+    AssetImportState:
+      type: string
+      description: >-
+        An import is `incomplete` when at least one file could not be imported. The others were published, unless it was
+        a dry run.
+      enum: [surveying, running, succeeded, incomplete, failed, cancelled]
+      x-enum-varnames: [ImportSurveying, ImportRunning, ImportSucceeded, ImportIncomplete, ImportFailed, ImportCancelled]
+    AssetImport:
+      type: object
+      required: [id, profile, commit, dryRun, state, files, published, blocked, size, received, author, createdAt, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        profile: {type: string}
+        commit: {type: string}
+        label: {type: string}
+        dryRun: {type: boolean}
+        state: {$ref: '#/components/schemas/AssetImportState'}
+        reason: {type: string, description: Why nothing is moving at present.}
+        code: {type: string, description: Why the import ended before every file was handled.}
+        files: {type: integer, description: 'Grows while directories are read.'}
+        published: {type: integer, description: Files whose content is an asset version.}
+        blocked: {type: integer, description: Files that could not be imported.}
+        size: {type: integer, format: int64, description: Known size of the files that are not blocked.}
+        received: {type: integer, format: int64, description: Bytes of these files that are stored.}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time, description: Progress extends this.}
+        finishedAt: {type: string, format: date-time}
+    AssetImportPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AssetImport'}}
+        nextCursor: {type: string}
+    AssetImportEntryState:
+      type: string
+      description: >-
+        A `ready` file was found with the expected size, and a dry run ends there. The files of an `expanded` directory
+        have entries of their own.
+      enum: [pending, ready, running, published, expanded, blocked, cancelled]
+      x-enum-varnames: [EntryPending, EntryReady, EntryRunning, EntryPublished, EntryExpanded, EntryBlocked, EntryCancelled]
+    AssetImportEntry:
+      type: object
+      required: [scopeId, path, name, directory, state, stored, converted]
+      properties:
+        scopeId: {type: string, format: uuid}
+        path: {type: string}
+        name: {type: string}
+        md5: {type: string}
+        directory: {type: boolean}
+        size: {type: integer, format: int64}
+        state: {$ref: '#/components/schemas/AssetImportEntryState'}
+        code: {type: string, description: 'Why the file is blocked, such as `object_missing`.'}
+        stored: {type: boolean, description: 'The workspace already had the content, so it was not read again.'}
+        converted: {type: boolean, description: The digest matched only after converting CRLF to LF as DVC 2 did.}
+        transferId: {type: string, format: uuid}
+        assetId: {type: string, format: uuid}
+        version: {type: integer}
+    AssetImportEntryPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AssetImportEntry'}}
         nextCursor: {type: string}
     TransferState:
       type: string

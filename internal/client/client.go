@@ -71,6 +71,69 @@ func (e AgentState) Valid() bool {
 	}
 }
 
+// Defines values for AssetImportEntryState.
+const (
+	EntryBlocked   AssetImportEntryState = "blocked"
+	EntryCancelled AssetImportEntryState = "cancelled"
+	EntryExpanded  AssetImportEntryState = "expanded"
+	EntryPending   AssetImportEntryState = "pending"
+	EntryPublished AssetImportEntryState = "published"
+	EntryReady     AssetImportEntryState = "ready"
+	EntryRunning   AssetImportEntryState = "running"
+)
+
+// Valid indicates whether the value is a known member of the AssetImportEntryState enum.
+func (e AssetImportEntryState) Valid() bool {
+	switch e {
+	case EntryBlocked:
+		return true
+	case EntryCancelled:
+		return true
+	case EntryExpanded:
+		return true
+	case EntryPending:
+		return true
+	case EntryPublished:
+		return true
+	case EntryReady:
+		return true
+	case EntryRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssetImportState.
+const (
+	ImportCancelled  AssetImportState = "cancelled"
+	ImportFailed     AssetImportState = "failed"
+	ImportIncomplete AssetImportState = "incomplete"
+	ImportRunning    AssetImportState = "running"
+	ImportSucceeded  AssetImportState = "succeeded"
+	ImportSurveying  AssetImportState = "surveying"
+)
+
+// Valid indicates whether the value is a known member of the AssetImportState enum.
+func (e AssetImportState) Valid() bool {
+	switch e {
+	case ImportCancelled:
+		return true
+	case ImportFailed:
+		return true
+	case ImportIncomplete:
+		return true
+	case ImportRunning:
+		return true
+	case ImportSucceeded:
+		return true
+	case ImportSurveying:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssetVerification.
 const (
 	AssetVerificationConfirmed AssetVerification = "confirmed"
@@ -392,6 +455,30 @@ func (e DraftState) Valid() bool {
 	case Published:
 		return true
 	case Submitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DvcProblem.
+const (
+	CloudVersioned DvcProblem = "cloud_versioned"
+	OutputUncached DvcProblem = "output_uncached"
+	PointerInvalid DvcProblem = "pointer_invalid"
+	RemoteOther    DvcProblem = "remote_other"
+)
+
+// Valid indicates whether the value is a known member of the DvcProblem enum.
+func (e DvcProblem) Valid() bool {
+	switch e {
+	case CloudVersioned:
+		return true
+	case OutputUncached:
+		return true
+	case PointerInvalid:
+		return true
+	case RemoteOther:
 		return true
 	default:
 		return false
@@ -1603,6 +1690,105 @@ type Asset struct {
 	UpdatedAt  time.Time          `json:"updatedAt"`
 }
 
+// AssetImport defines model for AssetImport.
+type AssetImport struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Blocked Files that could not be imported.
+	Blocked int `json:"blocked"`
+
+	// Code Why the import ended before every file was handled.
+	Code      *string   `json:"code,omitempty"`
+	Commit    string    `json:"commit"`
+	CreatedAt time.Time `json:"createdAt"`
+	DryRun    bool      `json:"dryRun"`
+
+	// ExpiresAt Progress extends this.
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Files Grows while directories are read.
+	Files      int                `json:"files"`
+	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	ID         openapi_types.UUID `json:"id"`
+	Label      *string            `json:"label,omitempty"`
+	Profile    string             `json:"profile"`
+
+	// Published Files whose content is an asset version.
+	Published int `json:"published"`
+
+	// Reason Why nothing is moving at present.
+	Reason *string `json:"reason,omitempty"`
+
+	// Received Bytes of these files that are stored.
+	Received int64 `json:"received"`
+
+	// Size Known size of the files that are not blocked.
+	Size int64 `json:"size"`
+
+	// State An import is `incomplete` when at least one file could not be imported. The others were published, unless it was a dry run.
+	State AssetImportState `json:"state"`
+}
+
+// AssetImportCreate defines model for AssetImportCreate.
+type AssetImportCreate struct {
+	// Commit The commit that the pointers were read from.
+	Commit string `json:"commit"`
+
+	// DryRun Report what would be imported and publish nothing.
+	DryRun *bool `json:"dryRun,omitempty"`
+
+	// Label Label of the versions.
+	Label    *string      `json:"label,omitempty"`
+	Pointers []DvcPointer `json:"pointers"`
+
+	// Profile A storage profile with credentials for `imports`.
+	Profile string `json:"profile"`
+}
+
+// AssetImportEntry defines model for AssetImportEntry.
+type AssetImportEntry struct {
+	AssetID *openapi_types.UUID `json:"assetId,omitempty"`
+
+	// Code Why the file is blocked, such as `object_missing`.
+	Code *string `json:"code,omitempty"`
+
+	// Converted The digest matched only after converting CRLF to LF as DVC 2 did.
+	Converted bool               `json:"converted"`
+	Directory bool               `json:"directory"`
+	Md5       *string            `json:"md5,omitempty"`
+	Name      string             `json:"name"`
+	Path      string             `json:"path"`
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	Size      *int64             `json:"size,omitempty"`
+
+	// State A `ready` file was found with the expected size, and a dry run ends there. The files of an `expanded` directory have entries of their own.
+	State AssetImportEntryState `json:"state"`
+
+	// Stored The workspace already had the content, so it was not read again.
+	Stored     bool                `json:"stored"`
+	TransferID *openapi_types.UUID `json:"transferId,omitempty"`
+	Version    *int                `json:"version,omitempty"`
+}
+
+// AssetImportEntryPage defines model for AssetImportEntryPage.
+type AssetImportEntryPage struct {
+	Items      []AssetImportEntry `json:"items"`
+	NextCursor *string            `json:"nextCursor,omitempty"`
+}
+
+// AssetImportEntryState A `ready` file was found with the expected size, and a dry run ends there. The files of an `expanded` directory have entries of their own.
+type AssetImportEntryState string
+
+// AssetImportPage defines model for AssetImportPage.
+type AssetImportPage struct {
+	Items      []AssetImport `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// AssetImportState An import is `incomplete` when at least one file could not be imported. The others were published, unless it was a dry run.
+type AssetImportState string
+
 // AssetPage defines model for AssetPage.
 type AssetPage struct {
 	Items      []Asset `json:"items"`
@@ -2386,6 +2572,33 @@ type DraftPublish struct {
 
 // DraftState A `submitted` draft belongs to a proposal and cannot be edited.
 type DraftState string
+
+// DvcPointer One output of a `.dvc` file. It needs `md5`, or a `problem` that explains why it cannot be imported.
+type DvcPointer struct {
+	// Legacy The pointer has no `hash`, so DVC 2 or earlier wrote it.
+	Legacy *bool `json:"legacy,omitempty"`
+
+	// Md5 It ends in `.dir` for a directory.
+	Md5 *string `json:"md5,omitempty"`
+
+	// Name Name of the asset, or the beginning of the names for the files of a directory. The default is the last part of the path.
+	Name *string `json:"name,omitempty"`
+
+	// Path The path of the file or directory in the repository.
+	Path string `json:"path"`
+
+	// Problem Why the client could not describe a pointer that the server can import.
+	Problem *DvcProblem `json:"problem,omitempty"`
+
+	// ScopeID The scope that receives the asset.
+	ScopeID openapi_types.UUID `json:"scopeId"`
+
+	// Size Size of the file or of the whole directory.
+	Size *int64 `json:"size,omitempty"`
+}
+
+// DvcProblem Why the client could not describe a pointer that the server can import.
+type DvcProblem string
 
 // Effective defines model for Effective.
 type Effective struct {
@@ -4985,6 +5198,9 @@ type FilePath = string
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
+// ImportPath defines model for ImportPath.
+type ImportPath = openapi_types.UUID
+
 // InstancePath defines model for InstancePath.
 type InstancePath = openapi_types.UUID
 
@@ -5162,6 +5378,23 @@ type ReadEffectiveParams struct {
 type RestartTargetParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListAssetImportsParams defines parameters for ListAssetImports.
+type ListAssetImportsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAssetImportEntriesParams defines parameters for ListAssetImportEntries.
+type ListAssetImportEntriesParams struct {
+	State *AssetImportEntryState `form:"state,omitempty" json:"state,omitempty"`
+	Limit *Limit                 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListAssetsParams defines parameters for ListAssets.
@@ -5827,6 +6060,9 @@ type UpdateAgentJSONRequestBody = AgentUpdate
 
 // PutTargetJSONRequestBody defines body for PutTarget for application/json ContentType.
 type PutTargetJSONRequestBody = TargetPut
+
+// CreateAssetImportJSONRequestBody defines body for CreateAssetImport for application/json ContentType.
+type CreateAssetImportJSONRequestBody = AssetImportCreate
 
 // CreateDestinationJSONRequestBody defines body for CreateDestination for application/json ContentType.
 type CreateDestinationJSONRequestBody = DestinationCreate
@@ -6678,6 +6914,50 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts (the `RestartTarget` operationId).
 	RestartTarget(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, params *RestartTargetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAssetImports List imports of files that DVC tracks, newest first.
+	//
+	// Contains the caller's own imports and those for which they hold `config.write` at every scope that receives an asset. Finished imports are kept for 30 days.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/asset-imports (the `ListAssetImports` operationId).
+	ListAssetImports(ctx context.Context, workspaceID WorkspaceID, params *ListAssetImportsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAssetImportWithBody Import files that DVC tracks as assets.
+	//
+	// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/asset-imports (the `CreateAssetImport` operationId).
+	CreateAssetImportWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAssetImport Import files that DVC tracks as assets.
+	//
+	// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/asset-imports (the `CreateAssetImport` operationId).
+	CreateAssetImport(ctx context.Context, workspaceID WorkspaceID, body CreateAssetImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelAssetImport Cancel an import and its unfinished transfers.
+	//
+	// Assets that it has already published remain. Fails with `import_ended` afterwards.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/asset-imports/{importId} (the `CancelAssetImport` operationId).
+	CancelAssetImport(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAssetImport Read an import's state and progress.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/asset-imports/{importId} (the `GetAssetImport` operationId).
+	GetAssetImport(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAssetImportEntries Read what became of each file.
+	//
+	// The files of a directory follow after all pointers.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/asset-imports/{importId}/entries (the `ListAssetImportEntries` operationId).
+	ListAssetImportEntries(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, params *ListAssetImportEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAssets List assets at scopes the caller can read, or that such scopes reference.
 	//
@@ -9714,6 +9994,110 @@ func (c *Client) PutTarget(ctx context.Context, workspaceID WorkspaceID, scopeID
 // Corresponds with POST /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts (the `RestartTarget` operationId).
 func (c *Client) RestartTarget(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, params *RestartTargetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRestartTargetRequest(c.Server, workspaceID, scopeID, environmentID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAssetImports List imports of files that DVC tracks, newest first.
+//
+// Contains the caller's own imports and those for which they hold `config.write` at every scope that receives an asset. Finished imports are kept for 30 days.
+//
+// Corresponds with GET /workspaces/{workspaceId}/asset-imports (the `ListAssetImports` operationId).
+func (c *Client) ListAssetImports(ctx context.Context, workspaceID WorkspaceID, params *ListAssetImportsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAssetImportsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateAssetImportWithBody Import files that DVC tracks as assets.
+//
+// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/asset-imports (the `CreateAssetImport` operationId).
+func (c *Client) CreateAssetImportWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAssetImportRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateAssetImport Import files that DVC tracks as assets.
+//
+// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/asset-imports (the `CreateAssetImport` operationId).
+func (c *Client) CreateAssetImport(ctx context.Context, workspaceID WorkspaceID, body CreateAssetImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAssetImportRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelAssetImport Cancel an import and its unfinished transfers.
+//
+// Assets that it has already published remain. Fails with `import_ended` afterwards.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/asset-imports/{importId} (the `CancelAssetImport` operationId).
+func (c *Client) CancelAssetImport(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelAssetImportRequest(c.Server, workspaceID, importID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAssetImport Read an import's state and progress.
+//
+// Corresponds with GET /workspaces/{workspaceId}/asset-imports/{importId} (the `GetAssetImport` operationId).
+func (c *Client) GetAssetImport(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAssetImportRequest(c.Server, workspaceID, importID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAssetImportEntries Read what became of each file.
+//
+// The files of a directory follow after all pointers.
+//
+// Corresponds with GET /workspaces/{workspaceId}/asset-imports/{importId}/entries (the `ListAssetImportEntries` operationId).
+func (c *Client) ListAssetImportEntries(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, params *ListAssetImportEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAssetImportEntriesRequest(c.Server, workspaceID, importID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -16336,6 +16720,300 @@ func NewRestartTargetRequest(server string, workspaceID WorkspaceID, scopeID Sco
 			req.Header.Set("Idempotency-Key", headerParam0)
 		}
 
+	}
+
+	return req, nil
+}
+
+// NewListAssetImportsRequest constructs an http.Request for the ListAssetImports method
+func NewListAssetImportsRequest(server string, workspaceID WorkspaceID, params *ListAssetImportsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/asset-imports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateAssetImportRequest calls the generic CreateAssetImport builder with application/json body
+func NewCreateAssetImportRequest(server string, workspaceID WorkspaceID, body CreateAssetImportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateAssetImportRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateAssetImportRequestWithBody constructs an http.Request for the CreateAssetImport method, with any body, and a specified content type
+func NewCreateAssetImportRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/asset-imports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCancelAssetImportRequest constructs an http.Request for the CancelAssetImport method
+func NewCancelAssetImportRequest(server string, workspaceID WorkspaceID, importID ImportPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "importId", importID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/asset-imports/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAssetImportRequest constructs an http.Request for the GetAssetImport method
+func NewGetAssetImportRequest(server string, workspaceID WorkspaceID, importID ImportPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "importId", importID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/asset-imports/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListAssetImportEntriesRequest constructs an http.Request for the ListAssetImportEntries method
+func NewListAssetImportEntriesRequest(server string, workspaceID WorkspaceID, importID ImportPath, params *ListAssetImportEntriesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "importId", importID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/asset-imports/" + pathParam1 + "/entries"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
 	}
 
 	return req, nil
@@ -27395,6 +28073,58 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts (the `RestartTarget` operationId).
 	RestartTargetWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, params *RestartTargetParams, reqEditors ...RequestEditorFn) (*RestartTargetResponse, error)
 
+	// ListAssetImportsWithResponse List imports of files that DVC tracks, newest first.
+	//
+	// Contains the caller's own imports and those for which they hold `config.write` at every scope that receives an asset. Finished imports are kept for 30 days.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/asset-imports (the `ListAssetImports` operationId).
+	ListAssetImportsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListAssetImportsParams, reqEditors ...RequestEditorFn) (*ListAssetImportsResponse, error)
+
+	// CreateAssetImportWithBodyWithResponse Import files that DVC tracks as assets.
+	//
+	// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/asset-imports (the `CreateAssetImport` operationId).
+	CreateAssetImportWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAssetImportResponse, error)
+
+	// CreateAssetImportWithResponse Import files that DVC tracks as assets.
+	//
+	// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/asset-imports (the `CreateAssetImport` operationId).
+	CreateAssetImportWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateAssetImportJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAssetImportResponse, error)
+
+	// CancelAssetImportWithResponse Cancel an import and its unfinished transfers.
+	//
+	// Assets that it has already published remain. Fails with `import_ended` afterwards.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/asset-imports/{importId} (the `CancelAssetImport` operationId).
+	CancelAssetImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, reqEditors ...RequestEditorFn) (*CancelAssetImportResponse, error)
+
+	// GetAssetImportWithResponse Read an import's state and progress.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/asset-imports/{importId} (the `GetAssetImport` operationId).
+	GetAssetImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, reqEditors ...RequestEditorFn) (*GetAssetImportResponse, error)
+
+	// ListAssetImportEntriesWithResponse Read what became of each file.
+	//
+	// The files of a directory follow after all pointers.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/asset-imports/{importId}/entries (the `ListAssetImportEntries` operationId).
+	ListAssetImportEntriesWithResponse(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, params *ListAssetImportEntriesParams, reqEditors ...RequestEditorFn) (*ListAssetImportEntriesResponse, error)
+
 	// ListAssetsWithResponse List assets at scopes the caller can read, or that such scopes reference.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -32039,6 +32769,239 @@ func (r RestartTargetResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RestartTargetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAssetImportsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AssetImportPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAssetImportsResponse) GetJSON200() *AssetImportPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListAssetImportsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAssetImportsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAssetImportsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAssetImportsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAssetImportsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateAssetImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *AssetImport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateAssetImportResponse) GetJSON201() *AssetImport {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateAssetImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateAssetImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAssetImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAssetImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateAssetImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelAssetImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelAssetImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelAssetImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelAssetImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelAssetImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelAssetImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAssetImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AssetImport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAssetImportResponse) GetJSON200() *AssetImport {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAssetImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAssetImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAssetImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAssetImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAssetImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAssetImportEntriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AssetImportEntryPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAssetImportEntriesResponse) GetJSON200() *AssetImportEntryPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListAssetImportEntriesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAssetImportEntriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAssetImportEntriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAssetImportEntriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAssetImportEntriesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -41165,6 +42128,94 @@ func (c *ClientWithResponses) RestartTargetWithResponse(ctx context.Context, wor
 	return ParseRestartTargetResponse(rsp)
 }
 
+// ListAssetImportsWithResponse List imports of files that DVC tracks, newest first.
+//
+// Contains the caller's own imports and those for which they hold `config.write` at every scope that receives an asset. Finished imports are kept for 30 days.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/asset-imports (the `ListAssetImports` operationId).
+func (c *ClientWithResponses) ListAssetImportsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListAssetImportsParams, reqEditors ...RequestEditorFn) (*ListAssetImportsResponse, error) {
+	rsp, err := c.ListAssetImports(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAssetImportsResponse(rsp)
+}
+
+// CreateAssetImportWithBodyWithResponse Import files that DVC tracks as assets.
+//
+// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/asset-imports (the `CreateAssetImport` operationId).
+func (c *ClientWithResponses) CreateAssetImportWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAssetImportResponse, error) {
+	rsp, err := c.CreateAssetImportWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAssetImportResponse(rsp)
+}
+
+// CreateAssetImportWithResponse Import files that DVC tracks as assets.
+//
+// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/asset-imports (the `CreateAssetImport` operationId).
+func (c *ClientWithResponses) CreateAssetImportWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateAssetImportJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAssetImportResponse, error) {
+	rsp, err := c.CreateAssetImport(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAssetImportResponse(rsp)
+}
+
+// CancelAssetImportWithResponse Cancel an import and its unfinished transfers.
+//
+// Assets that it has already published remain. Fails with `import_ended` afterwards.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/asset-imports/{importId} (the `CancelAssetImport` operationId).
+func (c *ClientWithResponses) CancelAssetImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, reqEditors ...RequestEditorFn) (*CancelAssetImportResponse, error) {
+	rsp, err := c.CancelAssetImport(ctx, workspaceID, importID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelAssetImportResponse(rsp)
+}
+
+// GetAssetImportWithResponse Read an import's state and progress.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/asset-imports/{importId} (the `GetAssetImport` operationId).
+func (c *ClientWithResponses) GetAssetImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, reqEditors ...RequestEditorFn) (*GetAssetImportResponse, error) {
+	rsp, err := c.GetAssetImport(ctx, workspaceID, importID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAssetImportResponse(rsp)
+}
+
+// ListAssetImportEntriesWithResponse Read what became of each file.
+//
+// The files of a directory follow after all pointers.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/asset-imports/{importId}/entries (the `ListAssetImportEntries` operationId).
+func (c *ClientWithResponses) ListAssetImportEntriesWithResponse(ctx context.Context, workspaceID WorkspaceID, importID ImportPath, params *ListAssetImportEntriesParams, reqEditors ...RequestEditorFn) (*ListAssetImportEntriesResponse, error) {
+	rsp, err := c.ListAssetImportEntries(ctx, workspaceID, importID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAssetImportEntriesResponse(rsp)
+}
+
 // ListAssetsWithResponse List assets at scopes the caller can read, or that such scopes reference.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -46338,6 +47389,167 @@ func ParseRestartTargetResponse(rsp *http.Response) (*RestartTargetResponse, err
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAssetImportsResponse parses an HTTP response from a ListAssetImportsWithResponse call
+func ParseListAssetImportsResponse(rsp *http.Response) (*ListAssetImportsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAssetImportsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AssetImportPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateAssetImportResponse parses an HTTP response from a CreateAssetImportWithResponse call
+func ParseCreateAssetImportResponse(rsp *http.Response) (*CreateAssetImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAssetImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AssetImport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelAssetImportResponse parses an HTTP response from a CancelAssetImportWithResponse call
+func ParseCancelAssetImportResponse(rsp *http.Response) (*CancelAssetImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelAssetImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAssetImportResponse parses an HTTP response from a GetAssetImportWithResponse call
+func ParseGetAssetImportResponse(rsp *http.Response) (*GetAssetImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAssetImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AssetImport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAssetImportEntriesResponse parses an HTTP response from a ListAssetImportEntriesWithResponse call
+func ParseListAssetImportEntriesResponse(rsp *http.Response) (*ListAssetImportEntriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAssetImportEntriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AssetImportEntryPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
