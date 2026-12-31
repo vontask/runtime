@@ -12,6 +12,7 @@ import {AgentPage} from "@/features/fleet/agent-page";
 import {AgentsPage} from "@/features/fleet/agents-page";
 import {DeploymentPage, DeploymentsPage, OperationPage} from "@/features/fleet/deployment-pages";
 import {InstancesPage} from "@/features/fleet/instances-page";
+import {ProposalPage} from "@/features/governance/proposal-page";
 import {ActivityPage} from "@/features/history/activity-page";
 import {SetupPage} from "@/features/identity/setup-page";
 import {SignInPage} from "@/features/identity/sign-in-page";
@@ -124,6 +125,7 @@ const pages = [
     createRoute({getParentRoute, path: "/scopes/$scopeId/$view", component: ScopePage, staticData}),
     createRoute({getParentRoute, path: "/changes", component: ChangesPage}),
     createRoute({getParentRoute, path: "/drafts/$draftId", component: DraftPage}),
+    createRoute({getParentRoute, path: "/proposals/$proposalId", component: ProposalPage}),
     createRoute({getParentRoute, path: "/revisions/$number", component: RevisionPage}),
     createRoute({getParentRoute, path: "/deployments", component: DeploymentsPage, staticData}),
     createRoute({getParentRoute, path: "/deployments/$deploymentId", component: DeploymentPage}),
@@ -134,6 +136,7 @@ const pages = [
     createRoute({getParentRoute, path: "/agents/$agentId", component: AgentPage}),
     createRoute({getParentRoute, path: "/secrets", component: SecretsPage, staticData}),
     createRoute({getParentRoute, path: "/activity", component: ActivityPage}),
+    createRoute({getParentRoute, path: "/activity/$view", component: ActivityPage}),
     createRoute({getParentRoute, path: "/settings", component: SettingsPage}),
     createRoute({getParentRoute, path: "/settings/$section", component: SettingsPage}),
 ] as const;

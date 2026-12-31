@@ -20,6 +20,8 @@ export default tseslint.config(
             "@typescript-eslint/consistent-type-imports": "error",
             "@typescript-eslint/explicit-module-boundary-types": "error",
             "@typescript-eslint/no-non-null-assertion": "error",
+            // Leaving a property out through a rest pattern has to name it.
+            "@typescript-eslint/no-unused-vars": ["error", {ignoreRestSiblings: true}],
             "@typescript-eslint/no-misused-promises": ["error", {checksVoidReturn: {attributes: false}}],
         },
     },

@@ -10,6 +10,7 @@ import {
     deploymentsQuery,
     draftsQuery,
     instancesQuery,
+    proposalsQuery,
     targetsQuery,
     workspaceQuery,
 } from "@/api/queries";
@@ -256,6 +257,38 @@ function DraftList(): ReactElement | null {
     );
 }
 
+/** Someone has to decide these, so they come before drafts, which only wait for their author. */
+function ProposalQueue(): ReactElement | null {
+    const {id, slug, holds} = useWorkspace();
+    const {data} = useInfiniteQuery({...proposalsQuery(id, {state: "open"}), enabled: holds("config.read")});
+    const proposals: readonly Schema<"Proposal">[] = data?.pages[0]?.items ?? [];
+
+    if (proposals.length === 0) {
+        return null;
+    }
+
+    return (
+        <Section title="Proposals to decide">
+            <ul className="border-t border-edge">
+                {proposals.slice(0, 5).map(({id: proposalId, reason, submitter, createdAt}) => (
+                    <li key={proposalId} className="flex flex-wrap items-center gap-x-3 border-b border-rule py-2.5">
+                        <Glyph tone="waiting" />
+                        <Link
+                            to="/$workspace/proposals/$proposalId"
+                            params={{workspace: slug, proposalId}}
+                            search={previous => ({env: previous.env})}
+                            className="line-clamp-1 min-w-0 font-medium decoration-edge underline-offset-3 hover:underline"
+                        >
+                            {reason}
+                        </Link>
+                        <span className="text-ink-soft">by {submitter.name}, <Moment at={createdAt} /></span>
+                    </li>
+                ))}
+            </ul>
+        </Section>
+    );
+}
+
 function describeHealth(workspace: Workspace, instances: readonly Schema<"Instance">[]): string {
     const wanted: readonly Schema<"Instance">[] = instances
         .filter(({desired}) => desired.running && !desired.removed);
@@ -353,6 +386,7 @@ export function OverviewPage(): ReactElement {
                 </Section>
             )}
             <Rollouts items={recent.filter(({state}) => LIVE_STATES.has(state))} />
+            <ProposalQueue />
             {environments.length > 0 && branches.length > 0 && readable && (
                 <Section title="Everything">
                     <FleetTable

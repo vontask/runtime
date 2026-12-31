@@ -1,11 +1,14 @@
+import {useQuery} from "@tanstack/react-query";
 import {Link, useParams} from "@tanstack/react-router";
 import {Fragment, useState} from "react";
 import type {ReactElement} from "react";
 
 import {listApplications, traceLineage, type ScopeNode} from "@/api/access";
 import {ApiError} from "@/api/client";
+import {policiesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {ConfigurationView} from "@/features/configuration/configuration-view";
+import {PolicyView} from "@/features/governance/policy-view";
 import {DeployDialog} from "@/features/releases/deploy-dialog";
 import {ReleasesView} from "@/features/releases/releases-view";
 import {Button} from "@/ui/button";
@@ -21,6 +24,7 @@ const TABS: readonly {readonly view: ScopeView; readonly label: string}[] = [
     {view: "state", label: "Running"},
     {view: "configuration", label: "Configuration"},
     {view: "releases", label: "Releases"},
+    {view: "policies", label: "Policies"},
 ];
 
 function ScopeTrail({node}: {readonly node: ScopeNode}): ReactElement {
@@ -47,10 +51,11 @@ function ScopeTrail({node}: {readonly node: ScopeNode}): ReactElement {
 }
 
 export function ScopePage(): ReactElement {
-    const {slug, name, environment, findScope, can} = useWorkspace();
+    const {id, slug, name, environment, findScope, can, holds} = useWorkspace();
     const {scopeId = "", view: segment} = useParams({strict: false});
     const [deploying, setDeployOpen] = useState(false);
     const [intent, setScopeIntent] = useState<ScopeIntent>();
+    const policies = useQuery({...policiesQuery(id), enabled: holds("config.read")});
     const node: ScopeNode | undefined = findScope(scopeId);
 
     if (node === undefined) {
@@ -69,6 +74,12 @@ export function ScopePage(): ReactElement {
     const view: ScopeView = isView(segment) && (application || segment !== "releases") ? segment : "state";
     const title: string = scope.kind === "root" ? name : scope.name;
     const count: number = listApplications(node).length;
+
+    // A policy above also decides here, but only a scope that holds one needs a page for it.
+    const governed: boolean = view === "policies"
+        || (policies.data?.some(policy => policy.scopeId === scopeId) ?? false);
+
+    const tabs = TABS.filter(tab => (tab.view !== "releases" || application) && (tab.view !== "policies" || governed));
 
     const deployable: boolean = application
         && environment !== undefined
@@ -112,7 +123,7 @@ export function ScopePage(): ReactElement {
                 </div>
                 <ViewTabs
                     label={`${title} pages`}
-                    tabs={TABS.filter(tab => application || tab.view !== "releases").map(tab => ({
+                    tabs={tabs.map(tab => ({
                         key: tab.view,
                         label: tab.view === "state" && !application ? "Contents" : tab.label,
                         selected: tab.view === view,
@@ -130,6 +141,7 @@ export function ScopePage(): ReactElement {
                 </div>
             )}
             {view === "releases" && <div className="px-4 pt-6 sm:px-8"><ReleasesView key={scopeId} node={node} /></div>}
+            {view === "policies" && <div className="px-4 pt-6 sm:px-8"><PolicyView key={scopeId} node={node} /></div>}
             {deploying && environment !== undefined && (
                 <DeployDialog node={node} environment={environment} onClose={() => setDeployOpen(false)} />
             )}

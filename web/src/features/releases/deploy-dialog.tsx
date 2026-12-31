@@ -5,7 +5,15 @@ import type {ReactElement} from "react";
 
 import type {ScopeNode} from "@/api/access";
 import {api, createKey, isCode, unwrap, type Schema} from "@/api/client";
-import {effectiveQuery, manifestQuery, releaseQuery, releasesQuery, targetsQuery, workspaceQuery} from "@/api/queries";
+import {
+    effectivePolicyQuery,
+    effectiveQuery,
+    manifestQuery,
+    releaseQuery,
+    releasesQuery,
+    targetsQuery,
+    workspaceQuery,
+} from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
 import {TargetDialog} from "@/features/scopes/target-dialog";
 import {Dialog, Form} from "@/ui/dialog";
@@ -70,6 +78,12 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
     const workspace = useQuery(workspaceQuery(id));
     const releases = useInfiniteQuery(releasesQuery(id, {applicationId: scope.id, environmentId: environment.id}));
     const effective = useQuery({...effectiveQuery(id, place), enabled: choice === LATEST});
+
+    // Failing to read it changes nothing here, because the server decides when the deployment is created.
+    const policy = useQuery({
+        ...effectivePolicyQuery(id, {kind: "deployment", ...place}),
+        enabled: can("config.read", place),
+    });
 
     const active = useQuery({
         ...releaseQuery(id, target.activeReleaseId ?? ""),
@@ -148,6 +162,9 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
         },
     });
 
+    const governed: boolean = policy.data?.sources
+        .some(source => source.applies && source.policy.settings.approvals > 0) ?? false;
+
     const unresolved: Error | null = choice === LATEST ? effective.error : null;
     const unpublished: boolean = choice === LATEST && revision === 0;
 
@@ -191,6 +208,11 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
             )}
             {!unpublished && <ChangeSummary comparison={compare()} first={target.activeReleaseId === undefined} />}
             <p className="text-ink-soft">{describeRollout(target)}</p>
+            {governed && (
+                <p className="font-medium">
+                    This needs approval first. It waits, and changes nothing, until it is approved and started.
+                </p>
+            )}
         </Form>
     );
 }

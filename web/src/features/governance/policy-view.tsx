@@ -1,0 +1,194 @@
+import {useQuery} from "@tanstack/react-query";
+import {useState} from "react";
+import type {ReactElement, ReactNode} from "react";
+
+import type {ScopeNode} from "@/api/access";
+import type {Schema} from "@/api/client";
+import {effectivePolicyQuery, policiesQuery} from "@/api/queries";
+import {useWorkspace} from "@/app/workspace";
+import {Button} from "@/ui/button";
+import {Field, Input} from "@/ui/field";
+import {Cell, Ledger} from "@/ui/ledger";
+import {Failure, Pending} from "@/ui/notice";
+import {Section} from "@/ui/page";
+import {Glyph} from "@/ui/status";
+
+import {useDirectory} from "./directory";
+import {PolicyDialog} from "./policy-dialog";
+import {PolicyPlace} from "./policy-place";
+import {PolicyTable} from "./policy-table";
+import {KIND_ORDER, nameReviewers, POLICY_KINDS, type PersonNames} from "./policy-text";
+
+type Source = Schema<"PolicySource">;
+type Kind = Schema<"PolicyKind">;
+
+const REASONS: Readonly<Record<Schema<"PolicyReason">, string>> = {
+    most_specific: "Closest to this place",
+    mandatory: "Mandatory from above",
+    replaced: "Replaced by a closer policy",
+};
+
+/** What a scope asks for, where each requirement comes from, and the policies it holds itself. */
+export function PolicyView({node}: {readonly node: ScopeNode}): ReactElement {
+    const {id, environment, can} = useWorkspace();
+    const {names} = useDirectory();
+    const policies = useQuery(policiesQuery(id));
+    const [path, setCheckedPath] = useState<string>();
+    const [adding, setCreatorOpen] = useState(false);
+    const {scope} = node;
+    const place = {scopeId: scope.id, environmentId: environment?.id};
+    const held = policies.data?.filter(policy => policy.scopeId === scope.id) ?? [];
+    const patterned: boolean = policies.data?.some(policy => policy.path !== undefined) ?? false;
+
+    return (
+        <>
+            <Section
+                title={environment === undefined ? "In effect" : `In effect in ${environment.name}`}
+                note={environment === undefined
+                    ? "What applies in any environment. Choose one to see only its policies."
+                    : "What a change here has to meet, and which policy asks for it."}
+            >
+                {KIND_ORDER.map(kind => (
+                    <EffectiveKind
+                        key={kind}
+                        kind={kind}
+                        scopeId={scope.id}
+                        environmentId={environment?.id}
+                        path={kind === "publication" ? path : undefined}
+                        names={names}
+                    >
+                        {kind === "publication" && patterned && <PathCheck path={path} onCheck={setCheckedPath} />}
+                    </EffectiveKind>
+                ))}
+            </Section>
+            <Section
+                title="Held here"
+                actions={can("policy.manage", place) && (
+                    <Button icon="add" onClick={() => setCreatorOpen(true)}>Add policy</Button>
+                )}
+            >
+                {policies.error !== null
+                    && <Failure error={policies.error} subject="policies" retry={policies.refetch} />}
+                {policies.isPending && <Pending rows={2} />}
+                {policies.isSuccess && held.length === 0 && (
+                    <p className="py-2 text-ink-mute">None. Whatever applies here comes from above.</p>
+                )}
+                {held.length > 0 && <PolicyTable policies={held} />}
+            </Section>
+            {adding && <PolicyDialog policy={undefined} initial={place} onClose={() => setCreatorOpen(false)} />}
+        </>
+    );
+}
+
+function summarise(sources: readonly Source[], detail: string): string {
+    const demanding: number = sources.filter(({policy, applies}) => applies && policy.settings.approvals > 0).length;
+
+    if (demanding === 0) {
+        return `Nothing needs approval before ${detail}.`;
+    }
+
+    if (demanding === 1) {
+        return `Applies before ${detail}.`;
+    }
+
+    return `${demanding === 2 ? "Both" : `All ${demanding}`} have to be met before ${detail}.`;
+}
+
+interface KindProps {
+    readonly kind: Kind;
+    readonly scopeId: string;
+    readonly environmentId: string | undefined;
+    readonly path: string | undefined;
+    readonly names: PersonNames;
+    readonly children: ReactNode;
+}
+
+function EffectiveKind({kind, scopeId, environmentId, path, names, children}: KindProps): ReactElement {
+    const {id} = useWorkspace();
+    const {data, error, refetch} = useQuery(effectivePolicyQuery(id, {kind, scopeId, environmentId, path}));
+    const {label, detail} = POLICY_KINDS[kind];
+
+    return (
+        <section className="mt-6 first:mt-3">
+            <h3 className="font-semibold">{label}</h3>
+            {data !== undefined && <p className="text-ink-soft">{summarise(data.sources, detail)}</p>}
+            {data === undefined && error === null && <Pending rows={1} />}
+            {error !== null && <Failure error={error} subject="what applies here" retry={refetch} />}
+            {children}
+            {data !== undefined && data.sources.length > 0 && (
+                <div className="mt-2">
+                    <Ledger
+                        label={`${label} policies in effect`}
+                        columns={["Set on", "Approvals", "From", "Authors", "Approvers", "Why"]}
+                    >
+                        {data.sources.map(source => (
+                            <SourceRow key={source.policy.id} source={source} names={names} />
+                        ))}
+                    </Ledger>
+                </div>
+            )}
+        </section>
+    );
+}
+
+interface RowProps {
+    readonly source: Source;
+    readonly names: PersonNames;
+}
+
+/** A policy that was replaced stays visible, because its absence would be harder to explain than its presence. */
+function SourceRow({source: {policy, applies, reason}, names}: RowProps): ReactElement {
+    const {approvals, reviewers, separateAuthors, separatePublisher} = policy.settings;
+
+    return (
+        <tr className={applies ? "" : "text-ink-mute"}>
+            <Cell>
+                <span className="inline-flex items-baseline gap-2">
+                    <Glyph tone={applies ? "settled" : "idle"} />
+                    <PolicyPlace policy={policy} />
+                </span>
+            </Cell>
+            <Cell label="Approvals">
+                <span className={applies ? "" : "line-through"}>{approvals === 0 ? "None" : approvals}</span>
+            </Cell>
+            <Cell label="From">
+                {approvals > 0 && <span className="inline-block first-letter:uppercase">{nameReviewers(reviewers, names)}</span>}
+            </Cell>
+            <Cell label="Authors">{approvals > 0 && (separateAuthors ? "Do not count" : "Count")}</Cell>
+            <Cell label="Approvers">
+                {approvals > 0 && (separatePublisher ? `Cannot ${POLICY_KINDS[policy.kind].carrier}` : "No limits")}
+            </Cell>
+            <Cell label="Why">{REASONS[reason]}</Cell>
+        </tr>
+    );
+}
+
+interface CheckProps {
+    readonly path: string | undefined;
+    readonly onCheck: (path: string | undefined) => void;
+}
+
+/** Policies limited to a path only show up when a path is asked about. */
+function PathCheck({path, onCheck}: CheckProps): ReactElement {
+    const [text, setPathText] = useState(path ?? "");
+
+    return (
+        <form
+            className="mt-2 flex max-w-xl items-end gap-2"
+            onSubmit={event => {
+                event.preventDefault();
+
+                onCheck(text.trim() === "" ? undefined : text.trim());
+            }}
+        >
+            <div className="min-w-0 flex-1">
+                <Field label="Check a file or variable, because some policies cover only certain ones">
+                    {links => (
+                        <Input {...links} code value={text} onChange={event => setPathText(event.target.value)} />
+                    )}
+                </Field>
+            </div>
+            <Button type="submit">Check</Button>
+        </form>
+    );
+}

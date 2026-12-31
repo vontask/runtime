@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 import type {Schema} from "@/api/client";
 import {draftsQuery, revisionsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {ProposalList} from "@/features/governance/proposal-list";
 import {Cell, Ledger, More} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
@@ -20,6 +21,7 @@ export function ChangesPage(): ReactElement {
             summary="Edits collect in a draft. Publishing turns a draft into the next revision, which is never altered."
         >
             <OpenDrafts />
+            <ProposalList />
             <Revisions />
         </Page>
     );

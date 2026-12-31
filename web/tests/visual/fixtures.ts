@@ -52,7 +52,7 @@ const ALL: Schema<"Permission">[] = [
     "config.read", "release.read", "instance.read", "operation.read", "agent.read", "secret.read", "config.write",
     "config.publish", "release.create", "deployment.create", "target.write", "instance.control", "secret.write",
     "secret.reveal", "access.manage", "token.manage", "workspace.manage", "environment.manage", "agent.manage",
-    "scope.manage", "audit.read",
+    "scope.manage", "audit.read", "proposal.review", "policy.manage", "governance.override",
 ];
 
 export const workspace: Schema<"Workspace"> = {
@@ -855,3 +855,236 @@ export const audits: Schema<"Audit">[] = ([
     ...(place === undefined ? {} : {environmentId: place.id}),
     details,
 }));
+
+export const installationAudits: Schema<"InstallationAudit">[] = [
+    {
+        id: uuid("audit/session"),
+        at: ago(14),
+        actor: mira,
+        action: "session.created",
+        outcome: "succeeded",
+        occurrences: 1,
+        resourceKind: "session",
+        requestId: "req_01HZX3",
+    },
+    {
+        id: uuid("audit/refused"),
+        at: ago(60 * 9),
+        actor: {kind: "unknown", name: "unknown"},
+        action: "session.created",
+        outcome: "denied",
+        code: "invalid_credentials",
+        occurrences: 6,
+        resourceKind: "session",
+    },
+];
+
+export const checkpoint: Schema<"AuditCheckpoint"> = {
+    purpose: "head",
+    chain: workspace.id,
+    sequence: 18_204,
+    hash: digest("checkpoint"),
+    at: ago(1),
+    keyId: digest("key").slice(0, 16),
+    signature: "c2lnbmF0dXJl",
+};
+
+export const health: Schema<"AuditHealth"> = {
+    healthy: true,
+    pendingRecords: 3,
+    sealingLagSeconds: 0.8,
+    lostRefusals: 0,
+    brokenChains: 0,
+    verificationFailures: 0,
+};
+
+export const auditKey: Schema<"AuditKey"> = {
+    keyId: digest("key").slice(0, 16),
+    algorithm: "ed25519",
+    publicKey: "MCowBQYDK2VwAyEAV2l0aG91dE1lYW5pbmdFeGFtcGxlS2V5MDA=",
+};
+
+const FLOOR: Schema<"PolicySettings"> = {
+    mandatory: true,
+    approvals: 1,
+    separateAuthors: true,
+    separatePublisher: false,
+};
+
+function policy(
+    name: string,
+    kind: Schema<"PolicyKind">,
+    place: Pick<Schema<"Policy">, "scopeId" | "environmentId" | "path">,
+    settings: Schema<"PolicySettings">,
+    version = 1,
+): Schema<"Policy"> {
+    return {
+        id: uuid(`policy/${name}`),
+        kind,
+        ...place,
+        version,
+        settings,
+        author: mira,
+        createdAt: ago(60 * 24 * 30),
+        updatedAt: ago(60 * 24 * (version === 1 ? 30 : 4)),
+    };
+}
+
+const floor = policy("floor", "publication", {scopeId: root.id, environmentId: production.id}, FLOOR, 2);
+
+const quorum = policy("survival", "publication", {scopeId: survival.id, environmentId: production.id}, {
+    mandatory: false,
+    approvals: 2,
+    reviewers: [uuid("jonas"), uuid("aroha"), uuid("stranger")],
+    separateAuthors: true,
+    separatePublisher: true,
+});
+
+const rollout = policy("rollout", "deployment", {scopeId: root.id, environmentId: production.id}, FLOOR);
+const control = policy("control", "administration", {scopeId: root.id}, FLOOR);
+
+export const policies: Schema<"Policy">[] = [floor, quorum, rollout, control];
+
+export const policyVersions: Schema<"PolicyVersion">[] = [
+    {version: 2, settings: FLOOR, deleted: false, author: mira, createdAt: ago(60 * 24 * 4)},
+    {
+        version: 1,
+        settings: {...FLOOR, mandatory: false, separateAuthors: false},
+        deleted: false,
+        author: jonas,
+        createdAt: ago(60 * 24 * 30),
+    },
+];
+
+const sources: Schema<"PolicySource">[] = [
+    {policy: floor, applies: true, reason: "mandatory"},
+    {policy: quorum, applies: true, reason: "most_specific"},
+    {policy: rollout, applies: true, reason: "most_specific"},
+    {policy: control, applies: true, reason: "most_specific"},
+];
+
+export function effectivePolicy(address: URL): Schema<"EffectivePolicy"> {
+    return {sources: sources.filter(({policy: {kind}}) => kind === address.searchParams.get("kind"))};
+}
+
+function requirement(held: Schema<"Policy">, received: number): Schema<"Requirement"> {
+    const {id, version, kind, scopeId, environmentId, settings} = held;
+
+    return {
+        policyId: id,
+        version,
+        kind,
+        scopeId,
+        ...(environmentId === undefined ? {} : {environmentId}),
+        ...settings,
+        received,
+        met: received >= settings.approvals,
+    };
+}
+
+const CONTENT = digest("content");
+const IMPACT = digest("impact");
+
+export const readiness: Schema<"ApprovalReadiness"> = {
+    ready: false,
+    content: CONTENT,
+    impact: IMPACT,
+    requirements: [requirement(floor, 1), requirement(quorum, 1)],
+    blockers: [],
+};
+
+/** No approval is left once the outcome is different from what was approved. */
+export const lapsedReadiness: Schema<"ApprovalReadiness"> = {
+    ...readiness,
+    requirements: [requirement(floor, 0), requirement(quorum, 0)],
+};
+
+export const readyReadiness: Schema<"ApprovalReadiness"> = {
+    ...readiness,
+    ready: true,
+    requirements: [requirement(floor, 2), requirement(quorum, 2)],
+};
+
+/** Written by Jonas, so the reader of the screens may approve it. */
+export const proposal: Schema<"Proposal"> = {
+    id: uuid("proposal"),
+    kind: "publication",
+    state: "open",
+    reason: "Weekend event needs room for 260 players on Northreach. Load tests held at 280.",
+    tickets: ["OPS-412"],
+    draftId: draft.id,
+    submitter: jonas,
+    createdAt: ago(40),
+    readiness,
+};
+
+export const moveProposal: Schema<"Proposal"> = {
+    id: uuid("proposal/grant"),
+    kind: "administration",
+    state: "open",
+    reason: "Aroha takes over the web group from Monday.",
+    tickets: [],
+    change: {
+        action: "grant.create",
+        grant: {subjectKind: "user", subjectId: uuid("aroha"), role: "operator", scopeId: web.id},
+    },
+    submitter: jonas,
+    createdAt: ago(60 * 7),
+    readiness: {...readiness, requirements: [requirement(control, 0)]},
+};
+
+export const proposals: Schema<"Proposal">[] = [proposal, moveProposal].map(item => {
+    const listed = {...item};
+
+    delete listed.readiness;
+
+    return listed;
+});
+
+export const submittedDraft: Schema<"Draft"> = {...draft, state: "submitted", author: jonas};
+
+const aroha: Schema<"Actor"> = {kind: "user", id: uuid("aroha"), name: "Aroha Ngata"};
+
+export const submission: Schema<"Decision"> = {
+    id: uuid("decision/submitted"),
+    action: "submitted",
+    actor: jonas,
+    personId: uuid("jonas"),
+    requirements: [],
+    at: ago(40),
+};
+
+export const approval: Schema<"Decision"> = {
+    id: uuid("decision/approved"),
+    action: "approved",
+    actor: aroha,
+    personId: uuid("aroha"),
+    comment: "Capacity looks fine.",
+    content: CONTENT,
+    impact: IMPACT,
+    requirements: [{policyId: floor.id, version: 2}, {policyId: quorum.id, version: 1}],
+    at: ago(12),
+};
+
+export const decisions: Schema<"Decision">[] = [submission, approval];
+
+export const outdatedDecisions: Schema<"Decision">[] = [submission, {...approval, impact: digest("earlier impact")}];
+
+export const heldDeployment: Schema<"Deployment"> = {
+    ...deployments[0]!,
+    id: uuid("deployment/held"),
+    state: "awaiting_approval",
+    message: "1 approval is missing.",
+    progress: {total: 3, succeeded: 0, failed: 0},
+    steps: deployments[0]!.steps!.map(({instanceId}) => ({instanceId, state: "pending"})),
+    author: jonas,
+};
+
+export function deploymentApproval(received: number): Schema<"DeploymentApproval"> {
+    return {
+        deploymentId: heldDeployment.id,
+        state: "awaiting_approval",
+        readiness: {...readiness, ready: received > 0, requirements: [requirement(rollout, received)]},
+        decisions: received === 0 ? [] : [{...approval, requirements: [{policyId: rollout.id, version: 1}]}],
+    };
+}

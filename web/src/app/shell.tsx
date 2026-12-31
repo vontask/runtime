@@ -26,6 +26,7 @@ interface NavigationProps {
 
 function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
     const {slug, holds} = useWorkspace();
+    const page: string = useRouterState({select: ({location}) => location.pathname.split("/")[2] ?? ""});
 
     const shape: string = wide
         ? "flex h-11 items-center gap-3 px-4"
@@ -41,7 +42,7 @@ function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
                     search={previous => ({env: previous.env})}
                     activeOptions={{exact: area.to === "/$workspace", includeSearch: false}}
                     onClick={onOpen}
-                    className={`${shape} text-rail-mute -outline-offset-2 outline-rail-ink hover:text-rail-ink data-[status=active]:bg-rail-lift data-[status=active]:text-rail-ink ${area.label === "Settings" && !wide ? "mt-auto" : ""}`}
+                    className={`${shape} ${area.pages?.includes(page) === true ? "bg-rail-lift text-rail-ink" : "text-rail-mute"} -outline-offset-2 outline-rail-ink hover:text-rail-ink data-[status=active]:bg-rail-lift data-[status=active]:text-rail-ink ${area.label === "Settings" && !wide ? "mt-auto" : ""}`}
                 >
                     <Icon name={area.icon} size={wide ? 16 : 18} />
                     {area.label}

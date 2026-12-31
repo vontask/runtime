@@ -7,6 +7,7 @@ import type {ScopeNode} from "@/api/access";
 import {api, unwrap, type Schema} from "@/api/client";
 import {agentsQuery, deploymentQuery, deploymentsQuery, instancesQuery, operationQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {DeploymentApproval} from "@/features/governance/deployment-approval";
 import {DeployDialog} from "@/features/releases/deploy-dialog";
 import {ReleaseName} from "@/features/releases/release-name";
 import {Button} from "@/ui/button";
@@ -27,6 +28,7 @@ type StateFilter = Schema<"DeploymentState"> | "any";
 
 const STATES: readonly {readonly value: StateFilter; readonly label: string}[] = [
     {value: "any", label: "All"},
+    {value: "awaiting_approval", label: "Awaiting approval"},
     {value: "running", label: "Rolling out"},
     {value: "failed", label: "Failed"},
     {value: "succeeded", label: "Deployed"},
@@ -101,8 +103,10 @@ export function DeploymentPage(): ReactElement {
             trail={<>Deployment of <ScopeLink scopeId={applicationId} environmentId={environmentId} /></>}
             summary={(
                 <>
-                    Started <Moment at={data.createdAt} /> by {data.author.name},{" "}
-                    {describeSpan(state)} {formatSpan(data.createdAt, data.finishedAt, now)}
+                    {state === "awaiting_approval" ? "Requested" : "Started"}{" "}
+                    <Moment at={data.createdAt} /> by {data.author.name}
+                    {state !== "awaiting_approval"
+                        && `, ${describeSpan(state)} ${formatSpan(data.createdAt, data.finishedAt, now)}`}
                 </>
             )}
             actions={permitted && (
@@ -126,11 +130,12 @@ export function DeploymentPage(): ReactElement {
                     <ReleaseName releaseId={releaseId} />
                 </span>
             </div>
-            {data.message !== undefined && data.message !== "" && (
+            {data.message !== undefined && data.message !== "" && state !== "awaiting_approval" && (
                 <div className="mt-3">
                     <Callout tone={state === "failed" ? "warning" : "neutral"}>{data.message}</Callout>
                 </div>
             )}
+            {state === "awaiting_approval" && <DeploymentApproval deployment={data} />}
             {data.cancelling && live && (
                 <p className="mt-3 text-ink-soft">
                     No further instances will start updating. One that is changing files finishes first.
@@ -144,6 +149,7 @@ export function DeploymentPage(): ReactElement {
                     ))}
                 </ol>
             </Section>
+            {state !== "awaiting_approval" && <DeploymentApproval deployment={data} />}
             {returning && node !== undefined && environment !== undefined && previousReleaseId !== undefined && (
                 <DeployDialog
                     node={node}
@@ -157,10 +163,6 @@ export function DeploymentPage(): ReactElement {
 }
 
 function describeSpan(state: Schema<"DeploymentState">): string {
-    if (state === "awaiting_approval") {
-        return "waiting for";
-    }
-
     return state === "pending" || state === "running" ? "running for" : "took";
 }
 

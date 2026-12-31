@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 import {api, settle, unwrap, type Schema} from "@/api/client";
 import {grantsQuery, membersQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox, Field, Input} from "@/ui/field";
@@ -213,6 +214,16 @@ function RemovalDialog({member, onClose}: RemovalProps): ReactElement {
             ]);
         },
     });
+
+    if (needsApproval(mutation.error)) {
+        return (
+            <ProposeDialog
+                subject={{kind: "change", change: {action: "member.delete", resourceId: member.userId}}}
+                refusal={mutation.error}
+                onClose={onClose}
+            />
+        );
+    }
 
     return (
         <Dialog open title={`Remove ${member.name}?`} onClose={onClose}>

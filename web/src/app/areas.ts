@@ -15,11 +15,15 @@ interface Area {
     readonly label: string;
     /** The area is hidden from someone who holds this permission nowhere. */
     readonly needs?: Permission;
+    /** First path segments of pages that belong to the area but have an address of their own. */
+    readonly pages?: readonly string[];
 }
+
+const CHANGE_PAGES: readonly string[] = ["drafts", "proposals", "revisions"];
 
 export const AREAS: readonly Area[] = [
     {to: "/$workspace", icon: "overview", label: "Overview"},
-    {to: "/$workspace/changes", icon: "draft", label: "Changes", needs: "config.read"},
+    {to: "/$workspace/changes", icon: "draft", label: "Changes", needs: "config.read", pages: CHANGE_PAGES},
     {to: "/$workspace/deployments", icon: "deployment", label: "Deployments", needs: "operation.read"},
     {to: "/$workspace/instances", icon: "instance", label: "Instances", needs: "instance.read"},
     {to: "/$workspace/agents", icon: "agent", label: "Agents", needs: "agent.read"},

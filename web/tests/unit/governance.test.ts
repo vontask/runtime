@@ -1,0 +1,176 @@
+import {describe, expect, it} from "vitest";
+
+import {ApiError, type Schema} from "@/api/client";
+import {resolveResources} from "@/api/feed";
+import {comparePatches} from "@/features/configuration/patch-diff";
+import type {Operation} from "@/features/configuration/patch-path";
+import {describeChange, readDemand, type Directory} from "@/features/governance/change-text";
+import {assessProposal} from "@/features/governance/condition";
+import {describeSettings, nameReviewers, readRequirements} from "@/features/governance/policy-text";
+import {needsApproval, readTickets} from "@/features/governance/propose-dialog";
+import {awaitsAnother, findBarrier, findLapses, hasMoved, listApprovers} from "@/features/governance/standing";
+
+const RULE: Schema<"Requirement"> = {
+    policyId: "p1",
+    version: 1,
+    kind: "publication",
+    scopeId: "root",
+    mandatory: false,
+    approvals: 2,
+    received: 0,
+    separateAuthors: true,
+    separatePublisher: false,
+    met: false,
+};
+
+function readiness(...rules: readonly Partial<Schema<"Requirement">>[]): Schema<"ApprovalReadiness"> {
+    return {
+        ready: false,
+        content: "c1",
+        impact: "i1",
+        requirements: rules.map(rule => ({...RULE, ...rule})),
+        blockers: [],
+    };
+}
+
+function approve(personId: string, content = "c1", impact = "i1"): Schema<"Decision"> {
+    return {
+        id: `${personId}/${content}/${impact}`,
+        action: "approved",
+        actor: {kind: "user", id: personId, name: personId},
+        personId,
+        content,
+        impact,
+        requirements: [],
+        at: "2026-11-30T04:20:00Z",
+    };
+}
+
+describe("approvals", () => {
+    it("lapse when the content or the outcome becomes different, and say which", () => {
+        const decisions = [approve("mira"), approve("jonas", "c0"), approve("aroha", "c1", "i0")];
+
+        expect([...listApprovers(decisions, readiness({}))]).toEqual(["mira"]);
+
+        expect([...findLapses(decisions, readiness({})).entries()]).toEqual([
+            ["jonas/c0/i1", "content"],
+            ["aroha/c1/i0", "impact"],
+        ]);
+    });
+
+    it("are not called lapsed while the present state cannot be calculated", () => {
+        const blocked = {...readiness({}), blockers: [{code: "conflict", message: "Conflict."}]};
+
+        delete blocked.content;
+        delete blocked.impact;
+
+        expect(findLapses([approve("mira", "c0")], blocked).size).toBe(0);
+
+        expect(findBarrier(blocked, [], {person: "mira", authors: new Set(), permitted: true}))
+            .toEqual({kind: "blocked"});
+    });
+
+    it("wait for another person when the publisher may not be an approver", () => {
+        expect(awaitsAnother(readiness({received: 2, separatePublisher: true}))).toBe(true);
+        expect(awaitsAnother(readiness({received: 2}, {received: 1}))).toBe(false);
+        expect(awaitsAnother(readiness())).toBe(false);
+    });
+
+    it("ask for another look when the page changed under the reader", () => {
+        expect(hasMoved({content: "c1", impact: "i0"}, readiness({}))).toBe(true);
+        expect(hasMoved({content: "c1", impact: "i1"}, readiness({}))).toBe(false);
+    });
+});
+
+describe("findBarrier", () => {
+    const mira = {person: "mira", authors: new Set<string>(), permitted: true};
+    const author = {...mira, authors: new Set(["mira"])};
+
+    it("explains why the reader cannot approve", () => {
+        expect(findBarrier(readiness({}), [], {...mira, permitted: false})).toEqual({kind: "permission"});
+        expect(findBarrier(readiness({}), [], author)).toEqual({kind: "author"});
+        expect(findBarrier(readiness({}), [approve("mira")], mira)).toEqual({kind: "approved"});
+        expect(findBarrier(readiness({reviewers: ["jonas"]}), [], mira)).toEqual({kind: "reviewers"});
+        expect(findBarrier(readiness(), [], mira)).toEqual({kind: "unneeded"});
+    });
+
+    it("stays silent when an approval may count for at least one policy", () => {
+        expect(findBarrier(readiness({}), [], mira)).toBeUndefined();
+        expect(findBarrier(readiness({}, {separateAuthors: false}), [], author)).toBeUndefined();
+        expect(findBarrier(readiness({reviewers: ["jonas"]}, {}), [], mira)).toBeUndefined();
+        expect(findBarrier(readiness({}), [approve("mira", "c0")], mira)).toBeUndefined();
+    });
+});
+
+it("never calls a listed proposal ready, because a listing cannot know", () => {
+    expect(assessProposal({kind: "publication", state: "open"}).label).toBe("Open");
+
+    expect(assessProposal({kind: "publication", state: "open", readiness: {...readiness(), ready: true}}).label)
+        .toBe("Ready to publish");
+});
+
+it("names reviewers it can see and counts the others", () => {
+    const names = new Map([["mira", "Mira"], ["jonas", "Jonas"]]);
+
+    expect(nameReviewers(undefined, names)).toBe("anyone who may review here");
+    expect(nameReviewers(["mira", "jonas"], names)).toBe("Mira or Jonas");
+    expect(nameReviewers(["mira", "gone"], names)).toBe("Mira or one other person");
+    expect(nameReviewers(["gone", "away"], names)).toBe("2 named people");
+    expect(describeSettings({...RULE, approvals: 0}, "publication", names)).toBe("No approval needed.");
+});
+
+describe("administrative changes", () => {
+    const hidden: Directory = {
+        nameScope: () => undefined,
+        nameContainer: () => undefined,
+        nameSubject: () => undefined,
+        findPolicy: () => undefined,
+        findGrant: () => undefined,
+    };
+
+    const grant = {subjectKind: "user", subjectId: "u1", role: "viewer", scopeId: "games"} as const;
+
+    it("stay readable when what they name is hidden or gone", () => {
+        expect(describeChange({action: "grant.create", grant}, hidden))
+            .toBe("Make a person viewer on a scope you cannot see");
+
+        expect(describeChange({action: "grant.delete", resourceId: "g1"}, hidden)).toBe("Remove a grant");
+        expect(describeChange({action: "retention.update", retention: {}}, hidden)).toBe("Keep audit records for good");
+    });
+
+    it("ask for the permission that applying them takes", () => {
+        expect(readDemand({action: "grant.create", grant}, hidden))
+            .toEqual({permission: "access.manage", place: {scopeId: "games"}});
+
+        expect(readDemand({action: "policy.delete", resourceId: "p1"}, hidden))
+            .toEqual({permission: "policy.manage", place: undefined});
+    });
+
+    it("become a proposal only when approval is what is missing", () => {
+        const refusal = new ApiError("approval_required", "Needs approval.", 409, {requirements: [RULE]});
+
+        expect(needsApproval(refusal)).toBe(true);
+        expect(readRequirements(refusal)).toEqual([RULE]);
+        expect(needsApproval(new ApiError("forbidden", "Not allowed.", 403))).toBe(false);
+        expect(readRequirements(new ApiError("approval_required", "Needs approval.", 409))).toEqual([]);
+    });
+});
+
+it("reads one ticket from each line", () => {
+    expect(readTickets(" OPS-1 \n\nOPS-2\nOPS-1\n")).toEqual(["OPS-1", "OPS-2"]);
+});
+
+it("compares patches by path, including repeated operations", () => {
+    const limit: Operation = {op: "set", path: ["server", "limit"], value: 1};
+    const world: Operation = {op: "append", path: ["worlds"], value: "a"};
+    const steps = comparePatches([limit, world], [{...limit, value: 2}, world, {...world, value: "b"}]);
+
+    expect(steps.map(({before, after}) => [before?.op, after?.op])).toEqual([["set", "set"], [undefined, "append"]]);
+    expect(comparePatches([limit], [limit])).toEqual([]);
+});
+
+it("refreshes proposals when what they would do may have changed", () => {
+    expect(resolveResources("revision.published")).toContain("proposal");
+    expect(resolveResources("policy.updated")).toEqual(expect.arrayContaining(["policy", "proposal"]));
+    expect(resolveResources("deployment.approved")).toContain("deployment");
+});

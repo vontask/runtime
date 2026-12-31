@@ -59,21 +59,27 @@ export function createParser(emit: (message: FeedMessage) => void): (chunk: stri
 
 /** Resources whose cached data also depends on a changed resource. */
 const DEPENDANTS: Readonly<Record<string, readonly string[]>> = {
+    attention: [],
+    audit: ["retention"],
+    governance: ["proposal", "deployment"],
+    policy: ["proposal", "deployment"],
+    proposal: ["draft"],
+    retention: [],
     agent: ["capacity", "instance", "target", "enrolment"],
     deployment: ["target", "instance"],
     draft: [],
     enrolment: ["agent"],
-    environment: [],
-    grant: ["scope"],
+    environment: ["proposal"],
+    grant: ["scope", "proposal", "deployment"],
     instance: ["target", "capacity"],
-    member: ["grant"],
+    member: ["grant", "proposal", "deployment"],
     operation: ["instance", "deployment"],
     release: [],
-    revision: ["workspace", "draft"],
-    scope: [],
+    revision: ["workspace", "draft", "proposal"],
+    scope: ["policy", "proposal", "deployment"],
     secret: [],
     target: ["instance", "capacity"],
-    token: ["grant"],
+    token: ["grant", "proposal", "deployment"],
     workspace: [],
 };
 

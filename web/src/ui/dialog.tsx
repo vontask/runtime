@@ -47,11 +47,14 @@ interface FormProps {
     readonly children: ReactNode;
     readonly onSubmit: () => void;
     readonly onCancel?: () => void;
+    /** Replaces "Cancel" where that word would be mistaken for the action. */
+    readonly dismissal?: string;
 }
 
 /** The body and footer shared by every dialog that submits something. */
 export function Form(props: FormProps): ReactElement {
     const {action, tone = "primary", busy, blocked = false, error, children, onSubmit, onCancel} = props;
+    const {dismissal = "Cancel"} = props;
 
     function submit(event: FormEvent): void {
         event.preventDefault();
@@ -69,7 +72,7 @@ export function Form(props: FormProps): ReactElement {
                 <Refusal error={error} />
             </div>
             <footer className="flex justify-end gap-2 border-t border-rule px-5 py-3">
-                {onCancel !== undefined && <Button tone="quiet" onClick={onCancel}>Cancel</Button>}
+                {onCancel !== undefined && <Button tone="quiet" onClick={onCancel}>{dismissal}</Button>}
                 <Button type="submit" tone={tone} busy={busy} disabled={blocked}>{action}</Button>
             </footer>
         </form>

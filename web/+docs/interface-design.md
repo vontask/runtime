@@ -67,15 +67,18 @@ navigation. "All environments" compares environments and is not merely an absent
 | Area | Answers |
 | --- | --- |
 | Overview | What needs attention |
-| Changes | What is drafted, and what was published |
+| Changes | What is drafted, what waits for approval, and what was published |
 | Deployments | What is being rolled out, and what happened before |
 | Instances | What runs where |
 | Agents | Which machines there are, and what they can take |
 | Secrets | Which encrypted values exist |
-| Activity | Who did what |
-| Settings | Environments, people, tokens, and the workspace |
+| Activity | Who did what, and whether the records can be trusted |
+| Settings | Environments, people, tokens, policies, and the workspace |
 
-A scope has the views Running (Contents for a group), Configuration, and, for an application, Releases.
+A scope has the views Running (Contents for a group), Configuration, and, for an application, Releases. A scope that
+holds a policy also has Policies, which shows every rule in effect there and the policy it comes from.
+
+Activity has the views Records, Integrity for those who may read every record, and Installation for administrators.
 
 Future capabilities have these places:
 
@@ -83,8 +86,6 @@ Future capabilities have these places:
 | --- | --- |
 | Assets | A rail area beside Secrets |
 | Discovery and providers | Views under Agents |
-| Proposals and approvals | Changes for publications, and the deployment page for rollouts |
-| Policies | Settings, and a view on each scope that holds one |
 | Loop and live drift | The application's Running view, with captured changes in Changes |
 
 ## Signature elements
@@ -180,6 +181,13 @@ reduced motion.
 - **Editing.** Saving adds to the working draft and changes nothing that runs. The draft bar stays visible until the
   draft is published or discarded.
 - **Consequences.** Before a deployment, removal, or revocation, say what will stop and what can be undone.
+- **Approval.** A workspace without policies shows no approval steps. When a policy refuses an action, its dialog turns
+  into a proposal and keeps what was written. Requirements say how many approvals are missing, from whom, and which
+  policy asks. A person who cannot approve reads why instead of finding a missing button.
+- **Reviewed state.** An approval covers what the page showed when it opened. If that becomes different, the page asks for
+  another look before it offers approval again.
+- **Emergency override.** Lives in the actions menu, never beside Approve. The dialog lists the exact requirements that
+  would be skipped, and asks for a reason and a confirmation.
 - **Radix.** Supplies behaviour only. Its styling, and that of any copied component, is replaced.
 
 Each page designs these states:
@@ -202,4 +210,5 @@ state is announced through a status region. Input text is at least 16px on touch
 
 Follow the shared editorial standard, and use the terms in the domain model. Buttons are verbs. Write "All environments",
 never "global" or "default". Revisions are `r48`, and digests show seven characters with the full value available to copy.
-Relative times carry the exact time. Errors say what happened and what to do next.
+A proposal is submitted,
+approved, and then published, applied, or started. Relative times carry the exact time. Errors say what happened and what to do next.

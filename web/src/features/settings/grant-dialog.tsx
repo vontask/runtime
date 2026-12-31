@@ -4,6 +4,7 @@ import type {ReactElement} from "react";
 
 import {api, unwrap, type Schema} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
+import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {PlaceField, type PlaceValue} from "@/features/scopes/place-field";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Select} from "@/ui/field";
@@ -30,16 +31,18 @@ export function GrantDialog({subject, onClose}: DialogProps): ReactElement {
 
     const client = useQueryClient();
 
+    const grant: Schema<"GrantCreate"> = {
+        subjectKind: subject.kind,
+        subjectId: subject.id,
+        role,
+        scopeId: place.scopeId,
+        ...(place.environmentId === undefined ? {} : {environmentId: place.environmentId}),
+    };
+
     const mutation = useMutation({
         mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/grants", {
             params: {path: {workspaceId: id}},
-            body: {
-                subjectKind: subject.kind,
-                subjectId: subject.id,
-                role,
-                scopeId: place.scopeId,
-                ...(place.environmentId === undefined ? {} : {environmentId: place.environmentId}),
-            },
+            body: grant,
         })),
         onSuccess: async () => {
             await client.invalidateQueries({queryKey: [id, "grant"]});
@@ -47,6 +50,16 @@ export function GrantDialog({subject, onClose}: DialogProps): ReactElement {
             onClose();
         },
     });
+
+    if (needsApproval(mutation.error)) {
+        return (
+            <ProposeDialog
+                subject={{kind: "change", change: {action: "grant.create", grant}}}
+                refusal={mutation.error}
+                onClose={onClose}
+            />
+        );
+    }
 
     return (
         <Dialog open title={`Grant access to ${subject.name}`} onClose={onClose}>

@@ -1,8 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import {expect, test, type Page} from "@playwright/test";
 
+import * as data from "./fixtures";
 import {changes, preview, principal, uuid} from "./fixtures";
-import {refuse, serve, type Overrides} from "./serve";
+import {refuse, serve, Status, type Overrides} from "./serve";
 
 const OUTPUT = "../.data/screenshots";
 
@@ -48,6 +49,44 @@ const FRESH: Overrides = {
     drafts: EMPTY,
     capacity: {agents: [], unsatisfied: []},
 };
+
+/** A workspace whose administrators have asked for approvals. */
+const GOVERNED: Overrides = {
+    policies: {items: data.policies},
+    "effective-policy": data.effectivePolicy,
+    proposals: {items: data.proposals},
+    [`drafts/${uuid("draft")}`]: data.submittedDraft,
+};
+
+const REVIEW = `${base}/proposals/${uuid("proposal")}`;
+const HELD = `deployments/${uuid("deployment/held")}`;
+
+function review(update: Partial<typeof data.proposal>, decisions = data.decisions): Overrides {
+    return {
+        ...GOVERNED,
+        [`proposals/${uuid("proposal")}`]: {...data.proposal, ...update},
+        [`proposals/${uuid("proposal")}/decisions`]: {items: decisions},
+    };
+}
+
+function hold(received: number): Overrides {
+    return {...GOVERNED, [HELD]: data.heldDeployment, [`${HELD}/approval`]: data.deploymentApproval(received)};
+}
+
+const NEEDS_APPROVAL = new Status(409, {
+    error: {
+        code: "approval_required",
+        message: "A policy requires approval.",
+        details: {requirements: data.moveProposal.readiness!.requirements},
+        requestId: "req_01HZX3",
+    },
+});
+
+async function openAction(page: Page, menu: string, item: string): Promise<void> {
+    await page.getByRole("button", {name: menu}).click();
+    await page.getByRole("menuitem", {name: item}).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+}
 
 const SCREENS: readonly Screen[] = [
     {name: "setup", path: "/setup", overrides: {setup: {required: true}}},
@@ -228,6 +267,214 @@ const SCREENS: readonly Screen[] = [
             await page.keyboard.type("nor");
             await expect(page.getByRole("dialog")).toBeVisible();
         },
+    },
+    {name: "changes-governed", path: `${base}/changes`, overrides: GOVERNED},
+    {name: "overview-governed", path: base, overrides: GOVERNED},
+    {
+        name: "draft-submit",
+        path: `${base}/drafts/${uuid("draft")}`,
+        overrides: {...GOVERNED, [`drafts/${uuid("draft")}`]: data.draft, proposals: EMPTY},
+        act: page => openAction(page, "Draft actions", "Submit for approval"),
+    },
+    {
+        name: "draft-publish-refused",
+        path: `${base}/drafts/${uuid("draft")}`,
+        overrides: {[`POST drafts/${uuid("draft")}/publish`]: NEEDS_APPROVAL},
+        act: async page => {
+            await page.getByRole("button", {name: "Publish"}).click();
+            await page.getByLabel("What changed and why").fill("Raise player limits");
+            await page.getByRole("dialog").getByRole("button", {name: "Publish"}).click();
+            await expect(page.getByRole("dialog", {name: "This needs approval"})).toBeVisible();
+            await expect(page.getByLabel("Reason")).toHaveValue("Raise player limits");
+        },
+    },
+    {name: "draft-submitted", path: `${base}/drafts/${uuid("draft")}`, overrides: GOVERNED},
+    {name: "proposal", path: REVIEW, overrides: review({})},
+    {
+        name: "proposal-history",
+        path: REVIEW,
+        overrides: review({}),
+        act: page => page.getByRole("heading", {name: "History"}).scrollIntoViewIfNeeded(),
+    },
+    {
+        name: "proposal-approve",
+        path: REVIEW,
+        overrides: review({}),
+        act: async page => {
+            await page.getByRole("button", {name: "Approve"}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
+        name: "proposal-invalidated",
+        path: REVIEW,
+        overrides: review({readiness: data.lapsedReadiness}, data.outdatedDecisions),
+    },
+    {
+        name: "proposal-own",
+        path: REVIEW,
+        overrides: {
+            ...review({submitter: data.draft.author}, [
+                {...data.submission, personId: uuid("mira"), actor: data.draft.author},
+            ]),
+            [`drafts/${uuid("draft")}`]: {...data.submittedDraft, author: data.draft.author},
+        },
+    },
+    {
+        name: "proposal-no-permission",
+        path: REVIEW,
+        overrides: {...review({}), me: principal(["config.read", "release.read", "instance.read"])},
+    },
+    {name: "proposal-ready", path: REVIEW, overrides: review({readiness: data.readyReadiness})},
+    {
+        name: "proposal-blocked",
+        path: REVIEW,
+        overrides: review({
+            readiness: {
+                ready: false,
+                requirements: data.readiness.requirements,
+                blockers: [{code: "conflict", message: "config/server.yaml was changed in r49."}],
+            },
+        }),
+    },
+    {
+        name: "proposal-published",
+        path: REVIEW,
+        overrides: review({state: "published", revision: 48, closedAt: "2026-11-30T04:15:00Z"}),
+    },
+    {
+        name: "proposal-administrative",
+        path: `${base}/proposals/${uuid("proposal/grant")}`,
+        overrides: {
+            ...GOVERNED,
+            [`proposals/${uuid("proposal/grant")}/decisions`]: {
+                items: [{...data.submission, at: data.moveProposal.createdAt}],
+            },
+        },
+    },
+    {
+        name: "proposal-override",
+        path: REVIEW,
+        overrides: review({}),
+        act: page => openAction(page, "Proposal actions", "Emergency override"),
+    },
+    {name: "deployment-awaiting", path: `${base}/${HELD}`, overrides: hold(0)},
+    {name: "deployment-approved", path: `${base}/${HELD}`, overrides: hold(1)},
+    {
+        name: "deploy-governed",
+        path: `${base}/scopes/${north}/state?env=production`,
+        overrides: GOVERNED,
+        act: async page => {
+            await page.getByRole("button", {name: "Deploy to Production"}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {name: "policies-empty", path: `${base}/settings/policies`},
+    {name: "policies", path: `${base}/settings/policies`, overrides: GOVERNED},
+    {
+        name: "policy-new",
+        path: `${base}/settings/policies`,
+        act: async page => {
+            await page.getByRole("button", {name: "Add policy"}).first().click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
+        name: "policy-history",
+        path: `${base}/settings/policies`,
+        overrides: GOVERNED,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for the publishing policy"}).first().click();
+            await page.getByRole("menuitem", {name: /history/i}).click();
+            await expect(page.getByRole("dialog").getByText("v2")).toBeVisible();
+        },
+    },
+    {
+        name: "scope-policies",
+        path: `${base}/scopes/${uuid("survival")}/policies?env=production`,
+        overrides: GOVERNED,
+    },
+    {
+        name: "grant-refused",
+        path: `${base}/settings/members`,
+        overrides: {...GOVERNED, "POST grants": NEEDS_APPROVAL},
+        act: async page => {
+            await page.getByRole("button", {name: "Grant access"}).first().click();
+            await page.getByRole("dialog").getByRole("button", {name: "Grant access"}).click();
+            await expect(page.getByRole("dialog", {name: "This needs approval"})).toBeVisible();
+        },
+    },
+    {
+        name: "activity-filters",
+        path: `${base}/activity`,
+        act: async page => {
+            await page.getByRole("button", {name: "Filters"}).click();
+            await page.getByLabel("Kind of actor").selectOption("token");
+            await expect(page.getByRole("button", {name: "Filters (1)"})).toBeVisible();
+        },
+    },
+    {
+        name: "activity-record",
+        path: `${base}/activity`,
+        act: async page => {
+            await page.getByRole("button", {name: /Published/}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
+        name: "activity-export-cut-short",
+        path: `${base}/activity`,
+        overrides: {"POST audit/export": "{\"type\":\"header\",\"complete\":true,\"through\":4}\n"},
+        act: async page => {
+            await page.getByRole("button", {name: "Export"}).click();
+            await page.getByRole("dialog").getByRole("button", {name: "Export"}).click();
+            await expect(page.getByRole("alert")).toContainText("cut short");
+        },
+    },
+    {
+        name: "integrity",
+        path: `${base}/activity/integrity`,
+        act: async page => {
+            await page.getByRole("button", {name: "Verify now"}).click();
+            await expect(page.getByText("Intact")).toBeVisible();
+        },
+    },
+    {
+        name: "integrity-altered",
+        path: `${base}/activity/integrity`,
+        overrides: {
+            "audit/verification": {
+                valid: false,
+                checked: 9_117,
+                pending: 0,
+                problem: {code: "record_altered", sequence: 9_117, message: "The record does not match its hash."},
+            },
+            "audit/retention": {
+                days: 730,
+                changedAt: "2026-10-02T01:00:00Z",
+                pruned: {...data.checkpoint, sequence: 412},
+            },
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Verify now"}).click();
+            await expect(page.getByText("Altered", {exact: true})).toBeVisible();
+            await page.getByRole("button", {name: "Compare with a saved checkpoint"}).click();
+        },
+    },
+    {
+        name: "retention",
+        path: `${base}/activity/integrity`,
+        act: async page => {
+            await page.getByRole("button", {name: "Change retention"}).click();
+            await page.getByText("Remove old records").click();
+            await expect(page.getByText("cannot be restored")).toBeVisible();
+        },
+    },
+    {name: "installation", path: `${base}/activity/installation`},
+    {
+        name: "installation-unhealthy",
+        path: `${base}/activity/installation`,
+        overrides: {"audit/health": {...data.health, healthy: false, brokenChains: 1, verificationFailures: 2}},
     },
 ];
 

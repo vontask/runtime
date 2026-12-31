@@ -1,0 +1,53 @@
+import {useQuery} from "@tanstack/react-query";
+import {useMemo} from "react";
+
+import {grantsQuery, membersQuery, policiesQuery} from "@/api/queries";
+import {useWorkspace} from "@/app/workspace";
+import {describePath} from "@/features/scopes/place-field";
+
+import type {Directory} from "./change-text";
+import type {PersonNames} from "./policy-text";
+
+interface Lookup extends Directory {
+    /** People by ID, as far as the reader may see them. */
+    readonly names: PersonNames;
+}
+
+/** Resolves the IDs that proposals and policies carry. Only someone who manages access can list members. */
+export function useDirectory(): Lookup {
+    const {id, name, principal, holds, findScope} = useWorkspace();
+    const administers: boolean = holds("access.manage");
+    const members = useQuery({...membersQuery(id), enabled: administers});
+    const grants = useQuery({...grantsQuery(id), enabled: administers});
+    const policies = useQuery({...policiesQuery(id), enabled: holds("config.read")});
+
+    return useMemo(() => {
+        const names = new Map((members.data ?? []).map(member => [member.userId, member.name]));
+        const subjects = new Map((grants.data ?? []).map(({subject}) => [subject.id, subject.name]));
+
+        if (principal.kind === "user") {
+            names.set(principal.id, principal.name);
+        }
+
+        return {
+            names,
+            nameScope: scopeId => {
+                const node = scopeId === undefined ? undefined : findScope(scopeId);
+
+                return node === undefined ? undefined : describePath(node, name).replace(/^All/, "all");
+            },
+            nameContainer: scopeId => {
+                const node = scopeId === undefined ? undefined : findScope(scopeId);
+
+                if (node === undefined) {
+                    return undefined;
+                }
+
+                return node.parent === undefined ? name : describePath(node, name);
+            },
+            nameSubject: subjectId => names.get(subjectId ?? "") ?? subjects.get(subjectId ?? ""),
+            findPolicy: policyId => policies.data?.find(policy => policy.id === policyId),
+            findGrant: grantId => grants.data?.find(grant => grant.id === grantId),
+        };
+    }, [members.data, grants.data, policies.data, principal, findScope, name]);
+}

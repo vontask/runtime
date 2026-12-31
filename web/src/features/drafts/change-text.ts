@@ -1,0 +1,29 @@
+import type {Schema} from "@/api/client";
+import type {IconName} from "@/ui/icon";
+
+type Change = Schema<"Change">;
+
+export const KIND_ICONS: Readonly<Record<Schema<"EntryKind">, IconName>> = {
+    file: "file",
+    patch: "patch",
+    exclusion: "exclusion",
+    variable: "variable",
+    workload: "workload",
+};
+
+const KIND_VERBS: Readonly<Record<Schema<"EntryKind">, string>> = {
+    file: "File",
+    patch: "Patch",
+    exclusion: "Excluded",
+    variable: "Variable",
+    workload: "Workload",
+};
+
+/** Says what a change does to its entry, in a word or two. */
+export function describeKind({delete: removed, entryId, kind}: Change): string {
+    if (removed) {
+        return "Removed";
+    }
+
+    return entryId === undefined && kind !== "exclusion" ? `New ${KIND_VERBS[kind].toLowerCase()}` : KIND_VERBS[kind];
+}

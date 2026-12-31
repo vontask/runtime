@@ -386,10 +386,106 @@ export function operationQuery(workspaceId: string, operationId: string) {
     });
 }
 
+export interface ProposalFilter {
+    readonly state?: Schema<"ProposalState"> | undefined;
+    readonly draftId?: string | undefined;
+}
+
+export function proposalsQuery(workspaceId: string, filter: ProposalFilter = {}) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "proposal", "list", filter],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/proposals", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, ...filter}},
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
+export function proposalQuery(workspaceId: string, proposalId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "proposal", "one", proposalId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/proposals/{proposalId}", {
+            signal,
+            params: {path: {workspaceId, proposalId}},
+        })),
+    });
+}
+
+export function decisionsQuery(workspaceId: string, proposalId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "proposal", "decisions", proposalId],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET(
+            "/workspaces/{workspaceId}/proposals/{proposalId}/decisions",
+            {signal, params: {path: {workspaceId, proposalId}, query: {limit, cursor}}},
+        ))),
+    });
+}
+
+export function approvalQuery(workspaceId: string, deploymentId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "deployment", "approval", deploymentId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/deployments/{deploymentId}/approval", {
+            signal,
+            params: {path: {workspaceId, deploymentId}},
+        })),
+    });
+}
+
+export function policiesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "policy", "list"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/policies", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor}},
+        }))),
+    });
+}
+
+export function policyHistoryQuery(workspaceId: string, policyId: string) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "policy", "versions", policyId],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/policies/{policyId}/versions", {
+            signal,
+            params: {path: {workspaceId, policyId}, query: {limit: HISTORY_SIZE, cursor: pageParam}},
+        })),
+        ...paging,
+    });
+}
+
+export interface PolicyPlace {
+    readonly kind: Schema<"PolicyKind">;
+    readonly scopeId: string;
+    /** Undefined asks about every environment. */
+    readonly environmentId?: string | undefined;
+    readonly path?: string | undefined;
+}
+
+export function effectivePolicyQuery(workspaceId: string, place: PolicyPlace) {
+    return queryOptions({
+        queryKey: [workspaceId, "policy", "effective", place],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/effective-policy", {
+            signal,
+            params: {path: {workspaceId}, query: place},
+        })),
+        placeholderData: keepPreviousData,
+    });
+}
+
 export interface AuditFilter {
     readonly principalId?: string | undefined;
     readonly resourceId?: string | undefined;
+    readonly actorKind?: Schema<"ActorKind"> | undefined;
     readonly action?: string | undefined;
+    readonly outcome?: Schema<"AuditOutcome"> | undefined;
+    readonly scopeId?: string | undefined;
+    readonly environmentId?: string | undefined;
+    readonly requestId?: string | undefined;
+    /** The earliest time to include. */
+    readonly from?: string | undefined;
+    /** The first time to exclude. */
+    readonly to?: string | undefined;
 }
 
 export function auditsQuery(workspaceId: string, filter: AuditFilter = {}) {
@@ -483,3 +579,57 @@ export function contentQuery(workspaceId: string, source: ContentSource) {
         retry: false,
     });
 }
+
+/** Records of actions that belong to no workspace, such as sign-ins. Only installation administrators may read them. */
+export function installationAuditsQuery(filter: AuditFilter = {}) {
+    const {scopeId: _scope, environmentId: _environment, ...query} = filter;
+
+    return infiniteQueryOptions({
+        queryKey: ["installation", "audit", query],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/audit", {
+            signal,
+            params: {query: {limit: HISTORY_SIZE, cursor: pageParam, ...query}},
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
+/** Undefined names the installation's own chain. */
+export type Chain = string | undefined;
+
+export function retentionQuery(chain: Chain) {
+    return queryOptions({
+        queryKey: [chain ?? "installation", "retention"],
+        queryFn: ({signal}) => chain === undefined
+            ? unwrap(api.GET("/audit/retention", {signal}))
+            : unwrap(api.GET("/workspaces/{workspaceId}/audit/retention", {
+                signal,
+                params: {path: {workspaceId: chain}},
+            })),
+    });
+}
+
+export function checkpointQuery(chain: Chain) {
+    return queryOptions({
+        queryKey: [chain ?? "installation", "audit", "checkpoint"],
+        queryFn: ({signal}) => chain === undefined
+            ? unwrap(api.GET("/audit/checkpoint", {signal}))
+            : unwrap(api.GET("/workspaces/{workspaceId}/audit/checkpoint", {
+                signal,
+                params: {path: {workspaceId: chain}},
+            })),
+        retry: false,
+    });
+}
+
+export const auditHealthQuery = queryOptions({
+    queryKey: ["installation", "health"],
+    queryFn: ({signal}) => unwrap(api.GET("/audit/health", {signal})),
+});
+
+export const auditKeyQuery = queryOptions({
+    queryKey: ["installation", "key"],
+    queryFn: ({signal}) => unwrap(api.GET("/audit/key", {signal})),
+    staleTime: Infinity,
+});

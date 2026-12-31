@@ -1,5 +1,8 @@
 import type {Schema} from "@/api/client";
 
+/** A record of a workspace, which always has a scope, or of the installation, which never does. */
+export type AuditRecord = Schema<"InstallationAudit"> & Partial<Schema<"Audit">>;
+
 interface AuditText {
     readonly title: string;
     /** The name of what was acted on, when the record carries one. */
@@ -18,6 +21,13 @@ const PHRASES: Readonly<Record<string, string>> = {
     "session.deleted": "Signed out",
     "release.rolled_back": "Rolled back to release",
     "instance.commanded": "Sent instance command",
+    "governance.overridden": "Overrode approval requirements",
+    "deployment.held": "Held deployment for approval",
+    "retention.updated": "Changed how long audit records are kept",
+    "audit.exported": "Exported audit records",
+    "audit.pruned": "Removed old audit records",
+    "audit.record_missing": "Found audit records missing",
+    "audit.verification_failed": "Found the audit log altered",
 };
 
 const NAMING_KEYS: readonly string[] = ["name", "title", "path", "role", "message"];
@@ -30,7 +40,7 @@ function capitalise(text: string): string {
  * Reads an action such as `grant.created`. The API leaves the set of actions open, so the words come from the action
  * itself instead of a list that would silently miss new ones.
  */
-export function describeAudit({action, details = {}}: Pick<Schema<"Audit">, "action" | "details">): AuditText {
+export function describeAudit({action, details = {}}: Pick<AuditRecord, "action" | "details">): AuditText {
     const [resource = action, verb = ""] = action.split(".");
     const words: string = verb.replaceAll("_", " ");
 
@@ -49,4 +59,17 @@ export function describeAudit({action, details = {}}: Pick<Schema<"Audit">, "act
         title: PHRASES[action] ?? capitalise(`${words} ${RESOURCES[resource] ?? resource}`.trim()),
         subject: parts.length === 0 ? undefined : parts.join(" "),
     };
+}
+
+/** Says what went differently from an ordinary success. Undefined when nothing did. */
+export function describeOutcome({outcome, code, occurrences}: AuditRecord): string | undefined {
+    const repeats: string = occurrences > 1 ? `, ${occurrences} times` : "";
+
+    if (outcome === "succeeded") {
+        return occurrences > 1 ? `${occurrences} times` : undefined;
+    }
+
+    const verb: string = outcome === "denied" ? "Refused" : "Failed";
+
+    return `${verb}${code === undefined ? "" : ` (${code})`}${repeats}`;
 }

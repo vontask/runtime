@@ -183,7 +183,9 @@ with the CLI, without either using an undocumented endpoint.
 - [x] Audited emergency override
 - [ ] External approvals through the API, events, and webhooks
 - [x] Policies, proposals, approvals, and audit history in the CLI
-- [ ] Policies, proposals, approvals, and audit history in the dashboard and MCP
+- [ ] Policies, proposals, approvals, and audit history in the dashboard. **Implemented:** not yet verified against the
+  real server
+- [ ] Policies, proposals, approvals, and audit history in the MCP server
 
 **Complete when** tests prove that no origin can bypass policy, authors cannot approve their own changes through any
 credential, stale approvals never publish, concurrent proposals cannot combine into an unreviewed result, tampering is

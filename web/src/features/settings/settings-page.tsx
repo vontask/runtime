@@ -2,6 +2,7 @@ import {Navigate, useParams} from "@tanstack/react-router";
 import type {ReactElement} from "react";
 
 import {useWorkspace, type Workspace} from "@/app/workspace";
+import {PolicyPanel} from "@/features/governance/policy-panel";
 import {ViewTabs} from "@/ui/view-tabs";
 import {Page} from "@/ui/page";
 
@@ -22,6 +23,7 @@ const PANELS: readonly Panel[] = [
     {key: "environments", label: "Environments", view: EnvironmentPanel, allowed: () => true},
     {key: "members", label: "Members", view: MemberPanel, allowed: ({holds}) => holds("access.manage")},
     {key: "tokens", label: "API tokens", view: TokenPanel, allowed: ({can}) => can("token.manage")},
+    {key: "policies", label: "Policies", view: PolicyPanel, allowed: ({holds}) => holds("config.read")},
     {key: "workspace", label: "Workspace", view: GeneralPanel, allowed: ({can}) => can("workspace.manage")},
     {key: "account", label: "Account", view: AccountPanel, allowed: ({principal}) => principal.kind === "user"},
 ];

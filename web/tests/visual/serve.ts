@@ -4,7 +4,8 @@ import * as data from "./fixtures";
 
 type Handler = (address: URL, segments: readonly string[]) => unknown;
 
-/** Replaces one endpoint. The key is the path below the workspace, or the full path for global endpoints. */
+/** Replaces one endpoint. The key is the path below the workspace, or the full path for global endpoints. A
+ * function answers from the address. */
 export type Overrides = Readonly<Record<string, unknown>>;
 
 export class Status {
@@ -34,6 +35,24 @@ function find<Item extends {readonly id: string}>(items: readonly Item[], id: st
     return items.find(item => item.id === id) ?? refuse(404, "not_found", "Not found.");
 }
 
+/** The installation and every workspace answer the same questions about their own records. */
+function answerAudit(part: string | undefined): unknown {
+    switch (part) {
+        case "retention":
+            return {};
+        case "checkpoint":
+            return data.checkpoint;
+        case "verification":
+            return {valid: true, checked: 18_204, pending: 3, checkpoint: data.checkpoint};
+        case "health":
+            return data.health;
+        case "key":
+            return data.auditKey;
+        default:
+            return undefined;
+    }
+}
+
 const HANDLERS: Readonly<Record<string, Handler>> = {
     "": () => data.workspace,
     scopes: (_, [, id]) => id === undefined
@@ -49,13 +68,22 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 
         return page(choose(data.instances, address).filter(item => agent === null || item.agentId === agent));
     },
-    deployments: (address, [, id]) => id === undefined
-        ? page(choose(data.deployments, address).filter(item => {
-            const state = address.searchParams.get("state");
+    deployments: (address, [, id, part]) => {
+        const state = address.searchParams.get("state");
 
-            return state === null || item.state === state;
-        }))
-        : find(data.deployments, id),
+        if (part === "approval") {
+            return {
+                deploymentId: id,
+                state: "succeeded",
+                readiness: {ready: true, requirements: [], blockers: []},
+                decisions: [],
+            };
+        }
+
+        return id === undefined
+            ? page(choose(data.deployments, address).filter(item => state === null || item.state === state))
+            : find(data.deployments, id);
+    },
     operations: (_, [, id]) => id === undefined ? page([data.operation]) : data.operation,
     releases: (address, [, id, part]) => {
         if (part === "manifest") {
@@ -109,7 +137,16 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     members: () => page(data.members),
     grants: () => page(data.grants),
     tokens: () => page(data.tokens),
-    audit: () => page(data.audits),
+    proposals: (_, [, id, part]) => {
+        if (part === "decisions") {
+            return page(data.decisions);
+        }
+
+        return id === undefined ? page([]) : find([data.proposal, data.moveProposal], id);
+    },
+    policies: (_, [, id]) => page(id === undefined ? [] : data.policyVersions),
+    "effective-policy": () => ({sources: []}),
+    audit: (_, [, part]) => answerAudit(part) ?? page(data.audits),
 };
 
 async function answer(route: Route, result: unknown): Promise<void> {
@@ -135,7 +172,7 @@ export async function serve(target: Page, overrides: Overrides = {}): Promise<vo
         const override = overrides[`${route.request().method()} ${local}`] ?? overrides[local];
 
         if (override !== undefined) {
-            await answer(route, override);
+            await answer(route, typeof override === "function" ? (override as Handler)(address, []) : override);
 
             return;
         }
@@ -153,6 +190,8 @@ export async function serve(target: Page, overrides: Overrides = {}): Promise<vo
             await answer(route, {required: false});
         } else if (path === "version") {
             await answer(route, {version: "0.4.0"});
+        } else if (path === "audit" || path.startsWith("audit/")) {
+            await answer(route, answerAudit(path.split("/")[1]) ?? page(data.installationAudits));
         } else {
             const segments = local.split("/");
             const handler = path.startsWith(prefix) ? HANDLERS[segments[0] ?? ""] : undefined;

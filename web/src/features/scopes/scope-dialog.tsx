@@ -6,6 +6,7 @@ import type {ReactElement} from "react";
 import {traceLineage, type ScopeNode} from "@/api/access";
 import {api, unwrap, type Schema} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
+import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input, Select} from "@/ui/field";
 import {Callout} from "@/ui/notice";
@@ -38,6 +39,7 @@ export function ScopeDialog({intent, onClose}: DialogProps): ReactElement {
     const [parent, setParentId] = useState(editing ? node.parent?.scope.id ?? "" : node.scope.id);
     const address: string = slug ?? createSlug(name);
     const moved: boolean = editing && parent !== node.parent?.scope.id;
+    const renamed: boolean = editing && (name.trim() !== node.scope.name || address !== node.scope.slug);
     const client = useQueryClient();
     const navigate = useNavigate();
     const announce = useToast();
@@ -82,6 +84,19 @@ export function ScopeDialog({intent, onClose}: DialogProps): ReactElement {
             });
         },
     });
+
+    if (moved && needsApproval(mutation.error)) {
+        return (
+            <ProposeDialog
+                subject={{kind: "change", change: {action: "scope.move", resourceId: node.scope.id, parentId: parent}}}
+                refusal={mutation.error}
+                note={renamed
+                    ? "The proposal covers the move only. Save the new name or slug by itself, which needs no approval."
+                    : undefined}
+                onClose={onClose}
+            />
+        );
+    }
 
     return (
         <Dialog open title={TITLES[kind]} onClose={onClose}>
