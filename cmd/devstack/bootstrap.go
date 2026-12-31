@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"time"
 )
@@ -25,7 +26,6 @@ type account struct {
 
 type session struct {
 	client http.Client
-	cookie *http.Cookie
 }
 
 type resource struct {
@@ -42,7 +42,13 @@ type page struct {
 // bootstrap creates whatever the development installation lacks through the public API. It returns an enrolment
 // token, or an empty string when the local agent already holds an identity that the server knows.
 func bootstrap(ctx context.Context, owner account, identified bool) (string, error) {
-	current := &session{client: http.Client{Timeout: 30 * time.Second}}
+	jar, err := cookiejar.New(nil)
+
+	if err != nil {
+		return "", err
+	}
+
+	current := &session{client: http.Client{Timeout: 30 * time.Second, Jar: jar}}
 
 	if err := current.authenticate(ctx, owner); err != nil {
 		return "", err
@@ -161,10 +167,6 @@ func (s *session) call(ctx context.Context, method, path string, body, result an
 		request.Header.Set("Content-Type", "application/json")
 	}
 
-	if s.cookie != nil {
-		request.AddCookie(s.cookie)
-	}
-
 	response, err := s.client.Do(request)
 
 	if err != nil {
@@ -177,10 +179,6 @@ func (s *session) call(ctx context.Context, method, path string, body, result an
 		detail, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
 
 		return fmt.Errorf("%s %s returned %s: %s", method, path, response.Status, detail)
-	}
-
-	for _, cookie := range response.Cookies() {
-		s.cookie = cookie
 	}
 
 	if result == nil {

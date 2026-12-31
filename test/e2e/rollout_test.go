@@ -338,6 +338,8 @@ func (balancer *balancer) expect(t *testing.T, step, content string) {
 // balanced serves a page slowly enough that stopping an instance without draining it would break requests.
 func (balancer *balancer) balanced() map[string]any {
 	script := strings.Join([]string{
+		// On Linux the container's root owns what it creates, and the test must still be able to delete it.
+		"umask 0",
 		"mkdir -p /data/cgi-bin",
 		`printf '#!/bin/sh\nsleep 0.2\nprintf "Content-Type: text/plain\\r\\n\\r\\n"\ncat /data/index.txt\n' ` +
 			"> /data/cgi-bin/page",
