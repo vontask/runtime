@@ -42,6 +42,12 @@ type intake struct {
 	// received is true once nothing is left to read.
 	received atomic.Bool
 
+	// closing stops further reads before close sets the failure.
+	closing atomic.Bool
+
+	// ended is true once the body was consumed, after which net/http watches the connection in the background.
+	ended atomic.Bool
+
 	expected string
 
 	digest hash.Hash
@@ -52,6 +58,9 @@ type intake struct {
 	watch *time.Timer
 
 	mutex sync.Mutex
+
+	// deadlines serialises changes to the read deadline with the read that may reach the end of the body.
+	deadlines sync.Mutex
 
 	failure error
 }
@@ -76,6 +85,10 @@ func (intake *intake) Read(target []byte) (int, error) {
 
 	if intake.failure != nil {
 		return 0, intake.failure
+	}
+
+	if intake.closing.Load() {
+		return 0, errClosed
 	}
 
 	if intake.watch != nil {
@@ -108,10 +121,38 @@ func (intake *intake) receive(target []byte) (int, error) {
 		}
 	}
 
+	// The final read may reach the end of the body, after which net/http reads the connection in the background. A
+	// deadline change then looks like a client that has left and cancels the next request on the reused connection.
+	final := int64(len(target)) == intake.remaining
+
+	intake.deadlines.Lock()
+
+	if intake.closing.Load() {
+		intake.deadlines.Unlock()
+
+		return 0, errClosed
+	}
+
 	// The server's own deadline suits small requests, and a fixed one cannot suit every line.
 	_ = intake.control.SetReadDeadline(time.Now().Add(stallLimit))
 
+	if !final {
+		intake.deadlines.Unlock()
+	}
+
 	count, err := intake.body.Read(target)
+
+	if final {
+		if int64(count) == intake.remaining || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			intake.ended.Store(true)
+		}
+
+		intake.deadlines.Unlock()
+	} else if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		intake.deadlines.Lock()
+		intake.ended.Store(true)
+		intake.deadlines.Unlock()
+	}
 
 	if count == 0 && err != nil {
 		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
@@ -130,12 +171,11 @@ func (intake *intake) receive(target []byte) (int, error) {
 	intake.remaining -= int64(count)
 
 	if intake.remaining == 0 {
+		intake.ended.Store(true)
+
 		if err := intake.verify(); err != nil {
 			return 0, err
 		}
-
-		// From here on the server watches the connection, and a deadline would look like a client that has left.
-		_ = intake.control.SetReadDeadline(time.Time{})
 
 		intake.received.Store(true)
 	}
@@ -158,9 +198,18 @@ func (intake *intake) verify() error {
 
 // close makes sure that nobody reads the request any more, and returns why reading failed, if it did.
 func (intake *intake) close() error {
-	if !intake.received.Load() {
+	intake.closing.Store(true)
+
+	// Interrupt a read that is still waiting for bytes, but only while the body cannot reach its end. Once it can,
+	// the read that finishes the body owns the connection's read deadline, because net/http starts its background read
+	// as soon as the body ends and a deadline change would look like a client that has left.
+	intake.deadlines.Lock()
+
+	if !intake.ended.Load() {
 		_ = intake.control.SetReadDeadline(time.Now())
 	}
+
+	intake.deadlines.Unlock()
 
 	intake.mutex.Lock()
 
@@ -173,8 +222,10 @@ func (intake *intake) close() error {
 	}
 
 	// The server reads a little of what is left, so that a sender learns the answer.
-	if !intake.received.Load() {
+	if !intake.ended.Load() {
+		intake.deadlines.Lock()
 		_ = intake.control.SetReadDeadline(time.Now().Add(5 * time.Second))
+		intake.deadlines.Unlock()
 	}
 
 	return failure
