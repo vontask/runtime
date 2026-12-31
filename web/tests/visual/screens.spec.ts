@@ -1402,6 +1402,72 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByRole("button", {name: "Add switched off"})).toBeVisible();
         },
     },
+    {name: "datastores", path: `${base}/datastores`},
+    {name: "datastores-empty", path: `${base}/datastores`, overrides: {datastores: EMPTY}},
+    {
+        name: "datastore-create",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "Add datastore"}).click();
+            await expect(page.getByRole("dialog", {name: "Register a datastore"})).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-detail",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await expect(page.getByRole("dialog", {name: "main-db"})).toBeVisible();
+            await expect(page.getByText("database.password").first()).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-reveal",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await page.getByRole("button", {name: "Actions for password"}).click();
+            await page.getByRole("menuitem", {name: "Reveal value"}).click();
+            await expect(page.getByText(data.revealedDatastoreOutput.value)).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-output-dialog",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await page.getByRole("button", {name: "Add output"}).click();
+            await expect(page.getByRole("dialog", {name: "Add output"})).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-rotate-dialog",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await page.getByRole("button", {name: "Actions for password"}).click();
+            await page.getByRole("menuitem", {name: "Rotate", exact: true}).click();
+            await expect(page.getByRole("dialog", {name: "Rotate password"})).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-bind-dialog",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await page.getByRole("button", {name: "Bind outputs"}).click();
+            await expect(page.getByRole("dialog", {name: "Bind outputs"})).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-operate-dialog",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await page.getByRole("button", {name: "Run operation"}).click();
+            await expect(page.getByRole("dialog", {name: "Run driver operation"})).toBeVisible();
+        },
+    },
 ];
 
 async function open(page: Page, screen: Screen, size: keyof typeof SIZES): Promise<void> {

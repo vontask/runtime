@@ -265,6 +265,126 @@ func (e ConsoleLineStream) Valid() bool {
 	}
 }
 
+// Defines values for DatastoreBindingItemKind.
+const (
+	DatastoreBindingItemKindFile     DatastoreBindingItemKind = "file"
+	DatastoreBindingItemKindVariable DatastoreBindingItemKind = "variable"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreBindingItemKind enum.
+func (e DatastoreBindingItemKind) Valid() bool {
+	switch e {
+	case DatastoreBindingItemKindFile:
+		return true
+	case DatastoreBindingItemKindVariable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatastoreBindingItemSource.
+const (
+	DatastoreBindingItemSourceLiteral DatastoreBindingItemSource = "literal"
+	DatastoreBindingItemSourceSecret  DatastoreBindingItemSource = "secret"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreBindingItemSource enum.
+func (e DatastoreBindingItemSource) Valid() bool {
+	switch e {
+	case DatastoreBindingItemSourceLiteral:
+		return true
+	case DatastoreBindingItemSourceSecret:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatastoreBindingItemPutKind.
+const (
+	DatastoreBindingItemPutKindFile     DatastoreBindingItemPutKind = "file"
+	DatastoreBindingItemPutKindVariable DatastoreBindingItemPutKind = "variable"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreBindingItemPutKind enum.
+func (e DatastoreBindingItemPutKind) Valid() bool {
+	switch e {
+	case DatastoreBindingItemPutKindFile:
+		return true
+	case DatastoreBindingItemPutKindVariable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatastoreOperationAction.
+const (
+	DatastoreOperationActionAdopt   DatastoreOperationAction = "adopt"
+	DatastoreOperationActionArchive DatastoreOperationAction = "archive"
+	DatastoreOperationActionCreate  DatastoreOperationAction = "create"
+	DatastoreOperationActionRemove  DatastoreOperationAction = "remove"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreOperationAction enum.
+func (e DatastoreOperationAction) Valid() bool {
+	switch e {
+	case DatastoreOperationActionAdopt:
+		return true
+	case DatastoreOperationActionArchive:
+		return true
+	case DatastoreOperationActionCreate:
+		return true
+	case DatastoreOperationActionRemove:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatastoreOperationState.
+const (
+	DatastoreOperationStateFailed    DatastoreOperationState = "failed"
+	DatastoreOperationStateSucceeded DatastoreOperationState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreOperationState enum.
+func (e DatastoreOperationState) Valid() bool {
+	switch e {
+	case DatastoreOperationStateFailed:
+		return true
+	case DatastoreOperationStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatastoreOperationCreateAction.
+const (
+	DatastoreOperationCreateActionAdopt   DatastoreOperationCreateAction = "adopt"
+	DatastoreOperationCreateActionArchive DatastoreOperationCreateAction = "archive"
+	DatastoreOperationCreateActionCreate  DatastoreOperationCreateAction = "create"
+	DatastoreOperationCreateActionRemove  DatastoreOperationCreateAction = "remove"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreOperationCreateAction enum.
+func (e DatastoreOperationCreateAction) Valid() bool {
+	switch e {
+	case DatastoreOperationCreateActionAdopt:
+		return true
+	case DatastoreOperationCreateActionArchive:
+		return true
+	case DatastoreOperationCreateActionCreate:
+		return true
+	case DatastoreOperationCreateActionRemove:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DecisionAction.
 const (
 	DecisionApproved   DecisionAction = "approved"
@@ -907,6 +1027,10 @@ const (
 	PermissionConfigWrite        Permission = "config.write"
 	PermissionConsoleRead        Permission = "console.read"
 	PermissionConsoleWrite       Permission = "console.write"
+	PermissionDatastoreCreate    Permission = "datastore.create"
+	PermissionDatastoreDestroy   Permission = "datastore.destroy"
+	PermissionDatastoreReveal    Permission = "datastore.reveal"
+	PermissionDatastoreUse       Permission = "datastore.use"
 	PermissionDeploymentCreate   Permission = "deployment.create"
 	PermissionEnvironmentManage  Permission = "environment.manage"
 	PermissionFileRead           Permission = "file.read"
@@ -957,6 +1081,14 @@ func (e Permission) Valid() bool {
 	case PermissionConsoleRead:
 		return true
 	case PermissionConsoleWrite:
+		return true
+	case PermissionDatastoreCreate:
+		return true
+	case PermissionDatastoreDestroy:
+		return true
+	case PermissionDatastoreReveal:
+		return true
+	case PermissionDatastoreUse:
 		return true
 	case PermissionDeploymentCreate:
 		return true
@@ -2592,6 +2724,208 @@ type CrashPolicy struct {
 
 	// Restarts Restarts allowed within the period. The next crash leaves the application stopped.
 	Restarts int `json:"restarts"`
+}
+
+// Datastore defines model for Datastore.
+type Datastore struct {
+	ArchivedAt  *time.Time          `json:"archivedAt,omitempty"`
+	CreatedAt   time.Time           `json:"createdAt"`
+	Description string              `json:"description"`
+	Driver      string              `json:"driver"`
+	Endpoint    DatastoreEndpoint   `json:"endpoint"`
+	Engine      string              `json:"engine"`
+	ID          openapi_types.UUID  `json:"id"`
+	Name        string              `json:"name"`
+	OwnerID     *openapi_types.UUID `json:"ownerId,omitempty"`
+	OwnerName   string              `json:"ownerName"`
+	ScopeID     openapi_types.UUID  `json:"scopeId"`
+
+	// ScopeIds Scopes whose applications may bind this datastore.
+	ScopeIds  []openapi_types.UUID `json:"scopeIds"`
+	UpdatedAt time.Time            `json:"updatedAt"`
+}
+
+// DatastoreBinding defines model for DatastoreBinding.
+type DatastoreBinding struct {
+	CreatedAt     time.Time              `json:"createdAt"`
+	DatastoreID   openapi_types.UUID     `json:"datastoreId"`
+	EnvironmentID *openapi_types.UUID    `json:"environmentId,omitempty"`
+	ID            openapi_types.UUID     `json:"id"`
+	Items         []DatastoreBindingItem `json:"items"`
+	ScopeID       openapi_types.UUID     `json:"scopeId"`
+	UpdatedAt     time.Time              `json:"updatedAt"`
+}
+
+// DatastoreBindingCreate defines model for DatastoreBindingCreate.
+type DatastoreBindingCreate struct {
+	EnvironmentID *openapi_types.UUID       `json:"environmentId,omitempty"`
+	Items         []DatastoreBindingItemPut `json:"items"`
+	ScopeID       openapi_types.UUID        `json:"scopeId"`
+}
+
+// DatastoreBindingItem defines model for DatastoreBindingItem.
+type DatastoreBindingItem struct {
+	Kind          DatastoreBindingItemKind   `json:"kind"`
+	Output        string                     `json:"output"`
+	Path          string                     `json:"path"`
+	PinnedVersion int                        `json:"pinnedVersion"`
+	Source        DatastoreBindingItemSource `json:"source"`
+}
+
+// DatastoreBindingItemKind defines model for DatastoreBindingItem.Kind.
+type DatastoreBindingItemKind string
+
+// DatastoreBindingItemSource defines model for DatastoreBindingItem.Source.
+type DatastoreBindingItemSource string
+
+// DatastoreBindingItemPut defines model for DatastoreBindingItemPut.
+type DatastoreBindingItemPut struct {
+	Kind   DatastoreBindingItemPutKind `json:"kind"`
+	Output string                      `json:"output"`
+	Path   string                      `json:"path"`
+}
+
+// DatastoreBindingItemPutKind defines model for DatastoreBindingItemPut.Kind.
+type DatastoreBindingItemPutKind string
+
+// DatastoreBindingPage defines model for DatastoreBindingPage.
+type DatastoreBindingPage struct {
+	Items      []DatastoreBinding `json:"items"`
+	NextCursor *string            `json:"nextCursor,omitempty"`
+}
+
+// DatastoreBindingUpdate defines model for DatastoreBindingUpdate.
+type DatastoreBindingUpdate struct {
+	Items []DatastoreBindingItemPut `json:"items"`
+}
+
+// DatastoreCreate defines model for DatastoreCreate.
+type DatastoreCreate struct {
+	Description *string `json:"description,omitempty"`
+
+	// Driver The driver that manages it. Defaults to `external`.
+	Driver   *string            `json:"driver,omitempty"`
+	Endpoint DatastoreEndpoint  `json:"endpoint"`
+	Engine   string             `json:"engine"`
+	Name     string             `json:"name"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
+
+	// ScopeIds Defaults to the datastore scope.
+	ScopeIds *[]openapi_types.UUID `json:"scopeIds,omitempty"`
+}
+
+// DatastoreEndpoint defines model for DatastoreEndpoint.
+type DatastoreEndpoint struct {
+	Database *string            `json:"database,omitempty"`
+	Host     *string            `json:"host,omitempty"`
+	Options  *map[string]string `json:"options,omitempty"`
+	Port     *int               `json:"port,omitempty"`
+}
+
+// DatastoreOperation defines model for DatastoreOperation.
+type DatastoreOperation struct {
+	Account string                   `json:"account"`
+	Action  DatastoreOperationAction `json:"action"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author         Actor                   `json:"author"`
+	CompletedAt    *time.Time              `json:"completedAt,omitempty"`
+	CreatedAt      time.Time               `json:"createdAt"`
+	Database       string                  `json:"database"`
+	DatastoreID    openapi_types.UUID      `json:"datastoreId"`
+	Driver         string                  `json:"driver"`
+	FailureCode    *string                 `json:"failureCode,omitempty"`
+	FailureMessage *string                 `json:"failureMessage,omitempty"`
+	ID             openapi_types.UUID      `json:"id"`
+	Result         *map[string]any         `json:"result,omitempty"`
+	State          DatastoreOperationState `json:"state"`
+}
+
+// DatastoreOperationAction defines model for DatastoreOperation.Action.
+type DatastoreOperationAction string
+
+// DatastoreOperationState defines model for DatastoreOperation.State.
+type DatastoreOperationState string
+
+// DatastoreOperationCreate defines model for DatastoreOperationCreate.
+type DatastoreOperationCreate struct {
+	Account  *string                        `json:"account,omitempty"`
+	Action   DatastoreOperationCreateAction `json:"action"`
+	Database *string                        `json:"database,omitempty"`
+
+	// Password An account password supplied by the caller. It is never stored in an operation record.
+	Password *string `json:"password,omitempty"`
+}
+
+// DatastoreOperationCreateAction defines model for DatastoreOperationCreate.Action.
+type DatastoreOperationCreateAction string
+
+// DatastoreOperationPage defines model for DatastoreOperationPage.
+type DatastoreOperationPage struct {
+	Items      []DatastoreOperation `json:"items"`
+	NextCursor *string              `json:"nextCursor,omitempty"`
+}
+
+// DatastoreOutput defines model for DatastoreOutput.
+type DatastoreOutput struct {
+	CreatedAt     time.Time `json:"createdAt"`
+	Description   string    `json:"description"`
+	LatestVersion int       `json:"latestVersion"`
+	Name          string    `json:"name"`
+	Secret        bool      `json:"secret"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+
+	// Value Present only for non-secret outputs.
+	Value *string `json:"value,omitempty"`
+}
+
+// DatastoreOutputList defines model for DatastoreOutputList.
+type DatastoreOutputList struct {
+	Items []DatastoreOutput `json:"items"`
+}
+
+// DatastoreOutputPut defines model for DatastoreOutputPut.
+type DatastoreOutputPut struct {
+	Description *string `json:"description,omitempty"`
+	Secret      bool    `json:"secret"`
+
+	// Value Never returned for a secret output.
+	Value string `json:"value"`
+}
+
+// DatastoreOutputRevealed defines model for DatastoreOutputRevealed.
+type DatastoreOutputRevealed struct {
+	Name    string `json:"name"`
+	Value   string `json:"value"`
+	Version int    `json:"version"`
+}
+
+// DatastoreOutputRotate defines model for DatastoreOutputRotate.
+type DatastoreOutputRotate struct {
+	// Value Never returned for a secret output.
+	Value string `json:"value"`
+}
+
+// DatastorePage defines model for DatastorePage.
+type DatastorePage struct {
+	Items      []Datastore `json:"items"`
+	NextCursor *string     `json:"nextCursor,omitempty"`
+}
+
+// DatastoreUpdate defines model for DatastoreUpdate.
+type DatastoreUpdate struct {
+	Description *string               `json:"description,omitempty"`
+	Driver      *string               `json:"driver,omitempty"`
+	Endpoint    *DatastoreEndpoint    `json:"endpoint,omitempty"`
+	Name        *string               `json:"name,omitempty"`
+	ScopeIds    *[]openapi_types.UUID `json:"scopeIds,omitempty"`
+}
+
+// DatastoreUsage defines model for DatastoreUsage.
+type DatastoreUsage struct {
+	Bindings    []DatastoreBinding `json:"bindings"`
+	DatastoreID openapi_types.UUID `json:"datastoreId"`
+	Total       int                `json:"total"`
 }
 
 // Decision defines model for Decision.
@@ -5817,6 +6151,15 @@ type AuditToFilter = time.Time
 // Cursor defines model for Cursor.
 type Cursor = string
 
+// DatastoreBindingPath defines model for DatastoreBindingPath.
+type DatastoreBindingPath = openapi_types.UUID
+
+// DatastoreOutputPath defines model for DatastoreOutputPath.
+type DatastoreOutputPath = string
+
+// DatastorePath defines model for DatastorePath.
+type DatastorePath = openapi_types.UUID
+
 // DeploymentPath defines model for DeploymentPath.
 type DeploymentPath = openapi_types.UUID
 
@@ -6124,6 +6467,31 @@ type VerifyAuditsParams struct {
 
 	// Hash The hash of that checkpoint. Requires `sequence`.
 	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
+}
+
+// ListDatastoresParams defines parameters for ListDatastores.
+type ListDatastoresParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor  *Cursor      `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ScopeID *ScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+}
+
+// ListDatastoreBindingsParams defines parameters for ListDatastoreBindings.
+type ListDatastoreBindingsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListDatastoreOperationsParams defines parameters for ListDatastoreOperations.
+type ListDatastoreOperationsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListDeploymentsParams defines parameters for ListDeployments.
@@ -6820,6 +7188,27 @@ type RestartAuditsJSONRequestBody = AuditRestart
 // SetRetentionJSONRequestBody defines body for SetRetention for application/json ContentType.
 type SetRetentionJSONRequestBody = AuditRetentionPut
 
+// CreateDatastoreJSONRequestBody defines body for CreateDatastore for application/json ContentType.
+type CreateDatastoreJSONRequestBody = DatastoreCreate
+
+// UpdateDatastoreJSONRequestBody defines body for UpdateDatastore for application/json ContentType.
+type UpdateDatastoreJSONRequestBody = DatastoreUpdate
+
+// CreateDatastoreBindingJSONRequestBody defines body for CreateDatastoreBinding for application/json ContentType.
+type CreateDatastoreBindingJSONRequestBody = DatastoreBindingCreate
+
+// UpdateDatastoreBindingJSONRequestBody defines body for UpdateDatastoreBinding for application/json ContentType.
+type UpdateDatastoreBindingJSONRequestBody = DatastoreBindingUpdate
+
+// CreateDatastoreOperationJSONRequestBody defines body for CreateDatastoreOperation for application/json ContentType.
+type CreateDatastoreOperationJSONRequestBody = DatastoreOperationCreate
+
+// PutDatastoreOutputJSONRequestBody defines body for PutDatastoreOutput for application/json ContentType.
+type PutDatastoreOutputJSONRequestBody = DatastoreOutputPut
+
+// RotateDatastoreOutputJSONRequestBody defines body for RotateDatastoreOutput for application/json ContentType.
+type RotateDatastoreOutputJSONRequestBody = DatastoreOutputRotate
+
 // CreateDeploymentJSONRequestBody defines body for CreateDeployment for application/json ContentType.
 type CreateDeploymentJSONRequestBody = DeploymentCreate
 
@@ -7248,6 +7637,57 @@ type ServerInterface interface {
 	// GetCapacity Report agent capacity and instances that could not be placed.
 	// (GET /workspaces/{workspaceId}/capacity)
 	GetCapacity(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListDatastores List the datastores whose registry entry the caller may use.
+	// (GET /workspaces/{workspaceId}/datastores)
+	ListDatastores(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListDatastoresParams)
+	// CreateDatastore Register a datastore without provisioning it.
+	// (POST /workspaces/{workspaceId}/datastores)
+	CreateDatastore(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeleteDatastore Remove a datastore from the registry.
+	// (DELETE /workspaces/{workspaceId}/datastores/{datastoreId})
+	DeleteDatastore(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath)
+	// GetDatastore Read a datastore's registry entry.
+	// (GET /workspaces/{workspaceId}/datastores/{datastoreId})
+	GetDatastore(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath)
+	// UpdateDatastore Change a datastore's registry entry or availability scopes.
+	// (PATCH /workspaces/{workspaceId}/datastores/{datastoreId})
+	UpdateDatastore(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath)
+	// ListDatastoreBindings List a datastore's bindings.
+	// (GET /workspaces/{workspaceId}/datastores/{datastoreId}/bindings)
+	ListDatastoreBindings(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath, params ListDatastoreBindingsParams)
+	// CreateDatastoreBinding Bind a datastore's outputs to variables or files at a scope.
+	// (POST /workspaces/{workspaceId}/datastores/{datastoreId}/bindings)
+	CreateDatastoreBinding(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath)
+	// DeleteDatastoreBinding Remove a binding.
+	// (DELETE /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId})
+	DeleteDatastoreBinding(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath)
+	// GetDatastoreBinding Read a binding and its pinned items.
+	// (GET /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId})
+	GetDatastoreBinding(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath)
+	// UpdateDatastoreBinding Replace a binding's items, pinning the current output versions.
+	// (PUT /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId})
+	UpdateDatastoreBinding(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath)
+	// ListDatastoreOperations List recorded driver operations without credentials.
+	// (GET /workspaces/{workspaceId}/datastores/{datastoreId}/operations)
+	ListDatastoreOperations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath, params ListDatastoreOperationsParams)
+	// CreateDatastoreOperation Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+	// (POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations)
+	CreateDatastoreOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath)
+	// ListDatastoreOutputs List a datastore's named outputs without revealing secret values.
+	// (GET /workspaces/{workspaceId}/datastores/{datastoreId}/outputs)
+	ListDatastoreOutputs(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath)
+	// PutDatastoreOutput Create an output or replace its value with a new version.
+	// (PUT /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName})
+	PutDatastoreOutput(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath)
+	// RevealDatastoreOutput Reveal an output's current value.
+	// (POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/reveal)
+	RevealDatastoreOutput(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath)
+	// RotateDatastoreOutput Add a new value version while bindings keep the version they pinned.
+	// (POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate)
+	RotateDatastoreOutput(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath)
+	// GetDatastoreUsage List every binding that uses a datastore, with the versions it pinned.
+	// (GET /workspaces/{workspaceId}/datastores/{datastoreId}/usage)
+	GetDatastoreUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath)
 	// ListDeployments List deployments, newest first.
 	// (GET /workspaces/{workspaceId}/deployments)
 	ListDeployments(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListDeploymentsParams)
@@ -10766,6 +11206,737 @@ func (siw *ServerInterfaceWrapper) GetCapacity(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetCapacity(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDatastores operation middleware
+func (siw *ServerInterfaceWrapper) ListDatastores(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDatastoresParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDatastores(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDatastore operation middleware
+func (siw *ServerInterfaceWrapper) CreateDatastore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDatastore(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDatastore operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDatastore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDatastore(w, r, workspaceID, datastoreID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDatastore operation middleware
+func (siw *ServerInterfaceWrapper) GetDatastore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDatastore(w, r, workspaceID, datastoreID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDatastore operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDatastore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDatastore(w, r, workspaceID, datastoreID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDatastoreBindings operation middleware
+func (siw *ServerInterfaceWrapper) ListDatastoreBindings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDatastoreBindingsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDatastoreBindings(w, r, workspaceID, datastoreID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDatastoreBinding operation middleware
+func (siw *ServerInterfaceWrapper) CreateDatastoreBinding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDatastoreBinding(w, r, workspaceID, datastoreID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDatastoreBinding operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDatastoreBinding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bindingId" -------------
+	var bindingID DatastoreBindingPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bindingId", r.PathValue("bindingId"), &bindingID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bindingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDatastoreBinding(w, r, workspaceID, datastoreID, bindingID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDatastoreBinding operation middleware
+func (siw *ServerInterfaceWrapper) GetDatastoreBinding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bindingId" -------------
+	var bindingID DatastoreBindingPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bindingId", r.PathValue("bindingId"), &bindingID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bindingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDatastoreBinding(w, r, workspaceID, datastoreID, bindingID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDatastoreBinding operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDatastoreBinding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "bindingId" -------------
+	var bindingID DatastoreBindingPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "bindingId", r.PathValue("bindingId"), &bindingID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bindingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDatastoreBinding(w, r, workspaceID, datastoreID, bindingID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDatastoreOperations operation middleware
+func (siw *ServerInterfaceWrapper) ListDatastoreOperations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDatastoreOperationsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDatastoreOperations(w, r, workspaceID, datastoreID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDatastoreOperation operation middleware
+func (siw *ServerInterfaceWrapper) CreateDatastoreOperation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDatastoreOperation(w, r, workspaceID, datastoreID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDatastoreOutputs operation middleware
+func (siw *ServerInterfaceWrapper) ListDatastoreOutputs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDatastoreOutputs(w, r, workspaceID, datastoreID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutDatastoreOutput operation middleware
+func (siw *ServerInterfaceWrapper) PutDatastoreOutput(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "outputName" -------------
+	var outputName DatastoreOutputPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "outputName", r.PathValue("outputName"), &outputName, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "outputName", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutDatastoreOutput(w, r, workspaceID, datastoreID, outputName)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevealDatastoreOutput operation middleware
+func (siw *ServerInterfaceWrapper) RevealDatastoreOutput(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "outputName" -------------
+	var outputName DatastoreOutputPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "outputName", r.PathValue("outputName"), &outputName, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "outputName", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevealDatastoreOutput(w, r, workspaceID, datastoreID, outputName)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateDatastoreOutput operation middleware
+func (siw *ServerInterfaceWrapper) RotateDatastoreOutput(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "outputName" -------------
+	var outputName DatastoreOutputPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "outputName", r.PathValue("outputName"), &outputName, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "outputName", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateDatastoreOutput(w, r, workspaceID, datastoreID, outputName)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDatastoreUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetDatastoreUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "datastoreId" -------------
+	var datastoreID DatastorePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "datastoreId", r.PathValue("datastoreId"), &datastoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "datastoreId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDatastoreUsage(w, r, workspaceID, datastoreID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19395,6 +20566,23 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/revisions/{number}/entries", wrapper.InspectRevision)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/applications/{scopeId}/effective", wrapper.GetEffective)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/applications/{scopeId}/effective/content", wrapper.ReadEffective)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores", wrapper.ListDatastores)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores", wrapper.CreateDatastore)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}", wrapper.DeleteDatastore)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}", wrapper.GetDatastore)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}", wrapper.UpdateDatastore)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/outputs", wrapper.ListDatastoreOutputs)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}", wrapper.PutDatastoreOutput)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/reveal", wrapper.RevealDatastoreOutput)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate", wrapper.RotateDatastoreOutput)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/usage", wrapper.GetDatastoreUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/bindings", wrapper.ListDatastoreBindings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/bindings", wrapper.CreateDatastoreBinding)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId}", wrapper.DeleteDatastoreBinding)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId}", wrapper.GetDatastoreBinding)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId}", wrapper.UpdateDatastoreBinding)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/operations", wrapper.ListDatastoreOperations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/datastores/{datastoreId}/operations", wrapper.CreateDatastoreOperation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/templates", wrapper.ListTemplates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/templates", wrapper.CreateTemplate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/templates/import", wrapper.ImportTemplate)

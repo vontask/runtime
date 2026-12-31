@@ -107,6 +107,9 @@ every role with its permissions.
 `instance-sessions.md` defines `console.read`, `console.write`, `file.read`, and `file.write`. `backup.read`,
 `backup.create`, `backup.restore`, `backup.delete`, and `schedule.manage` are reserved for the capabilities in
 `native-execution.md`. No endpoint checks those five. `file-transfers.md` lists the permission that each transfer needs.
+`datastores.md` defines `datastore.use`, `datastore.reveal`, `datastore.create`, and `datastore.destroy`; the developer
+role includes `datastore.use`, and the admin role includes all four. Reveal, create, and destroy also need a recent
+sign-in.
 
 ### Custom roles
 

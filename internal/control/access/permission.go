@@ -47,6 +47,11 @@ const (
 	BackupCreate   = generated.PermissionBackupCreate
 	BackupRestore  = generated.PermissionBackupRestore
 	ScheduleManage = generated.PermissionScheduleManage
+
+	DatastoreUse     = generated.PermissionDatastoreUse
+	DatastoreReveal  = generated.PermissionDatastoreReveal
+	DatastoreCreate  = generated.PermissionDatastoreCreate
+	DatastoreDestroy = generated.PermissionDatastoreDestroy
 )
 
 // RoleCustom is the role of a grant whose permissions come from a role the workspace defined.
@@ -59,7 +64,7 @@ var ranks = []struct {
 	adds []Permission
 }{
 	{"viewer", []Permission{ConfigRead, ReleaseRead, InstanceRead, OperationRead, AgentRead, SecretRead}},
-	{"developer", []Permission{ConfigWrite, ConfigPublish, ReleaseCreate, ProposalReview, ConfigEnforce}},
+	{"developer", []Permission{ConfigWrite, ConfigPublish, ReleaseCreate, ProposalReview, ConfigEnforce, DatastoreUse}},
 	{"operator", []Permission{
 		DeploymentCreate, TargetWrite, InstanceControl, SecretWrite, ConsoleRead, ConsoleWrite, FileRead, FileWrite,
 		BackupRead, BackupCreate, BackupRestore, ScheduleManage,
@@ -67,6 +72,7 @@ var ranks = []struct {
 	{"admin", []Permission{
 		SecretReveal, AccessManage, TokenManage, WorkspaceManage, EnvironmentManage,
 		AgentManage, ScopeManage, AuditRead, PolicyManage, GovernanceOverride,
+		DatastoreReveal, DatastoreCreate, DatastoreDestroy,
 	}},
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/datastores"
 	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
@@ -201,6 +202,7 @@ func New(
 		eventsHandler:     events.NewHandler(pool, hub, closing, verify),
 		configHandler:     drafts,
 		secretsHandler:    secrets.NewHandler(pool, vault, ring),
+		datastoresHandler: datastores.NewHandler(pool, datastores.Options{Vault: vault, Gate: gate}),
 		releasesHandler:   releases.NewHandler(pool),
 		fleetHandler:      agents,
 		governanceHandler: governance.NewHandler(pool, governance.Options{

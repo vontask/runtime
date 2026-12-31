@@ -223,6 +223,30 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             : states.includes(state)));
     },
     registries: () => page(data.registries),
+    datastores: (_, [, id, part, , action]) => {
+        if (id === undefined) {
+            return page(data.datastores);
+        }
+
+        switch (part) {
+            case "outputs":
+                return action === "reveal"
+                    ? data.revealedDatastoreOutput
+                    : {items: data.datastoreOutputs[id] ?? []};
+            case "bindings":
+                return page(data.datastoreBindings[id] ?? []);
+            case "operations":
+                return page(data.datastoreOperations[id] ?? []);
+            case "usage":
+                return {
+                    datastoreId: id,
+                    bindings: data.datastoreBindings[id] ?? [],
+                    total: data.datastoreBindings[id]?.length ?? 0,
+                };
+            default:
+                return find(data.datastores, id);
+        }
+    },
     templates: (address, [, id, part, version]) => {
         const hidden = address.searchParams.get("archived") !== "true";
 

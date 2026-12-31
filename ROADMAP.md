@@ -561,17 +561,24 @@ These build on [groups](#groups).
 A datastore is any service that keeps data for applications. Runtime can record and bind one of any kind. Creating
 databases and accounts is an optional ability of a driver.
 
-- [ ] A registry of datastores of any engine, each with an endpoint, named outputs, an owner, and the scopes that can
+- [x] A registry of datastores of any engine, each with an endpoint, named outputs, an owner, and the scopes that can
   use it
-- [ ] Bindings that give an application a datastore's outputs as variables or files, with credentials held as secrets
-- [ ] A list of everything that uses a datastore, checked before its removal or rotation
+- [x] Bindings that give an application a datastore's outputs as variables or files, with credentials held as secrets
+- [ ] A list of everything that uses a datastore, checked before its removal or rotation. **Partial:** the usage list
+  and refusal to remove a bound datastore work; rotation adds a version while keeping old bindings pinned, but does
+  not yet ask a real engine to retire the old credential.
 - [ ] Drivers for PostgreSQL, MariaDB and MySQL, MongoDB, and Redis and Valkey, which create, adopt, archive, and remove
-  databases and accounts
+  databases and accounts. **Partial:** the driver contract and a deterministic fake driver cover create, adopt,
+  archive, remove, and credential state; no real engine driver is implemented.
 - [ ] Drivers that run on an agent near the datastore, so that neither its port nor its administrator password leaves
   that network
-- [ ] A documented protocol for external drivers, for other engines, hosted services, and existing tools
-- [ ] Credential rotation that keeps the old password valid until every application uses the new one
-- [ ] Separate permissions to use, reveal, create, and destroy, with fresh authentication for the last three
+- [ ] A documented protocol for external drivers, for other engines, hosted services, and existing tools. **Partial:**
+  the driver interface, registry, and external protocol are documented; dispatching to an external service is not
+  implemented.
+- [ ] Credential rotation that keeps the old password valid until every application uses the new one. **Partial:**
+  immutable secret versions and pinned bindings keep the previous value usable until a binding is updated; retiring
+  credentials on a real database server awaits real drivers.
+- [x] Separate permissions to use, reveal, create, and destroy, with fresh authentication for the last three
 
 **Complete when** someone with delegated access can run an application day to day without a panel or machine login,
 tests prove that no console, file, transfer, or schedule route bypasses permissions, policies, or auditing, a

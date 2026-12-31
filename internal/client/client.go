@@ -266,6 +266,126 @@ func (e ConsoleLineStream) Valid() bool {
 	}
 }
 
+// Defines values for DatastoreBindingItemKind.
+const (
+	DatastoreBindingItemKindFile     DatastoreBindingItemKind = "file"
+	DatastoreBindingItemKindVariable DatastoreBindingItemKind = "variable"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreBindingItemKind enum.
+func (e DatastoreBindingItemKind) Valid() bool {
+	switch e {
+	case DatastoreBindingItemKindFile:
+		return true
+	case DatastoreBindingItemKindVariable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatastoreBindingItemSource.
+const (
+	DatastoreBindingItemSourceLiteral DatastoreBindingItemSource = "literal"
+	DatastoreBindingItemSourceSecret  DatastoreBindingItemSource = "secret"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreBindingItemSource enum.
+func (e DatastoreBindingItemSource) Valid() bool {
+	switch e {
+	case DatastoreBindingItemSourceLiteral:
+		return true
+	case DatastoreBindingItemSourceSecret:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatastoreBindingItemPutKind.
+const (
+	DatastoreBindingItemPutKindFile     DatastoreBindingItemPutKind = "file"
+	DatastoreBindingItemPutKindVariable DatastoreBindingItemPutKind = "variable"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreBindingItemPutKind enum.
+func (e DatastoreBindingItemPutKind) Valid() bool {
+	switch e {
+	case DatastoreBindingItemPutKindFile:
+		return true
+	case DatastoreBindingItemPutKindVariable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatastoreOperationAction.
+const (
+	DatastoreOperationActionAdopt   DatastoreOperationAction = "adopt"
+	DatastoreOperationActionArchive DatastoreOperationAction = "archive"
+	DatastoreOperationActionCreate  DatastoreOperationAction = "create"
+	DatastoreOperationActionRemove  DatastoreOperationAction = "remove"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreOperationAction enum.
+func (e DatastoreOperationAction) Valid() bool {
+	switch e {
+	case DatastoreOperationActionAdopt:
+		return true
+	case DatastoreOperationActionArchive:
+		return true
+	case DatastoreOperationActionCreate:
+		return true
+	case DatastoreOperationActionRemove:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatastoreOperationState.
+const (
+	DatastoreOperationStateFailed    DatastoreOperationState = "failed"
+	DatastoreOperationStateSucceeded DatastoreOperationState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreOperationState enum.
+func (e DatastoreOperationState) Valid() bool {
+	switch e {
+	case DatastoreOperationStateFailed:
+		return true
+	case DatastoreOperationStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatastoreOperationCreateAction.
+const (
+	DatastoreOperationCreateActionAdopt   DatastoreOperationCreateAction = "adopt"
+	DatastoreOperationCreateActionArchive DatastoreOperationCreateAction = "archive"
+	DatastoreOperationCreateActionCreate  DatastoreOperationCreateAction = "create"
+	DatastoreOperationCreateActionRemove  DatastoreOperationCreateAction = "remove"
+)
+
+// Valid indicates whether the value is a known member of the DatastoreOperationCreateAction enum.
+func (e DatastoreOperationCreateAction) Valid() bool {
+	switch e {
+	case DatastoreOperationCreateActionAdopt:
+		return true
+	case DatastoreOperationCreateActionArchive:
+		return true
+	case DatastoreOperationCreateActionCreate:
+		return true
+	case DatastoreOperationCreateActionRemove:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DecisionAction.
 const (
 	DecisionApproved   DecisionAction = "approved"
@@ -908,6 +1028,10 @@ const (
 	PermissionConfigWrite        Permission = "config.write"
 	PermissionConsoleRead        Permission = "console.read"
 	PermissionConsoleWrite       Permission = "console.write"
+	PermissionDatastoreCreate    Permission = "datastore.create"
+	PermissionDatastoreDestroy   Permission = "datastore.destroy"
+	PermissionDatastoreReveal    Permission = "datastore.reveal"
+	PermissionDatastoreUse       Permission = "datastore.use"
 	PermissionDeploymentCreate   Permission = "deployment.create"
 	PermissionEnvironmentManage  Permission = "environment.manage"
 	PermissionFileRead           Permission = "file.read"
@@ -958,6 +1082,14 @@ func (e Permission) Valid() bool {
 	case PermissionConsoleRead:
 		return true
 	case PermissionConsoleWrite:
+		return true
+	case PermissionDatastoreCreate:
+		return true
+	case PermissionDatastoreDestroy:
+		return true
+	case PermissionDatastoreReveal:
+		return true
+	case PermissionDatastoreUse:
 		return true
 	case PermissionDeploymentCreate:
 		return true
@@ -2593,6 +2725,208 @@ type CrashPolicy struct {
 
 	// Restarts Restarts allowed within the period. The next crash leaves the application stopped.
 	Restarts int `json:"restarts"`
+}
+
+// Datastore defines model for Datastore.
+type Datastore struct {
+	ArchivedAt  *time.Time          `json:"archivedAt,omitempty"`
+	CreatedAt   time.Time           `json:"createdAt"`
+	Description string              `json:"description"`
+	Driver      string              `json:"driver"`
+	Endpoint    DatastoreEndpoint   `json:"endpoint"`
+	Engine      string              `json:"engine"`
+	ID          openapi_types.UUID  `json:"id"`
+	Name        string              `json:"name"`
+	OwnerID     *openapi_types.UUID `json:"ownerId,omitempty"`
+	OwnerName   string              `json:"ownerName"`
+	ScopeID     openapi_types.UUID  `json:"scopeId"`
+
+	// ScopeIds Scopes whose applications may bind this datastore.
+	ScopeIds  []openapi_types.UUID `json:"scopeIds"`
+	UpdatedAt time.Time            `json:"updatedAt"`
+}
+
+// DatastoreBinding defines model for DatastoreBinding.
+type DatastoreBinding struct {
+	CreatedAt     time.Time              `json:"createdAt"`
+	DatastoreID   openapi_types.UUID     `json:"datastoreId"`
+	EnvironmentID *openapi_types.UUID    `json:"environmentId,omitempty"`
+	ID            openapi_types.UUID     `json:"id"`
+	Items         []DatastoreBindingItem `json:"items"`
+	ScopeID       openapi_types.UUID     `json:"scopeId"`
+	UpdatedAt     time.Time              `json:"updatedAt"`
+}
+
+// DatastoreBindingCreate defines model for DatastoreBindingCreate.
+type DatastoreBindingCreate struct {
+	EnvironmentID *openapi_types.UUID       `json:"environmentId,omitempty"`
+	Items         []DatastoreBindingItemPut `json:"items"`
+	ScopeID       openapi_types.UUID        `json:"scopeId"`
+}
+
+// DatastoreBindingItem defines model for DatastoreBindingItem.
+type DatastoreBindingItem struct {
+	Kind          DatastoreBindingItemKind   `json:"kind"`
+	Output        string                     `json:"output"`
+	Path          string                     `json:"path"`
+	PinnedVersion int                        `json:"pinnedVersion"`
+	Source        DatastoreBindingItemSource `json:"source"`
+}
+
+// DatastoreBindingItemKind defines model for DatastoreBindingItem.Kind.
+type DatastoreBindingItemKind string
+
+// DatastoreBindingItemSource defines model for DatastoreBindingItem.Source.
+type DatastoreBindingItemSource string
+
+// DatastoreBindingItemPut defines model for DatastoreBindingItemPut.
+type DatastoreBindingItemPut struct {
+	Kind   DatastoreBindingItemPutKind `json:"kind"`
+	Output string                      `json:"output"`
+	Path   string                      `json:"path"`
+}
+
+// DatastoreBindingItemPutKind defines model for DatastoreBindingItemPut.Kind.
+type DatastoreBindingItemPutKind string
+
+// DatastoreBindingPage defines model for DatastoreBindingPage.
+type DatastoreBindingPage struct {
+	Items      []DatastoreBinding `json:"items"`
+	NextCursor *string            `json:"nextCursor,omitempty"`
+}
+
+// DatastoreBindingUpdate defines model for DatastoreBindingUpdate.
+type DatastoreBindingUpdate struct {
+	Items []DatastoreBindingItemPut `json:"items"`
+}
+
+// DatastoreCreate defines model for DatastoreCreate.
+type DatastoreCreate struct {
+	Description *string `json:"description,omitempty"`
+
+	// Driver The driver that manages it. Defaults to `external`.
+	Driver   *string            `json:"driver,omitempty"`
+	Endpoint DatastoreEndpoint  `json:"endpoint"`
+	Engine   string             `json:"engine"`
+	Name     string             `json:"name"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
+
+	// ScopeIds Defaults to the datastore scope.
+	ScopeIds *[]openapi_types.UUID `json:"scopeIds,omitempty"`
+}
+
+// DatastoreEndpoint defines model for DatastoreEndpoint.
+type DatastoreEndpoint struct {
+	Database *string            `json:"database,omitempty"`
+	Host     *string            `json:"host,omitempty"`
+	Options  *map[string]string `json:"options,omitempty"`
+	Port     *int               `json:"port,omitempty"`
+}
+
+// DatastoreOperation defines model for DatastoreOperation.
+type DatastoreOperation struct {
+	Account string                   `json:"account"`
+	Action  DatastoreOperationAction `json:"action"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author         Actor                   `json:"author"`
+	CompletedAt    *time.Time              `json:"completedAt,omitempty"`
+	CreatedAt      time.Time               `json:"createdAt"`
+	Database       string                  `json:"database"`
+	DatastoreID    openapi_types.UUID      `json:"datastoreId"`
+	Driver         string                  `json:"driver"`
+	FailureCode    *string                 `json:"failureCode,omitempty"`
+	FailureMessage *string                 `json:"failureMessage,omitempty"`
+	ID             openapi_types.UUID      `json:"id"`
+	Result         *map[string]any         `json:"result,omitempty"`
+	State          DatastoreOperationState `json:"state"`
+}
+
+// DatastoreOperationAction defines model for DatastoreOperation.Action.
+type DatastoreOperationAction string
+
+// DatastoreOperationState defines model for DatastoreOperation.State.
+type DatastoreOperationState string
+
+// DatastoreOperationCreate defines model for DatastoreOperationCreate.
+type DatastoreOperationCreate struct {
+	Account  *string                        `json:"account,omitempty"`
+	Action   DatastoreOperationCreateAction `json:"action"`
+	Database *string                        `json:"database,omitempty"`
+
+	// Password An account password supplied by the caller. It is never stored in an operation record.
+	Password *string `json:"password,omitempty"`
+}
+
+// DatastoreOperationCreateAction defines model for DatastoreOperationCreate.Action.
+type DatastoreOperationCreateAction string
+
+// DatastoreOperationPage defines model for DatastoreOperationPage.
+type DatastoreOperationPage struct {
+	Items      []DatastoreOperation `json:"items"`
+	NextCursor *string              `json:"nextCursor,omitempty"`
+}
+
+// DatastoreOutput defines model for DatastoreOutput.
+type DatastoreOutput struct {
+	CreatedAt     time.Time `json:"createdAt"`
+	Description   string    `json:"description"`
+	LatestVersion int       `json:"latestVersion"`
+	Name          string    `json:"name"`
+	Secret        bool      `json:"secret"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+
+	// Value Present only for non-secret outputs.
+	Value *string `json:"value,omitempty"`
+}
+
+// DatastoreOutputList defines model for DatastoreOutputList.
+type DatastoreOutputList struct {
+	Items []DatastoreOutput `json:"items"`
+}
+
+// DatastoreOutputPut defines model for DatastoreOutputPut.
+type DatastoreOutputPut struct {
+	Description *string `json:"description,omitempty"`
+	Secret      bool    `json:"secret"`
+
+	// Value Never returned for a secret output.
+	Value string `json:"value"`
+}
+
+// DatastoreOutputRevealed defines model for DatastoreOutputRevealed.
+type DatastoreOutputRevealed struct {
+	Name    string `json:"name"`
+	Value   string `json:"value"`
+	Version int    `json:"version"`
+}
+
+// DatastoreOutputRotate defines model for DatastoreOutputRotate.
+type DatastoreOutputRotate struct {
+	// Value Never returned for a secret output.
+	Value string `json:"value"`
+}
+
+// DatastorePage defines model for DatastorePage.
+type DatastorePage struct {
+	Items      []Datastore `json:"items"`
+	NextCursor *string     `json:"nextCursor,omitempty"`
+}
+
+// DatastoreUpdate defines model for DatastoreUpdate.
+type DatastoreUpdate struct {
+	Description *string               `json:"description,omitempty"`
+	Driver      *string               `json:"driver,omitempty"`
+	Endpoint    *DatastoreEndpoint    `json:"endpoint,omitempty"`
+	Name        *string               `json:"name,omitempty"`
+	ScopeIds    *[]openapi_types.UUID `json:"scopeIds,omitempty"`
+}
+
+// DatastoreUsage defines model for DatastoreUsage.
+type DatastoreUsage struct {
+	Bindings    []DatastoreBinding `json:"bindings"`
+	DatastoreID openapi_types.UUID `json:"datastoreId"`
+	Total       int                `json:"total"`
 }
 
 // Decision defines model for Decision.
@@ -5818,6 +6152,15 @@ type AuditToFilter = time.Time
 // Cursor defines model for Cursor.
 type Cursor = string
 
+// DatastoreBindingPath defines model for DatastoreBindingPath.
+type DatastoreBindingPath = openapi_types.UUID
+
+// DatastoreOutputPath defines model for DatastoreOutputPath.
+type DatastoreOutputPath = string
+
+// DatastorePath defines model for DatastorePath.
+type DatastorePath = openapi_types.UUID
+
 // DeploymentPath defines model for DeploymentPath.
 type DeploymentPath = openapi_types.UUID
 
@@ -6125,6 +6468,31 @@ type VerifyAuditsParams struct {
 
 	// Hash The hash of that checkpoint. Requires `sequence`.
 	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
+}
+
+// ListDatastoresParams defines parameters for ListDatastores.
+type ListDatastoresParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor  *Cursor      `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ScopeID *ScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+}
+
+// ListDatastoreBindingsParams defines parameters for ListDatastoreBindings.
+type ListDatastoreBindingsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListDatastoreOperationsParams defines parameters for ListDatastoreOperations.
+type ListDatastoreOperationsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListDeploymentsParams defines parameters for ListDeployments.
@@ -6820,6 +7188,27 @@ type RestartAuditsJSONRequestBody = AuditRestart
 
 // SetRetentionJSONRequestBody defines body for SetRetention for application/json ContentType.
 type SetRetentionJSONRequestBody = AuditRetentionPut
+
+// CreateDatastoreJSONRequestBody defines body for CreateDatastore for application/json ContentType.
+type CreateDatastoreJSONRequestBody = DatastoreCreate
+
+// UpdateDatastoreJSONRequestBody defines body for UpdateDatastore for application/json ContentType.
+type UpdateDatastoreJSONRequestBody = DatastoreUpdate
+
+// CreateDatastoreBindingJSONRequestBody defines body for CreateDatastoreBinding for application/json ContentType.
+type CreateDatastoreBindingJSONRequestBody = DatastoreBindingCreate
+
+// UpdateDatastoreBindingJSONRequestBody defines body for UpdateDatastoreBinding for application/json ContentType.
+type UpdateDatastoreBindingJSONRequestBody = DatastoreBindingUpdate
+
+// CreateDatastoreOperationJSONRequestBody defines body for CreateDatastoreOperation for application/json ContentType.
+type CreateDatastoreOperationJSONRequestBody = DatastoreOperationCreate
+
+// PutDatastoreOutputJSONRequestBody defines body for PutDatastoreOutput for application/json ContentType.
+type PutDatastoreOutputJSONRequestBody = DatastoreOutputPut
+
+// RotateDatastoreOutputJSONRequestBody defines body for RotateDatastoreOutput for application/json ContentType.
+type RotateDatastoreOutputJSONRequestBody = DatastoreOutputRotate
 
 // CreateDeploymentJSONRequestBody defines body for CreateDeployment for application/json ContentType.
 type CreateDeploymentJSONRequestBody = DeploymentCreate
@@ -7887,6 +8276,188 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/capacity (the `GetCapacity` operationId).
 	GetCapacity(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDatastores List the datastores whose registry entry the caller may use.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores (the `ListDatastores` operationId).
+	ListDatastores(ctx context.Context, workspaceID WorkspaceID, params *ListDatastoresParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDatastoreWithBody Register a datastore without provisioning it.
+	//
+	// Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores (the `CreateDatastore` operationId).
+	CreateDatastoreWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDatastore Register a datastore without provisioning it.
+	//
+	// Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores (the `CreateDatastore` operationId).
+	CreateDatastore(ctx context.Context, workspaceID WorkspaceID, body CreateDatastoreJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteDatastore Remove a datastore from the registry.
+	//
+	// Needs `datastore.destroy` and a recent sign-in, and fails with `datastore_in_use` while any binding uses it.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/datastores/{datastoreId} (the `DeleteDatastore` operationId).
+	DeleteDatastore(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDatastore Read a datastore's registry entry.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId} (the `GetDatastore` operationId).
+	GetDatastore(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateDatastoreWithBody Change a datastore's registry entry or availability scopes.
+	//
+	// Needs `datastore.create` and a recent sign-in.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/datastores/{datastoreId} (the `UpdateDatastore` operationId).
+	UpdateDatastoreWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateDatastore Change a datastore's registry entry or availability scopes.
+	//
+	// Needs `datastore.create` and a recent sign-in.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/datastores/{datastoreId} (the `UpdateDatastore` operationId).
+	UpdateDatastore(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body UpdateDatastoreJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDatastoreBindings List a datastore's bindings.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `ListDatastoreBindings` operationId).
+	ListDatastoreBindings(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreBindingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDatastoreBindingWithBody Bind a datastore's outputs to variables or files at a scope.
+	//
+	// Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `CreateDatastoreBinding` operationId).
+	CreateDatastoreBindingWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDatastoreBinding Bind a datastore's outputs to variables or files at a scope.
+	//
+	// Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `CreateDatastoreBinding` operationId).
+	CreateDatastoreBinding(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body CreateDatastoreBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteDatastoreBinding Remove a binding.
+	//
+	// Needs `datastore.use` and `config.write` at the binding's scope.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `DeleteDatastoreBinding` operationId).
+	DeleteDatastoreBinding(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDatastoreBinding Read a binding and its pinned items.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `GetDatastoreBinding` operationId).
+	GetDatastoreBinding(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateDatastoreBindingWithBody Replace a binding's items, pinning the current output versions.
+	//
+	// Needs `datastore.use` and `config.write` at the target scope.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `UpdateDatastoreBinding` operationId).
+	UpdateDatastoreBindingWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateDatastoreBinding Replace a binding's items, pinning the current output versions.
+	//
+	// Needs `datastore.use` and `config.write` at the target scope.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `UpdateDatastoreBinding` operationId).
+	UpdateDatastoreBinding(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, body UpdateDatastoreBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDatastoreOperations List recorded driver operations without credentials.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `ListDatastoreOperations` operationId).
+	ListDatastoreOperations(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreOperationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDatastoreOperationWithBody Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+	//
+	// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `CreateDatastoreOperation` operationId).
+	CreateDatastoreOperationWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDatastoreOperation Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+	//
+	// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `CreateDatastoreOperation` operationId).
+	CreateDatastoreOperation(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body CreateDatastoreOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDatastoreOutputs List a datastore's named outputs without revealing secret values.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/outputs (the `ListDatastoreOutputs` operationId).
+	ListDatastoreOutputs(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutDatastoreOutputWithBody Create an output or replace its value with a new version.
+	//
+	// Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName} (the `PutDatastoreOutput` operationId).
+	PutDatastoreOutputWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutDatastoreOutput Create an output or replace its value with a new version.
+	//
+	// Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName} (the `PutDatastoreOutput` operationId).
+	PutDatastoreOutput(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, body PutDatastoreOutputJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevealDatastoreOutput Reveal an output's current value.
+	//
+	// Needs `datastore.reveal` and a recent sign-in. The value is audited and sent with `Cache-Control: no-store`.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/reveal (the `RevealDatastoreOutput` operationId).
+	RevealDatastoreOutput(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateDatastoreOutputWithBody Add a new value version while bindings keep the version they pinned.
+	//
+	// Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate (the `RotateDatastoreOutput` operationId).
+	RotateDatastoreOutputWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateDatastoreOutput Add a new value version while bindings keep the version they pinned.
+	//
+	// Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate (the `RotateDatastoreOutput` operationId).
+	RotateDatastoreOutput(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, body RotateDatastoreOutputJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDatastoreUsage List every binding that uses a datastore, with the versions it pinned.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/usage (the `GetDatastoreUsage` operationId).
+	GetDatastoreUsage(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDeployments List deployments, newest first.
 	//
@@ -11503,6 +12074,428 @@ func (c *Client) VerifyAudits(ctx context.Context, workspaceID WorkspaceID, para
 // Corresponds with GET /workspaces/{workspaceId}/capacity (the `GetCapacity` operationId).
 func (c *Client) GetCapacity(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCapacityRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDatastores List the datastores whose registry entry the caller may use.
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores (the `ListDatastores` operationId).
+func (c *Client) ListDatastores(ctx context.Context, workspaceID WorkspaceID, params *ListDatastoresParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatastoresRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDatastoreWithBody Register a datastore without provisioning it.
+//
+// Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores (the `CreateDatastore` operationId).
+func (c *Client) CreateDatastoreWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatastoreRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDatastore Register a datastore without provisioning it.
+//
+// Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores (the `CreateDatastore` operationId).
+func (c *Client) CreateDatastore(ctx context.Context, workspaceID WorkspaceID, body CreateDatastoreJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatastoreRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteDatastore Remove a datastore from the registry.
+//
+// Needs `datastore.destroy` and a recent sign-in, and fails with `datastore_in_use` while any binding uses it.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/datastores/{datastoreId} (the `DeleteDatastore` operationId).
+func (c *Client) DeleteDatastore(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteDatastoreRequest(c.Server, workspaceID, datastoreID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDatastore Read a datastore's registry entry.
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId} (the `GetDatastore` operationId).
+func (c *Client) GetDatastore(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDatastoreRequest(c.Server, workspaceID, datastoreID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateDatastoreWithBody Change a datastore's registry entry or availability scopes.
+//
+// Needs `datastore.create` and a recent sign-in.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/datastores/{datastoreId} (the `UpdateDatastore` operationId).
+func (c *Client) UpdateDatastoreWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateDatastoreRequestWithBody(c.Server, workspaceID, datastoreID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateDatastore Change a datastore's registry entry or availability scopes.
+//
+// Needs `datastore.create` and a recent sign-in.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/datastores/{datastoreId} (the `UpdateDatastore` operationId).
+func (c *Client) UpdateDatastore(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body UpdateDatastoreJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateDatastoreRequest(c.Server, workspaceID, datastoreID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDatastoreBindings List a datastore's bindings.
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `ListDatastoreBindings` operationId).
+func (c *Client) ListDatastoreBindings(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreBindingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatastoreBindingsRequest(c.Server, workspaceID, datastoreID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDatastoreBindingWithBody Bind a datastore's outputs to variables or files at a scope.
+//
+// Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `CreateDatastoreBinding` operationId).
+func (c *Client) CreateDatastoreBindingWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatastoreBindingRequestWithBody(c.Server, workspaceID, datastoreID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDatastoreBinding Bind a datastore's outputs to variables or files at a scope.
+//
+// Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `CreateDatastoreBinding` operationId).
+func (c *Client) CreateDatastoreBinding(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body CreateDatastoreBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatastoreBindingRequest(c.Server, workspaceID, datastoreID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteDatastoreBinding Remove a binding.
+//
+// Needs `datastore.use` and `config.write` at the binding's scope.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `DeleteDatastoreBinding` operationId).
+func (c *Client) DeleteDatastoreBinding(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteDatastoreBindingRequest(c.Server, workspaceID, datastoreID, bindingID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDatastoreBinding Read a binding and its pinned items.
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `GetDatastoreBinding` operationId).
+func (c *Client) GetDatastoreBinding(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDatastoreBindingRequest(c.Server, workspaceID, datastoreID, bindingID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateDatastoreBindingWithBody Replace a binding's items, pinning the current output versions.
+//
+// Needs `datastore.use` and `config.write` at the target scope.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `UpdateDatastoreBinding` operationId).
+func (c *Client) UpdateDatastoreBindingWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateDatastoreBindingRequestWithBody(c.Server, workspaceID, datastoreID, bindingID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateDatastoreBinding Replace a binding's items, pinning the current output versions.
+//
+// Needs `datastore.use` and `config.write` at the target scope.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `UpdateDatastoreBinding` operationId).
+func (c *Client) UpdateDatastoreBinding(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, body UpdateDatastoreBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateDatastoreBindingRequest(c.Server, workspaceID, datastoreID, bindingID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDatastoreOperations List recorded driver operations without credentials.
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `ListDatastoreOperations` operationId).
+func (c *Client) ListDatastoreOperations(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreOperationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatastoreOperationsRequest(c.Server, workspaceID, datastoreID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDatastoreOperationWithBody Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+//
+// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `CreateDatastoreOperation` operationId).
+func (c *Client) CreateDatastoreOperationWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatastoreOperationRequestWithBody(c.Server, workspaceID, datastoreID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDatastoreOperation Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+//
+// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `CreateDatastoreOperation` operationId).
+func (c *Client) CreateDatastoreOperation(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body CreateDatastoreOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDatastoreOperationRequest(c.Server, workspaceID, datastoreID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDatastoreOutputs List a datastore's named outputs without revealing secret values.
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/outputs (the `ListDatastoreOutputs` operationId).
+func (c *Client) ListDatastoreOutputs(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDatastoreOutputsRequest(c.Server, workspaceID, datastoreID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutDatastoreOutputWithBody Create an output or replace its value with a new version.
+//
+// Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName} (the `PutDatastoreOutput` operationId).
+func (c *Client) PutDatastoreOutputWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutDatastoreOutputRequestWithBody(c.Server, workspaceID, datastoreID, outputName, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutDatastoreOutput Create an output or replace its value with a new version.
+//
+// Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName} (the `PutDatastoreOutput` operationId).
+func (c *Client) PutDatastoreOutput(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, body PutDatastoreOutputJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutDatastoreOutputRequest(c.Server, workspaceID, datastoreID, outputName, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevealDatastoreOutput Reveal an output's current value.
+//
+// Needs `datastore.reveal` and a recent sign-in. The value is audited and sent with `Cache-Control: no-store`.
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/reveal (the `RevealDatastoreOutput` operationId).
+func (c *Client) RevealDatastoreOutput(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevealDatastoreOutputRequest(c.Server, workspaceID, datastoreID, outputName)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateDatastoreOutputWithBody Add a new value version while bindings keep the version they pinned.
+//
+// Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate (the `RotateDatastoreOutput` operationId).
+func (c *Client) RotateDatastoreOutputWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateDatastoreOutputRequestWithBody(c.Server, workspaceID, datastoreID, outputName, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateDatastoreOutput Add a new value version while bindings keep the version they pinned.
+//
+// Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate (the `RotateDatastoreOutput` operationId).
+func (c *Client) RotateDatastoreOutput(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, body RotateDatastoreOutputJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateDatastoreOutputRequest(c.Server, workspaceID, datastoreID, outputName, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDatastoreUsage List every binding that uses a datastore, with the versions it pinned.
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/usage (the `GetDatastoreUsage` operationId).
+func (c *Client) GetDatastoreUsage(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDatastoreUsageRequest(c.Server, workspaceID, datastoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -19790,6 +20783,951 @@ func NewGetCapacityRequest(server string, workspaceID WorkspaceID) (*http.Reques
 	}
 
 	operationPath := "/workspaces/" + pathParam0 + "/capacity"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListDatastoresRequest constructs an http.Request for the ListDatastores method
+func NewListDatastoresRequest(server string, workspaceID WorkspaceID, params *ListDatastoresParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateDatastoreRequest calls the generic CreateDatastore builder with application/json body
+func NewCreateDatastoreRequest(server string, workspaceID WorkspaceID, body CreateDatastoreJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDatastoreRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateDatastoreRequestWithBody constructs an http.Request for the CreateDatastore method, with any body, and a specified content type
+func NewCreateDatastoreRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteDatastoreRequest constructs an http.Request for the DeleteDatastore method
+func NewDeleteDatastoreRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDatastoreRequest constructs an http.Request for the GetDatastore method
+func NewGetDatastoreRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateDatastoreRequest calls the generic UpdateDatastore builder with application/json body
+func NewUpdateDatastoreRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath, body UpdateDatastoreJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateDatastoreRequestWithBody(server, workspaceID, datastoreID, "application/json", bodyReader)
+}
+
+// NewUpdateDatastoreRequestWithBody constructs an http.Request for the UpdateDatastore method, with any body, and a specified content type
+func NewUpdateDatastoreRequestWithBody(server string, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListDatastoreBindingsRequest constructs an http.Request for the ListDatastoreBindings method
+func NewListDatastoreBindingsRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreBindingsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/bindings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateDatastoreBindingRequest calls the generic CreateDatastoreBinding builder with application/json body
+func NewCreateDatastoreBindingRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath, body CreateDatastoreBindingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDatastoreBindingRequestWithBody(server, workspaceID, datastoreID, "application/json", bodyReader)
+}
+
+// NewCreateDatastoreBindingRequestWithBody constructs an http.Request for the CreateDatastoreBinding method, with any body, and a specified content type
+func NewCreateDatastoreBindingRequestWithBody(server string, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/bindings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteDatastoreBindingRequest constructs an http.Request for the DeleteDatastoreBinding method
+func NewDeleteDatastoreBindingRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "bindingId", bindingID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/bindings/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDatastoreBindingRequest constructs an http.Request for the GetDatastoreBinding method
+func NewGetDatastoreBindingRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "bindingId", bindingID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/bindings/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateDatastoreBindingRequest calls the generic UpdateDatastoreBinding builder with application/json body
+func NewUpdateDatastoreBindingRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, body UpdateDatastoreBindingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateDatastoreBindingRequestWithBody(server, workspaceID, datastoreID, bindingID, "application/json", bodyReader)
+}
+
+// NewUpdateDatastoreBindingRequestWithBody constructs an http.Request for the UpdateDatastoreBinding method, with any body, and a specified content type
+func NewUpdateDatastoreBindingRequestWithBody(server string, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "bindingId", bindingID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/bindings/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListDatastoreOperationsRequest constructs an http.Request for the ListDatastoreOperations method
+func NewListDatastoreOperationsRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreOperationsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/operations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateDatastoreOperationRequest calls the generic CreateDatastoreOperation builder with application/json body
+func NewCreateDatastoreOperationRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath, body CreateDatastoreOperationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDatastoreOperationRequestWithBody(server, workspaceID, datastoreID, "application/json", bodyReader)
+}
+
+// NewCreateDatastoreOperationRequestWithBody constructs an http.Request for the CreateDatastoreOperation method, with any body, and a specified content type
+func NewCreateDatastoreOperationRequestWithBody(server string, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/operations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListDatastoreOutputsRequest constructs an http.Request for the ListDatastoreOutputs method
+func NewListDatastoreOutputsRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/outputs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutDatastoreOutputRequest calls the generic PutDatastoreOutput builder with application/json body
+func NewPutDatastoreOutputRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, body PutDatastoreOutputJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutDatastoreOutputRequestWithBody(server, workspaceID, datastoreID, outputName, "application/json", bodyReader)
+}
+
+// NewPutDatastoreOutputRequestWithBody constructs an http.Request for the PutDatastoreOutput method, with any body, and a specified content type
+func NewPutDatastoreOutputRequestWithBody(server string, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "outputName", outputName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/outputs/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRevealDatastoreOutputRequest constructs an http.Request for the RevealDatastoreOutput method
+func NewRevealDatastoreOutputRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "outputName", outputName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/outputs/" + pathParam2 + "/reveal"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRotateDatastoreOutputRequest calls the generic RotateDatastoreOutput builder with application/json body
+func NewRotateDatastoreOutputRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, body RotateDatastoreOutputJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRotateDatastoreOutputRequestWithBody(server, workspaceID, datastoreID, outputName, "application/json", bodyReader)
+}
+
+// NewRotateDatastoreOutputRequestWithBody constructs an http.Request for the RotateDatastoreOutput method, with any body, and a specified content type
+func NewRotateDatastoreOutputRequestWithBody(server string, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "outputName", outputName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/outputs/" + pathParam2 + "/rotate"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetDatastoreUsageRequest constructs an http.Request for the GetDatastoreUsage method
+func NewGetDatastoreUsageRequest(server string, workspaceID WorkspaceID, datastoreID DatastorePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "datastoreId", datastoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/datastores/" + pathParam1 + "/usage"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -31523,6 +33461,208 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/capacity (the `GetCapacity` operationId).
 	GetCapacityWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetCapacityResponse, error)
 
+	// ListDatastoresWithResponse List the datastores whose registry entry the caller may use.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores (the `ListDatastores` operationId).
+	ListDatastoresWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListDatastoresParams, reqEditors ...RequestEditorFn) (*ListDatastoresResponse, error)
+
+	// CreateDatastoreWithBodyWithResponse Register a datastore without provisioning it.
+	//
+	// Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores (the `CreateDatastore` operationId).
+	CreateDatastoreWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatastoreResponse, error)
+
+	// CreateDatastoreWithResponse Register a datastore without provisioning it.
+	//
+	// Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores (the `CreateDatastore` operationId).
+	CreateDatastoreWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateDatastoreJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatastoreResponse, error)
+
+	// DeleteDatastoreWithResponse Remove a datastore from the registry.
+	//
+	// Needs `datastore.destroy` and a recent sign-in, and fails with `datastore_in_use` while any binding uses it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/datastores/{datastoreId} (the `DeleteDatastore` operationId).
+	DeleteDatastoreWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*DeleteDatastoreResponse, error)
+
+	// GetDatastoreWithResponse Read a datastore's registry entry.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId} (the `GetDatastore` operationId).
+	GetDatastoreWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*GetDatastoreResponse, error)
+
+	// UpdateDatastoreWithBodyWithResponse Change a datastore's registry entry or availability scopes.
+	//
+	// Needs `datastore.create` and a recent sign-in.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/datastores/{datastoreId} (the `UpdateDatastore` operationId).
+	UpdateDatastoreWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDatastoreResponse, error)
+
+	// UpdateDatastoreWithResponse Change a datastore's registry entry or availability scopes.
+	//
+	// Needs `datastore.create` and a recent sign-in.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/datastores/{datastoreId} (the `UpdateDatastore` operationId).
+	UpdateDatastoreWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body UpdateDatastoreJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDatastoreResponse, error)
+
+	// ListDatastoreBindingsWithResponse List a datastore's bindings.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `ListDatastoreBindings` operationId).
+	ListDatastoreBindingsWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreBindingsParams, reqEditors ...RequestEditorFn) (*ListDatastoreBindingsResponse, error)
+
+	// CreateDatastoreBindingWithBodyWithResponse Bind a datastore's outputs to variables or files at a scope.
+	//
+	// Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `CreateDatastoreBinding` operationId).
+	CreateDatastoreBindingWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatastoreBindingResponse, error)
+
+	// CreateDatastoreBindingWithResponse Bind a datastore's outputs to variables or files at a scope.
+	//
+	// Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `CreateDatastoreBinding` operationId).
+	CreateDatastoreBindingWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body CreateDatastoreBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatastoreBindingResponse, error)
+
+	// DeleteDatastoreBindingWithResponse Remove a binding.
+	//
+	// Needs `datastore.use` and `config.write` at the binding's scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `DeleteDatastoreBinding` operationId).
+	DeleteDatastoreBindingWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, reqEditors ...RequestEditorFn) (*DeleteDatastoreBindingResponse, error)
+
+	// GetDatastoreBindingWithResponse Read a binding and its pinned items.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `GetDatastoreBinding` operationId).
+	GetDatastoreBindingWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, reqEditors ...RequestEditorFn) (*GetDatastoreBindingResponse, error)
+
+	// UpdateDatastoreBindingWithBodyWithResponse Replace a binding's items, pinning the current output versions.
+	//
+	// Needs `datastore.use` and `config.write` at the target scope.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `UpdateDatastoreBinding` operationId).
+	UpdateDatastoreBindingWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDatastoreBindingResponse, error)
+
+	// UpdateDatastoreBindingWithResponse Replace a binding's items, pinning the current output versions.
+	//
+	// Needs `datastore.use` and `config.write` at the target scope.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `UpdateDatastoreBinding` operationId).
+	UpdateDatastoreBindingWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, body UpdateDatastoreBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDatastoreBindingResponse, error)
+
+	// ListDatastoreOperationsWithResponse List recorded driver operations without credentials.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `ListDatastoreOperations` operationId).
+	ListDatastoreOperationsWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreOperationsParams, reqEditors ...RequestEditorFn) (*ListDatastoreOperationsResponse, error)
+
+	// CreateDatastoreOperationWithBodyWithResponse Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+	//
+	// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `CreateDatastoreOperation` operationId).
+	CreateDatastoreOperationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatastoreOperationResponse, error)
+
+	// CreateDatastoreOperationWithResponse Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+	//
+	// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `CreateDatastoreOperation` operationId).
+	CreateDatastoreOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body CreateDatastoreOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatastoreOperationResponse, error)
+
+	// ListDatastoreOutputsWithResponse List a datastore's named outputs without revealing secret values.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/outputs (the `ListDatastoreOutputs` operationId).
+	ListDatastoreOutputsWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*ListDatastoreOutputsResponse, error)
+
+	// PutDatastoreOutputWithBodyWithResponse Create an output or replace its value with a new version.
+	//
+	// Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName} (the `PutDatastoreOutput` operationId).
+	PutDatastoreOutputWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutDatastoreOutputResponse, error)
+
+	// PutDatastoreOutputWithResponse Create an output or replace its value with a new version.
+	//
+	// Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName} (the `PutDatastoreOutput` operationId).
+	PutDatastoreOutputWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, body PutDatastoreOutputJSONRequestBody, reqEditors ...RequestEditorFn) (*PutDatastoreOutputResponse, error)
+
+	// RevealDatastoreOutputWithResponse Reveal an output's current value.
+	//
+	// Needs `datastore.reveal` and a recent sign-in. The value is audited and sent with `Cache-Control: no-store`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/reveal (the `RevealDatastoreOutput` operationId).
+	RevealDatastoreOutputWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, reqEditors ...RequestEditorFn) (*RevealDatastoreOutputResponse, error)
+
+	// RotateDatastoreOutputWithBodyWithResponse Add a new value version while bindings keep the version they pinned.
+	//
+	// Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate (the `RotateDatastoreOutput` operationId).
+	RotateDatastoreOutputWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateDatastoreOutputResponse, error)
+
+	// RotateDatastoreOutputWithResponse Add a new value version while bindings keep the version they pinned.
+	//
+	// Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate (the `RotateDatastoreOutput` operationId).
+	RotateDatastoreOutputWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, body RotateDatastoreOutputJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateDatastoreOutputResponse, error)
+
+	// GetDatastoreUsageWithResponse List every binding that uses a datastore, with the versions it pinned.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/usage (the `GetDatastoreUsage` operationId).
+	GetDatastoreUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*GetDatastoreUsageResponse, error)
+
 	// ListDeploymentsWithResponse List deployments, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -37340,6 +39480,808 @@ func (r GetCapacityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetCapacityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDatastoresResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatastorePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatastoresResponse) GetJSON200() *DatastorePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListDatastoresResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatastoresResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatastoresResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatastoresResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatastoresResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateDatastoreResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Datastore
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDatastoreResponse) GetJSON201() *Datastore {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateDatastoreResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDatastoreResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDatastoreResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDatastoreResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDatastoreResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteDatastoreResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteDatastoreResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteDatastoreResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteDatastoreResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteDatastoreResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteDatastoreResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDatastoreResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Datastore
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDatastoreResponse) GetJSON200() *Datastore {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDatastoreResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDatastoreResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDatastoreResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDatastoreResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDatastoreResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateDatastoreResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Datastore
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateDatastoreResponse) GetJSON200() *Datastore {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateDatastoreResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateDatastoreResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateDatastoreResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateDatastoreResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateDatastoreResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDatastoreBindingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatastoreBindingPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatastoreBindingsResponse) GetJSON200() *DatastoreBindingPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListDatastoreBindingsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatastoreBindingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatastoreBindingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatastoreBindingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatastoreBindingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateDatastoreBindingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *DatastoreBinding
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDatastoreBindingResponse) GetJSON201() *DatastoreBinding {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateDatastoreBindingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDatastoreBindingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDatastoreBindingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDatastoreBindingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDatastoreBindingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteDatastoreBindingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteDatastoreBindingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteDatastoreBindingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteDatastoreBindingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteDatastoreBindingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteDatastoreBindingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDatastoreBindingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatastoreBinding
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDatastoreBindingResponse) GetJSON200() *DatastoreBinding {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDatastoreBindingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDatastoreBindingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDatastoreBindingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDatastoreBindingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDatastoreBindingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateDatastoreBindingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatastoreBinding
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateDatastoreBindingResponse) GetJSON200() *DatastoreBinding {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateDatastoreBindingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateDatastoreBindingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateDatastoreBindingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateDatastoreBindingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateDatastoreBindingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDatastoreOperationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatastoreOperationPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatastoreOperationsResponse) GetJSON200() *DatastoreOperationPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListDatastoreOperationsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatastoreOperationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatastoreOperationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatastoreOperationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatastoreOperationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateDatastoreOperationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *DatastoreOperation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDatastoreOperationResponse) GetJSON201() *DatastoreOperation {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateDatastoreOperationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDatastoreOperationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDatastoreOperationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDatastoreOperationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDatastoreOperationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDatastoreOutputsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatastoreOutputList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDatastoreOutputsResponse) GetJSON200() *DatastoreOutputList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListDatastoreOutputsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDatastoreOutputsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDatastoreOutputsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDatastoreOutputsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDatastoreOutputsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutDatastoreOutputResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatastoreOutput
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutDatastoreOutputResponse) GetJSON200() *DatastoreOutput {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PutDatastoreOutputResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PutDatastoreOutputResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutDatastoreOutputResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutDatastoreOutputResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutDatastoreOutputResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RevealDatastoreOutputResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatastoreOutputRevealed
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RevealDatastoreOutputResponse) GetJSON200() *DatastoreOutputRevealed {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RevealDatastoreOutputResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RevealDatastoreOutputResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevealDatastoreOutputResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevealDatastoreOutputResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevealDatastoreOutputResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RotateDatastoreOutputResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatastoreOutput
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RotateDatastoreOutputResponse) GetJSON200() *DatastoreOutput {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RotateDatastoreOutputResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RotateDatastoreOutputResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RotateDatastoreOutputResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RotateDatastoreOutputResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RotateDatastoreOutputResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDatastoreUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatastoreUsage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDatastoreUsageResponse) GetJSON200() *DatastoreUsage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDatastoreUsageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDatastoreUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDatastoreUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDatastoreUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDatastoreUsageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -47272,6 +50214,352 @@ func (c *ClientWithResponses) GetCapacityWithResponse(ctx context.Context, works
 	return ParseGetCapacityResponse(rsp)
 }
 
+// ListDatastoresWithResponse List the datastores whose registry entry the caller may use.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores (the `ListDatastores` operationId).
+func (c *ClientWithResponses) ListDatastoresWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListDatastoresParams, reqEditors ...RequestEditorFn) (*ListDatastoresResponse, error) {
+	rsp, err := c.ListDatastores(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatastoresResponse(rsp)
+}
+
+// CreateDatastoreWithBodyWithResponse Register a datastore without provisioning it.
+//
+// Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores (the `CreateDatastore` operationId).
+func (c *ClientWithResponses) CreateDatastoreWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatastoreResponse, error) {
+	rsp, err := c.CreateDatastoreWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatastoreResponse(rsp)
+}
+
+// CreateDatastoreWithResponse Register a datastore without provisioning it.
+//
+// Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores (the `CreateDatastore` operationId).
+func (c *ClientWithResponses) CreateDatastoreWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateDatastoreJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatastoreResponse, error) {
+	rsp, err := c.CreateDatastore(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatastoreResponse(rsp)
+}
+
+// DeleteDatastoreWithResponse Remove a datastore from the registry.
+//
+// Needs `datastore.destroy` and a recent sign-in, and fails with `datastore_in_use` while any binding uses it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/datastores/{datastoreId} (the `DeleteDatastore` operationId).
+func (c *ClientWithResponses) DeleteDatastoreWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*DeleteDatastoreResponse, error) {
+	rsp, err := c.DeleteDatastore(ctx, workspaceID, datastoreID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteDatastoreResponse(rsp)
+}
+
+// GetDatastoreWithResponse Read a datastore's registry entry.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId} (the `GetDatastore` operationId).
+func (c *ClientWithResponses) GetDatastoreWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*GetDatastoreResponse, error) {
+	rsp, err := c.GetDatastore(ctx, workspaceID, datastoreID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDatastoreResponse(rsp)
+}
+
+// UpdateDatastoreWithBodyWithResponse Change a datastore's registry entry or availability scopes.
+//
+// Needs `datastore.create` and a recent sign-in.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/datastores/{datastoreId} (the `UpdateDatastore` operationId).
+func (c *ClientWithResponses) UpdateDatastoreWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDatastoreResponse, error) {
+	rsp, err := c.UpdateDatastoreWithBody(ctx, workspaceID, datastoreID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateDatastoreResponse(rsp)
+}
+
+// UpdateDatastoreWithResponse Change a datastore's registry entry or availability scopes.
+//
+// Needs `datastore.create` and a recent sign-in.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/datastores/{datastoreId} (the `UpdateDatastore` operationId).
+func (c *ClientWithResponses) UpdateDatastoreWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body UpdateDatastoreJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDatastoreResponse, error) {
+	rsp, err := c.UpdateDatastore(ctx, workspaceID, datastoreID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateDatastoreResponse(rsp)
+}
+
+// ListDatastoreBindingsWithResponse List a datastore's bindings.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `ListDatastoreBindings` operationId).
+func (c *ClientWithResponses) ListDatastoreBindingsWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreBindingsParams, reqEditors ...RequestEditorFn) (*ListDatastoreBindingsResponse, error) {
+	rsp, err := c.ListDatastoreBindings(ctx, workspaceID, datastoreID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatastoreBindingsResponse(rsp)
+}
+
+// CreateDatastoreBindingWithBodyWithResponse Bind a datastore's outputs to variables or files at a scope.
+//
+// Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `CreateDatastoreBinding` operationId).
+func (c *ClientWithResponses) CreateDatastoreBindingWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatastoreBindingResponse, error) {
+	rsp, err := c.CreateDatastoreBindingWithBody(ctx, workspaceID, datastoreID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatastoreBindingResponse(rsp)
+}
+
+// CreateDatastoreBindingWithResponse Bind a datastore's outputs to variables or files at a scope.
+//
+// Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/bindings (the `CreateDatastoreBinding` operationId).
+func (c *ClientWithResponses) CreateDatastoreBindingWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body CreateDatastoreBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatastoreBindingResponse, error) {
+	rsp, err := c.CreateDatastoreBinding(ctx, workspaceID, datastoreID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatastoreBindingResponse(rsp)
+}
+
+// DeleteDatastoreBindingWithResponse Remove a binding.
+//
+// Needs `datastore.use` and `config.write` at the binding's scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `DeleteDatastoreBinding` operationId).
+func (c *ClientWithResponses) DeleteDatastoreBindingWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, reqEditors ...RequestEditorFn) (*DeleteDatastoreBindingResponse, error) {
+	rsp, err := c.DeleteDatastoreBinding(ctx, workspaceID, datastoreID, bindingID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteDatastoreBindingResponse(rsp)
+}
+
+// GetDatastoreBindingWithResponse Read a binding and its pinned items.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `GetDatastoreBinding` operationId).
+func (c *ClientWithResponses) GetDatastoreBindingWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, reqEditors ...RequestEditorFn) (*GetDatastoreBindingResponse, error) {
+	rsp, err := c.GetDatastoreBinding(ctx, workspaceID, datastoreID, bindingID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDatastoreBindingResponse(rsp)
+}
+
+// UpdateDatastoreBindingWithBodyWithResponse Replace a binding's items, pinning the current output versions.
+//
+// Needs `datastore.use` and `config.write` at the target scope.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `UpdateDatastoreBinding` operationId).
+func (c *ClientWithResponses) UpdateDatastoreBindingWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDatastoreBindingResponse, error) {
+	rsp, err := c.UpdateDatastoreBindingWithBody(ctx, workspaceID, datastoreID, bindingID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateDatastoreBindingResponse(rsp)
+}
+
+// UpdateDatastoreBindingWithResponse Replace a binding's items, pinning the current output versions.
+//
+// Needs `datastore.use` and `config.write` at the target scope.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId} (the `UpdateDatastoreBinding` operationId).
+func (c *ClientWithResponses) UpdateDatastoreBindingWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, bindingID DatastoreBindingPath, body UpdateDatastoreBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDatastoreBindingResponse, error) {
+	rsp, err := c.UpdateDatastoreBinding(ctx, workspaceID, datastoreID, bindingID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateDatastoreBindingResponse(rsp)
+}
+
+// ListDatastoreOperationsWithResponse List recorded driver operations without credentials.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `ListDatastoreOperations` operationId).
+func (c *ClientWithResponses) ListDatastoreOperationsWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreOperationsParams, reqEditors ...RequestEditorFn) (*ListDatastoreOperationsResponse, error) {
+	rsp, err := c.ListDatastoreOperations(ctx, workspaceID, datastoreID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatastoreOperationsResponse(rsp)
+}
+
+// CreateDatastoreOperationWithBodyWithResponse Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+//
+// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `CreateDatastoreOperation` operationId).
+func (c *ClientWithResponses) CreateDatastoreOperationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatastoreOperationResponse, error) {
+	rsp, err := c.CreateDatastoreOperationWithBody(ctx, workspaceID, datastoreID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatastoreOperationResponse(rsp)
+}
+
+// CreateDatastoreOperationWithResponse Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+//
+// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `CreateDatastoreOperation` operationId).
+func (c *ClientWithResponses) CreateDatastoreOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, body CreateDatastoreOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDatastoreOperationResponse, error) {
+	rsp, err := c.CreateDatastoreOperation(ctx, workspaceID, datastoreID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDatastoreOperationResponse(rsp)
+}
+
+// ListDatastoreOutputsWithResponse List a datastore's named outputs without revealing secret values.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/outputs (the `ListDatastoreOutputs` operationId).
+func (c *ClientWithResponses) ListDatastoreOutputsWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*ListDatastoreOutputsResponse, error) {
+	rsp, err := c.ListDatastoreOutputs(ctx, workspaceID, datastoreID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDatastoreOutputsResponse(rsp)
+}
+
+// PutDatastoreOutputWithBodyWithResponse Create an output or replace its value with a new version.
+//
+// Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName} (the `PutDatastoreOutput` operationId).
+func (c *ClientWithResponses) PutDatastoreOutputWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutDatastoreOutputResponse, error) {
+	rsp, err := c.PutDatastoreOutputWithBody(ctx, workspaceID, datastoreID, outputName, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutDatastoreOutputResponse(rsp)
+}
+
+// PutDatastoreOutputWithResponse Create an output or replace its value with a new version.
+//
+// Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName} (the `PutDatastoreOutput` operationId).
+func (c *ClientWithResponses) PutDatastoreOutputWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, body PutDatastoreOutputJSONRequestBody, reqEditors ...RequestEditorFn) (*PutDatastoreOutputResponse, error) {
+	rsp, err := c.PutDatastoreOutput(ctx, workspaceID, datastoreID, outputName, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutDatastoreOutputResponse(rsp)
+}
+
+// RevealDatastoreOutputWithResponse Reveal an output's current value.
+//
+// Needs `datastore.reveal` and a recent sign-in. The value is audited and sent with `Cache-Control: no-store`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/reveal (the `RevealDatastoreOutput` operationId).
+func (c *ClientWithResponses) RevealDatastoreOutputWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, reqEditors ...RequestEditorFn) (*RevealDatastoreOutputResponse, error) {
+	rsp, err := c.RevealDatastoreOutput(ctx, workspaceID, datastoreID, outputName, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevealDatastoreOutputResponse(rsp)
+}
+
+// RotateDatastoreOutputWithBodyWithResponse Add a new value version while bindings keep the version they pinned.
+//
+// Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate (the `RotateDatastoreOutput` operationId).
+func (c *ClientWithResponses) RotateDatastoreOutputWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateDatastoreOutputResponse, error) {
+	rsp, err := c.RotateDatastoreOutputWithBody(ctx, workspaceID, datastoreID, outputName, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateDatastoreOutputResponse(rsp)
+}
+
+// RotateDatastoreOutputWithResponse Add a new value version while bindings keep the version they pinned.
+//
+// Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate (the `RotateDatastoreOutput` operationId).
+func (c *ClientWithResponses) RotateDatastoreOutputWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, outputName DatastoreOutputPath, body RotateDatastoreOutputJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateDatastoreOutputResponse, error) {
+	rsp, err := c.RotateDatastoreOutput(ctx, workspaceID, datastoreID, outputName, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateDatastoreOutputResponse(rsp)
+}
+
+// GetDatastoreUsageWithResponse List every binding that uses a datastore, with the versions it pinned.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/usage (the `GetDatastoreUsage` operationId).
+func (c *ClientWithResponses) GetDatastoreUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, reqEditors ...RequestEditorFn) (*GetDatastoreUsageResponse, error) {
+	rsp, err := c.GetDatastoreUsage(ctx, workspaceID, datastoreID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDatastoreUsageResponse(rsp)
+}
+
 // ListDeploymentsWithResponse List deployments, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -53362,6 +56650,559 @@ func ParseGetCapacityResponse(rsp *http.Response) (*GetCapacityResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Capacity
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDatastoresResponse parses an HTTP response from a ListDatastoresWithResponse call
+func ParseListDatastoresResponse(rsp *http.Response) (*ListDatastoresResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatastoresResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatastorePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateDatastoreResponse parses an HTTP response from a CreateDatastoreWithResponse call
+func ParseCreateDatastoreResponse(rsp *http.Response) (*CreateDatastoreResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDatastoreResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Datastore
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteDatastoreResponse parses an HTTP response from a DeleteDatastoreWithResponse call
+func ParseDeleteDatastoreResponse(rsp *http.Response) (*DeleteDatastoreResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteDatastoreResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDatastoreResponse parses an HTTP response from a GetDatastoreWithResponse call
+func ParseGetDatastoreResponse(rsp *http.Response) (*GetDatastoreResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDatastoreResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Datastore
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateDatastoreResponse parses an HTTP response from a UpdateDatastoreWithResponse call
+func ParseUpdateDatastoreResponse(rsp *http.Response) (*UpdateDatastoreResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateDatastoreResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Datastore
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDatastoreBindingsResponse parses an HTTP response from a ListDatastoreBindingsWithResponse call
+func ParseListDatastoreBindingsResponse(rsp *http.Response) (*ListDatastoreBindingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatastoreBindingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatastoreBindingPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateDatastoreBindingResponse parses an HTTP response from a CreateDatastoreBindingWithResponse call
+func ParseCreateDatastoreBindingResponse(rsp *http.Response) (*CreateDatastoreBindingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDatastoreBindingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DatastoreBinding
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteDatastoreBindingResponse parses an HTTP response from a DeleteDatastoreBindingWithResponse call
+func ParseDeleteDatastoreBindingResponse(rsp *http.Response) (*DeleteDatastoreBindingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteDatastoreBindingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDatastoreBindingResponse parses an HTTP response from a GetDatastoreBindingWithResponse call
+func ParseGetDatastoreBindingResponse(rsp *http.Response) (*GetDatastoreBindingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDatastoreBindingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatastoreBinding
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateDatastoreBindingResponse parses an HTTP response from a UpdateDatastoreBindingWithResponse call
+func ParseUpdateDatastoreBindingResponse(rsp *http.Response) (*UpdateDatastoreBindingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateDatastoreBindingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatastoreBinding
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDatastoreOperationsResponse parses an HTTP response from a ListDatastoreOperationsWithResponse call
+func ParseListDatastoreOperationsResponse(rsp *http.Response) (*ListDatastoreOperationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatastoreOperationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatastoreOperationPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateDatastoreOperationResponse parses an HTTP response from a CreateDatastoreOperationWithResponse call
+func ParseCreateDatastoreOperationResponse(rsp *http.Response) (*CreateDatastoreOperationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDatastoreOperationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DatastoreOperation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDatastoreOutputsResponse parses an HTTP response from a ListDatastoreOutputsWithResponse call
+func ParseListDatastoreOutputsResponse(rsp *http.Response) (*ListDatastoreOutputsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDatastoreOutputsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatastoreOutputList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutDatastoreOutputResponse parses an HTTP response from a PutDatastoreOutputWithResponse call
+func ParsePutDatastoreOutputResponse(rsp *http.Response) (*PutDatastoreOutputResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutDatastoreOutputResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatastoreOutput
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRevealDatastoreOutputResponse parses an HTTP response from a RevealDatastoreOutputWithResponse call
+func ParseRevealDatastoreOutputResponse(rsp *http.Response) (*RevealDatastoreOutputResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevealDatastoreOutputResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatastoreOutputRevealed
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRotateDatastoreOutputResponse parses an HTTP response from a RotateDatastoreOutputWithResponse call
+func ParseRotateDatastoreOutputResponse(rsp *http.Response) (*RotateDatastoreOutputResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RotateDatastoreOutputResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatastoreOutput
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDatastoreUsageResponse parses an HTTP response from a GetDatastoreUsageWithResponse call
+func ParseGetDatastoreUsageResponse(rsp *http.Response) (*GetDatastoreUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDatastoreUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatastoreUsage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

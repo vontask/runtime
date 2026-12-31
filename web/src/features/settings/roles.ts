@@ -79,6 +79,15 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
         ],
     },
     {
+        label: "Datastores",
+        items: [
+            ["datastore.use", "Use datastores and their outputs"],
+            ["datastore.reveal", "Reveal datastore output values"],
+            ["datastore.create", "Register, configure, and rotate datastores"],
+            ["datastore.destroy", "Remove datastores and run destroying driver actions"],
+        ],
+    },
+    {
         label: "Governance",
         items: [
             ["proposal.review", "Approve and reject changes"],

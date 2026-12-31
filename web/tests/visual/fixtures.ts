@@ -56,6 +56,7 @@ const ALL: Schema<"Permission">[] = [
     "scope.manage", "audit.read", "proposal.review", "policy.manage", "governance.override",
     "config.enforce", "console.read", "console.write", "file.read", "file.write",
     "backup.read", "backup.create", "backup.restore", "schedule.manage",
+    "datastore.use", "datastore.reveal", "datastore.create", "datastore.destroy",
 ];
 
 export const workspace: Schema<"Workspace"> = {
@@ -1691,3 +1692,132 @@ export const registries: Schema<"Registry">[] = [
     {host: "ghcr.io", username: "tidewater-deploy", updatedAt: ago(60 * 24 * 6)},
     {host: "registry.tidewater.example:5000", username: "runtime", updatedAt: ago(90)},
 ];
+
+const mainDatabase = uuid("datastore/main");
+const analyticsDatabase = uuid("datastore/analytics");
+
+export const datastores: Schema<"Datastore">[] = [
+    {
+        id: mainDatabase,
+        scopeId: root.id,
+        ownerId: uuid("mira"),
+        ownerName: "Mira Okafor",
+        name: "main-db",
+        description: "Primary PostgreSQL cluster for the bots and the website.",
+        engine: "postgres",
+        endpoint: {host: "db.tidewater.internal", port: 5432, database: "tidewater", options: {sslmode: "require"}},
+        driver: "fake",
+        scopeIds: [root.id, bots.id, web.id],
+        createdAt: ago(60 * 24 * 45),
+        updatedAt: ago(60 * 24 * 3),
+    },
+    {
+        id: analyticsDatabase,
+        scopeId: games.id,
+        ownerId: uuid("jonas"),
+        ownerName: "Jonas Lindqvist",
+        name: "survival-analytics",
+        description: "Read replica that only the game servers may query.",
+        engine: "mariadb",
+        endpoint: {host: "analytics.tidewater.internal", port: 3306, database: "stats"},
+        driver: "external",
+        scopeIds: [games.id, survival.id],
+        createdAt: ago(60 * 24 * 20),
+        updatedAt: ago(60 * 24 * 20),
+    },
+];
+
+export const datastoreOutputs: Record<string, Schema<"DatastoreOutput">[]> = {
+    [mainDatabase]: [
+        {
+            name: "host", description: "Reachable database host name.", secret: false, latestVersion: 1,
+            value: "db.tidewater.internal", createdAt: ago(60 * 24 * 45), updatedAt: ago(60 * 24 * 45),
+        },
+        {
+            name: "port", description: "Database port.", secret: false, latestVersion: 1,
+            value: "5432", createdAt: ago(60 * 24 * 45), updatedAt: ago(60 * 24 * 45),
+        },
+        {
+            name: "password", description: "Application account password, rotated monthly.", secret: true,
+            latestVersion: 3,
+            createdAt: ago(60 * 24 * 45), updatedAt: ago(60 * 24 * 3),
+        },
+    ],
+    [analyticsDatabase]: [
+        {
+            name: "host", description: "Read replica host.", secret: false, latestVersion: 1,
+            value: "analytics.tidewater.internal", createdAt: ago(60 * 24 * 20), updatedAt: ago(60 * 24 * 20),
+        },
+    ],
+};
+
+export const datastoreBindings: Record<string, Schema<"DatastoreBinding">[]> = {
+    [mainDatabase]: [
+        {
+            id: uuid("binding/bots"),
+            datastoreId: mainDatabase,
+            scopeId: bots.id,
+            environmentId: production.id,
+            items: [
+                {output: "host", kind: "variable", path: "database.host", pinnedVersion: 1, source: "literal"},
+                {output: "port", kind: "variable", path: "database.port", pinnedVersion: 1, source: "literal"},
+                {output: "password", kind: "variable", path: "database.password", pinnedVersion: 3, source: "secret"},
+                {
+                    output: "password", kind: "file", path: "secrets/database-password", pinnedVersion: 3,
+                    source: "secret",
+                },
+            ],
+            createdAt: ago(60 * 24 * 30),
+            updatedAt: ago(60 * 24 * 3),
+        },
+        {
+            id: uuid("binding/web"),
+            datastoreId: mainDatabase,
+            scopeId: web.id,
+            items: [
+                {output: "host", kind: "variable", path: "database.host", pinnedVersion: 1, source: "literal"},
+                {
+                    output: "password", kind: "variable", path: "database.password", pinnedVersion: 2, source: "secret",
+                },
+            ],
+            createdAt: ago(60 * 24 * 15),
+            updatedAt: ago(60 * 24 * 15),
+        },
+    ],
+    [analyticsDatabase]: [],
+};
+
+export const datastoreOperations: Record<string, Schema<"DatastoreOperation">[]> = {
+    [mainDatabase]: [
+        {
+            id: uuid("datastore-operation/1"),
+            datastoreId: mainDatabase,
+            driver: "fake",
+            action: "create",
+            state: "succeeded",
+            database: "tidewater",
+            account: "tidewater_app",
+            result: {database: "tidewater", account: "tidewater_app", state: "created"},
+            author: mira,
+            createdAt: ago(60 * 24 * 45),
+            completedAt: ago(60 * 24 * 45),
+        },
+        {
+            id: uuid("datastore-operation/2"),
+            datastoreId: mainDatabase,
+            driver: "fake",
+            action: "archive",
+            state: "failed",
+            database: "tidewater_old",
+            account: "",
+            failureCode: "driver_failed",
+            failureMessage: "database \"tidewater_old\" does not exist",
+            author: jonas,
+            createdAt: ago(60 * 24 * 4),
+            completedAt: ago(60 * 24 * 4),
+        },
+    ],
+    [analyticsDatabase]: [],
+};
+
+export const revealedDatastoreOutput = {name: "password", version: 3, value: "rotated-password-value"};

@@ -51,6 +51,7 @@ you are changing.
 - [`+docs/account-access.md`](+docs/account-access.md): sign-in, second factors, recovery, caller addresses, and limits.
 - [`+docs/configuration-resolution.md`](+docs/configuration-resolution.md): inheritance, semantic patches, and variables.
 - [`+docs/application-templates.md`](+docs/application-templates.md): versioned templates, typed variables, and Egg import.
+- [`+docs/datastores.md`](+docs/datastores.md): the datastore registry, outputs, bindings, rotation, permissions, and drivers.
 - [`+docs/asset-storage.md`](+docs/asset-storage.md): plugins, archives, and other large files, from upload to deletion.
 - [`+docs/file-transfers.md`](+docs/file-transfers.md): moving large files, their verification, and storage profiles.
 - [`+docs/instance-migration.md`](+docs/instance-migration.md): relocating and cloning instances, retained source data, and retention.

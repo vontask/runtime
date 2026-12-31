@@ -1226,6 +1226,246 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/datastores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List the datastores whose registry entry the caller may use. */
+        get: operations["listDatastores"];
+        put?: never;
+        /**
+         * Register a datastore without provisioning it.
+         * @description Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+         */
+        post: operations["createDatastore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        /** Read a datastore's registry entry. */
+        get: operations["getDatastore"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a datastore from the registry.
+         * @description Needs `datastore.destroy` and a recent sign-in, and fails with `datastore_in_use` while any binding uses it.
+         */
+        delete: operations["deleteDatastore"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a datastore's registry entry or availability scopes.
+         * @description Needs `datastore.create` and a recent sign-in.
+         */
+        patch: operations["updateDatastore"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/outputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        /** List a datastore's named outputs without revealing secret values. */
+        get: operations["listDatastoreOutputs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Create an output or replace its value with a new version.
+         * @description Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+         */
+        put: operations["putDatastoreOutput"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reveal an output's current value.
+         * @description Needs `datastore.reveal` and a recent sign-in. The value is audited and sent with `Cache-Control: no-store`.
+         */
+        post: operations["revealDatastoreOutput"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a new value version while bindings keep the version they pinned.
+         * @description Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+         */
+        post: operations["rotateDatastoreOutput"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        /** List every binding that uses a datastore, with the versions it pinned. */
+        get: operations["getDatastoreUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        /** List a datastore's bindings. */
+        get: operations["listDatastoreBindings"];
+        put?: never;
+        /**
+         * Bind a datastore's outputs to variables or files at a scope.
+         * @description Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+         */
+        post: operations["createDatastoreBinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                bindingId: components["parameters"]["DatastoreBindingPath"];
+            };
+            cookie?: never;
+        };
+        /** Read a binding and its pinned items. */
+        get: operations["getDatastoreBinding"];
+        /**
+         * Replace a binding's items, pinning the current output versions.
+         * @description Needs `datastore.use` and `config.write` at the target scope.
+         */
+        put: operations["updateDatastoreBinding"];
+        post?: never;
+        /**
+         * Remove a binding.
+         * @description Needs `datastore.use` and `config.write` at the binding's scope.
+         */
+        delete: operations["deleteDatastoreBinding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        /** List recorded driver operations without credentials. */
+        get: operations["listDatastoreOperations"];
+        put?: never;
+        /**
+         * Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+         * @description Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+         */
+        post: operations["createDatastoreOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/templates": {
         parameters: {
             query?: never;
@@ -4614,7 +4854,7 @@ export interface components {
          */
         Role: "viewer" | "developer" | "operator" | "admin" | "auditor" | "custom";
         /** @enum {string} */
-        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage";
+        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "datastore.use" | "datastore.reveal" | "datastore.create" | "datastore.destroy";
         Workspace: {
             /** Format: uuid */
             id: string;
@@ -6717,6 +6957,174 @@ export interface components {
             items: components["schemas"]["InstanceMigration"][];
             nextCursor?: string;
         };
+        DatastoreEndpoint: {
+            host?: string;
+            port?: number;
+            database?: string;
+            options?: {
+                [key: string]: string;
+            };
+        };
+        Datastore: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            ownerId?: string;
+            ownerName: string;
+            name: string;
+            description: string;
+            engine: string;
+            endpoint: components["schemas"]["DatastoreEndpoint"];
+            driver: string;
+            /** @description Scopes whose applications may bind this datastore. */
+            scopeIds: string[];
+            /** Format: date-time */
+            archivedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DatastorePage: {
+            items: components["schemas"]["Datastore"][];
+            nextCursor?: string;
+        };
+        DatastoreCreate: {
+            /** Format: uuid */
+            scopeId: string;
+            name: string;
+            description?: string;
+            engine: string;
+            endpoint: components["schemas"]["DatastoreEndpoint"];
+            /** @description The driver that manages it. Defaults to `external`. */
+            driver?: string;
+            /** @description Defaults to the datastore scope. */
+            scopeIds?: string[];
+        };
+        DatastoreUpdate: {
+            name?: string;
+            description?: string;
+            endpoint?: components["schemas"]["DatastoreEndpoint"];
+            driver?: string;
+            scopeIds?: string[];
+        };
+        DatastoreOutput: {
+            name: string;
+            description: string;
+            secret: boolean;
+            latestVersion: number;
+            /** @description Present only for non-secret outputs. */
+            value?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DatastoreOutputList: {
+            items: components["schemas"]["DatastoreOutput"][];
+        };
+        DatastoreOutputPut: {
+            secret: boolean;
+            description?: string;
+            /** @description Never returned for a secret output. */
+            value: string;
+        };
+        DatastoreOutputRotate: {
+            /** @description Never returned for a secret output. */
+            value: string;
+        };
+        DatastoreOutputRevealed: {
+            name: string;
+            version: number;
+            value: string;
+        };
+        DatastoreBindingItem: {
+            output: string;
+            /** @enum {string} */
+            kind: "variable" | "file";
+            path: string;
+            pinnedVersion: number;
+            /** @enum {string} */
+            source: "literal" | "secret";
+        };
+        DatastoreBindingItemPut: {
+            output: string;
+            /** @enum {string} */
+            kind: "variable" | "file";
+            path: string;
+        };
+        DatastoreBinding: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            datastoreId: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            items: components["schemas"]["DatastoreBindingItem"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DatastoreBindingPage: {
+            items: components["schemas"]["DatastoreBinding"][];
+            nextCursor?: string;
+        };
+        DatastoreBindingCreate: {
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            items: components["schemas"]["DatastoreBindingItemPut"][];
+        };
+        DatastoreBindingUpdate: {
+            items: components["schemas"]["DatastoreBindingItemPut"][];
+        };
+        DatastoreUsage: {
+            /** Format: uuid */
+            datastoreId: string;
+            bindings: components["schemas"]["DatastoreBinding"][];
+            total: number;
+        };
+        DatastoreOperation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            datastoreId: string;
+            driver: string;
+            /** @enum {string} */
+            action: "create" | "adopt" | "archive" | "remove";
+            /** @enum {string} */
+            state: "succeeded" | "failed";
+            database: string;
+            account: string;
+            result?: {
+                [key: string]: unknown;
+            };
+            failureCode?: string;
+            failureMessage?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt?: string;
+        };
+        DatastoreOperationPage: {
+            items: components["schemas"]["DatastoreOperation"][];
+            nextCursor?: string;
+        };
+        DatastoreOperationCreate: {
+            /** @enum {string} */
+            action: "create" | "adopt" | "archive" | "remove";
+            database?: string;
+            account?: string;
+            /** @description An account password supplied by the caller. It is never stored in an operation record. */
+            password?: string;
+        };
         Registry: {
             host: string;
             username: string;
@@ -7963,6 +8371,9 @@ export interface components {
         /** @description The host that image references begin with, with its port if it has one, or `docker.io`. */
         RegistryHost: string;
         TemplatePath: string;
+        DatastorePath: string;
+        DatastoreOutputPath: string;
+        DatastoreBindingPath: string;
         AssetPath: string;
         ImportPath: string;
         TransferPath: string;
@@ -9930,6 +10341,455 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Content"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listDatastores: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                scopeId?: components["parameters"]["ScopeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Datastores */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastorePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createDatastore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreCreate"];
+            };
+        };
+        responses: {
+            /** @description Datastore */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Datastore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDatastore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Datastore */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Datastore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDatastore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateDatastore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreUpdate"];
+            };
+        };
+        responses: {
+            /** @description Datastore */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Datastore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDatastoreOutputs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Outputs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOutputList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putDatastoreOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreOutputPut"];
+            };
+        };
+        responses: {
+            /** @description Output */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOutput"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revealDatastoreOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Value */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOutputRevealed"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rotateDatastoreOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreOutputRotate"];
+            };
+        };
+        responses: {
+            /** @description Output */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOutput"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDatastoreUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreUsage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDatastoreBindings: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bindings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreBindingPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createDatastoreBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreBindingCreate"];
+            };
+        };
+        responses: {
+            /** @description Binding */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreBinding"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDatastoreBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                bindingId: components["parameters"]["DatastoreBindingPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Binding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreBinding"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateDatastoreBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                bindingId: components["parameters"]["DatastoreBindingPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreBindingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Binding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreBinding"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDatastoreBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                bindingId: components["parameters"]["DatastoreBindingPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDatastoreOperations: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOperationPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createDatastoreOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreOperationCreate"];
+            };
+        };
+        responses: {
+            /** @description Operation */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOperation"];
+                };
+            };
             default: components["responses"]["Error"];
         };
     };

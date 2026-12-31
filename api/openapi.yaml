@@ -32,6 +32,7 @@ tags:
   - name: sessions
   - name: governance
   - name: history
+  - name: datastores
 
 paths:
   /version:
@@ -1131,6 +1132,229 @@ paths:
         - $ref: '#/components/parameters/DraftFilter'
       responses:
         '200': {$ref: '#/components/responses/Content'}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listDatastores
+      tags: [datastores]
+      summary: List the datastores whose registry entry the caller may use.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/ScopeFilter'
+      responses:
+        '200': {description: Datastores, content: {application/json: {schema: {$ref: '#/components/schemas/DatastorePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createDatastore
+      x-audit: datastore.created
+      tags: [datastores]
+      summary: Register a datastore without provisioning it.
+      description: Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreCreate'}}}
+      responses:
+        '201': {description: Datastore, content: {application/json: {schema: {$ref: '#/components/schemas/Datastore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+    get:
+      operationId: getDatastore
+      tags: [datastores]
+      summary: Read a datastore's registry entry.
+      responses:
+        '200': {description: Datastore, content: {application/json: {schema: {$ref: '#/components/schemas/Datastore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateDatastore
+      x-audit: datastore.updated
+      tags: [datastores]
+      summary: Change a datastore's registry entry or availability scopes.
+      description: Needs `datastore.create` and a recent sign-in.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreUpdate'}}}
+      responses:
+        '200': {description: Datastore, content: {application/json: {schema: {$ref: '#/components/schemas/Datastore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteDatastore
+      x-audit: datastore.deleted
+      tags: [datastores]
+      summary: Remove a datastore from the registry.
+      description: Needs `datastore.destroy` and a recent sign-in, and fails with `datastore_in_use` while any binding uses it.
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/outputs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+    get:
+      operationId: listDatastoreOutputs
+      tags: [datastores]
+      summary: List a datastore's named outputs without revealing secret values.
+      responses:
+        '200': {description: Outputs, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutputList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+      - $ref: '#/components/parameters/DatastoreOutputPath'
+    put:
+      operationId: putDatastoreOutput
+      x-audit: datastore.output_set
+      tags: [datastores]
+      summary: Create an output or replace its value with a new version.
+      description: Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutputPut'}}}
+      responses:
+        '200': {description: Output, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutput'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/reveal:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+      - $ref: '#/components/parameters/DatastoreOutputPath'
+    post:
+      operationId: revealDatastoreOutput
+      x-audit: datastore.output_revealed
+      tags: [datastores]
+      summary: Reveal an output's current value.
+      description: 'Needs `datastore.reveal` and a recent sign-in. The value is audited and sent with `Cache-Control: no-store`.'
+      responses:
+        '200': {description: Value, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutputRevealed'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+      - $ref: '#/components/parameters/DatastoreOutputPath'
+    post:
+      operationId: rotateDatastoreOutput
+      x-audit: datastore.output_rotated
+      tags: [datastores]
+      summary: Add a new value version while bindings keep the version they pinned.
+      description: Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutputRotate'}}}
+      responses:
+        '200': {description: Output, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutput'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/usage:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+    get:
+      operationId: getDatastoreUsage
+      tags: [datastores]
+      summary: List every binding that uses a datastore, with the versions it pinned.
+      responses:
+        '200': {description: Usage, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreUsage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/bindings:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+    get:
+      operationId: listDatastoreBindings
+      tags: [datastores]
+      summary: List a datastore's bindings.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Bindings, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBindingPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createDatastoreBinding
+      x-audit: datastore.binding_created
+      tags: [datastores]
+      summary: Bind a datastore's outputs to variables or files at a scope.
+      description: Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBindingCreate'}}}
+      responses:
+        '201': {description: Binding, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBinding'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+      - $ref: '#/components/parameters/DatastoreBindingPath'
+    get:
+      operationId: getDatastoreBinding
+      tags: [datastores]
+      summary: Read a binding and its pinned items.
+      responses:
+        '200': {description: Binding, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBinding'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateDatastoreBinding
+      x-audit: datastore.binding_updated
+      tags: [datastores]
+      summary: Replace a binding's items, pinning the current output versions.
+      description: Needs `datastore.use` and `config.write` at the target scope.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBindingUpdate'}}}
+      responses:
+        '200': {description: Binding, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBinding'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteDatastoreBinding
+      x-audit: datastore.binding_deleted
+      tags: [datastores]
+      summary: Remove a binding.
+      description: Needs `datastore.use` and `config.write` at the binding's scope.
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/operations:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+    get:
+      operationId: listDatastoreOperations
+      tags: [datastores]
+      summary: List recorded driver operations without credentials.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Operations, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOperationPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createDatastoreOperation
+      x-audit: datastore.operation_completed
+      tags: [datastores]
+      summary: Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+      description: Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOperationCreate'}}}
+      responses:
+        '201': {description: Operation, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOperation'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/templates:
@@ -3951,6 +4175,13 @@ components:
       description: The host that image references begin with, with its port if it has one, or `docker.io`.
       schema: {type: string, minLength: 1, maxLength: 255, example: registry.example.com}
     TemplatePath: {name: templateId, in: path, required: true, schema: {type: string, format: uuid}}
+    DatastorePath: {name: datastoreId, in: path, required: true, schema: {type: string, format: uuid}}
+    DatastoreOutputPath:
+      name: outputName
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-z0-9][a-z0-9-]*$', minLength: 1, maxLength: 100}
+    DatastoreBindingPath: {name: bindingId, in: path, required: true, schema: {type: string, format: uuid}}
     AssetPath: {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
     ImportPath: {name: importId, in: path, required: true, schema: {type: string, format: uuid}}
     TransferPath: {name: transferId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4364,6 +4595,10 @@ components:
         - backup.create
         - backup.restore
         - schedule.manage
+        - datastore.use
+        - datastore.reveal
+        - datastore.create
+        - datastore.destroy
 
     Workspace:
       type: object
@@ -6378,6 +6613,174 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/InstanceMigration'}}
         nextCursor: {type: string}
+    DatastoreEndpoint:
+      type: object
+      properties:
+        host: {type: string, maxLength: 255}
+        port: {type: integer, minimum: 1, maximum: 65535}
+        database: {type: string, maxLength: 255}
+        options: {type: object, additionalProperties: {type: string}}
+    Datastore:
+      type: object
+      required: [id, scopeId, ownerName, name, description, engine, endpoint, driver, scopeIds, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        ownerId: {type: string, format: uuid}
+        ownerName: {type: string}
+        name: {type: string}
+        description: {type: string}
+        engine: {type: string}
+        endpoint: {$ref: '#/components/schemas/DatastoreEndpoint'}
+        driver: {type: string}
+        scopeIds: {type: array, items: {type: string, format: uuid}, description: Scopes whose applications may bind this datastore.}
+        archivedAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    DatastorePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Datastore'}}
+        nextCursor: {type: string}
+    DatastoreCreate:
+      type: object
+      required: [scopeId, name, engine, endpoint]
+      properties:
+        scopeId: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 2000}
+        engine: {type: string, minLength: 1, maxLength: 64}
+        endpoint: {$ref: '#/components/schemas/DatastoreEndpoint'}
+        driver: {type: string, minLength: 1, maxLength: 100, description: The driver that manages it. Defaults to `external`.}
+        scopeIds: {type: array, items: {type: string, format: uuid}, description: Defaults to the datastore scope.}
+    DatastoreUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 2000}
+        endpoint: {$ref: '#/components/schemas/DatastoreEndpoint'}
+        driver: {type: string, minLength: 1, maxLength: 100}
+        scopeIds: {type: array, items: {type: string, format: uuid}}
+    DatastoreOutput:
+      type: object
+      required: [name, description, secret, latestVersion, createdAt, updatedAt]
+      properties:
+        name: {type: string}
+        description: {type: string}
+        secret: {type: boolean}
+        latestVersion: {type: integer}
+        value: {type: string, description: Present only for non-secret outputs.}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    DatastoreOutputList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/DatastoreOutput'}}
+    DatastoreOutputPut:
+      type: object
+      required: [secret, value]
+      properties:
+        secret: {type: boolean}
+        description: {type: string, maxLength: 500}
+        value: {type: string, maxLength: 16384, description: Never returned for a secret output.}
+    DatastoreOutputRotate:
+      type: object
+      required: [value]
+      properties:
+        value: {type: string, maxLength: 16384, description: Never returned for a secret output.}
+    DatastoreOutputRevealed:
+      type: object
+      required: [name, version, value]
+      properties:
+        name: {type: string}
+        version: {type: integer}
+        value: {type: string}
+    DatastoreBindingItem:
+      type: object
+      required: [output, kind, path, pinnedVersion, source]
+      properties:
+        output: {type: string}
+        kind: {type: string, enum: [variable, file]}
+        path: {type: string}
+        pinnedVersion: {type: integer}
+        source: {type: string, enum: [literal, secret]}
+    DatastoreBindingItemPut:
+      type: object
+      required: [output, kind, path]
+      properties:
+        output: {type: string, minLength: 1, maxLength: 100}
+        kind: {type: string, enum: [variable, file]}
+        path: {type: string, minLength: 1, maxLength: 1024}
+    DatastoreBinding:
+      type: object
+      required: [id, datastoreId, scopeId, items, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        datastoreId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        items: {type: array, items: {$ref: '#/components/schemas/DatastoreBindingItem'}}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    DatastoreBindingPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/DatastoreBinding'}}
+        nextCursor: {type: string}
+    DatastoreBindingCreate:
+      type: object
+      required: [scopeId, items]
+      properties:
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        items: {type: array, minItems: 1, items: {$ref: '#/components/schemas/DatastoreBindingItemPut'}}
+    DatastoreBindingUpdate:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, minItems: 1, items: {$ref: '#/components/schemas/DatastoreBindingItemPut'}}
+    DatastoreUsage:
+      type: object
+      required: [datastoreId, bindings, total]
+      properties:
+        datastoreId: {type: string, format: uuid}
+        bindings: {type: array, items: {$ref: '#/components/schemas/DatastoreBinding'}}
+        total: {type: integer}
+    DatastoreOperation:
+      type: object
+      required: [id, datastoreId, driver, action, state, database, account, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        datastoreId: {type: string, format: uuid}
+        driver: {type: string}
+        action: {type: string, enum: [create, adopt, archive, remove]}
+        state: {type: string, enum: [succeeded, failed]}
+        database: {type: string}
+        account: {type: string}
+        result: {type: object, additionalProperties: true}
+        failureCode: {type: string}
+        failureMessage: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        completedAt: {type: string, format: date-time}
+    DatastoreOperationPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/DatastoreOperation'}}
+        nextCursor: {type: string}
+    DatastoreOperationCreate:
+      type: object
+      required: [action]
+      properties:
+        action: {type: string, enum: [create, adopt, archive, remove]}
+        database: {type: string, maxLength: 255}
+        account: {type: string, maxLength: 255}
+        password: {type: string, maxLength: 16384, description: An account password supplied by the caller. It is never stored in an operation record.}
     Registry:
       type: object
       required: [host, username, updatedAt]
