@@ -218,6 +218,10 @@ anything there.
 and the database would have to be reachable from it. An agent already makes only outgoing connections and accepts a
 fixed set of operations.
 
+**Instance sets form a graph, not a tree.** With one parent for each set, a set needed in two places would have to be
+copied, and the copies would drift apart. References avoid that. The costs are a check for circular references, and
+counts that do not add up from children to parent, because each instance counts once.
+
 **A new member of an instance set gets no access by itself.** A rule that matches labels would otherwise let whoever
 sets a label decide who can use an instance. Workflows include it at once, because a server missing from its nightly
 restart or backup is the more likely mistake.

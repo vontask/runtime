@@ -478,10 +478,18 @@ The API document and the ledger of audit actions are shared. The first workstrea
 
 #### Instance sets
 
-- [ ] Named sets of instances, chosen one by one or by rules on application, environment, provider, and labels
-- [ ] A preview of what a rule matches, and of what a change to it adds or removes
-- [ ] Access granted to a set, where a new match waits for approval before anyone's access grows
-- [ ] Workflows that include a new match at once, unless their author requires approval
+[instance-sets.md](+docs/instance-sets.md) defines membership, nesting, and access.
+
+- [ ] Named sets of instances, chosen one by one, by rules on application, environment, provider, and labels, or both
+- [ ] Sets nested to any depth and shared by several parents, by reference, with circular references refused even when
+  changes happen at the same time
+- [ ] Each instance resolved once, with every reason for its membership
+- [ ] A preview of what a change adds or removes in a set and its ancestors
+- [ ] Access granted to a set and its descendants, where a new member waits for approval before anyone's access grows,
+  also when it arrives with a nested set
+- [ ] Workflows and bulk operations that include all descendants and act on each instance once
+- [ ] Workflows that include a new member at once, unless their author requires approval
+- [ ] An expandable tree in the dashboard that marks shared sets and members waiting for approval
 
 #### Workflows
 

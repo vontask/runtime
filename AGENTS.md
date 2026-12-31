@@ -46,6 +46,7 @@ you are changing.
 
 - [`+docs/system-architecture.md`](+docs/system-architecture.md): processes, trust boundaries, package map, and operation coordination.
 - [`+docs/domain-model.md`](+docs/domain-model.md): vocabulary, revisions, desired and observed state, and permissions.
+- [`+docs/instance-sets.md`](+docs/instance-sets.md): nested sets of instances, their membership, and access through them.
 - [`+docs/account-access.md`](+docs/account-access.md): sign-in, second factors, recovery, caller addresses, and limits.
 - [`+docs/configuration-resolution.md`](+docs/configuration-resolution.md): inheritance, semantic patches, and variables.
 - [`+docs/application-templates.md`](+docs/application-templates.md): versioned templates, typed variables, and Egg import.
