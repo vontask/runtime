@@ -1,6 +1,7 @@
 import type {Page, Route} from "@playwright/test";
 
 import * as data from "./fixtures";
+import {uuid} from "./fixtures";
 import {
     archivedTemplate,
     conversion,
@@ -204,7 +205,41 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             && (state === null || item.state === state)));
     },
     "workflow-schedules": (_, [, id, part]) => part === "next-runs" ? nextRuns : find(schedules, id),
-    "retained-data": () => page(data.retained),
+    "retained-data": (_, [, id, part]) => {
+        if (id === undefined) {
+            return {items: data.retained, moved: data.moved};
+        }
+
+        if (id === "retention") {
+            return part === "preview" ? data.movedRetentionPreview : data.movedRetention;
+        }
+
+        return {...data.operation, id: uuid("operation/moved-erase"), kind: "erase", state: "queued", instanceId: id};
+    },
+    "instance-migrations": (address, [, id, part]) => {
+        if (id === undefined) {
+            const instance = address.searchParams.get("instanceId");
+
+            return page(data.instanceMigrations.filter(item => instance === null
+                || item.instanceId === instance
+                || item.targetInstanceId === instance));
+        }
+
+        const found = data.instanceMigrations.find(item => item.id === id)
+            ?? refuse(404, "not_found", "Not found.");
+
+        if (part === "accept" || part === "cancel") {
+            return {
+                ...found,
+                state: part === "accept" ? "accepted" : "cancelled",
+                acceptedAt: part === "accept" ? data.NOW : undefined,
+                finishedAt: data.NOW,
+                updatedAt: data.NOW,
+            };
+        }
+
+        return found;
+    },
     transfers: (address, [, id]) => {
         const states = address.searchParams.getAll("state");
         const instance = address.searchParams.get("instanceId");

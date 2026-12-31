@@ -80,8 +80,9 @@ Cancelling before the switch returns the source. The server cancels the transfer
 ## Transfer passes and the bounded first implementation
 
 A transfer between agents uses only the existing transfer core, so agents still accept no inbound connections. The
-relay through the control plane always works; storage profiles are an optional faster route where configured. A
-local storage profile is never needed for a move across machines.
+relay through the control plane is available and is the route the tree transfer executor currently accepts. Storage
+and direct routes for tree transfers are not wired yet. A local storage profile is never needed for a move across
+machines.
 
 This first implementation is bounded and documented as such:
 
@@ -231,7 +232,13 @@ agent IDs, never file contents or secrets. The transfer's own audit records foll
 
 ## Limits and gaps
 
-This is a working, tested first implementation with deliberate bounds:
+This is a working, tested first implementation with deliberate bounds. Real two-agent integration tests in
+`internal/control/relocation` run the control plane, the agent operation executor, the tree transfer executor, and
+the HTTP relay together. They verify a relocation with one writer and one start at the destination, source restore
+after a failed stop, clone without stopping the source, fence retention with measured listing, detached erasure
+including one queued while the former agent was offline and resumed after restart, and retention-triggered deletion
+by the real former agent. The removed-instance erasure and other agent operations also remain covered by their
+existing tests.
 
 - No copy-while-running pass, incremental reuse, or separate final survey; one verified stream carries the whole tree
   while the source is stopped.

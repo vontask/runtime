@@ -36,11 +36,14 @@ func (agent *Agent) movedRoot(id string, placement int64) string {
 // retainMoved sets aside the files and volumes of a fenced placement so that a move back cannot collide with them.
 // The caller holds the instance.
 func (agent *Agent) retainMoved(ctx context.Context, item *instance, settled settlement) error {
-	if settled.Fenced <= 0 {
+	if settled.Fenced <= 0 || settled.Placement <= 0 {
 		return nil
 	}
 
-	root := agent.movedRoot(item.id, settled.Fenced)
+	// The data belongs to the placement that ended, which is the last generation this agent accepted. Fenced is the
+	// newer generation that belongs to another agent.
+	ended := settled.Placement
+	root := agent.movedRoot(item.id, ended)
 
 	if _, err := os.Stat(filepath.Join(root, "meta.json")); err == nil {
 		agent.ports.release(item.id)
@@ -85,7 +88,7 @@ func (agent *Agent) retainMoved(ctx context.Context, item *instance, settled set
 			}
 		}
 
-		meta := movedMeta{InstanceID: item.id, Placement: settled.Fenced, MeasuredAt: agent.clock.Now().UTC()}
+		meta := movedMeta{InstanceID: item.id, Placement: ended, MeasuredAt: agent.clock.Now().UTC()}
 		instanceFiles := filepath.Join(instanceDir, "files")
 
 		if info, err := os.Stat(instanceFiles); err == nil && info.IsDir() {

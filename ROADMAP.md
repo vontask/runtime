@@ -386,18 +386,18 @@ Depends on phase A and milestones 5, 9, 10, and 11.
 - [ ] Operations that name the source of a taken-over volume, and mark which of their output comes from a procedure
 - [ ] Files that Egg configuration changes in formats without semantic patches, and wildcards in the others
 - [ ] Placement constraints, affinity, and dynamic scaling
-- [ ] **Partial:** Instance cloning, and migration between machines with one writer at all times, using the
-  [transfer core](#large-file-transfers). Tests prove the control-plane workflow (stop, copy, one switch, start,
-  accept, cancel and failure recovery), a verified resumable tree stream in the agent package, and clone creation
-  and verification. A real two-agent end-to-end move with the full agent operation executor is not yet tested, and
-  relocation copies once while stopped rather than in passes.
-- [ ] **Partial:** Data at the source of a move kept by default, listed with its size, machine, and instance, and
-  deleted on request. Tests prove listing, report measurement, fence retention flags, manual deletion and detached
-  erasure operations at the server; agent-side setting-aside and deletion are unit-tested at the tree-format level
-  only.
-- [ ] **Partial:** Optional retention rule for that data, with a preview and counted from the acceptance of the move.
-  Tests prove the preview, permission, rule persistence, acceptance boundary, and queued deletion; no executed agent
-  test yet deletes the directory after the rule expires.
+- [x] Instance cloning, and migration between machines with one writer at all times, using the
+  [transfer core](#large-file-transfers). Real two-agent integration tests run the control plane, agent operation
+  executor, tree transfer, and HTTP relay: a relocation stops the source, switches once, starts the destination, never
+  starts the source again, and restores the source after a failed stop; a clone copies without stopping the source.
+  Relocation copies once while stopped rather than in incremental passes, and tree transfers use the relay rather
+  than storage or direct routes.
+- [x] Data at the source of a move kept by default, listed with its size, machine, and instance, and deleted on
+  request. Real two-agent tests exercise fence retention, measurement, reporting, listing, and detached erasure,
+  including an erasure queued while the former agent is stopped and completed after its restart.
+- [x] Optional retention rule for that data, with a preview and counted from the acceptance of the move. Tests prove
+  the preview, permission, rule persistence, acceptance boundary, queued deletion, and deletion of the moved data
+  through the real former agent once the period has passed.
 - [ ] Machine maintenance, draining, and evacuation
 
 **Complete when** templates for a Minecraft server, a Discord bot, a database, a website, and a background worker

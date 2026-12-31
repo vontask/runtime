@@ -499,7 +499,63 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("Deletion failed")).toBeVisible();
         },
     },
-    {name: "retained-data-empty", path: `${base}/retained-data`, overrides: {"retained-data": EMPTY}},
+    {
+        name: "retained-data-empty",
+        path: `${base}/retained-data`,
+        overrides: {"retained-data": {items: [], moved: []}},
+    },
+    {
+        name: "moved-data-preview",
+        path: `${base}/retained-data?env=production`,
+        act: async page => {
+            await page.getByRole("heading", {name: "Retention of moved data"}).scrollIntoViewIfNeeded();
+            await page.getByLabel("Days").fill("7");
+            await page.getByRole("button", {name: "Preview", exact: true}).click();
+            await expect(page.getByText(/would delete 1 entry now/)).toBeVisible();
+        },
+    },
+    {
+        name: "moved-data-delete",
+        path: `${base}/retained-data?env=production`,
+        act: async page => {
+            await page.getByRole("button", {name: "Delete the moved data of northreach-production-2"}).click();
+            await expect(page.getByRole("dialog")).toContainText("The move has not been accepted");
+        },
+    },
+    {
+        name: "instance-migrations",
+        path: PEER,
+        act: async page => {
+            await page.getByRole("heading", {name: "Machine"}).scrollIntoViewIfNeeded();
+            await expect(page.getByText("Started, waiting for acceptance")).toBeVisible();
+            await expect(page.getByText("Generated source change")).toHaveCount(0);
+        },
+    },
+    {
+        name: "instance-relocate",
+        path: PEER,
+        act: async page => {
+            await page.getByRole("button", {name: "Relocate"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog).toContainText("Relocate northreach-production-1");
+            await dialog.getByLabel("Destination agent").selectOption({label: "syd-01"});
+            await expect(dialog.getByRole("button", {name: "Relocate"})).toBeEnabled();
+        },
+    },
+    {
+        name: "instance-clone",
+        path: PEER,
+        act: async page => {
+            await page.getByRole("button", {name: "Clone"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog).toContainText("Clone northreach-production-1");
+            await expect(dialog.getByLabel("Name of the clone")).toHaveValue("northreach-production-1-clone");
+        },
+    },
     {
         name: "retained-data-delete",
         path: `${base}/retained-data?env=production`,

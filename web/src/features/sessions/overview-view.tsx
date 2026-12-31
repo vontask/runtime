@@ -91,12 +91,14 @@ const MIGRATION_LABELS: Readonly<Record<Schema<"InstanceMigrationState">, readon
 };
 
 function MigrationSection({instance}: {readonly instance: Instance}): ReactElement {
-    const {id, can} = useWorkspace();
+    const {id, can, holds} = useWorkspace();
     const {data, error, refetch} = useQuery(instanceMigrationsQuery(id, instance.id));
+    const agents = useQuery({...agentsQuery(id), enabled: holds("agent.read")});
     const [choosing, setChoosing] = useState<MigrationKind>();
     const place = {scopeId: instance.applicationId, environmentId: instance.environmentId};
     const allowed: boolean = can("instance.control", place) && can("file.write", place);
     const migrations: readonly Migration[] = data ?? [];
+    const names = new Map((agents.data ?? []).map(agent => [agent.id, agent.name]));
 
     return (
         <Section
@@ -139,10 +141,12 @@ function MigrationSection({instance}: {readonly instance: Instance}): ReactEleme
                                     )}
                                 </Cell>
                                 <Cell label="Source agent">
-                                    <span className="font-mono text-code">{item.sourceAgentId}</span>
+                                    {names.get(item.sourceAgentId)
+                                        ?? <span className="font-mono text-code">{item.sourceAgentId}</span>}
                                 </Cell>
                                 <Cell label="Destination">
-                                    <span className="font-mono text-code">{item.targetAgentId}</span>
+                                    {names.get(item.targetAgentId)
+                                        ?? <span className="font-mono text-code">{item.targetAgentId}</span>}
                                 </Cell>
                                 <Cell label="Updated"><Moment at={item.updatedAt} /></Cell>
                                 <Cell>

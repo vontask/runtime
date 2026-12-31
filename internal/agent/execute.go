@@ -282,7 +282,7 @@ func (task *errand) begin() error {
 
 	task.item.mutex.Lock()
 
-	fenced := task.item.fence > task.operation.Placement
+	fenced := !task.detached() && task.item.fence > task.operation.Placement
 
 	task.item.mutex.Unlock()
 
@@ -406,8 +406,18 @@ func (task *errand) run() (*protocol.Result, error) {
 	return task.finish(task.perform())
 }
 
+// detached reports whether the operation deletes moved data of a former placement rather than acting on the live
+// instance. Such an operation carries the old placement and is not fenced by the newer generation of the instance.
+func (task *errand) detached() bool {
+	return task.operation.Kind == protocol.KindErase && task.operation.Erase != nil
+}
+
 // accept records the operation's placement before anything acts on it, and refuses one older than the agent knows.
 func (task *errand) accept() error {
+	if task.detached() {
+		return nil
+	}
+
 	task.item.mutex.Lock()
 
 	settled := task.item.settled

@@ -862,7 +862,9 @@ func (handler *Handler) beginTree(ctx context.Context, tx pgx.Tx, found migratio
 	})
 
 	if err != nil {
-		if failure, ok := err.(*fault.Error); ok {
+		var failure *fault.Error
+
+		if errors.As(err, &failure) {
 			return handler.failMigration(ctx, tx, found, failure.Code, failure.Message, found.Kind == generated.Relocate)
 		}
 

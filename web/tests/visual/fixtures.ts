@@ -1687,6 +1687,120 @@ function erasure(name: string, state: Schema<"OperationState">): Schema<"Operati
 
 export const erasures: Schema<"Operation">[] = [erasure("arena", "leased"), erasure("lobby", "failed")];
 
+const movedOne = instances.find(item => item.id === uuid("instance/north/production/1"))!;
+const movedTwo = instances.find(item => item.id === uuid("instance/north/production/2"))!;
+
+export const moved: Schema<"MovedData">[] = [
+    {
+        id: uuid("moved/north-1"),
+        instanceId: movedOne.id,
+        instanceName: movedOne.name,
+        applicationId: movedOne.applicationId,
+        environmentId: movedOne.environmentId,
+        agentId: uuid("syd-01"),
+        placement: 1,
+        migrationId: uuid("migration/north"),
+        files: true,
+        volumes: [{name: "world", bytes: 912_680_960}],
+        filesBytes: 2_576_980_378,
+        measuredAt: ago(120),
+        reportedAt: ago(120),
+        acceptedAt: ago(115),
+        createdAt: ago(125),
+    },
+    {
+        id: uuid("moved/north-2"),
+        instanceId: movedTwo.id,
+        instanceName: movedTwo.name,
+        applicationId: movedTwo.applicationId,
+        environmentId: movedTwo.environmentId,
+        agentId: uuid("syd-01"),
+        placement: 1,
+        migrationId: uuid("migration/north-2"),
+        files: true,
+        volumes: [{name: "world", bytes: 624_951_296}],
+        filesBytes: 1_288_490_189,
+        measuredAt: ago(8),
+        reportedAt: ago(8),
+        createdAt: ago(10),
+    },
+];
+
+export const movedRetention: Schema<"MovedDataRetention"> = {days: 14, updatedAt: ago(60 * 24 * 3)};
+
+export const movedRetentionPreview: Schema<"MovedDataRetentionPreview"> = {
+    days: 7,
+    count: 1,
+    bytes: 3_489_660_338,
+    items: [moved[0]!],
+};
+
+export const instanceMigrations: Schema<"InstanceMigration">[] = [
+    {
+        id: uuid("migration/north"),
+        workspaceId: workspace.id,
+        kind: "relocate",
+        state: "started",
+        instanceId: movedOne.id,
+        targetInstanceId: movedOne.id,
+        sourceAgentId: uuid("syd-01"),
+        sourcePlacement: 1,
+        targetAgentId: uuid("syd-02"),
+        releaseId: movedOne.desired.releaseId,
+        transferId: uuid("transfer/migration-north"),
+        stopOperationId: uuid("operation/migration-stop"),
+        deployOperationId: uuid("operation/migration-deploy"),
+        sourceRunning: true,
+        targetRunning: true,
+        cancelling: false,
+        author: mira,
+        createdAt: ago(125),
+        updatedAt: ago(5),
+        switchedAt: ago(12),
+    },
+    {
+        id: uuid("migration/north-2"),
+        workspaceId: workspace.id,
+        kind: "relocate",
+        state: "failed",
+        instanceId: movedTwo.id,
+        targetInstanceId: movedTwo.id,
+        sourceAgentId: uuid("syd-01"),
+        sourcePlacement: 1,
+        targetAgentId: uuid("syd-02"),
+        releaseId: movedTwo.desired.releaseId,
+        sourceRunning: true,
+        targetRunning: true,
+        cancelling: false,
+        code: "source_changed",
+        message: "The data could not be copied.",
+        author: mira,
+        createdAt: ago(10),
+        updatedAt: ago(9),
+        finishedAt: ago(9),
+    },
+    {
+        id: uuid("migration/clone-north"),
+        workspaceId: workspace.id,
+        kind: "clone",
+        state: "accepted",
+        instanceId: movedOne.id,
+        targetInstanceId: uuid("instance/north/production/clone"),
+        sourceAgentId: uuid("syd-02"),
+        sourcePlacement: 2,
+        targetAgentId: uuid("syd-01"),
+        releaseId: movedOne.desired.releaseId,
+        sourceRunning: true,
+        targetRunning: true,
+        cancelling: false,
+        author: mira,
+        createdAt: ago(300),
+        updatedAt: ago(290),
+        acceptedAt: ago(290),
+        finishedAt: ago(290),
+    },
+];
+
 export const registries: Schema<"Registry">[] = [
     {host: "docker.io", username: "tidewater", updatedAt: ago(60 * 24 * 120)},
     {host: "ghcr.io", username: "tidewater-deploy", updatedAt: ago(60 * 24 * 6)},

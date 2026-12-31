@@ -405,8 +405,55 @@ func (cli *console) retained() *cobra.Command {
 				return show(cli, retentionPreview, preview)
 			}))
 
+	moved := leaf("moved", "List the data that relocations left on former machines.", 0,
+		func(ctx context.Context, _ []string) error {
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return err
+			}
+
+			response, err := fetch[client.RetainedDataList](
+				api.ListRetainedData(ctx, space, &client.ListRetainedDataParams{}),
+			)
+
+			if err != nil {
+				return err
+			}
+
+			items := response.value.Moved
+
+			if cli.flags.format == formatJSON || cli.flags.format == formatYAML {
+				raw, err := encode(items)
+
+				if err != nil {
+					return err
+				}
+
+				_, err = cli.structured(raw)
+
+				return err
+			}
+
+			if cli.flags.format == formatName {
+				for _, item := range items {
+					fmt.Fprintln(cli.streams.Output, printable(movedData.name(item)))
+				}
+
+				return nil
+			}
+
+			rows := make([][]string, len(items))
+
+			for index, item := range items {
+				rows[index] = movedData.row(item)
+			}
+
+			return cli.table(cli.streams.Output, movedData.titles, rows)
+		})
+
 	return group("data", "Inspect, move, clone, and delete what instances left behind.", list, cli.takeover(), remove,
-		migrationsList, migrationGet, move(client.Relocate, "relocate <instance> <agent>",
+		moved, migrationsList, migrationGet, move(client.Relocate, "relocate <instance> <agent>",
 			"Move an instance with its data to another agent."),
 		move(client.Clone, "clone <instance> <agent>", "Create a copy of an instance on an agent."),
 		accept, cancel, retention)

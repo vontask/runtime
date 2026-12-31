@@ -87,12 +87,6 @@ func (fake *fakeTransfers) last() (uuid.UUID, fleet.TreeTransferRequest) {
 	return id, fake.requests[id]
 }
 
-func (fake *fakeTransfers) count() int {
-	fake.mutex.Lock()
-	defer fake.mutex.Unlock()
-	return len(fake.order)
-}
-
 func (tenant *tenant) migrate(t *testing.T, status int, body object) generated.InstanceMigration {
 	t.Helper()
 	return call[generated.InstanceMigration](t, tenant, status, http.MethodPost, "/instance-migrations", body)
