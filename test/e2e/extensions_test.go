@@ -733,7 +733,7 @@ func TestExtensions(t *testing.T) {
 		response, err := http.Get(secondAddress + "/readyz")
 
 		if err != nil {
-			return false, nil
+			return false, stack.ctx.Err()
 		}
 
 		return response.StatusCode == http.StatusNoContent && response.Body.Close() == nil, nil
@@ -745,7 +745,7 @@ func TestExtensions(t *testing.T) {
 		t.Fatalf("second server theme file: %d", status)
 	}
 
-	status, reply, body = secondSession.callBackend(t, workspace, operationsID, "GET /status", nil)
+	status, _, body = secondSession.callBackend(t, workspace, operationsID, "GET /status", nil)
 
 	if status != http.StatusOK {
 		t.Fatalf("second server backend: %d %s", status, body)
@@ -794,7 +794,7 @@ func TestExtensions(t *testing.T) {
 		var counters document
 
 		if json.Unmarshal([]byte(raw), &counters) != nil {
-			return false, nil
+			return false, stack.ctx.Err()
 		}
 
 		return counters.number("checks") >= 1, nil
@@ -935,7 +935,7 @@ func TestExtensions(t *testing.T) {
 		t.Fatalf("reactivated activation: %v", reactivated)
 	}
 
-	status, reply, body = session.callBackend(t, workspace, notesID, "GET /notes", nil)
+	status, _, body = session.callBackend(t, workspace, notesID, "GET /notes", nil)
 
 	if status != http.StatusOK {
 		t.Fatalf("notes after reactivation: %d %s", status, body)
