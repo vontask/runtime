@@ -355,11 +355,6 @@ func New(
 		Networks: settings.Networks, Roots: settings.Roots,
 	})
 
-	extensionHandler := extensions.NewHandler(pool, extensions.Options{
-		Version: cmp.Or(settings.Updates.Version, build.Version()), Origin: settings.Origin.String(),
-		Disabled: settings.ExtensionsDisabled, Gate: gate, Vault: vault,
-	})
-
 	extensionDispatch, err := dispatch.New(pool, dispatch.Options{
 		Disabled: settings.ExtensionsDisabled, Logger: logger, Vault: vault, Registry: registry,
 	})
@@ -367,6 +362,11 @@ func New(
 	if err != nil {
 		return nil, err
 	}
+
+	extensionHandler := extensions.NewHandler(pool, extensions.Options{
+		Version: cmp.Or(settings.Updates.Version, build.Version()), Origin: settings.Origin.String(),
+		Disabled: settings.ExtensionsDisabled, Gate: gate, Vault: vault, Lifecycle: extensionDispatch,
+	})
 
 	domains := handlers{
 		identityHandler:   identities,

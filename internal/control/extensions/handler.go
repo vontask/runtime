@@ -54,6 +54,24 @@ type Options struct {
 
 	// Vault seals secret activation settings and opens them for dispatch. Secret settings cannot be written without it.
 	Vault *secrets.Vault
+
+	// Lifecycle receives bounded activate and deactivate calls after activation changes.
+	Lifecycle LifecycleCaller
+}
+
+// LifecycleCaller invokes the lifecycle handler of an activation's running backend when it exists.
+type LifecycleCaller interface {
+	Lifecycle(ctx context.Context, workspace uuid.UUID, activation uuid.UUID, event string) error
+}
+
+func (handler *Handler) notifyLifecycle(
+	ctx context.Context, workspace uuid.UUID, activation uuid.UUID, event string,
+) {
+	if handler.options.Lifecycle == nil || event == "" {
+		return
+	}
+
+	_ = handler.options.Lifecycle.Lifecycle(context.WithoutCancel(ctx), workspace, activation, event)
 }
 
 // Handler serves extension endpoints and package files.
