@@ -21,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/extension"
+	"github.com/vontask/runtime/internal/update"
 )
 
 type activationRecord struct {
@@ -152,6 +153,10 @@ func loadVersionRecord(
 }
 
 func runtimeCompatible(serverVersion string, manifest *extension.Manifest) bool {
+	if _, err := update.ParseVersion(serverVersion); err != nil {
+		return true
+	}
+
 	server, err := extension.ParseVersion(serverVersion)
 
 	if err != nil {

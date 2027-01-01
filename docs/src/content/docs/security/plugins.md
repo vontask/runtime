@@ -108,11 +108,25 @@ audit log. Packages that were installed before a key was revoked keep working.
 
 Activation belongs to one workspace and one scope inside it, which may be the workspace root, a group, an application,
 or an instance's place in the hierarchy. Installation-wide package and theme management is available in the dashboard
-under **Settings**, **Extensions**. The steps below activate and manage a plugin in a workspace with the command line.
+under **Settings**, **Extensions**. Activations are managed under **Plugins** in the workspace navigation.
 
-Let the workspace be selected by your context, `--workspace`, or `RUNTIME_WORKSPACE`. List the installed plugins that
-this workspace can activate. Only compatible versions are offered, without installation digests or other workspaces'
-information:
+In the dashboard, open **Plugins** in the workspace navigation. The page lists **Activated plugins**, and for a person
+who may manage the workspace root it also lists **Available plugins**, the installed plugins that are ready to
+activate. Choose **Activate** beside a compatible plugin; the button is unavailable for a plugin marked **Incompatible
+with this server**. In the **Activate <name>** dialog, choose a **Scope** from the scopes you may manage. The hint
+explains that the plugin applies at that scope and everything beneath it in the workspace. The workspace root is shown
+as `<workspace> (whole workspace)` and other choices as `<name> (<kind>)`. Choose **Request activation**. The
+dashboard opens the activation page and reports that the request is ready to review. Each entry under **Activated
+plugins** shows the plugin's name, package identifier, version, publisher and scope, with a status such as **Active**,
+**Waiting for approval**, **Update waiting for approval**, **Degraded**, or **Inactive**, and a **Manage** link.
+
+An empty **Activated plugins** list says that no plugins are activated in the workspace yet. An empty **Available
+plugins** list says that no plugins are installed on the server, and an installation administrator also sees **Open
+extension settings**.
+
+From the command line, let the workspace be selected by your context, `--workspace`, or `RUNTIME_WORKSPACE`. List the
+installed plugins that this workspace can activate. Only compatible versions are offered, without installation digests
+or other workspaces' information:
 
 ```cli
 runtime plugin available
@@ -141,6 +155,26 @@ runtime plugin list
 runtime plugin show <activation-id>
 ```
 
+### Where plugin pages, widgets, and panels appear
+
+Only an **Active** activation places its dashboard parts. Runtime provides these locations:
+
+- A `workspace.page` adds an entry to the workspace navigation, below the built-in areas. The entry uses the point's
+  navigation label, or its title when no label is set, with the optional icon. Selecting it opens a page headed with
+  the point's title and a **Plugins** breadcrumb. Workspace pages are listed for activations that apply at the
+  workspace root.
+- A `workspace.overview.widget` appears as a titled section on the workspace overview page, below the overview's other
+  content, with the point's title as the section heading.
+- A `group.page.panel` or `application.page.panel` appears as a titled section on the corresponding group or
+  application page, below that page's views, with the point's title as the section heading.
+- An `instance.page.panel` appears as a titled section on the instance page, below the instance's tab content, with the
+  point's title as the section heading.
+
+Above each placed part is a line showing the plugin name and version, **Experimental plugin**, and a **Manage plugin**
+link to the activation page. A part does not appear for a **Degraded** or **Inactive** activation, in safe mode, or
+while extensions are switched off for the installation. A frame that does not become ready within five seconds is
+replaced by an error card with a link to the plugin's management page, and the surrounding page continues to work.
+
 ### Review permissions and outbound hosts
 
 An activation asks for each item separately, and a person approves each one:
@@ -159,7 +193,19 @@ Backend memory and call deadline are checked against their bounds when the packa
 are part of the manifest rather than separate approvals. A plugin cannot request permissions that reveal stored secret
 values, and installation administration is never available to a plugin.
 
-Through the API or the command line, review the requests of an activation and approve, reject, or withdraw each one.
+Through the dashboard, the API, or the command line, review the requests of an activation and approve, reject, or
+withdraw each one.
+
+In the dashboard, choose **Manage** beside a plugin under **Plugins**, or follow a link to its activation page. Under
+**Permissions and requests**, each pending request shows its kind (**Permission**, **Outbound host**, **Event**,
+**Schedule**, or **Storage**), the version it was requested for, a title such as **Connect to status.example.com**, and
+an explanation. Choose **Approve** or **Reject** beside a request. When more than one request is waiting and you may
+approve every one of them, **Approve all requests** decides them all. Approved requests are listed under **Approved
+requests**, each with a **Withdraw** button, and rejected or withdrawn requests appear under **Earlier decisions**.
+The buttons are available to a person who may manage the activation's scope and, for a permission, holds that
+permission there; otherwise the page explains which permission is missing or that only such a person can decide the
+requests.
+
 List the requests and their identifiers with the API:
 
 ```api
@@ -177,10 +223,11 @@ runtime plugin reject <activation-id> <approval-id> --reason "The host is not ne
 ```
 
 Approving the last pending request makes the activation `active`, or switches it to the newer version when it was
-waiting on an update. Rejecting any request of a first activation removes it. Rejecting a request of a pending update
-cancels that update and leaves the previous version running. An approved request can be withdrawn through the API;
-withdrawal takes effect immediately, so the plugin loses that permission, host, event, schedule, or storage amount at
-once.
+waiting on an update. Rejecting any request of a first activation removes it, and the dashboard returns to the
+**Plugins** list. Rejecting a request of a pending update cancels that update and leaves the previous version running.
+An approved request can be withdrawn in the dashboard with **Withdraw**, or through the API; withdrawal takes effect
+immediately, so the plugin loses that permission, host, event, schedule, or storage amount at once. The command line
+has no separate withdraw command.
 
 A plugin acts as its own principal, so the audit log names the plugin as the actor. When a person triggers a call, the
 call also needs that person's own permission: the effective permission is the intersection of what the plugin was
@@ -195,7 +242,22 @@ defaults, allowed values, bounds, and required flags. Values are validated again
 version. Reading settings returns the non-secret values, including defaults, and for each secret setting only whether
 a value is stored.
 
-Read settings and change non-secret values from the command line. The file may be JSON or YAML and holds an object of
+In the dashboard, open the activation page and find the **Settings** section. Its note reads that values apply to this
+activation and that secret settings are write-only and never displayed. Each field is labelled with the manifest's
+label, or its key when there is no label, and carries marks such as **Required**, a default value, a range such as
+**From 5 to 300**, **Write-only**, or **Stored in plain text**. Change the values you need and choose **Save
+settings**. For a choice or other optional non-secret field, **Use the default** or an empty field removes the stored
+value. A plugin with nothing
+to configure says **This plugin has no settings.** If you may not manage the activation's scope, the fields are
+disabled and the page says that only someone who may manage this scope can change the settings.
+
+A secret setting is never shown again. Before any value is stored, the field says **No value is stored yet.** Once a
+value is stored, it says **A value is stored. It is never shown again, and saving a new value replaces it.** Enter a
+new value to set or replace the secret, or tick **Remove the stored value** to delete it, then choose **Save
+settings**. Secret settings are encrypted with the installation's master key; an API token or a plugin cannot write
+one.
+
+The command line reads settings and changes non-secret values. The file may be JSON or YAML and holds an object of
 setting values; settings it omits stay as they are, and a `null` value removes a key:
 
 ```cli
@@ -206,18 +268,19 @@ runtime plugin settings <activation-id>
 runtime plugin settings <activation-id> --file settings.yaml
 ```
 
-Secret settings are encrypted with the installation's master key and are never returned to anyone. Only a signed-in
-person with a browser session can set one, from the dashboard; an API token or a plugin cannot write a secret setting.
-The command line reads settings and changes non-secret values.
-A backend reads its secret settings only through the host call for the named setting of its own activation. Audit
-records for a settings change list the keys that changed and never their values.
+Only a signed-in person with a browser session can set a secret setting, from the dashboard. A backend reads its
+secret settings only through the host call for the named setting of its own activation. Audit records for a settings
+change list the keys that changed and never their values.
 
 ## Updates, rollback, and recovery
 
 ### Update to a new version
 
-Installing a newer package version makes it available; it does not change running activations. A workspace manager
-switches an activation to an installed version with the command line:
+Installing a newer package version makes it available; it does not change running activations. In the dashboard, open
+the activation page and find **Version and dashboard parts**. When a newer compatible version is installed and the
+activation is not already waiting for approval or an update, the page offers **Update to <version>**. Use it to switch
+this activation to that version. A workspace manager can also switch an activation to an installed version with the
+command line:
 
 ```cli
 runtime plugin update <activation-id> --version 1.3.0
@@ -225,15 +288,20 @@ runtime plugin update <activation-id> --version 1.3.0
 
 Without `--version`, Runtime chooses the highest installed compatible version. If the new version requests nothing
 beyond the approvals already granted, the switch happens at once in one transaction and the previous version stays
-available for rollback. If it requests anything more, the activation enters `update_pending`: the old version keeps
-serving, the additional requests wait for approval, and the update completes only after all of them are approved.
-Rejecting one of those requests cancels the pending update and keeps the old version running.
+available for rollback. If it requests anything more, the activation enters `update_pending`, shown in the dashboard as
+**Update waiting for approval**: the old version keeps serving, the additional requests wait for approval under
+**Permissions and requests**, and the update completes only after all of them are approved. Rejecting one of those
+requests cancels the pending update and keeps the old version running.
 
 ### Roll back
 
 A rollback returns an activation to a version it previously ran and was approved for, without asking for approval
 again. It is refused if that version was removed, is no longer compatible with the server or its dependencies, or
 would break another activation that depends on this plugin.
+
+In the dashboard, **Version and dashboard parts** says when a previous version is kept for a rollback and offers
+**Roll back to <previous version>** for an **Active**, **Degraded**, or **Inactive** activation. That button restores
+the version the page names. In the command line:
 
 ```cli
 runtime plugin rollback <activation-id>
@@ -252,24 +320,33 @@ Deactivating stops a plugin from serving its pages, receiving events and schedul
 and settings remain, and its approvals are reused when it is reactivated, provided they still match the current
 version.
 
+On the activation page in the dashboard, choose **Deactivate** while the activation is **Active**, **Degraded**, or
+**Update waiting for approval**. The page then shows **Inactive**, and notes that it was deactivated by a person and
+that its stored data and settings are kept. On the command line:
+
 ```cli
 runtime plugin deactivate <activation-id>
 ```
 
-Reactivate a disabled activation by setting its state back to `active` through the API; an activation whose current
-version needs approvals that are no longer approved returns to waiting instead. The command-line activation commands
-do not include a separate reactivation command.
+For an **Inactive** activation, the dashboard offers **Activate again**, which returns it to **Active** or, when the
+current version needs approvals that are no longer approved, to **Waiting for approval**. Through the API, set its
+state back to `active`. The command-line activation commands do not include a separate reactivation command.
 
 When a backend repeatedly fails, its circuit opens. Five failures within one minute mark the activation `degraded`
 with a reason, and calls are refused with `extension_degraded` until the cool-down expires or a person retries. Each
 further failure doubles the cool-down, up to one hour. Backend calls have a deadline and a memory limit, and a trap,
-timeout, out-of-memory stop, or failed host call counts as a failure. Retry a degraded activation explicitly:
+timeout, out-of-memory stop, or failed host call counts as a failure. In the dashboard a degraded activation is shown
+as **Degraded**, with the reason, its failure count when it has failed, when calls stay refused unless someone retries
+sooner, and the note that its dashboard parts are not loaded. Choose **Retry** on the activation page, or retry
+explicitly from the command line:
 
 ```cli
 runtime plugin retry <activation-id>
 ```
 
-Read recent log lines from the activation's backend; log lines are retained for seven days:
+In the dashboard, **Recent logs** on the activation page shows the lines the plugin wrote, newest first, with their
+time, level, and message. The section explains that lines are kept for seven days and offers a **Refresh** button.
+Read the same lines from the command line:
 
 ```cli
 runtime plugin logs <activation-id>
@@ -290,8 +367,14 @@ runtime plugin call <activation-id> --operation listInstances --parameters '{"wo
 
 Removing an activation deletes its settings, approvals, schedules, event deliveries, and logs. Its audit history
 remains. Storage belongs to the package and scope rather than to the activation record, so it survives updates,
-deactivation, and removal by default for a future activation of the same plugin at the same scope. To discard it as
-well, say so explicitly when removing:
+deactivation, and removal by default for a future activation of the same plugin at the same scope.
+
+On the activation page in the dashboard, choose **Remove**. The **Remove <name>** dialog warns that removal deletes the
+activation from the workspace and cannot be undone, that the plugin stops running and its dashboard parts are removed
+from every page, and that its approved requests and settings are discarded. Leave **Also delete the data this plugin
+stored in the workspace** clear to keep stored data for a future activation of the same plugin at the same scope, or
+tick it to delete the data as well. The dialog confirms with **Remove plugin** or **Remove plugin and delete data**
+when the box is ticked. From the command line:
 
 ```cli
 runtime plugin remove <activation-id>
