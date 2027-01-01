@@ -807,6 +807,29 @@ a conflict.
 
 **Covered by:** `TestLaterEditContinuesAnEarlierOne` in `internal/control/loop`
 
+### RC-LOOP-16
+
+**Disposition:** introduce. Reloading through a validation hook reloads everything after every change, and reloading
+whatever a publisher named reloads parts whose files never arrived.
+
+**Required:** A change hook runs only for files that the agent really wrote or removed on that instance, once for each
+application of them, and only while the same process continues. A failed or interrupted hook stays pending.
+
+**Covered by:** `TestChangeHooksRunForTheFilesReallyWritten`, `TestAFailedChangeHookKeepsTheFiles`, and
+`TestAnInterruptedChangeHookRunsAgainOnlyWhenRepeatable` in `internal/agent`
+
+**Contract:** [Change hooks](deployment-rollouts.md#change-hooks)
+
+### RC-LOOP-17
+
+**Disposition:** introduce. Putting the previous files back leaves an application that had loaded the new ones on them.
+
+**Required:** When files return, the hooks that had begun run once more as the previous release defines them.
+
+**Covered by:** `TestAChangeHookCanReturnThePreviousFiles` in `internal/agent`
+
+**Contract:** [Change hooks](deployment-rollouts.md#change-hooks)
+
 ## Publication And Conflicts
 
 ### RC-PUB-01

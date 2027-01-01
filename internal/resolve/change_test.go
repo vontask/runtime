@@ -49,7 +49,7 @@ func TestInvalidChangeHooksAreRefused(t *testing.T) {
 		rule + `"paths":["a"],"retries":1}}}}}`:                                                                      "retries needs repeatable",
 		`{"image":"a","hooks":{"changes":{"mode":"later"}}}`:                                                         "hooks.changes.mode",
 		`{"image":"a","hooks":{"changes":{"rules":{"Tide":{"paths":[]}}}}}`:                                          "invalid name",
-		`{"image":"a","hooks":{"changes":{"rules":{"tide":{"kind":"console","input":"${missing}","paths":["a"]}}}}}`: "missing",
+		`{"image":"a","hooks":{"changes":{"rules":{"tide":{"kind":"console","input":"${missing}","paths":["a"]}}}}}`: "No entry defines",
 	} {
 		_, violations := Resolve(Input{Chain: chain, Layers: []Layer{layer("app", workload(declared))}})
 		found := slices.ContainsFunc(violations, func(violation Violation) bool {

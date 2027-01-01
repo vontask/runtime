@@ -97,6 +97,9 @@ Every open operation of the instance ends first.
 - `deploy` ensures the instance exists with the release's workload definition, promotes the release, starts it if it
   should be running, and waits for readiness. With `live` it keeps the running application and changes only its files, or
   fails with `restart_required`. `deployment-rollouts.md` defines when.
+- `run-hooks` runs the change hooks that its selection names and changes no files and no process. A deployment can carry
+  `changeHooks`, which replaces the configured modes. A result lists what became of each matching hook, and an instance
+  report lists the hooks that wait. `deployment-rollouts.md` defines both. The server bounds and checks what it stores.
 - `start`, `stop`, and `restart` change only the process. `start` also returns traffic to a running application that a
   failed hook left without it.
 - `remove` deletes the provider's instance and moves its files to a dated retention directory. Before the move it erases
@@ -176,6 +179,9 @@ that the agent holds, and a higher one asks it to read `GET /agent/v1/policies`.
 or that the server could not tell. It confirms nothing and discards nothing. `disconnected-operation.md` defines the
 bundle.
 
+The capability `change_hooks` says that the agent runs change hooks. Without it `run-hooks` is refused, and a release
+with change hooks has a manifest format that the agent does not accept.
+
 The capability `loop` says that the agent acts on `loop` policies. It sends the live changes that it finds to
 `POST /agent/v1/observations`, in bounded requests:
 
@@ -238,6 +244,7 @@ format it does not know before it changes anything, instead of leaving out what 
 | 4 | Limits, volumes, and crash policies |
 | 5 | Procedures, console stop requests and readiness, and settings |
 | 6 | Application metrics |
+| 8 | Change hooks |
 
 **Refusal.** A provider checks a release before the agent downloads, creates, or stops anything. A setting it cannot
 apply fails the deployment with `invalid_release`, and is never ignored.

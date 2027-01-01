@@ -127,7 +127,8 @@ another one that returns every instance to the release that was active before. I
 A deployment with `live` replaces files without stopping the application. Live application creates one by itself, as
 `loop-synchronisation.md` describes, and a person can request one with `live`. Any other deployment leaves an application
 running only if its workload sets `live`. A request whose release differs in more than files and change hooks is refused
-with `restart_required`.
+with `restart_required`. The request is also refused with `not_deployed` while nothing is active, and with
+`agent_unsupported` while an agent of the target would restart the application.
 
 It keeps to the gate, `maxUnavailable`, readiness, and the failure threshold like any other. It was compared with the
 release that was active at the time, so starting it after another deployment has begun or finished fails with
