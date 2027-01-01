@@ -336,6 +336,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             ? finishedAt === undefined
             : states.includes(state)));
     },
+    // Only the tests about file jobs put any there.
+    "file-jobs": () => page([]),
     registries: () => page(data.registries),
     datastores: (_, [, id, part, , action]) => {
         if (id === undefined) {

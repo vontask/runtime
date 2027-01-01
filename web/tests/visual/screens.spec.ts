@@ -1242,6 +1242,26 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "files-jobs",
+        path: `${PEER}/files`,
+        overrides: {"file-jobs": {items: data.fileJobs}},
+        act: async page => {
+            const jobs = page.getByRole("region", {name: "File jobs"});
+
+            await expect(jobs.getByRole("status").first()).toContainText("3 file jobs are running");
+
+            await expect(jobs.getByRole("button", {name: "Cancel: Compress world into world-season-4.tar.gz"}))
+                .toBeVisible();
+
+            await expect(jobs.getByText("Cancels when the agent returns")).toBeVisible();
+            await expect(jobs.getByText("Some entries are gone, and the rest is back in place.")).toBeVisible();
+            await expect(jobs.getByText("Copy notes.txt to notes-copy.txt")).toBeHidden();
+
+            await jobs.getByRole("button", {name: "Show earlier file jobs"}).click();
+            await expect(jobs.getByText("Copy notes.txt to notes-copy.txt")).toBeVisible();
+        },
+    },
+    {
         name: "files-copy",
         path: `${PEER}/files`,
         act: async page => {

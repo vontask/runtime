@@ -2124,6 +2124,89 @@ function transfer(name: string, {size = 48.2 * GIB, ...extra}: TransferChange): 
     };
 }
 
+function fileJob(name: string, extra: Partial<Schema<"FileJob">>): Schema<"FileJob"> {
+    return {
+        id: uuid(`file-job/${name}`),
+        instanceId: uuid("instance/north/production/1"),
+        applicationId: apps.north.id,
+        environmentId: production.id,
+        agentId: uuid("file-job/agent"),
+        action: "copy",
+        state: "running",
+        phase: "preparing",
+        cancelling: false,
+        connected: true,
+        replace: false,
+        managed: false,
+        concealed: false,
+        items: 0,
+        bytes: 0,
+        changed: 0,
+        skipped: 0,
+        partial: false,
+        author: {kind: "user", id: uuid("transfer/author"), name: "Wren Halloran"},
+        createdAt: ago(6),
+        startedAt: ago(6),
+        expiresAt: ago(-60 * 24),
+        ...extra,
+    };
+}
+
+export const fileJobs: Schema<"FileJob">[] = [
+    fileJob("compress", {
+        action: "compress",
+        paths: ["world"],
+        target: "world-season-4.tar.gz",
+        items: 1840,
+        totalItems: 5212,
+        bytes: 7.4 * GIB,
+        totalBytes: 21.9 * GIB,
+    }),
+    fileJob("delete", {
+        action: "delete",
+        phase: "erasing",
+        paths: ["cache", "logs"],
+        items: 48_210,
+        totalItems: 61_004,
+        cancelling: true,
+        connected: false,
+    }),
+    fileJob("fetch", {
+        action: "fetch",
+        state: "queued",
+        source: "https://example.com",
+        path: "maps",
+        createdAt: ago(2),
+    }),
+    fileJob("stopped", {
+        action: "delete",
+        state: "cancelled",
+        paths: ["archive"],
+        items: 210,
+        totalItems: 940,
+        partial: true,
+        createdAt: ago(30),
+        finishedAt: ago(20),
+    }),
+    fileJob("full", {
+        action: "extract",
+        state: "failed",
+        path: "terrain-pack.zip",
+        target: "maps",
+        code: "outcome_unknown",
+        partial: true,
+        createdAt: ago(50),
+        finishedAt: ago(40),
+    }),
+    fileJob("brief", {
+        state: "succeeded",
+        path: "notes.txt",
+        target: "notes-copy.txt",
+        createdAt: ago(55),
+        finishedAt: ago(55),
+    }),
+];
+
 export const transfers: Schema<"Transfer">[] = [
     transfer("world/region.tar", {
         received: 19.6 * GIB,

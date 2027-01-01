@@ -20,13 +20,14 @@ import {
     parseMode,
 } from "./file-path";
 import type {StartDownload} from "./file-download";
+import {isWorking, runJob, titleJob, type FileJob} from "./file-job";
 import type {UploadChoices} from "./file-upload";
 import {ConfigurationLink, ManagedNotice} from "./managed-notice";
 import type {SessionAccess} from "./session-access";
 import {explainSession} from "./session-text";
 
 type Entry = Schema<"FileEntry">;
-type Change = Schema<"FileChange">;
+type Change = Schema<"FileChange"> | FileJob;
 
 /** What every dialog needs to know about where it acts. */
 export interface FilePlace {
@@ -36,6 +37,10 @@ export interface FilePlace {
     /** The volume that holds the folder, or undefined for the live directory. */
     readonly volume: string | undefined;
     readonly download: StartDownload;
+}
+
+function locate(workspaceId: string, {instance, volume}: FilePlace) {
+    return {workspaceId, instanceId: instance.id, volume};
 }
 
 interface DialogProps {
@@ -81,13 +86,19 @@ function ChangeDialog(props: ChangeProps): ReactElement {
     const mutation = useMutation({
         mutationFn: () => send({managed: owned, replace: exists}),
         onSuccess: change => {
-            announce(describe(change));
+            announce("state" in change && isWorking(change)
+                ? `${titleJob(change)}: this continues in the background`
+                : describe(change));
+
             onDone?.();
             onClose();
         },
         onError: failure => setChangeRefusal({subject, error: failure}),
         // A lost answer does not mean that nothing changed.
-        onSettled: () => client.invalidateQueries({queryKey: ["live", id, instance.id, "listing"]}),
+        onSettled: () => Promise.all([
+            client.invalidateQueries({queryKey: ["live", id, instance.id, "listing"]}),
+            client.invalidateQueries({queryKey: ["live", id, instance.id, "jobs"]}),
+        ]),
     });
 
     return (
@@ -265,10 +276,12 @@ export function CopyDialog({place, entry, onDone, onClose}: EntryProps): ReactEl
             subject={target}
             replaceable
             blocked={blocked}
-            send={choices => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/copy", {
-                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
-                body: {path, target, ...choices},
-            }))}
+            send={choices => runJob(locate(id, place), {
+                action: "copy",
+                path,
+                target,
+                ...choices,
+            })}
             describe={() => `${entry.name} copied to ${target}`}
             {...(onDone === undefined ? {} : {onDone})}
             onClose={onClose}
@@ -329,10 +342,12 @@ export function FetchDialog({place, onClose}: DialogProps): ReactElement {
             subject={`${address.trim()}:${target}`}
             replaceable
             blocked={urlMistake !== undefined || nameMistake !== undefined}
-            send={choices => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/fetch", {
-                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
-                body: {url: address.trim(), path: target, ...choices},
-            }))}
+            send={choices => runJob(locate(id, place), {
+                action: "fetch",
+                url: address.trim(),
+                path: target,
+                ...choices,
+            })}
             describe={() => trimmed === ""
                 ? `Fetched into ${place.folder === "" ? nameRoot(place.volume) : place.folder}`
                 : `${trimmed} fetched`}
@@ -451,10 +466,11 @@ export function DeleteDialog({place, entries, onDone, onClose}: SelectionProps):
             several={entries.length > 1 || folders}
             path={paths[0]}
             subject="delete"
-            send={({managed}) => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/delete", {
-                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
-                body: {paths, managed},
-            }))}
+            send={({managed}) => runJob(locate(id, place), {
+                action: "delete",
+                paths,
+                managed,
+            })}
             describe={() => `${title} deleted`}
             onDone={onDone}
             onClose={onClose}
@@ -490,10 +506,12 @@ export function CompressDialog({place, entries, onDone, onClose}: SelectionProps
             subject={target}
             replaceable
             blocked={mistake !== undefined}
-            send={({replace}) => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/compress", {
-                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
-                body: {paths: entries.map(entry => joinPath(place.folder, entry.name)), target, replace},
-            }))}
+            send={({replace}) => runJob(locate(id, place), {
+                action: "compress",
+                paths: entries.map(entry => joinPath(place.folder, entry.name)),
+                target,
+                replace,
+            })}
             describe={({skipped}) => skipped === 0
                 ? `${name.trim()} created`
                 : `${name.trim()} created. Left out: ${skipped} ${skipped === 1 ? "entry" : "entries"}`}
@@ -533,10 +551,13 @@ export function ExtractDialog({place, entry, onDone, onClose}: EntryProps): Reac
             action="Extract"
             several
             subject={`${replace}:${target}`}
-            send={({managed}) => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/extract", {
-                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
-                body: {path: joinPath(place.folder, entry.name), target, replace, managed},
-            }))}
+            send={({managed}) => runJob(locate(id, place), {
+                action: "extract",
+                path: joinPath(place.folder, entry.name),
+                target,
+                replace,
+                managed,
+            })}
             describe={({changed}) => `${changed} ${changed === 1 ? "file" : "files"} extracted from ${entry.name}`}
             {...(onDone === undefined ? {} : {onDone})}
             onClose={onClose}
