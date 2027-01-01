@@ -137,7 +137,8 @@ func (handler *Handler) CollectAssets(ctx context.Context) error {
 }
 
 func (handler *Handler) collectWorkspace(ctx context.Context, workspace uuid.UUID) error {
-	// A publication locks versions in this order as well, so the two cannot deadlock. What it holds waits for the next round.
+	// A publication locks versions in this order as well, so the two cannot deadlock. What it holds waits for the next
+	// round.
 	const mark = `
 		WITH chosen AS (
 			SELECT v.asset_id, v.version FROM asset_versions v
