@@ -67,6 +67,7 @@ you are changing.
 - [`+docs/panel-imports.md`](+docs/panel-imports.md): panel connections, dry-run plans, idempotent definition import, and unsupported items.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.
 - [`+docs/loop-synchronisation.md`](+docs/loop-synchronisation.md): live changes, safeguards, live application, and discovery.
+- [`+docs/extensions.md`](+docs/extensions.md): branding, themes, packages, plugin sandboxes, plugin permissions, the dashboard bridge, and safe mode.
 - [`+docs/sensitive-values.md`](+docs/sensitive-values.md): detecting and adopting credentials, and converting variables.
 - [`+docs/git-mirroring.md`](+docs/git-mirroring.md): one-way copies of configuration in Git, their format, and recovery.
 - [`+docs/audit-log.md`](+docs/audit-log.md): coverage, attribution, integrity, and failure behaviour.
