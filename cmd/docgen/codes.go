@@ -151,6 +151,7 @@ var violations = map[string]string{
 	"invalid_patch":        "The patch itself is malformed.",
 	"invalid_path":         "A path is absolute, leaves the directory, or contains forbidden characters.",
 	"invalid_workload":     "The workload contains an unknown field or a value that is not allowed.",
+	"workload_incomplete":  "The workload of an application has no image, although the provider of its target needs one.",
 	"mandatory_override":   "The entry contradicts a mandatory one further up. The message names the place.",
 	"patch_conflict":       "The inherited file no longer contains what the patch was written for.",
 	"patch_on_asset":       "An asset cannot be patched.",

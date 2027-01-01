@@ -338,8 +338,17 @@ func (bench *Workbench) TryChanges(
 		targets[index] = target{scope: bench.target.scope, environment: environment}
 	}
 
-	err := drafted.resolveTargets(ctx, source, targets, func(index int, before resolution, after resolution) {
-		problems[index] = drafted.describeViolations(targets[index], after.violations, before.violations)
+	providers, err := loadProviders(ctx, source, drafted.workspace, targets)
+
+	if err != nil {
+		return Trial{}, err
+	}
+
+	err = drafted.resolveTargets(ctx, source, targets, func(index int, before resolution, after resolution) {
+		problems[index] = slices.Concat(
+			drafted.describeViolations(targets[index], after.violations, before.violations),
+			drafted.describeIncomplete(targets[index], providers[targets[index]], before, after),
+		)
 
 		// Each index is visited once, and only one of them is the target.
 		if targets[index] == bench.target {

@@ -71,6 +71,8 @@ const (
 	CodeValue = "variable_invalid"
 
 	CodeSecret = "secret_in_setting"
+
+	CodeIncomplete = "workload_incomplete"
 )
 
 // Input describes one target. Resolution does not modify it.

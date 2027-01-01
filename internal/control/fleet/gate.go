@@ -18,6 +18,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/idempotency"
 	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/resolve"
 )
 
 // awaiting is the state of a deployment that has not started, or that the gate held again.
@@ -188,6 +189,10 @@ func (handler *Handler) createDeployment(
 		return uuid.Nil, uuid.Nil, fault.Conflict("instance_held", "An instance of this target is on administrative hold.")
 	}
 
+	if err := handler.checkImage(ctx, tx, owner, release); err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+
 	if choice.live {
 		if err := handler.checkLive(ctx, tx, owner, release); err != nil {
 			return uuid.Nil, uuid.Nil, err
@@ -209,6 +214,22 @@ func (handler *Handler) createDeployment(
 	}
 
 	return id, owner.id, handler.StartDeployment(ctx, tx, workspace, id)
+}
+
+// checkImage refuses a release that the provider of the target cannot run. The target may have been added, or given
+// another provider, after the release was made.
+func (handler *Handler) checkImage(ctx context.Context, tx pgx.Tx, owner *target, release uuid.UUID) error {
+	manifest, _, err := handler.loader(ctx, tx, owner.workspace, release)
+
+	if err != nil {
+		return fmt.Errorf("load release %s: %w", release, err)
+	}
+
+	if found := resolve.CheckImage(manifest.Workload, owner.provider); len(found) > 0 {
+		return fault.Unprocessable(found[0].Code, found[0].Message)
+	}
+
+	return nil
 }
 
 // draft is a deployment that is about to exist.

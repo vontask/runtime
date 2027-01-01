@@ -43,6 +43,12 @@ A workload entry can pin a version of a template, whose content then lies beneat
   hook, set the fields of the old kind to `null`, because a hook with fields of two kinds is invalid. `volumes` is a
   list, so a layer that sets it replaces every inherited volume.
 
+  Resolution requires no `image`, because a group, a template, or an application without a target may leave it out. A
+  target whose provider is not `files` does need one. Preview and publication report its absence as
+  `workload_incomplete`, and releasing or deploying such an application fails with that code. Publication is refused
+  only when the draft removes the image, or when the application starts to declare a workload of its own without one.
+  An application that already had no image is reported without blocking.
+
 Paths are relative and slash-separated. Empty segments, `.`, `..`, backslashes, control characters, drive prefixes, and
 a leading `.runtime` segment are invalid. Resolution rejects two paths that differ only by case or where one path is
 a parent directory of another, because such trees cannot be written identically on every filesystem.

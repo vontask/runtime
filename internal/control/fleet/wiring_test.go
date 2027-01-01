@@ -49,6 +49,7 @@ func TestWholeControlPlane(t *testing.T) {
 	for _, change := range []object{
 		{"scopeId": application.ID, "kind": "file", "path": "a.txt", "file": object{"text": "${token}", "template": true}},
 		{"scopeId": application.ID, "kind": "variable", "path": "token", "variable": object{"secret": object{"id": secret.ID}}},
+		{"scopeId": application.ID, "kind": "workload", "path": "workload", "workload": object{"image": "app:1"}},
 	} {
 		controltest.Expect[any](t, root, 200, http.MethodPut, path+"/changes", change)
 	}

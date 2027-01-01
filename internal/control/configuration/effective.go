@@ -76,6 +76,16 @@ func ResolveRevision(
 		return Resolution{}, err
 	}
 
+	providers, err := loadProviders(ctx, source, workspace, []target{chosen})
+
+	if err != nil {
+		return Resolution{}, err
+	}
+
+	// Only a release needs a workload that can run. Views of the configuration still show an incomplete one.
+	incomplete := resolve.CheckImage(focused.after.result.Manifest.Workload, providers[chosen])
+	focused.after.violations = append(focused.after.violations, incomplete...)
+
 	if err := focused.rejectViolations(); err != nil {
 		return Resolution{}, err
 	}

@@ -101,6 +101,7 @@ The preview names each problem together with the file or variable that causes it
 | --- | --- |
 | `variable_undefined` | Define the variable at the application or above, or correct the spelling of `${…}` in the file |
 | `invalid_workload` | Correct the field that the message names. The [configuration reference](/docs/runtime/reference/api) lists all fields |
+| `workload_incomplete` | The provider of the application's target needs an image. Set `image` in the workload of the application, or of a group above it |
 | `mandatory_override` | Somebody has fixed this value further up. Change it there, or remove your entry |
 | `patch_without_base`, `patch_conflict` | The inherited file is missing or has changed. Look at the effective file and adapt the patch |
 | `credentials_detected` | A file contains something that looks like a password. [Store it as a secret](/docs/runtime/configuration/secrets), or allow it if it is harmless |

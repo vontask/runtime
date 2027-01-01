@@ -344,10 +344,18 @@ func (snapshot *snapshot) measureTargets(
 ) ([]generated.PreviewItem, []generated.Violation, error) {
 	summaries := make([]generated.PreviewItem, len(targets))
 	problems := make([][]generated.Violation, len(targets))
+	providers, err := loadProviders(ctx, source, snapshot.workspace, targets)
+
+	if err != nil {
+		return nil, nil, err
+	}
 
 	visit := func(index int, before resolution, after resolution) {
 		summaries[index] = snapshot.summariseTarget(targets[index], before, after)
-		problems[index] = snapshot.describeViolations(targets[index], after.violations, before.violations)
+		problems[index] = slices.Concat(
+			snapshot.describeViolations(targets[index], after.violations, before.violations),
+			snapshot.describeIncomplete(targets[index], providers[targets[index]], before, after),
+		)
 
 		inspect(index, before, after)
 	}
@@ -584,7 +592,7 @@ func (snapshot *snapshot) violationKeys(violation resolve.Violation) []string {
 		}
 	}
 
-	if violation.Code == resolve.CodeWorkload {
+	if violation.Code == resolve.CodeWorkload || violation.Code == resolve.CodeIncomplete {
 		key += "\n" + violation.Message
 	}
 
