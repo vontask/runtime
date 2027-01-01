@@ -88,6 +88,11 @@ Completing such an upload returns a version whose `verification` is `declared`. 
 version has no content that anyone could read, and only drafts can refer to it. A version that fails stays in history as
 `failed` and never becomes usable. `asset.confirmed` and `asset.rejected` record the outcome in the audit log.
 
+Every new version is then examined for credentials, as
+[Sensitive Values](sensitive-values.md#content-that-people-enter) defines. Completing an upload waits up to 15 seconds
+for the result and otherwise returns an `examination` of `pending`, which the server continues in the background. A
+version that is `held` can be downloaded and drafted, but cannot be published until its findings are allowed.
+
 Content that the workspace already had is noticed only after every byte has arrived. Skipping the transfer would tell
 anyone who can upload whether the workspace holds a file with a given digest. Content equal to an asset's newest version
 adds no version.

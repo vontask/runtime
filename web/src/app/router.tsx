@@ -28,6 +28,7 @@ import {LoopPage} from "@/features/loop/loop-page";
 import {OverviewPage} from "@/features/overview/overview-page";
 import {ReleasePage} from "@/features/releases/release-page";
 import {ScopePage} from "@/features/scopes/scope-page";
+import {CredentialProvider} from "@/features/secrets/credential-gate";
 import {SecretsPage} from "@/features/secrets/secrets-page";
 import {InstancePage} from "@/features/sessions/instance-page";
 import {SettingsPage} from "@/features/settings/settings-page";
@@ -131,7 +132,9 @@ function WorkspaceLayout(): ReactElement | null {
 
     return (
         <WorkspaceProvider key={access.workspaceId} access={access} principal={data}>
-            <Shell />
+            <CredentialProvider>
+                <Shell />
+            </CredentialProvider>
         </WorkspaceProvider>
     );
 }

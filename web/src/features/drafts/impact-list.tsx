@@ -153,12 +153,12 @@ function Difference({source, request}: DifferenceProps): ReactElement {
                         )}
                 </DifferenceEntry>
             ))}
-            {variables.map(({name, status, before, after}) => (
+            {variables.map(({name, status, before, after, conversion}) => (
                 <DifferenceEntry key={name} name={name} status={status}>
                     <div className="grid gap-1.5">
                         {before !== undefined && <div className="opacity-70"><span className="sr-only">Before: </span><VariableValue source={before} /></div>}
                         {before !== undefined && after !== undefined && <span className="text-note text-ink-mute">becomes</span>}
-                        {after !== undefined && <VariableValue source={after} />}
+                        {after !== undefined && <VariableValue source={after} conversion={conversion} />}
                     </div>
                 </DifferenceEntry>
             ))}

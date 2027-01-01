@@ -73,8 +73,10 @@ func newFixture(t *testing.T) *fixture {
 	workspace, prefix := controltest.Tenant(t, root, "main")
 	f := &fixture{
 		control: control, root: root, prefix: prefix, base: workspace.RootScopeID, workspace: workspace.ID,
-		clock:   time.Now().Add(-time.Hour).UTC().Truncate(time.Second),
-		handler: discovery.NewHandler(control.Pool, discovery.Options{Logger: slog.New(slog.DiscardHandler)}),
+		clock: time.Now().Add(-time.Hour).UTC().Truncate(time.Second),
+		handler: discovery.NewHandler(control.Pool, discovery.Options{
+			Drafts: configuration.NewHandler(control.Pool, nil, nil, nil), Logger: slog.New(slog.DiscardHandler),
+		}),
 	}
 
 	f.group = f.scope(t, f.base, "group", "fleet")

@@ -24,7 +24,10 @@ that an instance takes over is recorded with both instances, and the versions an
 digest. A transfer is recorded when it begins, is paused or resumed, and ends, as `file-transfers.md` defines, and an
 import from DVC when it begins and ends. Archiving, restoring, and deleting a scope are each one record with its path
 and the number of scopes covered. Requesting a search for unmanaged files, and importing, dismissing, or reading one of
-them, is recorded for each application and environment. Ordinary reads are not.
+them, is recorded for each application and environment. A preview of a conversion between plaintext and secrets is
+recorded, and its publication once for each variable, as `sensitive-values.md` defines. A credential that somebody keeps
+in configuration is recorded as `credential.allowed`, and one in an asset as `asset.credentials_allowed`, with the path
+and key. Ordinary reads are not.
 
 A record contains the time, actor, action, resource, scope, environment, outcome and code, request correlation ID,
 relevant revision, release, or operation, and the policy versions that decided it. It names secrets and versions, never

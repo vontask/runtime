@@ -88,6 +88,30 @@ func (e AgentState) Valid() bool {
 	}
 }
 
+// Defines values for AssetExamination.
+const (
+	AssetExaminationAllowed AssetExamination = "allowed"
+	AssetExaminationClear   AssetExamination = "clear"
+	AssetExaminationHeld    AssetExamination = "held"
+	AssetExaminationPending AssetExamination = "pending"
+)
+
+// Valid indicates whether the value is a known member of the AssetExamination enum.
+func (e AssetExamination) Valid() bool {
+	switch e {
+	case AssetExaminationAllowed:
+		return true
+	case AssetExaminationClear:
+		return true
+	case AssetExaminationHeld:
+		return true
+	case AssetExaminationPending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssetImportEntryState.
 const (
 	EntryBlocked   AssetImportEntryState = "blocked"
@@ -397,6 +421,63 @@ func (e ConsoleLineStream) Valid() bool {
 	case ConsoleStderr:
 		return true
 	case ConsoleStdout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConversionTarget.
+const (
+	ConversionPlaintext ConversionTarget = "plaintext"
+	ConversionSecret    ConversionTarget = "secret"
+)
+
+// Valid indicates whether the value is a known member of the ConversionTarget enum.
+func (e ConversionTarget) Valid() bool {
+	switch e {
+	case ConversionPlaintext:
+		return true
+	case ConversionSecret:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CredentialAction.
+const (
+	CredentialAllow   CredentialAction = "allow"
+	CredentialExtract CredentialAction = "extract"
+)
+
+// Valid indicates whether the value is a known member of the CredentialAction enum.
+func (e CredentialAction) Valid() bool {
+	switch e {
+	case CredentialAllow:
+		return true
+	case CredentialExtract:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CredentialFindingConfidence.
+const (
+	ConfidenceCertain  CredentialFindingConfidence = "certain"
+	ConfidenceLikely   CredentialFindingConfidence = "likely"
+	ConfidencePossible CredentialFindingConfidence = "possible"
+)
+
+// Valid indicates whether the value is a known member of the CredentialFindingConfidence enum.
+func (e CredentialFindingConfidence) Valid() bool {
+	switch e {
+	case ConfidenceCertain:
+		return true
+	case ConfidenceLikely:
+		return true
+	case ConfidencePossible:
 		return true
 	default:
 		return false
@@ -2626,6 +2707,9 @@ type Asset struct {
 	UpdatedAt  time.Time          `json:"updatedAt"`
 }
 
+// AssetExamination Whether text in the content was examined for credentials. `pending` and `held` prevent publication: the first until the server has examined it, the second until somebody has decided about the findings. Versions from before examinations existed have none.
+type AssetExamination string
+
 // AssetImport defines model for AssetImport.
 type AssetImport struct {
 	// Author Who performed an action. The name is the one recorded at the time.
@@ -2733,11 +2817,14 @@ type AssetPage struct {
 
 // AssetReference One exact version of an asset. The caller must be able to read that version.
 type AssetReference struct {
-	Digest     *string            `json:"digest,omitempty"`
-	Executable *bool              `json:"executable,omitempty"`
-	ID         openapi_types.UUID `json:"id"`
-	Name       *string            `json:"name,omitempty"`
-	Size       *int64             `json:"size,omitempty"`
+	Digest *string `json:"digest,omitempty"`
+
+	// Examination Whether text in the content was examined for credentials. `pending` and `held` prevent publication: the first until the server has examined it, the second until somebody has decided about the findings. Versions from before examinations existed have none.
+	Examination *AssetExamination  `json:"examination,omitempty"`
+	Executable  *bool              `json:"executable,omitempty"`
+	ID          openapi_types.UUID `json:"id"`
+	Name        *string            `json:"name,omitempty"`
+	Size        *int64             `json:"size,omitempty"`
 
 	// Verification `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
 	Verification *AssetVerification `json:"verification,omitempty"`
@@ -2761,10 +2848,19 @@ type AssetVersion struct {
 	CreatedAt time.Time `json:"createdAt"`
 	Digest    string    `json:"digest"`
 
+	// Examination Whether text in the content was examined for credentials. `pending` and `held` prevent publication: the first until the server has examined it, the second until somebody has decided about the findings. Versions from before examinations existed have none.
+	Examination *AssetExamination `json:"examination,omitempty"`
+
 	// Failure Why verification failed, such as `digest_mismatch`.
 	Failure *string `json:"failure,omitempty"`
-	Label   *string `json:"label,omitempty"`
-	Size    int64   `json:"size"`
+
+	// Findings Credentials that the examination found. The version stays `held` until each one that needs it is allowed.
+	Findings *[]CredentialFinding `json:"findings,omitempty"`
+	Label    *string              `json:"label,omitempty"`
+
+	// Partial Whether the content was too large or damaged to be examined completely.
+	Partial *bool `json:"partial,omitempty"`
+	Size    int64 `json:"size"`
 
 	// SourceInstanceID The instance whose live file became this version. Absent when a person or an import supplied the content.
 	SourceInstanceID *openapi_types.UUID `json:"sourceInstanceId,omitempty"`
@@ -3282,8 +3378,14 @@ type CapacityReasonCode string
 // Change defines model for Change.
 type Change struct {
 	// Asset One exact version of an asset. The caller must be able to read that version.
-	Asset  *AssetReference `json:"asset,omitempty"`
-	Delete bool            `json:"delete"`
+	Asset *AssetReference `json:"asset,omitempty"`
+
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+
+	// Credentials What an examination found that needs no decision, and what was extracted. Present only on writes.
+	Credentials *CredentialReport `json:"credentials,omitempty"`
+	Delete      bool              `json:"delete"`
 
 	// EntryID The published entry this change replaces or deletes.
 	EntryID       *openapi_types.UUID  `json:"entryId,omitempty"`
@@ -3298,7 +3400,7 @@ type Change struct {
 	Path          string               `json:"path"`
 	ScopeID       openapi_types.UUID   `json:"scopeId"`
 
-	// Template For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.
+	// Template Present for a patch whose values refer to variables. The file becomes a template.
 	Template  *bool     `json:"template,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 
@@ -3323,8 +3425,11 @@ type ChangePage struct {
 // ChangePut Unless `delete` is true, the property named by `kind` is required. An exclusion has no payload. `include` and `exclude` cannot be combined.
 type ChangePut struct {
 	// Asset One exact version of an asset. The caller must be able to read that version.
-	Asset  *AssetReference `json:"asset,omitempty"`
-	Delete *bool           `json:"delete,omitempty"`
+	Asset *AssetReference `json:"asset,omitempty"`
+
+	// Credentials What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+	Credentials *CredentialDecisions `json:"credentials,omitempty"`
+	Delete      *bool                `json:"delete,omitempty"`
 
 	// EnvironmentID Omit to apply to every environment.
 	EnvironmentID *openapi_types.UUID   `json:"environmentId,omitempty"`
@@ -3339,7 +3444,7 @@ type ChangePut struct {
 	Path      string                `json:"path"`
 	ScopeID   openapi_types.UUID    `json:"scopeId"`
 
-	// Template For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.
+	// Template Only for a patch. Its values refer to variables, and a file that was no template becomes one with its other text unchanged. When this is absent, a patch that replaces another keeps the setting.
 	Template *bool `json:"template,omitempty"`
 
 	// Variable Exactly one of `literal` and `secret` is set.
@@ -3428,6 +3533,124 @@ type ContentRetention struct {
 	RevisionDays  *int `json:"revisionDays,omitempty"`
 }
 
+// Conversion Either `revision` or `draftId` is set.
+type Conversion struct {
+	DraftID  *openapi_types.UUID `json:"draftId,omitempty"`
+	Items    []ConvertedVariable `json:"items"`
+	Revision *Revision           `json:"revision,omitempty"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionApplication defines model for ConversionApplication.
+type ConversionApplication struct {
+	ApplicationID   openapi_types.UUID `json:"applicationId"`
+	ApplicationPath string             `json:"applicationPath"`
+	EnvironmentID   openapi_types.UUID `json:"environmentId"`
+
+	// Files Template files that refer to the variable.
+	Files []string `json:"files"`
+
+	// Inherited Whether the variable is defined above the application.
+	Inherited bool `json:"inherited"`
+
+	// Workload Whether the workload refers to the variable.
+	Workload bool `json:"workload"`
+}
+
+// ConversionBlocker defines model for ConversionBlocker.
+type ConversionBlocker struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// ConversionCreate defines model for ConversionCreate.
+type ConversionCreate struct {
+	// Confirmation Required for `plaintext`.
+	Confirmation *string `json:"confirmation,omitempty"`
+
+	// DraftID Add the conversions to this draft instead of publishing them.
+	DraftID  *openapi_types.UUID  `json:"draftId,omitempty"`
+	EntryIds []openapi_types.UUID `json:"entryIds"`
+
+	// Message The message of the revision.
+	Message *string `json:"message,omitempty"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionHistory Places that keep the plaintext of a protected variable and cannot be changed.
+type ConversionHistory struct {
+	DraftCount    int `json:"draftCount"`
+	ReleaseCount  int `json:"releaseCount"`
+	RevisionCount int `json:"revisionCount"`
+
+	// RevisionNumbers The latest 100 revisions that published the value, newest first.
+	RevisionNumbers []int64 `json:"revisionNumbers"`
+}
+
+// ConversionItem defines model for ConversionItem.
+type ConversionItem struct {
+	// ApplicationCount Applications and environments in which this definition has effect.
+	ApplicationCount int `json:"applicationCount"`
+
+	// Applications The first 100 of them.
+	Applications  []ConversionApplication `json:"applications"`
+	Blockers      []ConversionBlocker     `json:"blockers"`
+	EntryID       openapi_types.UUID      `json:"entryId"`
+	EnvironmentID *openapi_types.UUID     `json:"environmentId,omitempty"`
+
+	// History Places that keep the plaintext of a protected variable and cannot be changed.
+	History   *ConversionHistory `json:"history,omitempty"`
+	Mandatory bool               `json:"mandatory"`
+	Name      string             `json:"name"`
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	Secret    *SecretReference   `json:"secret,omitempty"`
+}
+
+// ConversionPreview defines model for ConversionPreview.
+type ConversionPreview struct {
+	BaseRevision int64 `json:"baseRevision"`
+
+	// Confirmation Absent for `secret` and while something blocks the conversion.
+	Confirmation          *string          `json:"confirmation,omitempty"`
+	ConfirmationExpiresAt *time.Time       `json:"confirmationExpiresAt,omitempty"`
+	Items                 []ConversionItem `json:"items"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+
+	// Violations Reasons why the configuration could not be resolved afterwards. An introduced one blocks the conversion.
+	Violations []Violation `json:"violations"`
+}
+
+// ConversionPreviewCreate defines model for ConversionPreviewCreate.
+type ConversionPreviewCreate struct {
+	// DraftID Add the conversions to this draft instead of publishing them.
+	DraftID  *openapi_types.UUID  `json:"draftId,omitempty"`
+	EntryIds []openapi_types.UUID `json:"entryIds"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionTarget What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+type ConversionTarget string
+
+// ConvertedVariable defines model for ConvertedVariable.
+type ConvertedVariable struct {
+	EntryID       openapi_types.UUID  `json:"entryId"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// History Places that keep the plaintext of a protected variable and cannot be changed.
+	History *ConversionHistory `json:"history,omitempty"`
+	Name    string             `json:"name"`
+	ScopeID openapi_types.UUID `json:"scopeId"`
+	Secret  *SecretReference   `json:"secret,omitempty"`
+}
+
 // Crash defines model for Crash.
 type Crash struct {
 	At       time.Time `json:"at"`
@@ -3461,6 +3684,78 @@ type CrashPolicy struct {
 
 	// Restarts Restarts allowed within the period. The next crash leaves the application stopped.
 	Restarts int `json:"restarts"`
+}
+
+// CredentialAction `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its place, which needs `secret.write` there. `allow` keeps the value as ordinary content that everybody who reads the configuration can see. The audit log records who allowed it.
+type CredentialAction string
+
+// CredentialDecision defines model for CredentialDecision.
+type CredentialDecision struct {
+	// Action `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its place, which needs `secret.write` there. `allow` keeps the value as ordinary content that everybody who reads the configuration can see. The audit log records who allowed it.
+	Action CredentialAction `json:"action"`
+
+	// ID The `id` of a finding.
+	ID string `json:"id"`
+}
+
+// CredentialDecisions What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+type CredentialDecisions struct {
+	// All `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its place, which needs `secret.write` there. `allow` keeps the value as ordinary content that everybody who reads the configuration can see. The audit log records who allowed it.
+	All      *CredentialAction     `json:"all,omitempty"`
+	Findings *[]CredentialDecision `json:"findings,omitempty"`
+}
+
+// CredentialExtraction defines model for CredentialExtraction.
+type CredentialExtraction struct {
+	// ChangeID The change that defines the variable.
+	ChangeID *openapi_types.UUID `json:"changeId,omitempty"`
+
+	// ID The finding whose value the secret now holds.
+	ID string `json:"id"`
+
+	// Name The name of both the secret and the variable that refers to it.
+	Name     string             `json:"name"`
+	SecretID openapi_types.UUID `json:"secretId"`
+}
+
+// CredentialFinding A place that seems to hold a credential. It never contains the value or anything that is derived from it.
+type CredentialFinding struct {
+	// ChangeID The change of a draft that holds the place.
+	ChangeID *openapi_types.UUID `json:"changeId,omitempty"`
+
+	// Confidence A `certain` or `likely` finding needs a decision. A `possible` one is only a hint.
+	Confidence CredentialFindingConfidence `json:"confidence"`
+
+	// Extractable Whether `extract` is possible.
+	Extractable bool `json:"extractable"`
+
+	// ID Identifies the place, so the same request finds it again.
+	ID string `json:"id"`
+
+	// Key Absent in text without structure and for a whole file.
+	Key *[]string `json:"key,omitempty"`
+
+	// Kind The strongest evidence: name, section, address, format, file, random, or rule.
+	Kind string `json:"kind"`
+	Line *int   `json:"line,omitempty"`
+
+	// Path A file, or `variable` or `workload` for entries of that kind.
+	Path string `json:"path"`
+
+	// Reference The proposed name of the variable.
+	Reference *string `json:"reference,omitempty"`
+
+	// Whole Whether `extract` turns the entire file into one secret.
+	Whole bool `json:"whole"`
+}
+
+// CredentialFindingConfidence A `certain` or `likely` finding needs a decision. A `possible` one is only a hint.
+type CredentialFindingConfidence string
+
+// CredentialReport What an examination found that needs no decision, and what was extracted. Present only on writes.
+type CredentialReport struct {
+	Extracted []CredentialExtraction `json:"extracted"`
+	Warnings  []CredentialFinding    `json:"warnings"`
 }
 
 // Decision defines model for Decision.
@@ -3746,8 +4041,11 @@ type DiffVariable struct {
 
 	// Before Exactly one of `literal` and `secret` is set.
 	Before *VariableSource `json:"before,omitempty"`
-	Name   string          `json:"name"`
-	Status DiffStatus      `json:"status"`
+
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+	Name       string            `json:"name"`
+	Status     DiffStatus        `json:"status"`
 }
 
 // DiscoveredContent defines model for DiscoveredContent.
@@ -3977,8 +4275,10 @@ type EffectivePolicy struct {
 
 // EffectiveVariable defines model for EffectiveVariable.
 type EffectiveVariable struct {
-	Name       string     `json:"name"`
-	Provenance Provenance `json:"provenance"`
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+	Name       string            `json:"name"`
+	Provenance Provenance        `json:"provenance"`
 
 	// Source Exactly one of `literal` and `secret` is set.
 	Source VariableSource `json:"source"`
@@ -4036,7 +4336,7 @@ type Entry struct {
 	Revision int64              `json:"revision"`
 	ScopeID  openapi_types.UUID `json:"scopeId"`
 
-	// Template For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.
+	// Template Present for a patch whose values refer to variables. The file becomes a template.
 	Template *bool `json:"template,omitempty"`
 
 	// Variable Exactly one of `literal` and `secret` is set.
@@ -5916,7 +6216,7 @@ type Preview struct {
 	Items      []PreviewItem `json:"items"`
 	NextCursor *string       `json:"nextCursor,omitempty"`
 
-	// PendingAssets Assets of the draft that are still being verified. Publication fails with `asset_unverified` until then.
+	// PendingAssets Assets of the draft that are still being verified or examined for credentials. Publication fails with `asset_unverified` until then.
 	PendingAssets *[]AssetReference `json:"pendingAssets,omitempty"`
 	Violations    []Violation       `json:"violations"`
 }
@@ -6556,7 +6856,10 @@ type Secret struct {
 	LatestVersion int                 `json:"latestVersion"`
 	Name          string              `json:"name"`
 	ScopeID       openapi_types.UUID  `json:"scopeId"`
-	UpdatedAt     time.Time           `json:"updatedAt"`
+
+	// Unused Whether no published variable refers to it. Releases may still use its versions.
+	Unused    *bool     `json:"unused,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // SecretCreate defines model for SecretCreate.
@@ -6890,8 +7193,11 @@ type TargetStatus struct {
 
 // Template defines model for Template.
 type Template struct {
-	ArchivedAt    *time.Time         `json:"archivedAt,omitempty"`
-	CreatedAt     time.Time          `json:"createdAt"`
+	ArchivedAt *time.Time `json:"archivedAt,omitempty"`
+	CreatedAt  time.Time  `json:"createdAt"`
+
+	// Credentials What an examination found that needs no decision, and what was extracted. Present only on writes.
+	Credentials   *CredentialReport  `json:"credentials,omitempty"`
 	Description   string             `json:"description"`
 	ID            openapi_types.UUID `json:"id"`
 	LatestVersion int                `json:"latestVersion"`
@@ -6902,6 +7208,9 @@ type Template struct {
 
 // TemplateApply defines model for TemplateApply.
 type TemplateApply struct {
+	// Credentials What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+	Credentials *CredentialDecisions `json:"credentials,omitempty"`
+
 	// EnvironmentID Omit to apply to every environment.
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
@@ -6916,6 +7225,9 @@ type TemplateApply struct {
 
 // TemplateConversion defines model for TemplateConversion.
 type TemplateConversion struct {
+	// Credentials What an examination found that needs no decision, and what was extracted. Present only on writes.
+	Credentials *CredentialReport `json:"credentials,omitempty"`
+
 	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
 	Definition  TemplateDefinition `json:"definition"`
 	Description string             `json:"description"`
@@ -6927,6 +7239,9 @@ type TemplateConversion struct {
 
 // TemplateCreate defines model for TemplateCreate.
 type TemplateCreate struct {
+	// Credentials What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+	Credentials *CredentialDecisions `json:"credentials,omitempty"`
+
 	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
 	Definition  TemplateDefinition `json:"definition"`
 	Description *string            `json:"description,omitempty"`
@@ -6959,6 +7274,9 @@ type TemplateFindingOutcome string
 type TemplateImport struct {
 	// Content The exported Egg.
 	Content string `json:"content"`
+
+	// Credentials What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+	Credentials *CredentialDecisions `json:"credentials,omitempty"`
 
 	// Name Defaults to the Egg's name.
 	Name *string `json:"name,omitempty"`
@@ -7042,6 +7360,9 @@ type TemplateVersion struct {
 	Author    Actor     `json:"author"`
 	CreatedAt time.Time `json:"createdAt"`
 
+	// Credentials What an examination found that needs no decision, and what was extracted. Present only on writes.
+	Credentials *CredentialReport `json:"credentials,omitempty"`
+
 	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
 	Definition *TemplateDefinition `json:"definition,omitempty"`
 
@@ -7058,6 +7379,9 @@ type TemplateVersion struct {
 
 // TemplateVersionCreate defines model for TemplateVersionCreate.
 type TemplateVersionCreate struct {
+	// Credentials What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+	Credentials *CredentialDecisions `json:"credentials,omitempty"`
+
 	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
 	Definition TemplateDefinition `json:"definition"`
 
@@ -8683,6 +9007,14 @@ type ListSecretUsageParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListSecretVariablesParams defines parameters for ListSecretVariables.
+type ListSecretVariablesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListVersionsParams defines parameters for ListVersions.
 type ListVersionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8862,6 +9194,9 @@ type PutTargetJSONRequestBody = TargetPut
 // CreateAssetImportJSONRequestBody defines body for CreateAssetImport for application/json ContentType.
 type CreateAssetImportJSONRequestBody = AssetImportCreate
 
+// AllowAssetCredentialsJSONRequestBody defines body for AllowAssetCredentials for application/json ContentType.
+type AllowAssetCredentialsJSONRequestBody = CredentialDecisions
+
 // CreateDestinationJSONRequestBody defines body for CreateDestination for application/json ContentType.
 type CreateDestinationJSONRequestBody = DestinationCreate
 
@@ -8906,6 +9241,9 @@ type CreateDraftJSONRequestBody = DraftCreate
 
 // PutChangeJSONRequestBody defines body for PutChange for application/json ContentType.
 type PutChangeJSONRequestBody = ChangePut
+
+// DecideChangeCredentialsJSONRequestBody defines body for DecideChangeCredentials for application/json ContentType.
+type DecideChangeCredentialsJSONRequestBody = CredentialDecisions
 
 // PublishDraftJSONRequestBody defines body for PublishDraft for application/json ContentType.
 type PublishDraftJSONRequestBody = DraftPublish
@@ -9071,6 +9409,12 @@ type CompleteTransferJSONRequestBody = TransferComplete
 
 // CreateUploadJSONRequestBody defines body for CreateUpload for application/json ContentType.
 type CreateUploadJSONRequestBody = UploadCreate
+
+// ConvertVariablesJSONRequestBody defines body for ConvertVariables for application/json ContentType.
+type ConvertVariablesJSONRequestBody = ConversionCreate
+
+// PreviewVariableConversionJSONRequestBody defines body for PreviewVariableConversion for application/json ContentType.
+type PreviewVariableConversionJSONRequestBody = ConversionPreviewCreate
 
 // CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
 type CreateWebhookJSONRequestBody = WebhookCreate
@@ -9293,6 +9637,9 @@ type ServerInterface interface {
 	// ReadAsset Download one version.
 	// (GET /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/content)
 	ReadAsset(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, assetID AssetPath, version int)
+	// AllowAssetCredentials Allow credentials that were found in an asset version.
+	// (PUT /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials)
+	AllowAssetCredentials(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, assetID AssetPath, version int)
 	// ListAudits List audit records, newest first.
 	// (GET /workspaces/{workspaceId}/audit)
 	ListAudits(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListAuditsParams)
@@ -9428,6 +9775,9 @@ type ServerInterface interface {
 	// ReadChange Read the bytes of a drafted file.
 	// (GET /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/content)
 	ReadChange(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID)
+	// DecideChangeCredentials Decide about credentials in a change that a draft already has.
+	// (PUT /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials)
+	DecideChangeCredentials(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID)
 	// DiffDraft Compare one application's effective configuration with and without a draft.
 	// (GET /workspaces/{workspaceId}/drafts/{draftId}/diff)
 	DiffDraft(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, draftID DraftPath, params DiffDraftParams)
@@ -9803,6 +10153,9 @@ type ServerInterface interface {
 	// ListSecretUsage List the applications that use a secret and whether they have its newest version.
 	// (GET /workspaces/{workspaceId}/secrets/{secretId}/usage)
 	ListSecretUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, secretID SecretID, params ListSecretUsageParams)
+	// ListSecretVariables List the published variables that refer to a secret.
+	// (GET /workspaces/{workspaceId}/secrets/{secretId}/variables)
+	ListSecretVariables(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, secretID SecretID, params ListSecretVariablesParams)
 	// ListVersions List a secret's versions, newest first.
 	// (GET /workspaces/{workspaceId}/secrets/{secretId}/versions)
 	ListVersions(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, secretID SecretID, params ListVersionsParams)
@@ -9902,6 +10255,12 @@ type ServerInterface interface {
 	// WriteUpload Send the next part.
 	// (PUT /workspaces/{workspaceId}/uploads/{uploadId}/content)
 	WriteUpload(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, uploadID UploadPath, params WriteUploadParams)
+	// ConvertVariables Turn published variables into secrets, or variables that refer to secrets into plaintext.
+	// (POST /workspaces/{workspaceId}/variables/conversions)
+	ConvertVariables(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// PreviewVariableConversion Show what a conversion of variables would do.
+	// (POST /workspaces/{workspaceId}/variables/conversions/preview)
+	PreviewVariableConversion(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// ListWebhooks List the endpoints that are told about events, and whether they accept them.
 	// (GET /workspaces/{workspaceId}/webhooks)
 	ListWebhooks(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -12237,6 +12596,50 @@ func (siw *ServerInterfaceWrapper) ReadAsset(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// AllowAssetCredentials operation middleware
+func (siw *ServerInterfaceWrapper) AllowAssetCredentials(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "assetId" -------------
+	var assetID AssetPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assetId", r.PathValue("assetId"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assetId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AllowAssetCredentials(w, r, workspaceID, assetID, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAudits operation middleware
 func (siw *ServerInterfaceWrapper) ListAudits(w http.ResponseWriter, r *http.Request) {
 
@@ -14492,6 +14895,50 @@ func (siw *ServerInterfaceWrapper) ReadChange(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReadChange(w, r, workspaceID, draftID, changeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideChangeCredentials operation middleware
+func (siw *ServerInterfaceWrapper) DecideChangeCredentials(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "draftId" -------------
+	var draftID DraftPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "draftId", r.PathValue("draftId"), &draftID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "changeId" -------------
+	var changeID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "changeId", r.PathValue("changeId"), &changeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideChangeCredentials(w, r, workspaceID, draftID, changeID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20920,6 +21367,70 @@ func (siw *ServerInterfaceWrapper) ListSecretUsage(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListSecretVariables operation middleware
+func (siw *ServerInterfaceWrapper) ListSecretVariables(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "secretId" -------------
+	var secretID SecretID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "secretId", r.PathValue("secretId"), &secretID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "secretId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSecretVariablesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSecretVariables(w, r, workspaceID, secretID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListVersions operation middleware
 func (siw *ServerInterfaceWrapper) ListVersions(w http.ResponseWriter, r *http.Request) {
 
@@ -22456,6 +22967,58 @@ func (siw *ServerInterfaceWrapper) WriteUpload(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ConvertVariables operation middleware
+func (siw *ServerInterfaceWrapper) ConvertVariables(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConvertVariables(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewVariableConversion operation middleware
+func (siw *ServerInterfaceWrapper) PreviewVariableConversion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewVariableConversion(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWebhooks operation middleware
 func (siw *ServerInterfaceWrapper) ListWebhooks(w http.ResponseWriter, r *http.Request) {
 
@@ -22975,6 +23538,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/changes", wrapper.PutChange)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/template", wrapper.ApplyTemplate)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}", wrapper.RemoveChange)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials", wrapper.DecideChangeCredentials)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials", wrapper.AllowAssetCredentials)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/content", wrapper.ReadChange)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/preview", wrapper.PreviewDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/drafts/{draftId}/readiness", wrapper.GetDraftReadiness)
@@ -23033,6 +23598,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/versions", wrapper.ListVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/versions", wrapper.CreateVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/versions/{version}/reveal", wrapper.RevealVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/variables", wrapper.ListSecretVariables)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/variables/conversions", wrapper.ConvertVariables)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/variables/conversions/preview", wrapper.PreviewVariableConversion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/releases", wrapper.ListReleases)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/releases", wrapper.CreateRelease)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/releases/{releaseId}", wrapper.GetRelease)

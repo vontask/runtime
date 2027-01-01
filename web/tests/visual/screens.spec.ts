@@ -4,7 +4,7 @@ import {expect, test, type Page} from "@playwright/test";
 import type {Schema} from "../../src/api/client";
 
 import * as data from "./fixtures";
-import {assetVersions, changes, preview, principal, uuid} from "./fixtures";
+import {assetVersions, changes, credentialFindings, heldVersion, preview, principal, uuid} from "./fixtures";
 import {
     bulkOperations,
     bulkResults,
@@ -83,6 +83,47 @@ function review(update: Partial<typeof data.proposal>, decisions = data.decision
 
 function hold(received: number): Overrides {
     return {...GOVERNED, [HELD]: data.heldDeployment, [`${HELD}/approval`]: data.deploymentApproval(received)};
+}
+
+/** A draft whose file holds credentials under rules that are newer than the draft. */
+const DETECTED: Overrides = {
+    [`drafts/${uuid("draft")}/preview`]: {
+        ...preview,
+        conflicts: [],
+        violations: [{
+            introduced: true,
+            code: "credentials_detected",
+            message: "This change seems to hold credentials. Decide what happens to them.",
+            path: "plugins/claims.json",
+            changeId: changes[0]!.id,
+        }],
+    },
+    [`PUT drafts/${uuid("draft")}/changes/${changes[0]!.id}/credentials`]: new Status(422, {
+        error: {
+            code: "credentials_detected",
+            message: "This content seems to hold credentials.",
+            details: {findings: credentialFindings},
+            requestId: "req_01HZX3",
+        },
+    }),
+};
+
+async function decideCredentials(page: Page): Promise<void> {
+    await page.getByRole("button", {name: "Decide about plugins/claims.json"}).click();
+    await expect(page.getByRole("dialog")).toContainText("3 values look like credentials");
+}
+
+const EXAMINED: Overrides = {
+    [`assets/${uuid("asset/claims")}/versions`]: {items: [
+        heldVersion,
+        {...assetVersions[1]!, examination: "pending"},
+        assetVersions[2]!,
+    ]},
+};
+
+async function openHeld(page: Page): Promise<void> {
+    await page.getByRole("button", {name: "claims.jar"}).click();
+    await expect(page.getByRole("dialog").getByText("Holds credentials")).toBeVisible();
 }
 
 const NEEDS_APPROVAL = new Status(409, {
@@ -1027,7 +1068,7 @@ const SCREENS: readonly Screen[] = [
         name: "secret",
         path: `${base}/secrets`,
         act: async page => {
-            await page.getByRole("button", {name: "northreach-database"}).click();
+            await page.getByRole("button", {name: "northreach-database", exact: true}).click();
             await expect(page.getByRole("dialog").getByText("v3")).toBeVisible();
         },
     },
@@ -1056,6 +1097,34 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "claims.jar"}).click();
             await expect(page.getByRole("dialog").getByText("Failed verification")).toBeVisible();
+        },
+    },
+    {name: "asset-credentials", path: `${base}/assets`, overrides: EXAMINED, act: openHeld},
+    {
+        name: "asset-credentials-allow",
+        path: `${base}/assets`,
+        overrides: EXAMINED,
+        act: async page => {
+            await openHeld(page);
+            await page.getByRole("button", {name: "Review credentials in v3"}).click();
+            await expect(page.getByRole("dialog").getByText("bot-token, line 3")).toBeVisible();
+        },
+    },
+    {
+        name: "draft-credentials",
+        path: `${base}/drafts/${uuid("draft")}`,
+        overrides: DETECTED,
+        act: page => expect(page.getByRole("button", {name: "Decide about plugins/claims.json"})).toBeVisible(),
+    },
+    {
+        name: "credentials-decision",
+        path: `${base}/drafts/${uuid("draft")}`,
+        overrides: DETECTED,
+        act: async page => {
+            await decideCredentials(page);
+            await expect(page.getByRole("dialog").getByRole("button", {name: "Save"})).toBeDisabled();
+            await page.getByRole("dialog").getByText("Keep readable", {exact: true}).last().click();
+            await expect(page.getByRole("dialog")).toContainText("the history keeps it permanently");
         },
     },
     {
@@ -1243,6 +1312,102 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "Edit"}).first().click();
             await expect(page.getByRole("button", {name: "Add to draft"}).first()).toBeVisible();
+        },
+    },
+    {
+        name: "variable-exposure",
+        path: `${base}/scopes/${north}/configuration?env=production&item=variable:DATABASE_PASSWORD`,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for Northreach in Production"}).click();
+            await page.getByRole("menuitem", {name: "Turn into plaintext"}).click();
+            await expect(page.getByRole("button", {name: "Expose 1 variable"})).toBeEnabled();
+        },
+    },
+    {
+        name: "variable-menu",
+        path: `${base}/scopes/${north}/configuration?env=production&item=variable:DATABASE_PASSWORD`,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for Northreach in Production"}).click();
+            await expect(page.getByRole("menuitem", {name: "Turn into plaintext"})).toBeVisible();
+        },
+    },
+    {
+        name: "variable-chooser",
+        path: `${base}/scopes/${uuid("root")}/configuration`,
+        act: async page => {
+            await page.getByRole("button", {name: "Convert"}).click();
+            await page.getByLabel("Select all").check();
+            await expect(page.getByRole("button", {name: "Protect 2"})).toBeEnabled();
+        },
+    },
+    {
+        name: "variable-protection",
+        path: `${base}/scopes/${uuid("root")}/configuration`,
+        overrides: {"variables/conversions/preview": data.shielding},
+        act: async page => {
+            await page.getByRole("button", {name: "Convert"}).click();
+            await page.getByLabel("Select all").check();
+            await page.getByRole("button", {name: "Protect 2"}).click();
+            await expect(page.getByRole("button", {name: "Protect 2 variables"})).toBeEnabled();
+        },
+    },
+    {
+        name: "variable-protected",
+        path: `${base}/scopes/${uuid("root")}/configuration`,
+        overrides: {"variables/conversions/preview": data.shielding},
+        act: async page => {
+            await page.getByRole("button", {name: "Convert"}).click();
+            await page.getByLabel("Select all").check();
+            await page.getByRole("button", {name: "Protect 2"}).click();
+            await page.getByRole("button", {name: "Protect 2 variables"}).click();
+            await expect(page.getByText("Older copies are still readable")).toBeVisible();
+        },
+    },
+    {
+        name: "variable-blocked",
+        path: `${base}/secrets`,
+        overrides: {
+            "variables/conversions/preview": {
+                to: "plaintext",
+                baseRevision: 48,
+                violations: [],
+                items: data.exposure.items.map(item => ({
+                    ...item,
+                    blockers: [{code: "already_drafted", message: "Your draft already changes this variable."}],
+                })),
+            },
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for northreach-database"}).click();
+            await page.getByRole("menuitem", {name: "Turn into plaintext"}).click();
+            await expect(page.getByText("Your draft already changes this variable.")).toBeVisible();
+            await expect(page.getByRole("button", {name: "Expose 1 variable"})).toBeDisabled();
+        },
+    },
+    {
+        name: "variable-exposure-governed",
+        path: `${base}/scopes/${north}/configuration?env=production&item=variable:DATABASE_PASSWORD`,
+        overrides: {...GOVERNED, "POST variables/conversions": NEEDS_APPROVAL},
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for Northreach in Production"}).click();
+            await page.getByRole("menuitem", {name: "Turn into plaintext"}).click();
+            await page.getByRole("button", {name: "Expose 1 variable"}).click();
+            await expect(page.getByText("A policy asks for approval here.")).toBeVisible();
+        },
+    },
+    {
+        name: "draft-exposure",
+        path: `${base}/drafts/${uuid("draft")}`,
+        overrides: {
+            [`drafts/${uuid("draft")}/changes`]: {items: [{
+                ...changes[1]!,
+                entryId: data.exposure.items[0]!.entryId,
+                kind: "variable",
+                path: "DATABASE_PASSWORD",
+                environmentId: uuid("production"),
+                variable: {secret: data.exposure.items[0]!.secret},
+                conversion: "plaintext",
+            }]},
         },
     },
     {

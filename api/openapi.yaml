@@ -1318,6 +1318,47 @@ paths:
         '204': {description: Change removed}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DraftPath'
+      - {name: changeId, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: decideChangeCredentials
+      x-audit: draft.updated
+      tags: [configuration]
+      summary: Decide about credentials in a change that a draft already has.
+      description: >-
+        Publication refuses a draft with `credentials_detected` when rules have changed since something was entered. This
+        examines the stored content again, so nobody has to send it once more. Without decisions it only lists what it
+        found, as the same error.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CredentialDecisions'}}}
+      responses:
+        '200': {description: Change, content: {application/json: {schema: {$ref: '#/components/schemas/Change'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/AssetPath'
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+    put:
+      operationId: allowAssetCredentials
+      x-audit: asset.credentials_allowed
+      tags: [assets]
+      summary: Allow credentials that were found in an asset version.
+      description: >-
+        Needs `config.write` at the asset's scope. An asset is delivered as it was uploaded, so `extract` is refused. The
+        version can be used once nothing remains undecided.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CredentialDecisions'}}}
+      responses:
+        '200': {description: Version, content: {application/json: {schema: {$ref: '#/components/schemas/AssetVersion'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/content:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -2189,6 +2230,64 @@ paths:
       summary: Read a secret value. Every call is audited.
       responses:
         '200': {description: Secret value, content: {application/json: {schema: {$ref: '#/components/schemas/VersionRevealed'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/secrets/{secretId}/variables:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/SecretId'
+    get:
+      operationId: listSecretVariables
+      tags: [secrets]
+      summary: List the published variables that refer to a secret.
+      description: Lists only the variables that the caller can read.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Variables, content: {application/json: {schema: {$ref: '#/components/schemas/EntryPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/variables/conversions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: convertVariables
+      x-audit: variable.converted
+      x-rate-limit: expensive
+      tags: [secrets]
+      summary: Turn published variables into secrets, or variables that refer to secrets into plaintext.
+      description: >-
+        Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or
+        nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs
+        `secret.write` at each place. Converting to `plaintext` needs `secret.declassify` at each place, and a
+        `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with
+        `confirmation_stale` if anything that the confirmation covers has changed.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ConversionCreate'}}}
+      responses:
+        '201': {description: Conversion, content: {application/json: {schema: {$ref: '#/components/schemas/Conversion'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/variables/conversions/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: previewVariableConversion
+      x-audit: variable.previewed
+      x-rate-limit: expensive
+      tags: [secrets]
+      summary: Show what a conversion of variables would do.
+      description: >-
+        Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The
+        confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It
+        works once, for this caller, and for ten minutes.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ConversionPreviewCreate'}}}
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/ConversionPreview'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/releases:
@@ -5217,10 +5316,10 @@ components:
         revision: {type: integer, format: int64, description: The revision that wrote this version.}
         file: {$ref: '#/components/schemas/FileContent'}
         patch: {$ref: '#/components/schemas/PatchDocument'}
-        template: {type: boolean, description: 'For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.'}
         variable: {$ref: '#/components/schemas/VariableSource'}
         workload: {$ref: '#/components/schemas/WorkloadDocument'}
         asset: {$ref: '#/components/schemas/AssetReference'}
+        template: {type: boolean, description: 'Present for a patch whose values refer to variables. The file becomes a template.'}
     EntryPage:
       type: object
       required: [items]
@@ -5349,6 +5448,7 @@ components:
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         archivedAt: {type: string, format: date-time}
+        credentials: {$ref: '#/components/schemas/CredentialReport'}
     TemplatePage:
       type: object
       required: [items]
@@ -5364,6 +5464,7 @@ components:
         description: {type: string, maxLength: 2000}
         note: {type: string, maxLength: 500, description: What changed.}
         definition: {$ref: '#/components/schemas/TemplateDefinition'}
+        credentials: {$ref: '#/components/schemas/CredentialDecisions'}
     TemplateUpdate:
       type: object
       properties:
@@ -5375,6 +5476,7 @@ components:
       properties:
         note: {type: string, maxLength: 500, description: What changed.}
         definition: {$ref: '#/components/schemas/TemplateDefinition'}
+        credentials: {$ref: '#/components/schemas/CredentialDecisions'}
     TemplateVersion:
       type: object
       x-bounded: The findings of one conversion, whose source is at most 1 MiB.
@@ -5389,6 +5491,7 @@ components:
         createdAt: {type: string, format: date-time}
         definition: {$ref: '#/components/schemas/TemplateDefinition'}
         report: {type: array, items: {$ref: '#/components/schemas/TemplateFinding'}}
+        credentials: {$ref: '#/components/schemas/CredentialReport'}
     TemplateVersionPage:
       type: object
       required: [items]
@@ -5433,6 +5536,7 @@ components:
         templateId: {type: string, format: uuid, description: Add a version to this template instead of creating one.}
         port: {type: integer, minimum: 1, maximum: 65535, default: 25565, description: 'The port the application listens on, which an Egg does not say.'}
         preview: {type: boolean, default: false, description: Convert without storing anything.}
+        credentials: {$ref: '#/components/schemas/CredentialDecisions'}
     TemplateConversion:
       type: object
       x-bounded: The findings of one conversion, whose source is at most 1 MiB.
@@ -5444,6 +5548,7 @@ components:
         definition: {$ref: '#/components/schemas/TemplateDefinition'}
         report: {type: array, items: {$ref: '#/components/schemas/TemplateFinding'}}
         template: {$ref: '#/components/schemas/Template'}
+        credentials: {$ref: '#/components/schemas/CredentialReport'}
     TemplateApply:
       type: object
       required: [scopeId, templateId]
@@ -5456,6 +5561,7 @@ components:
           type: array
           maxItems: 200
           items: {$ref: '#/components/schemas/TemplateValue'}
+        credentials: {$ref: '#/components/schemas/CredentialDecisions'}
     TemplateValue:
       type: object
       required: [name, source]
@@ -5474,6 +5580,7 @@ components:
         digest: {type: string, readOnly: true}
         size: {type: integer, format: int64, readOnly: true}
         verification: {$ref: '#/components/schemas/AssetVerification'}
+        examination: {$ref: '#/components/schemas/AssetExamination'}
     AssetVerification:
       type: string
       readOnly: true
@@ -5481,6 +5588,14 @@ components:
         `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to,
         which prevents publication. `failed` when the content was wrong, so the version can never be used.
       enum: [confirmed, declared, failed]
+    AssetExamination:
+      type: string
+      readOnly: true
+      description: >-
+        Whether text in the content was examined for credentials. `pending` and `held` prevent publication: the first
+        until the server has examined it, the second until somebody has decided about the findings. Versions from before
+        examinations existed have none.
+      enum: [pending, clear, held, allowed]
     Asset:
       type: object
       required: [id, scopeId, name, latest, createdAt, updatedAt]
@@ -5500,6 +5615,7 @@ components:
         nextCursor: {type: string}
     AssetVersion:
       type: object
+      x-bounded: At most 1000 findings.
       required: [assetId, version, digest, size, available, verification, author, createdAt]
       properties:
         assetId: {type: string, format: uuid}
@@ -5520,6 +5636,12 @@ components:
             The instance whose live file became this version. Absent when a person or an import supplied the content.
         author: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
+        examination: {$ref: '#/components/schemas/AssetExamination'}
+        findings:
+          type: array
+          description: Credentials that the examination found. The version stays `held` until each one that needs it is allowed.
+          items: {$ref: '#/components/schemas/CredentialFinding'}
+        partial: {type: boolean, description: Whether the content was too large or damaged to be examined completely.}
     AssetVersionPage:
       type: object
       required: [items]
@@ -5846,10 +5968,12 @@ components:
         delete: {type: boolean}
         file: {$ref: '#/components/schemas/FileContent'}
         patch: {$ref: '#/components/schemas/PatchDocument'}
-        template: {type: boolean, description: 'For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.'}
         variable: {$ref: '#/components/schemas/VariableSource'}
         workload: {$ref: '#/components/schemas/WorkloadDocument'}
         asset: {$ref: '#/components/schemas/AssetReference'}
+        template: {type: boolean, description: 'Present for a patch whose values refer to variables. The file becomes a template.'}
+        conversion: {$ref: '#/components/schemas/ConversionTarget'}
+        credentials: {$ref: '#/components/schemas/CredentialReport'}
         updatedAt: {type: string, format: date-time}
     ChangePage:
       type: object
@@ -5863,6 +5987,64 @@ components:
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Change'}}
+    CredentialAction:
+      type: string
+      description: >-
+        `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its
+        place, which needs `secret.write` there. `allow` keeps the value as ordinary content that everybody who reads
+        the configuration can see. The audit log records who allowed it.
+      enum: [extract, allow]
+      x-enum-varnames: [CredentialExtract, CredentialAllow]
+    CredentialDecision:
+      type: object
+      required: [id, action]
+      properties:
+        id: {type: string, maxLength: 64, description: The `id` of a finding.}
+        action: {$ref: '#/components/schemas/CredentialAction'}
+    CredentialDecisions:
+      type: object
+      description: >-
+        What to do with the findings of a request that was refused with `credentials_detected`. A decision for one
+        finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not
+        `extractable` can only be allowed.
+      properties:
+        all: {$ref: '#/components/schemas/CredentialAction'}
+        findings: {type: array, maxItems: 10000, items: {$ref: '#/components/schemas/CredentialDecision'}}
+    CredentialFinding:
+      type: object
+      description: >-
+        A place that seems to hold a credential. It never contains the value or anything that is derived from it.
+      required: [id, kind, confidence, path, extractable, whole]
+      properties:
+        id: {type: string, description: 'Identifies the place, so the same request finds it again.'}
+        kind: {type: string, description: 'The strongest evidence: name, section, address, format, file, random, or rule.'}
+        confidence:
+          type: string
+          description: A `certain` or `likely` finding needs a decision. A `possible` one is only a hint.
+          enum: [certain, likely, possible]
+          x-enum-varnames: [ConfidenceCertain, ConfidenceLikely, ConfidencePossible]
+        path: {type: string, description: 'A file, or `variable` or `workload` for entries of that kind.'}
+        key: {type: array, items: {type: string}, description: Absent in text without structure and for a whole file.}
+        line: {type: integer}
+        reference: {type: string, description: The proposed name of the variable.}
+        extractable: {type: boolean, description: Whether `extract` is possible.}
+        whole: {type: boolean, description: Whether `extract` turns the entire file into one secret.}
+        changeId: {type: string, format: uuid, description: The change of a draft that holds the place.}
+    CredentialExtraction:
+      type: object
+      required: [id, secretId, name]
+      properties:
+        id: {type: string, description: The finding whose value the secret now holds.}
+        secretId: {type: string, format: uuid}
+        name: {type: string, description: The name of both the secret and the variable that refers to it.}
+        changeId: {type: string, format: uuid, description: The change that defines the variable.}
+    CredentialReport:
+      type: object
+      description: What an examination found that needs no decision, and what was extracted. Present only on writes.
+      required: [warnings, extracted]
+      properties:
+        warnings: {type: array, items: {$ref: '#/components/schemas/CredentialFinding'}}
+        extracted: {type: array, items: {$ref: '#/components/schemas/CredentialExtraction'}}
     ChangePut:
       type: object
       description: >-
@@ -5880,10 +6062,15 @@ components:
         delete: {type: boolean, default: false}
         file: {$ref: '#/components/schemas/FileInput'}
         patch: {$ref: '#/components/schemas/PatchDocument'}
-        template: {type: boolean, description: 'For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.'}
         variable: {$ref: '#/components/schemas/VariableSource'}
         workload: {$ref: '#/components/schemas/WorkloadDocument'}
         asset: {$ref: '#/components/schemas/AssetReference'}
+        template:
+          type: boolean
+          description: >-
+            Only for a patch. Its values refer to variables, and a file that was no template becomes one with its other
+            text unchanged. When this is absent, a patch that replaces another keeps the setting.
+        credentials: {$ref: '#/components/schemas/CredentialDecisions'}
     Preview:
       type: object
       required: [items, violations, conflicts]
@@ -5893,7 +6080,9 @@ components:
         conflicts: {type: array, items: {$ref: '#/components/schemas/Conflict'}}
         pendingAssets:
           type: array
-          description: Assets of the draft that are still being verified. Publication fails with `asset_unverified` until then.
+          description: >-
+            Assets of the draft that are still being verified or examined for credentials. Publication fails with
+            `asset_unverified` until then.
           items: {$ref: '#/components/schemas/AssetReference'}
         nextCursor: {type: string}
     PreviewItem:
@@ -5974,6 +6163,7 @@ components:
         status: {$ref: '#/components/schemas/DiffStatus'}
         before: {$ref: '#/components/schemas/VariableSource'}
         after: {$ref: '#/components/schemas/VariableSource'}
+        conversion: {$ref: '#/components/schemas/ConversionTarget'}
     Revision:
       type: object
       required: [id, number, message, author, changeCount, createdAt]
@@ -6070,6 +6260,7 @@ components:
       properties:
         name: {type: string}
         source: {$ref: '#/components/schemas/VariableSource'}
+        conversion: {$ref: '#/components/schemas/ConversionTarget'}
         provenance: {$ref: '#/components/schemas/Provenance'}
     Provenance:
       type: object
@@ -6096,6 +6287,7 @@ components:
         environmentId: {type: string, format: uuid}
         name: {type: string}
         latestVersion: {type: integer}
+        unused: {type: boolean, description: Whether no published variable refers to it. Releases may still use its versions.}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
     SecretPage:
@@ -6137,6 +6329,100 @@ components:
       properties:
         version: {type: integer}
         value: {type: string}
+    ConversionTarget:
+      type: string
+      description: >-
+        What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration
+        can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret
+        version, whose value is read when the draft is published. For `secret` it has no source.
+      enum: [secret, plaintext]
+      x-enum-varnames: [ConversionSecret, ConversionPlaintext]
+    ConversionPreviewCreate:
+      type: object
+      required: [to, entryIds]
+      properties:
+        to: {$ref: '#/components/schemas/ConversionTarget'}
+        entryIds: {type: array, minItems: 1, maxItems: 1000, uniqueItems: true, items: {type: string, format: uuid}}
+        draftId: {type: string, format: uuid, description: Add the conversions to this draft instead of publishing them.}
+    ConversionCreate:
+      type: object
+      required: [to, entryIds]
+      properties:
+        to: {$ref: '#/components/schemas/ConversionTarget'}
+        entryIds: {type: array, minItems: 1, maxItems: 1000, uniqueItems: true, items: {type: string, format: uuid}}
+        draftId: {type: string, format: uuid, description: Add the conversions to this draft instead of publishing them.}
+        confirmation: {type: string, maxLength: 200, description: Required for `plaintext`.}
+        message: {type: string, maxLength: 2000, description: The message of the revision.}
+    ConversionPreview:
+      type: object
+      x-bounded: One item for each variable of the request.
+      required: [to, baseRevision, items, violations]
+      properties:
+        to: {$ref: '#/components/schemas/ConversionTarget'}
+        baseRevision: {type: integer, format: int64}
+        items: {type: array, items: {$ref: '#/components/schemas/ConversionItem'}}
+        violations: {type: array, description: Reasons why the configuration could not be resolved afterwards. An introduced one blocks the conversion., items: {$ref: '#/components/schemas/Violation'}}
+        confirmation: {type: string, description: Absent for `secret` and while something blocks the conversion.}
+        confirmationExpiresAt: {type: string, format: date-time}
+    ConversionItem:
+      type: object
+      required: [entryId, name, scopeId, mandatory, applicationCount, applications, blockers]
+      properties:
+        entryId: {type: string, format: uuid}
+        name: {type: string}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        mandatory: {type: boolean}
+        secret: {$ref: '#/components/schemas/SecretReference'}
+        applicationCount: {type: integer, description: Applications and environments in which this definition has effect.}
+        applications: {type: array, description: The first 100 of them., items: {$ref: '#/components/schemas/ConversionApplication'}}
+        history: {$ref: '#/components/schemas/ConversionHistory'}
+        blockers: {type: array, items: {$ref: '#/components/schemas/ConversionBlocker'}}
+    ConversionApplication:
+      type: object
+      required: [applicationId, applicationPath, environmentId, inherited, files, workload]
+      properties:
+        applicationId: {type: string, format: uuid}
+        applicationPath: {type: string}
+        environmentId: {type: string, format: uuid}
+        inherited: {type: boolean, description: Whether the variable is defined above the application.}
+        files: {type: array, description: Template files that refer to the variable., items: {type: string}}
+        workload: {type: boolean, description: Whether the workload refers to the variable.}
+    ConversionBlocker:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+    ConversionHistory:
+      type: object
+      description: Places that keep the plaintext of a protected variable and cannot be changed.
+      required: [revisionNumbers, revisionCount, draftCount, releaseCount]
+      properties:
+        revisionNumbers: {type: array, description: 'The latest 100 revisions that published the value, newest first.', items: {type: integer, format: int64}}
+        revisionCount: {type: integer}
+        draftCount: {type: integer}
+        releaseCount: {type: integer}
+    Conversion:
+      type: object
+      x-bounded: One item for each variable of the request.
+      description: Either `revision` or `draftId` is set.
+      required: [to, items]
+      properties:
+        to: {$ref: '#/components/schemas/ConversionTarget'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        draftId: {type: string, format: uuid}
+        items: {type: array, items: {$ref: '#/components/schemas/ConvertedVariable'}}
+    ConvertedVariable:
+      type: object
+      required: [entryId, name, scopeId]
+      properties:
+        entryId: {type: string, format: uuid}
+        name: {type: string}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        secret: {$ref: '#/components/schemas/SecretReference'}
+        history: {$ref: '#/components/schemas/ConversionHistory'}
 
     Release:
       type: object

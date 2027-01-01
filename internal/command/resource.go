@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"net/http"
+	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -59,6 +60,16 @@ func removal(use, short string, count int, send request) *cobra.Command {
 	return leaf(use, short, count, func(ctx context.Context, arguments []string) error {
 		return discard(send(ctx, arguments))
 	})
+}
+
+func ordinal(reference string) (int, error) {
+	parsed, err := strconv.Atoi(reference)
+
+	if err != nil || parsed < 1 {
+		return 0, usage("The version must be a positive number.")
+	}
+
+	return parsed, nil
 }
 
 func identifier(reference string) (uuid.UUID, error) {

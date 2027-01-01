@@ -140,7 +140,8 @@ reviewer read and fails with `proposal_changed` if they no longer match.
 
 An approval names two digests:
 
-- **Content.** Every change in the draft, including flags, selectors, and secret references.
+- **Content.** Every change in the draft, including flags, selectors, and secret references. A conversion counts with its
+  direction and the exact secret version, and reviewers see both instead of a value.
 - **Impact.** For each affected application, environment, and path, the resulting content digest. Paths include
   variables and the workload. A template also covers the variables it uses, so changing one of them changes its digest.
   Rotating a secret that an entry follows without naming a version does not.

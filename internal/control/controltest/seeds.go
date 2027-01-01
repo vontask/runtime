@@ -68,6 +68,22 @@ func (control *Control) Seeds() *Seeds {
 	return control.seeds
 }
 
+// Disclose ends the secrecy of values that a test is about to publish on purpose. It fails the test when one of them has
+// already appeared in a log or a table. Every response was checked when it arrived.
+func (control *Control) Disclose(t testing.TB, values ...string) {
+	t.Helper()
+
+	control.seeds.search(t, control.Pool, control.Logs)
+
+	control.seeds.mutex.Lock()
+
+	defer control.seeds.mutex.Unlock()
+
+	for _, value := range values {
+		delete(control.seeds.values, value)
+	}
+}
+
 // learn marks the secret fields of a request.
 func (seeds *Seeds) learn(path string, body []byte) {
 	names := []string{"password", "currentPassword", "newPassword", "credential", "clientSecret", "recoveryCode"}

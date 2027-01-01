@@ -23,7 +23,11 @@ import (
 	"github.com/vontask/runtime/internal/release"
 )
 
-const secretColumns = "s.id, s.scope_id, s.environment_id, s.name, s.latest_version, s.created_at, s.updated_at"
+// secretColumns include whether no published variable refers to the secret.
+const secretColumns = `s.id, s.scope_id, s.environment_id, s.name, s.latest_version, NOT EXISTS (
+		SELECT 1 FROM entry_versions used JOIN entries live ON live.id = used.entry_id AND live.revision = used.revision
+		WHERE used.secret_id = s.id AND NOT used.deleted
+	), s.created_at, s.updated_at`
 
 // Handler serves secret metadata, accepts new values, and reveals them to administrators.
 type Handler struct {
@@ -477,6 +481,7 @@ func scanSecret(row pgx.CollectableRow) (generated.Secret, error) {
 		&secret.EnvironmentID,
 		&secret.Name,
 		&secret.LatestVersion,
+		&secret.Unused,
 		&secret.CreatedAt,
 		&secret.UpdatedAt,
 	)

@@ -40,13 +40,14 @@ var assets = view[client.Asset]{
 
 var assetVersions = view[client.AssetVersion]{
 	titles: []string{
-		"VERSION", "ASSET ID", "LABEL", "DIGEST", "SIZE", "VERIFICATION", "AVAILABLE", "AUTHOR", "SOURCE INSTANCE", "CREATED",
+		"VERSION", "ASSET ID", "LABEL", "DIGEST", "SIZE", "VERIFICATION", "CREDENTIALS", "AVAILABLE", "AUTHOR",
+		"SOURCE INSTANCE", "CREATED",
 	},
 	row: func(item client.AssetVersion) []string {
 		return []string{
 			number(item.Version), item.AssetID.String(), optional(item.Label), item.Digest, number(item.Size),
-			examined(item), fmt.Sprint(item.Available), item.Author.Name, optional(item.SourceInstanceID),
-			moment(item.CreatedAt),
+			examined(item), optional(item.Examination), fmt.Sprint(item.Available), item.Author.Name,
+			optional(item.SourceInstanceID), moment(item.CreatedAt),
 		}
 	},
 	name: func(item client.AssetVersion) string { return number(item.Version) },
@@ -197,14 +198,15 @@ func (cli *console) assets() *cobra.Command {
 
 	download := cli.assetDownload(named)
 	upload := cli.assetUpload(&scope)
+	findings, allow := cli.assetFindings(named), cli.assetAllow(named)
 
-	for _, cmd := range []*cobra.Command{list, get, history, archive, download, upload} {
+	for _, cmd := range []*cobra.Command{list, get, history, archive, download, upload, findings, allow} {
 		cmd.Flags().StringVar(&scope, "scope", "", "scope that holds the asset")
 	}
 
 	return group(
 		"asset", "Manage plugins, archives, and other large files.", list, get, history, upload, download, archive,
-		cli.assetImport(),
+		findings, allow, cli.assetImport(),
 	)
 }
 
@@ -441,6 +443,10 @@ func (cli *console) assetUpload(scope *string) *cobra.Command {
 				version, err = cli.awaitVerification(ctx, space, started.value.ID, version.value)
 			}
 
+			if err == nil && !detached {
+				version, err = cli.awaitExamination(ctx, space, version)
+			}
+
 			if err != nil {
 				return err
 			}
@@ -453,6 +459,10 @@ func (cli *console) assetUpload(scope *string) *cobra.Command {
 				return unusable(version.value)
 			}
 
+			if state := version.value.Examination; state != nil && *state == client.AssetExaminationHeld {
+				return cli.withhold(version.value)
+			}
+
 			return nil
 		})
 
@@ -462,7 +472,7 @@ func (cli *console) assetUpload(scope *string) *cobra.Command {
 
 	cmd.Flags().StringVar(&name, "name", "", "asset name (default the file's name)")
 	cmd.Flags().StringVar(&label, "label", "", "text for people, such as a version number")
-	cmd.Flags().BoolVar(&detached, "no-wait", false, "leave while the server still verifies the content")
+	cmd.Flags().BoolVar(&detached, "no-wait", false, "leave while the server still verifies and examines the content")
 
 	return cmd
 }
