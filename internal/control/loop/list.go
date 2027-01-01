@@ -577,7 +577,7 @@ func (handler *Handler) listWanted(
 	decisions map[uuid.UUID]bundles.Decision,
 ) error {
 	const statement = `
-		SELECT c.instance_id, g.id::text, c.path, c.digest, g.reference FROM secret_stages g
+		SELECT c.instance_id, g.id::text, c.path, c.digest, g.reference, ` + chosenStage + ` FROM secret_stages g
 		JOIN loop_changes c ON c.id = g.change_id
 		JOIN instances i ON i.id = c.instance_id AND i.placement = c.placement
 		WHERE i.agent_id = $1 AND i.removed_at IS NULL AND c.current AND g.answered_at IS NULL
@@ -592,7 +592,9 @@ func (handler *Handler) listWanted(
 	var instance uuid.UUID
 	var wanted protocol.WantedSecret
 
-	scanned := []any{&instance, &wanted.Request, &wanted.Path, &wanted.Digest, &wanted.Reference}
+	scanned := []any{
+		&instance, &wanted.Request, &wanted.Path, &wanted.Digest, &wanted.Reference, &wanted.Decided,
+	}
 
 	_, err = pgx.ForEachRow(rows, scanned, func() error {
 		found := decisions[instance]

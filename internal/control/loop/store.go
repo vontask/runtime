@@ -292,6 +292,10 @@ func moveChange(ctx context.Context, tx pgx.Tx, change change, verdict verdict) 
 		if _, err := tx.Exec(ctx, "DELETE FROM secret_stages WHERE change_id = $1", change.ID); err != nil {
 			return false, fmt.Errorf("erase staged secrets: %w", err)
 		}
+
+		if err := dismissChoices(ctx, tx, change.ID); err != nil {
+			return false, err
+		}
 	}
 
 	ruled := deref(change.Ruling) != verdict.ruling

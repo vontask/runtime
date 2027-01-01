@@ -747,9 +747,10 @@ func (handler *Handler) repeatChange(ctx context.Context, tx pgx.Tx, former chan
 	}
 
 	relevant := false
-	rebased := former.Release != row.Release || former.Purged != nil
+	rebased := former.Release != row.Release || former.Purged != nil || former.Payload != row.Payload ||
+		len(former.Findings) != len(row.Findings) || len(former.Withheld) != len(row.Withheld)
 
-	// The same content was compared with another release, so the change is described differently.
+	// The same content was compared with another release or under other rules, so the change is described differently.
 	if rebased {
 		var patch *json.RawMessage
 

@@ -29,13 +29,15 @@ type Resolver func(
 	places []governance.LoopPlace,
 ) (map[governance.LoopPlace]governance.LoopPolicy, error)
 
-// Proposals opens and ends proposals of drafts.
+// Proposals opens and ends proposals of drafts, and records exceptions from the recognition of credentials.
 type Proposals interface {
 	ProposeDraft(ctx context.Context, workspace uuid.UUID, draft uuid.UUID, reason string) (uuid.UUID, error)
 
 	ExtendProposal(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, draft uuid.UUID) error
 
 	RetractProposal(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, draft uuid.UUID, comment string) error
+
+	ExemptCredentials(ctx context.Context, exemption governance.Exemption) error
 }
 
 // Bundles issues new policy bundles to agents within the transaction that changed a ruling.

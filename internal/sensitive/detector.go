@@ -235,3 +235,11 @@ func covers(rule protocol.DetectionRule, path string, key []string) bool {
 func order(first Finding, second Finding) int {
 	return cmp.Or(cmp.Compare(first.Start, second.Start), cmp.Compare(second.End, first.End))
 }
+
+// Exempts reports whether the rules let even a certain credential stand at a place. A rule about the whole file leaves
+// none of its keys out.
+func (detector *Detector) Exempts(path string, key []string) bool {
+	_, protected := detector.decide(path, key, proof{kind: KindFormat, confidence: Certain})
+
+	return !protected && (len(key) == 0 || !detector.maps(path, nil))
+}

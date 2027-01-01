@@ -44,6 +44,9 @@ type credential struct {
 
 	// stage holds the value of the first instance. The others hold the same.
 	stage uuid.UUID
+
+	// wish is what a person chose for it, or nil when policy decides.
+	wish *wish
 }
 
 // stage is a request for one credential.
@@ -64,7 +67,13 @@ type adoption struct {
 	// fresh is true when the secret does not exist yet.
 	fresh bool
 
+	// mapped is true when a person chose an existing secret, which has no stage.
+	mapped bool
+
 	name string
+
+	// place is where a fresh secret belongs.
+	place generated.LoopPlace
 
 	entry generated.ChangePut
 }
@@ -287,6 +296,8 @@ func (evaluator *evaluator) adoptKeys(
 		key, written := locateReference(indexed[0], credential)
 
 		if key == nil {
+			credential.wish.reject(verdict{reason: inseparable.code, message: inseparable.message})
+
 			continue
 		}
 
@@ -300,6 +311,16 @@ func (evaluator *evaluator) adoptKeys(
 		next := merged
 
 		switch {
+		case credential.wish != nil:
+			unchanged := slices.Contains(protected, named) && exists == existed && current.Text == former.Text
+
+			adopted, written, err = evaluator.grantWish(ctx, item.path, place, located{
+				key: key, written: written, current: current.Text, variable: variable, unchanged: unchanged,
+			}, credential)
+
+			if adopted != nil && written != current.Text {
+				next.content, err = setText(format, merged.content, key, written)
+			}
 		case variable != "" && evaluator.refersSecret(variable):
 			written = current.Text
 			adopted, err = evaluator.rotateSecret(ctx, item.path, place, variable, credential)
@@ -326,6 +347,8 @@ func (evaluator *evaluator) adoptKeys(
 		}
 
 		if adopted == nil {
+			credential.wish.reject(evaluator.refusals[item.path])
+
 			protected = appendNew(protected, named)
 
 			continue
@@ -335,7 +358,7 @@ func (evaluator *evaluator) adoptKeys(
 		protected = slices.DeleteFunc(slices.Clone(protected), func(name string) bool { return name == named })
 
 		// The current version of the secret already has the value.
-		if adopted.stage == uuid.Nil {
+		if adopted.stage == uuid.Nil && !adopted.mapped {
 			continue
 		}
 
@@ -554,22 +577,16 @@ func (evaluator *evaluator) createSecret(
 			SELECT 1 FROM secrets WHERE scope_id = $1 AND environment_id IS NOT DISTINCT FROM $2 AND name = $3
 		) OR EXISTS (
 			SELECT 1 FROM entries e JOIN entry_versions v ON v.entry_id = e.id AND v.revision = e.revision
-			WHERE e.scope_id = $1 AND e.family = 'variable' AND e.path = $3 AND NOT v.deleted
+			WHERE e.scope_id = $4 AND e.family = 'variable' AND e.path = $3 AND NOT v.deleted
 		)`
 
-	plain := credential.reference
+	held := credential.wish.place(generated.LoopPlace{ScopeID: place.ScopeID, EnvironmentID: place.EnvironmentID})
 
-	if plain == "" {
-		plain = sensitive.VariableName(path, nil)
-	}
-
-	sum := sha256.Sum256([]byte(path + "\x00" + strings.Join(key, "\x00")))
-
-	for _, name := range []string{plain, plain + "-" + hex.EncodeToString(sum[:4])} {
+	for _, name := range proposeNames(path, key, credential) {
 		taken := evaluator.taken[name] || evaluator.bench.ReadVariable(name) != nil
 
 		if !taken {
-			row := evaluator.source.QueryRow(ctx, statement, place.ScopeID, place.EnvironmentID, name)
+			row := evaluator.source.QueryRow(ctx, statement, held.ScopeID, held.EnvironmentID, name, place.ScopeID)
 
 			if err := row.Scan(&taken); err != nil {
 				return nil, fmt.Errorf("read names of secrets: %w", err)
@@ -579,7 +596,7 @@ func (evaluator *evaluator) createSecret(
 		// Until its publication, the secret has the ID of its value.
 		if !taken {
 			return &adoption{
-				stage: credential.stage, secret: credential.stage, fresh: true, name: name,
+				stage: credential.stage, secret: credential.stage, fresh: true, name: name, place: held,
 				entry: defineVariable(place, name, credential.stage),
 			}, nil
 		}
@@ -588,6 +605,23 @@ func (evaluator *evaluator) createSecret(
 	evaluator.refuse(path, "secret_name_taken", "Other definitions already have the names for this credential.")
 
 	return nil, nil
+}
+
+// proposeNames returns the names for a variable in the order of preference. A person's choice is the only one.
+func proposeNames(path string, key []string, credential credential) []string {
+	if credential.wish != nil && credential.wish.Name != nil {
+		return []string{*credential.wish.Name}
+	}
+
+	plain := credential.reference
+
+	if plain == "" {
+		plain = sensitive.VariableName(path, nil)
+	}
+
+	sum := sha256.Sum256([]byte(path + "\x00" + strings.Join(key, "\x00")))
+
+	return []string{plain, plain + "-" + hex.EncodeToString(sum[:4])}
 }
 
 func defineVariable(place generated.ChangePut, name string, secret uuid.UUID) generated.ChangePut {
@@ -612,7 +646,18 @@ func (evaluator *evaluator) inspectDedicated(
 	var adopted *adoption
 	var err error
 
+	written := ""
+
 	switch {
+	case credential.wish != nil:
+		if !present.template || !evaluator.refersSecret(variable) {
+			variable = ""
+		}
+
+		adopted, written, err = evaluator.grantWish(ctx, path, place, located{
+			written: "${}", current: string(present.content), variable: variable,
+			unchanged: sameText(path, present, *found.base),
+		}, credential)
 	case present.template && variable != "" && evaluator.refersSecret(variable):
 		adopted, err = evaluator.rotateSecret(ctx, path, place, variable, credential)
 	case evaluator.forced || sameText(path, present, *found.base):
@@ -626,29 +671,39 @@ func (evaluator *evaluator) inspectDedicated(
 	}
 
 	if adopted == nil {
+		credential.wish.reject(evaluator.refusals[path])
+
 		return evaluator.protect(found, []string{""}), nil
 	}
 
-	if adopted.stage == uuid.Nil {
+	if adopted.stage == uuid.Nil && !adopted.mapped {
 		return found.converge(evaluator.bench.Revision()), nil
 	}
 
-	if own != nil && own.Mandatory && !evaluator.forced {
+	if own != nil && own.Mandatory && !evaluator.forced && !evaluator.personal {
 		return found.hold(
 			"mandatory_configuration", "The destination is mandatory, so only a person can change it.",
 		), nil
 	}
 
-	merged := text{content: []byte("${" + adopted.name + "}"), executable: present.executable, template: true}
+	if written == "" {
+		written = "${" + adopted.name + "}"
+	}
+
+	merged := text{content: []byte(written), executable: present.executable, template: true}
 
 	found.merged = &merged
 	found.item.expected = &merged
 	found.item.result = digestText(merged)
 	found.item.adoptions = []adoption{*adopted}
 
-	entries := []generated.ChangePut{adopted.entry}
+	entries := []generated.ChangePut{}
 
-	if adopted.fresh {
+	if adopted.entry.Path != "" {
+		entries = append(entries, adopted.entry)
+	}
+
+	if adopted.fresh || adopted.mapped {
 		entries = append(entries, *fileEntry(layer{place: place, own: own}.describe(), merged))
 	}
 
@@ -713,7 +768,8 @@ func reserveSecrets(ctx context.Context, tx pgx.Tx, target target, items []item)
 	const create = `
 		INSERT INTO secrets AS s (id, workspace_id, scope_id, environment_id, name)
 		VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (id) DO UPDATE SET environment_id = excluded.environment_id WHERE s.latest_version = 0`
+		ON CONFLICT (id) DO UPDATE SET scope_id = excluded.scope_id, environment_id = excluded.environment_id
+		WHERE s.latest_version = 0`
 
 	const assign = "UPDATE secret_stages SET secret_id = $2, name = $3 WHERE id = $1 AND answered_at IS NOT NULL"
 
@@ -721,9 +777,13 @@ func reserveSecrets(ctx context.Context, tx pgx.Tx, target target, items []item)
 
 	for _, item := range items {
 		for _, adopted := range item.adoptions {
+			if adopted.mapped {
+				continue
+			}
+
 			if adopted.fresh {
 				_, err := tx.Exec(
-					ctx, create, adopted.secret, target.workspace, target.application, adopted.entry.EnvironmentID,
+					ctx, create, adopted.secret, target.workspace, adopted.place.ScopeID, adopted.place.EnvironmentID,
 					"staged-"+adopted.secret.String(),
 				)
 
