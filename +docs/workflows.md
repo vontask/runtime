@@ -149,6 +149,10 @@ requires `operation.read` at the workflow's scope or on at least one target inst
 so a viewer of an application can read runs that concern it. The API filters listings with the same rules. Every
 query is scoped by workspace; another workspace returns `not_found`.
 
+A manual run or retry acts as whoever requested it, and a scheduled run acts as the author of its schedule. Changing a
+schedule makes the editor its author. Changing a workflow makes the editor the author of the workflow and of all its
+schedules, so nobody can have steps they wrote run with somebody else's permissions.
+
 Workflows never gain permission from membership. The run stores its author as a principal snapshot. At execution the
 server attaches that principal and requires the step's permission for the instance's application and environment
 before each attempt. A token author is also refused if the token has been revoked or expired. Losing a grant halfway

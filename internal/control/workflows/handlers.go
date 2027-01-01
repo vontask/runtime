@@ -404,12 +404,30 @@ func (handler *Handler) UpdateWorkflow(
 
 		const update = `
 			UPDATE workflows SET name = $3, description = $4, enabled = $5, batch_size = $6, failure_limit = $7,
-				updated_at = $8 WHERE workspace_id = $1 AND id = $2`
+				updated_at = $8, author_kind = $9, author_id = $10, author_name = $11, author_owner_id = $12,
+				author_owner_name = $13
+			WHERE workspace_id = $1 AND id = $2`
+
+		// Scheduled runs act as the schedule's author. They must not lend that authority to steps which somebody else
+		// has written since.
+		const adopt = `
+			UPDATE workflow_schedules SET author_kind = $3, author_id = $4, author_name = $5, author_owner_id = $6,
+				author_owner_name = $7
+			WHERE workspace_id = $1 AND workflow_id = $2`
+
+		author := currentAuthor(ctx)
 
 		if _, err := tx.Exec(
 			ctx, update, workspaceID, workflowID, body.Name, description, enabled, batchSize, failureLimit, now,
+			author.kind, author.id, author.name, author.ownerID, author.ownerName,
 		); err != nil {
 			return fmt.Errorf("update workflow: %w", err)
+		}
+
+		if _, err := tx.Exec(
+			ctx, adopt, workspaceID, workflowID, author.kind, author.id, author.name, author.ownerID, author.ownerName,
+		); err != nil {
+			return fmt.Errorf("adopt workflow schedules: %w", err)
 		}
 
 		if _, err := tx.Exec(ctx, "DELETE FROM workflow_steps WHERE workflow_id = $1", workflowID); err != nil {
@@ -922,11 +940,15 @@ func (handler *Handler) UpdateWorkflowSchedule(
 
 		const update = `
 			UPDATE workflow_schedules SET cron = $3, time_zone = $4, enabled = $5, missed_run = $6, overlap = $7,
-				next_run_at = $8, updated_at = $9 WHERE workspace_id = $1 AND id = $2`
+				next_run_at = $8, updated_at = $9, author_kind = $10, author_id = $11, author_name = $12,
+				author_owner_id = $13, author_owner_name = $14
+			WHERE workspace_id = $1 AND id = $2`
+
+		author := currentAuthor(ctx)
 
 		if _, err := tx.Exec(
 			ctx, update, workspaceID, scheduleID, body.Cron, body.TimeZone, enabled, string(missedRun),
-			string(overlap), next, now,
+			string(overlap), next, now, author.kind, author.id, author.name, author.ownerID, author.ownerName,
 		); err != nil {
 			return fmt.Errorf("update schedule: %w", err)
 		}

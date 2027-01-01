@@ -118,8 +118,8 @@ func (handler *Handler) fireSchedule(
 		return nil
 	}
 
-	author := workflow.author.principal(schedule.workspace)
-	authCtx := access.Attach(ctx, author)
+	// The schedule's author may run the workflow. Whoever wrote its steps may hold more or less than that.
+	authCtx := access.Attach(ctx, schedule.author.principal(schedule.workspace))
 
 	scheduledFor := outcome.ScheduledFor
 	spec := runSpec{
@@ -294,7 +294,7 @@ func (handler *Handler) skipOverlap(
 		return err
 	}
 
-	author := workflow.author
+	author := schedule.author
 
 	const insert = `
 		INSERT INTO workflow_runs (id, workspace_id, workflow_id, trigger, state, code, message, author_kind,
@@ -1181,6 +1181,7 @@ func (handler *Handler) authorizeInstance(
 
 	err := access.Require(access.Attach(ctx, principal), handler.pool, access.Request{
 		Workspace: claim.workspace, Permission: permission, Scope: item.application, Environment: &environment,
+		Instance: item.instance,
 	})
 
 	var failure *fault.Error
