@@ -179,6 +179,15 @@ func (handler *Handler) finishOperation(
 			restored: result.RolledBack,
 		}
 
+		err = runStatement(
+			ctx, tx, "store hook outcomes", "UPDATE operations SET change_hooks = $2 WHERE id = $1", operation,
+			describeOutcomes(result.Hooks),
+		)
+
+		if err != nil {
+			return err
+		}
+
 		if err := concludeOperation(ctx, tx, operation, ended, now); err != nil {
 			return err
 		}
@@ -407,6 +416,14 @@ func describePassage(passage *protocol.Passage) *generated.HookPassage {
 		Code:         optionalText(cleanCode(passage.Code)),
 		Try:          max(passage.Try, 1),
 		Milliseconds: max(passage.Milliseconds, 0),
+	}
+
+	if passage.Phase == release.PhaseChange {
+		if !ruleName.MatchString(passage.Rule) {
+			return nil
+		}
+
+		described.Rule = &passage.Rule
 	}
 
 	if !described.Phase.Valid() || !described.Kind.Valid() || !described.State.Valid() {

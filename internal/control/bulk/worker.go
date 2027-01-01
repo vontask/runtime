@@ -33,6 +33,9 @@ type job struct {
 
 	action generated.BulkAction
 
+	// hooks is what run-hooks runs.
+	hooks *generated.HookSelection
+
 	state generated.BulkState
 
 	batch int
@@ -193,7 +196,7 @@ func (handler *Handler) step(ctx context.Context, tx pgx.Tx, id uuid.UUID) error
 func claim(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*job, error) {
 	const statement = `
 		SELECT id, workspace_id, action, state, batch_size, parallel, failure_limit + forgiven, author_kind, author_id,
-			author_name, reason, expires_at
+			author_name, reason, expires_at, hook_selection
 		FROM bulk_operations WHERE id = $1 AND finished_at IS NULL FOR UPDATE SKIP LOCKED`
 
 	var found job
@@ -202,7 +205,7 @@ func claim(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*job, error) {
 
 	err := tx.QueryRow(ctx, statement, id).Scan(
 		&found.id, &found.workspace, &found.action, &found.state, &found.batch, &found.parallel, &found.failures,
-		&author.Kind, &author.ID, &author.Name, &found.reason, &found.expires,
+		&author.Kind, &author.ID, &author.Name, &found.reason, &found.expires, &found.hooks,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -371,7 +374,8 @@ func (handler *Handler) command(ctx context.Context, job *job, instances []uuid.
 				)
 			default:
 				outcome, err = handler.commander.CommandMember(
-					principal, job.workspace, instance, generated.InstanceCommandAction(job.action), &key,
+					principal, job.workspace, instance, generated.InstanceCommandAction(job.action), job.hooks,
+					&key,
 				)
 			}
 

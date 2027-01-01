@@ -76,6 +76,9 @@ func (task *errand) sustains(engine *deploy.Engine, next candidate) (bool, error
 
 // sameWorkload compares rendered workloads, so a variable that changes a hook or the environment counts as well.
 func sameWorkload(first release.Workload, second release.Workload) (bool, error) {
+	// A release brings its own change hooks, which describe what to do with files and change nothing by themselves.
+	first.Hooks.Changes, second.Hooks.Changes = nil, nil
+
 	former, err := json.Marshal(first)
 
 	if err != nil {
@@ -122,10 +125,14 @@ func (task *errand) retain(
 }
 
 // sustain checks the application that kept running while its files changed. Its traffic was never taken away, so of the
-// hooks only validation runs, which may also tell the application to read its files again.
+// hooks only change hooks and validation run.
 func (task *errand) sustain(engine *deploy.Engine, spec Spec, plan script) error {
 	if err := task.await(spec); err != nil {
 		return fail(codeStart, err)
+	}
+
+	if err := task.react(spec, plan); err != nil {
+		return err
 	}
 
 	// An earlier operation may have left the application without its traffic.

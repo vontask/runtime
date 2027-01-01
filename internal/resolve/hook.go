@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 )
 
@@ -23,11 +24,21 @@ const (
 	maxHookText = 16_384
 
 	maxInput = 1_000
+
+	maxRules = 50
+
+	maxPatterns = 50
+
+	maxGlob = 512
+
+	maxOrder = 1_000_000
 )
 
 var (
 	// commandPattern matches the names an agent can allow. A path is never one, so a release cannot choose a program.
 	commandPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
+
+	rulePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
 
 	headerPattern = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,128}$")
 )
@@ -70,7 +81,82 @@ func checkHookRules(hooks release.Hooks) []string {
 		problems = append(problems, "hooks.drain needs hooks.restore, or a cancelled operation could not return traffic")
 	}
 
+	return append(problems, checkChangeRules(hooks.Changes)...)
+}
+
+func checkChangeRules(changes *release.ChangeHooks) []string {
+	if changes == nil {
+		return nil
+	}
+
+	var problems []string
+
+	if !validMode(changes.Mode) {
+		problems = append(problems, "hooks.changes.mode must be skip, automatic, or deferred")
+	}
+
+	if len(changes.Rules) > maxRules {
+		problems = append(problems, fmt.Sprintf("hooks.changes.rules can have at most %d entries", maxRules))
+	}
+
+	for _, name := range slices.Sorted(maps.Keys(changes.Rules)) {
+		rule := changes.Rules[name]
+		report := func(reason string) {
+			problems = append(problems, "hooks.changes.rules."+name+"."+reason)
+		}
+
+		if !rulePattern.MatchString(name) {
+			problems = append(problems, fmt.Sprintf(
+				"hooks.changes.rules has an invalid name %q. Use lowercase letters, digits, hyphens, and underscores", name,
+			))
+		}
+
+		checkHookFields(rule.Hook, report)
+		checkHookLimits(rule.Hook, report)
+		checkRuleFields(rule, report)
+	}
+
 	return problems
+}
+
+func checkRuleFields(rule release.ChangeHook, report func(reason string)) {
+	if !validMode(rule.Mode) {
+		report("mode must be skip, automatic, or deferred")
+	}
+
+	if rule.OnFailure != "" && rule.OnFailure != release.FailureRollback {
+		report("onFailure can only be rollback")
+	}
+
+	if rule.Order < -maxOrder || rule.Order > maxOrder {
+		report(fmt.Sprintf("order must be between -%d and %d", maxOrder, maxOrder))
+	}
+
+	if len(rule.Paths) == 0 {
+		report("paths needs at least one pattern")
+	}
+
+	for _, list := range []struct {
+		name string
+
+		patterns []string
+	}{{"paths", rule.Paths}, {"exclude", rule.Exclude}} {
+		if len(list.patterns) > maxPatterns {
+			report(fmt.Sprintf("%s can have at most %d patterns", list.name, maxPatterns))
+		}
+
+		for _, pattern := range list.patterns {
+			if len(pattern) > maxGlob || !protocol.ValidPattern(pattern) {
+				report(list.name + " has a pattern that is not a relative path")
+
+				break
+			}
+		}
+	}
+}
+
+func validMode(mode string) bool {
+	return mode == "" || mode == release.ModeSkip || mode == release.ModeAutomatic || mode == release.ModeDeferred
 }
 
 func checkHookLimits(hook release.Hook, report func(reason string)) {

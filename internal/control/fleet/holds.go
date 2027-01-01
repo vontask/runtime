@@ -674,7 +674,8 @@ func stopHeldInstances(
 		WHERE workspace_id = $1 AND instance_id = ANY ($2) AND state = 'queued'
 			AND kind = ANY ($3) ORDER BY id`, workspace, instances,
 		[]string{string(protocol.KindStart), string(protocol.KindRestart), string(protocol.KindReinstall),
-			string(protocol.KindDeploy), string(protocol.KindRestore), string(protocol.KindTakeover)},
+			string(protocol.KindDeploy), string(protocol.KindRestore), string(protocol.KindTakeover),
+			string(protocol.KindRunHooks)},
 	)
 	if err != nil {
 		return err

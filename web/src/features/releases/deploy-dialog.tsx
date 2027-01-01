@@ -15,9 +15,11 @@ import {
     workspaceQuery,
 } from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
+import {isFields} from "@/features/configuration/workload-layers";
+import {MODES} from "@/features/hooks/hook-text";
 import {TargetDialog} from "@/features/scopes/target-dialog";
 import {Dialog, Form} from "@/ui/dialog";
-import {Field, Select} from "@/ui/field";
+import {Checkbox, Field, Select} from "@/ui/field";
 import {formatExact} from "@/ui/moment";
 import {Callout, Pending, Refusal} from "@/ui/notice";
 
@@ -73,6 +75,8 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
     const place = {scopeId: scope.id, environmentId: environment.id};
     const creatable: boolean = can("release.create", place);
     const [choice, setReleaseChoice] = useState(initial === LATEST && !creatable ? "" : initial);
+    const [running, setLiveChoice] = useState(false);
+    const [mode, setHookMode] = useState<Schema<"ChangeHookMode"> | "">("");
     // One key for each dialog lets a retry after a lost response find the first deployment.
     const [key] = useState(createKey);
     const workspace = useQuery(workspaceQuery(id));
@@ -128,6 +132,11 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
             : compareContents(current, readManifest(chosen.data.digest, after.data));
     }
 
+    const ruled: boolean = declaresRules(choice === LATEST ? effective.data?.workload : after.data?.workload);
+    const replaceable: boolean = target.activeReleaseId !== undefined && target.replicas > 0;
+    const live: boolean = replaceable && running;
+    const hookMode: Schema<"ChangeHookMode"> | undefined = ruled && mode !== "" ? mode : undefined;
+
     const mutation = useMutation({
         mutationFn: async () => {
             const release: string = choice === LATEST
@@ -142,8 +151,15 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
                 : choice;
 
             return unwrap(api.POST("/workspaces/{workspaceId}/deployments", {
-                params: {path: {workspaceId: id}, header: {"Idempotency-Key": `${key}-${release}`}},
-                body: {releaseId: release},
+                params: {
+                    path: {workspaceId: id},
+                    header: {"Idempotency-Key": `${key}-${release}-${live}-${hookMode ?? "configured"}`},
+                },
+                body: {
+                    releaseId: release,
+                    ...(live ? {live} : {}),
+                    ...(hookMode === undefined ? {} : {changeHooks: hookMode}),
+                },
             }));
         },
         onSuccess: async deployment => {
@@ -207,7 +223,31 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
                 </Callout>
             )}
             {!unpublished && <ChangeSummary comparison={compare()} first={target.activeReleaseId === undefined} />}
-            <p className="text-ink-soft">{describeRollout(target)}</p>
+            {replaceable && (
+                <Checkbox
+                    label="Apply while the application runs"
+                    note="Files are replaced without a restart. It is refused when the change needs one."
+                    checked={running}
+                    onChange={setLiveChoice}
+                />
+            )}
+            {ruled && (
+                <Field label="Change hooks" hint="What happens to hooks whose files this deployment changes.">
+                    {links => (
+                        <Select
+                            {...links}
+                            value={mode}
+                            onChange={event => setHookMode(event.target.value as Schema<"ChangeHookMode"> | "")}
+                        >
+                            <option value="">As each hook is configured</option>
+                            {Object.entries(MODES).map(([value, label]) => (
+                                <option key={value} value={value}>{label}</option>
+                            ))}
+                        </Select>
+                    )}
+                </Field>
+            )}
+            {!live && <p className="text-ink-soft">{describeRollout(target)}</p>}
             {governed && (
                 <p className="font-medium">
                     This needs approval first. It waits, and changes nothing, until it is approved and started.
@@ -215,6 +255,15 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
             )}
         </Form>
     );
+}
+
+/** Whether a workload has rules for change hooks, which the choice of a mode would apply to. */
+function declaresRules(workload: unknown): boolean {
+    const hooks: unknown = isFields(workload) ? workload["hooks"] : undefined;
+    const changes: unknown = isFields(hooks) ? hooks["changes"] : undefined;
+    const rules: unknown = isFields(changes) ? changes["rules"] : undefined;
+
+    return isFields(rules) && Object.keys(rules).length > 0;
 }
 
 function describeRollout({replicas, maxUnavailable}: Schema<"Target">): string {

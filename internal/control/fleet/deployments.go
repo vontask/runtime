@@ -21,7 +21,7 @@ import (
 const describeDeployments = `
 	SELECT d.id, d.application_id, d.environment_id, d.release_id, d.previous_release_id, d.state, d.cancelling,
 		d.message, d.author_kind, d.author_id, d.author_name, d.created_at, d.finished_at, d.kind,
-		d.failure_threshold, d.automatic_rollback, d.rollback_of, d.live, counts.total, counts.succeeded, counts.failed
+		d.failure_threshold, d.automatic_rollback, d.rollback_of, d.live, d.change_hooks, counts.total, counts.succeeded, counts.failed
 	FROM deployments d
 	CROSS JOIN LATERAL (
 		SELECT count(*) AS total, count(*) FILTER (WHERE s.state = 'succeeded') AS succeeded,
@@ -135,8 +135,16 @@ func (handler *Handler) CreateDeployment(
 
 	var id, target uuid.UUID
 
+	choice := deploymentChoice{live: body.Live != nil && *body.Live, hooks: body.ChangeHooks}
+
+	if choice.hooks != nil && !choice.hooks.Valid() {
+		httpapi.Fail(w, r, fault.Invalid("changeHooks must be skip, automatic, or deferred."))
+
+		return
+	}
+
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		id, target, err = handler.createDeployment(ctx, tx, workspaceID, body.ReleaseID, params.IdempotencyKey)
+		id, target, err = handler.createDeployment(ctx, tx, workspaceID, body.ReleaseID, choice, params.IdempotencyKey)
 
 		return err
 	})
@@ -438,6 +446,7 @@ func scanDeployment(row pgx.CollectableRow) (generated.Deployment, error) {
 		&deployment.AutomaticRollback,
 		&deployment.RollbackOf,
 		&deployment.Live,
+		&deployment.ChangeHooks,
 		&progress.Total,
 		&progress.Succeeded,
 		&progress.Failed,

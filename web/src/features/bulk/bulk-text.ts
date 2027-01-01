@@ -12,6 +12,7 @@ export const VERBS: Readonly<Record<BulkAction, string>> = {
     restart: "Restart",
     hold: "Hold",
     release: "Release",
+    "run-hooks": "Run hooks",
 };
 
 export interface Standing {

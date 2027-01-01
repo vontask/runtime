@@ -128,3 +128,7 @@ with `--parallel` and `--batch`, or use `runtime restart` to keep an application
 An application that reads its files again while it runs does not have to be stopped. Set `live: true` in its workload,
 and a deployment replaces the files underneath it. Use this only if the application copes with seeing old and new files
 next to each other for a moment.
+
+You can also ask for this once, without changing the workload, with `runtime deploy --live` or in the deployment dialog.
+Such a deployment is refused with `restart_required` if the release differs in more than files and change hooks. To have
+the application read particular files again, add a [change hook](/docs/runtime/deployment/hooks#change-hooks).

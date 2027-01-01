@@ -207,7 +207,7 @@ func (cli *console) bulks() *cobra.Command {
 
 	return group("bulk", "Start, stop, restart, hold, or release many instances in the background.",
 		cli.rehearsal(), cli.operate(client.BulkStart), cli.operate(client.BulkStop), cli.operate(client.BulkRestart),
-		cli.operate(client.BulkHold), cli.operate(client.BulkRelease),
+		cli.operate(client.BulkHold), cli.operate(client.BulkRelease), cli.operate(client.BulkRunHooks),
 		list, get, outcomes, pause, resume, cancel, retry)
 }
 
@@ -277,11 +277,28 @@ func (cli *console) operate(verb client.BulkAction) *cobra.Command {
 	var input aim
 	var digest, key, reason, expiresAt string
 	var size, parallel, failures int
+	var chosen choosing
 	var cmd *cobra.Command
 
 	short := strings.ToUpper(string(verb[:1])) + string(verb[1:]) + " the chosen instances in batches."
 
+	if verb == client.BulkRunHooks {
+		short = "Run change hooks of the chosen instances in batches, by default the pending ones."
+	}
+
 	cmd = leaf(string(verb), short, 0, func(ctx context.Context, _ []string) error {
+		var hooks *client.HookSelection
+
+		if verb == client.BulkRunHooks {
+			selected, err := chosen.selection()
+
+			if err != nil {
+				return err
+			}
+
+			hooks = selected
+		}
+
 		api, space, err := cli.scoped(ctx)
 
 		if err != nil {
@@ -315,6 +332,7 @@ func (cli *console) operate(verb client.BulkAction) *cobra.Command {
 
 		body := client.BulkOperationCreate{
 			Action:       verb,
+			Hooks:        hooks,
 			Selection:    selection,
 			Digest:       digest,
 			BatchSize:    changed(cmd, "batch", &size),

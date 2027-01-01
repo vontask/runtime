@@ -103,6 +103,7 @@ func (handler *Handler) createDeployment(
 	tx pgx.Tx,
 	workspace uuid.UUID,
 	release uuid.UUID,
+	choice deploymentChoice,
 	key *string,
 ) (uuid.UUID, uuid.UUID, error) {
 	const find = `
@@ -144,7 +145,7 @@ func (handler *Handler) createDeployment(
 		Workspace: workspace,
 		Action:    "deployment.create",
 		Key:       key,
-		Body:      map[string]any{"release": release},
+		Body:      choice.describe(release),
 		Resource:  id,
 	})
 
@@ -187,12 +188,20 @@ func (handler *Handler) createDeployment(
 		return uuid.Nil, uuid.Nil, fault.Conflict("instance_held", "An instance of this target is on administrative hold.")
 	}
 
+	if choice.live {
+		if err := handler.checkLive(ctx, tx, owner, release); err != nil {
+			return uuid.Nil, uuid.Nil, err
+		}
+	}
+
 	err = handler.insertDeployment(ctx, tx, owner, draft{
 		id:      id,
 		kind:    generated.DeploymentKindRelease,
 		release: release,
 		digest:  digest,
 		author:  access.Current(ctx),
+		live:    choice.live,
+		hooks:   choice.hooks,
 	})
 
 	if err != nil {
@@ -220,6 +229,9 @@ type draft struct {
 	// live keeps the application running while its files are replaced.
 	live bool
 
+	// hooks is the mode chosen for change hooks, or nil.
+	hooks *generated.ChangeHookMode
+
 	// revision is the newest revision that the request knew of. It is the newest one of all when nil.
 	revision *int64
 }
@@ -230,9 +242,9 @@ func (handler *Handler) insertDeployment(ctx context.Context, tx pgx.Tx, owner *
 	const statement = `
 		INSERT INTO deployments (id, workspace_id, application_id, environment_id, release_id, settings, state,
 			author_kind, author_id, author_name, created_at, release_digest, kind, failure_threshold,
-			automatic_rollback, rollback_of, live, previous_release_id, head_revision)
+			automatic_rollback, rollback_of, live, previous_release_id, head_revision, change_hooks)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-			coalesce($19::bigint, (SELECT revision FROM workspaces WHERE id = $2)))`
+			coalesce($19::bigint, (SELECT revision FROM workspaces WHERE id = $2)), $20)`
 
 	manifest, _, err := handler.loader(ctx, tx, owner.workspace, draft.release)
 
@@ -276,10 +288,19 @@ func (handler *Handler) insertDeployment(ctx context.Context, tx pgx.Tx, owner *
 		details["live"] = true
 	}
 
+	if draft.hooks != nil {
+		if details == nil {
+			details = map[string]any{}
+		}
+
+		details["changeHooks"] = *draft.hooks
+	}
+
 	err = runStatement(
 		ctx, tx, "create deployment", statement, draft.id, owner.workspace, owner.application, owner.environment,
 		draft.release, owner.settings(), state, author.Kind, author.Identifier(), author.Name, now, draft.digest,
 		draft.kind, max(rules.FailureThreshold, 1), reverts, draft.origin, draft.live, previous, draft.revision,
+		draft.hooks,
 	)
 
 	if err != nil {

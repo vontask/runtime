@@ -7,6 +7,8 @@ import {api, createKey, unwrap, type Schema} from "@/api/client";
 import {bulkPreviewQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {countNoun} from "@/features/groups/group-text";
+import {HookChooser} from "@/features/hooks/hook-chooser";
+import {PENDING_CHOICE, readSelection, type HookChoice} from "@/features/hooks/hook-text";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input} from "@/ui/field";
@@ -17,7 +19,7 @@ import {Status} from "@/ui/status";
 
 import {VERBS, type BulkAction} from "./bulk-text";
 
-const ACTIONS: readonly BulkAction[] = ["start", "restart", "stop", "hold", "release"];
+const ACTIONS: readonly BulkAction[] = ["start", "restart", "stop", "hold", "release", "run-hooks"];
 
 interface ActionsProps {
     readonly selection: Schema<"BulkSelection">;
@@ -25,7 +27,7 @@ interface ActionsProps {
     readonly onDone: () => void;
 }
 
-/** Start, restart, and stop for whatever is selected, which the server resolves when the dialog opens. */
+/** Start, restart, stop, and change hooks for whatever is selected, which the server resolves when the dialog opens. */
 export function BulkActions({selection, actions = ACTIONS, onDone}: ActionsProps): ReactElement {
     const [action, setBulkAction] = useState<BulkAction>();
 
@@ -75,6 +77,9 @@ function BulkDialog({action, selection, onDone, onClose}: DialogProps): ReactEle
     const [pace, setBulkPace] = useState(PACE);
     const [reason, setReason] = useState("");
     const [expires, setExpires] = useState("");
+    const [choice, setHookChoice] = useState<HookChoice>(PENDING_CHOICE);
+    const hooking: boolean = action === "run-hooks";
+    const hooks = hooking ? readSelection(choice) : undefined;
     const search: string = useSettled(text.trim());
     const preview = useInfiniteQuery(bulkPreviewQuery(id, selection, search));
     const client = useQueryClient();
@@ -95,6 +100,7 @@ function BulkDialog({action, selection, onDone, onClose}: DialogProps): ReactEle
                 action,
                 selection,
                 digest,
+                ...(hooks === undefined ? {} : {hooks}),
                 ...(paced ? {batchSize, parallel, failureLimit} : {}),
                 ...((action === "hold" || action === "release") && reason.trim() !== ""
                     ? {reason: reason.trim()}
@@ -121,9 +127,11 @@ function BulkDialog({action, selection, onDone, onClose}: DialogProps): ReactEle
     const {total = 0, refused = 0, applications = []} = first ?? {};
     const allowed: number = total - refused;
 
+    const verb: string = hooking ? "Run hooks on" : VERBS[action];
+
     const title: string = first === undefined
-        ? `${VERBS[action]} instances?`
-        : `${VERBS[action]} ${countNoun(allowed, "instance")}?`;
+        ? `${verb} instances?`
+        : `${verb} ${countNoun(allowed, "instance")}?`;
 
     return (
         <Dialog open title={title} onClose={onClose}>
@@ -131,7 +139,7 @@ function BulkDialog({action, selection, onDone, onClose}: DialogProps): ReactEle
                 action={VERBS[action]}
                 tone={action === "stop" ? "danger" : "primary"}
                 busy={mutation.isPending}
-                blocked={allowed === 0 || !paced || !holdable || !expiryValid}
+                blocked={allowed === 0 || !paced || !holdable || !expiryValid || (hooking && hooks === undefined)}
                 error={mutation.error ?? preview.error}
                 onSubmit={() => first !== undefined && mutation.mutate(first.digest)}
                 onCancel={onClose}
@@ -170,6 +178,7 @@ function BulkDialog({action, selection, onDone, onClose}: DialogProps): ReactEle
                         )}
                     </div>
                 )}
+                {hooking && <HookChooser choice={choice} onChange={setHookChoice} />}
                 {preview.isPending && <Pending rows={3} label="Working out which instances" />}
                 {first !== undefined && (
                     <>
@@ -285,5 +294,7 @@ function describeEffect(action: BulkAction): string {
         case "release":
             return "Instances whose own hold is released can be started again. "
                 + "Holds from a group or the workspace stay.";
+        case "run-hooks":
+            return "Each application keeps running. No file changes, and nothing else restarts or reloads.";
     }
 }

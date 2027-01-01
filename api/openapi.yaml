@@ -8319,6 +8319,74 @@ components:
         drain: {$ref: '#/components/schemas/Hook'}
         validate: {$ref: '#/components/schemas/Hook'}
         restore: {$ref: '#/components/schemas/Hook'}
+        changes: {$ref: '#/components/schemas/ChangeHooks'}
+    ChangeHooks:
+      type: object
+      description: Hooks that run when the files of a running application change.
+      properties:
+        mode: {$ref: '#/components/schemas/ChangeHookMode'}
+        rules:
+          type: object
+          maxProperties: 50
+          additionalProperties: {$ref: '#/components/schemas/ChangeHook'}
+    ChangeHook:
+      type: object
+      required: [kind, paths]
+      properties:
+        kind: {$ref: '#/components/schemas/HookKind'}
+        command:
+          type: array
+          description: The name of a program that the agent's own configuration allows, followed by its arguments.
+          items: {type: string}
+        url: {type: string}
+        method: {type: string}
+        headers: {type: object, additionalProperties: {type: string}}
+        body: {type: string}
+        input: {type: string, description: One console line.}
+        timeoutSeconds: {type: integer}
+        waitSeconds: {type: integer, description: How long to wait after a success.}
+        repeatable: {type: boolean, description: Whether running the hook again does no harm.}
+        retries: {type: integer}
+        onFailure: {type: string, enum: [rollback]}
+        mode: {$ref: '#/components/schemas/ChangeHookMode'}
+        order: {type: integer, description: Which hook runs first. Hooks of the same order run by name.}
+        paths: {type: array, minItems: 1, maxItems: 50, items: {type: string}}
+        exclude: {type: array, maxItems: 50, items: {type: string}}
+    ChangeHookMode:
+      type: string
+      enum: [skip, automatic, deferred]
+      x-enum-varnames: [ModeSkip, ModeAutomatic, ModeDeferred]
+    HookSelection:
+      type: object
+      description: The change hooks that `run-hooks` runs.
+      required: [select]
+      properties:
+        select:
+          type: string
+          enum: [pending, matched, named]
+          x-enum-varnames: [SelectPending, SelectMatched, SelectNamed]
+          description: >-
+            `pending` hooks wait on the instance, and `matched` ones matched the most recent application of files.
+        names: {type: array, minItems: 1, maxItems: 50, uniqueItems: true, description: Only with `named`., items: {type: string, minLength: 1, maxLength: 63}}
+    ChangeHookOutcome:
+      type: object
+      required: [name, state, files]
+      properties:
+        name: {type: string}
+        state:
+          type: string
+          enum: [succeeded, failed, interrupted, skipped, deferred]
+          x-enum-varnames: [OutcomeSucceeded, OutcomeFailed, OutcomeInterrupted, OutcomeSkipped, OutcomeDeferred]
+        files: {type: integer, description: How many files matched. Zero for a hook that a command selected.}
+    PendingHook:
+      type: object
+      required: [name, reason]
+      properties:
+        name: {type: string}
+        reason:
+          type: string
+          enum: [deferred, failed, interrupted]
+          x-enum-varnames: [PendingDeferred, PendingFailed, PendingInterrupted]
     Hook:
       type: object
       required: [kind]
@@ -8339,7 +8407,7 @@ components:
         retries: {type: integer}
         onFailure: {type: string, enum: [continue]}
     HookKind: {type: string, enum: [command, http, console]}
-    HookPhase: {type: string, enum: [drain, validate, restore]}
+    HookPhase: {type: string, enum: [drain, validate, restore, change]}
     Rollout:
       type: object
       properties:
@@ -8464,6 +8532,7 @@ components:
         automaticRollback: {type: boolean, description: Whether a failure returns the previous release by itself.}
         rollbackOf: {type: string, format: uuid, description: The failed deployment that this one undoes.}
         live: {type: boolean, description: Whether the files are replaced while the application keeps running.}
+        changeHooks: {$ref: '#/components/schemas/ChangeHookMode'}
         progress: {$ref: '#/components/schemas/DeploymentProgress'}
         steps:
           type: array
@@ -8498,6 +8567,13 @@ components:
       required: [releaseId]
       properties:
         releaseId: {type: string, format: uuid}
+        live:
+          type: boolean
+          default: false
+          description: >-
+            Replace the files while the application keeps running. It is refused with `restart_required` when more than
+            files changed.
+        changeHooks: {$ref: '#/components/schemas/ChangeHookMode'}
 
     PolicyKind:
       type: string
@@ -9597,6 +9673,7 @@ components:
         reportedAt: {type: string, format: date-time}
         ports: {type: array, items: {$ref: '#/components/schemas/Port'}}
         drifted: {type: array, items: {type: string}}
+        pendingHooks: {type: array, description: Change hooks that wait for somebody to run them., items: {$ref: '#/components/schemas/PendingHook'}}
     InstancePage:
       type: object
       required: [items]
@@ -9607,12 +9684,14 @@ components:
       type: object
       required: [action]
       properties:
-        action: {type: string, enum: [start, stop, restart, reinstall]}
+        action: {type: string, enum: [start, stop, restart, reinstall, run-hooks]}
+        hooks: {$ref: '#/components/schemas/HookSelection'}
     InstanceBatch:
       type: object
       required: [action, instanceIds]
       properties:
-        action: {type: string, enum: [start, stop, restart, reinstall]}
+        action: {type: string, enum: [start, stop, restart, reinstall, run-hooks]}
+        hooks: {$ref: '#/components/schemas/HookSelection'}
         instanceIds: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
     InstanceBatchResult:
       type: object
@@ -9927,8 +10006,8 @@ components:
 
     BulkAction:
       type: string
-      enum: [start, stop, restart, hold, release]
-      x-enum-varnames: [BulkStart, BulkStop, BulkRestart, BulkHold, BulkRelease]
+      enum: [start, stop, restart, hold, release, run-hooks]
+      x-enum-varnames: [BulkStart, BulkStop, BulkRestart, BulkHold, BulkRelease, BulkRunHooks]
     BulkFilter:
       type: object
       description: >-
@@ -9990,6 +10069,7 @@ components:
       required: [action, selection, digest]
       properties:
         action: {$ref: '#/components/schemas/BulkAction'}
+        hooks: {$ref: '#/components/schemas/HookSelection'}
         selection: {$ref: '#/components/schemas/BulkSelection'}
         digest: {type: string, minLength: 1, maxLength: 100}
         batchSize: {type: integer, minimum: 1, maximum: 5000, default: 25, description: The next batch begins when every instance of the one before has a result.}
@@ -10006,6 +10086,7 @@ components:
         action: {$ref: '#/components/schemas/BulkAction'}
         reason: {type: string}
         expiresAt: {type: string, format: date-time}
+        hooks: {$ref: '#/components/schemas/HookSelection'}
         state: {$ref: '#/components/schemas/BulkState'}
         code: {type: string, description: 'Why it paused although nobody asked for that. Either `failure_limit` or `author_refused`.'}
         selection: {$ref: '#/components/schemas/BulkSummary'}
@@ -10364,7 +10445,7 @@ components:
         enrolment: {$ref: '#/components/schemas/Enrolment'}
         token: {type: string}
 
-    OperationKind: {type: string, enum: [deploy, start, stop, restart, reinstall, takeover, remove, erase]}
+    OperationKind: {type: string, enum: [deploy, start, stop, restart, reinstall, takeover, remove, erase, run-hooks]}
     Crash:
       type: object
       required: [id, at, exitCode, memoryExhausted, restarted]
@@ -10717,6 +10798,10 @@ components:
         code: {type: string, description: The stable failure code.}
         message: {type: string}
         rolledBack: {type: boolean}
+        changeHooks:
+          type: array
+          description: What became of each change hook that matched the files or that a command selected.
+          items: {$ref: '#/components/schemas/ChangeHookOutcome'}
         author: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
         startedAt: {type: string, format: date-time}
@@ -10805,6 +10890,7 @@ components:
       required: [phase, kind, state, try, milliseconds]
       properties:
         phase: {$ref: '#/components/schemas/HookPhase'}
+        rule: {type: string, description: The name of the change hook. Present with the phase `change`.}
         kind: {$ref: '#/components/schemas/HookKind'}
         state: {type: string, enum: [started, succeeded, failed]}
         code: {type: string}

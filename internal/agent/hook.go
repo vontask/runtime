@@ -54,6 +54,11 @@ var (
 type rite struct {
 	Phase string `json:"phase"`
 
+	// Rule names a change hook. Back marks the run that follows the return of the previous files.
+	Rule string `json:"rule,omitempty"`
+
+	Back bool `json:"back,omitempty"`
+
 	// Digest identifies the hook with its values, because an operation can meet the hooks of two releases.
 	Digest string `json:"digest"`
 
@@ -171,7 +176,12 @@ func (plan script) censor(err error) error {
 
 // find returns what the operation already did with a hook, or nil.
 func (usher *usher) find(phase string, hook release.Hook) *rite {
-	index := usher.locate(phase, fingerprint(hook))
+	return usher.seek(rite{Phase: phase, Digest: fingerprint(hook)})
+}
+
+// seek returns the recorded run that the entry stands for, or nil.
+func (usher *usher) seek(entry rite) *rite {
+	index := usher.locate(entry)
 
 	if index < 0 {
 		return nil
@@ -180,29 +190,38 @@ func (usher *usher) find(phase string, hook release.Hook) *rite {
 	return &usher.deed.Hooks[index]
 }
 
-func (usher *usher) locate(phase, digest string) int {
+func (usher *usher) locate(entry rite) int {
 	return slices.IndexFunc(usher.deed.Hooks, func(earlier rite) bool {
-		return earlier.Phase == phase && earlier.Digest == digest
+		return earlier.Phase == entry.Phase && earlier.Rule == entry.Rule && earlier.Back == entry.Back &&
+			earlier.Digest == entry.Digest
 	})
 }
 
 // spent reports whether a hook can no longer run in this operation. A lost record counts as a run.
 func (usher *usher) spent(phase string, hook *release.Hook) bool {
-	return hook != nil && !hook.Repeatable && (usher.deed.Doubtful || usher.find(phase, *hook) != nil)
+	return hook != nil && usher.used(rite{Phase: phase, Digest: fingerprint(*hook)}, *hook)
 }
 
-// run carries out one hook with its retries. A hook that is not repeatable runs at most once in an operation, whatever
-// interrupts it. The returned error contains no secret.
+func (usher *usher) used(entry rite, hook release.Hook) bool {
+	return !hook.Repeatable && (usher.deed.Doubtful || usher.seek(entry) != nil)
+}
+
+// run carries out one hook of a phase that has a single one.
 func (usher *usher) run(ctx context.Context, phase string, plan script) error {
-	hook := *plan.hooks.SelectPhase(phase)
-	entry := rite{Phase: phase, Digest: fingerprint(hook)}
-	earlier := usher.find(phase, hook)
+	return usher.conduct(ctx, rite{Phase: phase}, *plan.hooks.SelectPhase(phase), plan)
+}
+
+// conduct carries out one hook with its retries. A hook that is not repeatable runs at most once in an operation,
+// whatever interrupts it. The returned error contains no secret.
+func (usher *usher) conduct(ctx context.Context, entry rite, hook release.Hook, plan script) error {
+	entry.Digest = fingerprint(hook)
+	earlier := usher.seek(entry)
 
 	if earlier != nil {
 		entry.Tries = earlier.Tries
 	}
 
-	if usher.spent(phase, &hook) {
+	if usher.used(entry, hook) {
 		return usher.skip(hook, entry, earlier)
 	}
 
@@ -239,28 +258,42 @@ func (usher *usher) skip(hook release.Hook, entry rite, earlier *rite) error {
 		return fail(codeHook, errSpent)
 	}
 
-	return usher.decline(entry.Phase, hook)
+	return usher.refuse(entry, hook)
 }
 
 // decline records that a hook is not run, because an earlier attempt may have run it.
 func (usher *usher) decline(phase string, hook release.Hook) error {
+	return usher.refuse(rite{Phase: phase, Digest: fingerprint(hook)}, hook)
+}
+
+func (usher *usher) refuse(entry rite, hook release.Hook) error {
 	tries := 1
 
-	if earlier := usher.find(phase, hook); earlier != nil {
+	if earlier := usher.seek(entry); earlier != nil {
 		tries = earlier.Tries
 	}
 
 	passage := protocol.Passage{
-		Phase: phase,
+		Phase: entry.Phase,
+		Rule:  entry.Rule,
 		Kind:  hook.Kind,
 		State: protocol.PassageFailed,
 		Code:  codeInterrupted,
 		Try:   tries,
 	}
 
-	usher.journey.report(passage, "The "+phase+" hook was not run, because it may already have run.")
+	usher.journey.report(passage, "The "+entry.title()+" was not run, because it may already have run.")
 
 	return fail(codeInterrupted, errInterrupted)
+}
+
+// title names the hook in messages.
+func (entry rite) title() string {
+	if entry.Rule != "" {
+		return "change hook " + entry.Rule
+	}
+
+	return entry.Phase + " hook"
 }
 
 // linger waits for connections that are still finishing.
@@ -284,9 +317,11 @@ func (usher *usher) attempt(ctx context.Context, hook release.Hook, plan script,
 		return fail(codeInternal, err)
 	}
 
-	passage := protocol.Passage{Phase: entry.Phase, Kind: hook.Kind, State: entry.State, Try: entry.Tries}
+	passage := protocol.Passage{
+		Phase: entry.Phase, Rule: entry.Rule, Kind: hook.Kind, State: entry.State, Try: entry.Tries,
+	}
 
-	usher.journey.report(passage, "Running the "+entry.Phase+" hook.")
+	usher.journey.report(passage, "Running the "+entry.title()+".")
 
 	record := usher.record
 	record.Action = protocol.ActionHook + entry.Phase
@@ -303,14 +338,14 @@ func (usher *usher) attempt(ctx context.Context, hook release.Hook, plan script,
 	}
 
 	entry.State = protocol.PassageSucceeded
-	message := "The " + entry.Phase + " hook succeeded."
+	message := "The " + entry.title() + " succeeded."
 
 	if err != nil {
 		_, passage.Code = judge(err, codeHook)
 
 		err = plan.censor(err)
 		entry.State = protocol.PassageFailed
-		message = "The " + entry.Phase + " hook failed: " + err.Error() + "."
+		message = "The " + entry.title() + " failed: " + err.Error() + "."
 	}
 
 	// The hook has run, so a record that cannot be updated only makes a later attempt more careful.
@@ -332,7 +367,7 @@ func (usher *usher) attempt(ctx context.Context, hook release.Hook, plan script,
 
 // keep stores the entry before anything depends on it.
 func (usher *usher) keep(entry rite) error {
-	index := usher.locate(entry.Phase, entry.Digest)
+	index := usher.locate(entry)
 
 	// Copies of the deed share the list.
 	usher.deed.Hooks = slices.Clone(usher.deed.Hooks)
@@ -426,6 +461,7 @@ func (task *errand) keep(settled settlement) error {
 	settled.Upgraded = current.Upgraded
 	settled.Exchange = current.Exchange
 	settled.Exchanged = current.Exchanged
+	settled.Backlog = current.Backlog
 
 	return task.item.persist(settled)
 }

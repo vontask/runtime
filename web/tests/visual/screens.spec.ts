@@ -206,6 +206,46 @@ const SEVERED: Schema<"Operation"> = {
     ],
 };
 
+/** Files reached the running application, and two of its change hooks still wait. */
+const WAITING: Schema<"Instance"> = {
+    ...data.instances.find(item => SESSION.endsWith(item.id))!,
+    observed: {
+        ...data.instances.find(item => SESSION.endsWith(item.id))!.observed,
+        pendingHooks: [{name: "tide", reason: "deferred"}, {name: "permissions", reason: "failed"}],
+    },
+};
+
+const HOOKED: Schema<"Operation"> = {
+    ...reinstalled,
+    kind: "deploy",
+    state: "succeeded",
+    changeHooks: [
+        {name: "tide", state: "succeeded", files: 3},
+        {name: "permissions", state: "failed", files: 1},
+        {name: "economy", state: "deferred", files: 2},
+    ],
+    events: [
+        {
+            attempt: 1,
+            sequence: 1,
+            stage: "change",
+            message: "Reloaded Tide.",
+            at: "2026-11-30T03:41:00Z",
+            hook: {phase: "change", rule: "tide", kind: "console", state: "succeeded", try: 1, milliseconds: 320},
+        },
+    ],
+};
+
+const RULED: Overrides = {
+    [`applications/${uuid("northreach")}/effective`]: (address: URL) => ({
+        ...data.effective(address.searchParams.get("environmentId") ?? ""),
+        workload: {
+            ...data.effective(address.searchParams.get("environmentId") ?? "").workload,
+            hooks: {changes: {rules: {tide: {kind: "console", command: "tide reload", paths: ["plugins/Tide/**"]}}}},
+        },
+    }),
+};
+
 /** Filters the activity of one place, and waits until the server is asked about that place again. */
 async function narrowActivity(page: Page, place: string): Promise<void> {
     await expect(page.getByRole("table", {name: "Activity"})).toBeVisible();
@@ -1339,6 +1379,50 @@ const SCREENS: readonly Screen[] = [
             await page.getByRole("button", {name: "Deploy to Production"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
+    },
+    {
+        name: "deploy-hooks",
+        path: `${base}/scopes/${north}/state?env=production`,
+        overrides: RULED,
+        act: async page => {
+            await page.getByRole("button", {name: "Deploy to Production"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await dialog.getByLabel("Apply while the application runs").check();
+            await dialog.getByLabel("Change hooks").selectOption("deferred");
+            await dialog.getByRole("button", {name: "Deploy"}).scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "instance-hooks",
+        path: PEER,
+        overrides: {[SESSION]: WAITING},
+        act: async page => {
+            await page.getByRole("region", {name: "Pending hooks"}).or(page.getByText("Pending hooks")).first()
+                .scrollIntoViewIfNeeded();
+
+            await expect(page.getByRole("button", {name: "Run hooks"})).toBeVisible();
+        },
+    },
+    {
+        name: "instance-run-hooks",
+        path: PEER,
+        overrides: {[SESSION]: WAITING},
+        act: async page => {
+            await page.getByRole("button", {name: "Run hooks"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await dialog.getByLabel("Hooks to run").selectOption("named");
+            await dialog.getByLabel("Hook names").fill("tide, permissions");
+        },
+    },
+    {
+        name: "operation-hooks",
+        path: `${base}/operations/${reinstalled.id}`,
+        overrides: {[`operations/${reinstalled.id}`]: HOOKED},
+        act: page => expect(page.getByRole("heading", {name: "Change hooks"})).toBeVisible(),
     },
     {name: "changes", path: `${base}/changes`, working: true},
     {name: "draft", path: `${base}/drafts/${uuid("draft")}`, working: true},

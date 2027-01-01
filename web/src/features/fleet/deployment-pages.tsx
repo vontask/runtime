@@ -19,6 +19,9 @@ import {Page, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
+import {countNoun} from "@/features/groups/group-text";
+import {MODES, OUTCOMES as HOOK_OUTCOMES} from "@/features/hooks/hook-text";
+
 import {assessDeployment, assessOperation} from "./condition";
 import {DeploymentTable, describeProgress} from "./deployment-table";
 import {EventList} from "./event-list";
@@ -158,6 +161,15 @@ export function DeploymentPage(): ReactElement {
                     <ReleaseName releaseId={releaseId} />
                 </span>
             </div>
+            {data.live && (
+                <p className="mt-3 text-ink-soft">
+                    Files are replaced while the application keeps running.
+                    {data.changeHooks !== undefined && ` Change hooks: ${MODES[data.changeHooks].toLowerCase()}.`}
+                </p>
+            )}
+            {!data.live && data.changeHooks !== undefined && (
+                <p className="mt-3 text-ink-soft">Change hooks: {MODES[data.changeHooks].toLowerCase()}.</p>
+            )}
             {data.message !== undefined && data.message !== "" && state !== "awaiting_approval" && (
                 <div className="mt-3">
                     <Callout tone={state === "failed" ? "warning" : "neutral"}>{data.message}</Callout>
@@ -297,6 +309,7 @@ const VERBS: Readonly<Record<Schema<"OperationKind">, string>> = {
     takeover: "Take over a volume for",
     remove: "Remove",
     erase: "Erase data of",
+    "run-hooks": "Run hooks on",
 };
 
 const OUTCOMES: Readonly<Record<Schema<"OperationAttempt">["state"], string>> = {
@@ -454,6 +467,25 @@ export function OperationPage(): ReactElement {
                             </tr>
                         ))}
                     </Ledger>
+                </Section>
+            )}
+            {data.changeHooks !== undefined && data.changeHooks.length > 0 && (
+                <Section title="Change hooks" note="Reported apart from the files, which may have been applied anyway.">
+                    <ul className="border-t border-edge">
+                        {data.changeHooks.map(({name, state: outcome, files}) => (
+                            <li key={name} className="flex flex-wrap items-center gap-x-4 border-b border-rule py-2">
+                                <span className="w-36">
+                                    <Status tone={HOOK_OUTCOMES[outcome].tone}>{HOOK_OUTCOMES[outcome].label}</Status>
+                                </span>
+                                <span className="min-w-0 flex-1 font-mono text-code font-semibold break-all">
+                                    {name}
+                                </span>
+                                {files > 0 && (
+                                    <span className="text-ink-mute">{countNoun(files, "file")} matched</span>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
                 </Section>
             )}
             <Section title="Events">

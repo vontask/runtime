@@ -289,6 +289,11 @@ placed using only public interfaces.
   except `escalate`, has run with real agents
 - [x] Baselines and change detection on the agent, with restoration that backs up the live file first
 - [x] Inbound application of published configuration without a restart
+- [ ] **Partial:** Change hooks that reload parts of a running application when matching files are replaced: skipped,
+  automatic, or deferred, run by hand, and shown in the API, CLI, dashboard, and MCP server. A real agent has run an
+  automatic hook during live application and a named one through the CLI, and the agent and control plane have tests.
+  Bulk `run-hooks`, the change hook arguments of the MCP server, and the dashboard against a real server have not run.
+  The dashboard was checked with fixtures
 - [x] Live edits returned as scoped patches with provenance
 - [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
   and secrets are withheld. The control plane examines what it receives once more. No test of both covers every format

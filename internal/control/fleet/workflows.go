@@ -31,7 +31,7 @@ func (handler *Handler) QueueInstanceCommand(
 	var id uuid.UUID
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		operation, err := handler.queueCommand(ctx, tx, workspace, instance, command, key)
+		operation, err := handler.queueCommand(ctx, tx, workspace, instance, command, nil, key)
 
 		if err != nil {
 			return err
@@ -56,7 +56,7 @@ func (handler *Handler) DeployRelease(
 	var id, target uuid.UUID
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		created, owner, err := handler.createDeployment(ctx, tx, workspace, release, key)
+		created, owner, err := handler.createDeployment(ctx, tx, workspace, release, deploymentChoice{}, key)
 
 		if err != nil {
 			return err

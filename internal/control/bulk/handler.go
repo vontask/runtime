@@ -21,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/idempotency"
@@ -43,6 +44,7 @@ type Commander interface {
 		workspace uuid.UUID,
 		instance uuid.UUID,
 		action generated.InstanceCommandAction,
+		hooks *generated.HookSelection,
 		key *string,
 	) (generated.InstanceOutcome, error)
 
@@ -263,6 +265,8 @@ type draft struct {
 
 	action generated.BulkAction
 
+	hooks *generated.HookSelection
+
 	batch int
 
 	parallel int
@@ -285,6 +289,12 @@ func createOperation(
 	body generated.BulkOperationCreate,
 	key *string,
 ) (uuid.UUID, error) {
+	command := generated.InstanceCommandAction(body.Action)
+
+	if _, err := fleet.CheckSelection(command, body.Hooks); err != nil {
+		return uuid.Nil, err
+	}
+
 	id, created, err := reserve(ctx, tx, idempotency.Claim{
 		Workspace: workspace, Action: "bulk_operation.create", Key: key, Body: body,
 	})
@@ -345,7 +355,7 @@ func createOperation(
 	}
 
 	return id, storeOperation(ctx, tx, draft{
-		id: id, workspace: workspace, action: body.Action, found: found,
+		id: id, workspace: workspace, action: body.Action, hooks: body.Hooks, found: found,
 		reason: reason, expires: body.ExpiresAt,
 		batch:    orDefault(body.BatchSize, defaultBatch),
 		parallel: orDefault(body.Parallel, defaultParallel),
@@ -438,7 +448,7 @@ func repeatOperation(
 	}
 
 	return id, storeOperation(ctx, tx, draft{
-		id: id, workspace: workspace, action: previous.Action, origin: &origin, found: found,
+		id: id, workspace: workspace, action: previous.Action, hooks: previous.Hooks, origin: &origin, found: found,
 		reason: previous.Reason, expires: previous.ExpiresAt,
 		batch: previous.BatchSize, parallel: previous.Parallel, failures: previous.FailureLimit,
 	})
@@ -447,8 +457,8 @@ func repeatOperation(
 func storeOperation(ctx context.Context, tx pgx.Tx, draft draft) error {
 	const insert = `
 		INSERT INTO bulk_operations (id, workspace_id, action, batch_size, parallel, failure_limit, selection, incomplete,
-			origin_id, author_kind, author_id, author_name, reason, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`
+			origin_id, author_kind, author_id, author_name, reason, expires_at, hook_selection)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`
 
 	const enlist = `
 		INSERT INTO bulk_results (bulk_id, instance_id, position, reasons)
@@ -480,7 +490,7 @@ func storeOperation(ctx context.Context, tx pgx.Tx, draft draft) error {
 	_, err = tx.Exec(
 		ctx, insert, draft.id, draft.workspace, draft.action, draft.batch, draft.parallel, draft.failures,
 		draft.found.summary, draft.found.incomplete, draft.origin, author.Kind, author.ID, author.Name,
-		draft.reason, draft.expires,
+		draft.reason, draft.expires, draft.hooks,
 	)
 
 	if err != nil {
@@ -518,7 +528,7 @@ func record(
 
 const operationColumns = `b.id, b.action, b.state, b.code, b.batch_size, b.parallel, b.failure_limit, b.selection,
 	b.incomplete, b.origin_id, b.author_kind, b.author_id, b.author_name, b.created_at, b.finished_at, b.reason,
-	b.expires_at`
+	b.expires_at, b.hook_selection`
 
 func scanOperation(row pgx.CollectableRow) (item generated.BulkOperation, err error) {
 	author := &item.Author
@@ -526,7 +536,7 @@ func scanOperation(row pgx.CollectableRow) (item generated.BulkOperation, err er
 	err = row.Scan(
 		&item.ID, &item.Action, &item.State, &item.Code, &item.BatchSize, &item.Parallel, &item.FailureLimit,
 		&item.Selection, &item.Incomplete, &item.OriginID, &author.Kind, &author.ID, &author.Name, &item.CreatedAt,
-		&item.FinishedAt, &item.Reason, &item.ExpiresAt,
+		&item.FinishedAt, &item.Reason, &item.ExpiresAt, &item.Hooks,
 	)
 
 	return item, err

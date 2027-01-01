@@ -356,8 +356,8 @@ A ruling or suspension enters the bundle in the transaction that records it, so 
 With `apply` set to `live`, every revision that changes an application's managed files is released and deployed within a
 few seconds, whoever published it. The deployment passes the deployment gate, so it waits for an approval where a policy
 requires one. It replaces files while the application keeps running and is therefore used only if the new release
-differs from the active one in nothing but files. An application that reads its files only on start has to be told to
-read them again, for which `deployment-rollouts.md` describes a hook.
+differs from the active one in nothing but files and change hooks. An application that reads its files only on start has
+to be told to read them again, for which `deployment-rollouts.md` describes change hooks.
 
 Runtime compares the active release with the newest revision when either of them changes, and looks again at targets
 that are waiting or blocked. Several revisions published in quick succession, or while a deployment is running, become

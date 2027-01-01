@@ -39,6 +39,9 @@ type Promotion struct {
 
 	Removed int
 
+	// Changed lists the paths that were written or removed.
+	Changed []string
+
 	// Drifted lists paths whose live content neither release put there. Replaced content was backed up first.
 	Drifted []string
 }
@@ -108,6 +111,67 @@ func (engine *Engine) Check(incoming Pointer) error {
 	_, err = engine.survey("", change, before)
 
 	return err
+}
+
+// Foresee lists the paths that replacing the active release would write or remove. It changes nothing.
+func (engine *Engine) Foresee(incoming Pointer) ([]string, error) {
+	before, restored, err := engine.prior()
+
+	if err != nil {
+		return nil, err
+	}
+
+	change, err := engine.plan(Journal{Incoming: incoming, Before: before, Restored: restored})
+
+	if err != nil {
+		return nil, err
+	}
+
+	var paths []string
+
+	for _, entry := range slices.Concat(before.Files, change.withdrawn) {
+		if change.kept[entry.Path] {
+			continue
+		}
+
+		current, err := engine.peek(entry.Path)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if current.kind != absent && current.kind != other {
+			paths = append(paths, entry.Path)
+		}
+	}
+
+	for _, entry := range slices.Concat(change.files, change.installed) {
+		current, err := engine.peek(entry.Path)
+
+		if err != nil {
+			return nil, err
+		}
+
+		spared := change.spared[entry.Path] && current.kind != absent &&
+			!slices.Contains(change.expected[entry.Path], current.digest)
+
+		if !spared && !current.matches(entry) {
+			paths = append(paths, entry.Path)
+		}
+	}
+
+	return paths, nil
+}
+
+// peek examines a path that may have no reachable parent.
+func (engine *Engine) peek(target string) (finding, error) {
+	clear, err := engine.files.reachable(target)
+
+	if err != nil || !clear {
+		return finding{kind: other}, err
+	}
+
+	return engine.files.examine(target)
 }
 
 // Pending reports whether a promotion was interrupted and still needs Recover.
@@ -634,6 +698,16 @@ func (change *transition) superseded(target string) bool {
 	return false
 }
 
+func (change *transition) write(target string) {
+	change.promotion.Written++
+	change.promotion.Changed = append(change.promotion.Changed, target)
+}
+
+func (change *transition) remove(target string) {
+	change.promotion.Removed++
+	change.promotion.Changed = append(change.promotion.Changed, target)
+}
+
 func (change *transition) report(target string) {
 	if !slices.Contains(change.promotion.Drifted, target) {
 		change.promotion.Drifted = append(change.promotion.Drifted, target)
@@ -716,7 +790,7 @@ func (engine *Engine) retire(change *transition, target string) error {
 			return err
 		}
 
-		change.promotion.Removed++
+		change.remove(target)
 	}
 
 	return engine.tidy(path.Dir(target))
@@ -798,7 +872,7 @@ func (engine *Engine) reinstate(change *transition, adoption Adoption) error {
 		return err
 	}
 
-	change.promotion.Written++
+	change.write(target)
 
 	return nil
 }
@@ -842,7 +916,7 @@ func (engine *Engine) place(change *transition, origin string, entry Entry) erro
 	}
 
 	if entry.Link != "" {
-		change.promotion.Written++
+		change.write(target)
 
 		return engine.files.link(target, entry.Link)
 	}
@@ -859,7 +933,7 @@ func (engine *Engine) place(change *transition, origin string, entry Entry) erro
 		return err
 	}
 
-	change.promotion.Written++
+	change.write(target)
 
 	return nil
 }

@@ -404,7 +404,7 @@ func (engine *Engine) withdraw(change *transition, entry Entry) error {
 		return err
 	}
 
-	change.promotion.Removed++
+	change.remove(entry.Path)
 
 	return engine.tidy(path.Dir(entry.Path))
 }

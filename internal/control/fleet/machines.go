@@ -116,6 +116,12 @@ func measureManifest(manifest release.Manifest) demand {
 		}
 	}
 
+	if changes := workload.Hooks.Changes; changes != nil {
+		for _, rule := range changes.Rules {
+			measured.console = measured.console || rule.Kind == release.HookConsole
+		}
+	}
+
 	for _, port := range workload.Ports {
 		if port.Host != 0 {
 			measured.ports = append(measured.ports, cmp.Or(port.Protocol, "tcp")+"/"+strconv.Itoa(port.Host))

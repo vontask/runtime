@@ -62,5 +62,6 @@ lists files for you to decide about, or
 ## Applying published changes without a restart
 
 With `apply` set to `live`, a new revision reaches running instances within seconds, if it changes nothing but files. The
-application keeps running, so it has to read its files again by itself or through a hook. Changes to the image, the
-environment variables, or a binary always wait for an ordinary deployment.
+application keeps running, so it has to read its files again by itself, or be told to by a
+[change hook](/docs/runtime/deployment/hooks#change-hooks). Changes to the image, the environment variables, or a binary
+always wait for an ordinary deployment.

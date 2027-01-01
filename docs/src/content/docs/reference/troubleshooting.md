@@ -166,6 +166,7 @@ This is the most frequent failure. The container started, but the check did not 
 | `insufficient_space` | The disk is full. Nothing was changed. `docker system df` shows what old images occupy |
 | `limit_exceeded` | The application has stored more than its workload allows. Delete files or raise the [limit](/docs/runtime/applications/limits) |
 | `hook_refused` | The administrator of the machine has to permit the [hook](/docs/runtime/deployment/hooks) first |
+| `change_hook_failed` | A [change hook](/docs/runtime/deployment/hooks#change-hooks) with `onFailure: rollback` failed, and the previous files are back. The events of the operation show its output |
 | `path_obstructed` | The application has created a folder or link where the release has a file. Move it away |
 | `outcome_unknown` | The connection or the agent failed at a critical moment. Check the state of the instance, and then deploy again |
 | `restore_failed`, `instance_damaged` | Neither the new nor the old release works. [Recovery](/docs/runtime/deployment/rollback) describes the next steps |

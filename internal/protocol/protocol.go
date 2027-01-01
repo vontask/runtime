@@ -53,6 +53,9 @@ const (
 	KindRestart Kind = "restart"
 
 	KindRemove Kind = "remove"
+
+	// KindRunHooks runs change hooks. It changes no files and restarts nothing.
+	KindRunHooks Kind = "run-hooks"
 )
 
 // Status is the final outcome of an attempt.
@@ -118,6 +121,9 @@ const (
 // CapabilityLive means that the agent carries out an operation marked as live without stopping the application. An
 // agent without it would ignore the mark and might restart the application, so it never receives such an operation.
 const CapabilityLive Capability = "live"
+
+// CapabilityChangeHooks means that the agent carries out KindRunHooks.
+const CapabilityChangeHooks Capability = "change_hooks"
 
 type Enrolment struct {
 	Token string `json:"token"`
@@ -230,6 +236,9 @@ type Instance struct {
 
 	// Drifted lists managed paths whose live content no longer matches the promoted release.
 	Drifted []string `json:"drifted,omitempty"`
+
+	// PendingHooks lists the change hooks that wait on the instance.
+	PendingHooks []PendingHook `json:"pendingHooks,omitempty"`
 }
 
 // Verdict answers a report.
@@ -288,6 +297,12 @@ type Operation struct {
 	// Live allows a deployment only while the application keeps running. An agent refuses it when anything but files
 	// differs from the release that runs.
 	Live bool `json:"live,omitempty"`
+
+	// ChangeHooks is the mode a deployment chose for its change hooks. Empty leaves the configured ones.
+	ChangeHooks string `json:"changeHooks,omitempty"`
+
+	// Selection is present only for KindRunHooks.
+	Selection *HookSelection `json:"selection,omitempty"`
 
 	Release *Release `json:"release,omitempty"`
 
@@ -371,6 +386,9 @@ type ProcedurePassage struct {
 type Passage struct {
 	Phase string `json:"phase"`
 
+	// Rule names the change hook. Other phases have one hook each.
+	Rule string `json:"rule,omitempty"`
+
 	Kind string `json:"kind"`
 
 	State PassageState `json:"state"`
@@ -410,6 +428,9 @@ type Result struct {
 	RolledBack bool `json:"rolledBack,omitempty"`
 
 	Events []Event `json:"events,omitempty"`
+
+	// Hooks lists the change hooks that matched the files, or that a command selected, and what became of each.
+	Hooks []HookOutcome `json:"hooks,omitempty"`
 
 	// Instance is the state observed after the operation, when known.
 	Instance *Instance `json:"instance,omitempty"`

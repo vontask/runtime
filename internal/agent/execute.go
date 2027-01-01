@@ -93,6 +93,10 @@ const (
 
 	codeRunning = "instance_running"
 
+	codeChange = "change_hook_failed"
+
+	codeIdle = "not_running"
+
 	codeInternal = "internal"
 )
 
@@ -166,6 +170,9 @@ type errand struct {
 
 	// begun is true once the operation was announced in the journal.
 	begun bool
+
+	// foreseen is true when this attempt is the one that recorded what the files were going to match.
+	foreseen bool
 
 	// desired is whether the application should have been running before this operation.
 	desired bool
@@ -340,6 +347,7 @@ func (task *errand) conclude(err error) protocol.Result {
 	}
 
 	result.Events = task.journey.all()
+	result.Hooks = task.deed.Applied.outcomes()
 
 	if task.item != nil && (!task.departing() || err != nil) {
 		described := task.item.describe()
@@ -605,6 +613,8 @@ func (task *errand) perform() error {
 		return task.reinstall(engine)
 	case protocol.KindTakeover:
 		return task.takeover(engine)
+	case protocol.KindRunHooks:
+		return task.summon(engine)
 	default:
 		return fail(codeUnsupported, fmt.Errorf("unknown operation kind %q", task.operation.Kind))
 	}
@@ -810,14 +820,23 @@ func (task *errand) replace(engine *deploy.Engine, next candidate) error {
 		}
 	}
 
-	if err := task.begin(); err != nil {
-		return err
-	}
-
 	// The same process may keep running only when its definition stays the same, and its files do too unless the
 	// operation or the workload says that they may change.
 	steadfast := before.running() && before.Digest == digest && (unchanged || workload.Live || live) && owed == "" &&
 		!next.renew
+
+	// Change hooks tell a process that continues. One that starts anew reads its files anyway.
+	continues := task.controlled() && steadfast && task.operation.Running && plan.hooks.Changes != nil
+
+	if continues {
+		if err := task.permit(plan); err != nil {
+			return err
+		}
+	}
+
+	if err := task.begin(); err != nil {
+		return err
+	}
 
 	// An earlier attempt has begun to upgrade the data for this very release, and its procedure may still be running.
 	resumed := task.operation.Running && !before.running() && owed != "" &&
@@ -856,9 +875,21 @@ func (task *errand) replace(engine *deploy.Engine, next candidate) error {
 		}
 	}
 
-	if !resumed {
-		if err := task.promote(engine, incoming, next.renew); err != nil {
+	if continues {
+		if err := task.foresee(engine, plan, incoming, before.Process); err != nil {
 			return task.restore(engine, settled, before, err)
+		}
+	}
+
+	if !resumed {
+		promotion, err := task.promote(engine, incoming, next.renew)
+
+		if err != nil {
+			return task.restore(engine, settled, before, err)
+		}
+
+		if err := task.match(plan, promotion.Changed, continues); err != nil {
+			return task.rollback(engine, settled, plan, err)
 		}
 	}
 
@@ -869,7 +900,11 @@ func (task *errand) replace(engine *deploy.Engine, next candidate) error {
 			err = task.launch(engine, spec, task.operation.Running)
 		}
 
-		if err == nil && !live && task.operation.Running {
+		switch {
+		case err != nil || live || !task.operation.Running:
+		case continues:
+			err = task.sustain(engine, spec, plan)
+		default:
 			err = task.welcome(engine, plan)
 		}
 
@@ -908,7 +943,11 @@ func (task *errand) placed(engine *deploy.Engine, incoming deploy.Pointer) bool 
 }
 
 // promote replaces the live files and records what that changed.
-func (task *errand) promote(engine *deploy.Engine, incoming deploy.Pointer, force bool) error {
+func (task *errand) promote(
+	engine *deploy.Engine,
+	incoming deploy.Pointer,
+	force bool,
+) (deploy.Promotion, error) {
 	task.journey.record("promote", "Replacing managed files.")
 
 	task.agent.preserve(task.item, engine)
@@ -924,7 +963,7 @@ func (task *errand) promote(engine *deploy.Engine, incoming deploy.Pointer, forc
 	})
 
 	if err != nil {
-		return task.interpret(codePromote, err)
+		return deploy.Promotion{}, task.interpret(codePromote, err)
 	}
 
 	task.agent.drift(task.item, task.item.active(), promotion.Drifted)
@@ -942,7 +981,7 @@ func (task *errand) promote(engine *deploy.Engine, incoming deploy.Pointer, forc
 	task.journey.record("promote", fmt.Sprintf("Wrote %d files and removed %d.", promotion.Written, promotion.Removed))
 	task.warn(promotion)
 
-	return nil
+	return promotion, nil
 }
 
 // weigh refuses to start an application that would be stopped again because of what it stores.
@@ -1249,6 +1288,9 @@ func (task *errand) restore(engine *deploy.Engine, settled settlement, before Ob
 	settled.Live = settled.Live && task.alive()
 	settled.Running = settled.Live
 	settled.Incoming = deploy.Pointer{}
+
+	// The incoming files never arrived, so no hook has anything to say about them.
+	task.deed.Applied = nil
 
 	if !task.assess(engine) {
 		outcome := "so it was left stopped"

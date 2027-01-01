@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,6 +38,8 @@ type observation struct {
 	Ports []release.Port `json:"ports"`
 
 	Drifted []string `json:"drifted"`
+
+	Pending []protocol.PendingHook `json:"pending_hooks"`
 }
 
 // assignment is an instance the agent holds, with its last observation.
@@ -56,6 +59,8 @@ type assignment struct {
 	ready *bool
 
 	release *uuid.UUID
+
+	pending []protocol.PendingHook
 }
 
 // matches reports whether an observation belongs to this assignment. An agent that lost its record reports no placement,
@@ -436,14 +441,15 @@ func findMissing(
 
 func loadAssignments(ctx context.Context, tx pgx.Tx, caller agentIdentity) ([]assignment, error) {
 	const statement = `
-		SELECT i.id, i.application_id, i.environment_id, i.placement, i.provider, o.state, o.ready, o.release_id
+		SELECT i.id, i.application_id, i.environment_id, i.placement, i.provider, o.state, o.ready, o.release_id,
+			coalesce(o.pending_hooks, '[]')
 		FROM instances i LEFT JOIN instance_observations o ON o.instance_id = i.id
 		WHERE i.agent_id = $1 AND i.workspace_id = $2 AND i.removed_at IS NULL`
 
 	scan := func(row pgx.CollectableRow) (item assignment, err error) {
 		err = row.Scan(
 			&item.id, &item.application, &item.environment, &item.placement, &item.provider, &item.state, &item.ready,
-			&item.release,
+			&item.release, &item.pending,
 		)
 
 		return item, err
@@ -462,16 +468,16 @@ func storeObservations(
 ) error {
 	const store = `
 		INSERT INTO instance_observations (instance_id, workspace_id, agent_id, state, ready, release_id, message,
-			started_at, ports, drifted, reported_at)
+			started_at, ports, drifted, pending_hooks, reported_at)
 		SELECT item.instance_id, $1, $2, item.state, item.ready, item.release_id, item.message, item.started_at,
-			item.ports, item.drifted, $4
+			item.ports, item.drifted, item.pending_hooks, $4
 		FROM jsonb_to_recordset($3::jsonb) AS item (instance_id uuid, state text, ready boolean, release_id uuid,
-			message text, started_at timestamptz, ports jsonb, drifted text[])
+			message text, started_at timestamptz, ports jsonb, drifted text[], pending_hooks jsonb)
 		ORDER BY item.instance_id
 		ON CONFLICT (instance_id) DO UPDATE SET agent_id = excluded.agent_id, state = excluded.state,
 			ready = excluded.ready, release_id = excluded.release_id, message = excluded.message,
 			started_at = excluded.started_at, ports = excluded.ports, drifted = excluded.drifted,
-			reported_at = excluded.reported_at`
+			pending_hooks = excluded.pending_hooks, reported_at = excluded.reported_at`
 
 	assigned, err := loadAssignments(ctx, tx, caller)
 
@@ -502,7 +508,7 @@ func storeObservations(
 		accepted = append(accepted, seen)
 
 		if pointed(known.state, "") != string(seen.State) || known.ready == nil || *known.ready != seen.Ready ||
-			!sameRelease(known.release, seen.Release) {
+			!sameRelease(known.release, seen.Release) || !slices.Equal(known.pending, seen.Pending) {
 			changed = append(changed, known)
 		}
 	}
@@ -553,6 +559,7 @@ func observeInstance(id uuid.UUID, instance protocol.Instance) observation {
 		Started:  instance.StartedAt,
 		Ports:    []release.Port{},
 		Drifted:  []string{},
+		Pending:  describePending(instance.PendingHooks),
 	}
 
 	if confirmed, err := uuid.Parse(instance.ReleaseID); err == nil {

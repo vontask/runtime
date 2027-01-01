@@ -686,6 +686,10 @@ func (resolver *resolver) finish() Result {
 		result.Manifest.Format = release.FormatMetrics
 	}
 
+	if workload.Hooks.Changes != nil {
+		result.Manifest.Format = release.FormatChanges
+	}
+
 	if path, volume := result.Manifest.FindHidden(); path != "" {
 		message := "The volume " + volume + " is mounted over this file, so the application could never see it."
 

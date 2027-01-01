@@ -16,6 +16,7 @@ missed notification only adds delay.
 - [Rolling restarts](#rolling-restarts) - **Mandatory:** Restarting an application within its limits.
 - [Commands](#commands) - **Mandatory:** Starting, stopping, and restarting chosen instances.
 - [Lifecycle hooks](#lifecycle-hooks) - **Mandatory:** Draining, validation, and returning traffic.
+- [Change hooks](#change-hooks) - **Mandatory:** Telling a running application which of its files were replaced.
 - [Hook permissions](#hook-permissions) - **Mandatory:** Who may define a command that runs on a machine.
 - [Hook failures](#hook-failures) - **Mandatory:** What each failure, cancellation, or crash leaves behind.
 - [Unreachable agents](#unreachable-agents) - **Mandatory:** Stale and revoked agents.
@@ -123,23 +124,26 @@ another one that returns every instance to the release that was active before. I
 
 ## Live deployments
 
-A deployment with `live` replaces files without stopping the application. Only live application creates one, as
-`loop-synchronisation.md` describes. Requests through the API are always ordinary deployments, which leave an
-application running only if its workload sets `live`.
+A deployment with `live` replaces files without stopping the application. Live application creates one by itself, as
+`loop-synchronisation.md` describes, and a person can request one with `live`. Any other deployment leaves an application
+running only if its workload sets `live`. A request whose release differs in more than files and change hooks is refused
+with `restart_required`. The request is also refused with `not_deployed` while nothing is active, and with
+`agent_unsupported` while an agent of the target would restart the application.
 
 It keeps to the gate, `maxUnavailable`, readiness, and the failure threshold like any other. It was compared with the
 release that was active at the time, so starting it after another deployment has begun or finished fails with
 `deployment_outdated`. An automatic rollback of a live deployment is live as well.
 
 The agent compares the releases again, including the values of variables and secrets. It refuses with `restart_required`
-before anything changes if more than files differs, if the application is not running although it should be, or if the
+before anything changes if more than files and change hooks differs, if the application is not running although it should be, or if the
 active release has not been confirmed as good. A stopped instance receives the files and stays stopped. An instance that
 has no release yet gets an ordinary deployment.
 
 Traffic is never taken away, so `drain` and `restore` do not run. After the files are in place the agent waits for
-readiness, runs `validate`, and waits for readiness again. An application that has to be told to read its files again
-can be told so in `validate`. Mark that hook as `repeatable`. If readiness or validation fails, the agent puts the
-previous files back under the running application and runs the previous release's `validate` for them.
+readiness, runs the matching [change hooks](#change-hooks) and `validate`, and waits for readiness after each of these
+two steps. An application that has to read its files again is told so by a change hook, and `validate` tests the result.
+If readiness or validation fails, the agent puts the previous files back under the running application and runs the
+previous release's `validate` for them.
 
 ## Rolling restarts
 
@@ -209,6 +213,93 @@ for a balancer that answers before its connections have finished. `retries` allo
 recorded in the agent's evidence journal. Output is limited to 2048 bytes. Control characters and the release's secret
 values, also in common encodings, are removed before it leaves the machine. A secret that a hook transforms in another
 way cannot be recognised, so hooks should not print them.
+
+## Change hooks
+
+`ROADMAP.md` says what is implemented and what has run.
+
+A change hook tells a running application that particular files were replaced, for example to reload one plugin. It is a
+[lifecycle hook](#lifecycle-hooks) with paths. Kinds, identity, limits, permissions, evidence, and redaction are the same,
+and the phase is `change`. Change hooks belong to the workload:
+
+```json
+{
+  "hooks": {
+    "changes": {
+      "mode": "automatic",
+      "rules": {
+        "tide": {
+          "kind": "console", "input": "tide reload", "repeatable": true, "order": 10,
+          "paths": ["plugins/Tide/**/*.yml"], "exclude": ["plugins/Tide/data/**"]
+        }
+      }
+    }
+  }
+}
+```
+
+Rules are an object with a name for each, so the layers of a workload combine them like any other object. A more specific
+place replaces single properties of an inherited rule, adds rules, or removes one with `null`. A workload has at most 50
+rules, each with at most 50 patterns in `paths` and in `exclude`. Patterns follow those of Loop policies.
+
+**Modes.** `mode` applies to all rules, and a rule can have its own. The default is `skip`.
+
+| Mode | Files | Matching hooks |
+| --- | --- | --- |
+| `skip` | Applied | Not run and not kept. The operation names them |
+| `automatic` | Applied | Run after the files are in place |
+| `deferred` | Applied | Kept as pending on the instance until somebody runs them |
+
+A deployment can choose a mode with `changeHooks`, which then replaces every configured one for that deployment. Choosing
+it needs no permission beyond the deployment, because the hooks themselves were published and reviewed.
+
+**Matching.** The agent matches the managed files that it really wrote or removed on that instance. An edit that Loop
+published is already in place on the instance where somebody made it, so nothing is written and no hook matches there.
+Who published or deployed something has no influence. A hook runs once for each application of files, however many of them
+match, and hooks run one after the other by `order`, then by name. `order` is zero by default.
+
+Hooks run only when the same process continues, in a live deployment or because the workload sets `live`. A process that
+starts anew reads its files anyway. Therefore no hook runs then, and everything pending is discarded.
+
+**Order of an application.** The agent replaces the files and waits for readiness. It runs the matching automatic hooks,
+waits for readiness again, runs `validate`, and waits once more. The mode affects nothing but change hooks. Readiness,
+`validate`, the deployment gate, and every other requirement apply in all modes.
+
+**Pending hooks.** The agent keeps them on disk by the name of the rule, so several deployments leave one entry for each. A
+pending hook runs as the active release defines it, and is discarded if that release no longer has the rule. A hook that
+failed or whose outcome is unknown becomes pending as well, in every mode. A successful run removes the entry.
+
+**Running hooks by hand.** The command `run-hooks` queues an operation that changes no files and restarts nothing. It
+selects `pending` hooks, those that `matched` the most recent application of files, including skipped ones, or rules by
+name. Like a restart it needs `instance.control`, does not pass the deployment gate, and works on up to 100 instances,
+each on its own. It is refused with `hooks_unsupported` when the agent is too old, and fails with `not_running` when the
+application is not running. Finding nothing to run is a success that says so.
+
+An administrative hold refuses the command with `instance_held`, and placing one cancels commands that are still queued.
+The agent runs no hook while it keeps the application stopped for a relocation or backup that copies its files.
+
+**Failures.** Replacing files and running hooks are separate results. By default a failed hook leaves the files in place,
+the remaining hooks run, and the operation succeeds and names the failure. In an operation that runs hooks by hand, a
+failure fails the operation. With `onFailure: rollback`, a failed automatic hook ends the sequence, and the agent puts the
+previous files back.
+
+| What happens | Result |
+| --- | --- |
+| A hook fails | The files stay. The hook is pending as `failed` |
+| A hook with `onFailure: rollback` fails | The previous files return, and the operation fails with `change_hook_failed` |
+| The application is no longer ready after a hook | The previous files return, as after any failed readiness check |
+| `validate` fails after hooks ran | The previous files return |
+| The agent does not allow an automatic hook | The operation fails with `hook_refused` before anything changes |
+| The agent stops during a hook | A `repeatable` hook runs again. Any other is pending as `interrupted` |
+
+When files return, the application may have loaded the new ones. The agent therefore runs the hooks that had begun once
+more, as the previous release defines them, and leaves out those that it does not have. Their failure makes them pending
+and does not prevent the return.
+
+**Results.** Every run is an operation event with the phase `change` and the name of the rule. The operation lists each
+matching hook as `succeeded`, `failed`, `interrupted`, `skipped`, or `deferred`, with the number of files that matched. An
+instance lists its pending hooks. A release with change hooks has a manifest format that older agents refuse. A
+difference in `hooks.changes` alone does not prevent a live deployment, and the definitions of the new release apply.
 
 ## Hook permissions
 

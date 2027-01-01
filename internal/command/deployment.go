@@ -18,6 +18,29 @@ type rollout struct {
 	key      string
 	revision int64
 	wait     bool
+	live     bool
+	hooks    string
+}
+
+// creation returns the request that deploys the release as the flags say.
+func (plan rollout) creation(release uuid.UUID) (client.DeploymentCreate, error) {
+	body := client.DeploymentCreate{ReleaseID: release}
+
+	if plan.live {
+		body.Live = &plan.live
+	}
+
+	if plan.hooks != "" {
+		mode := client.ChangeHookMode(plan.hooks)
+
+		if !mode.Valid() {
+			return body, usage("--change-hooks is skip, automatic, or deferred.")
+		}
+
+		body.ChangeHooks = &mode
+	}
+
+	return body, nil
 }
 
 func replicaCount(reference string) (int, error) {
@@ -30,10 +53,14 @@ func replicaCount(reference string) (int, error) {
 	return count, nil
 }
 
-func (cli *console) launch(ctx context.Context, space, release uuid.UUID, key string, wait bool) error {
+func (cli *console) launch(
+	ctx context.Context,
+	space uuid.UUID,
+	body client.DeploymentCreate,
+	key string,
+	wait bool,
+) error {
 	params := &client.CreateDeploymentParams{IdempotencyKey: &key}
-
-	body := client.DeploymentCreate{ReleaseID: release}
 
 	created, err := fetch[client.Deployment](cli.api.CreateDeployment(ctx, space, params, body))
 
@@ -57,6 +84,11 @@ func (cli *console) deploy() *cobra.Command {
 		func(ctx context.Context, arguments []string) error {
 			if plan.release != "" && plan.revision > 0 {
 				return usage("--release and --revision cannot be combined")
+			}
+
+			// A wrong mode must not leave a release behind.
+			if _, err := plan.creation(uuid.Nil); err != nil {
+				return err
 			}
 
 			api, space, err := cli.scoped(ctx)
@@ -114,7 +146,13 @@ func (cli *console) deploy() *cobra.Command {
 				cli.note("Release %s holds revision %d.", release, created.value.Revision)
 			}
 
-			return cli.launch(ctx, space, release, key, plan.wait)
+			body, err := plan.creation(release)
+
+			if err != nil {
+				return err
+			}
+
+			return cli.launch(ctx, space, body, key, plan.wait)
 		})
 
 	cmd.Flags().StringVar(&plan.env, "env", "", "environment")
@@ -122,8 +160,11 @@ func (cli *console) deploy() *cobra.Command {
 	cmd.Flags().Int64Var(&plan.revision, "revision", 0, "revision to release (default latest)")
 	cmd.Flags().BoolVar(&plan.wait, "wait", false, "wait, and exit 7 if the deployment fails")
 	cmd.Flags().StringVar(&plan.key, "idempotency-key", "", "repeat safely across invocations")
+	cmd.Flags().BoolVar(&plan.live, "live", false, "replace files while the application keeps running")
+	cmd.Flags().StringVar(&plan.hooks, "change-hooks", "", "skip, automatic, or deferred, instead of the configured mode")
 
-	cmd.Example = "  runtime deploy bukkit/practice/lobby --env production --wait"
+	cmd.Example = "  runtime deploy bukkit/practice/lobby --env production --wait\n" +
+		"  runtime deploy bukkit/practice/lobby --env production --live --change-hooks automatic"
 
 	return cmd
 }
@@ -198,7 +239,7 @@ func (cli *console) rollback() *cobra.Command {
 
 			cli.note("Rolling back to release %s.", release)
 
-			return cli.launch(ctx, space, release, keyed(plan.key), plan.wait)
+			return cli.launch(ctx, space, client.DeploymentCreate{ReleaseID: release}, keyed(plan.key), plan.wait)
 		})
 
 	cmd.Flags().StringVar(&plan.env, "env", "", "environment")

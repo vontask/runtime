@@ -123,6 +123,7 @@ func (handler *Handler) createReversal(
 		author:  failed.author,
 		origin:  &failed.id,
 		live:    failed.live,
+		hooks:   failed.hooks,
 		// Whatever decided about the failed deployment still holds, so live application does not try it again.
 		revision: &failed.revision,
 	})

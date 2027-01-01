@@ -24,7 +24,8 @@ func describeInstances(holdNow int) string {
 			i.desired_release_id, i.created_at, i.labels,
 			CASE WHEN i.agent_id IS NULL THEN 'pending' WHEN `+trustCondition(1)+` THEN o.state ELSE 'unknown' END,
 			coalesce(o.ready AND `+trustCondition(1)+`, false), o.release_id, o.message, o.started_at,
-			o.reported_at, coalesce(o.ports, '[]'), coalesce(o.drifted, '{}'), `+instanceHoldsColumn, holdNow) + `,
+			o.reported_at, coalesce(o.ports, '[]'), coalesce(o.drifted, '{}'),
+			CASE WHEN `+trustCondition(1)+` THEN coalesce(o.pending_hooks, '[]') ELSE '[]' END, `+instanceHoldsColumn, holdNow) + `,
 			(SELECT w.id FROM operations w WHERE w.instance_id = i.id AND w.state IN ` + openStates + `
 				ORDER BY w.state = 'leased' DESC, w.created_at, w.id LIMIT 1), ` + deviationColumn + `
 		FROM instances i` + observationJoins
@@ -281,7 +282,9 @@ func (handler *Handler) CommandInstance(
 	var operation generated.Operation
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		operation, err = handler.queueCommand(ctx, tx, workspaceID, instanceID, body.Action, params.IdempotencyKey)
+		operation, err = handler.queueCommand(
+			ctx, tx, workspaceID, instanceID, body.Action, body.Hooks, params.IdempotencyKey,
+		)
 
 		return err
 	})
@@ -299,6 +302,7 @@ func scanInstance(row pgx.CollectableRow) (generated.Instance, error) {
 	var instance generated.Instance
 	var ports []release.Port
 	var holdsJSON []byte
+	var pending []generated.PendingHook
 
 	desired := &instance.Desired
 	observed := &instance.Observed
@@ -322,6 +326,7 @@ func scanInstance(row pgx.CollectableRow) (generated.Instance, error) {
 		&observed.ReportedAt,
 		&ports,
 		&observed.Drifted,
+		&pending,
 		&holdsJSON,
 		&instance.OperationID,
 		&instance.Deviation,
@@ -333,6 +338,10 @@ func scanInstance(row pgx.CollectableRow) (generated.Instance, error) {
 			return instance, decodeErr
 		}
 		instance.Holds = &holds
+	}
+
+	if len(pending) > 0 {
+		observed.PendingHooks = &pending
 	}
 
 	observed.Ports = make([]generated.Port, len(ports))

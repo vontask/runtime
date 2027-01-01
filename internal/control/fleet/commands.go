@@ -3,6 +3,7 @@ package fleet
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -35,6 +36,9 @@ type subject struct {
 	severed bool
 
 	capabilities []string
+
+	// abilities are those of the agent itself, whichever provider holds the instance.
+	abilities []string
 }
 
 // queueCommand records the wanted running state and queues the command behind any deployment.
@@ -44,6 +48,7 @@ func (handler *Handler) queueCommand(
 	workspace uuid.UUID,
 	instance uuid.UUID,
 	action generated.InstanceCommandAction,
+	chosen *generated.HookSelection,
 	key *string,
 ) (generated.Operation, error) {
 	// A queued restart that belongs to a deployment is that deployment's to end.
@@ -57,6 +62,12 @@ func (handler *Handler) queueCommand(
 	const redirect = `
 		UPDATE operations SET running = $2
 		WHERE instance_id = $1 AND state = 'queued' AND kind IN ('deploy', 'reinstall')`
+
+	selection, err := CheckSelection(action, chosen)
+
+	if err != nil {
+		return generated.Operation{}, err
+	}
 
 	found, err := findSubject(ctx, tx, workspace, instance)
 
@@ -86,7 +97,7 @@ func (handler *Handler) queueCommand(
 		Workspace: workspace,
 		Action:    "instance.command",
 		Key:       key,
-		Body:      map[string]any{"instance": instance, "action": action},
+		Body:      map[string]any{"instance": instance, "action": action, "hooks": selection},
 		Resource:  id,
 	})
 
@@ -111,6 +122,15 @@ func (handler *Handler) queueCommand(
 
 	if err := checkCommand(found); err != nil {
 		return generated.Operation{}, err
+	}
+
+	reinstalls := action == generated.InstanceCommandActionReinstall
+	hooks := action == generated.InstanceCommandActionRunHooks
+
+	if hooks && !slices.Contains(found.abilities, string(protocol.CapabilityChangeHooks)) {
+		return generated.Operation{}, fault.Unprocessable(
+			"hooks_unsupported", "The instance's agent is too old to run change hooks. Update it.",
+		)
 	}
 
 	moving, err := movingMigration(ctx, tx, instance)
@@ -141,8 +161,6 @@ func (handler *Handler) queueCommand(
 		}
 	}
 
-	reinstalls := action == generated.InstanceCommandActionReinstall
-
 	if reinstalls {
 		if err := handler.checkInstallation(ctx, tx, workspace, found); err != nil {
 			return generated.Operation{}, err
@@ -152,8 +170,12 @@ func (handler *Handler) queueCommand(
 	// An installation changes files and the other commands only the running state, so neither replaces the other.
 	replaced := []string{string(protocol.KindStart), string(protocol.KindStop), string(protocol.KindRestart)}
 
-	if reinstalls {
+	switch {
+	case reinstalls:
 		replaced = []string{string(protocol.KindReinstall)}
+	case hooks:
+		// Two commands may select different hooks, so neither replaces the other.
+		replaced = []string{}
 	}
 
 	queued, err := collectRows(ctx, tx, pgx.RowTo[uuid.UUID], "find queued commands", supersede, instance, replaced)
@@ -172,7 +194,7 @@ func (handler *Handler) queueCommand(
 
 	running := found.running
 
-	if !reinstalls {
+	if !reinstalls && !hooks {
 		running = action != generated.InstanceCommandActionStop
 
 		if err := runStatement(ctx, tx, "update desired state", desire, instance, running); err != nil {
@@ -195,6 +217,16 @@ func (handler *Handler) queueCommand(
 		return generated.Operation{}, err
 	}
 
+	if hooks {
+		err := runStatement(
+			ctx, tx, "store hook selection", "UPDATE operations SET hook_selection = $2 WHERE id = $1", id, selection,
+		)
+
+		if err != nil {
+			return generated.Operation{}, err
+		}
+	}
+
 	if err := notifyWaiter(ctx, tx, *found.agent); err != nil {
 		return generated.Operation{}, err
 	}
@@ -206,7 +238,7 @@ func (handler *Handler) queueCommand(
 		Resource:    instance,
 		Scope:       found.application,
 		Environment: &found.environment,
-		Details:     map[string]any{"action": action, "operationId": id},
+		Details:     map[string]any{"action": action, "operationId": id, "hooks": selection},
 	})
 
 	if err != nil {
@@ -292,7 +324,8 @@ func findSubject(
 ) (subject, error) {
 	const statement = `
 		SELECT t.id, i.application_id, i.environment_id, i.agent_id, i.desired_release_id, i.desired_running,
-			i.desired_removed, a.revoked_at IS NOT NULL, coalesce(p.capabilities, '{}')
+			i.desired_removed, a.revoked_at IS NOT NULL, coalesce(p.capabilities, '{}'),
+			coalesce(a.capabilities, '{}')
 		FROM instances i
 		JOIN targets t ON t.application_id = i.application_id AND t.environment_id = i.environment_id
 		LEFT JOIN agents a ON a.id = i.agent_id
@@ -310,6 +343,7 @@ func findSubject(
 			&found.removed,
 			&found.severed,
 			&found.capabilities,
+			&found.abilities,
 		)
 
 		return found, err

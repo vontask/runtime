@@ -246,8 +246,18 @@ func (cli *console) instances() *cobra.Command {
 			return api.GetInstance(ctx, space, found)
 		})
 
-	control := func(verb client.InstanceCommandAction, short string) *cobra.Command {
+	control := func(
+		verb client.InstanceCommandAction,
+		short string,
+		selected func() (*client.HookSelection, error),
+	) *cobra.Command {
 		cmd := leaf(string(verb)+" <instance>...", short, 1, func(ctx context.Context, arguments []string) error {
+			hooks, err := selected()
+
+			if err != nil {
+				return err
+			}
+
 			api, space, err := cli.scoped(ctx)
 
 			if err != nil {
@@ -263,7 +273,9 @@ func (cli *console) instances() *cobra.Command {
 					}
 				}
 
-				return cli.batch(ctx, space, client.InstanceBatchAction(verb), chosen, keyed(key), wait)
+				body := client.InstanceBatch{Action: client.InstanceBatchAction(verb), Hooks: hooks, InstanceIds: chosen}
+
+				return cli.batch(ctx, space, body, keyed(key), wait)
 			}
 
 			found, err := cli.instance(ctx, space, arguments[0], app, env)
@@ -276,7 +288,7 @@ func (cli *console) instances() *cobra.Command {
 
 			params := &client.CommandInstanceParams{IdempotencyKey: &token}
 
-			body := client.InstanceCommand{Action: verb}
+			body := client.InstanceCommand{Action: verb, Hooks: hooks}
 
 			queued, err := fetch[client.Operation](api.CommandInstance(ctx, space, found, params, body))
 
@@ -305,11 +317,28 @@ func (cli *console) instances() *cobra.Command {
 		return cmd
 	}
 
-	start := control(client.InstanceCommandActionStart, "Start one or more instances.")
-	stop := control(client.InstanceCommandActionStop, "Stop one or more instances.")
-	restart := control(client.InstanceCommandActionRestart, "Restart one or more instances at once, whatever that leaves available.")
+	unselected := func() (*client.HookSelection, error) { return nil, nil }
 
-	reinstall := control(client.InstanceCommandActionReinstall, "Run the installation procedure again and replace what it produced.")
+	start := control(client.InstanceCommandActionStart, "Start one or more instances.", unselected)
+	stop := control(client.InstanceCommandActionStop, "Stop one or more instances.", unselected)
+	restart := control(
+		client.InstanceCommandActionRestart, "Restart one or more instances at once, whatever that leaves available.",
+		unselected,
+	)
+
+	reinstall := control(
+		client.InstanceCommandActionReinstall, "Run the installation procedure again and replace what it produced.",
+		unselected,
+	)
+
+	var chosen choosing
+
+	reload := control(
+		client.InstanceCommandActionRunHooks,
+		"Run change hooks, by default the pending ones. Nothing is restarted and no file changes.", chosen.selection,
+	)
+
+	chosen.bind(reload)
 
 	crashed := cli.crashList(&app, &env)
 
@@ -318,14 +347,14 @@ func (cli *console) instances() *cobra.Command {
 	guarded := cli.instanceProtection(&app, &env)
 
 	for _, cmd := range []*cobra.Command{
-		list, get, label, start, stop, restart, reinstall, crashed, metrics, guarded,
+		list, get, label, start, stop, restart, reinstall, reload, crashed, metrics, guarded,
 	} {
 		cmd.Flags().StringVar(&app, "app", "", "only instances of this application")
 		cmd.Flags().StringVar(&env, "env", "", "only instances in this environment")
 	}
 
 	return group("instance", "Inspect and control instances.", list, get, label, start, stop, restart, reinstall,
-		crashed, metrics, guarded, cli.instanceUsage())
+		reload, crashed, metrics, guarded, cli.instanceUsage())
 }
 
 func (cli *console) labelling(app, env *string) *cobra.Command {
@@ -365,16 +394,16 @@ func (cli *console) labelling(app, env *string) *cobra.Command {
 func (cli *console) batch(
 	ctx context.Context,
 	space uuid.UUID,
-	verb client.InstanceBatchAction,
-	chosen []uuid.UUID,
+	body client.InstanceBatch,
 	key string,
 	wait bool,
 ) error {
-	slices.SortFunc(chosen, func(first uuid.UUID, second uuid.UUID) int { return bytes.Compare(first[:], second[:]) })
+	slices.SortFunc(body.InstanceIds, func(first uuid.UUID, second uuid.UUID) int {
+		return bytes.Compare(first[:], second[:])
+	})
 
 	params := &client.CommandInstancesParams{IdempotencyKey: &key}
-
-	body := client.InstanceBatch{Action: verb, InstanceIds: slices.Compact(chosen)}
+	body.InstanceIds = slices.Compact(body.InstanceIds)
 
 	result, err := fetch[client.InstanceBatchResult](cli.api.CommandInstances(ctx, space, params, body))
 
@@ -444,7 +473,7 @@ func (cli *console) batch(
 		return nil
 	}
 
-	message := fmt.Sprintf("%d of %d instances did not %s.", failed, len(items), verb)
+	message := fmt.Sprintf("%d of %d instances did not %s.", failed, len(items), body.Action)
 
 	return &failure{Code: "operation_failed", Message: message, exit: exitFailed}
 }

@@ -42,6 +42,7 @@ const PATHS = {
     start: "M5 3v10l8-5z",
     hold: "M5 3v10M11 3v10",
     stop: "M4 4h8v8H4z",
+    "run-hooks": "M9 2 4 9h4l-1 5 5-7H8z",
     restart: "M13 8a5 5 0 1 1-1.500-3.500M13 2v3h-3",
     remove: "M3 4.500h10M6 4.500V3h4v1.500M4.500 4.500 5 13.500h6l.5-9M7 7v4M9 7v4",
     copy: "M5.500 5.500h8v8h-8zM10.500 5.500v-3h-8v8h3",

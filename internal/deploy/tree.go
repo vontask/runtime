@@ -592,7 +592,7 @@ func (engine *Engine) name() (string, error) {
 func (source Package) resolve() (*valueSet, string, error) {
 	manifest := source.Manifest
 
-	if manifest.Format < release.Format || manifest.Format > release.FormatMetrics {
+	if manifest.Format < release.Format || manifest.Format > release.FormatChanges {
 		return nil, "", fmt.Errorf("%w: unsupported manifest format %d", ErrInvalid, manifest.Format)
 	}
 
