@@ -103,10 +103,6 @@ func hostError(kind Kind, op, format string, args ...any) *Error {
 	return &Error{Kind: kind, Op: op, Message: fmt.Sprintf(format, args...)}
 }
 
-func wrapHostError(kind Kind, op string, cause error) *Error {
-	return &Error{Kind: kind, Op: op, Message: cause.Error(), Cause: cause}
-}
-
 func invalidError(format string, args ...any) *Error {
 	return hostError(KindInvalid, "invoke", format, args...)
 }

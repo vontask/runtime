@@ -80,6 +80,17 @@ func TestOpenValidation(t *testing.T) {
 			text: "fd_nope",
 		},
 		{
+			name: "wrong wasi signature",
+			source: func() []byte {
+				builder := &wasmBuilder{memoryPages: 1}
+				builder.importFunc("wasi_snapshot_preview1", "fd_write", nil, nil)
+
+				return addStandardExports(builder).build()
+			},
+			kind: KindImport,
+			text: "fd_write",
+		},
+		{
 			name: "unknown host module function",
 			source: func() []byte {
 				builder := &wasmBuilder{memoryPages: 1}

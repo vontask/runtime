@@ -121,6 +121,45 @@ func (c *testCaller) snapshotLogs() []LogEntry {
 	return append([]LogEntry(nil), c.logs...)
 }
 
+var (
+	sharedOnce sync.Once
+	shared     *Runtime
+	sharedErr  error
+)
+
+func sharedRuntime(t *testing.T) *Runtime {
+	t.Helper()
+
+	sharedOnce.Do(func() {
+		shared, sharedErr = NewRuntime(context.Background(), Config{})
+	})
+	if sharedErr != nil {
+		t.Fatalf("new shared runtime: %v", sharedErr)
+	}
+
+	return shared
+}
+
+var (
+	breakerClock = &testClock{}
+	breakerOnce  sync.Once
+	breakerHost  *Runtime
+	breakerErr   error
+)
+
+func sharedBreakerRuntime(t *testing.T) *Runtime {
+	t.Helper()
+
+	breakerOnce.Do(func() {
+		breakerHost, breakerErr = NewRuntime(context.Background(), Config{Clock: breakerClock})
+	})
+	if breakerErr != nil {
+		t.Fatalf("new breaker runtime: %v", breakerErr)
+	}
+
+	return breakerHost
+}
+
 func newTestRuntime(t *testing.T, config Config) *Runtime {
 	t.Helper()
 

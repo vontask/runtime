@@ -21,7 +21,7 @@ type FakeHost struct {
 	APIHandler   func(ctx context.Context, request APIRequest) (APIResponse, error)
 	FetchHandler func(ctx context.Context, request FetchRequest) (FetchResponse, error)
 
-	mu sync.Mutex
+	stateMu sync.Mutex
 }
 
 // NewFakeHost returns an empty FakeHost ready for use.
@@ -75,9 +75,9 @@ func (f *FakeHost) logWrite(params json.RawMessage) (json.RawMessage, error) {
 		return nil, &Error{Code: abi.CodeInvalidRequest, Message: "invalid log.write parameters"}
 	}
 
-	f.mu.Lock()
+	f.stateMu.Lock()
 	f.Logs = append(f.Logs, LogEntry{Level: request.Level, Message: request.Message})
-	f.mu.Unlock()
+	f.stateMu.Unlock()
 
 	return json.RawMessage("null"), nil
 }
@@ -88,9 +88,9 @@ func (f *FakeHost) storageGet(params json.RawMessage) (json.RawMessage, error) {
 		return nil, &Error{Code: abi.CodeInvalidRequest, Message: "invalid storage.get parameters"}
 	}
 
-	f.mu.Lock()
+	f.stateMu.Lock()
 	value, found := f.Values[request.Key]
-	f.mu.Unlock()
+	f.stateMu.Unlock()
 
 	if !found {
 		return fakeResult(abi.StorageValue{Found: false})
@@ -105,13 +105,13 @@ func (f *FakeHost) storagePut(params json.RawMessage) (json.RawMessage, error) {
 		return nil, &Error{Code: abi.CodeInvalidRequest, Message: "invalid storage.put parameters"}
 	}
 
-	f.mu.Lock()
+	f.stateMu.Lock()
 	if f.Values == nil {
 		f.Values = make(map[string][]byte)
 	}
 
 	f.Values[request.Key] = append([]byte(nil), request.Value...)
-	f.mu.Unlock()
+	f.stateMu.Unlock()
 
 	return json.RawMessage("null"), nil
 }
@@ -122,9 +122,9 @@ func (f *FakeHost) storageDelete(params json.RawMessage) (json.RawMessage, error
 		return nil, &Error{Code: abi.CodeInvalidRequest, Message: "invalid storage.delete parameters"}
 	}
 
-	f.mu.Lock()
+	f.stateMu.Lock()
 	delete(f.Values, request.Key)
-	f.mu.Unlock()
+	f.stateMu.Unlock()
 
 	return json.RawMessage("null"), nil
 }
@@ -135,14 +135,14 @@ func (f *FakeHost) storageList(params json.RawMessage) (json.RawMessage, error) 
 		return nil, &Error{Code: abi.CodeInvalidRequest, Message: "invalid storage.list parameters"}
 	}
 
-	f.mu.Lock()
+	f.stateMu.Lock()
 	keys := make([]string, 0, len(f.Values))
 	for key := range f.Values {
 		if strings.HasPrefix(key, request.Prefix) {
 			keys = append(keys, key)
 		}
 	}
-	f.mu.Unlock()
+	f.stateMu.Unlock()
 
 	sort.Strings(keys)
 	if request.Limit > 0 && len(keys) > request.Limit {
@@ -158,9 +158,9 @@ func (f *FakeHost) secretsGet(params json.RawMessage) (json.RawMessage, error) {
 		return nil, &Error{Code: abi.CodeInvalidRequest, Message: "invalid secrets.get parameters"}
 	}
 
-	f.mu.Lock()
+	f.stateMu.Lock()
 	value, found := f.Secrets[request.Name]
-	f.mu.Unlock()
+	f.stateMu.Unlock()
 
 	if !found {
 		return nil, &Error{Code: abi.CodeNotFound, Message: "secret is not set"}
@@ -175,9 +175,9 @@ func (f *FakeHost) apiRequest(ctx context.Context, params json.RawMessage) (json
 		return nil, &Error{Code: abi.CodeInvalidRequest, Message: "invalid api.request parameters"}
 	}
 
-	f.mu.Lock()
+	f.stateMu.Lock()
 	handler := f.APIHandler
-	f.mu.Unlock()
+	f.stateMu.Unlock()
 	if handler == nil {
 		return nil, &Error{Code: abi.CodeUnavailable, Message: "no API handler is configured on the fake host"}
 	}
@@ -187,7 +187,7 @@ func (f *FakeHost) apiRequest(ctx context.Context, params json.RawMessage) (json
 		return nil, err
 	}
 
-	return fakeResult(abi.HostHTTPResponse{Status: response.Status, Headers: response.Headers, Body: response.Body})
+	return fakeResult(response)
 }
 
 func (f *FakeHost) httpFetch(ctx context.Context, params json.RawMessage) (json.RawMessage, error) {
@@ -196,9 +196,9 @@ func (f *FakeHost) httpFetch(ctx context.Context, params json.RawMessage) (json.
 		return nil, &Error{Code: abi.CodeInvalidRequest, Message: "invalid http.fetch parameters"}
 	}
 
-	f.mu.Lock()
+	f.stateMu.Lock()
 	handler := f.FetchHandler
-	f.mu.Unlock()
+	f.stateMu.Unlock()
 	if handler == nil {
 		return nil, &Error{Code: abi.CodeUnavailable, Message: "no HTTP handler is configured on the fake host"}
 	}
@@ -208,5 +208,5 @@ func (f *FakeHost) httpFetch(ctx context.Context, params json.RawMessage) (json.
 		return nil, err
 	}
 
-	return fakeResult(abi.HostHTTPResponse{Status: response.Status, Headers: response.Headers, Body: response.Body})
+	return fakeResult(response)
 }

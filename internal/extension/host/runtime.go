@@ -82,7 +82,7 @@ type Runtime struct {
 	live        map[*cacheEntry]struct{}
 	invocations map[string]*invocation
 	lru         *list.List
-	cacheBytes  int
+	footprint   int
 	active      map[uint64]context.CancelFunc
 	inflight    int
 	idle        chan struct{}
@@ -108,15 +108,16 @@ type cacheEntry struct {
 type bucket struct {
 	pages   uint32
 	runtime wazero.Runtime
+	wasi    map[string]api.FunctionDefinition
 	entries int
 	refs    int
 	closed  bool
 }
 
 type closeAction struct {
-	compiled    wazero.CompiledModule
-	bucket      *bucket
-	closeBucket bool
+	compiled wazero.CompiledModule
+	bucket   *bucket
+	closes   bool
 }
 
 // NewRuntime creates a runtime with the given configuration.
@@ -239,7 +240,7 @@ func (r *Runtime) Open(ctx context.Context, source []byte, limits Limits) (*Modu
 	r.entries[key] = entry
 	r.live[entry] = struct{}{}
 	entry.bucket.entries++
-	r.cacheBytes += entry.size
+	r.footprint += entry.size
 
 	evicted := r.evictLocked()
 	r.mu.Unlock()
@@ -259,7 +260,15 @@ func (r *Runtime) acquireBucketLocked(ctx context.Context, pages uint32) (*bucke
 		WithCloseOnContextDone(true).
 		WithMemoryLimitPages(pages))
 
-	if _, err := wasi_snapshot_preview1.Instantiate(ctx, runtime); err != nil {
+	wasiCompiled, err := wasi_snapshot_preview1.NewBuilder(runtime).Compile(ctx)
+	if err != nil {
+		_ = runtime.Close(ctx)
+
+		return nil, hostError(KindInvalidModule, "open", "compile WASI: %v", err)
+	}
+
+	wasiFunctions := wasiCompiled.ExportedFunctions()
+	if _, err := runtime.InstantiateModule(ctx, wasiCompiled, wazero.NewModuleConfig().WithName(wasiModule)); err != nil {
 		_ = runtime.Close(ctx)
 
 		return nil, hostError(KindInvalidModule, "open", "instantiate WASI: %v", err)
@@ -276,7 +285,7 @@ func (r *Runtime) acquireBucketLocked(ctx context.Context, pages uint32) (*bucke
 		return nil, hostError(KindInvalidModule, "open", "instantiate host module: %v", err)
 	}
 
-	created := &bucket{pages: pages, runtime: runtime, refs: 1}
+	created := &bucket{pages: pages, runtime: runtime, wasi: wasiFunctions, refs: 1}
 	r.buckets[pages] = created
 
 	return created, nil
@@ -292,7 +301,7 @@ func (r *Runtime) compile(ctx context.Context, source []byte, key cacheKey, b *b
 		return nil, hostError(KindInvalidModule, "open", "compile module: %v", err)
 	}
 
-	if err := validateCompiled(compiled); err != nil {
+	if err := validateCompiled(compiled, b.wasi); err != nil {
 		_ = compiled.Close(context.WithoutCancel(ctx))
 
 		return nil, err
@@ -324,14 +333,14 @@ func (r *Runtime) touchLocked(entry *cacheEntry) {
 func (r *Runtime) evictLocked() []closeAction {
 	var actions []closeAction
 
-	for r.cacheBytes > r.config.MaxCacheBytes && r.lru.Len() > 0 {
+	for r.footprint > r.config.MaxCacheBytes && r.lru.Len() > 0 {
 		elem := r.lru.Back()
 		entry := elem.Value.(*cacheEntry)
 		r.lru.Remove(elem)
 		delete(r.entries, entry.key)
 		entry.cached = false
 		entry.elem = nil
-		r.cacheBytes -= entry.size
+		r.footprint -= entry.size
 
 		if entry.refs == 0 && !entry.destroyed {
 			entry.destroyed = true
@@ -346,7 +355,7 @@ func (r *Runtime) evictLocked() []closeAction {
 				}
 
 				action.bucket = entry.bucket
-				action.closeBucket = true
+				action.closes = true
 			}
 
 			actions = append(actions, action)
@@ -363,7 +372,7 @@ func (r *Runtime) maybeCloseBucketLocked(b *bucket) []closeAction {
 			delete(r.buckets, b.pages)
 		}
 
-		return []closeAction{{bucket: b, closeBucket: true}}
+		return []closeAction{{bucket: b, closes: true}}
 	}
 
 	return nil
@@ -374,18 +383,7 @@ func (r *Runtime) newModule(entry *cacheEntry, limits Limits) *Module {
 }
 
 func (r *Runtime) dropEntryLocked(entry *cacheEntry) []closeAction {
-	if entry.cached {
-		delete(r.entries, entry.key)
-		if entry.elem != nil {
-			r.lru.Remove(entry.elem)
-			entry.elem = nil
-		}
-
-		entry.cached = false
-		r.cacheBytes -= entry.size
-	}
-
-	if entry.destroyed || entry.refs > 0 {
+	if entry.destroyed || entry.refs > 0 || entry.cached {
 		return nil
 	}
 
@@ -401,7 +399,7 @@ func (r *Runtime) dropEntryLocked(entry *cacheEntry) []closeAction {
 		}
 
 		action.bucket = entry.bucket
-		action.closeBucket = true
+		action.closes = true
 	}
 
 	return []closeAction{action}
@@ -414,7 +412,7 @@ func runCloseActions(ctx context.Context, actions []closeAction) {
 			_ = action.compiled.Close(closeCtx)
 		}
 
-		if action.closeBucket && action.bucket != nil {
+		if action.closes && action.bucket != nil {
 			_ = action.bucket.runtime.Close(closeCtx)
 		}
 	}
@@ -465,10 +463,12 @@ func (r *Runtime) closeResources(ctx context.Context) {
 	r.entries = make(map[cacheKey]*cacheEntry)
 	r.live = make(map[*cacheEntry]struct{})
 	r.lru = list.New()
-	r.cacheBytes = 0
+	r.footprint = 0
 
 	actions := make([]closeAction, 0, len(live)+len(buckets))
 	for entry := range live {
+		entry.cached = false
+		entry.elem = nil
 		if !entry.destroyed {
 			entry.destroyed = true
 			actions = append(actions, closeAction{compiled: entry.compiled})
@@ -478,7 +478,7 @@ func (r *Runtime) closeResources(ctx context.Context) {
 	for _, b := range buckets {
 		if !b.closed {
 			b.closed = true
-			actions = append(actions, closeAction{bucket: b, closeBucket: true})
+			actions = append(actions, closeAction{bucket: b, closes: true})
 		}
 	}
 

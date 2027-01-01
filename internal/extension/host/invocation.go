@@ -35,7 +35,7 @@ func (s *logSink) Write(data []byte) (int, error) {
 
 	s.recordTail(data)
 
-	if s.state.panicErr != nil || s.state.limitErr != nil {
+	if s.state.halted() {
 		return len(data), nil
 	}
 
@@ -85,13 +85,17 @@ func (s *logSink) Flush() {
 	message := string(s.buffer)
 	s.buffer = s.buffer[:0]
 
-	if s.state.panicErr == nil && s.state.limitErr == nil {
+	if !s.state.halted() {
 		s.state.emitStreamLog(s.level, message)
 	}
 }
 
+func (inv *invocation) halted() bool {
+	return inv.panicErr != nil || inv.limitErr != nil
+}
+
 func (inv *invocation) emitStreamLog(level, message string) {
-	if inv.limitErr != nil || inv.panicErr != nil {
+	if inv.halted() {
 		return
 	}
 

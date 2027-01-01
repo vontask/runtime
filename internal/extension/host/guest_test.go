@@ -37,6 +37,17 @@ func TestMain(m *testing.M) {
 
 	buildRoot = dir
 	code := m.Run()
+
+	for _, runtime := range []*Runtime{shared, breakerHost} {
+		if runtime == nil {
+			continue
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_ = runtime.Shutdown(ctx)
+		cancel()
+	}
+
 	_ = os.RemoveAll(buildRoot)
 	os.Exit(code)
 }

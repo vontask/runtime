@@ -1,9 +1,6 @@
 package host
 
-import (
-	"bytes"
-	"encoding/binary"
-)
+import "bytes"
 
 type wasmImport struct {
 	module  string
@@ -184,9 +181,10 @@ func (b *wasmBuilder) build() []byte {
 			section = append(section, encodeName(current.module)...)
 			section = append(section, encodeName(current.name)...)
 			section = append(section, current.kind)
-			if current.kind == 0 {
+			switch current.kind {
+			case 0:
 				section = append(section, encodeULEB(current.typeIdx)...)
-			} else if current.kind == 2 {
+			case 2:
 				section = append(section, 0x00, 0x01)
 			}
 		}
@@ -309,5 +307,3 @@ func hostCallModule(request []byte) *wasmBuilder {
 
 	return builder
 }
-
-var _ = binary.LittleEndian

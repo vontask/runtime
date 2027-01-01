@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"runtime"
+	"sync"
 	"unsafe"
 
 	"github.com/vontask/runtime/sdk/plugin/abi"
@@ -14,6 +15,26 @@ import (
 
 //go:wasmimport vontask_v0alpha1 call
 func wasmHostCall(pointer uint32, length uint32) uint64
+
+var (
+	activeMu  sync.RWMutex
+	activeApp *App
+)
+
+// RunApp registers the application that the WASI guest exports serve. Call it
+// from an init function in the guest before serving requests.
+func RunApp(app *App) {
+	activeMu.Lock()
+	activeApp = app
+	activeMu.Unlock()
+}
+
+func currentApp() *App {
+	activeMu.RLock()
+	defer activeMu.RUnlock()
+
+	return activeApp
+}
 
 type wasmHost struct{}
 

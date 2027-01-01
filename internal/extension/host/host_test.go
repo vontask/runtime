@@ -108,7 +108,7 @@ func assertJSONKeys(t *testing.T, data []byte, keys ...string) {
 }
 
 func TestSDKGuest(t *testing.T) {
-	runtime := newTestRuntime(t, Config{})
+	runtime := sharedRuntime(t)
 	module := openGuest(t, runtime, "sdkguest", DefaultLimits())
 	caller := newTestCaller()
 	caller.secrets["apiKey"] = "s3cr3t"
@@ -292,7 +292,7 @@ func TestIsolation(t *testing.T) {
 	t.Setenv("RUNTIME_MASTER_KEY", "host-only-secret")
 	t.Setenv("PATH", "/host/path")
 
-	runtime := newTestRuntime(t, Config{})
+	runtime := sharedRuntime(t)
 	module := openGuest(t, runtime, "sdkguest", DefaultLimits())
 	caller := newTestCaller()
 
@@ -327,7 +327,7 @@ func TestIsolation(t *testing.T) {
 }
 
 func TestGuestFailures(t *testing.T) {
-	runtime := newTestRuntime(t, Config{})
+	runtime := sharedRuntime(t)
 	module := openGuest(t, runtime, "sdkguest", DefaultLimits())
 	caller := newTestCaller()
 
@@ -366,7 +366,7 @@ func TestGuestFailures(t *testing.T) {
 }
 
 func TestLimits(t *testing.T) {
-	runtime := newTestRuntime(t, Config{})
+	runtime := sharedRuntime(t)
 	caller := newTestCaller()
 
 	t.Run("request", func(t *testing.T) {
@@ -582,7 +582,7 @@ func TestLimitsNormalize(t *testing.T) {
 }
 
 func TestConcurrencyAndQueue(t *testing.T) {
-	runtime := newTestRuntime(t, Config{})
+	runtime := sharedRuntime(t)
 	limits := DefaultLimits()
 	limits.ConcurrentCalls = 1
 	limits.QueuedCalls = 1
@@ -875,6 +875,12 @@ func (c *testClock) Now() time.Time {
 	return c.now
 }
 
+func (c *testClock) Set(now time.Time) {
+	c.mu.Lock()
+	c.now = now
+	c.mu.Unlock()
+}
+
 func (c *testClock) Advance(duration time.Duration) {
 	c.mu.Lock()
 	c.now = c.now.Add(duration)
@@ -882,8 +888,9 @@ func (c *testClock) Advance(duration time.Duration) {
 }
 
 func TestCircuitBreaker(t *testing.T) {
-	clock := &testClock{now: time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)}
-	runtime := newTestRuntime(t, Config{Clock: clock})
+	clock := breakerClock
+	clock.Set(time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC))
+	runtime := sharedBreakerRuntime(t)
 	module := openGuest(t, runtime, "sdkguest", DefaultLimits())
 	caller := newTestCaller()
 
@@ -970,8 +977,9 @@ func TestCircuitBreaker(t *testing.T) {
 }
 
 func TestCircuitFailureWindow(t *testing.T) {
-	clock := &testClock{now: time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)}
-	runtime := newTestRuntime(t, Config{Clock: clock})
+	clock := breakerClock
+	clock.Set(time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC))
+	runtime := sharedBreakerRuntime(t)
 	module := openGuest(t, runtime, "sdkguest", DefaultLimits())
 	caller := newTestCaller()
 
@@ -1000,8 +1008,9 @@ func TestCircuitFailureWindow(t *testing.T) {
 }
 
 func TestCircuitCoolDownCap(t *testing.T) {
-	clock := &testClock{now: time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)}
-	runtime := newTestRuntime(t, Config{Clock: clock})
+	clock := breakerClock
+	clock.Set(time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC))
+	runtime := sharedBreakerRuntime(t)
 	module := openGuest(t, runtime, "sdkguest", DefaultLimits())
 	caller := newTestCaller()
 
@@ -1056,6 +1065,35 @@ func TestModuleCacheBound(t *testing.T) {
 	resultB, err := moduleB.Invoke(context.Background(), abi.Request{Type: abi.TypeHTTP, Context: testContext(), Payload: json.RawMessage(`{}`)}, caller)
 	if err != nil || string(resultB) != `"b"` {
 		t.Fatalf("module B result = %s, %v", resultB, err)
+	}
+}
+
+func TestModuleCacheRetainsClosedModule(t *testing.T) {
+	runtime := newTestRuntime(t, Config{})
+	source := resultModule(`"cached"`)
+	caller := newTestCaller()
+
+	module := openGuestModule(t, runtime, source, DefaultLimits())
+	if _, err := module.Invoke(context.Background(), abi.Request{Type: abi.TypeHTTP, Context: testContext(), Payload: json.RawMessage(`{}`)}, caller); err != nil {
+		t.Fatalf("first invoke: %v", err)
+	}
+
+	if err := module.Close(context.Background()); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+
+	if runtime.cacheEntries() != 1 {
+		t.Fatalf("closed module should remain cached, entries = %d", runtime.cacheEntries())
+	}
+
+	reopened := openGuestModule(t, runtime, source, DefaultLimits())
+	result, err := reopened.Invoke(context.Background(), abi.Request{Type: abi.TypeHTTP, Context: testContext(), Payload: json.RawMessage(`{}`)}, caller)
+	if err != nil || string(result) != `"cached"` {
+		t.Fatalf("cached reopen result = %s, err = %v", result, err)
+	}
+
+	if runtime.cacheEntries() != 1 {
+		t.Fatalf("reopened module should reuse cache, entries = %d", runtime.cacheEntries())
 	}
 }
 

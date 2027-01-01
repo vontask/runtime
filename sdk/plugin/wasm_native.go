@@ -7,6 +7,10 @@ import (
 	"encoding/json"
 )
 
+// RunApp is a no-op outside a WASI guest; it exists so native builds can share
+// the same initialisation code as guests.
+func RunApp(_ *App) {}
+
 type nativeHost struct{}
 
 func defaultHost() Host {

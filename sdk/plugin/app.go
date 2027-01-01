@@ -46,26 +46,6 @@ type route struct {
 	handler  HTTPHandler
 }
 
-var (
-	activeMu  sync.RWMutex
-	activeApp *App
-)
-
-// RunApp registers the application that the WASI guest exports serve. Call it
-// from an init function in the guest before serving requests.
-func RunApp(app *App) {
-	activeMu.Lock()
-	activeApp = app
-	activeMu.Unlock()
-}
-
-func currentApp() *App {
-	activeMu.RLock()
-	defer activeMu.RUnlock()
-
-	return activeApp
-}
-
 // NewApp creates an application with no handlers registered.
 func NewApp(options Options) *App {
 	host := options.Host

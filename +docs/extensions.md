@@ -153,8 +153,9 @@ Host calls are `{"method", "params"}`:
 | `http.fetch` | Fetches an approved host through the guarded `internal/outbound` client, which refuses internal and reserved addresses on every resolution and redirect. |
 
 Limits are in [Limits and recovery](#limits-and-recovery). Compiled modules are cached in memory with a bound, keyed by
-archive digest. Repeated failures open a circuit: the activation becomes `degraded` with a reason and refuses calls
-until the cool-down expires or a person chooses retry.
+module digest and memory limit, and charged by an estimate of their retained heap. Each call runs in a fresh instance.
+Repeated failures open a circuit: the activation becomes `degraded` with a reason and refuses calls until the cool-down
+expires or a person chooses retry.
 
 ## Plugin principals and permissions
 
@@ -381,13 +382,19 @@ Approved outbound hosts, events, schedules and storage are checked against the s
 | Package archive compressed, expanded, files | 32 MiB, 96 MiB, 2,000 | fixed |
 | Backend memory per instance, call deadline | 64 MiB, 10 s | 256 MiB, 60 s |
 | Concurrent calls and queued calls per activation | 4 and 16 | 16 and 64 |
+| Concurrent calls and queued calls across all activations | 64 and 256 | 256 and 1,024 |
 | Request, response and log line | 1 MiB, 1 MiB, 4 KiB | 1 MiB, 1 MiB, 8 KiB |
+| Log output per invocation | 64 KiB | 1 MiB |
 | Host calls per invocation, event delivery attempts | 64, 8 | fixed |
 | Activation storage | 1 MiB | 16 MiB |
 | Settings keys and value size | 64 keys, 64 KiB | fixed |
 | Outbound hosts, schedules, event subscriptions | 32, 16, 64 | fixed |
-| Compiled module cache | 32 MiB | 64 MiB |
+| Compiled module cache | 256 MiB | 1 GiB |
 | Bridge message size and rate, requests per frame | 64 KiB, 60/s, 30/min | fixed |
+
+Compiled modules are charged twice their source size plus 4 KiB. A measured 5.6 MiB Go guest retained 9.5 MiB of Go
+heap after compilation (1.7 times its source), while a 140-byte hand-written module retained about 2.7 KiB, so the
+default cache holds roughly twenty realistic Go guests.
 
 Limits live in validated manifest fields, where a package may request less and never more, and in server settings,
 where an installation may lower a default. A refused limit names the field and bound before installation or

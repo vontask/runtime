@@ -169,7 +169,7 @@ func checkFunctionImport(moduleName, fieldName string) error {
 	return nil
 }
 
-func validateCompiled(compiled wazero.CompiledModule) error {
+func validateCompiled(compiled wazero.CompiledModule, wasi map[string]api.FunctionDefinition) error {
 	exports := compiled.ExportedFunctions()
 	if err := checkSignature(exports, abi.ExportInitialize, nil, nil); err != nil {
 		return err
@@ -200,6 +200,16 @@ func validateCompiled(compiled wazero.CompiledModule) error {
 		}
 
 		if moduleName == wasiModule {
+			expected, ok := wasi[fieldName]
+			if !ok {
+				return hostError(KindImport, "open", "module imports %s.%s, which is not a supported WASI preview 1 function", moduleName, fieldName)
+			}
+
+			if !sameTypes(definition.ParamTypes(), expected.ParamTypes()) ||
+				!sameTypes(definition.ResultTypes(), expected.ResultTypes()) {
+				return hostError(KindImport, "open", "import %s.%s has signature %s -> %s, want %s -> %s", moduleName, fieldName, typeNames(definition.ParamTypes()), typeNames(definition.ResultTypes()), typeNames(expected.ParamTypes()), typeNames(expected.ResultTypes()))
+			}
+
 			continue
 		}
 
