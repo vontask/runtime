@@ -36,6 +36,10 @@ var explanations = map[string]string{
 	"scope_cycle":          "The group would contain itself. The details show the path.",
 	"scope_in_use":         "Instances still exist here. Remove them first.",
 	"version_in_use":       "Activations, the active theme, or other users still use this version. The details name them.",
+	"activation_in_use":    "An active plugin depends on this activation. Deactivate the dependant first.",
+	"dependency_conflict":  "The change would leave a plugin without a dependency it requires. The details name the dependants.",
+	"invalid_settings":     "A setting does not match the manifest of the activation. The message names the setting.",
+	"extension_degraded":   "The plugin backend failed repeatedly or its circuit is open. Try again later or retry it from the extension settings.",
 
 	"credential_required": "The Git mirror was redirected and has no credential for its new address. Enter one.",
 	"mirror_changed":      "The mirror has another address than the recovery. Create a new recovery.",

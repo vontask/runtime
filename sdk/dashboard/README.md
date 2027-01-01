@@ -73,10 +73,15 @@ The returned `ExtensionClient` offers:
 | `navigate(path)` | Asks the dashboard to navigate inside itself. Unsafe paths throw `invalid_navigation`. |
 | `toast(level, message)` | Shows `info`, `success`, `warning` or `error`. The dashboard prefixes the plugin's package ID. |
 | `api(operationId, options?)` | Calls a public API operation through the activation request endpoint. Supports `parameters`, `body`, `idempotencyKey`, `signal` and `timeoutMs`. |
-| `backend(method, options?)` | Calls the plugin's own backend with `params`. Supports `idempotencyKey`, `signal` and `timeoutMs`. |
+| `backend(method, options?)` | Calls the plugin's own backend at the HTTP method and path named by `method`, sending `params` whole. Supports `idempotencyKey`, `signal` and `timeoutMs`. |
 | `request(input, options?)` | Sends either request shape directly. |
 | `close()` | Closes the port, stops observing content size and rejects pending requests with `closed`. |
 | `connected` | Whether the bridge is still open. |
+
+A backend method names the HTTP method and path, such as `"POST /notes"` or `"GET /health"`; a bare path is treated
+as GET, and a plain name as a POST to that path. `params` is never interpreted as request controls: it is sent whole as
+the JSON body, or URL-encoded as the query for GET and DELETE. Public API operations keep explicit `parameters` and
+`body`.
 
 Every failure is an `ExtensionError` with a stable `code`, such as `handshake_timeout`, `invalid_navigation`,
 `closed`, `cancelled`, `timeout`, `rate_limited` or the server's own error code. The server enforces permissions,

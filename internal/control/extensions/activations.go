@@ -187,7 +187,15 @@ func (handler *Handler) ListExtensionActivations(
 			}
 		}
 
-		result = generated.ExtensionActivationPage{Items: items, NextCursor: next}
+		extensionsEnabled, err := handler.extensionsEnabledAt(ctx, tx)
+
+		if err != nil {
+			return err
+		}
+
+		result = generated.ExtensionActivationPage{
+			Items: items, NextCursor: next, ExtensionsEnabled: extensionsEnabled,
+		}
 
 		return nil
 	})
@@ -335,7 +343,15 @@ func (handler *Handler) listEffectiveActivations(
 			}
 		}
 
-		result = generated.ExtensionActivationPage{Items: items, NextCursor: next}
+		extensionsEnabled, err := handler.extensionsEnabledAt(ctx, tx)
+
+		if err != nil {
+			return err
+		}
+
+		result = generated.ExtensionActivationPage{
+			Items: items, NextCursor: next, ExtensionsEnabled: extensionsEnabled,
+		}
 
 		return nil
 	})

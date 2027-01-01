@@ -197,8 +197,7 @@ func TestExtensionDispatchRightsHostCallsAndAudit(t *testing.T) {
 		}
 
 		return callPluginBackend(t, caller, prefix, activation.ID, object{
-			"method": "POST",
-			"params": object{"path": "/api", "body": input},
+			"method": "POST /api", "params": input,
 		})
 	}
 

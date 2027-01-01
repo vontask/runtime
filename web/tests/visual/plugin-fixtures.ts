@@ -96,7 +96,7 @@ export const PLUGIN_MANIFEST: Schema<"ExtensionManifest"> = {
     },
 };
 
-export type PluginActivation = Schema<"ExtensionActivation"> & {readonly digest: string};
+export type PluginActivation = Schema<"ExtensionActivation">;
 
 export function activation(change: Partial<Schema<"ExtensionActivation">> = {}): PluginActivation {
     return {
@@ -105,17 +105,25 @@ export function activation(change: Partial<Schema<"ExtensionActivation">> = {}):
         packageId: "acme/server-status",
         version: "1.2.0",
         versionId: uuid("version-status-120"),
+        digest: PLUGIN_DIGEST,
         state: "active",
         settings: {refreshSeconds: 30},
         revision: 3,
         failureCount: 0,
         manifest: PLUGIN_MANIFEST,
+        approvedPermissions: ["instance.read", "instance.control"],
         pendingApprovals: 0,
         createdAt: "2026-11-28T02:00:00Z",
         updatedAt: "2026-11-29T02:00:00Z",
-        digest: PLUGIN_DIGEST,
         ...change,
     };
+}
+
+export function activationPage(
+    items: readonly Schema<"ExtensionActivation">[],
+    extensionsEnabled = true,
+): Schema<"ExtensionActivationPage"> {
+    return {items: [...items], extensionsEnabled};
 }
 
 export function approval(change: Partial<Schema<"ExtensionApproval">> = {}): Schema<"ExtensionApproval"> {

@@ -116,7 +116,7 @@ export interface ApiRequestOptions extends RequestOptions {
 }
 
 export interface BackendRequestOptions extends RequestOptions {
-    /** Parameters passed to the plugin's backend method. */
+    /** Sent whole as the JSON request body, or URL-encoded as the query for GET and DELETE. */
     readonly params?: unknown;
 }
 
