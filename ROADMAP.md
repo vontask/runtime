@@ -987,8 +987,9 @@ in `v0alpha1`. Branding needs no package and stays available in safe mode.
   prefetch, preconnect, link prefetch and speculation rules are blocked; `web/tests/visual/frame-navigation.spec.ts`
   covers all three navigation moments in Chromium; `web/tests/visual/frame-files.spec.ts` covers hostile HTML, SVG, XML
   and XHTML openings directly and in objects; `web/tests/live/extensions.spec.ts` covers the real server headers and a
-  hostile package while signed in. Firefox and Safari do not implement `Connection-Allowlist`; the contract states
-  precisely what remains open there.
+  hostile package while signed in. The guarantee for WebRTC and DNS hints applies to Chromium. Firefox and Safari
+  provide no control that could enforce it, which the contract and the public security page document as a limit of the
+  supported security model.
 - [x] Activation storage, encrypted secret settings registered with the master key ring, event deliveries and schedules
   with durable claims across several servers. **Verified:** `TestActivationSecretSettingIsNotDisclosed` proves sealed
   rows with wrapped keys and no plaintext in responses, audits or logs; `TestExtensionDispatchRightsHostCallsAndAudit`

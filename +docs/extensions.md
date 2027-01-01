@@ -273,10 +273,25 @@ browser at the time of writing and did not stop STUN traffic in that test; `Perm
 declarations did not stop it either. `X-DNS-Prefetch-Control: off` does not stop explicit `dns-prefetch` or
 `preconnect` links in Chromium, so it is included only for browsers that honour it for hyperlink prefetch; it is not
 the DNS guarantee. Plain anchor links did not cause a DNS resolution in the Chromium 161 positive control, so no claim
-is made about implicit anchor prefetch beyond the allowlist applying to DNS connections. Firefox and Safari do not
-implement `Connection-Allowlist`; in those browsers the removed constructors, CSP frame restrictions and DNS header
-reduce exposure, but WebRTC and explicit DNS resource hints are not fully closed, and Runtime does not claim they
-are.
+is made about implicit anchor prefetch beyond the allowlist applying to DNS connections.
+
+Network isolation is therefore guaranteed per browser, and the difference is a documented limit of the supported
+security model:
+
+- In Chromium 152 and later, the browser enforces the allowlist, so a frame has no outgoing channel except the bridge
+  among those tested above.
+- Firefox and Safari do not implement `Connection-Allowlist` and offer no equivalent. WebRTC does not pass through the
+  fetch directives of CSP, and resource hints are not ordinary requests either. Runtime applies the measures that remain
+  there: the bootstrap removes the constructors from the main realm, the frame restrictions of CSP apply, and the DNS
+  header is sent. A hostile frame can circumvent them, for example through the constructors of another realm or an
+  explicit `dns-prefetch` link. Neither browser was tested, so nothing beyond this is claimed for them.
+
+What a frame can disclose is bounded in every browser by what the bridge and the plugin's own backend give it. Runtime
+never passes it the session, cookies, or secret settings, and requests from the page stay within both the approved
+permissions and those of the person viewing it. Refusing to
+load frames in Firefox and Safari was not chosen, because it would withdraw dashboard parts from everyone using them in
+order to contain packages that an administrator installed and approved. The public security page states the limit, its
+cause, and the precaution for sensitive data. Update it together with this section when a measure changes.
 
 The handler removes the server's global `X-Frame-Options: DENY` for these responses because `frame-ancestors` replaces
 it. `contentPolicy` in `internal/control/server/dashboard.go` keeps `frame-src 'self'`, which also stops navigation to

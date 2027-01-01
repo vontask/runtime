@@ -186,17 +186,41 @@ the request through the dashboard bridge instead of a `<form>` submit handler.
 ### What a plugin frame can reach
 
 A plugin's dashboard files run in a frame with an opaque origin. The frame cannot read the dashboard's session, cookies,
-storage or page content, and it reaches Runtime only through the bridge. Package responses also restrict where the
-frame can send data. In Chromium 152 and later, the `Connection-Allowlist` response header allows only the package's own
-files and blocks WebRTC peer connections, including STUN and TURN traffic, and DNS prefetch, preconnect, link prefetch
-and speculation-rule prefetches to other origins. The server also injects a bootstrap script that removes WebRTC
-constructors before plugin scripts run, and the response sets `X-DNS-Prefetch-Control: off`. A frame that navigates
-itself before its first load, between load and the
-handshake, or afterwards cannot carry the bridge port to the replacement document.
+storage or page content, and it reaches Runtime only through the bridge. A frame that navigates itself before its first
+load, between load and the handshake, or afterwards cannot carry its bridge connection to the replacement document.
 
-Firefox and Safari do not implement `Connection-Allowlist`. In those browsers the WebRTC constructors are still
-removed before plugin scripts run and the DNS header is still sent, but WebRTC and explicit DNS prefetch or preconnect
-links are not fully closed; Runtime does not claim that they are.
+Package responses also restrict where the frame can send data. In every browser, the content security policy refuses
+requests, forms, and remote scripts, styles, images and fonts outside the package. Two browser features lie outside that
+policy: WebRTC, which opens peer connections of its own, and resource hints, which ask the browser to resolve a name or
+open a connection in advance. Runtime restricts them separately, and the result depends on the browser.
+
+#### Network isolation by browser
+
+| Browser | WebRTC | DNS prefetch and preconnect hints |
+| --- | --- | --- |
+| Chromium 152 and later, including Chrome and Edge | Blocked by the browser | Blocked by the browser |
+| Firefox and Safari | Restricted by Runtime, without enforcement by the browser | Not restricted for explicit hints |
+
+Chromium enforces the `Connection-Allowlist` response header, with which Runtime limits a frame to the files of its own
+package. The header covers WebRTC, including STUN and TURN traffic, as well as DNS prefetch, preconnect, link prefetch,
+and speculation rules.
+
+Firefox and Safari do not provide an equivalent control. They do not implement `Connection-Allowlist`, and a content
+security policy cannot close these channels in their place, because no browser enforces a directive for WebRTC and
+resource hints are handled separately from the requests a page makes. Runtime removes the WebRTC constructors before any
+plugin script runs and sends `X-DNS-Prefetch-Control: off`. Both measures narrow what a frame can do, but they act
+inside the page or as a request to the browser. A plugin written to circumvent them could still open a WebRTC
+connection, or encode a small amount of data in the host names it asks the browser to resolve.
+
+This is a documented limit of the security model that Runtime supports. Runtime applies the network isolation that each
+browser can reasonably enforce, and the guarantee for outgoing traffic follows the browser in which the dashboard is
+open. The other boundaries are the same in every browser. Runtime never passes the session, cookies, or secret settings
+to a frame, so the data it could send is limited to what the bridge and the plugin's own backend gave it, within the
+permissions approved for the activation and, for requests made from the page, those of the person viewing it.
+
+Take this into account when you approve permissions. Where a plugin from a publisher you do not fully trust would
+display sensitive information, either open the dashboard in a current Chromium-based browser or withhold the
+permission to read that information.
 
 Opening a package's HTML, SVG, XML or XHTML file directly in a window, object or embed never runs scripts in the
 dashboard's origin. Those responses carry a sandboxing content security policy, `nosniff`, and a cross-origin opener

@@ -298,10 +298,14 @@ call. The dashboard sandbox prevents a frame from reading or changing the dashbo
 DOM, and the content security policy prevents remote scripts, styles, images, fonts, and connections. A theme cannot
 run scripts or load remote resources, and safe mode never loads an extension's styles or frames.
 
-In Chromium 152 and later the package `Connection-Allowlist` also stops WebRTC and explicit DNS or speculative
-connections outside the package. Firefox and Safari do not implement that header: they still lose the WebRTC
-constructors in the main realm and receive the DNS header, but WebRTC and explicit DNS prefetch or preconnect links are
-not fully closed there. Runtime does not claim otherwise.
+Outgoing traffic that a content security policy does not govern is restricted as far as each browser allows. In
+Chromium 152 and later, the package's `Connection-Allowlist` also blocks WebRTC and explicit DNS or speculative
+connections outside the package. Firefox and Safari implement neither that header nor another control over these
+channels, so the protection there consists of removing the WebRTC constructors from the frame's main realm and sending
+the DNS prefetch header. A frame written to circumvent those measures can still reach another host through WebRTC or a
+DNS hint. This is a documented limit of the supported security model, described with its practical consequences under
+[network isolation by browser](/docs/runtime/security/plugins/#network-isolation-by-browser). A dashboard part must not
+rely on WebRTC or on connections outside its package in any browser.
 
 The sandbox does not judge what a plugin does with the authority it is granted. A plugin approved to read instances or
 to call approved hosts can use that data within those permissions, and a dashboard part approved to show a page can
