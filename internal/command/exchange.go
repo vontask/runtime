@@ -10,6 +10,7 @@ import (
 	"hash"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -353,8 +354,12 @@ func (exchange *exchange) missing(ctx context.Context) ([]int64, error) {
 	return offsets, nil
 }
 
+// send offers the parts in order. The instance waits for a few of them at a time, lowest first, and loses those that it
+// had not stored when it restarted. A part that it does not want therefore makes way for the first ones it lacks now.
+// Otherwise every worker could hold a later part while the instance waits for an earlier one.
 func (exchange *exchange) send(ctx context.Context, source io.ReaderAt, offsets []int64) error {
 	transfer := exchange.current()
+	flying := make(map[int64]bool, partsAtOnce)
 
 	var mutex sync.Mutex
 
@@ -369,8 +374,31 @@ func (exchange *exchange) send(ctx context.Context, source io.ReaderAt, offsets 
 
 		offset := offsets[0]
 		offsets = offsets[1:]
+		flying[offset] = true
 
 		return offset, true
+	}
+
+	yield := func(ctx context.Context, offset int64) error {
+		if err := pause(ctx, exchange.cli.streams.Interval); err != nil {
+			return err
+		}
+
+		missing, err := exchange.missing(ctx)
+
+		if err != nil {
+			return err
+		}
+
+		mutex.Lock()
+
+		defer mutex.Unlock()
+
+		delete(flying, offset)
+
+		offsets = slices.DeleteFunc(missing, func(offset int64) bool { return flying[offset] })
+
+		return nil
 	}
 
 	return exchange.spread(ctx, partsAtOnce, next, func(ctx context.Context, offset int64) error {
@@ -390,12 +418,24 @@ func (exchange *exchange) send(ctx context.Context, source io.ReaderAt, offsets 
 			ctx, exchange.space, transfer.ID, params, "application/octet-stream", bytes.NewReader(content),
 		))
 
+		var fault *failure
+
+		if errors.As(err, &fault) && fault.Code == "part_unwanted" && !exchange.stagnant() {
+			return yield(ctx, offset)
+		}
+
 		if err != nil {
 			return err
 		}
 
 		exchange.adopt(answer)
 		exchange.count(len(content))
+
+		mutex.Lock()
+
+		defer mutex.Unlock()
+
+		delete(flying, offset)
 
 		return nil
 	})

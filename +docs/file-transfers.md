@@ -887,6 +887,11 @@ A renewal of the sending end can name a `bound`, the most that content of a stil
 with `passed` before which offset nothing will be asked for again, and with `wanted` that somebody still waits. A sender
 that has sent everything keeps its claim until then, because a client may have lost what it received.
 
+An agent asks for the lowest missing offsets first, and for a few at a time. After a restart these can be parts that the
+client had already sent. A client that is told `part_unwanted` therefore asks which parts are missing and offers the
+lowest one that it is not sending yet. If it only repeated the same part, all of its requests could be taken up by later
+parts while the agent waits for an earlier one.
+
 The capabilities `transfers`, `transfers.trees`, and `transfers.direct` say what an agent can do. An agent without the
 first keeps using file sessions, with their limits.
 
