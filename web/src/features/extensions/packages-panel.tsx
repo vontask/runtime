@@ -195,7 +195,7 @@ export function PackagesPanel(): ReactElement {
                         Runtime behaves as before without any package.
                     </Empty>
                 ) : (
-                    <div className="grid gap-8">
+                    <div className="mt-8 grid gap-8">
                         {items.map(item => {
                             const latest = item.versions.find(version => version.state === "installed")
                                 ?? item.versions[0];

@@ -1,6 +1,12 @@
 import {afterEach, describe, expect, it} from "vitest";
 
+import indexCss from "@/styles/index.css?raw";
 import {applyBrandingTokens} from "@/features/branding/tokens";
+import {
+    EDITOR_TOKEN_NAMES,
+    productDefaultTokens,
+} from "@/features/extensions/theme/contrast";
+import {parseCssColour} from "@/ui/colour";
 import {
     hasSafeModeParam,
     isSafeModeShortcut,
@@ -148,6 +154,67 @@ describe("browser theme previews", () => {
 
         expect(record.expiresAt).toBe(2_000_000 + PREVIEW_LIMIT_MS);
         expect(readPreviewRecord(storage, 1_500_000)).toBeUndefined();
+    });
+});
+
+describe("theme editor product defaults", () => {
+    function sourceDeclarations(mode: "light" | "dark"): Record<string, string> {
+        const cleaned: string = indexCss.replace(/\/\*[\s\S]*?\*\//g, "");
+        const blocks: Record<string, Record<string, string>> = {};
+
+        for (const match of cleaned.matchAll(/([^{};]+?)\s*\{([^{}]*)\}/g)) {
+            const preceding: string = match[1] ?? "";
+            const selector: string = preceding.slice(preceding.lastIndexOf(";") + 1).replace(/\s+/g, " ").trim();
+            const values: Record<string, string> = {};
+
+            for (const declaration of (match[2] ?? "").matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+)/gi)) {
+                values[declaration[1] ?? ""] = (declaration[2] ?? "").trim();
+            }
+
+            blocks[selector] = values;
+        }
+
+        const base: Record<string, string> = blocks[":root"] ?? {};
+        const light: Record<string, string> = blocks[':root, [data-theme="light"]'] ?? {};
+        const dark: Record<string, string> = blocks['[data-theme="dark"]'] ?? {};
+
+        return mode === "light" ? {...base, ...light} : {...base, ...dark};
+    }
+
+    it("reads every editor token from the real product style sheet", () => {
+        const light: Record<string, string> = productDefaultTokens("light");
+        const dark: Record<string, string> = productDefaultTokens("dark");
+
+        expect(Object.keys(light).sort()).toEqual([...EDITOR_TOKEN_NAMES].sort());
+        expect(Object.keys(dark).sort()).toEqual([...EDITOR_TOKEN_NAMES].sort());
+        expect(light["--ground"]).toBe("oklch(0.985 0 0)");
+        expect(dark["--ground"]).toBe("oklch(0.135 0.003 250)");
+        expect(dark["--sheet"]).toBe("oklch(0.157 0.004 250)");
+        expect(dark["--ground"]).not.toBe("#121417");
+        expect(dark["--sheet"]).not.toBe("#17191d");
+
+        for (const mode of ["light", "dark"] as const) {
+            const actual: Record<string, string> = mode === "light" ? light : dark;
+            const declared: Record<string, string> = sourceDeclarations(mode);
+
+            expect(actual).toEqual(productDefaultTokens(mode));
+
+            for (const name of EDITOR_TOKEN_NAMES) {
+                const raw: string = declared[name] ?? "";
+
+                expect(raw, `${mode} ${name}`).not.toBe("");
+
+                if (!raw.includes("var(") && !/^oklch\(\s*from\b/i.test(raw)) {
+                    expect(actual[name], `${mode} ${name}`).toBe(raw);
+                }
+            }
+
+            expect(actual["--mark"]).toBe("#007fff");
+            expect(actual["--mark"]).toBe(actual["--azure"]);
+            expect(parseCssColour(actual["--action"])).toBeDefined();
+            expect(parseCssColour(actual["--here"])).toBeDefined();
+            expect(parseCssColour(actual["--here-wash"])).toBeDefined();
+        }
     });
 });
 

@@ -301,9 +301,17 @@ interface TokenColumnProps {
 }
 
 function TokenColumn({mode, tokens, onChange}: TokenColumnProps): ReactElement {
+    const headingId: string = `${mode}-tokens-heading`;
+
     return (
-        <fieldset className="min-w-0 rounded-md bg-raised p-3 inset-ring inset-ring-rule">
-            <legend className="px-1 text-note font-semibold text-ink">{mode === "light" ? "Light tokens" : "Dark tokens"}</legend>
+        <div
+            role="group"
+            aria-labelledby={headingId}
+            className="min-w-0 rounded-md bg-raised p-3 inset-ring inset-ring-rule"
+        >
+            <p id={headingId} className="mb-2 text-note font-semibold text-ink">
+                {mode === "light" ? "Light tokens" : "Dark tokens"}
+            </p>
             <div className="grid gap-3">
                 {TOKEN_GROUPS.map(group => (
                     <div key={group}>
@@ -341,7 +349,7 @@ function TokenColumn({mode, tokens, onChange}: TokenColumnProps): ReactElement {
                     </div>
                 ))}
             </div>
-        </fieldset>
+        </div>
     );
 }
 
