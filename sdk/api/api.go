@@ -8206,7 +8206,7 @@ type ExtensionActivation struct {
 
 // ExtensionActivationCreate defines model for ExtensionActivationCreate.
 type ExtensionActivationCreate struct {
-	// PackageID The installed plugin identity
+	// PackageID The installed plugin identity, such as `acme/server-status`.
 	PackageID string `json:"packageId"`
 
 	// ScopeID The scope where the plugin applies, defaulting to the workspace root.
@@ -8240,10 +8240,10 @@ type ExtensionActivationSettings struct {
 	ActivationID openapi_types.UUID `json:"activationId"`
 	Revision     int64              `json:"revision"`
 
-	// SecretSet For each secret setting
+	// SecretSet For each secret setting, whether a value is stored.
 	SecretSet map[string]bool `json:"secretSet"`
 
-	// Values Non-secret values
+	// Values Non-secret values, with manifest defaults applied.
 	Values map[string]any `json:"values"`
 }
 
@@ -15556,7 +15556,7 @@ type ListExtensionActivationsParams struct {
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// ScopeID Return only activations that apply at this scope or
+	// ScopeID Return only activations that apply at this scope or, with instanceId, at its instance.
 	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
 
 	// InstanceID Return only activations that apply at this instance's application scope.

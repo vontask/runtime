@@ -6105,8 +6105,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
-        - {name: scopeId, in: query, description: Return only activations that apply at this scope or, with instanceId, at its instance., schema: {type: string, format: uuid}}
-        - {name: instanceId, in: query, description: Return only activations that apply at this instance's application scope., schema: {type: string, format: uuid}}
+        - {name: scopeId, in: query, description: 'Return only activations that apply at this scope or, with instanceId, at its instance.', schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, description: "Return only activations that apply at this instance's application scope.", schema: {type: string, format: uuid}}
       responses:
         '200': {description: Activations, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionActivationPage'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -15785,7 +15785,7 @@ components:
       type: object
       required: [packageId]
       properties:
-        packageId: {type: string, description: The installed plugin identity, such as `acme/server-status`.}
+        packageId: {type: string, description: 'The installed plugin identity, such as `acme/server-status`.'}
         version: {type: string, description: An installed version; absent selects the highest compatible installed version.}
         scopeId: {type: string, format: uuid, description: 'The scope where the plugin applies, defaulting to the workspace root.'}
     ExtensionActivationUpdate:
@@ -15856,8 +15856,8 @@ components:
       properties:
         activationId: {type: string, format: uuid}
         revision: {type: integer, format: int64, minimum: 1}
-        values: {type: object, additionalProperties: true, description: Non-secret values, with manifest defaults applied.}
-        secretSet: {type: object, additionalProperties: {type: boolean}, description: For each secret setting, whether a value is stored.}
+        values: {type: object, additionalProperties: true, description: 'Non-secret values, with manifest defaults applied.'}
+        secretSet: {type: object, additionalProperties: {type: boolean}, description: 'For each secret setting, whether a value is stored.'}
     ExtensionActivationSettingsPut:
       type: object
       required: [revision, values]
