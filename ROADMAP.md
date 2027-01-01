@@ -180,6 +180,8 @@ each operation end in a complete release with unmanaged files unchanged.
   Secrets, signing in, streams, and files are refused by marks in the contract, and a test fails for a new endpoint
   that seems to return a secret without one. **Verified:** contract, CLI, and MCP session tests cover each refusal,
   escaping, read-only mode, missing permissions, required approval, and shortened results
+- [x] Bulk holds, bulk releases, and runs of change hooks through MCP, with a preview that names what a hold would skip.
+  **Verified:** an MCP session test holds and releases real instances and reads the result of each
 - [ ] Accessibility audit against WCAG 2.2 AA. **Partial:** automated and keyboard checks pass, but no screen reader
   has been run
 
