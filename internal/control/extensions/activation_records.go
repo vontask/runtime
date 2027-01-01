@@ -886,7 +886,7 @@ func activationFault(code, message string) error {
 func (handler *Handler) checkDependantList(
 	ctx context.Context, source database.Source, record activationRecord, candidate *versionRecord,
 ) error {
-	blockers, err := handler.dependantBlockers(ctx, source, record, candidate)
+	blockers, err := handler.dependantBlockers(ctx, source, record.WorkspaceID, record, candidate)
 
 	if err != nil {
 		return err
@@ -910,4 +910,3 @@ func (handler *Handler) updateDependencyState(
 
 	return nil
 }
-
