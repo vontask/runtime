@@ -303,7 +303,8 @@ sign-in, but no second proposal. The same applies to replacing a credential for 
   or `mirror.divergence_accepted`, each conversation that a person starts as `mirror.host_scanned` or `mirror.tested`,
   and each step of a recovery as `mirror_recovery.created`, `.executed`, `.resumed`, `.cancelled`, `.completed`, or
   `.failed`. A record names the host, the branch, and the commit. By `system`, the third failure in a row is recorded
-  as `mirror.failed`, the next success as `mirror.recovered`, and a divergence as `mirror.diverged`. Ordinary pushes
+  as `mirror.failed`, and a divergence as `mirror.diverged`. The first success after either is recorded once as
+  `mirror.recovered`, also when a change to the mirror or an accepted divergence led to it. Ordinary pushes
   are not recorded, because each revision already is.
 - **Events.** The same names are announced, and `mirror.advanced` after a push. A webhook for `mirror.failed` and
   `mirror.diverged` is enough to learn that the copy has stopped.

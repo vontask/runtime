@@ -437,6 +437,51 @@ func TestServersShareTheWork(t *testing.T) {
 	target.git(t, "fsck", "--strict")
 }
 
+// A person's correction resets the count of attempts, and whoever heard of the failure still has to hear of its end.
+func TestCorrectionIsAnnouncedAsRecovery(t *testing.T) {
+	host := serveGit(t)
+	target := host.create(t, "main")
+	estate := open(t, host)
+
+	controltest.Join(t, estate.control, host.trust)
+	controltest.Join(t, estate.control, host.trust)
+	controltest.Expect[any](t, estate.root, 201, post, estate.path, object{
+		"url": target.web(), "enabled": true, "credential": tokenCredential("wrong-token"),
+	})
+
+	recorded := func(action string) int {
+		listed := estate.root.Send(t, get, estate.prefix+"/audit?action="+action, nil)
+
+		return strings.Count(string(listed.Body), `"action":"`+action+`"`)
+	}
+
+	eventually(t, func() string { return "an announced failure" }, func() bool {
+		estate.root.Send(t, post, estate.path+"/sync", nil)
+
+		return recorded("mirror.failed") == 1
+	})
+
+	controltest.Expect[any](t, estate.root, 200, patch, estate.path, object{"credential": tokenCredential(gitToken)})
+	estate.reach(t, generated.MirrorCurrent)
+	estate.publish(t, file(estate.lobby, "a.txt", "a\n"))
+	estate.reach(t, generated.MirrorCurrent)
+
+	if count := recorded("mirror.recovered"); count != 1 {
+		t.Fatalf("the corrected credential was announced %d times", count)
+	}
+
+	foreign := target.intrude(t, "README.md", "changed by hand\n")
+
+	estate.publish(t, file(estate.lobby, "a.txt", "b\n"))
+	estate.reach(t, generated.MirrorDiverged)
+	controltest.Expect[any](t, estate.root, 200, post, estate.path+"/accept", object{"commit": foreign})
+	estate.reach(t, generated.MirrorCurrent)
+
+	eventually(t, func() string { return "the accepted divergence to be announced" }, func() bool {
+		return recorded("mirror.recovered") == 2
+	})
+}
+
 func TestForeignCommitStopsTheMirror(t *testing.T) {
 	host := serveGit(t)
 	target := host.create(t, "main")
