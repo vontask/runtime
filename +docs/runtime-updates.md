@@ -115,7 +115,8 @@ verifying this one attestation covers the whole release. Runtime verifies it in 
 6. The release fits: its version is higher, the installed version is at least `minimumSource`, the protocols overlap,
    and there is an artifact for the system.
 
-Any failure refuses the release, and no setting skips a check. The control plane verifies a release before it offers it.
+Any failure refuses the release, and no setting skips a check. The control plane verifies a release before it offers it,
+and its overview names the newest refused release that it would otherwise have offered.
 Each updater verifies it again with its own code and download, so a compromised control plane can at most choose when a
 genuine, newer release is installed.
 

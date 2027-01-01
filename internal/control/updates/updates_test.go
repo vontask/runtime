@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"strconv"
 	"testing"
 	"time"
@@ -725,6 +726,13 @@ func TestReleasesAreVerifiedByTheCheck(t *testing.T) {
 
 	if found.Available == nil || found.Available.Version != "1.1.0" {
 		t.Fatalf("available: %+v", found.Available)
+	}
+
+	// A refused release must not look like one that was never published.
+	if !slices.ContainsFunc(found.Notices, func(notice generated.UpdateNotice) bool {
+		return notice.Code == "release_refused" && strings.Contains(notice.Message, "1.2.0")
+	}) {
+		t.Fatalf("the overview hides the refused release: %+v", found.Notices)
 	}
 
 	plan := world.preview(object{"version": "1.2.0"})

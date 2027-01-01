@@ -85,6 +85,55 @@ const PHRASES: Readonly<Record<string, string>> = {
     "mirror_recovery.cancelled": "Cancelled a recovery from the mirror",
     "mirror_recovery.completed": "Completed a recovery from the mirror",
     "mirror_recovery.failed": "Could not recover from the mirror",
+    "update.checked": "Checked for releases of Runtime",
+    "update.previewed": "Previewed an update of Runtime",
+    "update.settings_changed": "Changed the update settings",
+    "update.started": "Started an update of Runtime",
+    "update.paused": "Paused an update of Runtime",
+    "update.resumed": "Resumed an update of Runtime",
+    "update.cancelled": "Cancelled an update of Runtime",
+    "update.finished": "Finished an update of Runtime",
+    "agent.update_finished": "Finished updating an agent",
+};
+
+/** The end of an update reads by how it ended, which only the details of its record say. */
+const ENDINGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    "update.finished": {
+        succeeded: "Updated Runtime",
+        failed: "Could not update Runtime",
+        cancelled: "Ended a cancelled update of Runtime",
+    },
+    "agent.update_finished": {
+        succeeded: "Updated an agent",
+        restored: "Could not update an agent, so its previous version was restored",
+        failed: "Could not update an agent",
+        skipped: "Skipped the update of an agent",
+        cancelled: "Cancelled the update of an agent",
+    },
+};
+
+/** Why an update was refused or went wrong, which follows the title in place of the code. */
+const UPDATE_REASONS: Readonly<Record<string, string>> = {
+    update_failed: "the new version is not in place",
+    update_active: "another update had not ended",
+    update_blocked: "something blocks the update",
+    update_plan_changed: "the outcome had changed since the preview",
+    update_settings_changed: "somebody else changed the settings first",
+    update_ended: "the update had already ended",
+    update_source_unavailable: "the releases could not be read",
+    idempotency_mismatch: "the request repeated the key of another one",
+    release_refused: "the release could not be verified or does not fit",
+    downgrade_unsupported: "an older version is never installed",
+    source_too_old: "an intermediate version is needed first",
+    artifact_missing: "the release has nothing for this system",
+    staging_failed: "the new version gave no usable answer",
+    drain_timeout: "operations were still running",
+    snapshot_failed: "the database could not be copied",
+    database_unreachable: "the database could not be reached",
+    migration_failed: "a migration failed",
+    start_failed: "the new version did not start",
+    unhealthy: "the new version was not healthy",
+    interrupted: "the updater stopped before the new version was confirmed",
 };
 
 /** A plan changes nothing, so it must not read like a recovery that did. */
@@ -148,14 +197,23 @@ export function describeAudit(
 
     const version: unknown = details["version"] ?? details["number"];
 
+    const target: unknown = details["to"];
+
     const parts: readonly string[] = [
         ...(typeof naming === "string" ? [naming] : []),
         ...(typeof version === "number" ? [`${resource === "revision" ? "r" : "v"}${version}`] : []),
+        ...(isUpdate(action) && typeof target === "string" ? [target] : []),
     ];
 
     const plan: string | undefined = details["dryRun"] === true ? PLANS[action] : undefined;
-    const title: string = plan ?? PHRASES[action] ?? capitalise(`${words} ${RESOURCES[resource] ?? resource}`.trim());
-    const reason: string | undefined = findReason(action, code);
+    const ending: string | undefined = ENDINGS[action]?.[String(details["state"])];
+
+    const title: string = plan ?? ending ?? PHRASES[action]
+        ?? capitalise(`${words} ${RESOURCES[resource] ?? resource}`.trim());
+
+    // The end of a run keeps its code in the details, because the record itself succeeded.
+    const recorded: unknown = code ?? details["code"];
+    const reason: string | undefined = findReason(action, typeof recorded === "string" ? recorded : undefined);
 
     return {
         title: reason === undefined ? title : `${title}: ${reason}`,
@@ -164,7 +222,19 @@ export function describeAudit(
 }
 
 function findReason(action: string, code: string | undefined): string | undefined {
-    return action.startsWith("mirror") && code !== undefined ? MIRROR_REASONS[code] : undefined;
+    if (code === undefined) {
+        return undefined;
+    }
+
+    if (isUpdate(action)) {
+        return UPDATE_REASONS[code];
+    }
+
+    return action.startsWith("mirror") ? MIRROR_REASONS[code] : undefined;
+}
+
+function isUpdate(action: string): boolean {
+    return action.startsWith("update.") || action === "agent.update_finished";
 }
 
 /** Says what went differently from an ordinary success. Undefined when nothing did. */
