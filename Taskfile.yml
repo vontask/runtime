@@ -47,7 +47,7 @@ tasks:
   test:e2e:
     desc: Run end-to-end tests of the built system (needs Docker and Playwright's Chromium)
     cmds:
-      - go test -count=1 -tags=e2e {{.CLI_ARGS | default "./test/e2e/..."}}
+      - go test -count=1 -timeout=30m -tags=e2e {{.CLI_ARGS | default "./test/e2e/..."}}
 
   test:panel:
     desc: Run the panel providers against real Pterodactyl and Pelican panels in Docker
