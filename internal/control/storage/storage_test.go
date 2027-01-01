@@ -13,7 +13,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
 	"github.com/vontask/runtime/internal/asset"
@@ -359,15 +358,9 @@ func TestMigrationKeepsExistingObjects(t *testing.T) {
 	const before, after = 131, 140
 
 	pool := databasetest.Open(t)
-	connection := stdlib.OpenDBFromPool(pool)
+	move := databasetest.Migrations(t, pool, goose.MaxVersion)
 
-	t.Cleanup(func() { _ = connection.Close() })
-
-	provider, err := goose.NewProvider(goose.DialectPostgres, connection, os.DirFS("../database/migrations"))
-	check(t, err)
-	_, err = provider.DownTo(t.Context(), before)
-	check(t, err)
-	pool.Reset()
+	move(before, false)
 
 	run := func(statement string, arguments ...any) {
 		t.Helper()
@@ -387,9 +380,7 @@ func TestMigrationKeepsExistingObjects(t *testing.T) {
 			author_name, expires_at)
 		VALUES ($1, $2, $3, 'x', $4, 1, 1, 'user', $1, 'x', now())`, id, space, root, digest)
 
-	_, err = provider.UpTo(t.Context(), after)
-	check(t, err)
-	pool.Reset()
+	move(after, true)
 
 	expected := strings.Join([]string{space.String(), "ab", digest, id.String()}, "/")
 

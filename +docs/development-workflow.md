@@ -142,6 +142,11 @@ working meanwhile, use the container images.
 - A test creates its own containers, databases, ports, and directories, and removes them even when it fails. It never
   depends on a running development environment.
 
+- A test moves its database between schema versions with `databasetest.Migrations`, and only while no server uses it.
+  Background work reads tables in another order than a migration locks them, so the two can deadlock. Call
+  `Control.Stop` first, then serve the result with `controltest.Join` and carry sessions over with `Control.Adopt`. The
+  helper fails when another session stays connected.
+
 - File access is only fully tested on Linux, where a test can replace files with links and pipes while they are opened.
   On other systems, compile the tests and run them in a container that has a writable `/tmp`:
 

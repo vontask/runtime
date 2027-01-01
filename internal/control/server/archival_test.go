@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/pressly/goose/v3"
 
 	"github.com/vontask/runtime/internal/control/controltest"
+	"github.com/vontask/runtime/internal/control/databasetest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
 
@@ -293,10 +295,9 @@ func TestScopeArchivalMigrationMovesBothWays(t *testing.T) {
 	succeed(t, yard.root, 204, remove, yard.erase(first, "arcade"), nil)
 	yard.archive(yard.group("Arcade", nil), object{})
 
-	// The workers of a running server lock the same tables in another order, which can end a migration in a deadlock.
 	yard.control.Stop()
 
-	move := openMigrations(t, yard.control.Pool)
+	move := databasetest.Migrations(t, yard.control.Pool, goose.MaxVersion)
 
 	move(before, false)
 

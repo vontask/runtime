@@ -1,15 +1,10 @@
 package database_test
 
 import (
-	"os"
-	"strconv"
 	"strings"
 	"testing"
-	"testing/fstest"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/pressly/goose/v3"
 
 	"github.com/vontask/runtime/internal/control/databasetest"
 )
@@ -17,63 +12,10 @@ import (
 // The extension migrations apply, undo and apply again, and the tables enforce workspace isolation and activation
 // cascades.
 func TestExtensionMigrationsMoveBothWays(t *testing.T) {
-	const before, latest = 234, 255
+	const before, latest = 234, 261
 
 	pool := databasetest.Open(t)
-
-	files := fstest.MapFS{}
-	entries, err := os.ReadDir("migrations")
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, entry := range entries {
-		number, _, _ := strings.Cut(entry.Name(), "_")
-		version, err := strconv.Atoi(number)
-
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if version > latest {
-			continue
-		}
-
-		content, err := os.ReadFile("migrations/" + entry.Name())
-
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		files[entry.Name()] = &fstest.MapFile{Data: content}
-	}
-
-	connection := stdlib.OpenDBFromPool(pool)
-
-	t.Cleanup(func() { _ = connection.Close() })
-
-	provider, err := goose.NewProvider(goose.DialectPostgres, connection, files)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	move := func(version int64, up bool) {
-		t.Helper()
-
-		if up {
-			_, err = provider.UpTo(t.Context(), version)
-		} else {
-			_, err = provider.DownTo(t.Context(), version)
-		}
-
-		pool.Reset()
-
-		if err != nil {
-			t.Fatalf("move to %d: %v", version, err)
-		}
-	}
+	move := databasetest.Migrations(t, pool, latest)
 
 	exec := func(statement string, arguments ...any) {
 		t.Helper()
@@ -99,7 +41,7 @@ func TestExtensionMigrationsMoveBothWays(t *testing.T) {
 
 	move(latest, true)
 
-	if tables() != 18 {
+	if tables() != 19 {
 		t.Fatalf("found %d extension tables", tables())
 	}
 
@@ -111,7 +53,7 @@ func TestExtensionMigrationsMoveBothWays(t *testing.T) {
 
 	move(latest, true)
 
-	if tables() != 18 {
+	if tables() != 19 {
 		t.Fatalf("reapplying found %d extension tables", tables())
 	}
 

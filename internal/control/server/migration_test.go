@@ -1,14 +1,11 @@
 package server_test
 
 import (
-	"os"
 	"slices"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
 	"github.com/vontask/runtime/internal/control/controltest"
@@ -16,35 +13,26 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
 
-// openMigrations returns a function that moves a database to another version.
-func openMigrations(t *testing.T, pool *pgxpool.Pool) func(version int64, up bool) {
+// downgrade moves the database to an older version and back while no server runs, because a server needs the current
+// schema. It returns the server that runs afterwards, and the caller's session there.
+func downgrade(
+	t *testing.T,
+	control *controltest.Control,
+	caller *controltest.Caller,
+	version int64,
+) (*controltest.Control, *controltest.Caller) {
 	t.Helper()
 
-	connection := stdlib.OpenDBFromPool(pool)
+	control.Stop()
 
-	t.Cleanup(func() { _ = connection.Close() })
+	move := databasetest.Migrations(t, control.Pool, goose.MaxVersion)
 
-	provider, err := goose.NewProvider(goose.DialectPostgres, connection, os.DirFS("../database/migrations"))
+	move(version, false)
+	move(goose.MaxVersion, true)
 
-	if err != nil {
-		t.Fatal(err)
-	}
+	next := controltest.Join(t, control)
 
-	return func(version int64, up bool) {
-		t.Helper()
-
-		if up {
-			_, err = provider.UpTo(t.Context(), version)
-		} else {
-			_, err = provider.DownTo(t.Context(), version)
-		}
-
-		pool.Reset()
-
-		if err != nil {
-			t.Fatalf("move to %d: %v", version, err)
-		}
-	}
+	return next, next.Adopt(caller)
 }
 
 // Downgrading keeps built-in grants, drops what the older version cannot represent, and never widens access.
@@ -52,7 +40,7 @@ func TestAccessMigrationsMoveBothWays(t *testing.T) {
 	const before, after = 60, 71
 
 	pool := databasetest.Open(t)
-	move := openMigrations(t, pool)
+	move := databasetest.Migrations(t, pool, goose.MaxVersion)
 
 	run := func(statement string, arguments ...any) {
 		t.Helper()
@@ -144,7 +132,6 @@ func TestScopeMoveMigrationKeepsRevisions(t *testing.T) {
 	control := controltest.Start(t)
 	root := control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, root, "main")
-	move := openMigrations(t, control.Pool)
 	left := addScope(t, root, prefix, workspace.RootScopeID, "group", "left").ID
 	right := addScope(t, root, prefix, workspace.RootScopeID, "group", "right").ID
 	application := addScope(t, root, prefix, left, "application", "app").ID
@@ -178,9 +165,7 @@ func TestScopeMoveMigrationKeepsRevisions(t *testing.T) {
 		t.Fatal("the move is not recorded")
 	}
 
-	move(before, false)
-	// The server needs the current schema.
-	move(goose.MaxVersion, true)
+	_, root = downgrade(t, control, root, before)
 
 	if digest("1") != inRight || digest("2") != inRight {
 		t.Error("revisions without a recorded move do not use the tree of the upgrade")
@@ -201,7 +186,6 @@ func TestSecretPermissionMigration(t *testing.T) {
 	control := controltest.Start(t)
 	root := control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, root, "main")
-	move := openMigrations(t, control.Pool)
 
 	member, id := addMember(t, control, root, prefix, "reader")
 	role := create[generated.RoleDefinition](t, root, prefix+"/roles", object{
@@ -212,9 +196,8 @@ func TestSecretPermissionMigration(t *testing.T) {
 	award["roleId"] = role.ID
 
 	create[generated.Grant](t, root, prefix+"/grants", award)
-	// The server needs the current schema, so it stores the grant before the older one returns.
-	move(189, false)
-	move(goose.MaxVersion, true)
+	control, root = downgrade(t, control, root, 189)
+	member = control.Adopt(member)
 
 	permissions := read[generated.Principal](t, member, "/me").Workspaces[0].Grants[0].Permissions
 
@@ -238,7 +221,6 @@ func TestLoopPolicyMigrationMovesBothWays(t *testing.T) {
 	control := controltest.Start(t)
 	root := control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, root, "main")
-	move := openMigrations(t, control.Pool)
 
 	for _, kind := range []string{"publication", "loop", "detection"} {
 		settings := object{"mandatory": false, "approvals": 0, "separateAuthors": false, "separatePublisher": false}
@@ -255,9 +237,7 @@ func TestLoopPolicyMigrationMovesBothWays(t *testing.T) {
 		})
 	}
 
-	move(before, false)
-	// The server needs the current schema.
-	move(goose.MaxVersion, true)
+	control, _ = downgrade(t, control, root, before)
 
 	var policies, versions int
 
