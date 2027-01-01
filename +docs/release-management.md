@@ -6,6 +6,7 @@ A release is made only by pushing a `v*` tag. Commits on `main` and passing buil
 
 - [Versions](#versions) - **Mandatory:** Accepted tags and how binaries identify themselves.
 - [Publishing](#publishing) - **Mandatory:** What a tag produces and what stays manual.
+- [Updates](#updates) - **Reference:** Where the use of releases by installations is defined.
 - [Failed releases](#failed-releases) - **Mandatory:** Recovery without reusing a published version.
 - [Self-hosted installation](#self-hosted-installation) - **Reference:** The Compose example and its operator duties.
 
@@ -35,6 +36,10 @@ from `api/breaking.yaml` and name what is deprecated.
 After publishing, run `task contract:accept` on `main` and commit the result, so that later changes to the API are
 compared with this version. `api-compatibility.md` explains the check. Changes that reached `main` after the tag have to
 be left out: run the task on the tagged commit, copy the two files, and acknowledge again what later commits break.
+
+## Updates
+
+[updates.md](updates.md) defines the release manifest, how an installation verifies a release, and how it is installed.
 
 ## Failed releases
 

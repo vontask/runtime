@@ -55,6 +55,7 @@ import (
 	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/templates"
 	"github.com/vontask/runtime/internal/control/transfers"
+	"github.com/vontask/runtime/internal/control/updates"
 	"github.com/vontask/runtime/internal/control/webhooks"
 	"github.com/vontask/runtime/internal/control/workflows"
 	"github.com/vontask/runtime/internal/control/workspace"
@@ -332,6 +333,7 @@ func New(
 		registriesHandler:   shelves,
 		templatesHandler:    templateHandler,
 		storageHandler:      storage.NewHandler(depot),
+		updatesHandler:      updates.NewHandler(),
 		catalogueHandler:    catalogue,
 		sessionsHandler:     sessionHandler,
 		transfersHandler:    carrier,

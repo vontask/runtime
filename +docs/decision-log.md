@@ -322,9 +322,31 @@ may begin. Once data has been swapped, finishing or rolling back is safer than s
 which would end most undo windows early. Procedures are the exception, because they may convert data in a way that files
 alone do not show.
 
+**A separate updater replaces each component.** A program that replaces itself cannot undo a version that does not start.
+The updater is a small program of its own that outlives the component, starts either version, and decides from one
+journal which of them is complete. The cost is a second program on each machine, which is updated by itself and last.
+
+**The control plane names a version and nothing else.** An address, image, or digest in the request would let whoever
+controls the server run any program on every machine. The updater knows one repository and verifies each release itself,
+so a compromised server can only choose a genuine, newer release. The cost is that each machine downloads its release
+from that repository, or is given the files by its operator.
+
+**Releases are verified by their GitHub attestation, not by a key of our own.** A signing key would have to be stored,
+rotated, and distributed, while the attestation already names the repository, workflow, tag, and commit. Sigstore's
+libraries verify it in Go. One attested manifest holds the digests of all artifacts, so there is one thing to verify. The
+cost is the size of those libraries, and trust in Sigstore and GitHub.
+
+**A failed migration returns to a copy of the database on the same server.** A dump would need PostgreSQL's tools beside
+every server and minutes in which nothing else runs. Reversing migrations would promise a downgrade that nobody tests. A
+new server therefore starts in a trial in which it writes nothing, and the copy is used only until the trial ends, so
+returning to it loses no data. The costs are disk space for a second database and the right to create it.
+
+**Agents follow the control plane.** Updating agents first would require every server to speak protocols that did not
+exist when it was built. A server instead accepts a range of older protocols, and a release that would exclude an agent
+is refused before anything is replaced.
+
 ## Open questions
 
 - How an operator's declaration that a machine is lost is confirmed, and what happens if that machine returns.
 - How an operator recovers the journal of a revoked or lost agent, and how that evidence is labelled.
-- How a self-update is supervised so a failed agent update restores the previous binary.
 - Which Git integration modes are supported first and how each maps commits to drafts.

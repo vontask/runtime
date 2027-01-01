@@ -3817,6 +3817,405 @@ func (e TransferState) Valid() bool {
 	}
 }
 
+// Defines values for UpdateArtifactKind.
+const (
+	UpdateArtifactArchive UpdateArtifactKind = "archive"
+	UpdateArtifactImage   UpdateArtifactKind = "image"
+)
+
+// Valid indicates whether the value is a known member of the UpdateArtifactKind enum.
+func (e UpdateArtifactKind) Valid() bool {
+	switch e {
+	case UpdateArtifactArchive:
+		return true
+	case UpdateArtifactImage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateChannel.
+const (
+	UpdateChannelAlpha  UpdateChannel = "alpha"
+	UpdateChannelBeta   UpdateChannel = "beta"
+	UpdateChannelStable UpdateChannel = "stable"
+)
+
+// Valid indicates whether the value is a known member of the UpdateChannel enum.
+func (e UpdateChannel) Valid() bool {
+	switch e {
+	case UpdateChannelAlpha:
+		return true
+	case UpdateChannelBeta:
+		return true
+	case UpdateChannelStable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateComponent.
+const (
+	UpdateComponentAgent  UpdateComponent = "agent"
+	UpdateComponentServer UpdateComponent = "server"
+)
+
+// Valid indicates whether the value is a known member of the UpdateComponent enum.
+func (e UpdateComponent) Valid() bool {
+	switch e {
+	case UpdateComponentAgent:
+		return true
+	case UpdateComponentServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdatePolicy.
+const (
+	UpdateAll   UpdatePolicy = "all"
+	UpdateMinor UpdatePolicy = "minor"
+	UpdateOff   UpdatePolicy = "off"
+	UpdatePatch UpdatePolicy = "patch"
+)
+
+// Valid indicates whether the value is a known member of the UpdatePolicy enum.
+func (e UpdatePolicy) Valid() bool {
+	switch e {
+	case UpdateAll:
+		return true
+	case UpdateMinor:
+		return true
+	case UpdateOff:
+		return true
+	case UpdatePatch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateReleaseState.
+const (
+	UpdateReleaseApplicable UpdateReleaseState = "applicable"
+	UpdateReleaseBlocked    UpdateReleaseState = "blocked"
+	UpdateReleaseInstalled  UpdateReleaseState = "installed"
+	UpdateReleaseOlder      UpdateReleaseState = "older"
+	UpdateReleaseRefused    UpdateReleaseState = "refused"
+)
+
+// Valid indicates whether the value is a known member of the UpdateReleaseState enum.
+func (e UpdateReleaseState) Valid() bool {
+	switch e {
+	case UpdateReleaseApplicable:
+		return true
+	case UpdateReleaseBlocked:
+		return true
+	case UpdateReleaseInstalled:
+		return true
+	case UpdateReleaseOlder:
+		return true
+	case UpdateReleaseRefused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateResultState.
+const (
+	UpdateResultCancelled UpdateResultState = "cancelled"
+	UpdateResultFailed    UpdateResultState = "failed"
+	UpdateResultPending   UpdateResultState = "pending"
+	UpdateResultRestored  UpdateResultState = "restored"
+	UpdateResultRunning   UpdateResultState = "running"
+	UpdateResultSkipped   UpdateResultState = "skipped"
+	UpdateResultSucceeded UpdateResultState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the UpdateResultState enum.
+func (e UpdateResultState) Valid() bool {
+	switch e {
+	case UpdateResultCancelled:
+		return true
+	case UpdateResultFailed:
+		return true
+	case UpdateResultPending:
+		return true
+	case UpdateResultRestored:
+		return true
+	case UpdateResultRunning:
+		return true
+	case UpdateResultSkipped:
+		return true
+	case UpdateResultSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateRunState.
+const (
+	UpdateRunCancelled UpdateRunState = "cancelled"
+	UpdateRunFailed    UpdateRunState = "failed"
+	UpdateRunPaused    UpdateRunState = "paused"
+	UpdateRunRunning   UpdateRunState = "running"
+	UpdateRunStopped   UpdateRunState = "stopped"
+	UpdateRunSucceeded UpdateRunState = "succeeded"
+	UpdateRunWaiting   UpdateRunState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the UpdateRunState enum.
+func (e UpdateRunState) Valid() bool {
+	switch e {
+	case UpdateRunCancelled:
+		return true
+	case UpdateRunFailed:
+		return true
+	case UpdateRunPaused:
+		return true
+	case UpdateRunRunning:
+		return true
+	case UpdateRunStopped:
+		return true
+	case UpdateRunSucceeded:
+		return true
+	case UpdateRunWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateSelection.
+const (
+	UpdateSelectAgents UpdateSelection = "agents"
+	UpdateSelectAll    UpdateSelection = "all"
+	UpdateSelectServer UpdateSelection = "server"
+)
+
+// Valid indicates whether the value is a known member of the UpdateSelection enum.
+func (e UpdateSelection) Valid() bool {
+	switch e {
+	case UpdateSelectAgents:
+		return true
+	case UpdateSelectAll:
+		return true
+	case UpdateSelectServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateSnapshot.
+const (
+	UpdateSnapshotAutomatic UpdateSnapshot = "automatic"
+	UpdateSnapshotExternal  UpdateSnapshot = "external"
+)
+
+// Valid indicates whether the value is a known member of the UpdateSnapshot enum.
+func (e UpdateSnapshot) Valid() bool {
+	switch e {
+	case UpdateSnapshotAutomatic:
+		return true
+	case UpdateSnapshotExternal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateStage.
+const (
+	UpdateStageAgents    UpdateStage = "agents"
+	UpdateStageChecking  UpdateStage = "checking"
+	UpdateStageCommitted UpdateStage = "committed"
+	UpdateStageDraining  UpdateStage = "draining"
+	UpdateStageEnded     UpdateStage = "ended"
+	UpdateStageMigrating UpdateStage = "migrating"
+	UpdateStageRestoring UpdateStage = "restoring"
+	UpdateStageSnapshot  UpdateStage = "snapshot"
+	UpdateStageStaging   UpdateStage = "staging"
+	UpdateStageStopping  UpdateStage = "stopping"
+	UpdateStageVerifying UpdateStage = "verifying"
+	UpdateStageWaiting   UpdateStage = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the UpdateStage enum.
+func (e UpdateStage) Valid() bool {
+	switch e {
+	case UpdateStageAgents:
+		return true
+	case UpdateStageChecking:
+		return true
+	case UpdateStageCommitted:
+		return true
+	case UpdateStageDraining:
+		return true
+	case UpdateStageEnded:
+		return true
+	case UpdateStageMigrating:
+		return true
+	case UpdateStageRestoring:
+		return true
+	case UpdateStageSnapshot:
+		return true
+	case UpdateStageStaging:
+		return true
+	case UpdateStageStopping:
+		return true
+	case UpdateStageVerifying:
+		return true
+	case UpdateStageWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateStanding.
+const (
+	UpdateStandingAhead   UpdateStanding = "ahead"
+	UpdateStandingBehind  UpdateStanding = "behind"
+	UpdateStandingCurrent UpdateStanding = "current"
+	UpdateStandingUnknown UpdateStanding = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the UpdateStanding enum.
+func (e UpdateStanding) Valid() bool {
+	switch e {
+	case UpdateStandingAhead:
+		return true
+	case UpdateStandingBehind:
+		return true
+	case UpdateStandingCurrent:
+		return true
+	case UpdateStandingUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateStartTiming.
+const (
+	UpdateTimingNow    UpdateStartTiming = "now"
+	UpdateTimingWindow UpdateStartTiming = "window"
+)
+
+// Valid indicates whether the value is a known member of the UpdateStartTiming enum.
+func (e UpdateStartTiming) Valid() bool {
+	switch e {
+	case UpdateTimingNow:
+		return true
+	case UpdateTimingWindow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateStepOutcome.
+const (
+	UpdateStepFailed    UpdateStepOutcome = "failed"
+	UpdateStepStarted   UpdateStepOutcome = "started"
+	UpdateStepSucceeded UpdateStepOutcome = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the UpdateStepOutcome enum.
+func (e UpdateStepOutcome) Valid() bool {
+	switch e {
+	case UpdateStepFailed:
+		return true
+	case UpdateStepStarted:
+		return true
+	case UpdateStepSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateWeekday.
+const (
+	Friday    UpdateWeekday = "friday"
+	Monday    UpdateWeekday = "monday"
+	Saturday  UpdateWeekday = "saturday"
+	Sunday    UpdateWeekday = "sunday"
+	Thursday  UpdateWeekday = "thursday"
+	Tuesday   UpdateWeekday = "tuesday"
+	Wednesday UpdateWeekday = "wednesday"
+)
+
+// Valid indicates whether the value is a known member of the UpdateWeekday enum.
+func (e UpdateWeekday) Valid() bool {
+	switch e {
+	case Friday:
+		return true
+	case Monday:
+		return true
+	case Saturday:
+		return true
+	case Sunday:
+		return true
+	case Thursday:
+		return true
+	case Tuesday:
+		return true
+	case Wednesday:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdaterKind.
+const (
+	UpdaterDocker  UpdaterKind = "docker"
+	UpdaterProcess UpdaterKind = "process"
+)
+
+// Valid indicates whether the value is a known member of the UpdaterKind enum.
+func (e UpdaterKind) Valid() bool {
+	switch e {
+	case UpdaterDocker:
+		return true
+	case UpdaterProcess:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdaterState.
+const (
+	UpdaterBusy    UpdaterState = "busy"
+	UpdaterMissing UpdaterState = "missing"
+	UpdaterReady   UpdaterState = "ready"
+	UpdaterSilent  UpdaterState = "silent"
+)
+
+// Valid indicates whether the value is a known member of the UpdaterState enum.
+func (e UpdaterState) Valid() bool {
+	switch e {
+	case UpdaterBusy:
+		return true
+	case UpdaterMissing:
+		return true
+	case UpdaterReady:
+		return true
+	case UpdaterSilent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UsageAggregation.
 const (
 	UsageAggregationAverage UsageAggregation = "avg"
@@ -10279,6 +10678,11 @@ type ReleasePage struct {
 	NextCursor *string   `json:"nextCursor,omitempty"`
 }
 
+// ReleaseVersion A semantic version without a leading `v` or build metadata.
+//
+// Example: 0.2.0-alpha.1
+type ReleaseVersion = string
+
 // Requirement What one policy version asks of this change when the caller carries it out.
 type Requirement struct {
 	// Approvals How many people must approve.
@@ -11430,6 +11834,555 @@ type UnenforcedAction struct {
 	Provider string   `json:"provider"`
 }
 
+// UpdateAgent defines model for UpdateAgent.
+type UpdateAgent struct {
+	AgentID    openapi_types.UUID `json:"agentId"`
+	LastResult *UpdateResult      `json:"lastResult,omitempty"`
+	Name       string             `json:"name"`
+	Platform   *string            `json:"platform,omitempty"`
+	Protocol   *int               `json:"protocol,omitempty"`
+
+	// Standing The version of an agent compared with that of the control plane.
+	Standing UpdateStanding `json:"standing"`
+	State    AgentState     `json:"state"`
+
+	// Updater The separate program that replaces a component.
+	Updater       Updater            `json:"updater"`
+	Version       *string            `json:"version,omitempty"`
+	WorkspaceID   openapi_types.UUID `json:"workspaceId"`
+	WorkspaceName string             `json:"workspaceName"`
+}
+
+// UpdateAgentPage defines model for UpdateAgentPage.
+type UpdateAgentPage struct {
+	Items      []UpdateAgent `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// UpdateAgentSummary defines model for UpdateAgentSummary.
+type UpdateAgentSummary struct {
+	Ahead  int `json:"ahead"`
+	Behind int `json:"behind"`
+
+	// Current Agents with the version of the control plane.
+	Current int `json:"current"`
+
+	// Incompatible Agents whose protocol the control plane does not accept.
+	Incompatible int `json:"incompatible"`
+	Offline      int `json:"offline"`
+
+	// Total Agents that are not revoked.
+	Total int `json:"total"`
+
+	// Unknown Agents that have never reported a version or run a development build.
+	Unknown int `json:"unknown"`
+
+	// Unmanaged Agents without a working updater. They have to be updated by hand.
+	Unmanaged int `json:"unmanaged"`
+
+	// Versions The 20 most common versions, most common first.
+	Versions []UpdateVersionCount `json:"versions"`
+}
+
+// UpdateArtifact defines model for UpdateArtifact.
+type UpdateArtifact struct {
+	// Digest Example: sha256:0000000000000000000000000000000000000000000000000000000000000000
+	Digest string             `json:"digest"`
+	Kind   UpdateArtifactKind `json:"kind"`
+
+	// Name Example: ghcr.io/vontask/runtime-server
+	Name string `json:"name"`
+
+	// Platform Absent for an image that covers several.
+	//
+	// Example: linux/amd64
+	Platform  *string `json:"platform,omitempty"`
+	SizeBytes *int64  `json:"sizeBytes,omitempty"`
+}
+
+// UpdateArtifactKind defines model for UpdateArtifact.Kind.
+type UpdateArtifactKind string
+
+// UpdateAssurance defines model for UpdateAssurance.
+type UpdateAssurance struct {
+	// Automatic Whether a failure here is recovered without a person.
+	Automatic bool   `json:"automatic"`
+	Message   string `json:"message"`
+
+	// Stage Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the previous version returns by itself, except after migrations with an `external` backup.
+	Stage UpdateStage `json:"stage"`
+}
+
+// UpdateChannel What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and `alpha` adds `-alpha`.
+type UpdateChannel string
+
+// UpdateComponent defines model for UpdateComponent.
+type UpdateComponent string
+
+// UpdateInstruction defines model for UpdateInstruction.
+type UpdateInstruction struct {
+	// Command A command for the machine of the component. It never contains a secret.
+	Command *string `json:"command,omitempty"`
+	Text    string  `json:"text"`
+}
+
+// UpdateNotice A reason that prevents an update, or something to know before it.
+type UpdateNotice struct {
+	// Code Stable, for example `updater_missing`, `agents_incompatible`, or `source_too_old`.
+	Code string `json:"code"`
+
+	// Count How many agents it concerns.
+	Count   *int   `json:"count,omitempty"`
+	Message string `json:"message"`
+}
+
+// UpdateOverview defines model for UpdateOverview.
+type UpdateOverview struct {
+	ActiveRun *UpdateRun         `json:"activeRun,omitempty"`
+	Agents    UpdateAgentSummary `json:"agents"`
+	Available *UpdateRelease     `json:"available,omitempty"`
+
+	// Channel What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and `alpha` adds `-alpha`.
+	Channel UpdateChannel `json:"channel"`
+
+	// CheckFailure A reason that prevents an update, or something to know before it.
+	CheckFailure *UpdateNotice `json:"checkFailure,omitempty"`
+
+	// CheckedAt The last successful check. Absent before the first.
+	CheckedAt *time.Time `json:"checkedAt,omitempty"`
+
+	// Development Whether it is a build that no release contains. Such a build is never updated.
+	Development bool `json:"development"`
+
+	// InstalledChannel The channel of the installed version. Absent for a development build.
+	InstalledChannel *UpdateChannel `json:"installedChannel,omitempty"`
+	LastRun          *UpdateRun     `json:"lastRun,omitempty"`
+
+	// NextAutomaticAt When the available release will be installed without a request.
+	NextAutomaticAt *time.Time     `json:"nextAutomaticAt,omitempty"`
+	Notices         []UpdateNotice `json:"notices"`
+	Pin             *UpdatePin     `json:"pin,omitempty"`
+
+	// Updater The separate program that replaces a component.
+	Updater Updater `json:"updater"`
+
+	// Version The version of the server that answers.
+	Version string `json:"version"`
+}
+
+// UpdatePin defines model for UpdatePin.
+type UpdatePin struct {
+	// UntilChannelRelease Ends the pin as soon as the channel has a release above the pinned version. This allows a pre-release while `stable` has none yet, and follows `stable` afterwards.
+	UntilChannelRelease bool `json:"untilChannelRelease"`
+
+	// Version A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	Version ReleaseVersion `json:"version"`
+}
+
+// UpdatePlan defines model for UpdatePlan.
+type UpdatePlan struct {
+	// Agents Agents that would be replaced.
+	Agents int `json:"agents"`
+
+	// Assurances Which failures are recovered automatically and which need a person.
+	Assurances []UpdateAssurance `json:"assurances"`
+	Batches    int               `json:"batches"`
+
+	// Blockers The update cannot start until this list is empty.
+	Blockers []UpdateNotice `json:"blockers"`
+
+	// DatabaseBytes Space that the copy of the database needs, when one is taken.
+	DatabaseBytes     *int64 `json:"databaseBytes,omitempty"`
+	Digest            string `json:"digest"`
+	FromVersion       string `json:"fromVersion"`
+	PendingMigrations int    `json:"pendingMigrations"`
+
+	// Selection `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later. `agents` brings agents to the version of the control plane.
+	Selection UpdateSelection `json:"selection"`
+
+	// ServerChanges Whether the control plane is replaced and stops answering for a short time.
+	ServerChanges bool `json:"serverChanges"`
+
+	// SkippedAgents Chosen agents that are left out, because they are current, offline, or have no updater.
+	SkippedAgents int `json:"skippedAgents"`
+
+	// Snapshot How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+	Snapshot UpdateSnapshot `json:"snapshot"`
+
+	// ToVersion A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	ToVersion ReleaseVersion `json:"toVersion"`
+	Warnings  []UpdateNotice `json:"warnings"`
+}
+
+// UpdatePolicy What is installed without a request, compared with the installed version. `off` installs nothing, `patch` stays within the same major and minor version, `minor` within the same major version, and `all` takes every release of the channel.
+type UpdatePolicy string
+
+// UpdatePreviewRequest defines model for UpdatePreviewRequest.
+type UpdatePreviewRequest struct {
+	// AgentIds Only these agents.
+	AgentIds *[]openapi_types.UUID `json:"agentIds,omitempty"`
+
+	// Selection `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later. `agents` brings agents to the version of the control plane.
+	Selection *UpdateSelection `json:"selection,omitempty"`
+
+	// Snapshot How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+	Snapshot *UpdateSnapshot `json:"snapshot,omitempty"`
+
+	// Version The default is the available release, or the version of the control plane when only agents are selected.
+	Version *ReleaseVersion `json:"version,omitempty"`
+
+	// WorkspaceID Only agents of this workspace.
+	WorkspaceID *openapi_types.UUID `json:"workspaceId,omitempty"`
+}
+
+// UpdateRelease defines model for UpdateRelease.
+type UpdateRelease struct {
+	// Channel What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and `alpha` adds `-alpha`.
+	Channel UpdateChannel `json:"channel"`
+
+	// NotesURL The release notes in the official repository.
+	NotesURL    *string   `json:"notesUrl,omitempty"`
+	PublishedAt time.Time `json:"publishedAt"`
+
+	// Reason A reason that prevents an update, or something to know before it.
+	Reason *UpdateNotice `json:"reason,omitempty"`
+
+	// State `applicable` when the installation can move to it directly, `installed`, `older`, `blocked` when it needs an intermediate version or newer agents first, and `refused` when it failed verification.
+	State UpdateReleaseState `json:"state"`
+
+	// Version A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	Version ReleaseVersion `json:"version"`
+}
+
+// UpdateReleaseState `applicable` when the installation can move to it directly, `installed`, `older`, `blocked` when it needs an intermediate version or newer agents first, and `refused` when it failed verification.
+type UpdateReleaseState string
+
+// UpdateReleaseDetail defines model for UpdateReleaseDetail.
+type UpdateReleaseDetail struct {
+	// Artifacts Empty for a refused release.
+	Artifacts []UpdateArtifact `json:"artifacts"`
+
+	// MigrationLevel The highest migration that the release contains.
+	MigrationLevel *int64 `json:"migrationLevel,omitempty"`
+
+	// MinimumSource A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	MinimumSource *ReleaseVersion `json:"minimumSource,omitempty"`
+
+	// PendingMigrations Migrations that the update would run here.
+	PendingMigrations *int `json:"pendingMigrations,omitempty"`
+	ProtocolMaximum   *int `json:"protocolMaximum,omitempty"`
+
+	// ProtocolMinimum The oldest agent protocol that its server accepts.
+	ProtocolMinimum *int          `json:"protocolMinimum,omitempty"`
+	Release         UpdateRelease `json:"release"`
+
+	// Signature The identity that the verified signature proves.
+	Signature *UpdateSignature `json:"signature,omitempty"`
+}
+
+// UpdateReleasePage defines model for UpdateReleasePage.
+type UpdateReleasePage struct {
+	Items      []UpdateRelease `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// UpdateRemedy What became of a component whose update failed, and what a person has to do.
+type UpdateRemedy struct {
+	// Automatic Whether the updater restored the previous version by itself.
+	Automatic bool `json:"automatic"`
+
+	// Instructions Steps in order. Empty when nothing is left to do.
+	Instructions []UpdateInstruction `json:"instructions"`
+	Message      string              `json:"message"`
+}
+
+// UpdateResult defines model for UpdateResult.
+type UpdateResult struct {
+	AgentID     *openapi_types.UUID `json:"agentId,omitempty"`
+	Code        *string             `json:"code,omitempty"`
+	Component   UpdateComponent     `json:"component"`
+	FinishedAt  *time.Time          `json:"finishedAt,omitempty"`
+	FromVersion *string             `json:"fromVersion,omitempty"`
+	Message     *string             `json:"message,omitempty"`
+
+	// Name The name of the agent.
+	Name *string `json:"name,omitempty"`
+
+	// Remedy What became of a component whose update failed, and what a person has to do.
+	Remedy *UpdateRemedy       `json:"remedy,omitempty"`
+	RunID  *openapi_types.UUID `json:"runId,omitempty"`
+
+	// Stage Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the previous version returns by itself, except after migrations with an `external` backup.
+	Stage     *UpdateStage `json:"stage,omitempty"`
+	StartedAt *time.Time   `json:"startedAt,omitempty"`
+
+	// State `restored` means that the update failed and the previous version runs again.
+	State       UpdateResultState   `json:"state"`
+	ToVersion   string              `json:"toVersion"`
+	WorkspaceID *openapi_types.UUID `json:"workspaceId,omitempty"`
+}
+
+// UpdateResultCounts defines model for UpdateResultCounts.
+type UpdateResultCounts struct {
+	Cancelled int `json:"cancelled"`
+	Failed    int `json:"failed"`
+	Pending   int `json:"pending"`
+	Restored  int `json:"restored"`
+	Running   int `json:"running"`
+	Skipped   int `json:"skipped"`
+	Succeeded int `json:"succeeded"`
+	Total     int `json:"total"`
+}
+
+// UpdateResultPage defines model for UpdateResultPage.
+type UpdateResultPage struct {
+	Items      []UpdateResult `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
+}
+
+// UpdateResultState `restored` means that the update failed and the previous version runs again.
+type UpdateResultState string
+
+// UpdateResume defines model for UpdateResume.
+type UpdateResume struct {
+	// RetryFailed Try the agents that failed or were restored again.
+	RetryFailed *bool `json:"retryFailed,omitempty"`
+}
+
+// UpdateRun defines model for UpdateRun.
+type UpdateRun struct {
+	Agents UpdateResultCounts `json:"agents"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author *Actor `json:"author,omitempty"`
+
+	// Automatic Whether the automatic policy started it.
+	Automatic bool `json:"automatic"`
+	BatchSize int  `json:"batchSize"`
+
+	// Code Why the run stopped or failed.
+	Code         *string            `json:"code,omitempty"`
+	CreatedAt    time.Time          `json:"createdAt"`
+	FailureLimit int                `json:"failureLimit"`
+	FinishedAt   *time.Time         `json:"finishedAt,omitempty"`
+	FromVersion  string             `json:"fromVersion"`
+	ID           openapi_types.UUID `json:"id"`
+	Message      *string            `json:"message,omitempty"`
+	Reason       *string            `json:"reason,omitempty"`
+
+	// Remedy What became of a component whose update failed, and what a person has to do.
+	Remedy *UpdateRemedy `json:"remedy,omitempty"`
+
+	// Selection `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later. `agents` brings agents to the version of the control plane.
+	Selection UpdateSelection `json:"selection"`
+	Server    *UpdateResult   `json:"server,omitempty"`
+
+	// Snapshot How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+	Snapshot UpdateSnapshot `json:"snapshot"`
+
+	// Stage Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the previous version returns by itself, except after migrations with an `external` backup.
+	Stage     UpdateStage `json:"stage"`
+	StartedAt *time.Time  `json:"startedAt,omitempty"`
+
+	// StartsAt When a waiting run may begin.
+	StartsAt *time.Time `json:"startsAt,omitempty"`
+
+	// State `stopped` means that failures ended the progress and somebody has to resume or cancel the run.
+	State UpdateRunState `json:"state"`
+
+	// ToVersion A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	ToVersion ReleaseVersion `json:"toVersion"`
+}
+
+// UpdateRunPage defines model for UpdateRunPage.
+type UpdateRunPage struct {
+	Items      []UpdateRun `json:"items"`
+	NextCursor *string     `json:"nextCursor,omitempty"`
+}
+
+// UpdateRunState `stopped` means that failures ended the progress and somebody has to resume or cancel the run.
+type UpdateRunState string
+
+// UpdateSelection `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later. `agents` brings agents to the version of the control plane.
+type UpdateSelection string
+
+// UpdateSettings defines model for UpdateSettings.
+type UpdateSettings struct {
+	// Automatic What is installed without a request, compared with the installed version. `off` installs nothing, `patch` stays within the same major and minor version, `minor` within the same major version, and `all` takes every release of the channel.
+	Automatic UpdatePolicy `json:"automatic"`
+
+	// BatchSize The most agents that are replaced at the same time.
+	BatchSize int        `json:"batchSize"`
+	ChangedAt *time.Time `json:"changedAt,omitempty"`
+
+	// ChangedBy Who performed an action. The name is the one recorded at the time.
+	ChangedBy *Actor `json:"changedBy,omitempty"`
+
+	// Channel What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and `alpha` adds `-alpha`.
+	Channel UpdateChannel `json:"channel"`
+
+	// FailureLimit Failed agents after which a run stops. One that was restored counts as failed.
+	FailureLimit int `json:"failureLimit"`
+
+	// NextWindowAt When the next window opens. Absent while one is open or none is set.
+	NextWindowAt *time.Time `json:"nextWindowAt,omitempty"`
+	Pin          *UpdatePin `json:"pin,omitempty"`
+	Revision     int64      `json:"revision"`
+
+	// SettleSeconds How long a batch has to stay healthy before the next one begins.
+	SettleSeconds int `json:"settleSeconds"`
+
+	// SnapshotDays Days to keep the copy of the database after a successful update.
+	SnapshotDays int `json:"snapshotDays"`
+
+	// TimeZone An IANA time zone.
+	//
+	// Example: Australia/Sydney
+	TimeZone string `json:"timeZone"`
+
+	// Windows When automatic runs may begin a replacement. Without a window they may at any time.
+	Windows []UpdateWindow `json:"windows"`
+}
+
+// UpdateSettingsPut defines model for UpdateSettingsPut.
+type UpdateSettingsPut struct {
+	// Automatic What is installed without a request, compared with the installed version. `off` installs nothing, `patch` stays within the same major and minor version, `minor` within the same major version, and `all` takes every release of the channel.
+	Automatic UpdatePolicy `json:"automatic"`
+	BatchSize *int         `json:"batchSize,omitempty"`
+
+	// Channel What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and `alpha` adds `-alpha`.
+	Channel       UpdateChannel `json:"channel"`
+	FailureLimit  *int          `json:"failureLimit,omitempty"`
+	Pin           *UpdatePin    `json:"pin,omitempty"`
+	Revision      int64         `json:"revision"`
+	SettleSeconds *int          `json:"settleSeconds,omitempty"`
+	SnapshotDays  *int          `json:"snapshotDays,omitempty"`
+
+	// TimeZone Example: Australia/Sydney
+	TimeZone string         `json:"timeZone"`
+	Windows  []UpdateWindow `json:"windows"`
+}
+
+// UpdateSignature The identity that the verified signature proves.
+type UpdateSignature struct {
+	Commit string `json:"commit"`
+
+	// Repository Example: vontask/runtime
+	Repository string    `json:"repository"`
+	VerifiedAt time.Time `json:"verifiedAt"`
+
+	// Workflow Example: .github/workflows/release.yml
+	Workflow string `json:"workflow"`
+}
+
+// UpdateSnapshot How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+type UpdateSnapshot string
+
+// UpdateStage Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the previous version returns by itself, except after migrations with an `external` backup.
+type UpdateStage string
+
+// UpdateStanding The version of an agent compared with that of the control plane.
+type UpdateStanding string
+
+// UpdateStart defines model for UpdateStart.
+type UpdateStart struct {
+	AgentIds *[]openapi_types.UUID `json:"agentIds,omitempty"`
+
+	// Digest The digest of the preview with the same choices.
+	Digest string  `json:"digest"`
+	Reason *string `json:"reason,omitempty"`
+
+	// Selection `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later. `agents` brings agents to the version of the control plane.
+	Selection *UpdateSelection `json:"selection,omitempty"`
+
+	// Snapshot How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+	Snapshot *UpdateSnapshot `json:"snapshot,omitempty"`
+
+	// Timing `window` waits for the next maintenance window.
+	Timing *UpdateStartTiming `json:"timing,omitempty"`
+
+	// Version A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	Version     ReleaseVersion      `json:"version"`
+	WorkspaceID *openapi_types.UUID `json:"workspaceId,omitempty"`
+}
+
+// UpdateStartTiming `window` waits for the next maintenance window.
+type UpdateStartTiming string
+
+// UpdateStep defines model for UpdateStep.
+type UpdateStep struct {
+	AgentID   *openapi_types.UUID `json:"agentId,omitempty"`
+	At        time.Time           `json:"at"`
+	Code      *string             `json:"code,omitempty"`
+	Component UpdateComponent     `json:"component"`
+	ID        string              `json:"id"`
+	Message   string              `json:"message"`
+	Outcome   UpdateStepOutcome   `json:"outcome"`
+
+	// Stage Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the previous version returns by itself, except after migrations with an `external` backup.
+	Stage UpdateStage `json:"stage"`
+}
+
+// UpdateStepOutcome defines model for UpdateStep.Outcome.
+type UpdateStepOutcome string
+
+// UpdateStepPage defines model for UpdateStepPage.
+type UpdateStepPage struct {
+	Items      []UpdateStep `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// UpdateVersionCount defines model for UpdateVersionCount.
+type UpdateVersionCount struct {
+	Agents  int    `json:"agents"`
+	Version string `json:"version"`
+}
+
+// UpdateWeekday defines model for UpdateWeekday.
+type UpdateWeekday string
+
+// UpdateWindow defines model for UpdateWindow.
+type UpdateWindow struct {
+	Days []UpdateWeekday `json:"days"`
+
+	// DurationMinutes A window can last past midnight.
+	DurationMinutes int `json:"durationMinutes"`
+
+	// Start Local time in the time zone of the settings.
+	//
+	// Example: 03:00
+	Start string `json:"start"`
+}
+
+// Updater The separate program that replaces a component.
+type Updater struct {
+	// Kind Whether it replaces a container or a program.
+	Kind       *UpdaterKind `json:"kind,omitempty"`
+	ReportedAt *time.Time   `json:"reportedAt,omitempty"`
+
+	// State `missing` when the component was installed without one, and `silent` when it has stopped reporting.
+	State   UpdaterState `json:"state"`
+	Version *string      `json:"version,omitempty"`
+}
+
+// UpdaterKind Whether it replaces a container or a program.
+type UpdaterKind string
+
+// UpdaterState `missing` when the component was installed without one, and `silent` when it has stopped reporting.
+type UpdaterState string
+
 // Upload defines model for Upload.
 type Upload struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -12284,6 +13237,9 @@ type TemplatePath = openapi_types.UUID
 // TransferPath defines model for TransferPath.
 type TransferPath = openapi_types.UUID
 
+// UpdateRunPath defines model for UpdateRunPath.
+type UpdateRunPath = openapi_types.UUID
+
 // UploadPath defines model for UploadPath.
 type UploadPath = openapi_types.UUID
 
@@ -12366,6 +13322,59 @@ type FinishProviderSignInParams struct {
 	Code  *string `form:"code,omitempty" json:"code,omitempty"`
 	Iss   *string `form:"iss,omitempty" json:"iss,omitempty"`
 	Error *string `form:"error,omitempty" json:"error,omitempty"`
+}
+
+// ListUpdateAgentsParams defines parameters for ListUpdateAgents.
+type ListUpdateAgentsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor      *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	WorkspaceID *openapi_types.UUID `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
+	Standing    *UpdateStanding     `form:"standing,omitempty" json:"standing,omitempty"`
+}
+
+// ListUpdateReleasesParams defines parameters for ListUpdateReleases.
+type ListUpdateReleasesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Channel Only what an installation on this channel is offered: `beta` includes stable releases, and `alpha` every release.
+	Channel *UpdateChannel `form:"channel,omitempty" json:"channel,omitempty"`
+}
+
+// ListUpdateRunsParams defines parameters for ListUpdateRuns.
+type ListUpdateRunsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor         `form:"cursor,omitempty" json:"cursor,omitempty"`
+	State  *UpdateRunState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// StartUpdateParams defines parameters for StartUpdate.
+type StartUpdateParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListUpdateResultsParams defines parameters for ListUpdateResults.
+type ListUpdateResultsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor            `form:"cursor,omitempty" json:"cursor,omitempty"`
+	State  *UpdateResultState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// ListUpdateStepsParams defines parameters for ListUpdateSteps.
+type ListUpdateStepsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListUsersParams defines parameters for ListUsers.
@@ -13760,6 +14769,18 @@ type StartProviderSignInJSONRequestBody = ProviderSignIn
 // CheckStorageJSONRequestBody defines body for CheckStorage for application/json ContentType.
 type CheckStorageJSONRequestBody = StorageCheckRequest
 
+// PreviewUpdateJSONRequestBody defines body for PreviewUpdate for application/json ContentType.
+type PreviewUpdateJSONRequestBody = UpdatePreviewRequest
+
+// StartUpdateJSONRequestBody defines body for StartUpdate for application/json ContentType.
+type StartUpdateJSONRequestBody = UpdateStart
+
+// ResumeUpdateJSONRequestBody defines body for ResumeUpdate for application/json ContentType.
+type ResumeUpdateJSONRequestBody = UpdateResume
+
+// SetUpdateSettingsJSONRequestBody defines body for SetUpdateSettings for application/json ContentType.
+type SetUpdateSettingsJSONRequestBody = UpdateSettingsPut
+
 // CreateAccountResetJSONRequestBody defines body for CreateAccountReset for application/json ContentType.
 type CreateAccountResetJSONRequestBody = AccountResetCreate
 
@@ -14290,6 +15311,54 @@ type ServerInterface interface {
 	// AcceptStorageProfile Accept the new location of a storage profile.
 	// (POST /storage/profiles/{profileName}/accept)
 	AcceptStorageProfile(w http.ResponseWriter, r *http.Request, profileName string)
+	// GetUpdates Read which version runs, what is available, and what needs attention.
+	// (GET /updates)
+	GetUpdates(w http.ResponseWriter, r *http.Request)
+	// ListUpdateAgents List the version of every agent of the installation and whether it can be updated.
+	// (GET /updates/agents)
+	ListUpdateAgents(w http.ResponseWriter, r *http.Request, params ListUpdateAgentsParams)
+	// CheckUpdates Look for published releases now.
+	// (POST /updates/checks)
+	CheckUpdates(w http.ResponseWriter, r *http.Request)
+	// PreviewUpdate Show what an update would do, what prevents it, and what can be recovered.
+	// (POST /updates/preview)
+	PreviewUpdate(w http.ResponseWriter, r *http.Request)
+	// ListUpdateReleases List published releases, the highest version first.
+	// (GET /updates/releases)
+	ListUpdateReleases(w http.ResponseWriter, r *http.Request, params ListUpdateReleasesParams)
+	// GetUpdateRelease Read one release with its compatibility, migrations, and artifacts.
+	// (GET /updates/releases/{releaseVersion})
+	GetUpdateRelease(w http.ResponseWriter, r *http.Request, releaseVersion ReleaseVersion)
+	// ListUpdateRuns List past and present update runs, newest first.
+	// (GET /updates/runs)
+	ListUpdateRuns(w http.ResponseWriter, r *http.Request, params ListUpdateRunsParams)
+	// StartUpdate Update the control plane, its agents, or both.
+	// (POST /updates/runs)
+	StartUpdate(w http.ResponseWriter, r *http.Request, params StartUpdateParams)
+	// GetUpdateRun Read the progress or outcome of an update run.
+	// (GET /updates/runs/{runId})
+	GetUpdateRun(w http.ResponseWriter, r *http.Request, runID UpdateRunPath)
+	// ListUpdateResults List the result for each agent of a run, failures first.
+	// (GET /updates/runs/{runId}/agents)
+	ListUpdateResults(w http.ResponseWriter, r *http.Request, runID UpdateRunPath, params ListUpdateResultsParams)
+	// CancelUpdate End a run without touching what is left.
+	// (POST /updates/runs/{runId}/cancel)
+	CancelUpdate(w http.ResponseWriter, r *http.Request, runID UpdateRunPath)
+	// PauseUpdate Begin no further replacement in a run.
+	// (POST /updates/runs/{runId}/pause)
+	PauseUpdate(w http.ResponseWriter, r *http.Request, runID UpdateRunPath)
+	// ResumeUpdate Continue a run that somebody paused or that stopped after failures.
+	// (POST /updates/runs/{runId}/resume)
+	ResumeUpdate(w http.ResponseWriter, r *http.Request, runID UpdateRunPath)
+	// ListUpdateSteps List the journal of a run, oldest first.
+	// (GET /updates/runs/{runId}/steps)
+	ListUpdateSteps(w http.ResponseWriter, r *http.Request, runID UpdateRunPath, params ListUpdateStepsParams)
+	// GetUpdateSettings Read the release channel, pin, automatic policy, and maintenance windows.
+	// (GET /updates/settings)
+	GetUpdateSettings(w http.ResponseWriter, r *http.Request)
+	// SetUpdateSettings Replace the update settings.
+	// (PUT /updates/settings)
+	SetUpdateSettings(w http.ResponseWriter, r *http.Request)
 	// ListUsers List the accounts of the installation.
 	// (GET /users)
 	ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams)
@@ -16531,6 +17600,560 @@ func (siw *ServerInterfaceWrapper) AcceptStorageProfile(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AcceptStorageProfile(w, r, profileName)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUpdates operation middleware
+func (siw *ServerInterfaceWrapper) GetUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUpdateAgents operation middleware
+func (siw *ServerInterfaceWrapper) ListUpdateAgents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUpdateAgentsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "workspaceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspaceId", r.URL.Query(), &params.WorkspaceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspaceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "standing" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "standing", r.URL.Query(), &params.Standing, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "standing"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "standing", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUpdateAgents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckUpdates operation middleware
+func (siw *ServerInterfaceWrapper) CheckUpdates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckUpdates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewUpdate operation middleware
+func (siw *ServerInterfaceWrapper) PreviewUpdate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewUpdate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUpdateReleases operation middleware
+func (siw *ServerInterfaceWrapper) ListUpdateReleases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUpdateReleasesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "channel" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "channel", r.URL.Query(), &params.Channel, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "channel"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channel", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUpdateReleases(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUpdateRelease operation middleware
+func (siw *ServerInterfaceWrapper) GetUpdateRelease(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "releaseVersion" -------------
+	var releaseVersion ReleaseVersion
+
+	err = runtime.BindStyledParameterWithOptions("simple", "releaseVersion", r.PathValue("releaseVersion"), &releaseVersion, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "releaseVersion", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpdateRelease(w, r, releaseVersion)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUpdateRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListUpdateRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUpdateRunsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUpdateRuns(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartUpdate operation middleware
+func (siw *ServerInterfaceWrapper) StartUpdate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StartUpdateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartUpdate(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUpdateRun operation middleware
+func (siw *ServerInterfaceWrapper) GetUpdateRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runID UpdateRunPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpdateRun(w, r, runID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUpdateResults operation middleware
+func (siw *ServerInterfaceWrapper) ListUpdateResults(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runID UpdateRunPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUpdateResultsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUpdateResults(w, r, runID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelUpdate operation middleware
+func (siw *ServerInterfaceWrapper) CancelUpdate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runID UpdateRunPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelUpdate(w, r, runID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PauseUpdate operation middleware
+func (siw *ServerInterfaceWrapper) PauseUpdate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runID UpdateRunPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PauseUpdate(w, r, runID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeUpdate operation middleware
+func (siw *ServerInterfaceWrapper) ResumeUpdate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runID UpdateRunPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeUpdate(w, r, runID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUpdateSteps operation middleware
+func (siw *ServerInterfaceWrapper) ListUpdateSteps(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runID UpdateRunPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUpdateStepsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUpdateSteps(w, r, runID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUpdateSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetUpdateSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpdateSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetUpdateSettings operation middleware
+func (siw *ServerInterfaceWrapper) SetUpdateSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetUpdateSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34720,6 +36343,22 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/audit/retention", wrapper.SetInstallationRetention)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/key", wrapper.GetAuditKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/health", wrapper.GetAuditHealth)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates", wrapper.GetUpdates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates/settings", wrapper.GetUpdateSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/updates/settings", wrapper.SetUpdateSettings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/checks", wrapper.CheckUpdates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates/releases", wrapper.ListUpdateReleases)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates/releases/{releaseVersion}", wrapper.GetUpdateRelease)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates/agents", wrapper.ListUpdateAgents)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/preview", wrapper.PreviewUpdate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates/runs", wrapper.ListUpdateRuns)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/runs", wrapper.StartUpdate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates/runs/{runId}", wrapper.GetUpdateRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates/runs/{runId}/agents", wrapper.ListUpdateResults)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/updates/runs/{runId}/steps", wrapper.ListUpdateSteps)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/runs/{runId}/pause", wrapper.PauseUpdate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/runs/{runId}/resume", wrapper.ResumeUpdate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/runs/{runId}/cancel", wrapper.CancelUpdate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files", wrapper.ListDiscoveredFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files/{fileId}/content", wrapper.GetDiscoveredContent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/inventories", wrapper.ListInventories)

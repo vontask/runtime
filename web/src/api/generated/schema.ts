@@ -5884,6 +5884,308 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which version runs, what is available, and what needs attention.
+         * @description The overview of the whole installation: the control plane, its updater, how many agents run which version, the active run, and how to recover when the last one failed. Requires an installation administrator.
+         */
+        get: operations["getUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the release channel, pin, automatic policy, and maintenance windows.
+         * @description Requires an installation administrator.
+         */
+        get: operations["getUpdateSettings"];
+        /**
+         * Replace the update settings.
+         * @description Names the `revision` that was read and fails with `update_settings_changed` if there is a newer one. A pin to a version below the installed one fails with `downgrade_unsupported`. A run that has begun keeps the settings it began with. Requires an installation administrator.
+         */
+        put: operations["setUpdateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for published releases now.
+         * @description Reads the releases of the official repository and verifies the manifest of each new one. Releases that fail the verification are listed as `refused` and can never be installed. Fails with `update_source_unavailable` when the releases cannot be read, and keeps what was known. Requires an installation administrator.
+         */
+        post: operations["checkUpdates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List published releases, the highest version first.
+         * @description Lists what the last check found, including releases of other channels and those that were refused. Requires an installation administrator.
+         */
+        get: operations["listUpdateReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/releases/{releaseVersion}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                releaseVersion: components["parameters"]["ReleaseVersion"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read one release with its compatibility, migrations, and artifacts.
+         * @description Requires an installation administrator.
+         */
+        get: operations["getUpdateRelease"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the version of every agent of the installation and whether it can be updated.
+         * @description Covers the agents of every workspace that are not revoked. An entry names the machine and its workspace, and nothing that runs there. Requires an installation administrator.
+         */
+        get: operations["listUpdateAgents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show what an update would do, what prevents it, and what can be recovered.
+         * @description Changes nothing. The `digest` covers the release, the migrations, the chosen agents, and the recovery that is promised, and `startUpdate` needs it. Requires an installation administrator.
+         */
+        post: operations["previewUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List past and present update runs, newest first.
+         * @description Requires an installation administrator.
+         */
+        get: operations["listUpdateRuns"];
+        put?: never;
+        /**
+         * Update the control plane, its agents, or both.
+         * @description Starts what was previewed. Fails with `update_plan_changed` when the digest no longer describes the outcome, with `update_blocked` and the blockers while something prevents it, and with `update_active` while another run has not ended. The control plane stops answering for a short time while it is replaced, so read the run again until it answers. Requires an installation administrator.
+         */
+        post: operations["startUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the progress or outcome of an update run.
+         * @description Requires an installation administrator.
+         */
+        get: operations["getUpdateRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/runs/{runId}/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the result for each agent of a run, failures first.
+         * @description Requires an installation administrator.
+         */
+        get: operations["listUpdateResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/runs/{runId}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the journal of a run, oldest first.
+         * @description Contains the steps that the updaters recorded, including those taken while the control plane was not running. Requires an installation administrator.
+         */
+        get: operations["listUpdateSteps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/runs/{runId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin no further replacement in a run.
+         * @description A component whose replacement has begun finishes it or is restored. Fails with `update_ended` when the run has ended. Requires an installation administrator.
+         */
+        post: operations["pauseUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/runs/{runId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a run that somebody paused or that stopped after failures.
+         * @description Checks everything that the preview checked again, and fails with `update_blocked` if something prevents the rest. Earlier failures no longer count towards the limit. Requires an installation administrator.
+         */
+        post: operations["resumeUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/updates/runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a run without touching what is left.
+         * @description A component whose replacement has begun finishes it or is restored first. Components that were updated keep their new version. Fails with `update_ended` when the run has ended. Requires an installation administrator.
+         */
+        post: operations["cancelUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/discovery/files": {
         parameters: {
             query?: never;
@@ -12682,6 +12984,440 @@ export interface components {
             items: components["schemas"]["WebhookDelivery"][];
             nextCursor?: string;
         };
+        /**
+         * @description A semantic version without a leading `v` or build metadata.
+         * @example 0.2.0-alpha.1
+         */
+        ReleaseVersion: string;
+        /**
+         * @description What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and `alpha` adds `-alpha`.
+         * @enum {string}
+         */
+        UpdateChannel: "stable" | "beta" | "alpha";
+        /**
+         * @description What is installed without a request, compared with the installed version. `off` installs nothing, `patch` stays within the same major and minor version, `minor` within the same major version, and `all` takes every release of the channel.
+         * @enum {string}
+         */
+        UpdatePolicy: "off" | "patch" | "minor" | "all";
+        /** @enum {string} */
+        UpdateComponent: "server" | "agent";
+        /**
+         * @description `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later. `agents` brings agents to the version of the control plane.
+         * @enum {string}
+         */
+        UpdateSelection: "all" | "server" | "agents";
+        /**
+         * @description How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+         * @enum {string}
+         */
+        UpdateSnapshot: "automatic" | "external";
+        /** @enum {string} */
+        UpdateWeekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+        UpdateWindow: {
+            days: components["schemas"]["UpdateWeekday"][];
+            /**
+             * @description Local time in the time zone of the settings.
+             * @example 03:00
+             */
+            start: string;
+            /** @description A window can last past midnight. */
+            durationMinutes: number;
+        };
+        UpdatePin: {
+            version: components["schemas"]["ReleaseVersion"];
+            /** @description Ends the pin as soon as the channel has a release above the pinned version. This allows a pre-release while `stable` has none yet, and follows `stable` afterwards. */
+            untilChannelRelease: boolean;
+        };
+        UpdateSettings: {
+            /** Format: int64 */
+            revision: number;
+            channel: components["schemas"]["UpdateChannel"];
+            automatic: components["schemas"]["UpdatePolicy"];
+            pin?: components["schemas"]["UpdatePin"];
+            /**
+             * @description An IANA time zone.
+             * @example Australia/Sydney
+             */
+            timeZone: string;
+            /** @description When automatic runs may begin a replacement. Without a window they may at any time. */
+            windows: components["schemas"]["UpdateWindow"][];
+            /** @description The most agents that are replaced at the same time. */
+            batchSize: number;
+            /** @description Failed agents after which a run stops. One that was restored counts as failed. */
+            failureLimit: number;
+            /** @description How long a batch has to stay healthy before the next one begins. */
+            settleSeconds: number;
+            /** @description Days to keep the copy of the database after a successful update. */
+            snapshotDays: number;
+            /**
+             * Format: date-time
+             * @description When the next window opens. Absent while one is open or none is set.
+             */
+            nextWindowAt?: string;
+            changedBy?: components["schemas"]["Actor"];
+            /** Format: date-time */
+            changedAt?: string;
+        };
+        UpdateSettingsPut: {
+            /** Format: int64 */
+            revision: number;
+            channel: components["schemas"]["UpdateChannel"];
+            automatic: components["schemas"]["UpdatePolicy"];
+            pin?: components["schemas"]["UpdatePin"];
+            /** @example Australia/Sydney */
+            timeZone: string;
+            windows: components["schemas"]["UpdateWindow"][];
+            /** @default 1 */
+            batchSize?: number;
+            /** @default 1 */
+            failureLimit?: number;
+            /** @default 60 */
+            settleSeconds?: number;
+            /** @default 7 */
+            snapshotDays?: number;
+        };
+        /** @description A reason that prevents an update, or something to know before it. */
+        UpdateNotice: {
+            /** @description Stable, for example `updater_missing`, `agents_incompatible`, or `source_too_old`. */
+            code: string;
+            message: string;
+            /** @description How many agents it concerns. */
+            count?: number;
+        };
+        UpdateInstruction: {
+            text: string;
+            /** @description A command for the machine of the component. It never contains a secret. */
+            command?: string;
+        };
+        /** @description What became of a component whose update failed, and what a person has to do. */
+        UpdateRemedy: {
+            /** @description Whether the updater restored the previous version by itself. */
+            automatic: boolean;
+            message: string;
+            /** @description Steps in order. Empty when nothing is left to do. */
+            instructions: components["schemas"]["UpdateInstruction"][];
+        };
+        /** @description The separate program that replaces a component. */
+        Updater: {
+            /**
+             * @description `missing` when the component was installed without one, and `silent` when it has stopped reporting.
+             * @enum {string}
+             */
+            state: "ready" | "busy" | "silent" | "missing";
+            /**
+             * @description Whether it replaces a container or a program.
+             * @enum {string}
+             */
+            kind?: "docker" | "process";
+            version?: string;
+            /** Format: date-time */
+            reportedAt?: string;
+        };
+        UpdateVersionCount: {
+            version: string;
+            agents: number;
+        };
+        UpdateAgentSummary: {
+            /** @description Agents that are not revoked. */
+            total: number;
+            /** @description Agents with the version of the control plane. */
+            current: number;
+            behind: number;
+            ahead: number;
+            /** @description Agents that have never reported a version or run a development build. */
+            unknown: number;
+            /** @description Agents whose protocol the control plane does not accept. */
+            incompatible: number;
+            offline: number;
+            /** @description Agents without a working updater. They have to be updated by hand. */
+            unmanaged: number;
+            /** @description The 20 most common versions, most common first. */
+            versions: components["schemas"]["UpdateVersionCount"][];
+        };
+        UpdateRelease: {
+            version: components["schemas"]["ReleaseVersion"];
+            channel: components["schemas"]["UpdateChannel"];
+            /**
+             * @description `applicable` when the installation can move to it directly, `installed`, `older`, `blocked` when it needs an intermediate version or newer agents first, and `refused` when it failed verification.
+             * @enum {string}
+             */
+            state: "applicable" | "installed" | "older" | "blocked" | "refused";
+            reason?: components["schemas"]["UpdateNotice"];
+            /** Format: date-time */
+            publishedAt: string;
+            /** @description The release notes in the official repository. */
+            notesUrl?: string;
+        };
+        UpdateReleasePage: {
+            items: components["schemas"]["UpdateRelease"][];
+            nextCursor?: string;
+        };
+        UpdateArtifact: {
+            /** @enum {string} */
+            kind: "archive" | "image";
+            /** @example ghcr.io/vontask/runtime-server */
+            name: string;
+            /**
+             * @description Absent for an image that covers several.
+             * @example linux/amd64
+             */
+            platform?: string;
+            /** @example sha256:0000000000000000000000000000000000000000000000000000000000000000 */
+            digest: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+        };
+        /** @description The identity that the verified signature proves. */
+        UpdateSignature: {
+            /** @example vontask/runtime */
+            repository: string;
+            /** @example .github/workflows/release.yml */
+            workflow: string;
+            commit: string;
+            /** Format: date-time */
+            verifiedAt: string;
+        };
+        UpdateReleaseDetail: {
+            release: components["schemas"]["UpdateRelease"];
+            /** @description The oldest agent protocol that its server accepts. */
+            protocolMinimum?: number;
+            protocolMaximum?: number;
+            minimumSource?: components["schemas"]["ReleaseVersion"];
+            /**
+             * Format: int64
+             * @description The highest migration that the release contains.
+             */
+            migrationLevel?: number;
+            /** @description Migrations that the update would run here. */
+            pendingMigrations?: number;
+            signature?: components["schemas"]["UpdateSignature"];
+            /** @description Empty for a refused release. */
+            artifacts: components["schemas"]["UpdateArtifact"][];
+        };
+        /**
+         * @description The version of an agent compared with that of the control plane.
+         * @enum {string}
+         */
+        UpdateStanding: "current" | "behind" | "ahead" | "unknown";
+        /**
+         * @description Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the previous version returns by itself, except after migrations with an `external` backup.
+         * @enum {string}
+         */
+        UpdateStage: "waiting" | "verifying" | "staging" | "draining" | "stopping" | "snapshot" | "migrating" | "checking" | "committed" | "restoring" | "agents" | "ended";
+        /**
+         * @description `restored` means that the update failed and the previous version runs again.
+         * @enum {string}
+         */
+        UpdateResultState: "pending" | "running" | "succeeded" | "restored" | "failed" | "skipped" | "cancelled";
+        UpdateResult: {
+            component: components["schemas"]["UpdateComponent"];
+            /** Format: uuid */
+            agentId?: string;
+            /** @description The name of the agent. */
+            name?: string;
+            /** Format: uuid */
+            workspaceId?: string;
+            /** Format: uuid */
+            runId?: string;
+            state: components["schemas"]["UpdateResultState"];
+            stage?: components["schemas"]["UpdateStage"];
+            fromVersion?: string;
+            toVersion: string;
+            code?: string;
+            message?: string;
+            remedy?: components["schemas"]["UpdateRemedy"];
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        UpdateResultPage: {
+            items: components["schemas"]["UpdateResult"][];
+            nextCursor?: string;
+        };
+        UpdateAgent: {
+            /** Format: uuid */
+            agentId: string;
+            name: string;
+            /** Format: uuid */
+            workspaceId: string;
+            workspaceName: string;
+            state: components["schemas"]["AgentState"];
+            standing: components["schemas"]["UpdateStanding"];
+            version?: string;
+            protocol?: number;
+            platform?: string;
+            updater: components["schemas"]["Updater"];
+            lastResult?: components["schemas"]["UpdateResult"];
+        };
+        UpdateAgentPage: {
+            items: components["schemas"]["UpdateAgent"][];
+            nextCursor?: string;
+        };
+        UpdatePreviewRequest: {
+            /** @description The default is the available release, or the version of the control plane when only agents are selected. */
+            version?: components["schemas"]["ReleaseVersion"];
+            selection?: components["schemas"]["UpdateSelection"];
+            /**
+             * Format: uuid
+             * @description Only agents of this workspace.
+             */
+            workspaceId?: string;
+            /** @description Only these agents. */
+            agentIds?: string[];
+            snapshot?: components["schemas"]["UpdateSnapshot"];
+        };
+        UpdateAssurance: {
+            stage: components["schemas"]["UpdateStage"];
+            /** @description Whether a failure here is recovered without a person. */
+            automatic: boolean;
+            message: string;
+        };
+        UpdatePlan: {
+            digest: string;
+            fromVersion: string;
+            toVersion: components["schemas"]["ReleaseVersion"];
+            selection: components["schemas"]["UpdateSelection"];
+            snapshot: components["schemas"]["UpdateSnapshot"];
+            /** @description Whether the control plane is replaced and stops answering for a short time. */
+            serverChanges: boolean;
+            /** @description Agents that would be replaced. */
+            agents: number;
+            /** @description Chosen agents that are left out, because they are current, offline, or have no updater. */
+            skippedAgents: number;
+            batches: number;
+            pendingMigrations: number;
+            /**
+             * Format: int64
+             * @description Space that the copy of the database needs, when one is taken.
+             */
+            databaseBytes?: number;
+            /** @description The update cannot start until this list is empty. */
+            blockers: components["schemas"]["UpdateNotice"][];
+            warnings: components["schemas"]["UpdateNotice"][];
+            /** @description Which failures are recovered automatically and which need a person. */
+            assurances: components["schemas"]["UpdateAssurance"][];
+        };
+        UpdateStart: {
+            version: components["schemas"]["ReleaseVersion"];
+            /** @description The digest of the preview with the same choices. */
+            digest: string;
+            selection?: components["schemas"]["UpdateSelection"];
+            /** Format: uuid */
+            workspaceId?: string;
+            agentIds?: string[];
+            snapshot?: components["schemas"]["UpdateSnapshot"];
+            /**
+             * @description `window` waits for the next maintenance window.
+             * @default now
+             * @enum {string}
+             */
+            timing?: "now" | "window";
+            reason?: string;
+        };
+        UpdateResume: {
+            /**
+             * @description Try the agents that failed or were restored again.
+             * @default false
+             */
+            retryFailed?: boolean;
+        };
+        /**
+         * @description `stopped` means that failures ended the progress and somebody has to resume or cancel the run.
+         * @enum {string}
+         */
+        UpdateRunState: "waiting" | "running" | "paused" | "stopped" | "succeeded" | "failed" | "cancelled";
+        UpdateResultCounts: {
+            total: number;
+            pending: number;
+            running: number;
+            succeeded: number;
+            restored: number;
+            failed: number;
+            skipped: number;
+            cancelled: number;
+        };
+        UpdateRun: {
+            /** Format: uuid */
+            id: string;
+            state: components["schemas"]["UpdateRunState"];
+            stage: components["schemas"]["UpdateStage"];
+            selection: components["schemas"]["UpdateSelection"];
+            fromVersion: string;
+            toVersion: components["schemas"]["ReleaseVersion"];
+            /** @description Whether the automatic policy started it. */
+            automatic: boolean;
+            snapshot: components["schemas"]["UpdateSnapshot"];
+            batchSize: number;
+            failureLimit: number;
+            server?: components["schemas"]["UpdateResult"];
+            agents: components["schemas"]["UpdateResultCounts"];
+            /** @description Why the run stopped or failed. */
+            code?: string;
+            message?: string;
+            remedy?: components["schemas"]["UpdateRemedy"];
+            reason?: string;
+            author?: components["schemas"]["Actor"];
+            /**
+             * Format: date-time
+             * @description When a waiting run may begin.
+             */
+            startsAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        UpdateRunPage: {
+            items: components["schemas"]["UpdateRun"][];
+            nextCursor?: string;
+        };
+        UpdateStep: {
+            id: string;
+            component: components["schemas"]["UpdateComponent"];
+            /** Format: uuid */
+            agentId?: string;
+            stage: components["schemas"]["UpdateStage"];
+            /** @enum {string} */
+            outcome: "started" | "succeeded" | "failed";
+            code?: string;
+            message: string;
+            /** Format: date-time */
+            at: string;
+        };
+        UpdateStepPage: {
+            items: components["schemas"]["UpdateStep"][];
+            nextCursor?: string;
+        };
+        UpdateOverview: {
+            /** @description The version of the server that answers. */
+            version: string;
+            /** @description Whether it is a build that no release contains. Such a build is never updated. */
+            development: boolean;
+            /** @description The channel of the installed version. Absent for a development build. */
+            installedChannel?: components["schemas"]["UpdateChannel"];
+            channel: components["schemas"]["UpdateChannel"];
+            pin?: components["schemas"]["UpdatePin"];
+            updater: components["schemas"]["Updater"];
+            available?: components["schemas"]["UpdateRelease"];
+            agents: components["schemas"]["UpdateAgentSummary"];
+            activeRun?: components["schemas"]["UpdateRun"];
+            lastRun?: components["schemas"]["UpdateRun"];
+            /**
+             * Format: date-time
+             * @description When the available release will be installed without a request.
+             */
+            nextAutomaticAt?: string;
+            /**
+             * Format: date-time
+             * @description The last successful check. Absent before the first.
+             */
+            checkedAt?: string;
+            checkFailure?: components["schemas"]["UpdateNotice"];
+            notices: components["schemas"]["UpdateNotice"][];
+        };
         MasterKeyUsage: {
             /** Format: int64 */
             secretVersions: number;
@@ -14013,6 +14749,8 @@ export interface components {
         AuditToFilter: string;
         /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
         MetricScopeFilter: string;
+        UpdateRunPath: string;
+        ReleaseVersion: components["schemas"]["ReleaseVersion"];
         BulkPath: string;
         /** @description Return what this scope and everything beneath it holds. */
         DiscoveryScopeFilter: string;
@@ -23246,6 +23984,401 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditHealth"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateOverview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUpdateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateSettings"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setUpdateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSettingsPut"];
+            };
+        };
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateSettings"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview after the check */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateOverview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listUpdateReleases: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Only what an installation on this channel is offered: `beta` includes stable releases, and `alpha` every release. */
+                channel?: components["schemas"]["UpdateChannel"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Releases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateReleasePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUpdateRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                releaseVersion: components["parameters"]["ReleaseVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Release */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateReleaseDetail"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listUpdateAgents: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                workspaceId?: string;
+                standing?: components["schemas"]["UpdateStanding"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateAgentPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatePlan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listUpdateRuns: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                state?: components["schemas"]["UpdateRunState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRunPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStart"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUpdateRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listUpdateResults: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                state?: components["schemas"]["UpdateResultState"];
+            };
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateResultPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listUpdateSteps: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Steps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStepPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    pauseUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    resumeUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateResume"];
+            };
+        };
+        responses: {
+            /** @description Run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: components["parameters"]["UpdateRunPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRun"];
                 };
             };
             default: components["responses"]["Error"];
