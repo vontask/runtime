@@ -18,6 +18,7 @@ import {
 import {LOOP_SCREENS} from "./loop-screens";
 import {SIZES, type Screen} from "./screen";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
+import {divergedMirror, failingMirror, mirror, recovery} from "./mirror-fixtures";
 import {panelImport} from "./panel-fixtures";
 import {savedSearch, searchResult} from "./search-fixtures";
 import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
@@ -291,6 +292,8 @@ const RESTING: Overrides = {
             : {...item, agentId: uuid("syd-02")}),
     },
 };
+
+const NO_MIRROR = refuse(404, "not_found", "No mirror.");
 
 const NIGHTLY = `${base}/workflows/${uuid("workflow/nightly")}`;
 
@@ -1043,6 +1046,22 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/settings/imports`,
         act: page => openAction(page, "Actions for panel-backups", "Delete"),
     },
+    {name: "mirror", path: `${base}/settings/mirror`},
+    {name: "mirror-empty", path: `${base}/settings/mirror`, overrides: {mirror: NO_MIRROR}},
+    {name: "mirror-failing", path: `${base}/settings/mirror`, overrides: {mirror: failingMirror}},
+    {name: "mirror-diverged", path: `${base}/settings/mirror`, overrides: {mirror: divergedMirror}},
+    {
+        name: "mirror-host-keys",
+        path: `${base}/settings/mirror`,
+        overrides: {mirror: NO_MIRROR, "POST mirror/host-keys": {items: mirror.hostKeys}},
+        act: async page => {
+            await page.getByRole("button", {name: "Set up a mirror"}).click();
+            await page.getByLabel("Repository address").fill(mirror.url);
+            await page.getByRole("button", {name: "Scan host keys"}).click();
+            await expect(page.getByText(mirror.hostKeys[0]!.fingerprint)).toBeVisible();
+        },
+    },
+    {name: "mirror-recovery", path: `${base}/mirror-recoveries/${recovery.id}`},
     {name: "registries", path: `${base}/settings/registries`},
     {name: "registries-empty", path: `${base}/settings/registries`, overrides: {registries: EMPTY}},
     {

@@ -84,10 +84,12 @@ const DEPENDANTS: Readonly<Record<string, readonly string[]>> = {
     instance_access: ["group", "grant", "monitoring"],
     instance_grant: ["monitoring"],
     member: ["grant", "instance_grant", "instance_access", "proposal", "deployment"],
+    mirror: [],
+    mirror_recovery: ["mirror"],
     monitoring: [],
     operation: ["instance", "deployment", "retained"],
     release: [],
-    revision: ["workspace", "draft", "proposal", "template", "loop", "discovery"],
+    revision: ["workspace", "draft", "proposal", "template", "loop", "discovery", "mirror"],
     scope: [
         "policy", "proposal", "deployment", "group", "grant", "instance_access",
         "target", "draft", "secret", "template", "asset", "monitoring",
