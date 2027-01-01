@@ -393,8 +393,12 @@ func TestCollectionRacingPublication(t *testing.T) {
 				}
 
 				_, err := f.control.Pool.Exec(t.Context(), `
-					UPDATE asset_versions SET unreferenced_at = now() - interval '1 year'
-					WHERE unreferenced_at > now() - interval '1 hour'`)
+					WITH chosen AS (
+						SELECT asset_id, version FROM asset_versions WHERE unreferenced_at > now() - interval '1 hour'
+						ORDER BY asset_id, version FOR UPDATE SKIP LOCKED
+					)
+					UPDATE asset_versions v SET unreferenced_at = now() - interval '1 year'
+					FROM chosen c WHERE v.asset_id = c.asset_id AND v.version = c.version`)
 
 				if err != nil {
 					t.Errorf("age: %v", err)

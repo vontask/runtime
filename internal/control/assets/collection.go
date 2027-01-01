@@ -137,9 +137,15 @@ func (handler *Handler) CollectAssets(ctx context.Context) error {
 }
 
 func (handler *Handler) collectWorkspace(ctx context.Context, workspace uuid.UUID) error {
+	// A publication locks versions in this order as well, so the two cannot deadlock. What it holds waits for the next round.
 	const mark = `
+		WITH chosen AS (
+			SELECT v.asset_id, v.version FROM asset_versions v
+			WHERE v.workspace_id = $1 AND v.object_id IS NOT NULL AND (v.unreferenced_at IS NULL) <> ` + reached + `
+			ORDER BY v.asset_id, v.version FOR UPDATE OF v SKIP LOCKED
+		)
 		UPDATE asset_versions v SET unreferenced_at = CASE WHEN v.unreferenced_at IS NULL THEN now() END
-		WHERE v.workspace_id = $1 AND v.object_id IS NOT NULL AND (v.unreferenced_at IS NULL) <> ` + reached
+		FROM chosen c WHERE v.asset_id = c.asset_id AND v.version = c.version`
 
 	rule, err := findRule(ctx, handler.pool, workspace)
 
