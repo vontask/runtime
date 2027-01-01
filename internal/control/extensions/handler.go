@@ -17,6 +17,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/secrets"
 )
 
 const archiveCacheBytes = 64 << 20
@@ -47,6 +48,12 @@ type Options struct {
 
 	// Usage reports additional users of a package version when one is removed.
 	Usage VersionUsage
+
+	// Gate judges administrative changes to activations and approvals, as grants do.
+	Gate access.Gate
+
+	// Vault seals secret activation settings and opens them for dispatch. Secret settings cannot be written without it.
+	Vault *secrets.Vault
 }
 
 // Handler serves extension endpoints and package files.
