@@ -540,10 +540,10 @@ func TestDockerDescribesTheWorkloadsUser(t *testing.T) {
 		{"4321:4322", "container:x:4321:4322::/data:/bin/sh"}, {"4323", "container:x:4323:0::/data:/bin/sh"}, {"0:0", "root:x:0:0:root:/root:/bin/sh"},
 	} {
 		id := strconv.Itoa(index)
-		source := s.script("r"+id, "echo \"$(whoami) $(head -n 1 /etc/passwd)\" > /data/user; exec sleep 600", func(workload *release.Workload) { workload.User = item.user })
+		source := s.script("r"+id, "echo \"$(whoami) $(head -n 1 /etc/passwd)\" > /data/user"+id+"; exec sleep 600", func(workload *release.Workload) { workload.User = item.user })
 		succeed(t, s.run("o"+id, protocol.KindDeploy, source))
 		name, _, _ := strings.Cut(item.want, ":")
-		s.wait("the application names its user "+item.want, s.contains("user", name+" "+item.want))
+		s.wait("the application names its user "+item.want, s.contains("user"+id, name+" "+item.want))
 	}
 }
 
