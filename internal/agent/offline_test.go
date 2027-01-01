@@ -72,7 +72,7 @@ walk:
 		}
 		watch := r.signals.watch()
 		fired := r.clock.advance(delay)
-		if fired > 0 && r.waitQuiet(watch, passed, quietWait) {
+		if (fired > 0 || step > 0) && r.waitQuiet(watch, passed, quietWait) {
 			break walk
 		}
 	}

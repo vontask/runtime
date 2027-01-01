@@ -846,7 +846,8 @@ func (r *rig) until(what string, condition func() bool) {
 		}
 		watch := r.signals.watch()
 		fired := r.clock.advance(delay)
-		if fired > 0 && r.waitQuiet(watch, condition, quietWait) {
+		// A fixed step is a pace in real time, which holds while no timer fires as well.
+		if (fired > 0 || r.step > 0) && r.waitQuiet(watch, condition, quietWait) {
 			return
 		}
 	}
