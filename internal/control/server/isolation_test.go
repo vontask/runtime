@@ -73,7 +73,7 @@ var (
 		"server_replicas", "sessions", "sign_in_flows", "update_checks", "usage_points", "usage_windows",
 	}
 
-	usage = []string{"last_used_at", "last_seen_at"}
+	usage = []string{"last_used_at", "last_seen_at", "announced_offline_at"}
 )
 
 // endpoint is one operation of the OpenAPI document.
