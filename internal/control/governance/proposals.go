@@ -1049,10 +1049,10 @@ func describeBlockers(review configuration.Review) []generated.Blocker {
 // administrative change. Parameters are the caller's ID, the reading roles, and the reviewing roles, starting at first.
 func readableProposal(ctx context.Context, first int) string {
 	// ReadableDraft and Clause each take the caller's ID and one list of roles in consecutive parameters.
-	reviewing := strings.Replace(
+	reviewing := strings.ReplaceAll(
 		access.ScopedClause(ctx, "p.scope_id", "p.environment_id", first),
-		fmt.Sprintf("held.authority && $%d::text[]", first+1),
-		fmt.Sprintf("held.authority && $%d::text[]", first+2), 1,
+		fmt.Sprintf("$%d::text[]", first+1),
+		fmt.Sprintf("$%d::text[]", first+2),
 	)
 
 	return `(CASE WHEN p.draft_id IS NOT NULL THEN ` + configuration.ReadableDraft(ctx, first) + `
