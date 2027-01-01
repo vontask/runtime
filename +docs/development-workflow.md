@@ -2,6 +2,8 @@
 
 Every development action is a task in `Taskfile.yml`, and continuous integration runs the same tasks.
 
+Continuous integration always runs the `docs` job. On a pull request or push, the other verification jobs are skipped when every changed file is a Markdown file or lies under `docs/` or `+docs/`. Release verification runs every job.
+
 ## Annotated Contents
 
 - [Prerequisites](#prerequisites) - **Reference:** Required tools and how to run tasks without installing Task.

@@ -39,6 +39,8 @@ jobs:
   verify:
     needs: validate
     uses: ./.github/workflows/ci.yml
+    with:
+      full: true
 
   binaries:
     needs: [validate, verify]

@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+    inputs:
+      full:
+        description: Run all verification jobs regardless of the changed paths
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -17,7 +23,63 @@ env:
   TASK: go run github.com/go-task/task/v3/cmd/task@v3.55.0
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - id: paths
+        name: Classify changed paths
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          FULL: ${{ inputs.full }}
+          BASE_SHA: >-
+            ${{
+              github.event_name == 'pull_request' &&
+              github.event.pull_request.base.sha ||
+              github.event.before
+            }}
+        run: |
+          set -euo pipefail
+
+          code=true
+          if [[ "$FULL" != "true" && "$EVENT_NAME" != "workflow_call" ]]; then
+            case "$EVENT_NAME" in
+              push|pull_request)
+                if [[ -n "$BASE_SHA" && ! "$BASE_SHA" =~ ^0+$ ]]; then
+                  if git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
+                    if changed="$(git diff --name-only "$BASE_SHA" HEAD)"; then
+                      code=false
+
+                      while IFS= read -r path; do
+                        if [[ -z "$path" ]]; then
+                          continue
+                        fi
+
+                        case "$path" in
+                          docs/*|+docs/*|*.md|*.mdx) ;;
+                          *)
+                            code=true
+                            break
+                            ;;
+                        esac
+                      done <<< "$changed"
+                    fi
+                  fi
+                fi
+                ;;
+            esac
+          fi
+
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
   lint:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,11 +102,10 @@ jobs:
       - run: $TASK generate:check
 
   unit:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-2025]
-    runs-on: ${{ matrix.os }}
+    name: unit (windows-2025)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +117,8 @@ jobs:
       - run: go test -short ./...
 
   integration:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,6 +140,8 @@ jobs:
       - run: $TASK test:integration
 
   e2e:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,6 +164,8 @@ jobs:
       - run: $TASK test:e2e
 
   web:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -140,6 +207,8 @@ jobs:
       - run: pnpm -C docs check
 
   build:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -161,6 +230,8 @@ jobs:
       - run: $TASK build
 
   containers:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     strategy:
       matrix:
