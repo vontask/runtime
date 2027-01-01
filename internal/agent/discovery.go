@@ -92,7 +92,7 @@ type seeker struct {
 	// resume, peek, and calm are readings of Clock.Elapsed before which nothing is retried, looked at, or searched
 	// because of a new file.
 	resume time.Duration
-	peek time.Duration
+	peek   time.Duration
 	calm   time.Duration
 
 	delay *backoff
