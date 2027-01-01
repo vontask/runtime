@@ -350,7 +350,8 @@ approved rows and checks them against the current version.
 ## Public interface
 
 All paths below are under `/api/v1`, except package files at `/extensions/<digest>/<path>`. Every non-GET operation
-names an `x-audit` action in `api/openapi.yaml`; `extensions` and `branding` endpoints are marked experimental. A
+names an `x-audit` action in `api/openapi.yaml`; `extensions` endpoints are marked experimental, while branding is
+installation identity and is described in [branding.md](branding.md). A
 missing audit action stops the server at startup, as `internal/control/server/contract.go` requires. Installation
 administration requires `access.Principal.Administrator`; its audit records have no workspace.
 

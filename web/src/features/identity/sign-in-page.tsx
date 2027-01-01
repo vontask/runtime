@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 
 import {api, isCode, unwrap, type Schema} from "@/api/client";
 import {challengeQuery, methodsQuery, principalQuery, setupQuery} from "@/api/queries";
+import {useBranding} from "@/features/branding/branding";
 import {Button} from "@/ui/button";
 import {Field, Input} from "@/ui/field";
 import {Failure, Refusal} from "@/ui/notice";
@@ -16,6 +17,7 @@ import {Frame} from "./frame";
 export function SignInPage(): ReactElement | null {
     const setup = useQuery(setupQuery);
     const methods = useQuery(methodsQuery);
+    const {applicationName, signInMessage} = useBranding();
     const next: string | undefined = useSearch({strict: false, select: search => search.next});
     const failure: string | undefined = useSearch({strict: false, select: search => search.error});
     const [departure] = useState(readDeparture);
@@ -66,7 +68,7 @@ export function SignInPage(): ReactElement | null {
     if (isCode(setup.error, "unreachable")) {
         return (
             <Frame title="Sign in">
-                <Failure error={setup.error} subject="Runtime" retry={setup.refetch} />
+                <Failure error={setup.error} subject={applicationName} retry={setup.refetch} />
             </Frame>
         );
     }
@@ -85,6 +87,11 @@ export function SignInPage(): ReactElement | null {
 
     return (
         <Frame title="Sign in" summary={next === undefined ? undefined : "Sign in again to continue."}>
+            {signInMessage !== undefined && (
+                <p className="mb-5 rounded-sm bg-sunk px-3 py-2 text-note whitespace-pre-line text-ink-soft">
+                    {signInMessage}
+                </p>
+            )}
             <Entrance
                 next={next}
                 providers={methods.data?.providers ?? []}

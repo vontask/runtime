@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 
 import {api, isCode, unwrap} from "@/api/client";
 import {setupQuery} from "@/api/queries";
+import {useBranding} from "@/features/branding/branding";
 import {Button} from "@/ui/button";
 import {Field, Input} from "@/ui/field";
 import {Failure, Refusal} from "@/ui/notice";
@@ -13,6 +14,7 @@ import {Frame} from "./frame";
 
 export function SetupPage(): ReactElement | null {
     const setup = useQuery(setupQuery);
+    const {applicationName} = useBranding();
     const [token, setSetupToken] = useState("");
     const [name, setAdministratorName] = useState("");
     const [email, setEmailAddress] = useState("");
@@ -39,8 +41,8 @@ export function SetupPage(): ReactElement | null {
 
     if (setup.error !== null) {
         return (
-            <Frame title="Set up Runtime">
-                <Failure error={setup.error} subject="Runtime" retry={setup.refetch} />
+            <Frame title={`Set up ${applicationName}`}>
+                <Failure error={setup.error} subject={applicationName} retry={setup.refetch} />
             </Frame>
         );
     }
@@ -54,7 +56,7 @@ export function SetupPage(): ReactElement | null {
     }
 
     return (
-        <Frame title="Set up Runtime" summary="Create the first administrator for this installation.">
+        <Frame title={`Set up ${applicationName}`} summary="Create the first administrator for this installation.">
             <form
                 className="grid gap-4"
                 onSubmit={event => {
