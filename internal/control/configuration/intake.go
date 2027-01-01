@@ -480,7 +480,7 @@ func (handler *Handler) matchSecret(
 ) (*record, error) {
 	statement := `
 		SELECT coalesce($3, n.latest_version) FROM secrets n WHERE n.workspace_id = $1 AND n.id = $2 AND ` +
-		access.Clause("n.scope_id", "n.environment_id", 4)
+		access.ScopedClause(ctx, "n.scope_id", "n.environment_id", 4)
 
 	if len(earlier) == 0 || earlier[0].secret == nil || earlier[0].conversion != nil ||
 		!slices.Equal(earlier[0].include, wanted.include) || !slices.Equal(earlier[0].exclude, wanted.exclude) {
@@ -490,7 +490,7 @@ func (handler *Handler) matchSecret(
 	var version int
 
 	found := earlier[0]
-	subject, roles := access.Current(ctx).ID, access.Roles(access.SecretReveal)
+	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.SecretReveal)
 	err := tx.QueryRow(ctx, statement, workspace, *found.secret, found.version, subject, roles).Scan(&version)
 
 	if errors.Is(err, pgx.ErrNoRows) {

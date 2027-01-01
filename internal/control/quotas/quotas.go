@@ -140,11 +140,12 @@ func Check(ctx context.Context, source database.Source, request Request) error {
 }
 
 func exempt(principal access.Principal) bool {
-	return principal.Kind != access.KindUser && principal.Kind != access.KindToken
+	return principal.Kind != access.KindUser && principal.Kind != access.KindToken && principal.Kind != access.KindPlugin
 }
 
 // identities resolves the owner user and token ID a principal represents. A user is their own owner; a token also
-// belongs to its owning user, so a user quota applies to tokens and counts what they create.
+// belongs to its owning user, so a user quota applies to tokens and counts what they create. A plugin counts against
+// the identity of the person or token that triggered it, and has no personal identity for background work.
 func identities(
 	ctx context.Context,
 	source database.Source,
@@ -152,6 +153,21 @@ func identities(
 	principal access.Principal,
 ) (*uuid.UUID, *uuid.UUID, error) {
 	switch principal.Kind {
+	case access.KindPlugin:
+		if principal.Caller != nil {
+			if principal.Caller.Kind == access.KindPlugin {
+				return nil, nil, nil
+			}
+
+			return identities(ctx, source, workspace, *principal.Caller)
+		}
+
+		if principal.Owner != uuid.Nil {
+			owner := principal.Owner
+			return &owner, nil, nil
+		}
+
+		return nil, nil, nil
 	case access.KindUser:
 		owner := principal.ID
 		return &owner, nil, nil

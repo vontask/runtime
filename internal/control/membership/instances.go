@@ -20,7 +20,9 @@ import (
 
 // managed keeps instances and applications, a, whose access the caller manages. The parameters are whether they manage
 // all of it, their ID, and the roles that manage access.
-var managed = "($2::boolean OR " + access.Clause("a.application_id", "a.environment_id", 3) + ")"
+func managed(ctx context.Context) string {
+	return "($2::boolean OR " + access.ScopedClause(ctx, "a.application_id", "a.environment_id", 3) + ")"
+}
 
 // supervise requires that the caller manages somebody's access, and reports whether they manage everybody's.
 func supervise(ctx context.Context, source database.Source, workspace uuid.UUID) (bool, error) {
@@ -56,14 +58,14 @@ func (handler *Handler) ListInstanceGrants(
 		return
 	}
 
-	condition := managed + ` AND ($5::uuid IS NULL OR g.id > $5) AND ($6::uuid IS NULL OR g.instance_id = $6)
+	condition := managed(ctx) + ` AND ($5::uuid IS NULL OR g.id > $5) AND ($6::uuid IS NULL OR g.instance_id = $6)
 		AND ($7::uuid IS NULL OR g.subject_id = $7)`
 
 	limit := httpapi.Limit(params.Limit)
 
 	grants, err := readInstanceGrants(
-		ctx, handler.pool, workspace, condition, limit+1, everything, access.Current(ctx).ID,
-		access.Roles(access.AccessManage), after, params.InstanceID, params.SubjectID,
+		ctx, handler.pool, workspace, condition, limit+1, everything, access.Subject(ctx),
+		access.Allowed(ctx, access.AccessManage), after, params.InstanceID, params.SubjectID,
 	)
 
 	if err != nil {

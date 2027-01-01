@@ -768,12 +768,12 @@ func (handler *Handler) ListPanelImports(
 	}
 
 	statement := importColumns + `
-		WHERE i.workspace_id = $1 AND ($2::uuid IS NULL OR i.id < $2) AND ` + access.Clause("i.scope_id", "i.environment_id", 3) + `
+		WHERE i.workspace_id = $1 AND ($2::uuid IS NULL OR i.id < $2) AND ` + access.ScopedClause(ctx, "i.scope_id", "i.environment_id", 3) + `
 		ORDER BY i.id DESC LIMIT $5`
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 
 	rows, err := handler.pool.Query(ctx, statement, workspaceID, before, subject, roles, limit+1)
 

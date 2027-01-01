@@ -319,7 +319,7 @@ func readUsage(
 		WHERE held.version IS NOT NULL
 			AND ($4::uuid IS NULL OR (p.application_id, p.environment_id) = ($4, $5::uuid))
 			AND ($6::uuid IS NULL OR (p.application_id, p.environment_id) > ($6, $7::uuid))
-			AND ` + access.Clause("p.application_id", "p.environment_id", 8) + `
+			AND ` + access.ScopedClause(ctx, "p.application_id", "p.environment_id", 8) + `
 		ORDER BY p.application_id, p.environment_id LIMIT $10`
 
 	arguments := []any{workspace, secret, latest, nil, nil, nil, nil}
@@ -332,7 +332,7 @@ func readUsage(
 		arguments[5], arguments[6] = after.Application, after.Environment
 	}
 
-	arguments = append(arguments, access.Current(ctx).ID, access.Roles(access.ReleaseRead), limit)
+	arguments = append(arguments, access.Subject(ctx), access.Allowed(ctx, access.ReleaseRead), limit)
 
 	rows, err := source.Query(ctx, statement, arguments...)
 

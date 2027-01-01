@@ -24,12 +24,12 @@ const draftColumns = `d.id, d.title, d.state, d.base_revision, d.revision,
 
 // ReadableDraft returns a condition that keeps a draft, d, only when the caller may read every change in it. An empty
 // draft is visible to its author alone. Parameters are the caller's ID and their roles, starting at first.
-func ReadableDraft(first int) string {
+func ReadableDraft(ctx context.Context, first int) string {
 	return `(d.author_id = $` + strconv.Itoa(first) + ` OR EXISTS (
 			SELECT 1 FROM draft_changes held_change WHERE held_change.draft_id = d.id
 		)) AND NOT EXISTS (
 			SELECT 1 FROM draft_changes c
-			WHERE c.draft_id = d.id AND NOT ` + access.Clause("c.scope_id", "c.environment_id", first) + `)`
+			WHERE c.draft_id = d.id AND NOT ` + access.ScopedClause(ctx, "c.scope_id", "c.environment_id", first) + `)`
 }
 
 func (handler *Handler) ListDrafts(
@@ -38,13 +38,13 @@ func (handler *Handler) ListDrafts(
 	workspace generated.WorkspaceID,
 	params generated.ListDraftsParams,
 ) {
+	ctx := r.Context()
+
 	statement := `
 		SELECT ` + draftColumns + ` FROM drafts d
 		WHERE d.workspace_id = $1 AND ($2::uuid IS NULL OR d.id < $2) AND ($3::text IS NULL OR d.state = $3)
-			AND ` + ReadableDraft(4) + `
+			AND ` + ReadableDraft(ctx, 4) + `
 		ORDER BY d.id DESC LIMIT $6`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -61,8 +61,8 @@ func (handler *Handler) ListDrafts(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 
 	rows, err := handler.pool.Query(ctx, statement, workspace, before, params.State, subject, roles, limit+1)
 
@@ -239,7 +239,7 @@ func findDraft(
 	id uuid.UUID,
 ) (generated.Draft, error) {
 	statement := `
-		SELECT ` + draftColumns + ` FROM drafts d WHERE d.workspace_id = $1 AND d.id = $2 AND ` + ReadableDraft(3)
+		SELECT ` + draftColumns + ` FROM drafts d WHERE d.workspace_id = $1 AND d.id = $2 AND ` + ReadableDraft(ctx, 3)
 
 	if mandate, ok := entrusted(ctx); ok {
 		return findEntrusted(ctx, source, workspace, id, mandate)
@@ -249,8 +249,8 @@ func findDraft(
 		return generated.Draft{}, err
 	}
 
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 
 	rows, err := source.Query(ctx, statement, workspace, id, subject, roles)
 
@@ -387,7 +387,7 @@ func requireChanges(
 		SELECT NOT EXISTS (
 			SELECT 1 FROM draft_changes c
 			WHERE c.workspace_id = $1 AND c.draft_id = $2
-				AND NOT ` + access.Clause("c.scope_id", "c.environment_id", 3) + `)`
+				AND NOT ` + access.ScopedClause(ctx, "c.scope_id", "c.environment_id", 3) + `)`
 
 	if mandate, ok := entrusted(ctx); ok {
 		return admitEntrusted(ctx, source, workspace, id, permission, mandate)
@@ -395,9 +395,9 @@ func requireChanges(
 
 	var allowed bool
 
-	subject := access.Current(ctx).ID
+	subject := access.Subject(ctx)
 
-	err := source.QueryRow(ctx, statement, workspace, id, subject, access.Roles(permission)).Scan(&allowed)
+	err := source.QueryRow(ctx, statement, workspace, id, subject, access.Allowed(ctx, permission)).Scan(&allowed)
 
 	if err != nil {
 		return fmt.Errorf("authorise draft: %w", err)

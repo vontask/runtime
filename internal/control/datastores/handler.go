@@ -121,16 +121,16 @@ func (handler *Handler) ListDatastores(
 	workspace generated.WorkspaceID,
 	params generated.ListDatastoresParams,
 ) {
+	ctx := r.Context()
+
 	statement := `
 		SELECT ` + datastoreColumns + ` FROM datastores d
 		WHERE d.workspace_id = $1 AND d.archived_at IS NULL AND ($2::uuid IS NULL OR d.id < $2)
 			AND ($3::uuid IS NULL OR EXISTS (
 				SELECT 1 FROM datastore_scopes ds JOIN scopes s ON s.workspace_id = ds.workspace_id AND s.id = $3
 				WHERE ds.workspace_id = d.workspace_id AND ds.datastore_id = d.id AND ds.scope_id = ANY (s.lineage)))
-			AND ` + access.Clause("d.scope_id", "NULL::uuid", 4) + `
+			AND ` + access.ScopedClause(ctx, "d.scope_id", "NULL::uuid", 4) + `
 		ORDER BY d.id DESC LIMIT $6`
-
-	ctx := r.Context()
 	space := uuid.UUID(workspace)
 
 	if err := access.Anywhere(ctx, handler.pool, space, access.DatastoreUse); err != nil {
@@ -148,7 +148,7 @@ func (handler *Handler) ListDatastores(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject, roles := access.Current(ctx).ID, access.Roles(access.DatastoreUse)
+	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.DatastoreUse)
 
 	rows, err := handler.pool.Query(ctx, statement, space, before, params.ScopeID, subject, roles, limit+1)
 

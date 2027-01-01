@@ -19,21 +19,21 @@ import (
 // selectRevisions counts only the entries the caller may read, and omits a revision with none of them unless it moved a
 // scope that they can see. Otherwise its message and author would describe changes to scopes the caller cannot see. Parameters are the workspace, the
 // caller's ID, and their roles.
-func selectRevisions(condition string) string {
+func selectRevisions(ctx context.Context, condition string) string {
 	return `
 		SELECT r.id, r.number, r.message, r.author_kind, r.author_id, r.author_name, r.draft_id, readable.count,
 			r.created_at, moved.scope_id, moved.former_id, moved.parent_id
 		FROM revisions r
 		JOIN LATERAL (
 			SELECT count(*) FROM entry_versions x JOIN entries e ON e.id = x.entry_id
-			WHERE x.workspace_id = r.workspace_id AND x.revision = r.number AND ` + readableEntry(2) + `
+			WHERE x.workspace_id = r.workspace_id AND x.revision = r.number AND ` + readableEntry(ctx, 2) + `
 		) readable ON true
 		LEFT JOIN LATERAL (
-			SELECT m.scope_id, CASE WHEN ` + access.Visible("former", 2) + ` THEN former.id END AS former_id,
-				CASE WHEN ` + access.Visible("parent", 2) + ` THEN parent.id END AS parent_id
+			SELECT m.scope_id, CASE WHEN ` + access.ScopedVisible(ctx, "former", 2) + ` THEN former.id END AS former_id,
+				CASE WHEN ` + access.ScopedVisible(ctx, "parent", 2) + ` THEN parent.id END AS parent_id
 			FROM scope_moves m JOIN scopes s ON s.id = m.scope_id
 			JOIN scopes former ON former.id = m.former_id JOIN scopes parent ON parent.id = m.parent_id
-			WHERE m.workspace_id = r.workspace_id AND m.revision = r.number AND ` + access.Visible("s", 2) + `
+			WHERE m.workspace_id = r.workspace_id AND m.revision = r.number AND ` + access.ScopedVisible(ctx, "s", 2) + `
 		) moved ON true
 		WHERE r.workspace_id = $1 AND (readable.count > 0 OR moved.scope_id IS NOT NULL) AND ` + condition
 }
@@ -61,9 +61,9 @@ func (handler *Handler) ListRevisions(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	statement := selectRevisions("($4::bigint IS NULL OR r.number < $4) ORDER BY r.number DESC LIMIT $5")
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	statement := selectRevisions(ctx, "($4::bigint IS NULL OR r.number < $4) ORDER BY r.number DESC LIMIT $5")
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 
 	rows, err := handler.pool.Query(ctx, statement, workspace, subject, roles, before, limit+1)
 
@@ -126,14 +126,14 @@ func (handler *Handler) InspectRevision(
 	number int64,
 	params generated.InspectRevisionParams,
 ) {
+	ctx := r.Context()
+
 	statement := `
 		SELECT ` + entryColumns + ` FROM entries e
 		JOIN entry_versions x ON x.entry_id = e.id AND x.revision = $2` + payloadSources + `
 		WHERE e.workspace_id = $1 AND ($3::text IS NULL OR (e.path, e.id) > ($3, $4::uuid)) AND ` +
-		readableEntry(5) + `
+		readableEntry(ctx, 5) + `
 		ORDER BY e.path, e.id LIMIT $7`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -158,8 +158,8 @@ func (handler *Handler) InspectRevision(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 
 	records, err := queryRecords(
 		ctx, handler.pool, statement, workspace, number, path, after, subject, roles, limit+1,
@@ -201,10 +201,10 @@ func findRevision(
 		return findNumbered(ctx, source, workspace, number)
 	}
 
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 
-	rows, err := source.Query(ctx, selectRevisions("r.number = $4"), workspace, subject, roles, number)
+	rows, err := source.Query(ctx, selectRevisions(ctx, "r.number = $4"), workspace, subject, roles, number)
 
 	if err != nil {
 		return generated.Revision{}, fmt.Errorf("read revision: %w", err)

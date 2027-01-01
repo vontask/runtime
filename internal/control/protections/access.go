@@ -38,10 +38,10 @@ type Access struct {
 // Permit returns what the principal may do with one instance.
 func Permit(ctx context.Context, source database.Source, workspace, instance uuid.UUID) (Access, error) {
 	statement := `
-		SELECT ` + access.Clause("i.application_id", "i.environment_id", 3) + ` AND NOT EXISTS (
+		SELECT ` + access.ScopedClause(ctx, "i.application_id", "i.environment_id", 3) + ` AND NOT EXISTS (
 			SELECT 1 FROM release_secrets used JOIN secrets n ON n.id = used.secret_id
 			WHERE used.workspace_id = i.workspace_id AND used.release_id IN (o.release_id, i.desired_release_id)
-				AND NOT ` + access.Clause("n.scope_id", "n.environment_id", 3) + `
+				AND NOT ` + access.ScopedClause(ctx, "n.scope_id", "n.environment_id", 3) + `
 		), $5 = ANY (a.capabilities)
 		FROM instances i JOIN agents a ON a.id = i.agent_id
 		LEFT JOIN instance_observations o ON o.instance_id = i.id
@@ -51,7 +51,7 @@ func Permit(ctx context.Context, source database.Source, workspace, instance uui
 	var permitted Access
 
 	row := source.QueryRow(
-		ctx, statement, workspace, instance, access.Current(ctx).ID, access.Roles(access.SecretReveal),
+		ctx, statement, workspace, instance, access.Subject(ctx), access.Allowed(ctx, access.SecretReveal),
 		protocol.CapabilityProtection,
 	)
 
@@ -167,11 +167,11 @@ func resolve(
 	workspace uuid.UUID,
 	instances []uuid.UUID,
 ) (map[uuid.UUID][]entry, error) {
-	statement := `SELECT c.instance_id, c.id, c.volume, c.path, ` + access.Clause("c.scope_id", "c.environment_id", 3) + `
+	statement := `SELECT c.instance_id, c.id, c.volume, c.path, ` + access.ScopedClause(ctx, "c.scope_id", "c.environment_id", 3) + `
 		FROM (` + coverage + `) c ORDER BY c.id`
 
 	rows, err := source.Query(
-		ctx, statement, workspace, instances, access.Current(ctx).ID, access.Roles(access.SecretReveal),
+		ctx, statement, workspace, instances, access.Subject(ctx), access.Allowed(ctx, access.SecretReveal),
 	)
 
 	if err != nil {
@@ -209,7 +209,7 @@ func addTemplates(
 ) error {
 	statement := `
 		SELECT i.application_id, i.environment_id, array_agg(i.id),
-			` + access.Clause("i.application_id", "i.environment_id", 3) + `
+			` + access.ScopedClause(ctx, "i.application_id", "i.environment_id", 3) + `
 		FROM instances i
 		WHERE i.workspace_id = $1 AND i.id = ANY ($2) AND EXISTS (SELECT 1 FROM templates t WHERE t.workspace_id = $1)
 		GROUP BY i.application_id, i.environment_id`
@@ -222,7 +222,7 @@ func addTemplates(
 	}
 
 	rows, err := source.Query(
-		ctx, statement, workspace, instances, access.Current(ctx).ID, access.Roles(access.SecretReveal),
+		ctx, statement, workspace, instances, access.Subject(ctx), access.Allowed(ctx, access.SecretReveal),
 	)
 
 	if err != nil {

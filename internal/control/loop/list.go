@@ -27,6 +27,7 @@ func (handler *Handler) ListLoopChanges(
 	workspace generated.WorkspaceID,
 	params generated.ListLoopChangesParams,
 ) {
+	ctx := r.Context()
 	statement := selectChanges(false) + `
 		WHERE c.workspace_id = $1 AND ($2::uuid IS NULL OR c.id < $2)
 			AND ($3::text[] IS NULL OR c.state = ANY ($3))
@@ -41,10 +42,8 @@ func (handler *Handler) ListLoopChanges(
 			AND ($6::uuid IS NULL OR c.environment_id = $6) AND ($7::uuid IS NULL OR c.instance_id = $7)
 			AND ($8::text IS NULL OR strpos(lower(c.path), lower($8)) > 0)
 			AND ($9::text[] IS NULL OR (c.state = ANY ($9)) = $10::boolean)
-			AND ` + access.Clause("c.application_id", "c.environment_id", 11) + `
+			AND ` + access.ScopedClause(ctx, "c.application_id", "c.environment_id", 11) + `
 		ORDER BY c.id DESC LIMIT $13`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -76,8 +75,8 @@ func (handler *Handler) ListLoopChanges(
 
 	changes, err := readChanges(
 		ctx, handler.pool, statement, workspace, after, params.State, params.ScopeID, params.GroupID,
-		params.EnvironmentID, params.InstanceID, params.Path, open, params.Open, access.Current(ctx).ID,
-		access.Roles(access.ConfigRead), limit+1,
+		params.EnvironmentID, params.InstanceID, params.Path, open, params.Open, access.Subject(ctx),
+		access.Allowed(ctx, access.ConfigRead), limit+1,
 	)
 
 	if err != nil {
@@ -108,7 +107,7 @@ func (handler *Handler) ListLoopChanges(
 // requireGroup refuses a group that the caller cannot see, whose members would otherwise be revealed.
 func (handler *Handler) requireGroup(ctx context.Context, workspace uuid.UUID, group *uuid.UUID) error {
 	statement := "SELECT EXISTS (SELECT 1 FROM scopes s WHERE s.workspace_id = $1 AND s.id = $2 AND " +
-		access.Visible("s", 3) + ")"
+		access.ScopedVisible(ctx, "s", 3) + ")"
 
 	if group == nil {
 		return nil
@@ -116,7 +115,7 @@ func (handler *Handler) requireGroup(ctx context.Context, workspace uuid.UUID, g
 
 	var visible bool
 
-	row := handler.pool.QueryRow(ctx, statement, workspace, *group, access.Current(ctx).ID)
+	row := handler.pool.QueryRow(ctx, statement, workspace, *group, access.Subject(ctx))
 
 	if err := row.Scan(&visible); err != nil {
 		return fmt.Errorf("read group: %w", err)
@@ -288,10 +287,9 @@ func (handler *Handler) GetLoopChange(
 	workspace generated.WorkspaceID,
 	id uuid.UUID,
 ) {
-	statement := selectChanges(true) + `
-		WHERE c.workspace_id = $1 AND c.id = $2 AND ` + access.Clause("c.application_id", "c.environment_id", 3)
-
 	ctx := r.Context()
+	statement := selectChanges(true) + `
+		WHERE c.workspace_id = $1 AND c.id = $2 AND ` + access.ScopedClause(ctx, "c.application_id", "c.environment_id", 3)
 
 	var item generated.LoopChange
 
@@ -300,8 +298,8 @@ func (handler *Handler) GetLoopChange(
 			return err
 		}
 
-		subject := access.Current(ctx).ID
-		found, err := readChanges(ctx, tx, statement, workspace, id, subject, access.Roles(access.ConfigRead))
+		subject := access.Subject(ctx)
+		found, err := readChanges(ctx, tx, statement, workspace, id, subject, access.Allowed(ctx, access.ConfigRead))
 
 		if err != nil {
 			return err
@@ -468,16 +466,15 @@ func (handler *Handler) ListLoopEvents(
 	workspace generated.WorkspaceID,
 	params generated.ListLoopEventsParams,
 ) {
+	ctx := r.Context()
 	statement := `
 		SELECT e.id, e.change_id, e.application_id, e.environment_id, e.state, e.reason, e.message, e.actor_kind,
 			e.actor_id, e.actor_name, e.created_at
 		FROM loop_events e
 		WHERE e.workspace_id = $1 AND ($2::uuid IS NULL OR e.id < $2) AND ($3::uuid IS NULL OR e.change_id = $3)
 			AND ($4::uuid IS NULL OR e.application_id = $4) AND ($5::uuid IS NULL OR e.environment_id = $5)
-			AND ` + access.Clause("e.application_id", "e.environment_id", 6) + `
+			AND ` + access.ScopedClause(ctx, "e.application_id", "e.environment_id", 6) + `
 		ORDER BY e.id DESC LIMIT $8`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -497,7 +494,7 @@ func (handler *Handler) ListLoopEvents(
 
 	rows, err := handler.pool.Query(
 		ctx, statement, workspace, after, params.ChangeID, params.ApplicationID, params.EnvironmentID,
-		access.Current(ctx).ID, access.Roles(access.ConfigRead), limit+1,
+		access.Subject(ctx), access.Allowed(ctx, access.ConfigRead), limit+1,
 	)
 
 	if err != nil {

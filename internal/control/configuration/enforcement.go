@@ -51,12 +51,12 @@ func requireEnforcement(ctx context.Context, source database.Source, workspace u
 				AND e.family = c.family AND e.path = c.path
 			LEFT JOIN entry_versions v ON v.entry_id = e.id AND v.revision = e.revision AND NOT v.deleted
 			WHERE c.workspace_id = $1 AND c.draft_id = $2 AND (c.mandatory OR v.mandatory)
-				AND NOT ` + access.Clause("c.scope_id", "c.environment_id", 3) + `)`
+				AND NOT ` + access.ScopedClause(ctx, "c.scope_id", "c.environment_id", 3) + `)`
 
 	var allowed bool
 
-	subject := access.Current(ctx).ID
-	authority := access.Roles(access.ConfigEnforce)
+	subject := access.Subject(ctx)
+	authority := access.Allowed(ctx, access.ConfigEnforce)
 
 	if err := source.QueryRow(ctx, statement, workspace, draft, subject, authority).Scan(&allowed); err != nil {
 		return fmt.Errorf("authorise mandatory entries: %w", err)

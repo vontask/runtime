@@ -49,14 +49,13 @@ func (handler *Handler) ListScopes(
 	workspaceID generated.WorkspaceID,
 	params generated.ListScopesParams,
 ) {
+	ctx := r.Context()
 	statement := `
 		SELECT ` + scopeColumns + ` FROM scopes s
-		WHERE s.workspace_id = $1 AND ` + access.Nameable("s", 2) + `
+		WHERE s.workspace_id = $1 AND ` + access.ScopedNameable(ctx, "s", 2) + `
 			AND ($3::int IS NULL OR (cardinality(s.lineage), s.id) > ($3, $4::uuid))
 			AND (s.archived_at IS NULL OR $6) AND (s.deleted_at IS NULL OR $7)
 		ORDER BY cardinality(s.lineage), s.id LIMIT $5`
-
-	ctx := r.Context()
 
 	if err := access.Enter(ctx, handler.pool, workspaceID); err != nil {
 		httpapi.Fail(w, r, err)
@@ -86,7 +85,7 @@ func (handler *Handler) ListScopes(
 	archived := deleted || params.Archived != nil && *params.Archived
 
 	rows, err := handler.pool.Query(
-		ctx, statement, workspaceID, access.Current(ctx).ID, depth, after, limit+1, archived, deleted,
+		ctx, statement, workspaceID, access.Subject(ctx), depth, after, limit+1, archived, deleted,
 	)
 
 	if err != nil {
@@ -128,13 +127,12 @@ func (handler *Handler) GetScope(
 	workspaceID generated.WorkspaceID,
 	scopeID generated.ScopeID,
 ) {
+	ctx := r.Context()
 	statement := `
 		SELECT ` + scopeColumns + ` FROM scopes s
-		WHERE s.workspace_id = $1 AND s.id = $2 AND ` + access.Nameable("s", 3)
+		WHERE s.workspace_id = $1 AND s.id = $2 AND ` + access.ScopedNameable(ctx, "s", 3)
 
-	ctx := r.Context()
-
-	rows, err := handler.pool.Query(ctx, statement, workspaceID, scopeID, access.Current(ctx).ID)
+	rows, err := handler.pool.Query(ctx, statement, workspaceID, scopeID, access.Subject(ctx))
 
 	if err != nil {
 		httpapi.Fail(w, r, fmt.Errorf("read scope: %w", err))

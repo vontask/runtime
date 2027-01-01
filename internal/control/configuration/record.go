@@ -1,6 +1,7 @@
 package configuration
 
 import (
+	"context"
 	"encoding/json"
 	"strconv"
 	"time"
@@ -143,11 +144,11 @@ func entrySources(position int) string {
 // readableEntry returns a condition that keeps an entry version, x of e, when the caller may read its scope or when it
 // applies to an application and environment the caller may read. An overridden entry still applies. Parameters are the
 // caller's ID and their roles, starting at first.
-func readableEntry(first int) string {
+func readableEntry(ctx context.Context, first int) string {
 	subject := "$" + strconv.Itoa(first)
 	roles := "$" + strconv.Itoa(first+1)
 
-	return `(` + access.Clause("e.scope_id", "e.environment_id", first) + ` OR EXISTS (
+	return `(` + access.ScopedClause(ctx, "e.scope_id", "e.environment_id", first) + ` OR EXISTS (
 		SELECT 1 FROM grants g
 		JOIN scopes a ON a.workspace_id = g.workspace_id AND a.lineage @> ARRAY[g.scope_id, e.scope_id]
 		WHERE g.workspace_id = e.workspace_id AND g.subject_id = ` + subject + ` AND g.authority && ` + roles + `::text[]

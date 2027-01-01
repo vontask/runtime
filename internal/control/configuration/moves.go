@@ -491,13 +491,13 @@ func listMoves(
 	draft uuid.UUID,
 ) (int64, []relocated, error) {
 	statement := `
-		SELECT d.base_revision, m.revision, m.scope_id, ` + access.Visible("s", 3) + `
+		SELECT d.base_revision, m.revision, m.scope_id, ` + access.ScopedVisible(ctx, "s", 3) + `
 		FROM drafts d
 		JOIN scope_moves m ON m.workspace_id = d.workspace_id AND m.revision > d.base_revision
 		JOIN scopes s ON s.id = m.scope_id
 		WHERE d.workspace_id = $1 AND d.id = $2 ORDER BY m.revision`
 
-	rows, err := source.Query(ctx, statement, workspace, draft, access.Current(ctx).ID)
+	rows, err := source.Query(ctx, statement, workspace, draft, access.Subject(ctx))
 
 	if err != nil {
 		return 0, nil, fmt.Errorf("read later moves: %w", err)

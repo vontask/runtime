@@ -240,7 +240,7 @@ func findReviewers(ctx context.Context, reader database.Source, matter matter) (
 		environments[index] = place.Environment
 	}
 
-	roles := access.Roles(access.ProposalReview)
+	roles := access.Allowed(ctx, access.ProposalReview)
 	rows, err := reader.Query(ctx, statement, matter.workspace, scopes, environments, roles)
 
 	if err != nil {
@@ -266,6 +266,10 @@ func scanReviewer(row pgx.CollectableRow) (reviewer, error) {
 
 // admitApproval refuses an approval that no applicable policy could count, so nobody mistakes it for progress.
 func admitApproval(ctx context.Context, reader database.Source, matter matter, policies []policy) error {
+	if access.Current(ctx).Kind == access.KindPlugin {
+		return fault.Forbidden("Only a person can approve a change.")
+	}
+
 	if !demandsApproval(policies) {
 		return nil
 	}
@@ -299,6 +303,10 @@ func admitOverride(
 	requirements []generated.Requirement,
 	override override,
 ) error {
+	if access.Current(ctx).Kind == access.KindPlugin {
+		return fault.Forbidden("Only a person can override an approval requirement.")
+	}
+
 	if err := requirePlaces(ctx, tx, matter, access.GovernanceOverride); err != nil {
 		return err
 	}

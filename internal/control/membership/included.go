@@ -503,15 +503,15 @@ func (handler *Handler) ListInstanceAccessRequests(
 	workspace generated.WorkspaceID,
 	params generated.ListInstanceAccessRequestsParams,
 ) {
+	ctx := r.Context()
+
 	statement := `
 		SELECT a.request_id, a.grant_id, a.state, min(a.requested_at), count(*) FILTER (WHERE NOT a.whole)
 		FROM ` + offered + `
-		WHERE a.workspace_id = $1 AND ` + managed + ` AND ($5::uuid IS NULL OR a.request_id > $5)
+		WHERE a.workspace_id = $1 AND ` + managed(ctx) + ` AND ($5::uuid IS NULL OR a.request_id > $5)
 			AND ($6::uuid IS NULL OR a.scope_id = $6) AND ($7::uuid IS NULL OR NOT a.whole AND a.id = $7)
 			AND ($8::uuid IS NULL OR a.grant_id = $8) AND ($9::uuid IS NULL OR a.subject_id = $9) AND a.state = $10
 		GROUP BY a.request_id, a.grant_id, a.state ORDER BY a.request_id LIMIT $11`
-
-	ctx := r.Context()
 	state := generated.RequestWaiting
 
 	if params.State != nil {
@@ -535,8 +535,8 @@ func (handler *Handler) ListInstanceAccessRequests(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	caller := access.Current(ctx).ID
-	roles := access.Roles(access.AccessManage)
+	caller := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.AccessManage)
 
 	scan := func(row pgx.CollectableRow) (item generated.InstanceAccessRequest, err error) {
 		err = row.Scan(&item.ID, &item.Grant.ID, &item.State, &item.RequestedAt, &item.Count)
@@ -584,14 +584,14 @@ func (handler *Handler) completeRequests(
 		SELECT w.id, n.id, n.name, n.application_id, n.environment_id
 		FROM unnest($5::uuid[]) AS w (id) CROSS JOIN LATERAL (
 			SELECT a.id, a.name, a.application_id, a.environment_id FROM ` + offered + `
-			WHERE a.workspace_id = $1 AND a.request_id = w.id AND a.state = $6 AND NOT a.whole AND ` + managed + `
+			WHERE a.workspace_id = $1 AND a.request_id = w.id AND a.state = $6 AND NOT a.whole AND ` + managed(ctx) + `
 			ORDER BY a.name, a.id LIMIT $7
 		) n`
 
 	whole := `
 		SELECT a.request_id, a.id, a.name, scope_path(s.lineage), array_remove(array_agg(a.chosen), NULL)
 		FROM ` + offered + ` JOIN scopes s ON s.id = a.id
-		WHERE a.workspace_id = $1 AND a.request_id = ANY ($5) AND a.state = $6 AND a.whole AND ` + managed + `
+		WHERE a.workspace_id = $1 AND a.request_id = ANY ($5) AND a.state = $6 AND a.whole AND ` + managed(ctx) + `
 		GROUP BY a.request_id, a.id, a.name, s.lineage ORDER BY a.name, a.id`
 
 	grants := make([]uuid.UUID, len(requests))
@@ -624,7 +624,7 @@ func (handler *Handler) completeRequests(
 	}
 
 	arguments := []any{
-		workspace, everything, access.Current(ctx).ID, access.Roles(access.AccessManage), identifiers, state,
+		workspace, everything, access.Subject(ctx), access.Allowed(ctx, access.AccessManage), identifiers, state,
 	}
 
 	_, err = query(ctx, handler.pool, func(row pgx.CollectableRow) (id uuid.UUID, err error) {
@@ -869,7 +869,7 @@ func filterChoices(
 	everything bool,
 	filter generated.InstanceAccessFilter,
 ) ([]choice, error) {
-	condition := managed + ` AND a.state = 'waiting' AND a.requested_at <= $5
+	condition := managed(ctx) + ` AND a.state = 'waiting' AND a.requested_at <= $5
 		AND ($6::uuid IS NULL OR a.scope_id = $6) AND ($7::uuid IS NULL OR NOT a.whole AND a.id = $7)
 		AND ($8::uuid IS NULL OR a.grant_id = $8) AND ($9::uuid IS NULL OR a.subject_id = $9)`
 
@@ -877,7 +877,7 @@ func filterChoices(
 	latest := filter.RequestedBefore.Add(time.Millisecond)
 
 	choices, err := findChoices(
-		ctx, tx, workspace, condition, everything, access.Current(ctx).ID, access.Roles(access.AccessManage), latest,
+		ctx, tx, workspace, condition, everything, access.Subject(ctx), access.Allowed(ctx, access.AccessManage), latest,
 		filter.GroupID, filter.InstanceID, filter.GrantID, filter.SubjectID,
 	)
 

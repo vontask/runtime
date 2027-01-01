@@ -87,15 +87,14 @@ func (handler *Handler) ListInstanceMigrations(
 	workspaceID generated.WorkspaceID,
 	params generated.ListInstanceMigrationsParams,
 ) {
+	ctx := r.Context()
 	statement := "SELECT " + migrationColumns + `
 		FROM instance_migrations m JOIN instances i ON i.id = m.instance_id
 		WHERE m.workspace_id = $1 AND ($2::uuid IS NULL OR m.id < $2)
 			AND ($3::uuid IS NULL OR m.instance_id = $3 OR m.target_instance_id = $3)
 			AND ($4::text IS NULL OR m.kind = $4) AND ($5::text IS NULL OR m.state = $5)
-			AND ` + access.Clause("i.application_id", "i.environment_id", 6) + `
+			AND ` + access.ScopedClause(ctx, "i.application_id", "i.environment_id", 6) + `
 		ORDER BY m.id DESC LIMIT $8`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.InstanceRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -112,8 +111,8 @@ func (handler *Handler) ListInstanceMigrations(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.InstanceRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.InstanceRead)
 
 	items, err := collectRows(
 		ctx, handler.pool, scanMigration, "list migrations", statement, workspaceID, before, params.InstanceID,

@@ -153,8 +153,9 @@ Host calls are `{"method", "params"}`:
 | `http.fetch` | Fetches an approved host through the guarded `internal/outbound` client, which refuses internal and reserved addresses on every resolution and redirect. |
 
 Limits are in [Limits and recovery](#limits-and-recovery). Compiled modules are cached in memory with a bound, keyed by
-archive digest. Repeated failures open a circuit: the activation becomes `degraded` with a reason and refuses calls
-until the cool-down expires or a person chooses retry.
+module digest and memory limit, and charged by an estimate of their retained heap. Each call runs in a fresh instance.
+Repeated failures open a circuit: the activation becomes `degraded` with a reason and refuses calls until the cool-down
+expires or a person chooses retry.
 
 ## Plugin principals and permissions
 
@@ -167,26 +168,32 @@ Representation extends the existing access model:
 
 - Add `access.KindPlugin = "plugin"` to `internal/control/access/principal.go` and the `ActorKind` enumeration in
   `api/openapi.yaml`, with migration 00248 widening the `audits.actor_kind` check.
-- Extend `access.Principal` with `Activation uuid.UUID` and `Caller Principal`. For a plugin principal, `Kind` is
+- Extend `access.Principal` with `Activation uuid.UUID`, `Caller *Principal` and `Version string`, built by
+  `access.NewPluginPrincipal(activation, packageID, version, workspace, caller)`. For a plugin principal, `Kind` is
   `KindPlugin`, `ID` is the activation UUID, `Name` is the package ID, `Workspace` is the activation workspace,
   `Owner` and `OwnerName` name the person behind `Caller`, and `Caller` is the exact triggering principal. `Caller` is
-  zero for background work from events, schedules and the lifecycle. A plugin never has `Administrator` set.
+  nil for background work from events, schedules and the lifecycle. A plugin never has `Administrator` set. A
+  `KindPlugin` without a usable activation, workspace and matching ID fails closed everywhere.
 - Extend `access.Held`, `Require`, `RequireEither`, `Anywhere`, `Reachable` and `Enter`. For `KindPlugin`, approved
   permissions for the activation at the request's scope come from `extension_approvals` where `state` is `approved`.
   For a person-triggered call the effective set is the intersection of that set with what `Caller` holds at the same
-  scope and environment. With zero `Caller`, the plugin's approved set alone applies. Other principals behave as before.
+  scope and environment. With nil `Caller`, the plugin's approved set alone applies. Other principals behave as before.
 - Add `access.Subject(ctx)`, returning `Current(ctx).Caller.ID` for a plugin and `Current(ctx).ID` otherwise, and
   `access.Allowed(ctx, permission)`, keeping `Roles(permission)` for a person and requiring both the caller's roles and
   an approved plugin row for a plugin. Replace direct `Current(ctx).ID` and `Roles(permission)` arguments at call sites
   of `Clause`, `InstanceClause`, `SharedClause`, `Visible` and `Nameable` with these values, and add
-  `access.PluginClause` for the approval condition, so list filters and direct checks agree.
+  `access.PluginClause` for the approval condition, so list filters and direct checks agree. Handlers use the
+  context-aware `access.ScopedClause`, `ScopedInstanceClause`, `ScopedSharedClause`, `ScopedVisible` and `ScopedNameable`,
+  which compose the person condition with `PluginClause` or use the approval alone for background work.
 - An `api.request` host call or dashboard request executes the public API operation through the same server handlers
   with the plugin principal attached, never by calling a store directly. Operations that the contract or
   `internal/explorer` refuses for generic clients (`x-secret`, `x-manual`, non-JSON or stream content) are refused with
   `not_callable`. Permissions that disclose secret values and installation administration cannot be requested: refuse
   manifest requests for `secret.reveal`, `secret.declassify` and `datastore.reveal`, and never map a plugin to
-  `Principal.Administrator` or an installation-level endpoint. Every change passes the same `governance.Gate` as any
-  other origin; governance approvals belong to people and are never granted by a plugin.
+  `Principal.Administrator` or an installation-level endpoint. Access checks also refuse `secret.reveal`,
+  `secret.declassify`, `datastore.reveal`, `access.manage`, `token.manage`, `proposal.review` and
+  `governance.override` for plugins even if an approval row exists. Every change passes the same `governance.Gate` as
+  any other origin; governance approvals belong to people and are never granted by a plugin.
 - `audit.Write` records the plugin as actor: `actor_kind` is `plugin`, `actor_id` is the activation UUID, and
   `actor_name` is the package ID. When a person triggered the call, `owner_id` and `owner_name` name that person, so both
   appear on one record. Details add `activationId`, `packageId` and, when present, `callerKind` and `callerName`. A
@@ -271,7 +278,8 @@ Safe mode works through every entry point without depending on a theme to render
 - **Dashboard.** `?safe-mode=1` works on any dashboard address, including sign-in. Before applying a theme or loading a
   frame, the dashboard checks the parameter, loads no extension stylesheet or frame, and offers the extension
   management screens with its own CSS. A theme cannot style this state because its styles are never loaded.
-- **CLI.** `runtime extensions disable`, `enable` and `status` call the administration endpoint as an administrator.
+- **CLI.** `runtime extensions disable`, `enable` and `status` call the administration endpoint as an administrator. The
+  command group is also available as `runtime extension`, which carries the offline package commands as well.
 - **Server command.** `runtime-server extensions disable`, `enable` and `status` read `RUNTIME_DATABASE_URL` and update
   `extension_settings.enabled` directly in PostgreSQL, with an installation-level audit record using the system
   principal. This works with no server reachable.
@@ -321,10 +329,11 @@ crash after a call only leaves an occurrence to its retry rule.
 ## Package and activation lifecycle
 
 A package identity holds immutable versions. Installing creates a version in `installed`; updates install another
-version. Removal marks a version `removed` only when no activation, dependency or pending update references it, and
-otherwise lists the dependants and activations that refuse it. The row remains as a tombstone so the version can never
-return with another digest, while its archive is deleted. `deleteStorage` deletes storage of activations removed in
-the same transaction. Audit records are never deleted. An activation moves through these states:
+version. Removal marks a version `removed` only when no activation, dependency, active theme or other user references
+it, and otherwise lists the dependants and activations that refuse it. The row remains as a tombstone so the version can
+never return with another digest, while its archive is deleted. `deleteStorage` deletes storage whose activation has
+already been removed; storage of a remaining activation stays. Audit records are never deleted. An activation moves
+through these states:
 
 | State | Meaning | Allowed transitions |
 | --- | --- | --- |
@@ -369,6 +378,12 @@ administration requires `access.Principal.Administrator`; its audit records have
 | `PUT /extensions/state` | Administrator | `extension.state.updated` | installation |
 | `GET /extensions/{digest}/{path}` | public, without session | none | installed version |
 
+In paths whose parameter is a package identity, the slash between publisher and name is percent-encoded as `%2F`.
+`GET /extensions/state` reports the stored `enabled` setting, `effectiveEnabled`, and `environmentDisabled`, so a server
+started with `RUNTIME_EXTENSIONS=off` shows why it behaves as disabled without changing the database. The public active
+theme answer is cached and revalidated with an entity tag; it returns `not_found` while extensions are disabled or no
+theme is active. Package files are served only while extensions are enabled.
+
 Workspace extension paths use the activation scope, which is the workspace root or a chosen scope inside it. Reads need
 `config.read` at that scope; management needs `scope.manage` at that scope; approving also requires the approver to
 hold every requested Runtime permission there.
@@ -404,13 +419,19 @@ Approved outbound hosts, events, schedules and storage are checked against the s
 | Package archive compressed, expanded, files | 32 MiB, 96 MiB, 2,000 | fixed |
 | Backend memory per instance, call deadline | 64 MiB, 10 s | 256 MiB, 60 s |
 | Concurrent calls and queued calls per activation | 4 and 16 | 16 and 64 |
+| Concurrent calls and queued calls across all activations | 64 and 256 | 256 and 1,024 |
 | Request, response and log line | 1 MiB, 1 MiB, 4 KiB | 1 MiB, 1 MiB, 8 KiB |
+| Log output per invocation | 64 KiB | 1 MiB |
 | Host calls per invocation, event delivery attempts | 64, 8 | fixed |
 | Activation storage | 1 MiB | 16 MiB |
 | Settings keys and value size | 64 keys, 64 KiB | fixed |
 | Outbound hosts, schedules, event subscriptions | 32, 16, 64 | fixed |
-| Compiled module cache | 32 MiB | 64 MiB |
+| Compiled module cache | 256 MiB | 1 GiB |
 | Bridge message size and rate, requests per frame | 64 KiB, 60/s, 30/min | fixed |
+
+Compiled modules are charged twice their source size plus 4 KiB. A measured 5.6 MiB Go guest retained 9.5 MiB of Go
+heap after compilation (1.7 times its source), while a 140-byte hand-written module retained about 2.7 KiB, so the
+default cache holds roughly twenty realistic Go guests.
 
 Limits live in validated manifest fields, where a package may request less and never more, and in server settings,
 where an installation may lower a default. A refused limit names the field and bound before installation or

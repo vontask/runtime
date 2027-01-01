@@ -312,10 +312,10 @@ func readStandings(
 	body generated.RevertRequest,
 ) (map[uuid.UUID]standing, error) {
 	statement := `
-		SELECT e.id, ` + readableEntry(7) + `,
-			` + access.Clause("e.scope_id", "e.environment_id", 7) + `
-				AND ` + access.Clause("e.scope_id", "e.environment_id", 9) + `,
-			` + access.Clause("e.scope_id", "e.environment_id", 11) + `, coalesce(stage.archived_at IS NOT NULL, false),
+		SELECT e.id, ` + readableEntry(ctx, 7) + `,
+			` + access.ScopedClause(ctx, "e.scope_id", "e.environment_id", 7) + `
+				AND ` + access.ScopedClause(ctx, "e.scope_id", "e.environment_id", 9) + `,
+			` + access.ScopedClause(ctx, "e.scope_id", "e.environment_id", 11) + `, coalesce(stage.archived_at IS NOT NULL, false),
 			s.archived_at IS NOT NULL
 		FROM ` + entrySources(2) + `
 		JOIN scopes s ON s.id = e.scope_id
@@ -326,12 +326,12 @@ func readStandings(
 				WHERE written.entry_id = e.id AND written.revision > $5 AND written.revision <= $6
 			)`
 
-	subject := access.Current(ctx).ID
+	subject := access.Subject(ctx)
 
 	rows, err := tx.Query(
 		ctx, statement, workspace, covered.base, body.ScopeID, body.EnvironmentID, covered.floor, covered.ceiling,
-		subject, access.Roles(access.ConfigRead), subject, access.Roles(access.ConfigWrite),
-		subject, access.Roles(access.ConfigEnforce),
+		subject, access.Allowed(ctx, access.ConfigRead), subject, access.Allowed(ctx, access.ConfigWrite),
+		subject, access.Allowed(ctx, access.ConfigEnforce),
 	)
 
 	if err != nil {

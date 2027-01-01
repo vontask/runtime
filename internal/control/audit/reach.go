@@ -71,11 +71,11 @@ func readReach(ctx context.Context, source database.Source, workspace, group uui
 		SELECT application_id, environment_id, instance_id FROM included_members($1)
 		WHERE environment_id IS NOT NULL OR instance_id IS NOT NULL`
 
-	visible := "SELECT s.kind FROM scopes s WHERE s.workspace_id = $1 AND s.id = $3 AND " + access.Nameable("s", 2)
+	visible := "SELECT s.kind FROM scopes s WHERE s.workspace_id = $1 AND s.id = $3 AND " + access.ScopedNameable(ctx, "s", 2)
 
 	var kind string
 
-	err := source.QueryRow(ctx, visible, workspace, access.Current(ctx).ID, group).Scan(&kind)
+	err := source.QueryRow(ctx, visible, workspace, access.Subject(ctx), group).Scan(&kind)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fault.Missing("group")

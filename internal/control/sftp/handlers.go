@@ -452,13 +452,13 @@ func (handler *sftpHandlers) instances(ctx context.Context, slug string) ([]os.F
 		return nil, err
 	}
 
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.FileRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.FileRead)
 
 	statement := `
 		SELECT i.id FROM instances i
 		WHERE i.workspace_id = $1 AND i.removed_at IS NULL AND ` +
-		access.InstanceClause("i.id", "i.application_id", "i.environment_id", 2) + `
+		access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 2) + `
 		ORDER BY i.id`
 
 	rows, err := handler.server().pool.Query(ctx, statement, workspace, subject, roles)

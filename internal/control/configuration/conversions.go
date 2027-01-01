@@ -224,15 +224,15 @@ func (handler *Handler) planConversion(ctx context.Context, tx pgx.Tx, wanted se
 func findSources(ctx context.Context, tx pgx.Tx, wanted selection, revision int64) ([]record, error) {
 	statement := `
 		SELECT ` + entryColumns + ` FROM` + entrySources(2) + `
-		WHERE e.workspace_id = $1 AND e.id = ANY ($3) AND NOT x.deleted AND ` + readableEntry(4) + `
+		WHERE e.workspace_id = $1 AND e.id = ANY ($3) AND NOT x.deleted AND ` + readableEntry(ctx, 4) + `
 		ORDER BY array_position($3::uuid[], e.id)`
 
 	if err := access.Anywhere(ctx, tx, wanted.workspace, access.ConfigRead); err != nil {
 		return nil, err
 	}
 
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 	sources, err := queryRecords(ctx, tx, statement, wanted.workspace, revision, wanted.entries, subject, roles)
 
 	if err != nil {

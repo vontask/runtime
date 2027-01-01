@@ -72,7 +72,7 @@ func (handler *Handler) list(
 	if chain == installation {
 		statement += unrestricted
 	} else {
-		statement += permitted
+		statement += accessPermitted(ctx)
 	}
 
 	before, err := httpapi.Position[uuid.UUID](cursor)

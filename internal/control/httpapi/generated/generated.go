@@ -140,6 +140,7 @@ func (e AccessTargetKind) Valid() bool {
 const (
 	ActorKindAgent       ActorKind = "agent"
 	ActorKindIntegration ActorKind = "integration"
+	ActorKindPlugin      ActorKind = "plugin"
 	ActorKindSystem      ActorKind = "system"
 	ActorKindToken       ActorKind = "token"
 	ActorKindUnknown     ActorKind = "unknown"
@@ -152,6 +153,8 @@ func (e ActorKind) Valid() bool {
 	case ActorKindAgent:
 		return true
 	case ActorKindIntegration:
+		return true
+	case ActorKindPlugin:
 		return true
 	case ActorKindSystem:
 		return true
@@ -1606,6 +1609,42 @@ func (e EntryKind) Valid() bool {
 	case EntryKindVariable:
 		return true
 	case EntryKindWorkload:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionKind.
+const (
+	ExtensionKindPlugin ExtensionKind = "plugin"
+	ExtensionKindTheme  ExtensionKind = "theme"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionKind enum.
+func (e ExtensionKind) Valid() bool {
+	switch e {
+	case ExtensionKindPlugin:
+		return true
+	case ExtensionKindTheme:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionPackageVersionState.
+const (
+	ExtensionPackageVersionStateInstalled ExtensionPackageVersionState = "installed"
+	ExtensionPackageVersionStateRemoved   ExtensionPackageVersionState = "removed"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionPackageVersionState enum.
+func (e ExtensionPackageVersionState) Valid() bool {
+	switch e {
+	case ExtensionPackageVersionStateInstalled:
+		return true
+	case ExtensionPackageVersionStateRemoved:
 		return true
 	default:
 		return false
@@ -7983,6 +8022,359 @@ type Event struct {
 	Type string `json:"type"`
 }
 
+// ExtensionActiveTheme defines model for ExtensionActiveTheme.
+type ExtensionActiveTheme struct {
+	CSS        *string            `json:"css,omitempty"`
+	Dark       map[string]string  `json:"dark"`
+	Digest     string             `json:"digest"`
+	Light      map[string]string  `json:"light"`
+	PackageID  string             `json:"packageId"`
+	PreviewURL *string            `json:"previewUrl,omitempty"`
+	Revision   int64              `json:"revision"`
+	Version    string             `json:"version"`
+	VersionID  openapi_types.UUID `json:"versionId"`
+}
+
+// ExtensionBlocker defines model for ExtensionBlocker.
+type ExtensionBlocker struct {
+	// Code Stable, such as `unsigned_confirmation_required`, `signature_required`, `runtime_incompatible`, `dependency_missing`, `dependency_conflict`, or `version_immutable`.
+	Code       string                 `json:"code"`
+	Dependants *[]ExtensionDependant  `json:"dependants,omitempty"`
+	Field      *string                `json:"field,omitempty"`
+	Message    string                 `json:"message"`
+	Uses       *[]ExtensionVersionUse `json:"uses,omitempty"`
+}
+
+// ExtensionCompatibility defines model for ExtensionCompatibility.
+type ExtensionCompatibility struct {
+	Compatible bool `json:"compatible"`
+
+	// Development Whether the server is a development build without a release version.
+	Development   bool     `json:"development"`
+	RuntimeRange  string   `json:"runtimeRange"`
+	ServerVersion string   `json:"serverVersion"`
+	Warnings      []string `json:"warnings"`
+}
+
+// ExtensionCustomTheme defines model for ExtensionCustomTheme.
+type ExtensionCustomTheme struct {
+	// CSS Omit to reuse the previous custom theme's CSS.
+	CSS *string `json:"css,omitempty"`
+
+	// Dark Omit to reuse the previous custom theme's dark tokens.
+	Dark *map[string]string `json:"dark,omitempty"`
+
+	// Light Omit to reuse the previous custom theme's light tokens.
+	Light *map[string]string `json:"light,omitempty"`
+}
+
+// ExtensionDashboard defines model for ExtensionDashboard.
+type ExtensionDashboard struct {
+	Entry           *string                    `json:"entry,omitempty"`
+	ExtensionPoints *[]ExtensionExtensionPoint `json:"extensionPoints,omitempty"`
+}
+
+// ExtensionDependant defines model for ExtensionDependant.
+type ExtensionDependant struct {
+	PackageID string             `json:"packageId"`
+	Range     string             `json:"range"`
+	Version   string             `json:"version"`
+	VersionID openapi_types.UUID `json:"versionId"`
+}
+
+// ExtensionExtensionPoint defines model for ExtensionExtensionPoint.
+type ExtensionExtensionPoint struct {
+	Entry      string  `json:"entry"`
+	Icon       *string `json:"icon,omitempty"`
+	ID         string  `json:"id"`
+	Navigation *string `json:"navigation,omitempty"`
+	Title      string  `json:"title"`
+	Type       string  `json:"type"`
+}
+
+// ExtensionInspection defines model for ExtensionInspection.
+type ExtensionInspection struct {
+	AlreadyInstalled bool                    `json:"alreadyInstalled"`
+	Blockers         []ExtensionBlocker      `json:"blockers"`
+	Compatibility    ExtensionCompatibility  `json:"compatibility"`
+	Digest           string                  `json:"digest"`
+	ExpandedBytes    int64                   `json:"expandedBytes"`
+	FileCount        int                     `json:"fileCount"`
+	Installable      bool                    `json:"installable"`
+	Manifest         ExtensionManifest       `json:"manifest"`
+	Requests         ExtensionRequestSummary `json:"requests"`
+
+	// RequiresConfirmation Whether installation needs `confirmUnsigned=true`.
+	RequiresConfirmation bool                   `json:"requiresConfirmation"`
+	Resolution           ExtensionResolution    `json:"resolution"`
+	Signature            ExtensionSignatureInfo `json:"signature"`
+	SizeBytes            int64                  `json:"sizeBytes"`
+}
+
+// ExtensionKind defines model for ExtensionKind.
+type ExtensionKind string
+
+// ExtensionManifest defines model for ExtensionManifest.
+type ExtensionManifest struct {
+	API          string                        `json:"api"`
+	Backend      *string                       `json:"backend,omitempty"`
+	Dashboard    *ExtensionDashboard           `json:"dashboard,omitempty"`
+	Dependencies *map[string]string            `json:"dependencies,omitempty"`
+	Description  string                        `json:"description"`
+	ID           string                        `json:"id"`
+	Kind         ExtensionKind                 `json:"kind"`
+	License      *string                       `json:"license,omitempty"`
+	Name         string                        `json:"name"`
+	Publisher    ExtensionPublisher            `json:"publisher"`
+	Requests     *ExtensionRequestsDeclaration `json:"requests,omitempty"`
+	Runtime      string                        `json:"runtime"`
+	Settings     *map[string]ExtensionSetting  `json:"settings,omitempty"`
+	Theme        *ExtensionThemeDefinition     `json:"theme,omitempty"`
+	Version      string                        `json:"version"`
+}
+
+// ExtensionPackage defines model for ExtensionPackage.
+type ExtensionPackage struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Dependants Installed versions of any package that depend on this identity.
+	Dependants []ExtensionDependant `json:"dependants"`
+	ID         string               `json:"id"`
+	Kind       ExtensionKind        `json:"kind"`
+	Name       string               `json:"name"`
+	Publisher  string               `json:"publisher"`
+
+	// UsedBy Installed versions of this package that something still uses.
+	UsedBy   *[]ExtensionVersionUse    `json:"usedBy,omitempty"`
+	Versions []ExtensionPackageVersion `json:"versions"`
+}
+
+// ExtensionPackagePage defines model for ExtensionPackagePage.
+type ExtensionPackagePage struct {
+	Items      []ExtensionPackage `json:"items"`
+	NextCursor *string            `json:"nextCursor,omitempty"`
+}
+
+// ExtensionPackageVersion defines model for ExtensionPackageVersion.
+type ExtensionPackageVersion struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedBy Who performed an action. The name is the one recorded at the time.
+	CreatedBy     *Actor                       `json:"createdBy,omitempty"`
+	Digest        string                       `json:"digest"`
+	ExpandedBytes int64                        `json:"expandedBytes"`
+	FileCount     int                          `json:"fileCount"`
+	Kind          ExtensionKind                `json:"kind"`
+	Manifest      *ExtensionManifest           `json:"manifest,omitempty"`
+	PackageID     string                       `json:"packageId"`
+	Signature     ExtensionSignatureInfo       `json:"signature"`
+	SizeBytes     int64                        `json:"sizeBytes"`
+	State         ExtensionPackageVersionState `json:"state"`
+	Version       string                       `json:"version"`
+	VersionID     openapi_types.UUID           `json:"versionId"`
+}
+
+// ExtensionPackageVersionState defines model for ExtensionPackageVersionState.
+type ExtensionPackageVersionState string
+
+// ExtensionPublisher defines model for ExtensionPublisher.
+type ExtensionPublisher struct {
+	Email *string `json:"email,omitempty"`
+	Name  string  `json:"name"`
+	URL   *string `json:"url,omitempty"`
+}
+
+// ExtensionPublisherKey defines model for ExtensionPublisherKey.
+type ExtensionPublisherKey struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor     `json:"author"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Fingerprint The hex SHA-256 of the public key.
+	Fingerprint string             `json:"fingerprint"`
+	ID          openapi_types.UUID `json:"id"`
+	Label       string             `json:"label"`
+	PublicKey   string             `json:"publicKey"`
+	Publisher   string             `json:"publisher"`
+	Revoked     bool               `json:"revoked"`
+	RevokedAt   *time.Time         `json:"revokedAt,omitempty"`
+}
+
+// ExtensionPublisherKeyCreate defines model for ExtensionPublisherKeyCreate.
+type ExtensionPublisherKeyCreate struct {
+	Label *string `json:"label,omitempty"`
+
+	// PublicKey A PKIX PEM public key or a base64 raw Ed25519 public key.
+	PublicKey string `json:"publicKey"`
+	Publisher string `json:"publisher"`
+}
+
+// ExtensionPublisherKeyPage defines model for ExtensionPublisherKeyPage.
+type ExtensionPublisherKeyPage struct {
+	Items      []ExtensionPublisherKey `json:"items"`
+	NextCursor *string                 `json:"nextCursor,omitempty"`
+}
+
+// ExtensionRequestSummary defines model for ExtensionRequestSummary.
+type ExtensionRequestSummary struct {
+	// DeadlineSeconds The effective backend call deadline.
+	DeadlineSeconds *int     `json:"deadlineSeconds,omitempty"`
+	Events          []string `json:"events"`
+
+	// MemoryBytes The effective backend memory in bytes.
+	MemoryBytes   *int64                     `json:"memoryBytes,omitempty"`
+	OutboundHosts []string                   `json:"outboundHosts"`
+	Permissions   []string                   `json:"permissions"`
+	Schedules     []ExtensionScheduleRequest `json:"schedules"`
+
+	// StorageBytes The effective storage allowance in bytes.
+	StorageBytes int64 `json:"storageBytes"`
+}
+
+// ExtensionRequestsDeclaration defines model for ExtensionRequestsDeclaration.
+type ExtensionRequestsDeclaration struct {
+	DeadlineSeconds *int                        `json:"deadlineSeconds,omitempty"`
+	Events          *[]string                   `json:"events,omitempty"`
+	MemoryBytes     *int64                      `json:"memoryBytes,omitempty"`
+	OutboundHosts   *[]string                   `json:"outboundHosts,omitempty"`
+	Permissions     *[]string                   `json:"permissions,omitempty"`
+	Schedules       *[]ExtensionScheduleRequest `json:"schedules,omitempty"`
+	Storage         *ExtensionStorageRequest    `json:"storage,omitempty"`
+}
+
+// ExtensionResolution defines model for ExtensionResolution.
+type ExtensionResolution struct {
+	// Code Why resolution failed.
+	Code     *string                    `json:"code,omitempty"`
+	Message  *string                    `json:"message,omitempty"`
+	Packages []ExtensionResolvedPackage `json:"packages"`
+}
+
+// ExtensionResolvedPackage defines model for ExtensionResolvedPackage.
+type ExtensionResolvedPackage struct {
+	ID      string `json:"id"`
+	Version string `json:"version"`
+}
+
+// ExtensionScheduleRequest defines model for ExtensionScheduleRequest.
+type ExtensionScheduleRequest struct {
+	Cron     string `json:"cron"`
+	Name     string `json:"name"`
+	TimeZone string `json:"timeZone"`
+}
+
+// ExtensionSetting defines model for ExtensionSetting.
+type ExtensionSetting map[string]any
+
+// ExtensionSignatureInfo defines model for ExtensionSignatureInfo.
+type ExtensionSignatureInfo struct {
+	Algorithm *string `json:"algorithm,omitempty"`
+
+	// KeyID The hex SHA-256 of the signer's public key.
+	KeyID     *string `json:"keyId,omitempty"`
+	PublicKey *string `json:"publicKey,omitempty"`
+
+	// PublisherKeyID The trusted publisher key that verified the archive.
+	PublisherKeyID *openapi_types.UUID `json:"publisherKeyId,omitempty"`
+	Signed         bool                `json:"signed"`
+	Trusted        bool                `json:"trusted"`
+}
+
+// ExtensionState defines model for ExtensionState.
+type ExtensionState struct {
+	ActiveThemeVersionID *openapi_types.UUID `json:"activeThemeVersionId,omitempty"`
+	ChangedAt            *time.Time          `json:"changedAt,omitempty"`
+
+	// ChangedBy Who performed an action. The name is the one recorded at the time.
+	ChangedBy *Actor `json:"changedBy,omitempty"`
+
+	// EffectiveEnabled Whether this server serves extensions, themes, and package files.
+	EffectiveEnabled bool `json:"effectiveEnabled"`
+
+	// Enabled The stored installation setting.
+	Enabled bool `json:"enabled"`
+
+	// EnvironmentDisabled Whether RUNTIME_EXTENSIONS=off switches them off in this process.
+	EnvironmentDisabled bool  `json:"environmentDisabled"`
+	Revision            int64 `json:"revision"`
+	SignaturesRequired  bool  `json:"signaturesRequired"`
+}
+
+// ExtensionStatePut defines model for ExtensionStatePut.
+type ExtensionStatePut struct {
+	// Enabled Omit to leave enabled unchanged.
+	Enabled  *bool `json:"enabled,omitempty"`
+	Revision int64 `json:"revision"`
+
+	// SignaturesRequired Omit to leave the signature requirement unchanged.
+	SignaturesRequired *bool `json:"signaturesRequired,omitempty"`
+}
+
+// ExtensionStorageRequest defines model for ExtensionStorageRequest.
+type ExtensionStorageRequest struct {
+	Bytes *int64 `json:"bytes,omitempty"`
+}
+
+// ExtensionTheme defines model for ExtensionTheme.
+type ExtensionTheme struct {
+	Active     bool      `json:"active"`
+	AssetCount int       `json:"assetCount"`
+	CreatedAt  time.Time `json:"createdAt"`
+
+	// CSS Validated CSS with package references rewritten to the package path.
+	CSS *string `json:"css,omitempty"`
+
+	// Custom Whether this version belongs to local/custom-theme.
+	Custom      bool              `json:"custom"`
+	Dark        map[string]string `json:"dark"`
+	Description string            `json:"description"`
+	Digest      string            `json:"digest"`
+	Light       map[string]string `json:"light"`
+	Name        string            `json:"name"`
+	PackageID   string            `json:"packageId"`
+	PreviewURL  *string           `json:"previewUrl,omitempty"`
+	Publisher   string            `json:"publisher"`
+
+	// SourceCSS The CSS as it was packaged or written.
+	SourceCSS *string            `json:"sourceCss,omitempty"`
+	Version   string             `json:"version"`
+	VersionID openapi_types.UUID `json:"versionId"`
+}
+
+// ExtensionThemeActivate defines model for ExtensionThemeActivate.
+type ExtensionThemeActivate struct {
+	Revision int64 `json:"revision"`
+}
+
+// ExtensionThemeDefinition defines model for ExtensionThemeDefinition.
+type ExtensionThemeDefinition struct {
+	CSS     *string              `json:"css,omitempty"`
+	Preview *string              `json:"preview,omitempty"`
+	Tokens  ExtensionThemeTokens `json:"tokens"`
+}
+
+// ExtensionThemePage defines model for ExtensionThemePage.
+type ExtensionThemePage struct {
+	Items      []ExtensionTheme `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
+
+// ExtensionThemeTokens defines model for ExtensionThemeTokens.
+type ExtensionThemeTokens struct {
+	Dark  map[string]string `json:"dark"`
+	Light map[string]string `json:"light"`
+}
+
+// ExtensionVersionUse defines model for ExtensionVersionUse.
+type ExtensionVersionUse struct {
+	Detail *string             `json:"detail,omitempty"`
+	ID     *openapi_types.UUID `json:"id,omitempty"`
+
+	// Kind Such as `activation`, `dependency`, or `active_theme`.
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+}
+
 // FileChange The result of a change to live files. Every change needs `file.write` and is audited with its paths before the agent receives it. A change to a file that the active release owns fails with `path_managed` unless the request sets `managed`. That also needs `config.write`, fails with `approval_required` where a policy demands an approval, and is reported as drift until a deployment replaces it. A change waits up to 5 seconds for a running deployment and then fails with `instance_busy`.
 type FileChange struct {
 	// Changed Files that were written or deleted.
@@ -14086,6 +14478,9 @@ type EnvironmentFilter = openapi_types.UUID
 // EnvironmentPath defines model for EnvironmentPath.
 type EnvironmentPath = openapi_types.UUID
 
+// ExtensionPackageID defines model for ExtensionPackageId.
+type ExtensionPackageID = string
+
 // FilePath defines model for FilePath.
 type FilePath = string
 
@@ -14232,6 +14627,51 @@ type VerifyInstallationAuditsParams struct {
 
 	// Hash The hash of that checkpoint. Requires `sequence`.
 	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
+}
+
+// ListExtensionPackagesParams defines parameters for ListExtensionPackages.
+type ListExtensionPackagesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// InstallExtensionPackageParams defines parameters for InstallExtensionPackage.
+type InstallExtensionPackageParams struct {
+	Digest          string `form:"digest" json:"digest"`
+	ConfirmUnsigned *bool  `form:"confirmUnsigned,omitempty" json:"confirmUnsigned,omitempty"`
+}
+
+// InspectExtensionPackageParams defines parameters for InspectExtensionPackage.
+type InspectExtensionPackageParams struct {
+	ConfirmUnsigned *bool `form:"confirmUnsigned,omitempty" json:"confirmUnsigned,omitempty"`
+}
+
+// RemoveExtensionPackageVersionParams defines parameters for RemoveExtensionPackageVersion.
+type RemoveExtensionPackageVersionParams struct {
+	DeleteStorage *bool `form:"deleteStorage,omitempty" json:"deleteStorage,omitempty"`
+}
+
+// ListExtensionPublisherKeysParams defines parameters for ListExtensionPublisherKeys.
+type ListExtensionPublisherKeysParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListExtensionThemesParams defines parameters for ListExtensionThemes.
+type ListExtensionThemesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// DeactivateExtensionThemeParams defines parameters for DeactivateExtensionTheme.
+type DeactivateExtensionThemeParams struct {
+	Revision int64 `form:"revision" json:"revision"`
 }
 
 // FinishProviderSignInParams defines parameters for FinishProviderSignIn.
@@ -15689,6 +16129,18 @@ type SetInstallationRetentionJSONRequestBody = AuditRetentionPut
 // SetBrandingJSONRequestBody defines body for SetBranding for application/json ContentType.
 type SetBrandingJSONRequestBody = BrandingPut
 
+// AddExtensionPublisherKeyJSONRequestBody defines body for AddExtensionPublisherKey for application/json ContentType.
+type AddExtensionPublisherKeyJSONRequestBody = ExtensionPublisherKeyCreate
+
+// SetExtensionStateJSONRequestBody defines body for SetExtensionState for application/json ContentType.
+type SetExtensionStateJSONRequestBody = ExtensionStatePut
+
+// CreateCustomThemeJSONRequestBody defines body for CreateCustomTheme for application/json ContentType.
+type CreateCustomThemeJSONRequestBody = ExtensionCustomTheme
+
+// ActivateExtensionThemeJSONRequestBody defines body for ActivateExtensionTheme for application/json ContentType.
+type ActivateExtensionThemeJSONRequestBody = ExtensionThemeActivate
+
 // CreateIdentityProviderJSONRequestBody defines body for CreateIdentityProvider for application/json ContentType.
 type CreateIdentityProviderJSONRequestBody = IdentityProviderCreate
 
@@ -16216,6 +16668,54 @@ type ServerInterface interface {
 	// ResetBranding Restore the product's default identity and remove every branding image.
 	// (POST /branding/reset)
 	ResetBranding(w http.ResponseWriter, r *http.Request)
+	// ListExtensionPackages List installed extension packages, newest first.
+	// (GET /extensions/packages)
+	ListExtensionPackages(w http.ResponseWriter, r *http.Request, params ListExtensionPackagesParams)
+	// InstallExtensionPackage Install a package version from an archive.
+	// (POST /extensions/packages)
+	InstallExtensionPackage(w http.ResponseWriter, r *http.Request, params InstallExtensionPackageParams)
+	// InspectExtensionPackage Inspect an archive before installing it.
+	// (POST /extensions/packages/inspect)
+	InspectExtensionPackage(w http.ResponseWriter, r *http.Request, params InspectExtensionPackageParams)
+	// GetExtensionPackage Read one package with every version and its dependants.
+	// (GET /extensions/packages/{packageId})
+	GetExtensionPackage(w http.ResponseWriter, r *http.Request, packageID ExtensionPackageID)
+	// RemoveExtensionPackageVersion Remove a package version, keeping a tombstone.
+	// (DELETE /extensions/packages/{packageId}/versions/{version})
+	RemoveExtensionPackageVersion(w http.ResponseWriter, r *http.Request, packageID ExtensionPackageID, version string, params RemoveExtensionPackageVersionParams)
+	// ListExtensionPublisherKeys List trusted publisher keys, newest first.
+	// (GET /extensions/publisher-keys)
+	ListExtensionPublisherKeys(w http.ResponseWriter, r *http.Request, params ListExtensionPublisherKeysParams)
+	// AddExtensionPublisherKey Trust an Ed25519 publisher key for one publisher.
+	// (POST /extensions/publisher-keys)
+	AddExtensionPublisherKey(w http.ResponseWriter, r *http.Request)
+	// RemoveExtensionPublisherKey Revoke a trusted publisher key.
+	// (DELETE /extensions/publisher-keys/{keyId})
+	RemoveExtensionPublisherKey(w http.ResponseWriter, r *http.Request, keyID openapi_types.UUID)
+	// GetExtensionState Read whether extensions are enabled and which theme is active.
+	// (GET /extensions/state)
+	GetExtensionState(w http.ResponseWriter, r *http.Request)
+	// SetExtensionState Enable or disable extensions, or require signed packages.
+	// (PUT /extensions/state)
+	SetExtensionState(w http.ResponseWriter, r *http.Request)
+	// GetActiveTheme Read the active theme for the dashboard.
+	// (GET /extensions/theme/active)
+	GetActiveTheme(w http.ResponseWriter, r *http.Request)
+	// ListExtensionThemes List installed theme versions, newest first.
+	// (GET /extensions/themes)
+	ListExtensionThemes(w http.ResponseWriter, r *http.Request, params ListExtensionThemesParams)
+	// DeactivateExtensionTheme Deactivate the active theme.
+	// (DELETE /extensions/themes/active)
+	DeactivateExtensionTheme(w http.ResponseWriter, r *http.Request, params DeactivateExtensionThemeParams)
+	// CreateCustomTheme Create an immutable version of the local custom theme.
+	// (POST /extensions/themes/custom)
+	CreateCustomTheme(w http.ResponseWriter, r *http.Request)
+	// ActivateExtensionTheme Make one installed theme version active for the installation.
+	// (POST /extensions/themes/{versionId}/activate)
+	ActivateExtensionTheme(w http.ResponseWriter, r *http.Request, versionID openapi_types.UUID)
+	// ExportExtensionTheme Export an installed theme version as a .vrpkg archive.
+	// (GET /extensions/themes/{versionId}/export)
+	ExportExtensionTheme(w http.ResponseWriter, r *http.Request, versionID openapi_types.UUID)
 	// ListIdentityProviders List OpenID Connect providers.
 	// (GET /identity-providers)
 	ListIdentityProviders(w http.ResponseWriter, r *http.Request)
@@ -18174,6 +18674,481 @@ func (siw *ServerInterfaceWrapper) ResetBranding(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResetBranding(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExtensionPackages operation middleware
+func (siw *ServerInterfaceWrapper) ListExtensionPackages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListExtensionPackagesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExtensionPackages(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallExtensionPackage operation middleware
+func (siw *ServerInterfaceWrapper) InstallExtensionPackage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params InstallExtensionPackageParams
+
+	// ------------- Required query parameter "digest" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "digest", r.URL.Query(), &params.Digest, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "digest"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "digest", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "confirmUnsigned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "confirmUnsigned", r.URL.Query(), &params.ConfirmUnsigned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirmUnsigned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirmUnsigned", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallExtensionPackage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InspectExtensionPackage operation middleware
+func (siw *ServerInterfaceWrapper) InspectExtensionPackage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params InspectExtensionPackageParams
+
+	// ------------- Optional query parameter "confirmUnsigned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "confirmUnsigned", r.URL.Query(), &params.ConfirmUnsigned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirmUnsigned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirmUnsigned", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InspectExtensionPackage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetExtensionPackage operation middleware
+func (siw *ServerInterfaceWrapper) GetExtensionPackage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "packageId" -------------
+	var packageID ExtensionPackageID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageId", r.PathValue("packageId"), &packageID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetExtensionPackage(w, r, packageID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveExtensionPackageVersion operation middleware
+func (siw *ServerInterfaceWrapper) RemoveExtensionPackageVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "packageId" -------------
+	var packageID ExtensionPackageID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "packageId", r.PathValue("packageId"), &packageID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "packageId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveExtensionPackageVersionParams
+
+	// ------------- Optional query parameter "deleteStorage" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "deleteStorage", r.URL.Query(), &params.DeleteStorage, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "deleteStorage"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deleteStorage", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveExtensionPackageVersion(w, r, packageID, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExtensionPublisherKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListExtensionPublisherKeys(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListExtensionPublisherKeysParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExtensionPublisherKeys(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddExtensionPublisherKey operation middleware
+func (siw *ServerInterfaceWrapper) AddExtensionPublisherKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddExtensionPublisherKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveExtensionPublisherKey operation middleware
+func (siw *ServerInterfaceWrapper) RemoveExtensionPublisherKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "keyId" -------------
+	var keyID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "keyId", r.PathValue("keyId"), &keyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveExtensionPublisherKey(w, r, keyID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetExtensionState operation middleware
+func (siw *ServerInterfaceWrapper) GetExtensionState(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetExtensionState(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetExtensionState operation middleware
+func (siw *ServerInterfaceWrapper) SetExtensionState(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetExtensionState(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetActiveTheme operation middleware
+func (siw *ServerInterfaceWrapper) GetActiveTheme(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetActiveTheme(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExtensionThemes operation middleware
+func (siw *ServerInterfaceWrapper) ListExtensionThemes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListExtensionThemesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExtensionThemes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeactivateExtensionTheme operation middleware
+func (siw *ServerInterfaceWrapper) DeactivateExtensionTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeactivateExtensionThemeParams
+
+	// ------------- Required query parameter "revision" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "revision", r.URL.Query(), &params.Revision, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "revision"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "revision", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeactivateExtensionTheme(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCustomTheme operation middleware
+func (siw *ServerInterfaceWrapper) CreateCustomTheme(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCustomTheme(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ActivateExtensionTheme operation middleware
+func (siw *ServerInterfaceWrapper) ActivateExtensionTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "versionId" -------------
+	var versionID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", r.PathValue("versionId"), &versionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ActivateExtensionTheme(w, r, versionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportExtensionTheme operation middleware
+func (siw *ServerInterfaceWrapper) ExportExtensionTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "versionId" -------------
+	var versionID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", r.PathValue("versionId"), &versionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportExtensionTheme(w, r, versionID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -38400,6 +39375,22 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/runs/{runId}/pause", wrapper.PauseUpdate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/runs/{runId}/resume", wrapper.ResumeUpdate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/updates/runs/{runId}/cancel", wrapper.CancelUpdate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/packages", wrapper.ListExtensionPackages)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/packages", wrapper.InstallExtensionPackage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/packages/inspect", wrapper.InspectExtensionPackage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/packages/{packageId}", wrapper.GetExtensionPackage)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/extensions/packages/{packageId}/versions/{version}", wrapper.RemoveExtensionPackageVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/publisher-keys", wrapper.ListExtensionPublisherKeys)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/publisher-keys", wrapper.AddExtensionPublisherKey)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/extensions/publisher-keys/{keyId}", wrapper.RemoveExtensionPublisherKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/themes", wrapper.ListExtensionThemes)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/extensions/themes/active", wrapper.DeactivateExtensionTheme)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/themes/{versionId}/activate", wrapper.ActivateExtensionTheme)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/themes/custom", wrapper.CreateCustomTheme)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/themes/{versionId}/export", wrapper.ExportExtensionTheme)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/theme/active", wrapper.GetActiveTheme)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/state", wrapper.GetExtensionState)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/extensions/state", wrapper.SetExtensionState)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files", wrapper.ListDiscoveredFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files/{fileId}/content", wrapper.GetDiscoveredContent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/inventories", wrapper.ListInventories)

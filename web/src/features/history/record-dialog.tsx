@@ -45,7 +45,11 @@ export function RecordDialog({record, onFilter, onClose}: DialogProps): ReactEle
                     <Fact label="When">{formatExact(record.at)}</Fact>
                     <Fact label="Who">
                         {actor.name}
-                        {owner !== undefined && <span className="text-ink-soft">, a token of {owner.name}</span>}
+                        {owner !== undefined && (
+                            <span className="text-ink-soft">
+                                {actor.kind === "plugin" ? `, called by ${owner.name}` : `, a token of ${owner.name}`}
+                            </span>
+                        )}
                     </Fact>
                     <Fact label="Action"><code className="font-mono text-code">{action}</code></Fact>
                     <Fact label="Outcome">

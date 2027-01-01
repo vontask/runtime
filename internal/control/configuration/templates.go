@@ -332,7 +332,7 @@ func pinTemplate(
 
 	var latest int
 
-	subject, roles := access.Current(ctx).ID, access.Roles(access.ConfigRead)
+	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.ConfigRead)
 	err = tx.QueryRow(ctx, choose, workspace, body.TemplateID, subject, roles).Scan(&latest)
 
 	if errors.Is(err, pgx.ErrNoRows) {

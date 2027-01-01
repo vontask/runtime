@@ -228,7 +228,7 @@ type pair struct {
 type state struct {
 	names map[uuid.UUID]generated.ScopeReference
 
-	// members holds the readable instances of each visible group. Hidden ones are only noted.
+	// members holds the readableClause(ctx) instances of each visible group. Hidden ones are only noted.
 	members map[pair]generated.InstanceSummary
 
 	hidden map[pair]bool
@@ -246,7 +246,7 @@ func captureState(
 	moved *uuid.UUID,
 ) (state, error) {
 	names := "SELECT " + referenceColumns + ` FROM scopes s
-		WHERE s.workspace_id = $1 AND $3::text[] IS NOT NULL AND s.id = ANY ($4) AND ` + nameable
+		WHERE s.workspace_id = $1 AND $3::text[] IS NOT NULL AND s.id = ANY ($4) AND ` + nameableClause(ctx)
 
 	// Nothing can join or leave the root, which contains everything.
 	members := `
@@ -254,7 +254,7 @@ func captureState(
 			SELECT id, id FROM scopes WHERE id = ANY ($4) AND kind <> 'root'
 			UNION SELECT b.root, e.child_id FROM below b JOIN group_edges e ON e.parent_id = b.id
 		)
-		SELECT DISTINCT b.root, i.id, i.name, i.application_id, i.environment_id, ` + readable + `
+		SELECT DISTINCT b.root, i.id, i.name, i.application_id, i.environment_id, ` + readableClause(ctx) + `
 		FROM below b JOIN group_matches m ON m.group_id = b.id JOIN instances i ON i.id = m.instance_id
 		WHERE i.workspace_id = $1`
 
@@ -395,7 +395,7 @@ func compareGrants(
 		FROM grants g JOIN scopes s ON s.id = g.scope_id
 		LEFT JOIN users u ON u.id = g.user_id LEFT JOIN tokens t ON t.id = g.token_id
 		LEFT JOIN roles c ON c.id = g.role_id
-		WHERE g.workspace_id = $1 AND g.id = ANY ($4) AND ` + access.Clause("g.scope_id", "g.environment_id", 2) + `
+		WHERE g.workspace_id = $1 AND g.id = ANY ($4) AND ` + access.ScopedClause(ctx, "g.scope_id", "g.environment_id", 2) + `
 		ORDER BY 5, g.id`
 
 	differences := map[uuid.UUID]*generated.GrantDifference{}
@@ -453,7 +453,7 @@ func compareGrants(
 		}
 
 		return item, err
-	}, statement, workspace, access.Current(ctx).ID, access.Roles(access.AccessManage), identifiers)
+	}, statement, workspace, access.Subject(ctx), access.Allowed(ctx, access.AccessManage), identifiers)
 
 	preview.Grants = append(preview.Grants, found...)
 	preview.HiddenGrants = len(identifiers) - len(found)

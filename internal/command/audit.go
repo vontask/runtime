@@ -26,11 +26,24 @@ var audits = view[client.Audit]{
 	titles: []string{"AT", "ACTOR", "ACTION", "OUTCOME", "RESOURCE", "RESOURCE ID"},
 	row: func(item client.Audit) []string {
 		return []string{
-			moment(item.At), item.Actor.Name, item.Action, string(item.Outcome), item.ResourceKind,
+			moment(item.At), auditActor(item), item.Action, string(item.Outcome), item.ResourceKind,
 			optional(item.ResourceID),
 		}
 	},
 	name: func(item client.Audit) string { return item.ID.String() },
+}
+
+// auditActor names a plugin with its kind and, when present, the person whose call it was.
+func auditActor(item client.Audit) string {
+	if item.Actor.Kind != client.ActorKindPlugin {
+		return item.Actor.Name
+	}
+
+	if item.Owner != nil {
+		return item.Actor.Name + " (plugin called by " + item.Owner.Name + ")"
+	}
+
+	return item.Actor.Name + " (plugin)"
 }
 
 var checkpoints = view[client.AuditCheckpoint]{
@@ -173,7 +186,7 @@ func (choice *selection) bind(cmd *cobra.Command) {
 	bindInstallation(cmd, &choice.installation)
 
 	flags.StringVar(&choice.principal, "principal", "", "only actions by this principal ID or their tokens")
-	flags.StringVar(&choice.kind, "actor-kind", "", "only user, token, agent, integration, system, or unknown")
+	flags.StringVar(&choice.kind, "actor-kind", "", "only user, token, agent, integration, plugin, system, or unknown")
 	flags.StringVar(&choice.resource, "resource", "", "only actions on this resource ID")
 	flags.StringVar(&choice.verb, "action", "", "only this action, such as grant.created")
 	flags.StringVar(&choice.outcome, "outcome", "", "only succeeded, failed, or denied")
