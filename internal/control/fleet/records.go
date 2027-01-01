@@ -44,6 +44,7 @@ var recognised = map[string]bool{
 	"source_missing":       true,
 	"tree_invalid":         true,
 	"data_occupied":        true,
+	"owner_unassignable":   true,
 	"owner_unknown":        true,
 	"import_completed":     true,
 	"instance_importing":   true,
