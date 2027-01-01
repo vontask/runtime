@@ -43,6 +43,7 @@ import (
 	"github.com/vontask/runtime/internal/control/loop"
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/metrics"
+	"github.com/vontask/runtime/internal/control/mirrors"
 	"github.com/vontask/runtime/internal/control/panelimports"
 	"github.com/vontask/runtime/internal/control/protections"
 	"github.com/vontask/runtime/internal/control/quotas"
@@ -342,6 +343,7 @@ func New(
 		loopHandler:         live,
 		workflowsHandler:    workflowHandler,
 		panelImportsHandler: panelImports,
+		mirrorsHandler:      mirrors.NewHandler(),
 		quotasHandler:       limits,
 		protectionsHandler:  protections.NewHandler(pool),
 	}

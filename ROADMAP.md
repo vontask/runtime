@@ -117,7 +117,10 @@ history or changing permissions unexpectedly.
 - [x] Retention that preserves everything a release or rollback can reach
 - [ ] Collection of ordinary file content that no kept release or revision reaches, which needs history that can outlive
   its content
-- [ ] Optional Git integration that cannot bypass validation, permissions, or revisions
+- [ ] One-way mirror of published configuration to a private Git repository, with references in place of secrets and
+  assets, visible lag, and no forced push
+- [ ] Recovery of a workspace's configuration from its Git mirror into a draft, with a list of what has to be supplied
+- [ ] Optional changes from Git as drafts that cannot bypass validation, permissions, or revisions
 
 **Complete when** any past release can be rebuilt to the same digest and concurrent publishers never lose a change.
 

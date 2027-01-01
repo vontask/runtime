@@ -145,6 +145,14 @@ export function describeChange(change: Change, directory: Directory): string {
         case "quota.update":
         case "quota.delete":
             return describeQuota(change, directory);
+        case "mirror.update":
+            if (change.mirror?.enabled === undefined) {
+                return "Change the Git mirror";
+            }
+
+            return change.mirror.enabled ? "Enable the Git mirror" : "Disable the Git mirror";
+        case "mirror.delete":
+            return "Delete the Git mirror";
     }
 }
 
@@ -210,5 +218,8 @@ export function readDemand(change: Change, {findPolicy, findGrant, findUsed}: Di
         case "webhook.update":
         case "webhook.delete":
             return {permission: "policy.manage", place: {}};
+        case "mirror.update":
+        case "mirror.delete":
+            return {permission: "workspace.manage", place: {}};
     }
 }
