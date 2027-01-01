@@ -316,7 +316,7 @@ experimental wherever they appear.
 
 Placement reads `GET /workspaces/{workspaceId}/extensions/activations?scopeId=...` for workspace, group and application
 pages and `?instanceId=...` for instance pages, and places only activations whose state is `active`. A workspace page adds
-its navigation entry to the shell and renders at `/<workspace>/extensions/pages/<activationId>/<pointId>`. Widgets
+its navigation entry to the shell and renders at `/<workspace>/plugin-pages/<activationId>/<pointId>`. Widgets
 follow the overview content and panels follow group, application and instance page content. With no placements a page
 renders exactly as before, with no empty section and no blocking query. In safe mode or while extensions are switched
 off, no placement query or frame is loaded. Each placed frame receives the existing error card with a link to its

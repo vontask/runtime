@@ -137,7 +137,7 @@ function VersionSection({activation, canManage}: VersionSectionProps): ReactElem
         onSuccess: async updated => {
             setProblem(undefined);
             await refresh();
-            announce(`Rolled ${updated.manifest.name} back to ${updated.version}`);
+            announce(`Rolled back ${updated.manifest.name} to ${updated.version}`);
         },
     });
 

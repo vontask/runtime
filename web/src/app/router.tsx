@@ -266,7 +266,7 @@ const pages = [
     createRoute({getParentRoute, path: "/access/$view", component: AccessPage}),
     createRoute({getParentRoute, path: "/extensions", component: PluginManagementPage}),
     createRoute({getParentRoute, path: "/extensions/$activationId", component: ActivationDetailPage}),
-    createRoute({getParentRoute, path: "/extensions/pages/$activationId/$pointId", component: PluginPageRoute}),
+    createRoute({getParentRoute, path: "/plugin-pages/$activationId/$pointId", component: PluginPageRoute}),
     createRoute({getParentRoute, path: "/settings", component: SettingsPage}),
     createRoute({getParentRoute, path: "/settings/$section", component: SettingsPage}),
     createRoute({getParentRoute, path: "/updates/$runId", component: RunPage}),

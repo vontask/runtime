@@ -1,5 +1,6 @@
 import {expect, test, type Page} from "@playwright/test";
 
+import type {Schema} from "../../src/api/client";
 import * as plugin from "./plugin-fixtures";
 import {uuid} from "./fixtures";
 import {serve, Status, type Overrides} from "./serve";
@@ -198,7 +199,7 @@ test("save a write-only secret setting without ever displaying it", async ({page
     await page.screenshot({path: `${OUTPUT}/plugin-settings.png`, fullPage: true});
 });
 
-test("a degraded plugin explains why and places no frames", async ({page}) => {
+test("a degraded plugin explains why, places no frames, and can be retried", async ({page}) => {
     const degraded = plugin.activation({
         state: "degraded",
         failureCount: 5,
@@ -206,10 +207,19 @@ test("a degraded plugin explains why and places no frames", async ({page}) => {
         circuitUntil: "2026-11-30T05:20:00Z",
     });
 
+    let retried = false;
+
+    const current = (): plugin.PluginActivation => retried ? plugin.activation({revision: 4}) : degraded;
+
     await serve(page, {
         ...DETAIL_OVERRIDES,
-        "extensions/activations": {items: [degraded]},
-        [ACTIVATION]: degraded,
+        "extensions/activations": () => ({items: [current()]}),
+        [ACTIVATION]: () => current(),
+        [`POST ${ACTIVATION}/retry`]: () => {
+            retried = true;
+
+            return current();
+        },
     });
 
     await page.goto(`${BASE}/extensions/${plugin.ACTIVATION_ID}`);
@@ -224,6 +234,155 @@ test("a degraded plugin explains why and places no frames", async ({page}) => {
     await page.goto(`${BASE}/extensions`);
     await expect(page.getByText("The status API failed five times in a minute.")).toBeVisible();
     await expect(page.getByText("Degraded").first()).toBeVisible();
+
+    await page.goto(`${BASE}/extensions/${plugin.ACTIVATION_ID}`);
+    await page.getByRole("button", {name: "Retry"}).click();
+    await expect(page.getByText("Active").first()).toBeVisible();
+});
+
+test("activation at a chosen scope sends that scope", async ({page}) => {
+    const scoped = plugin.activation({
+        scopeId: uuid("bots"),
+        state: "pending_approval",
+        pendingApprovals: 1,
+        revision: 4,
+    });
+
+    await serve(page, {
+        "extensions/available": {items: [plugin.AVAILABLE_PLUGIN]},
+        "extensions/activations": {items: []},
+        ["POST extensions/activations"]: scoped,
+        [ACTIVATION]: scoped,
+        [`${ACTIVATION}/approvals`]: {items: [plugin.approval()]},
+        [`${ACTIVATION}/settings`]: plugin.PLUGIN_SETTINGS,
+        [`${ACTIVATION}/logs`]: plugin.PLUGIN_LOGS,
+    });
+
+    await page.goto(`${BASE}/extensions`);
+    await page.getByRole("button", {name: "Activate"}).click();
+
+    const dialog = page.getByRole("dialog");
+
+    await dialog.getByLabel("Scope").selectOption({label: "Discord bots (group)"});
+
+    const request = page.waitForRequest(candidate =>
+        candidate.method() === "POST" && candidate.url().endsWith("/extensions/activations"));
+
+    await dialog.getByRole("button", {name: "Request activation"}).click();
+
+    const body: unknown = (await request).postDataJSON();
+
+    expect(body).toEqual({packageId: "acme/server-status", scopeId: uuid("bots")});
+    await expect(page.getByText("at the group Discord bots")).toBeVisible();
+});
+
+test("updates, rolls back, deactivates, reactivates and removes with data confirmation", async ({page}) => {
+    const newer: Schema<"ExtensionAvailablePlugin"> = {
+        ...plugin.AVAILABLE_PLUGIN,
+        version: "1.2.0",
+        manifest: {...plugin.PLUGIN_MANIFEST, version: "1.2.0"},
+    };
+
+    let revision = 3;
+
+    let current = plugin.activation({
+        version: "1.1.0",
+        versionId: uuid("version-status-110"),
+        revision,
+    });
+
+    let removed = false;
+    let patches = 0;
+    let deleteQuery: URLSearchParams | undefined;
+
+    await serve(page, {
+        ...DETAIL_OVERRIDES,
+        "extensions/available": {items: [newer]},
+        "extensions/activations": () => ({items: removed ? [] : [current]}),
+        [ACTIVATION]: () => current,
+        [`POST ${ACTIVATION}/update`]: () => {
+            revision += 1;
+            current = plugin.activation({previousVersion: "1.1.0", revision});
+
+            return current;
+        },
+        [`POST ${ACTIVATION}/rollback`]: () => {
+            revision += 1;
+
+            current = plugin.activation({
+                version: "1.1.0",
+                versionId: uuid("version-status-110"),
+                previousVersion: "1.2.0",
+                revision,
+            });
+
+            return current;
+        },
+        [`PATCH ${ACTIVATION}`]: () => {
+            revision += 1;
+            patches += 1;
+            current = {...current, state: patches === 1 ? "disabled" : "active", revision};
+
+            return current;
+        },
+        [`DELETE ${ACTIVATION}`]: (address: URL) => {
+            deleteQuery = address.searchParams;
+            removed = true;
+
+            return new Status(204, null);
+        },
+    });
+
+    await page.goto(`${BASE}/extensions/${plugin.ACTIVATION_ID}`);
+
+    await expect(page.getByText("Active").first()).toBeVisible();
+    await expect(page.getByText("v1.1.0").first()).toBeVisible();
+
+    const updateRequest = page.waitForRequest(request =>
+        request.method() === "POST" && request.url().endsWith("/update"));
+
+    await page.getByRole("button", {name: "Update to 1.2.0"}).click();
+
+    const updateBody: unknown = (await updateRequest).postDataJSON();
+
+    expect(updateBody).toMatchObject({revision: 3, version: "1.2.0"});
+    await expect(page.getByText("v1.2.0").first()).toBeVisible();
+
+    const rollbackRequest = page.waitForRequest(request =>
+        request.method() === "POST" && request.url().endsWith("/rollback"));
+
+    await page.getByRole("button", {name: "Roll back to 1.1.0"}).click();
+
+    const rollbackBody: unknown = (await rollbackRequest).postDataJSON();
+
+    expect(rollbackBody).toMatchObject({revision: 4, version: "1.1.0"});
+    await expect(page.getByText("v1.1.0").first()).toBeVisible();
+
+    await page.getByRole("button", {name: "Deactivate"}).click();
+    await expect(page.getByRole("button", {name: "Activate again"})).toBeVisible();
+    await expect(page.getByText("Inactive").first()).toBeVisible();
+
+    await page.getByRole("button", {name: "Activate again"}).click();
+    await expect(page.getByText("Active").first()).toBeVisible();
+
+    await page.getByRole("button", {name: "Remove", exact: true}).click();
+
+    const dialog = page.getByRole("dialog");
+
+    await expect(dialog.getByRole("heading", {name: "Remove Server status"})).toBeVisible();
+    await dialog.getByRole("checkbox", {name: /Also delete the data/}).check();
+    await expect(dialog.getByRole("button", {name: "Remove plugin and delete data"})).toBeVisible();
+    await page.screenshot({path: `${OUTPUT}/plugin-remove-dialog.png`, fullPage: true});
+
+    const deleteRequest = page.waitForRequest(request => request.method() === "DELETE");
+
+    await dialog.getByRole("button", {name: "Remove plugin and delete data"}).click();
+    await deleteRequest;
+
+    expect(deleteQuery?.get("deleteStorage")).toBe("true");
+    expect(deleteQuery?.get("revision")).toBe(String(revision));
+    await expect(page).toHaveURL(new RegExp(`${BASE}/extensions$`));
+    await expect(page.getByText("No plugins are activated in this workspace yet")).toBeVisible();
 });
 
 test("an active plugin places its widget, navigation page and instance panel", async ({page}) => {
@@ -268,7 +427,7 @@ test("an active plugin places its widget, navigation page and instance panel", a
 
     // The plugin page appears in workspace navigation and renders its own frame.
     await page.getByRole("link", {name: "Servers (plugin Server status)"}).click();
-    await expect(page).toHaveURL(new RegExp(`${BASE}/extensions/pages/${plugin.ACTIVATION_ID}/servers$`));
+    await expect(page).toHaveURL(new RegExp(`${BASE}/plugin-pages/${plugin.ACTIVATION_ID}/servers$`));
     await expect(page.getByRole("heading", {level: 1, name: "Servers"})).toBeVisible();
     await expect(page.frameLocator("iframe[title='Servers']").getByText("All systems nominal.")).toBeVisible();
     await page.screenshot({path: `${OUTPUT}/plugin-page.png`, fullPage: true});

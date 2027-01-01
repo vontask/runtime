@@ -64,7 +64,7 @@ function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
             {pluginPages.map(({placement, label}) => (
                 <Link
                     key={`${placement.activation.id}:${placement.point.id}`}
-                    to="/$workspace/extensions/pages/$activationId/$pointId"
+                    to="/$workspace/plugin-pages/$activationId/$pointId"
                     params={{
                         workspace: slug,
                         activationId: placement.activation.id,
