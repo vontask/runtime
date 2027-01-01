@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -57,7 +58,8 @@ func (service *Service) invoke(
 	if err != nil {
 		outcome = "error"
 		if isRuntimeFailure(err) {
-			service.recordFailure(ctx, act, string(host.KindOf(err)), failureMessage(string(host.KindOf(err))))
+			kind := string(host.KindOf(err))
+			service.recordFailure(ctx, act, kind, failureDetail(err, kind))
 		}
 
 		return nil, err
@@ -109,6 +111,15 @@ func (service *Service) invoke(
 	}
 
 	return result, nil
+}
+
+func failureDetail(err error, kind string) string {
+	var typed *host.Error
+	if errors.As(err, &typed) && typed.Op == "open" && strings.TrimSpace(typed.Message) != "" {
+		return typed.Message
+	}
+
+	return failureMessage(kind)
 }
 
 func isRuntimeFailure(err error) bool {

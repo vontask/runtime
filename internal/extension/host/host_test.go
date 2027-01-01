@@ -1244,6 +1244,62 @@ func TestCompileDeadlineStopsLargeModule(t *testing.T) {
 	}
 }
 
+func TestConcurrentCompilationIsSharedAndBounded(t *testing.T) {
+	sharedRuntime := newTestRuntime(t, Config{})
+	builder := minimalModule(nil)
+	builder.types = append(builder.types, []byte{0x60, 0x00, 0x00})
+	emptyType := uint32(len(builder.types) - 1)
+
+	for range 12000 {
+		builder.funcs = append(builder.funcs, wasmFunc{typeIdx: emptyType, body: []byte{0x0b}})
+	}
+
+	source := builder.build()
+	const callers = 12
+	start := make(chan struct{})
+	failures := make(chan error, callers)
+
+	for range callers {
+		go func() {
+			<-start
+			module, err := sharedRuntime.Open(context.Background(), source, DefaultLimits())
+			if err == nil {
+				_ = module.Close(context.Background())
+			}
+
+			failures <- err
+		}()
+	}
+
+	close(start)
+
+	for range callers {
+		if err := <-failures; err != nil {
+			t.Fatalf("concurrent open: %v", err)
+		}
+	}
+
+	if attempts := sharedRuntime.compileAttempts.Load(); attempts != 1 {
+		t.Fatalf("compiled %d times for one digest, want 1", attempts)
+	}
+
+	for range maxConcurrentCompiles {
+		sharedRuntime.compiles <- struct{}{}
+	}
+
+	defer func() {
+		for range maxConcurrentCompiles {
+			<-sharedRuntime.compiles
+		}
+	}()
+
+	other := resultModule(`"other"`)
+	_, err := sharedRuntime.Open(context.Background(), other, DefaultLimits())
+	if KindOf(err) != KindLimit || !strings.Contains(err.Error(), "compilation refused") {
+		t.Fatalf("refused compilation kind = %v, err = %v", KindOf(err), err)
+	}
+}
+
 func openGuestModule(t *testing.T, runtime *Runtime, source []byte, limits Limits) *Module {
 	t.Helper()
 

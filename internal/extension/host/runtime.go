@@ -113,6 +113,18 @@ type Runtime struct {
 	inflight    int
 	idle        chan struct{}
 	nextID      atomic.Uint64
+
+	compiles        chan struct{}
+	compiling       map[cacheKey]*compileCall
+	compileAttempts atomic.Int64
+}
+
+// maxConcurrentCompiles bounds how many distinct modules may be compiled at the same time.
+const maxConcurrentCompiles = 2
+
+type compileCall struct {
+	done chan struct{}
+	err  error
 }
 
 type cacheKey struct {
@@ -165,6 +177,8 @@ func NewRuntime(ctx context.Context, config Config) (*Runtime, error) {
 		lru:         list.New(),
 		active:      make(map[uint64]context.CancelFunc),
 		idle:        closedChannel(),
+		compiles:    make(chan struct{}, maxConcurrentCompiles),
+		compiling:   make(map[cacheKey]*compileCall),
 	}
 
 	return runtime, nil
@@ -215,31 +229,101 @@ func (r *Runtime) Open(ctx context.Context, source []byte, limits Limits) (*Modu
 	pages := memoryPages(normalized.MemoryBytes)
 	key := cacheKey{digest: digest, pages: pages}
 
+	for {
+		r.mu.Lock()
+		if r.closed {
+			r.mu.Unlock()
+
+			return nil, hostError(KindClosed, "open", "runtime is shut down")
+		}
+
+		if entry := r.entries[key]; entry != nil {
+			r.touchLocked(entry)
+			entry.refs++
+			r.mu.Unlock()
+
+			return r.newModule(entry, normalized), nil
+		}
+
+		if call := r.compiling[key]; call != nil {
+			r.mu.Unlock()
+
+			select {
+			case <-call.done:
+				if call.err != nil {
+					if KindOf(call.err) == KindCancelled && ctx.Err() == nil {
+						continue
+					}
+
+					return nil, call.err
+				}
+
+				continue
+			case <-ctx.Done():
+				return nil, contextError(ctx)
+			}
+		}
+
+		call := &compileCall{done: make(chan struct{})}
+		r.compiling[key] = call
+		r.mu.Unlock()
+
+		entry, err := r.compileOnce(ctx, compiledSource, key, pages, tableBytes, call)
+		if err != nil {
+			return nil, err
+		}
+
+		return r.newModule(entry, normalized), nil
+	}
+}
+
+func (r *Runtime) compileOnce(
+	ctx context.Context,
+	source []byte,
+	key cacheKey,
+	pages uint32,
+	tableBytes int64,
+	call *compileCall,
+) (*cacheEntry, error) {
+	finish := func(err error) {
+		r.mu.Lock()
+		delete(r.compiling, key)
+		call.err = err
+		close(call.done)
+		r.mu.Unlock()
+	}
+
+	select {
+	case r.compiles <- struct{}{}:
+	default:
+		err := hostError(
+			KindLimit, "open", "compilation refused: %d compilations are already running", cap(r.compiles),
+		)
+		finish(err)
+
+		return nil, err
+	}
+	defer func() { <-r.compiles }()
+
 	r.mu.Lock()
 	if r.closed {
 		r.mu.Unlock()
+		err := hostError(KindClosed, "open", "runtime is shut down")
+		finish(err)
 
-		return nil, hostError(KindClosed, "open", "runtime is shut down")
-	}
-
-	if entry := r.entries[key]; entry != nil {
-		r.touchLocked(entry)
-		entry.refs++
-		r.mu.Unlock()
-
-		return r.newModule(entry, normalized), nil
+		return nil, err
 	}
 
 	b, err := r.acquireBucketLocked(ctx, pages)
 	if err != nil {
 		r.mu.Unlock()
+		finish(err)
 
 		return nil, err
 	}
-
 	r.mu.Unlock()
 
-	entry, compileErr := r.compile(ctx, compiledSource, key, b)
+	entry, compileErr := r.compile(ctx, source, key, b)
 
 	r.mu.Lock()
 	b.refs--
@@ -247,20 +331,23 @@ func (r *Runtime) Open(ctx context.Context, source []byte, limits Limits) (*Modu
 	if compileErr != nil {
 		cleanup := r.maybeCloseBucketLocked(b)
 		r.mu.Unlock()
+		finish(compileErr)
 		runCloseActions(ctx, cleanup)
 
 		return nil, compileErr
 	}
 
-	entry.size = estimateCompiledBytes(len(sourceCopy))
+	entry.size = estimateCompiledBytes(len(source))
 	entry.tableBytes = tableBytes
 
 	if r.closed {
 		cleanup := r.maybeCloseBucketLocked(b)
 		r.mu.Unlock()
 		runCloseActions(ctx, append(cleanup, closeAction{compiled: entry.compiled}))
+		err := hostError(KindClosed, "open", "runtime is shut down")
+		finish(err)
 
-		return nil, hostError(KindClosed, "open", "runtime is shut down")
+		return nil, err
 	}
 
 	if existing := r.entries[key]; existing != nil {
@@ -269,8 +356,9 @@ func (r *Runtime) Open(ctx context.Context, source []byte, limits Limits) (*Modu
 		existing.refs++
 		r.mu.Unlock()
 		runCloseActions(ctx, append(cleanup, closeAction{compiled: entry.compiled}))
+		finish(nil)
 
-		return r.newModule(existing, normalized), nil
+		return existing, nil
 	}
 
 	entry.refs = 1
@@ -284,8 +372,9 @@ func (r *Runtime) Open(ctx context.Context, source []byte, limits Limits) (*Modu
 	evicted := r.evictLocked()
 	r.mu.Unlock()
 	runCloseActions(ctx, evicted)
+	finish(nil)
 
-	return r.newModule(entry, normalized), nil
+	return entry, nil
 }
 
 func (r *Runtime) acquireBucketLocked(ctx context.Context, pages uint32) (*bucket, error) {
@@ -331,6 +420,7 @@ func (r *Runtime) acquireBucketLocked(ctx context.Context, pages uint32) (*bucke
 }
 
 func (r *Runtime) compile(ctx context.Context, source []byte, key cacheKey, b *bucket) (*cacheEntry, error) {
+	r.compileAttempts.Add(1)
 	compileCtx, cancel := context.WithTimeout(ctx, r.config.CompileDeadline)
 	defer cancel()
 
