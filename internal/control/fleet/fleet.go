@@ -73,6 +73,9 @@ type Registries interface {
 
 // Options holds what the fleet borrows from the rest of the control plane.
 type Options struct {
+	// Address is where agents reach the server.
+	Address string
+
 	Loader Loader
 
 	Reader Reader
@@ -145,6 +148,8 @@ type Options struct {
 type Handler struct {
 	pool *pgxpool.Pool
 
+	address string
+
 	loader Loader
 
 	reader Reader
@@ -206,6 +211,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 
 	return &Handler{
 		pool:          pool,
+		address:       options.Address,
 		subscriptions: options.Subscriptions,
 		loader:        options.Loader,
 		reader:        options.Reader,

@@ -37,6 +37,10 @@ services:
       RUNTIME_DATABASE_URL: postgres://runtime:${RUNTIME_DATABASE_PASSWORD}@postgres:5432/runtime?sslmode=disable
       RUNTIME_PUBLIC_URL: ${RUNTIME_PUBLIC_URL:?set the address users open}
       RUNTIME_SETUP_TOKEN: ${RUNTIME_SETUP_TOKEN:-}
+      # For a proxy that limits requests, and for agents that use another address.
+      RUNTIME_TRANSFER_REQUEST_BYTES: ${RUNTIME_TRANSFER_REQUEST_BYTES:-}
+      RUNTIME_TRANSFER_PART_BYTES: ${RUNTIME_TRANSFER_PART_BYTES:-}
+      RUNTIME_AGENT_URL: ${RUNTIME_AGENT_URL:-}
       # Addresses of your reverse proxy as this container sees them. Without them every caller shares its address.
       RUNTIME_TRUSTED_PROXIES: ${RUNTIME_TRUSTED_PROXIES:-}
       # One key on each line. Follow +docs/key-rotation.md to replace the key.

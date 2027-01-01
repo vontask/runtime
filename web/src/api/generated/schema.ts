@@ -11647,6 +11647,8 @@ export interface components {
         EnrolmentCreated: {
             enrolment: components["schemas"]["Enrolment"];
             token: string;
+            /** @description Address of this server that the agent should connect to. */
+            serverUrl: string;
         };
         /** @enum {string} */
         OperationKind: "deploy" | "start" | "stop" | "restart" | "reinstall" | "takeover" | "remove" | "erase" | "run-hooks";

@@ -1,6 +1,6 @@
 import {api, ApiError, isCode, settle, unwrap, type Schema} from "@/api/client";
 import type {FileAddress} from "@/api/queries";
-import {digestFile} from "@/features/assets/asset-upload";
+import {digestFile, retry} from "@/features/assets/asset-upload";
 import {sendBody} from "@/features/transfers/send-body";
 import {createMeter, sendContent} from "@/features/transfers/transfer-flow";
 
@@ -152,7 +152,7 @@ export function createQueue(workspaceId: string, instanceId: string, onStored: (
 
         try {
             // A cancellation needs the ID that the answer holds, so this request is never aborted.
-            transfer = await begin(item, digest);
+            transfer = await retry(() => begin(item, digest), signal);
         } catch (exception) {
             if (!isCode(exception, "transfer_unsupported")) {
                 throw exception;

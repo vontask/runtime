@@ -91,11 +91,14 @@ type job struct {
 	divergence *divergence
 
 	attempts int
+
+	// announced is set from a recorded failure or divergence until the next success.
+	announced bool
 }
 
 const jobColumns = `m.id, m.workspace_id, m.lease_id, m.url, m.branch, m.include_allowed, m.host_keys, m.version,
 	m.ciphertext, m.nonce, m.wrapped_key, m.key_nonce, coalesce(m.key_id, ''), m.revision, m.commit, m.fingerprint,
-	m.pending, m.accepted, m.divergence, m.attempts`
+	m.pending, m.accepted, m.divergence, m.attempts, m.announced`
 
 func scanJob(row pgx.CollectableRow) (*job, error) {
 	var found job
@@ -104,7 +107,7 @@ func scanJob(row pgx.CollectableRow) (*job, error) {
 		&found.id, &found.workspace, &found.lease, &found.address, &found.branch, &found.included, &found.hosts,
 		&found.version, &found.sealed.Ciphertext, &found.sealed.Nonce, &found.sealed.Wrapped, &found.sealed.Binding,
 		&found.sealed.KeyID, &found.revision, &found.commit, &found.fingerprint, &found.pending, &found.accepted,
-		&found.divergence, &found.attempts,
+		&found.divergence, &found.attempts, &found.announced,
 	)
 
 	return &found, err
@@ -581,7 +584,7 @@ func (handler *Handler) settle(ctx context.Context, claimed *job, reached positi
 		UPDATE mirrors SET checked_at = now(), next_at = now() + make_interval(secs => $3), attempts = 0,
 			failing_since = NULL, code = NULL, lease_id = NULL, leased_until = NULL, pending = NULL, accepted = NULL,
 			divergence = NULL, commit = $4, revision = $5, mirrored_at = coalesce(mirrored_at, now()), fingerprint = $6,
-			omissions = coalesce($7::jsonb, omissions)
+			omissions = coalesce($7::jsonb, omissions), announced = false
 		WHERE id = $1 AND lease_id = $2`
 
 	var omissions []byte
@@ -606,13 +609,11 @@ func (handler *Handler) settle(ctx context.Context, claimed *job, reached positi
 			return fmt.Errorf("record mirror: %w", err)
 		}
 
-		if tag.RowsAffected() == 0 || claimed.attempts < noticeAttempts {
+		if tag.RowsAffected() == 0 || !claimed.announced {
 			return nil
 		}
 
-		return note(ctx, tx, claimed, audit.Record{
-			Action: "mirror.recovered", Details: map[string]any{"attempts": claimed.attempts},
-		})
+		return note(ctx, tx, claimed, audit.Record{Action: "mirror.recovered", Details: map[string]any{}})
 	})
 }
 
@@ -620,7 +621,8 @@ func (handler *Handler) settle(ctx context.Context, claimed *job, reached positi
 func (handler *Handler) postpone(ctx context.Context, claimed *job, failure error) error {
 	const statement = `
 		UPDATE mirrors SET attempts = attempts + 1, next_at = now() + make_interval(secs => $3), code = $4,
-			failing_since = coalesce(failing_since, now()), lease_id = NULL, leased_until = NULL
+			failing_since = coalesce(failing_since, now()), lease_id = NULL, leased_until = NULL,
+			announced = announced OR $5
 		WHERE id = $1 AND lease_id = $2`
 
 	code := remote.Code(failure)
@@ -636,7 +638,9 @@ func (handler *Handler) postpone(ctx context.Context, claimed *job, failure erro
 	attempts := claimed.attempts + 1
 
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, statement, claimed.id, claimed.lease, backoff(attempts).Seconds(), code)
+		tag, err := tx.Exec(
+			ctx, statement, claimed.id, claimed.lease, backoff(attempts).Seconds(), code, attempts == noticeAttempts,
+		)
 
 		if err != nil {
 			return fmt.Errorf("postpone mirror: %w", err)

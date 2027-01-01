@@ -12,6 +12,7 @@ failure, and losing one never affects a deployment. The channel that carries ses
 - [Files](#files) - **Mandatory:** Paths, protected content, changes, and archives.
 - [Managed files](#managed-files) - **Mandatory:** What a change to a file of the active release requires.
 - [Auditing](#auditing) - **Mandatory:** What is recorded, and when.
+- [Proxies](#proxies) - **Mandatory:** Which requests a proxy can cut.
 - [Browser clients](#browser-clients) - **Mandatory:** Authentication, the event stream, transfers, and errors.
 - [SFTP](#sftp) - **Mandatory:** Remote file clients use the same sessions and rules.
 - [Several servers](#several-servers) - **Mandatory:** The setting that lets servers reach each other.
@@ -321,6 +322,26 @@ possible. Each one names the person, the instance, and the session or transfer.
 A change whose connection was lost leaves the request without a result. The agent journals every change it makes as
 `instance.file_changed` with the same session, so the outcome reaches the log once it reconnects. Listings are recorded
 only when they are refused.
+
+## Proxies
+
+A proxy can cut a request on which the server sends nothing for some time.
+
+| Request | Behaviour |
+| --- | --- |
+| Console stream, usage stream | A comment every 15 seconds without other output |
+| Workspace events | A comment every 5 seconds without other output |
+| Text, folder, move, and mode changes | Answer within 1 minute |
+| Search | Bounded by `RUNTIME_SEARCH_SECONDS_MAXIMUM`, at most 60 seconds |
+| Delete, copy, compress, extract, fetch, and the one-request upload of older agents | Silent until finished, for up to 6 hours |
+| Storage check | Silent for up to 4 minutes |
+| Storage acceptance | Silent for up to 30 minutes |
+| Backups, restores, and transfers | Asynchronous operations that clients poll |
+| Audit and access exports | Streamed |
+
+A cut closes the session, which cancels the machine's work. Use a connection without the proxy for work that takes
+longer than it waits, and check the folder before repeating a change. A folder download needs none of this, because it
+is a transfer.
 
 ## Browser clients
 

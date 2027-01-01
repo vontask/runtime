@@ -93,7 +93,7 @@ function isRepairable(exception: unknown): boolean {
 }
 
 /** Repeats a request that is safe to repeat. A server that still works on the last one is waited for. */
-async function retry<Result>(request: () => Promise<Result>, signal: AbortSignal): Promise<Result> {
+export async function retry<Result>(request: () => Promise<Result>, signal: AbortSignal): Promise<Result> {
     for (let failures = 0; ;) {
         let delay: number = BUSY_DELAY;
 

@@ -146,6 +146,31 @@ If `172.30.250.0/24` is already in use in your network, choose another private r
 You can use a proxy that you already run instead. It has to pass long responses on as they arrive, because consoles and progress are streamed, and send
 `X-Forwarded-For`. Set `RUNTIME_TRUSTED_PROXIES` to the address from which it reaches the server's container.
 
+### Proxies with request limits
+
+Some proxies and content delivery networks refuse large requests and give up on silent ones. Cloudflare, for example,
+[limits the time it waits for a response](https://developers.cloudflare.com/fundamentals/reference/connection-limits/)
+to about two minutes, and limits the size of a request according to your plan, 100 MB on the smaller ones. Tell Runtime
+the size, in bytes:
+
+```properties
+RUNTIME_TRANSFER_REQUEST_BYTES=100000000
+```
+
+Runtime then sends large files in parts that fit, and repeats parts that the proxy loses. A file that would need more
+than 9,000 such parts is refused before it is sent. With this figure that is a file above about 835 GiB.
+
+Some actions in the dashboard answer only when the work is done: deleting, copying, compressing, extracting, and
+fetching files on a machine, and checking or accepting storage. A proxy cuts those that take longer than it waits, and
+the work is cancelled. Do them through an address that reaches the server directly, and check the folder before you
+repeat one. Downloading a folder as an archive works through the proxy.
+
+If your machines can reach the server at a private address, set it, and the command for adding a machine uses it:
+
+```properties
+RUNTIME_AGENT_URL=https://runtime.internal.example.com
+```
+
 ## 4. Start the server
 
 ```sh
