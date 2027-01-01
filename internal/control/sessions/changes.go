@@ -341,53 +341,7 @@ func (handler *Handler) perform(
 ) (generated.FileChange, error) {
 	ctx := r.Context()
 
-	if encoded, err := json.Marshal(change.FileRequest); err != nil || len(encoded) > requestLimit {
-		return generated.FileChange{}, fault.Invalid("The paths are too long together. Name fewer of them at once.")
-	}
-
-	// No release owns anything in a volume.
-	change.managed = change.managed && change.Volume == ""
-
-	permissions := []access.Permission{access.FileWrite}
-
-	// Changing what a release owns is a change to configuration, even though it lasts only until the next deployment.
-	if change.managed {
-		permissions = append(permissions, access.ConfigWrite)
-	}
-
-	admitted, err := handler.admit(ctx, workspace, instance, permissions...)
-
-	if err == nil {
-		err = CheckVolume(ctx, handler.pool, instance, admitted.agent, change.Volume)
-	}
-
-	if err == nil && change.Action == protocol.FileFetch {
-		address, failure := outbound.CheckURL(change.URL)
-
-		if failure != nil {
-			var refusal *outbound.Error
-
-			if errors.As(failure, &refusal) {
-				err = fault.New(http.StatusUnprocessableEntity, refusal.Code, refusal.Message)
-			} else {
-				err = failure
-			}
-		} else {
-			change.source = outbound.Describe(address)
-			err = fleet.CheckMoving(ctx, handler.pool, admitted.instance)
-		}
-	}
-
-	if err != nil {
-		return generated.FileChange{}, err
-	}
-
-	// The check comes before the record of a change that could not happen.
-	if name, rule, covered := change.Protects(admitted.guard); covered {
-		return generated.FileChange{}, protections.Refuse(change.Volume, name, rule)
-	}
-
-	policies, err := handler.judge(ctx, admitted, change)
+	admitted, policies, err := handler.vet(ctx, workspace, instance, &change)
 
 	if err != nil {
 		return generated.FileChange{}, err
@@ -447,6 +401,65 @@ func (handler *Handler) perform(
 	}
 
 	return result, nil
+}
+
+// vet authorises a change and checks what can be known before an agent sees it. It returns the policies that allowed the
+// change, completes what the change says about its source, and ignores managed where it has no meaning.
+func (handler *Handler) vet(
+	ctx context.Context,
+	workspace uuid.UUID,
+	instance uuid.UUID,
+	change *change,
+) (visit, any, error) {
+	if encoded, err := json.Marshal(change.FileRequest); err != nil || len(encoded) > requestLimit {
+		return visit{}, nil, fault.Invalid("The paths are too long together. Name fewer of them at once.")
+	}
+
+	// No release owns anything in a volume.
+	change.managed = change.managed && change.Volume == ""
+
+	permissions := []access.Permission{access.FileWrite}
+
+	// Changing what a release owns is a change to configuration, even though it lasts only until the next deployment.
+	if change.managed {
+		permissions = append(permissions, access.ConfigWrite)
+	}
+
+	admitted, err := handler.admit(ctx, workspace, instance, permissions...)
+
+	if err == nil {
+		err = CheckVolume(ctx, handler.pool, instance, admitted.agent, change.Volume)
+	}
+
+	if err == nil && change.Action == protocol.FileFetch {
+		address, failure := outbound.CheckURL(change.URL)
+
+		if failure != nil {
+			var refusal *outbound.Error
+
+			if errors.As(failure, &refusal) {
+				err = fault.New(http.StatusUnprocessableEntity, refusal.Code, refusal.Message)
+			} else {
+				err = failure
+			}
+		} else {
+			change.source = outbound.Describe(address)
+			err = fleet.CheckMoving(ctx, handler.pool, admitted.instance)
+		}
+	}
+
+	if err != nil {
+		return visit{}, nil, err
+	}
+
+	// The check comes before the record of a change that could not happen.
+	if name, rule, covered := change.Protects(admitted.guard); covered {
+		return visit{}, nil, protections.Refuse(change.Volume, name, rule)
+	}
+
+	policies, err := handler.judge(ctx, admitted, *change)
+
+	return admitted, policies, err
 }
 
 // judge asks the gate about changes to files that a release owns. The agent refuses them when nobody asked for one.

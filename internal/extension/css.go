@@ -20,6 +20,9 @@ type CSSProblem struct {
 	Message string `json:"message"`
 }
 
+// MaxCSSProblems is the largest number of stylesheet problems returned for one source.
+const MaxCSSProblems = 1_000
+
 type cssFrame struct {
 	opener     byte
 	line       int
@@ -43,7 +46,9 @@ func ValidateCSS(source []byte, files []string, prefix string) ([]byte, []CSSPro
 	var problems []CSSProblem
 
 	addProblem := func(line int, message string) {
-		problems = append(problems, CSSProblem{Line: line, Message: message})
+		if len(problems) < MaxCSSProblems {
+			problems = append(problems, CSSProblem{Line: line, Message: message})
+		}
 	}
 
 	input := parse.NewInput(bytes.NewReader(source))

@@ -10,6 +10,7 @@ failure, and losing one never affects a deployment. The channel that carries ses
 - [Access](#access) - **Mandatory:** Permissions, what ends a session, and limits.
 - [Console](#console) - **Mandatory:** Recording, retention, streaming, and commands.
 - [Files](#files) - **Mandatory:** Paths, protected content, changes, and archives.
+- [File jobs](#file-jobs) - **Mandatory:** Long changes to files, which outlive the request that began them.
 - [Managed files](#managed-files) - **Mandatory:** What a change to a file of the active release requires.
 - [Auditing](#auditing) - **Mandatory:** What is recorded, and when.
 - [Proxies](#proxies) - **Mandatory:** Which requests a proxy can cut.
@@ -287,6 +288,79 @@ them to a search. The dashboard reads them and sends them with each search, so a
 If a saved limit exceeds a maximum that was lowered later, the answer has the maximum instead and names the limit in
 `lowered`.
 
+## File jobs
+
+Deleting, copying, compressing, extracting, and fetching take as long as the data requires. Each of them can therefore
+run as a **file job**, a record of the control plane that the agent carries out by itself. `POST /files/jobs` on an
+instance checks the request like any other change, stores the job, and answers `202`. From then on the job depends on
+neither the request, the person's sign-in, the server that accepted it, nor the connection to the agent. Moving,
+creating a folder, and changing a mode stay ordinary requests, because each is a single step on one filesystem and
+nothing can be moved between a volume and the live directory.
+
+The older requests `/files/delete`, `/files/copy`, `/files/compress`, `/files/extract`, and `/files/fetch` still work
+within one request and are deprecated. The dashboard and the CLI use jobs.
+
+**Starting.** An `Idempotency-Key` returns the job that the key has already started. An instance can have 20 unfinished
+jobs (`file_job_limit`). The agent works on two of one instance at once and four altogether, in the order in which they
+arrived. A job is refused with `agent_unreachable` while the agent is away, because nobody could say when it would
+start, and with `agent_unsupported` if the agent lacks the capability `file_jobs`.
+
+**States.** A job is `queued`, `running`, and then `succeeded`, `failed`, or `cancelled`. While it runs, its `phase` and
+progress say what the agent does:
+
+| Phase | Meaning | If the job is cancelled or fails now |
+| --- | --- | --- |
+| `preparing` | The result is written under a temporary name, or a deletion is checked | The temporary result is deleted, and nothing has changed |
+| `placing` | The instance is held for a moment while the result gets its name, or the named items lose theirs | A copy, archive, or fetched file is either complete in its place or absent. Items that were taken away are put back |
+| `erasing` | The content of deleted items is erased from the disk | What has not been erased is put back, and the job is `partial` |
+| `restoring` | A stopped deletion puts items back | It continues |
+
+An extraction puts its files in place one after another. If that fails midway, the files written so far stay and the job
+is `partial`. A cancelled extraction can also leave a target folder that it has created. An item that cannot return to
+its name, because something else has taken it meanwhile, gets the suffix `.restored-1`, and the `message` names it.
+
+**Progress.** `items` and `bytes` count what the phase has processed. The agent counts the work first and reports
+`totalItems` and `totalBytes` if that takes no more than three seconds and 200,000 items. The server that holds the
+agent's channel asks for news of all its jobs once a second, in one request, and writes the progress of a job every two
+seconds at most. `connected` is false if the agent has not reported for 30 seconds.
+
+**Access.** Starting needs the permissions of the same change in a single request. Whoever has `file.read` at the
+instance sees its jobs, as does the person or token that started one, and cancelling needs `file.write`. The paths and
+the message of a job that involves a protected path are shown only to its author. The author's access, holds,
+governance, and protected paths are checked again every five seconds. If any of them no longer allows the change, the
+job is cancelled with the code of that refusal. The agent puts nothing in place unless such a check succeeded within
+the last 30 seconds, so a job waits while the control plane is unreachable. Erasing is the exception, because the
+deletion has already taken effect.
+
+**Interruptions.** The agent records a job before it accepts it, and each step before it takes it.
+
+| Interruption | Outcome |
+| --- | --- |
+| The server stops | Another server, or the same one later, asks the agent how the job went |
+| The connection is lost | The job goes on up to the point where it needs consent, and a cancellation is delivered when the agent returns |
+| The agent stops while preparing | The next start deletes the remains and begins again |
+| The agent stops while placing | A copy, archive, or fetched file is recognised as complete or is made again. Items taken away by a deletion are put back, and the deletion begins again. An extraction fails with `outcome_unknown` and `partial`, and is never repeated |
+| The agent stops while erasing | Erasing continues |
+| The agent has lost its record | The job fails with `not_started` if the agent had never accepted it, and otherwise with `outcome_unknown` |
+| The agent never returns or is revoked | The job fails with `outcome_unknown` |
+| The instance is removed or moves to another machine | The job fails with `session_ended` |
+
+A job that has not finished after 24 hours ends with `file_job_expired`.
+
+**Coordination.** Only `placing` and `restoring` hold the instance, as [Files](#files) describes for every change, and a
+job waits for its turn instead of failing with `instance_busy`. A new job is refused while the instance moves or
+receives an import, and a running one fails when it would have to put something in place then. Items that have to be put
+back wait for the move or import to end.
+
+**History.** `GET /file-jobs` lists jobs, newest first, and filters by application or group (`scopeId`), by group with
+its included members (`groupId`), environment, agent, instance, action, and state. Records are deleted 30 days after the
+job ended. The audit log keeps its entries independently. There is no request that starts a job on several instances,
+because paths differ between them.
+
+The address of a fetch can contain a token. Only its scheme and host are stored as `source`. The agent needs the whole
+address to begin again after a restart, so it keeps it in the job's record, which only the agent's account can read, and
+deletes it when the job ends.
+
 ## Managed files
 
 A change to a file of the active release reaches the application without a draft, a release, or a deployment. It must
@@ -316,8 +390,12 @@ possible. Each one names the person, the instance, and the session or transfer.
 | `console.command_sent` | Before the agent receives the command. The text is never recorded, because it may hold a secret |
 | `file.read`, `file.downloaded` | Before content is returned, with the path, size, and whether it was rendered |
 | `file.searched` | Before results of a search are returned, with the root path, whether content was searched, the filters used, whether they were expressions, the limits, those that were reached, and the number of matches. The search text is not recorded |
+| `file.cancel_requested` | When somebody cancels a file job |
 | `file.change_requested` | Before the agent receives a change, with its paths and the policies that allowed it. For an upload as a transfer, when it begins. For a fetch, the source is recorded only as its scheme and host, never its path or query |
 | `file.written`, `file.uploaded`, `file.folder_created`, `file.moved`, `file.deleted`, `file.compressed`, `file.extracted`, `file.copied`, `file.fetched`, `file.mode_changed` | After the change |
+
+Records about a [file job](#file-jobs) have its ID as `sessionId` and `background` set. The record of its end names the
+person who started it, and has `partial` set if some of an unsuccessful change remains.
 
 A change whose connection was lost leaves the request without a result. The agent journals every change it makes as
 `instance.file_changed` with the same session, so the outcome reaches the log once it reconnects. Listings are recorded
@@ -333,7 +411,8 @@ A proxy can cut a request on which the server sends nothing for some time.
 | Workspace events | A comment every 5 seconds without other output |
 | Text, folder, move, and mode changes | Answer within 1 minute |
 | Search | Bounded by `RUNTIME_SEARCH_SECONDS_MAXIMUM`, at most 60 seconds |
-| Delete, copy, compress, extract, fetch, and the one-request upload of older agents | Silent until finished, for up to 6 hours |
+| File jobs | Answer within 15 seconds. Clients poll for the result |
+| The deprecated requests to delete, copy, compress, extract, and fetch, and the one-request upload of older agents | Silent until finished, for up to 6 hours |
 | Storage check | Silent for up to 4 minutes |
 | Storage acceptance | Silent for up to 30 minutes |
 | Backups, restores, and transfers | Asynchronous operations that clients poll |

@@ -17,6 +17,7 @@ import {FilePage} from "./file-editor";
 import {FileList} from "./file-list";
 import {joinPath, listCrumbs, splitPath, writeSearch} from "./file-path";
 import {FileSearch} from "./file-search";
+import {JobList} from "./job-list";
 import {createQueue, isActive, type UploadQueue} from "./file-upload";
 import {ProtectedPaths} from "./protected-paths";
 import {useTerms, type SessionAccess, type SessionProvider} from "./session-access";
@@ -75,6 +76,7 @@ export function FilesView({instance, access, provider}: ViewProps): ReactElement
             <PlaceLinks instanceId={instance.id} volumes={volumes} current={volume} />
             <FileCrumbs key={volume ?? ""} instanceId={instance.id} folder={folder} file={file} volume={volume} />
             <UploadList instance={instance} access={access} items={uploads} queue={queue} />
+            <JobList instanceId={instance.id} access={access} />
             <DownloadList instanceId={instance.id} downloads={downloads} />
             {file === undefined
                 ? <FolderPage key={`${volume ?? ""}:${folder}`} place={place} queue={queue} onOpen={openFile} />

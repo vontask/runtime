@@ -123,7 +123,7 @@ func (handler *Handler) authorise(ctx context.Context, source database.Source, t
 		return nil
 	}
 
-	if err := Usable(ctx, source, transfer.Author); err != nil {
+	if err := access.Usable(ctx, source, transfer.Author); err != nil {
 		return err
 	}
 
@@ -159,29 +159,6 @@ func (handler *Handler) authorise(ctx context.Context, source database.Source, t
 func (end *End) restricted(purpose string) bool {
 	return end.Kind == KindAgent && purpose != PurposeRelocate && purpose != PurposeClone &&
 		(end.Permission == access.FileRead || end.Permission == access.FileWrite)
-}
-
-// Usable refuses a token that has been revoked or has expired since it began something. Other authors only lose grants.
-func Usable(ctx context.Context, source database.Source, author access.Principal) error {
-	const statement = `
-		SELECT EXISTS (
-			SELECT 1 FROM tokens WHERE id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()))`
-
-	if author.Kind != access.KindToken {
-		return nil
-	}
-
-	var usable bool
-
-	if err := source.QueryRow(ctx, statement, author.ID).Scan(&usable); err != nil {
-		return fmt.Errorf("read token: %w", err)
-	}
-
-	if !usable {
-		return fault.Forbidden("The token that began this transfer has been revoked or has expired.")
-	}
-
-	return nil
 }
 
 // withdrawn reports whether an error of authorise means that the author has lost the permission.

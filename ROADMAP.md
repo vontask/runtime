@@ -541,7 +541,7 @@ and credentials. No feature that uses it may need object storage, which only tak
 - [x] Limits for transfers and archives set by the operator, instead of fixed ceilings
 - [ ] **Partial:** Operation behind a proxy that limits requests. Parts fit a configured size, uploads resume through
   gateway failures and lost completions, and agents can be given another address. Verified with a test proxy and the CLI.
-  Long file changes and storage acceptance still need a connection without the proxy
+  Long file changes are background jobs. Storage acceptance still needs a connection without the proxy
 
 **Faster routes.** Not needed before instances move:
 
@@ -602,6 +602,12 @@ The API document and the ledger of audit actions are shared. The first workstrea
   `internal/control/sessions/search_test.go`, `web/tests/unit/file-search.test.ts`)
 - [x] SFTP for conventional clients and scripts, with Runtime identities, instance permissions, and auditing. Runtime
   itself never depends on it
+- [x] Deleting, copying, compressing, extracting, and fetching as background jobs with progress, cancellation, and
+  history. **Verified:** jobs that outlive their author's sign-in, a restart of every server, a restart of the agent, and
+  a cancellation while the agent is away; what remains after cancelling each kind; recovery from each recorded step;
+  permissions, isolation, idempotency, protected paths, and withdrawn access; and the CLI and dashboard
+  (`internal/control/sessions/jobs_test.go`, `internal/agent/jobs_test.go`, `internal/agent/files/withdraw_test.go`,
+  `internal/command/command_test.go`, `web/tests/unit/jobs.test.ts`, `web/tests/live/sessions.spec.ts`)
 - [x] Personal SSH keys for file access
 - [x] Fetching a remote file into an instance, with internal addresses refused. **Verified:** an agent-side guarded
   client accepts only HTTP and HTTPS, refuses credentials in the address, proxies, private, loopback, link-local,

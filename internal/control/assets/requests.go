@@ -820,7 +820,7 @@ func (errand Errand) admit(ctx context.Context, source database.Source, origin o
 		return nil
 	}
 
-	if err := transfers.Usable(ctx, source, author); err != nil {
+	if err := access.Usable(ctx, source, author); err != nil {
 		return err
 	}
 

@@ -18,7 +18,6 @@ import (
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
-	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -128,7 +127,7 @@ func (handler *Handler) judge(
 	author := access.Current(ctx)
 
 	if author.Kind != access.KindSystem {
-		if err := transfers.Usable(ctx, tx, author); err != nil {
+		if err := access.Usable(ctx, tx, author); err != nil {
 			return err
 		}
 

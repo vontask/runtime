@@ -95,6 +95,8 @@ type Handler struct {
 
 	// people counts the open sessions of each person.
 	people map[uuid.UUID]int
+
+	jobs *follower
 }
 
 func NewHandler(pool *pgxpool.Pool, exchange *Exchange, options Options) *Handler {
@@ -102,7 +104,7 @@ func NewHandler(pool *pgxpool.Pool, exchange *Exchange, options Options) *Handle
 		options.Searches = Searches{Usual: filesearch.Usual(), Highest: filesearch.Permitted()}
 	}
 
-	return &Handler{Options: options, pool: pool, exchange: exchange, people: map[uuid.UUID]int{}}
+	return &Handler{Options: options, pool: pool, exchange: exchange, people: map[uuid.UUID]int{}, jobs: newFollower()}
 }
 
 // visit is what one caller may do with one instance, as decided when the request arrived.
@@ -412,15 +414,9 @@ func (handler *Handler) watch(r *http.Request, admitted visit, opened *passage) 
 
 // recheck repeats every check that admitted the session. One that cannot be made counts as failed.
 func (handler *Handler) recheck(r *http.Request, admitted visit) error {
-	const current = `
-		SELECT EXISTS (SELECT 1 FROM instances
-			WHERE id = $1 AND agent_id = $2 AND placement = $3 AND removed_at IS NULL)`
-
 	ctx, cancel := context.WithTimeout(r.Context(), checkTimeout)
 
 	defer cancel()
-
-	var placed bool
 
 	var err error
 
@@ -431,8 +427,28 @@ func (handler *Handler) recheck(r *http.Request, admitted visit) error {
 	}
 
 	if err == nil {
-		err = handler.authorise(ctx, admitted)
+		err = handler.confirm(ctx, admitted)
 	}
+
+	var failure *fault.Error
+
+	if err != nil && !errors.As(err, &failure) {
+		return fault.Unavailable("session_unverified", "Your access could not be confirmed. Try again.", err)
+	}
+
+	return err
+}
+
+// confirm repeats the checks of admit for the principal of the context. An error that is no fault only means that a check
+// could not be made.
+func (handler *Handler) confirm(ctx context.Context, admitted visit) error {
+	const current = `
+		SELECT EXISTS (SELECT 1 FROM instances
+			WHERE id = $1 AND agent_id = $2 AND placement = $3 AND removed_at IS NULL)`
+
+	var placed bool
+
+	err := handler.authorise(ctx, admitted)
 
 	if err == nil && admitted.files() {
 		var permitted protections.Access
@@ -453,18 +469,11 @@ func (handler *Handler) recheck(r *http.Request, admitted visit) error {
 		err = handler.pool.QueryRow(ctx, current, admitted.instance, admitted.agent, admitted.placement).Scan(&placed)
 	}
 
-	var failure *fault.Error
-
-	switch {
-	case errors.As(err, &failure):
-		return failure
-	case err != nil:
-		return fault.Unavailable("session_unverified", "Your access could not be confirmed. Try again.", err)
-	case !placed:
+	if err == nil && !placed {
 		return fault.Conflict(codeEnded, "The instance was removed or placed on another agent.")
-	default:
-		return nil
 	}
+
+	return err
 }
 
 func (handler *Handler) enter(person uuid.UUID) bool {

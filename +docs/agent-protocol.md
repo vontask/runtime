@@ -518,6 +518,15 @@ change in place is the exception: it takes the instance as an operation does, fo
 position when it is opened again. Whatever has to survive a lost connection, such as a large file, uses a transfer with
 requests of its own instead of the channel.
 
+**File jobs.** A [file job](instance-sessions.md#file-jobs) is handed over in a session with the access `file.job`, whose
+ID is the job's own and whose `until` is when it must have ended. The agent records the job in `jobs/`, answers with a
+`JobReport`, and carries it out without the session. Sending the same ID again returns the job that exists. The server
+follows jobs in one session with the access `file.jobs` for the whole agent. Each order in it extends the period in which
+a job may change its instance, stops the job with a code, or lets the agent delete the record of a job whose end the
+server has stored. The reply has a report for each remaining job, with the state `unknown` if the agent has no record of
+it. The agent deletes records that nobody asks about two days after the job began. Agents offer this with the
+capability `file_jobs`.
+
 **Several servers.** The server that holds an agent's channel records so in the database and confirms it every 5
 seconds. Another server that receives a session for that agent forwards it there, over a connection for that session
 alone with windows of its own. A record that has not been confirmed for 30 seconds is ignored. If the holder has gone,

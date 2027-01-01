@@ -1792,6 +1792,111 @@ func (e ExtensionPackageVersionState) Valid() bool {
 	}
 }
 
+// Defines values for FileJobAction.
+const (
+	FileJobCompress FileJobAction = "compress"
+	FileJobCopy     FileJobAction = "copy"
+	FileJobDelete   FileJobAction = "delete"
+	FileJobExtract  FileJobAction = "extract"
+	FileJobFetch    FileJobAction = "fetch"
+)
+
+// Valid indicates whether the value is a known member of the FileJobAction enum.
+func (e FileJobAction) Valid() bool {
+	switch e {
+	case FileJobCompress:
+		return true
+	case FileJobCopy:
+		return true
+	case FileJobDelete:
+		return true
+	case FileJobExtract:
+		return true
+	case FileJobFetch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileJobCreateAction.
+const (
+	StartFileCompress FileJobCreateAction = "compress"
+	StartFileCopy     FileJobCreateAction = "copy"
+	StartFileDelete   FileJobCreateAction = "delete"
+	StartFileExtract  FileJobCreateAction = "extract"
+	StartFileFetch    FileJobCreateAction = "fetch"
+)
+
+// Valid indicates whether the value is a known member of the FileJobCreateAction enum.
+func (e FileJobCreateAction) Valid() bool {
+	switch e {
+	case StartFileCompress:
+		return true
+	case StartFileCopy:
+		return true
+	case StartFileDelete:
+		return true
+	case StartFileExtract:
+		return true
+	case StartFileFetch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileJobPhase.
+const (
+	FileJobErasing   FileJobPhase = "erasing"
+	FileJobPlacing   FileJobPhase = "placing"
+	FileJobPreparing FileJobPhase = "preparing"
+	FileJobRestoring FileJobPhase = "restoring"
+)
+
+// Valid indicates whether the value is a known member of the FileJobPhase enum.
+func (e FileJobPhase) Valid() bool {
+	switch e {
+	case FileJobErasing:
+		return true
+	case FileJobPlacing:
+		return true
+	case FileJobPreparing:
+		return true
+	case FileJobRestoring:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileJobState.
+const (
+	FileJobCancelled FileJobState = "cancelled"
+	FileJobFailed    FileJobState = "failed"
+	FileJobQueued    FileJobState = "queued"
+	FileJobRunning   FileJobState = "running"
+	FileJobSucceeded FileJobState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the FileJobState enum.
+func (e FileJobState) Valid() bool {
+	switch e {
+	case FileJobCancelled:
+		return true
+	case FileJobFailed:
+		return true
+	case FileJobQueued:
+		return true
+	case FileJobRunning:
+		return true
+	case FileJobSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileKind.
 const (
 	EntryFile   FileKind = "file"
@@ -8924,6 +9029,131 @@ type FileInput struct {
 	Text       *string `json:"text,omitempty"`
 }
 
+// FileJob defines model for FileJob.
+type FileJob struct {
+	Action        FileJobAction      `json:"action"`
+	AgentID       openapi_types.UUID `json:"agentId"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Bytes Content that the current phase has processed.
+	Bytes int64 `json:"bytes"`
+
+	// Cancelling Somebody asked the job to stop and it has not ended yet.
+	Cancelling bool `json:"cancelling"`
+
+	// Changed Files that were written, or named items that were deleted.
+	Changed int `json:"changed"`
+
+	// Code Why the job did not succeed. `outcome_unknown` means that nobody can say how it ended.
+	Code *string `json:"code,omitempty"`
+
+	// Concealed A protected path is involved and somebody else started the job, so its paths and message are left out.
+	Concealed bool `json:"concealed"`
+
+	// Connected Whether the agent reported on the job recently. Without contact, an unfinished job keeps the progress that was last known. Always true once it has finished.
+	Connected bool      `json:"connected"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Digest A SHA-256 digest in lowercase hexadecimal.
+	Digest        *ContentDigest     `json:"digest,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// ExpiresAt An unfinished job ends at this time.
+	ExpiresAt  time.Time  `json:"expiresAt"`
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+
+	// ID Also names the change in the audit log, as `sessionId`.
+	ID         openapi_types.UUID `json:"id"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+
+	// Items Files and folders that the current phase has processed.
+	Items   int64   `json:"items"`
+	Managed bool    `json:"managed"`
+	Message *string `json:"message,omitempty"`
+
+	// Partial The job ended early and part of its effect remains, or may remain.
+	Partial bool    `json:"partial"`
+	Path    *string `json:"path,omitempty"`
+
+	// Paths At most 100.
+	Paths *[]string `json:"paths,omitempty"`
+
+	// Phase `preparing` reads and writes beside the destination, where nothing is visible yet. `placing` puts the result in place or takes the deleted items out of it. `erasing` frees the space of deleted items. `restoring` puts back what a stopped deletion has not erased.
+	Phase   *FileJobPhase `json:"phase,omitempty"`
+	Replace bool          `json:"replace"`
+
+	// Result Where the new file or folder is. A fetch into a folder decides it itself.
+	Result *string `json:"result,omitempty"`
+
+	// Skipped Links, special files, and files with secrets that an archive leaves out.
+	Skipped int `json:"skipped"`
+
+	// Source The scheme and host of a fetched address.
+	//
+	// Example: https://example.com
+	Source    *string    `json:"source,omitempty"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+
+	// State `queued` and `running` are unfinished. `failed` and `cancelled` may have had a partial effect, see `partial`.
+	State  FileJobState `json:"state"`
+	Target *string      `json:"target,omitempty"`
+
+	// TotalBytes Absent when it is unknown or would take long to count.
+	TotalBytes *int64 `json:"totalBytes,omitempty"`
+
+	// TotalItems Absent when it is unknown or would take long to count.
+	TotalItems *int64  `json:"totalItems,omitempty"`
+	Volume     *string `json:"volume,omitempty"`
+}
+
+// FileJobAction defines model for FileJobAction.
+type FileJobAction string
+
+// FileJobCreate defines model for FileJobCreate.
+type FileJobCreate struct {
+	// Action Copying and compressing can put a secret where another tool would read it.
+	Action FileJobCreateAction `json:"action"`
+
+	// Digest The SHA-256 digest that fetched content must have.
+	Digest *string `json:"digest,omitempty"`
+
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+
+	// Path The source of a copy, the archive to extract, or the destination of a fetch.
+	Path *string `json:"path,omitempty"`
+
+	// Paths What to delete or compress.
+	Paths *[]LivePath `json:"paths,omitempty"`
+
+	// Replace Replace existing files. A deletion has no such choice.
+	Replace *bool `json:"replace,omitempty"`
+
+	// Target The destination of a copy, the new archive, or the folder to extract into.
+	Target *string `json:"target,omitempty"`
+
+	// URL The public HTTP or HTTPS address to fetch, without credentials. The job keeps only its scheme and host.
+	URL *string `json:"url,omitempty"`
+}
+
+// FileJobCreateAction Copying and compressing can put a secret where another tool would read it.
+type FileJobCreateAction string
+
+// FileJobPage defines model for FileJobPage.
+type FileJobPage struct {
+	Items      []FileJob `json:"items"`
+	NextCursor *string   `json:"nextCursor,omitempty"`
+}
+
+// FileJobPhase `preparing` reads and writes beside the destination, where nothing is visible yet. `placing` puts the result in place or takes the deleted items out of it. `erasing` frees the space of deleted items. `restoring` puts back what a stopped deletion has not erased.
+type FileJobPhase string
+
+// FileJobState `queued` and `running` are unfinished. `failed` and `cancelled` may have had a partial effect, see `partial`.
+type FileJobState string
+
 // FileKind defines model for FileKind.
 type FileKind string
 
@@ -14861,6 +15091,9 @@ type EnvironmentPath = openapi_types.UUID
 // ExtensionPackageID defines model for ExtensionPackageId.
 type ExtensionPackageID = string
 
+// FileJobPath defines model for FileJobPath.
+type FileJobPath = openapi_types.UUID
+
 // FilePath defines model for FilePath.
 type FilePath = string
 
@@ -15626,6 +15859,27 @@ type ListExtensionLogsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListFileJobsParams defines parameters for ListFileJobs.
+type ListFileJobsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Covers everything beneath the scope.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Also covers the members that the group includes.
+	GroupID       *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	AgentID       *AgentFilter        `form:"agentId,omitempty" json:"agentId,omitempty"`
+	InstanceID    *InstanceFilter     `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	Action        *FileJobAction      `form:"action,omitempty" json:"action,omitempty"`
+
+	// State Keep jobs in any of these states.
+	State *[]FileJobState `form:"state,omitempty" json:"state,omitempty"`
+}
+
 // ListGrantsParams defines parameters for ListGrants.
 type ListGrantsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -15816,6 +16070,15 @@ type FetchFileParams struct {
 type CreateFolderParams struct {
 	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
+// StartFileJobParams defines parameters for StartFileJob.
+type StartFileJobParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ChangeFileModeParams defines parameters for ChangeFileMode.
@@ -16826,22 +17089,35 @@ type CommandInstanceJSONRequestBody = InstanceCommand
 type SendConsoleCommandJSONRequestBody = ConsoleCommand
 
 // CompressFilesJSONRequestBody defines body for CompressFiles for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CompressFilesJSONRequestBody = FileCompress
 
 // CopyFileJSONRequestBody defines body for CopyFile for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CopyFileJSONRequestBody = FileCopy
 
 // DeleteFilesJSONRequestBody defines body for DeleteFiles for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type DeleteFilesJSONRequestBody = FileDelete
 
 // ExtractFileJSONRequestBody defines body for ExtractFile for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type ExtractFileJSONRequestBody = FileExtract
 
 // FetchFileJSONRequestBody defines body for FetchFile for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type FetchFileJSONRequestBody = FileFetch
 
 // CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
 type CreateFolderJSONRequestBody = FolderCreate
+
+// StartFileJobJSONRequestBody defines body for StartFileJob for application/json ContentType.
+type StartFileJobJSONRequestBody = FileJobCreate
 
 // ChangeFileModeJSONRequestBody defines body for ChangeFileMode for application/json ContentType.
 type ChangeFileModeJSONRequestBody = FileMode
@@ -17778,6 +18054,15 @@ type ServerInterface interface {
 	// ListAvailablePlugins List installed plugins that the workspace can activate.
 	// (GET /workspaces/{workspaceId}/extensions/available)
 	ListAvailablePlugins(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListFileJobs List file jobs, newest first.
+	// (GET /workspaces/{workspaceId}/file-jobs)
+	ListFileJobs(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListFileJobsParams)
+	// GetFileJob Read the state, progress, and result of a file job.
+	// (GET /workspaces/{workspaceId}/file-jobs/{fileJobId})
+	GetFileJob(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, fileJobID FileJobPath)
+	// CancelFileJob Ask a file job to stop.
+	// (POST /workspaces/{workspaceId}/file-jobs/{fileJobId}/cancel)
+	CancelFileJob(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, fileJobID FileJobPath)
 	// ListGrants List grants the caller may manage.
 	// (GET /workspaces/{workspaceId}/grants)
 	ListGrants(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListGrantsParams)
@@ -17900,6 +18185,8 @@ type ServerInterface interface {
 	ListFiles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params ListFilesParams)
 	// CompressFiles Pack files and folders into a new archive.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CompressFiles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params CompressFilesParams)
 	// DownloadFile Download a file.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/files/content)
@@ -17909,19 +18196,30 @@ type ServerInterface interface {
 	UploadFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params UploadFileParams)
 	// CopyFile Copy a file or folder within the live directory or one volume.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CopyFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params CopyFileParams)
 	// DeleteFiles Delete files and folders with everything in them.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	DeleteFiles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params DeleteFilesParams)
 	// ExtractFile Unpack an archive into a folder.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ExtractFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params ExtractFileParams)
 	// FetchFile Download a public HTTP or HTTPS address into a file or folder.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch)
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	FetchFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params FetchFileParams)
 	// CreateFolder Create a folder in an existing one.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders)
 	CreateFolder(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params CreateFolderParams)
+	// StartFileJob Start deleting, copying, compressing, extracting, or fetching files in the background.
+	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/jobs)
+	StartFileJob(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params StartFileJobParams)
 	// ChangeFileMode Change the permission bits of a file or folder.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/mode)
 	ChangeFileMode(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params ChangeFileModeParams)
@@ -28298,6 +28596,222 @@ func (siw *ServerInterfaceWrapper) ListAvailablePlugins(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ListFileJobs operation middleware
+func (siw *ServerInterfaceWrapper) ListFileJobs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFileJobsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "groupId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupId", r.URL.Query(), &params.GroupID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "agentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "agentId", r.URL.Query(), &params.AgentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "agentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFileJobs(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFileJob operation middleware
+func (siw *ServerInterfaceWrapper) GetFileJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileJobId" -------------
+	var fileJobID FileJobPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileJobId", r.PathValue("fileJobId"), &fileJobID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileJobId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFileJob(w, r, workspaceID, fileJobID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelFileJob operation middleware
+func (siw *ServerInterfaceWrapper) CancelFileJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileJobId" -------------
+	var fileJobID FileJobPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileJobId", r.PathValue("fileJobId"), &fileJobID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileJobId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelFileJob(w, r, workspaceID, fileJobID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListGrants operation middleware
 func (siw *ServerInterfaceWrapper) ListGrants(w http.ResponseWriter, r *http.Request) {
 
@@ -30646,6 +31160,78 @@ func (siw *ServerInterfaceWrapper) CreateFolder(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateFolder(w, r, workspaceID, instanceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartFileJob operation middleware
+func (siw *ServerInterfaceWrapper) StartFileJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StartFileJobParams
+
+	// ------------- Optional query parameter "volume" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "volume", r.URL.Query(), &params.Volume, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "volume"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "volume", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartFileJob(w, r, workspaceID, instanceID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40420,6 +41006,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/transfers", wrapper.BeginFileTransfer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/folders", wrapper.CreateFolder)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/move", wrapper.MoveFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/jobs", wrapper.StartFileJob)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/file-jobs", wrapper.ListFileJobs)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/file-jobs/{fileJobId}", wrapper.GetFileJob)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/file-jobs/{fileJobId}/cancel", wrapper.CancelFileJob)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/delete", wrapper.DeleteFiles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/compress", wrapper.CompressFiles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/extract", wrapper.ExtractFile)

@@ -31,6 +31,8 @@ const (
 
 	codeBusy = "instance_busy"
 
+	codeMoving = "instance_moving"
+
 	codeStopped = "instance_stopped"
 )
 
@@ -94,6 +96,14 @@ func (agent *Agent) serve(ctx context.Context, stream *channel.Stream) {
 		return
 	}
 
+	if session.Access == protocol.AccessFileJobs {
+		if err := agent.account(stream, session); err != nil {
+			agent.dismiss(stream, session, err)
+		}
+
+		return
+	}
+
 	item, err := agent.recognise(session)
 
 	if err == nil && !agent.admission.enter(session.InstanceID) {
@@ -127,6 +137,8 @@ func (agent *Agent) serve(ctx context.Context, stream *channel.Stream) {
 		err = agent.browse(scope, stream, item, session)
 	case session.Access == protocol.AccessFileWrite && session.File != nil:
 		err = agent.alter(scope, stream, item, session)
+	case session.Access == protocol.AccessFileJob:
+		err = agent.engage(scope, stream, session)
 	default:
 		err = &files.Refusal{Code: codeInvalid, Message: "The session has no such access."}
 	}
@@ -157,6 +169,17 @@ func (agent *Agent) dismiss(stream *channel.Stream, session protocol.Session, er
 // recognise returns the instance only while this agent holds the placement that the session was opened for. It never
 // adds one.
 func (agent *Agent) recognise(session protocol.Session) (*instance, error) {
+	item, err := agent.placed(session)
+
+	if err == nil && !agent.clock.Now().Before(session.ExpiresAt) {
+		return nil, &files.Refusal{Code: codeEnded, Message: "The session has expired."}
+	}
+
+	return item, err
+}
+
+// placed is recognise for work that continues without contact, whose session may have expired.
+func (agent *Agent) placed(session protocol.Session) (*instance, error) {
 	agent.mutex.Lock()
 
 	item := agent.instances[session.InstanceID]
@@ -176,10 +199,6 @@ func (agent *Agent) recognise(session protocol.Session) (*instance, error) {
 	if item.vacated || item.settled.Fenced > 0 || item.fence > item.settled.Placement ||
 		item.settled.Placement != session.Placement {
 		return nil, ended
-	}
-
-	if !agent.clock.Now().Before(session.ExpiresAt) {
-		return nil, &files.Refusal{Code: codeEnded, Message: "The session has expired."}
 	}
 
 	return item, nil

@@ -148,6 +148,9 @@ const CapabilityLive Capability = "live"
 // CapabilitySearch means that the agent accepts regular expressions, letter case, and limits in a search of files.
 const CapabilitySearch Capability = "file_search"
 
+// CapabilityFileJobs means that the agent carries out changes to files that outlive the session that began them.
+const CapabilityFileJobs Capability = "file_jobs"
+
 // CapabilityChangeHooks means that the agent carries out KindRunHooks.
 const CapabilityChangeHooks Capability = "change_hooks"
 

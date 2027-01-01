@@ -472,7 +472,7 @@ func TestExtensions(t *testing.T) {
 	session := stack.extensionSession()
 
 	// With nothing installed there is no active theme and extensions are enabled.
-	if status, body, _ := session.public("/api/v1/extensions/theme/active", nil); status != http.StatusNoContent || len(body) != 0 {
+	if status, _, body := session.public("/api/v1/extensions/theme/active", nil); status != http.StatusNoContent || len(body) != 0 {
 		t.Fatalf("active theme with nothing installed: %d %s", status, body)
 	}
 
