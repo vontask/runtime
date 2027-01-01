@@ -274,6 +274,7 @@ func (stack *stack) start(dashboard string) {
 		"RUNTIME_SETUP_TOKEN=" + setup,
 		"RUNTIME_LOG_LEVEL=debug",
 		"RUNTIME_DASHBOARD_DIR=" + dashboard,
+		"RUNTIME_ASSET_DIRECTORY=" + filepath.Join(stack.directory, "assets"),
 	})
 
 	stack.wait("the server to become ready", func() (bool, error) {

@@ -304,10 +304,11 @@ placed using only public interfaces.
 - [ ] **Partial:** Reviewed adoption of discovered files. An import creates a draft for an application, a group, or the
   workspace, and a release resolves it. A binary is requested for asset storage first. Files with credentials are
   refused. The whole path has not run with a real agent yet
-- [ ] Automatic adoption of new files where policy asks for it
-- [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works, agents offer the files that their
-  policy bundle asks for, and both the import of a discovered file and a changed binary request an upload. A version
-  under a new file name is proposed as one replacement. Both sides are tested separately, not together
+- [x] Automatic adoption of new files where policy asks for it, from a running agent to a deployment. New files with
+  credentials always wait for a person
+- [x] Changed and discovered binaries in asset storage. Agents upload the files that their policy bundle asks for, for a
+  changed binary as well as for the import or adoption of a discovered one. A version under a new file name is proposed
+  as one replacement. An end-to-end test covers a changed binary, and integration tests cover the other cases
 - [ ] **Partial:** Adoption of detected credentials as secrets, with references left in the configuration. Policies with
   `credentials: adopt` do it for structured and dedicated files, from a running agent to the published revision. People
   cannot yet adopt, map, or except a single withheld credential

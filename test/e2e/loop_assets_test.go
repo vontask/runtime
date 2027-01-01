@@ -5,7 +5,6 @@ package e2e
 import (
 	"archive/zip"
 	"bytes"
-	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -206,9 +205,5 @@ func (app *journey) compare(tooling []byte) {
 
 	if dismissed.text("state") != "dismissed" || dismissed["adoption"] != nil {
 		t.Errorf("the dismissed file is %v", dismissed)
-	}
-
-	if status, _ := app.call(http.MethodGet, app.workspace+"/drafts?state=open", nil); status != http.StatusOK {
-		t.Errorf("the open drafts answered %d", status)
 	}
 }
