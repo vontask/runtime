@@ -53,7 +53,9 @@ func TestExtensionNewKinds(t *testing.T) {
 			if !wantTheme {
 				hasBackend := manifest.Backend != ""
 				hasDashboard := manifest.Dashboard != nil
-				if hasBackend != (kind == "backend" || kind == "plugin") || hasDashboard != (kind == "dashboard" || kind == "plugin") {
+				expectBackend := kind == "backend" || kind == "plugin"
+				expectDashboard := kind == "dashboard" || kind == "plugin"
+				if hasBackend != expectBackend || hasDashboard != expectDashboard {
 					t.Fatalf("template shape mismatch: backend=%s dashboard=%v", manifest.Backend, manifest.Dashboard)
 				}
 			}

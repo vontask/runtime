@@ -39,7 +39,12 @@ func call(t *testing.T, app *plugin.App, requestType plugin.RequestType, payload
 	})
 }
 
-func httpCall(t *testing.T, app *plugin.App, method, path, query string, body any) (plugin.HTTPResponse, *plugin.Error) {
+func httpCall(
+	t *testing.T,
+	app *plugin.App,
+	method, path, query string,
+	body any,
+) (plugin.HTTPResponse, *plugin.Error) {
 	t.Helper()
 
 	request := plugin.HTTPRequest{Method: method, Path: path, Query: query}
@@ -196,9 +201,23 @@ func TestValidationAndMissingNote(t *testing.T) {
 		body map[string]any
 		code string
 	}{
-		{"bad scope", map[string]any{"scopeKind": "planet", "scopeId": "x", "title": "t", "body": "b"}, plugin.CodeInvalidRequest},
-		{"missing title", map[string]any{"scopeKind": "workspace", "scopeId": "ws-1", "body": "b"}, plugin.CodeInvalidRequest},
-		{"bad severity", map[string]any{"scopeKind": "workspace", "scopeId": "ws-1", "title": "t", "body": "b", "severity": "loud"}, plugin.CodeInvalidRequest},
+		{
+			"bad scope",
+			map[string]any{"scopeKind": "planet", "scopeId": "x", "title": "t", "body": "b"},
+			plugin.CodeInvalidRequest,
+		},
+		{
+			"missing title",
+			map[string]any{"scopeKind": "workspace", "scopeId": "ws-1", "body": "b"},
+			plugin.CodeInvalidRequest,
+		},
+		{
+			"bad severity",
+			map[string]any{
+				"scopeKind": "workspace", "scopeId": "ws-1", "title": "t", "body": "b", "severity": "loud",
+			},
+			plugin.CodeInvalidRequest,
+		},
 	}
 
 	for _, testCase := range cases {

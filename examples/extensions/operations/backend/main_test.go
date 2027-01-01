@@ -109,9 +109,10 @@ func TestEventsRecordCountsAndAlerts(t *testing.T) {
 	}
 
 	for index, event := range events {
+		data := `{"type":"` + event.kind + `","resourceId":"res-1","state":"ready","time":"2027-01-02T00:00:00Z"}`
 		response := call(t, app, plugin.TypeEvent, plugin.Event{
 			Type: event.kind,
-			Data: json.RawMessage(`{"type":"` + event.kind + `","resourceId":"res-1","state":"ready","time":"2027-01-02T00:00:00Z"}`),
+			Data: json.RawMessage(data),
 		})
 		if response.Error != nil {
 			t.Fatalf("%s failed: %+v", event.kind, response.Error)

@@ -93,7 +93,8 @@ func TestExamplePackagesPackAndInspect(t *testing.T) {
 			}
 
 			if manifest.Kind == extension.KindTheme {
-				if archive.Manifest.Theme == nil || len(archive.Manifest.Theme.Tokens.Light) == 0 || len(archive.Manifest.Theme.Tokens.Dark) == 0 {
+				theme := archive.Manifest.Theme
+				if theme == nil || len(theme.Tokens.Light) == 0 || len(theme.Tokens.Dark) == 0 {
 					t.Fatalf("theme tokens missing from archive manifest")
 				}
 			}

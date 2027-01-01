@@ -45,7 +45,10 @@ func (cli *console) extensionNew() *cobra.Command {
 		func(_ context.Context, arguments []string) error {
 			id := arguments[0]
 			if !validExtensionScaffoldID(id) {
-				return usage("Extension ID must be publisher/name in lowercase ASCII letters, digits and single hyphens, at most 64 characters each.")
+				return usage(
+					"Extension ID must be publisher/name in lowercase ASCII letters, digits and single hyphens, " +
+						"at most 64 characters each.",
+				)
 			}
 
 			template, known := extensionScaffoldKinds[kind]
