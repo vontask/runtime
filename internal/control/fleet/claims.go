@@ -130,13 +130,16 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 
 		var kind string
 		var instance uuid.UUID
-		if err := tx.QueryRow(ctx, "SELECT kind, instance_id FROM operations WHERE id = $1", found.operation).
-			Scan(&kind, &instance); err != nil {
+		var origin *uuid.UUID
+
+		if err := tx.QueryRow(
+			ctx, "SELECT kind, instance_id, (takeover ->> 'instanceId')::uuid FROM operations WHERE id = $1", found.operation,
+		).Scan(&kind, &instance, &origin); err != nil {
 			return fmt.Errorf("read operation kind: %w", err)
 		}
 
 		if kind != string(protocol.KindStop) && kind != string(protocol.KindRemove) &&
-			kind != string(protocol.KindTakeover) && kind != string(protocol.KindErase) {
+			kind != string(protocol.KindErase) {
 			now, err := handler.clock(ctx, tx)
 			if err != nil {
 				return err
@@ -146,6 +149,16 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 			if err != nil {
 				return err
 			}
+
+			// A takeover also moves data away from another instance.
+			if !held && origin != nil {
+				held, err = heldAt(ctx, tx, caller.workspace, *origin, now)
+
+				if err != nil {
+					return err
+				}
+			}
+
 			if held {
 				ended := outcome{
 					status: protocol.StatusCancelled, code: "instance_held", message: holdMessage,

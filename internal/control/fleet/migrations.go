@@ -2030,6 +2030,17 @@ func (handler *Handler) expireMovedData(ctx context.Context) error {
 					continue
 				}
 
+				held, err := heldAt(ctx, tx, item.workspace, moved.InstanceID, now)
+
+				if err != nil {
+					return err
+				}
+
+				// A hold keeps data in place. Only an explicit request may still delete it.
+				if held {
+					continue
+				}
+
 				if _, err := handler.queueMovedErasure(ctx, tx, item.workspace, moved, access.System, now, false); err != nil {
 					return err
 				}

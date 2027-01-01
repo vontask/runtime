@@ -39,8 +39,11 @@ const (
 		ELSE 'active'
 	END`
 
+	// A removed instance belongs to no group, but its data stays under the holds of its application.
 	heldStatement = `
 		WITH RECURSIVE related(id) AS (
+			SELECT application_id FROM instances WHERE id = $2
+			UNION
 			SELECT m.group_id FROM group_matches m WHERE m.instance_id = $2
 			UNION
 			SELECT e.parent_id FROM related r JOIN group_edges e ON e.child_id = r.id
@@ -55,6 +58,8 @@ const (
 	// The last parameter is when the instance was stopped for the move.
 	heldSinceStatement = `
 		WITH RECURSIVE related(id) AS (
+			SELECT application_id FROM instances WHERE id = $2
+			UNION
 			SELECT m.group_id FROM group_matches m WHERE m.instance_id = $2
 			UNION
 			SELECT e.parent_id FROM related r JOIN group_edges e ON e.child_id = r.id
@@ -669,7 +674,7 @@ func stopHeldInstances(
 		WHERE workspace_id = $1 AND instance_id = ANY ($2) AND state = 'queued'
 			AND kind = ANY ($3) ORDER BY id`, workspace, instances,
 		[]string{string(protocol.KindStart), string(protocol.KindRestart), string(protocol.KindReinstall),
-			string(protocol.KindDeploy), string(protocol.KindRestore)},
+			string(protocol.KindDeploy), string(protocol.KindRestore), string(protocol.KindTakeover)},
 	)
 	if err != nil {
 		return err

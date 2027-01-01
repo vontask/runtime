@@ -172,6 +172,12 @@ func (handler *Handler) queueTakeover(
 		return generated.Operation{}, err
 	}
 
+	for _, held := range []uuid.UUID{instance, source} {
+		if err := CheckHeld(ctx, tx, workspace, held, now); err != nil {
+			return generated.Operation{}, err
+		}
+	}
+
 	capturedAt := now.UTC().Truncate(time.Microsecond)
 	origin, err := readOrigin(ctx, tx, workspace, source)
 

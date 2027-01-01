@@ -2,6 +2,7 @@ package fleet_test
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"reflect"
 	"strings"
@@ -69,6 +70,31 @@ func TestVolumeTakeoverIsExplicitAndExclusive(t *testing.T) {
 		t.Fatalf("unexpected operation %+v", operation)
 	}
 	agent.fail(t, operation, "provider_failed", "The disk is busy.")
+
+	// A hold on either instance or on the application refuses a takeover, and ends one that waits for its agent.
+	for _, target := range []object{{"instanceId": fresh}, {"scopeId": main.application}} {
+		hold := object{"reason": "Keep the data in place."}
+		maps.Copy(hold, target)
+		held := call[generated.Hold](t, main, 201, http.MethodPost, "/holds", hold)
+		main.refuse(t, "instance_held", http.MethodPost, path, body)
+		call[generated.Hold](t, main, 200, http.MethodPost, "/holds/"+held.ID.String()+"/release", object{})
+	}
+
+	waiting := call[generated.Operation](t, main, 202, http.MethodPost, path, body)
+	world.exec(t, `INSERT INTO administrative_holds (id, workspace_id, instance_id, reason, author_kind, author_name, created_at)
+		VALUES ($1, $2, $3, 'Evidence', 'system', 'Runtime', now())`, uuid.New(), main.id, old)
+
+	if taken := agent.claim(t); taken != nil {
+		t.Fatalf("a held source gave up its volume: %+v", taken)
+	}
+
+	if ended := call[generated.Operation](
+		t, main, 200, http.MethodGet, "/operations/"+waiting.ID.String(), nil,
+	); ended.Code == nil || *ended.Code != "instance_held" {
+		t.Fatalf("a takeover from a held instance ended as %+v", ended)
+	}
+
+	world.exec(t, "UPDATE administrative_holds SET released_at = now(), released_by_kind = 'system', release_reason = 'done'")
 
 	queued := call[generated.Operation](t, main, 202, http.MethodPost, path, body)
 	main.refuse(t, "data_claimed", http.MethodPost, path, body)

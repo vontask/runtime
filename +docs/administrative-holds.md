@@ -24,9 +24,10 @@ While an instance is held:
 - console and file session requests fail with `instance_held`, and an open session ends with that reason;
 - manual backups and backup restores fail with `instance_held`; a backup schedule records its occurrence as `skipped` with code `instance_held`;
 - workflow power, command, backup, and deploy steps fail for that instance with `instance_held`;
+- volume takeovers fail with `instance_held` when either the receiving instance or the removed one that left the volume is held, and a queued takeover is cancelled when a hold is applied;
 - bulk start, restart, and reinstall results record `skipped` with `instance_held` for each held instance.
 
-Stopping, removing, and releasing a hold remain allowed. Reading state and files through ordinary reads, backups, and audit records remains allowed. A hold changes no data and expires nothing.
+Stopping, removing, and releasing a hold remain allowed. Reading state and files through ordinary reads, backups, and audit records remains allowed. A hold changes no data and expires nothing, and the retention rule for moved data skips a held instance until the hold ends. A removed instance belongs to no group any more, so only holds on itself, its application, and the homes above it still cover it.
 
 ## Lifecycle
 
