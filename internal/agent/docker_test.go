@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 
@@ -83,8 +82,7 @@ func TestDockerDeploysAndRollsBack(t *testing.T) {
 	if _, err := docker.Probe(ctx); err != nil {
 		t.Skipf("no Docker engine: %v", err)
 	}
-	_, err = docker.engine.ImageInspect(ctx, testImage)
-	pulled := errdefs.IsNotFound(err)
+	ensureTestImage(t, ctx, docker.engine, testImage)
 
 	r := newRig(t)
 	instance := fmt.Sprintf("test-%d", time.Now().UnixNano())
@@ -104,9 +102,6 @@ func TestDockerDeploysAndRollsBack(t *testing.T) {
 		}
 		if err := docker.Remove(ctx, instance); err != nil {
 			t.Error(err)
-		}
-		if pulled {
-			_, _ = docker.engine.ImageRemove(ctx, testImage, client.ImageRemoveOptions{})
 		}
 	})
 

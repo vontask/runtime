@@ -27,7 +27,9 @@ import (
 func TestMain(m *testing.M) {
 	switch os.Getenv("RUNTIME_HOOK_PHASE") {
 	case "":
-		os.Exit(m.Run())
+		code := m.Run()
+		cleanupTestImages()
+		os.Exit(code)
 	case release.PhaseValidate:
 		time.Sleep(time.Minute)
 	default:

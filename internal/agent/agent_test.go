@@ -23,11 +23,22 @@ import (
 func (r *rig) start() func() {
 	r.t.Helper()
 	run := uuid.NewString()
+	started := make(chan struct{}, 1)
 	agent, err := New(Settings{
 		Address: r.plane.server.URL, Token: "token", Directory: r.directory, Name: "host", Build: "test", Transport: tagged(run),
-		Providers: []Provider{r.supplied(), Files{}}, Substitute: resolve.Substitute, Clock: r.clock, Concurrency: 2, Evidence: smallest, fault: r.fault, Location: r.location,
+		Providers: []Provider{r.supplied(), Files{}}, Substitute: resolve.Substitute, Clock: r.clock, Concurrency: 2, Evidence: smallest, fault: r.trip, Location: r.location,
 		Commands: r.commands, Destinations: r.destinations, Metrics: r.metrics, booted: r.booted, mandate: r.mandate,
-		fetch:  r.fetch,
+		fetch: r.fetch,
+		started: func() {
+			select {
+			case started <- struct{}{}:
+			default:
+			}
+		},
+		working: func(delta int) {
+			r.working.Add(int32(delta))
+			r.signals.notify()
+		},
 		Logger: slog.New(slog.NewTextHandler(r.logs, nil)),
 	})
 	if err != nil {
@@ -35,7 +46,13 @@ func (r *rig) start() func() {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- agent.Run(ctx) }()
+	returned := make(chan struct{})
+	go func() {
+		failure := agent.Run(ctx)
+		r.signals.notify()
+		done <- failure
+		close(returned)
+	}()
 	stopped := false
 	stop := func() {
 		if stopped {
@@ -52,6 +69,9 @@ func (r *rig) start() func() {
 				return false
 			}
 		})
+		if r.agents.Add(-1) == 0 {
+			r.clock.clear()
+		}
 		r.plane.with(func() { r.plane.gone[run] = true })
 		r.plane.server.CloseClientConnections()
 		if failure != nil {
@@ -59,7 +79,15 @@ func (r *rig) start() func() {
 		}
 	}
 	r.agent = agent
+	r.agents.Add(1)
 	r.t.Cleanup(stop)
+	if _, err := os.Stat(filepath.Join(r.directory, "identity.json")); err == nil {
+		select {
+		case <-started:
+			r.awaitTimers()
+		case <-returned:
+		}
+	}
 
 	return stop
 }

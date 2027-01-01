@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
@@ -220,10 +219,7 @@ func TestDockerHoldsManyInstanceNetworks(t *testing.T) {
 	}
 
 	// A container works in one of the last networks, and is replaced when somebody has removed its network.
-	_, err = docker.engine.ImageInspect(ctx, testImage)
-	if errdefs.IsNotFound(err) {
-		defer func() { _, _ = docker.engine.ImageRemove(ctx, testImage, client.ImageRemoveOptions{}) }()
-	}
+	ensureTestImage(t, ctx, docker.engine, testImage)
 	_, last := spec(38)
 	last.Directory = t.TempDir()
 	last.Workload = release.Workload{Image: testImage, Mount: "/data", Command: []string{"sleep", "600"}, StopSeconds: 1}

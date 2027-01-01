@@ -47,17 +47,13 @@ func newSite(t *testing.T) *site {
 		t.Skipf("no Docker engine: %v", err)
 	}
 	s := &site{rig: newRig(t), docker: docker, instance: fmt.Sprintf("test-%d", time.Now().UnixNano())}
-	_, err = docker.engine.ImageInspect(t.Context(), testImage)
-	pulled := errdefs.IsNotFound(err)
+	ensureTestImage(t, t.Context(), docker.engine, testImage)
 	t.Cleanup(func() {
 		if s.stop != nil {
 			s.stop()
 		}
 		if err := docker.Remove(context.Background(), s.instance); err != nil {
 			t.Error(err)
-		}
-		if pulled {
-			_, _ = docker.engine.ImageRemove(context.Background(), testImage, client.ImageRemoveOptions{})
 		}
 		_ = docker.Close()
 	})
@@ -69,7 +65,11 @@ func newSite(t *testing.T) *site {
 func (s *site) launch() {
 	s.t.Helper()
 	agent, err := New(Settings{
-		Address: s.plane.server.URL, Token: "token", Directory: s.directory, Providers: []Provider{s.docker}, Substitute: resolve.Substitute, fault: s.fault, Grace: s.grace,
+		Address: s.plane.server.URL, Token: "token", Directory: s.directory, Providers: []Provider{s.docker}, Substitute: resolve.Substitute, fault: s.trip, Grace: s.grace,
+		working: func(delta int) {
+			s.working.Add(int32(delta))
+			s.signals.notify()
+		},
 	})
 	if err != nil {
 		s.t.Fatal(err)
@@ -332,19 +332,9 @@ func TestDockerPullsFromAPrivateRegistryAndCleansUp(t *testing.T) {
 	ctx, engine := t.Context(), s.docker.engine
 	acquire := func(image string) {
 		t.Helper()
-		if _, err := engine.ImageInspect(ctx, image); err == nil {
-			return
-		}
-		response, err := engine.ImagePull(ctx, image, client.ImagePullOptions{})
-		if err == nil {
-			err = response.Wait(ctx)
-		}
-		if err != nil {
+		if err := acquireTestImage(ctx, engine, image, true); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() {
-			_, _ = engine.ImageRemove(context.Background(), image, client.ImageRemoveOptions{PruneChildren: true})
-		})
 	}
 	acquire(registryImage)
 	acquire(testImage)

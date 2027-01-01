@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
@@ -342,17 +341,8 @@ func eventually(t *testing.T, what string, condition func() bool) {
 
 func startEngine(ctx context.Context, t *testing.T, outer *Docker) *Docker {
 	t.Helper()
-	if _, err := outer.engine.ImageInspect(ctx, engineImage); errdefs.IsNotFound(err) {
-		response, err := outer.engine.ImagePull(ctx, engineImage, client.ImagePullOptions{})
-		if err == nil {
-			err = response.Wait(ctx)
-		}
-		if err != nil {
-			t.Skipf("the image of a second engine is not available: %v", err)
-		}
-		t.Cleanup(func() {
-			_, _ = outer.engine.ImageRemove(context.Background(), engineImage, client.ImageRemoveOptions{})
-		})
+	if err := acquireTestImage(ctx, outer.engine, engineImage, false); err != nil {
+		t.Skipf("the image of a second engine is not available: %v", err)
 	}
 	port := network.MustParsePort("2375/tcp")
 	created, err := outer.engine.ContainerCreate(ctx, client.ContainerCreateOptions{

@@ -12,9 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containerd/errdefs"
-	"github.com/moby/moby/client"
-
 	"github.com/vontask/runtime/internal/deploy"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
@@ -43,10 +40,7 @@ func TestDockerIsolatesInstances(t *testing.T) {
 	if _, err := docker.Probe(ctx); err != nil {
 		t.Skipf("no Docker engine: %v", err)
 	}
-	_, err = docker.engine.ImageInspect(ctx, testImage)
-	if errdefs.IsNotFound(err) {
-		defer func() { _, _ = docker.engine.ImageRemove(ctx, testImage, client.ImageRemoveOptions{}) }()
-	}
+	ensureTestImage(t, ctx, docker.engine, testImage)
 	prefix := fmt.Sprintf("test-%d-", time.Now().UnixNano())
 	launch := func(name, user, script string) (Spec, string) {
 		t.Helper()

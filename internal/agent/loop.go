@@ -108,10 +108,14 @@ func (agent *Agent) glance(ctx context.Context) {
 			}
 
 			group.Go(func() {
+				agent.working(1)
+
 				defer func() {
 					item.free()
 
 					<-slots
+
+					agent.working(-1)
 				}()
 
 				var err error

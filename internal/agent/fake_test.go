@@ -11,10 +11,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,11 +31,39 @@ import (
 // engine.
 var identity = "agent-" + uuid.NewString()
 
+// progress lets waits observe work between the test goroutine and the agent without timer sleeps.
+type progress struct {
+	mutex sync.Mutex
+	ready chan struct{}
+}
+
+// watch returns a channel that closes when progress is next notified.
+func (progress *progress) watch() <-chan struct{} {
+	progress.mutex.Lock()
+	defer progress.mutex.Unlock()
+	if progress.ready == nil {
+		progress.ready = make(chan struct{})
+	}
+
+	return progress.ready
+}
+
+// notify wakes every watcher without blocking its caller.
+func (progress *progress) notify() {
+	progress.mutex.Lock()
+	defer progress.mutex.Unlock()
+	if progress.ready != nil {
+		close(progress.ready)
+		progress.ready = nil
+	}
+}
+
 type fakeClock struct {
 	mutex   sync.Mutex
 	now     time.Time
 	elapsed time.Duration
 	waiters []waiter
+	signals *progress
 }
 
 type waiter struct {
@@ -64,26 +94,65 @@ func (clock *fakeClock) adjust(change time.Duration) {
 
 func (clock *fakeClock) After(delay time.Duration) <-chan time.Time {
 	clock.mutex.Lock()
-	defer clock.mutex.Unlock()
 	signal := make(chan time.Time, 1)
 	clock.waiters = append(clock.waiters, waiter{clock.elapsed + delay, signal})
+	signals := clock.signals
+	clock.mutex.Unlock()
+	if signals != nil {
+		signals.notify()
+	}
 
 	return signal
 }
 
-func (clock *fakeClock) advance(delay time.Duration) {
+// clear drops waiters left by an agent that has stopped.
+func (clock *fakeClock) clear() {
+	clock.mutex.Lock()
+	defer clock.mutex.Unlock()
+	clock.waiters = nil
+}
+
+func (clock *fakeClock) waiting() bool {
+	clock.mutex.Lock()
+	defer clock.mutex.Unlock()
+
+	return len(clock.waiters) > 0
+}
+
+func (clock *fakeClock) advance(delay time.Duration) int {
 	clock.mutex.Lock()
 	defer clock.mutex.Unlock()
 	clock.now = clock.now.Add(delay)
 	clock.elapsed += delay
+	fired := 0
 	clock.waiters = slices.DeleteFunc(clock.waiters, func(item waiter) bool {
 		if item.at > clock.elapsed {
 			return false
 		}
 		item.signal <- clock.now
+		fired++
 
 		return true
 	})
+
+	return fired
+}
+
+// nextWait returns how long until the earliest registered timer fires.
+func (clock *fakeClock) nextWait() (time.Duration, bool) {
+	clock.mutex.Lock()
+	defer clock.mutex.Unlock()
+	if len(clock.waiters) == 0 {
+		return 0, false
+	}
+	earliest := clock.waiters[0].at
+	for _, item := range clock.waiters[1:] {
+		if item.at < earliest {
+			earliest = item.at
+		}
+	}
+
+	return max(earliest-clock.elapsed, 0), true
 }
 
 const headerRun = "X-Test-Run"
@@ -142,12 +211,16 @@ type plane struct {
 	// inventories holds the delivered searches. While refusing is set, they are answered with its status.
 	inventories []protocol.Inventory
 	refusing    int
+	signals     *progress
+	active      atomic.Int32
+	inflight    map[string]bool
 }
 
 func newPlane(t *testing.T) *plane {
 	fake := &plane{
 		attempts: map[string]int{}, cancel: map[string]bool{}, renewals: map[string]int{},
 		results: map[string]protocol.Result{}, blobs: map[string][]byte{}, gone: map[string]bool{},
+		inflight: map[string]bool{},
 	}
 	fake.server = httptest.NewServer(fake)
 	t.Cleanup(fake.server.Close)
@@ -161,12 +234,25 @@ func (fake *plane) with(change func()) {
 	change()
 }
 
+// occupied reports whether an operation has been claimed but its result is not yet stored.
+func (fake *plane) occupied() bool {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+
+	return len(fake.inflight) > 0
+}
+
 func refuse(writer http.ResponseWriter, status int, code string) {
 	writer.WriteHeader(status)
 	fmt.Fprintf(writer, `{"error":{"code":%q,"message":"refused","requestId":"r"}}`, code)
 }
 
 func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	fake.active.Add(1)
+	defer fake.active.Add(-1)
+	if fake.signals != nil {
+		defer fake.signals.notify()
+	}
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	if request.Context().Err() != nil || fake.gone[request.Header.Get(headerRun)] {
@@ -283,6 +369,7 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 		operation := fake.queue[0]
 		fake.queue = fake.queue[1:]
 		fake.attempts[operation.ID] = operation.Attempt
+		fake.inflight[operation.ID] = true
 		_ = json.NewEncoder(writer).Encode(operation)
 	case parts[0] == "blobs":
 		content, ok := fake.blobs[parts[1]]
@@ -315,6 +402,7 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 			return
 		}
 		fake.results[parts[1]] = result
+		delete(fake.inflight, parts[1])
 		writer.WriteHeader(http.StatusNoContent)
 	default:
 		refuse(writer, http.StatusNotFound, "not_found")
@@ -358,6 +446,7 @@ type engine struct {
 	down      bool
 	processes map[string]*process
 	log       []string
+	signals   *progress
 	counter   int
 	onPrepare func(context.Context, Spec) error
 	onStart   func(context.Context, string) error
@@ -373,6 +462,12 @@ func (fake *engine) with(change func()) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
 	change()
+}
+
+func (fake *engine) signal() {
+	if fake.signals != nil {
+		fake.signals.notify()
+	}
 }
 
 func (*engine) Name() string { return "docker" }
@@ -436,7 +531,11 @@ func (fake *engine) Prepare(ctx context.Context, spec Spec) error {
 	fake.running++
 	fake.concurrent = max(fake.concurrent, fake.running)
 	fake.mutex.Unlock()
-	defer fake.with(func() { fake.running-- })
+	defer func() {
+		fake.with(func() { fake.running-- })
+		fake.signal()
+	}()
+	fake.signal()
 	if hook != nil {
 		return hook(ctx, spec)
 	}
@@ -448,9 +547,11 @@ func (fake *engine) effect(step string) {
 	fake.mutex.Lock()
 	hook := fake.onEffect
 	fake.mutex.Unlock()
+	fake.signal()
 	if hook != nil {
 		hook("engine:" + step)
 	}
+	fake.signal()
 }
 
 func (fake *engine) Ensure(_ context.Context, spec Spec) error {
@@ -475,6 +576,7 @@ func (fake *engine) Start(ctx context.Context, instance string) error {
 	fake.mutex.Lock()
 	hook := fake.onStart
 	fake.mutex.Unlock()
+	fake.signal()
 	if hook != nil {
 		if err := hook(ctx, instance); err != nil {
 			return err
@@ -564,6 +666,7 @@ func (fake *engine) Quarantine(_ context.Context, instance string) error {
 			fake.log = append(fake.log, "withdraw "+item.spec.Workload.Image)
 		}
 	})
+	fake.signal()
 
 	return nil
 }
@@ -575,6 +678,7 @@ func (fake *engine) Readmit(_ context.Context, instance string) error {
 			fake.log = append(fake.log, "publish "+item.spec.Workload.Image)
 		}
 	})
+	fake.signal()
 
 	return nil
 }
@@ -602,6 +706,9 @@ type rig struct {
 	// step is what the clock advances for each real millisecond, and patience ends a wait. Both have defaults.
 	step     time.Duration
 	patience time.Duration
+	signals  *progress
+	working  atomic.Int32
+	agents   atomic.Int32
 }
 
 func (r *rig) supplied() Provider {
@@ -613,15 +720,21 @@ func (r *rig) supplied() Provider {
 }
 
 type logBuffer struct {
-	mutex sync.Mutex
-	text  strings.Builder
+	mutex   sync.Mutex
+	text    strings.Builder
+	signals *progress
 }
 
 func (buffer *logBuffer) Write(content []byte) (int, error) {
 	buffer.mutex.Lock()
-	defer buffer.mutex.Unlock()
+	written, err := buffer.text.Write(content)
+	signals := buffer.signals
+	buffer.mutex.Unlock()
+	if signals != nil {
+		signals.notify()
+	}
 
-	return buffer.text.Write(content)
+	return written, err
 }
 
 func (buffer *logBuffer) String() string {
@@ -632,11 +745,54 @@ func (buffer *logBuffer) String() string {
 }
 
 func newRig(t *testing.T) *rig {
-	clock := &fakeClock{now: time.Unix(1_800_000_000, 0)}
+	signals := &progress{}
+	clock := &fakeClock{now: time.Unix(1_800_000_000, 0), signals: signals}
+	plane := newPlane(t)
+	plane.signals = signals
+	logs := &logBuffer{signals: signals}
 
 	return &rig{
-		t: t, clock: clock, plane: newPlane(t), directory: t.TempDir(), logs: &logBuffer{},
-		engine: &engine{clock: clock, processes: map[string]*process{}},
+		t: t, clock: clock, plane: plane, directory: t.TempDir(), logs: logs,
+		engine:  &engine{clock: clock, processes: map[string]*process{}, signals: signals},
+		signals: signals,
+	}
+}
+
+const (
+	// quietWait lets work started by a timer finish before virtual time moves again.
+	quietWait = time.Millisecond
+
+	// busyWait bounds how long an active operation can be silent before time steps.
+	busyWait = time.Millisecond
+
+	// tailWait lets work begun by the final timer of a pass finish before it returns.
+	tailWait = quietWait
+)
+
+// waitQuiet reports whether the condition holds, waiting while work remains active up to timeout.
+func (r *rig) waitQuiet(watch <-chan struct{}, condition func() bool, timeout time.Duration) bool {
+	for {
+		if condition() {
+			return true
+		}
+		select {
+		case <-watch:
+			watch = r.signals.watch()
+			continue
+		default:
+		}
+		timer := time.NewTimer(timeout)
+		select {
+		case <-watch:
+			timer.Stop()
+			watch = r.signals.watch()
+		case <-timer.C:
+			if r.working.Load() > 0 {
+				continue
+			}
+
+			return false
+		}
 	}
 }
 
@@ -644,12 +800,57 @@ func newRig(t *testing.T) *rig {
 func (r *rig) until(what string, condition func() bool) {
 	r.t.Helper()
 	limit := time.Now().Add(cmp.Or(r.patience, 30*time.Second))
-	for !condition() {
+	step := cmp.Or(r.step, 250*time.Millisecond)
+	for {
+		if condition() {
+			return
+		}
 		if time.Now().After(limit) {
 			r.t.Fatalf("timed out waiting until %s\n%s", what, r.logs)
 		}
-		r.clock.advance(cmp.Or(r.step, 250*time.Millisecond))
-		time.Sleep(time.Millisecond)
+		busy := r.plane.active.Load() > 0 || r.plane.occupied() || r.working.Load() > 0
+		if busy {
+			if r.waitQuiet(r.signals.watch(), condition, busyWait) {
+				return
+			}
+			watch := r.signals.watch()
+			fired := r.clock.advance(step)
+			if fired > 0 && r.waitQuiet(watch, condition, quietWait) {
+				return
+			}
+
+			continue
+		}
+		delay, waiting := r.clock.nextWait()
+		if !waiting {
+			if r.waitQuiet(r.signals.watch(), condition, quietWait) {
+				return
+			}
+			delay = step
+		}
+		watch := r.signals.watch()
+		fired := r.clock.advance(delay)
+		if fired > 0 && r.waitQuiet(watch, condition, quietWait) {
+			return
+		}
+	}
+}
+
+// trip reports agent progress, then runs the test's fault injection when it has one.
+func (r *rig) trip(step string) error {
+	r.signals.notify()
+	if r.fault == nil {
+		return nil
+	}
+
+	return r.fault(step)
+}
+
+// awaitTimers lets a freshly started agent register its first timers so virtual time waits for it.
+func (r *rig) awaitTimers() {
+	deadline := time.Now().Add(time.Second)
+	for !r.clock.waiting() && time.Now().Before(deadline) {
+		runtime.Gosched()
 	}
 }
 

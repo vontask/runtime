@@ -124,6 +124,12 @@ type Settings struct {
 
 	// mandate replaces the mandate of an instance in tests.
 	mandate func(instance string) *protocol.Mandate
+
+	// started runs once the background work has begun in tests.
+	started func()
+
+	// working reports asynchronous work started by a background loop in tests.
+	working func(delta int)
 }
 
 // Archive limits one archive.
@@ -395,6 +401,10 @@ func (agent *Agent) Run(ctx context.Context) error {
 		if overseer, able := provider.(Overseer); able {
 			background.Go(func() { agent.oversee(work, name, overseer) })
 		}
+	}
+
+	if agent.settings.started != nil {
+		agent.settings.started()
 	}
 
 	var operations sync.WaitGroup
@@ -707,6 +717,12 @@ func (agent *Agent) trip(step string) error {
 	}
 
 	return agent.settings.fault(step)
+}
+
+func (agent *Agent) working(delta int) {
+	if agent.settings.working != nil {
+		agent.settings.working(delta)
+	}
 }
 
 func notify(signal chan struct{}) {

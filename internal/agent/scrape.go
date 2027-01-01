@@ -162,7 +162,12 @@ func (agent *Agent) scrape(ctx context.Context) {
 			}
 
 			background.Go(func() {
-				defer func() { <-slots }()
+				agent.working(1)
+
+				defer func() {
+					<-slots
+					agent.working(-1)
+				}()
 
 				agent.collect(ctx, item, declared)
 			})

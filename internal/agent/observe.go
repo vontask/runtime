@@ -70,7 +70,9 @@ func (agent *Agent) relay(ctx context.Context) {
 			return
 		}
 
+		agent.working(1)
 		complete, err := agent.submit(ctx)
+		agent.working(-1)
 
 		if err != nil && isTransient(err) {
 			agent.sever()

@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -36,6 +37,7 @@ func (r *rig) down(down bool) {
 }
 
 func (r *rig) pass(duration time.Duration) {
+	r.t.Helper()
 	limit := r.clock.Elapsed() + duration
 	step, patience := r.step, r.patience
 
@@ -44,7 +46,34 @@ func (r *rig) pass(duration time.Duration) {
 	if step == 0 && duration > 2*time.Minute {
 		r.step, r.patience = time.Second, 2*time.Minute
 	}
-	r.until("time passes", func() bool { return r.clock.Elapsed() >= limit })
+	deadline := time.Now().Add(cmp.Or(r.patience, 30*time.Second))
+	passed := func() bool { return r.clock.Elapsed() >= limit }
+walk:
+	for !passed() {
+		if time.Now().After(deadline) {
+			r.t.Fatalf("timed out waiting until time passes\n%s", r.logs)
+		}
+		delay, waiting := r.clock.nextWait()
+		remaining := limit - r.clock.Elapsed()
+		if !waiting {
+			if r.waitQuiet(r.signals.watch(), passed, quietWait) {
+				break walk
+			}
+			delay, waiting = r.clock.nextWait()
+			if !waiting {
+				delay = min(cmp.Or(r.step, 250*time.Millisecond), remaining)
+			}
+		}
+		if waiting && delay > remaining {
+			delay = remaining
+		}
+		watch := r.signals.watch()
+		fired := r.clock.advance(delay)
+		if fired > 0 && r.waitQuiet(watch, passed, quietWait) {
+			break walk
+		}
+	}
+	r.waitQuiet(r.signals.watch(), func() bool { return false }, tailWait)
 }
 
 func (r *rig) sound() {
