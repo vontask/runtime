@@ -44,6 +44,30 @@ const (
 	DefaultGlobalQueue = 256
 	MaxGlobalQueue     = 1024
 
+	// DefaultGlobalMemoryBytes bounds the guest memory reserved by every
+	// running call in one server. MaxGlobalMemoryBytes is its upper bound.
+	DefaultGlobalMemoryBytes = 1 << 30
+	MaxGlobalMemoryBytes     = 4 << 30
+
+	// DefaultCompileDeadline bounds how long one module compilation may run.
+	DefaultCompileDeadline = 10 * time.Second
+	MaxCompileDeadline     = 60 * time.Second
+
+	// Module shape limits keep a small hostile module from making the compiler
+	// allocate without bound or compile for a long time.
+	MaxModuleBytes           = 16 << 20
+	MaxModuleTypes           = 16384
+	MaxModuleImports         = 512
+	MaxModuleFunctions       = 32768
+	MaxModuleGlobals         = 16384
+	MaxModuleExports         = 1024
+	MaxModuleTables          = 1
+	MaxModuleTableEntries    = 1 << 16
+	TableEntryBytes          = 8
+	MaxModuleElementSegments = 4096
+	MaxModuleDataSegments    = 262144
+	MaxModuleElementBytes    = 4 << 20
+
 	// DefaultCacheBytes is chosen from measurements of compiled Go guests so
 	// that the cache holds several realistic Go backends. Cache entries are
 	// charged an estimate of their compiled footprint, not their source size.

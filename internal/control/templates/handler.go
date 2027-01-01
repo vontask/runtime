@@ -58,13 +58,12 @@ func (handler *Handler) ListTemplates(
 	workspace generated.WorkspaceID,
 	params generated.ListTemplatesParams,
 ) {
+	ctx := r.Context()
 	statement := `
 		SELECT ` + templateColumns + ` FROM templates t
 		WHERE t.workspace_id = $1 AND ($2::uuid IS NULL OR t.id < $2) AND ($3::uuid IS NULL OR t.scope_id = $3)
-			AND ($4 OR t.archived_at IS NULL) AND ` + configuration.ReadableTemplate(5) + `
+			AND ($4 OR t.archived_at IS NULL) AND ` + configuration.ReadableTemplate(ctx, 5) + `
 		ORDER BY t.id DESC LIMIT $7`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -411,7 +410,7 @@ func find(
 ) (generated.Template, error) {
 	statement := `
 		SELECT ` + templateColumns + ` FROM templates t
-		WHERE t.workspace_id = $1 AND t.id = $2 AND ` + configuration.ReadableTemplate(3)
+		WHERE t.workspace_id = $1 AND t.id = $2 AND ` + configuration.ReadableTemplate(ctx, 3)
 
 	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.ConfigRead)
 	found, err := collect(ctx, source, scanTemplate, statement, workspace, id, subject, roles)

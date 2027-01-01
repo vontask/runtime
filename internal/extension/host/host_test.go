@@ -1097,6 +1097,153 @@ func TestModuleCacheRetainsClosedModule(t *testing.T) {
 	}
 }
 
+func TestGlobalMemoryBudget(t *testing.T) {
+	const perCall = 16 << 20
+
+	runtime := newTestRuntime(t, Config{MaxConcurrentCalls: 4, MaxQueuedCalls: 4, MaxActiveMemoryBytes: 2*perCall + 2<<20})
+	limits := DefaultLimits()
+	limits.MemoryBytes = perCall
+	limits.ConcurrentCalls = 4
+	limits.QueuedCalls = 4
+	limits.CallDeadline = 5 * time.Second
+	module := openGuest(t, runtime, "sdkguest", limits)
+
+	started := make(chan struct{}, 2)
+	release := make(chan struct{})
+	blocking := newTestCaller()
+	blocking.writeLog = func(ctx context.Context, _ LogEntry) error {
+		started <- struct{}{}
+
+		select {
+		case <-release:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+
+	runBlock := func(ctx context.Context) <-chan error {
+		done := make(chan error, 1)
+		go func() {
+			_, err := module.Invoke(ctx, abi.Request{
+				Type:    abi.TypeHTTP,
+				Context: testContext(),
+				Payload: httpPayload(t, "POST", "/block", nil),
+			}, blocking)
+			done <- err
+		}()
+
+		return done
+	}
+
+	firstDone := runBlock(context.Background())
+	secondDone := runBlock(context.Background())
+
+	for index := 0; index < 2; index++ {
+		select {
+		case <-started:
+		case <-time.After(5 * time.Second):
+			t.Fatal("call did not start")
+		}
+	}
+
+	queuedCtx, cancelQueued := context.WithTimeout(context.Background(), 100*time.Millisecond)
+
+	_, err := module.Invoke(queuedCtx, abi.Request{
+		Type:    abi.TypeHTTP,
+		Context: testContext(),
+		Payload: httpPayload(t, "POST", "/block", nil),
+	}, blocking)
+	cancelQueued()
+
+	if KindOf(err) != KindDeadline {
+		t.Fatalf("call over the memory budget kind = %v, err = %v", KindOf(err), err)
+	}
+
+	small := newTestRuntime(t, Config{MaxActiveMemoryBytes: perCall / 2})
+	tooLarge := openGuestModule(t, small, handModule([]byte(`{"result":null}`)), DefaultLimits())
+
+	if _, err := httpInvoke(t, tooLarge, newTestCaller(), "GET", "/counter", nil); KindOf(err) != KindBusy {
+		t.Fatalf("single call larger than the budget kind = %v, err = %v", KindOf(err), err)
+	}
+
+	close(release)
+
+	for index, done := range []<-chan error{firstDone, secondDone} {
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatalf("call %d failed: %v", index, err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("call %d did not finish", index)
+		}
+	}
+}
+
+func TestOpenRefusesOversizedModuleShapes(t *testing.T) {
+	runtime := newTestRuntime(t, Config{})
+
+	largeSource := make([]byte, MaxModuleBytes+1)
+	copy(largeSource, []byte{0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00})
+
+	if _, err := runtime.Open(context.Background(), largeSource, DefaultLimits()); KindOf(err) != KindLimit {
+		t.Fatalf("oversized source kind = %v, err = %v", KindOf(err), err)
+	}
+
+	tooManyFunctions := append([]byte{0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00},
+		encodeSection(3, encodeULEB(MaxModuleFunctions+1))...)
+
+	if _, err := runtime.Open(context.Background(), tooManyFunctions, DefaultLimits()); KindOf(err) != KindLimit {
+		t.Fatalf("too many functions kind = %v, err = %v", KindOf(err), err)
+	}
+
+	largeTableSection := append(encodeULEB(1), 0x70, 0x00)
+	largeTableSection = append(largeTableSection, encodeULEB(MaxModuleTableEntries+1)...)
+	largeTable := append([]byte{0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00},
+		encodeSection(4, largeTableSection)...)
+
+	if _, err := runtime.Open(context.Background(), largeTable, DefaultLimits()); KindOf(err) != KindLimit {
+		t.Fatalf("large table kind = %v, err = %v", KindOf(err), err)
+	}
+
+	multipleMemories := append([]byte{0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00},
+		encodeSection(5, []byte{0x02, 0x00, 0x01, 0x00, 0x01})...)
+
+	if _, err := runtime.Open(context.Background(), multipleMemories, DefaultLimits()); KindOf(err) != KindInvalidModule {
+		t.Fatalf("multiple memories kind = %v, err = %v", KindOf(err), err)
+	}
+}
+
+func TestCompileDeadlineStopsLargeModule(t *testing.T) {
+	runtime := newTestRuntime(t, Config{CompileDeadline: time.Millisecond})
+	builder := &wasmBuilder{memoryPages: 1}
+	builder.types = append(builder.types, []byte{0x60, 0x00, 0x00})
+
+	for index := 0; index < 20000; index++ {
+		builder.funcs = append(builder.funcs, wasmFunc{typeIdx: 0, body: []byte{0x0b}})
+	}
+
+	builder.exports = append(builder.exports,
+		wasmExport{name: "_initialize", kind: 0, index: 0},
+		wasmExport{name: "vontask_alloc", kind: 0, index: 1},
+		wasmExport{name: "vontask_handle", kind: 0, index: 2},
+		wasmExport{name: "memory", kind: 2, index: 0},
+	)
+
+	started := time.Now()
+	_, err := runtime.Open(context.Background(), builder.build(), DefaultLimits())
+	elapsed := time.Since(started)
+
+	if KindOf(err) != KindDeadline {
+		t.Fatalf("compile over the deadline kind = %v, err = %v", KindOf(err), err)
+	}
+
+	if elapsed > 5*time.Second {
+		t.Fatalf("compile ignored the deadline for %s", elapsed)
+	}
+}
+
 func openGuestModule(t *testing.T, runtime *Runtime, source []byte, limits Limits) *Module {
 	t.Helper()
 

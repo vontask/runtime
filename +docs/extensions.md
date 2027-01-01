@@ -152,6 +152,13 @@ Host calls are `{"method", "params"}`:
 | `api.request` | Calls an operation of Runtime's public API under the principal and intersection rules below. |
 | `http.fetch` | Fetches an approved host through the guarded `internal/outbound` client, which refuses internal and reserved addresses on every resolution and redirect. |
 
+A module is refused before compilation when its source exceeds 16 MiB or its declared shape exceeds the bounds in
+[Limits and recovery](#limits-and-recovery). Each table's maximum is lowered to 65,536 entries, so `table.grow` cannot
+reserve host memory outside the guest memory budget. Compilation runs with more than one wazero worker so that it
+observes cancellation, under a 10-second compile deadline. The guest memory limits of all running calls together,
+including 512 KiB for each module with a table, may not exceed 1 GiB by default and 4 GiB at most; a further call waits
+in the global queue and is refused with `busy` when the queue is full or when one call needs more than the whole budget.
+
 Limits are in [Limits and recovery](#limits-and-recovery). Compiled modules are cached in memory with a bound, keyed by
 module digest and memory limit, and charged by an estimate of their retained heap. Each call runs in a fresh instance.
 Repeated failures open a circuit: the activation becomes `degraded` with a reason and refuses calls until the cool-down
@@ -179,12 +186,13 @@ Representation extends the existing access model:
   For a person-triggered call the effective set is the intersection of that set with what `Caller` holds at the same
   scope and environment. With nil `Caller`, the plugin's approved set alone applies. Other principals behave as before.
 - Add `access.Subject(ctx)`, returning `Current(ctx).Caller.ID` for a plugin and `Current(ctx).ID` otherwise, and
-  `access.Allowed(ctx, permission)`, keeping `Roles(permission)` for a person and requiring both the caller's roles and
-  an approved plugin row for a plugin. Replace direct `Current(ctx).ID` and `Roles(permission)` arguments at call sites
-  of `Clause`, `InstanceClause`, `SharedClause`, `Visible` and `Nameable` with these values, and add
-  `access.PluginClause` for the approval condition, so list filters and direct checks agree. Handlers use the
-  context-aware `access.ScopedClause`, `ScopedInstanceClause`, `ScopedSharedClause`, `ScopedVisible` and `ScopedNameable`,
-  which compose the person condition with `PluginClause` or use the approval alone for background work.
+  `access.Allowed(ctx, permission)`, returning `Roles(permission)` for every principal. Replace direct
+  `Current(ctx).ID` and `Roles(permission)` arguments at call sites of `Clause`, `InstanceClause`, `SharedClause`,
+  `Visible` and `Nameable` with these values, and add `access.PluginClause` for the approval condition, so list filters
+  and direct checks agree. Handlers use the context-aware `access.ScopedClause`, `ScopedInstanceClause`,
+  `ScopedSharedClause`, `ScopedVisible` and `ScopedNameable`, which compose the person condition with `PluginClause` or
+  use the approval alone for background work. Custom read conditions that check grants directly must also include
+  `PluginClause` for a plugin; `ReadableTemplate`, `readableEntry` and `readableProposal` do so.
 - An `api.request` host call or dashboard request executes the public API operation through the same server handlers
   with the plugin principal attached, never by calling a store directly. Operations that the contract or
   `internal/explorer` refuses for generic clients (`x-secret`, `x-manual`, non-JSON or stream content) are refused with
@@ -418,6 +426,9 @@ Approved outbound hosts, events, schedules and storage are checked against the s
 | --- | --- | --- |
 | Package archive compressed, expanded, files | 32 MiB, 96 MiB, 2,000 | fixed |
 | Backend memory per instance, call deadline | 64 MiB, 10 s | 256 MiB, 60 s |
+| Backend memory of all running calls together | 1 GiB | 4 GiB |
+| Backend module size, compilation deadline | 16 MiB, 10 s | fixed, 60 s |
+| Backend module shape | 16,384 types, 512 imports, 32,768 functions, 16,384 globals, 1,024 exports, one table of 65,536 entries, 4,096 element segments and 262,144 data segments | fixed |
 | Concurrent calls and queued calls per activation | 4 and 16 | 16 and 64 |
 | Concurrent calls and queued calls across all activations | 64 and 256 | 256 and 1,024 |
 | Request, response and log line | 1 MiB, 1 MiB, 4 KiB | 1 MiB, 1 MiB, 8 KiB |
