@@ -73,10 +73,18 @@ type extensionKeygenReport struct {
 const extensionKeyLimit = 64 << 10
 
 func (cli *console) extension() *cobra.Command {
-	return group("extension",
-		"Build, inspect, verify, and sign extension packages without a server.",
+	status, enable, disable := cli.extensionState()
+
+	command := group("extension",
+		"Build, inspect, verify, and sign extension packages, and manage installed packages and themes.",
 		cli.extensionPack(), cli.extensionInspect(), cli.extensionVerify(), cli.extensionSign(), cli.extensionKeygen(),
+		cli.extensionInstall(), cli.extensionList(), cli.extensionShow(), cli.extensionRemove(),
+		cli.extensionPublisherKeys(), cli.extensionThemes(), status, enable, disable,
 	)
+
+	command.Aliases = []string{"extensions"}
+
+	return command
 }
 
 func (cli *console) extensionPack() *cobra.Command {

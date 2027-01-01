@@ -58,6 +58,10 @@ type Settings struct {
 	// Dashboard is a directory of built dashboard files, or empty to serve only the API.
 	Dashboard string
 
+	// ExtensionsDisabled makes this server process behave as though extensions are switched off without changing the
+	// database. RUNTIME_EXTENSIONS=off sets it.
+	ExtensionsDisabled bool
+
 	Assets Assets
 
 	Storage Storage
@@ -165,6 +169,14 @@ func Load(lookup func(string) string) (Settings, error) {
 
 	if settings.Proxies, err = readRoots(lookup("RUNTIME_TRUSTED_PROXIES")); err != nil {
 		problems = append(problems, err)
+	}
+
+	switch strings.ToLower(strings.TrimSpace(lookup("RUNTIME_EXTENSIONS"))) {
+	case "", "on":
+	case "off":
+		settings.ExtensionsDisabled = true
+	default:
+		problems = append(problems, errors.New("RUNTIME_EXTENSIONS must be on or off"))
 	}
 
 	if level := lookup("RUNTIME_LOG_LEVEL"); level != "" {

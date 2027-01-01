@@ -47,6 +47,9 @@ tags:
   - name: datastores
   - name: imports
   - name: mirrors
+  - name: extensions
+    description: Experimental extension packages, themes, and installation state. The interface has no compatibility guarantee in v0alpha1.
+    x-experimental: true
   - name: branding
 
 paths:
@@ -5811,6 +5814,264 @@ paths:
         '200': {description: Run, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateRun'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /extensions/packages:
+    get:
+      operationId: listExtensionPackages
+      tags: [extensions]
+      x-experimental: true
+      summary: List installed extension packages, newest first.
+      description: Experimental. Includes removed versions as tombstones. Requires an installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Packages, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionPackagePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: installExtensionPackage
+      x-audit: extension.package.installed
+      tags: [extensions]
+      x-experimental: true
+      summary: Install a package version from an archive.
+      description: >-
+        Experimental. The body is the raw .vrpkg archive and `digest` must repeat the SHA-256 digest that inspection
+        reported; a changed archive fails with `digest_mismatch`. An unsigned package or one signed by an untrusted key
+        needs `confirmUnsigned=true` unless the installation requires signatures, in which case it is refused. Installing
+        an already installed identical archive returns the existing version. Requires an installation administrator.
+      parameters:
+        - {name: digest, in: query, required: true, schema: {type: string, pattern: '^[0-9a-f]{64}$'}}
+        - {name: confirmUnsigned, in: query, schema: {type: boolean, default: false}}
+      requestBody:
+        required: true
+        content: {application/octet-stream: {schema: {type: string, format: binary}}}
+      responses:
+        '201': {description: Installed version, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionPackageVersion'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/packages/inspect:
+    post:
+      operationId: inspectExtensionPackage
+      x-audit: extension.package_inspected
+      tags: [extensions]
+      x-experimental: true
+      summary: Inspect an archive before installing it.
+      description: >-
+        Experimental. Returns the manifest, digest, signature and its trust, requested permissions, compatibility with
+        this server and with installed packages, dependency resolution, and everything that prevents installation.
+        Changes nothing. Requires an installation administrator.
+      parameters:
+        - {name: confirmUnsigned, in: query, schema: {type: boolean, default: false}}
+      requestBody:
+        required: true
+        content: {application/octet-stream: {schema: {type: string, format: binary}}}
+      responses:
+        '200': {description: Inspection, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionInspection'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/packages/{packageId}:
+    parameters:
+      - $ref: '#/components/parameters/ExtensionPackageId'
+    get:
+      operationId: getExtensionPackage
+      tags: [extensions]
+      x-experimental: true
+      summary: Read one package with every version and its dependants.
+      description: Experimental. Requires an installation administrator.
+      responses:
+        '200': {description: Package, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionPackage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/packages/{packageId}/versions/{version}:
+    parameters:
+      - $ref: '#/components/parameters/ExtensionPackageId'
+      - {name: version, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 100}}
+    delete:
+      operationId: removeExtensionPackageVersion
+      x-audit: extension.package.removed
+      tags: [extensions]
+      x-experimental: true
+      summary: Remove a package version, keeping a tombstone.
+      description: >-
+        Experimental. Refused with `version_in_use` and the list of dependants, activations, or the active theme while
+        something still uses the version. `deleteStorage=true` also deletes storage that no remaining activation uses.
+        Requires an installation administrator.
+      parameters:
+        - {name: deleteStorage, in: query, schema: {type: boolean, default: false}}
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/publisher-keys:
+    get:
+      operationId: listExtensionPublisherKeys
+      tags: [extensions]
+      x-experimental: true
+      summary: List trusted publisher keys, newest first.
+      description: Experimental. Includes revoked keys. Requires an installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Publisher keys, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionPublisherKeyPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: addExtensionPublisherKey
+      x-audit: extension.publisher_key.added
+      tags: [extensions]
+      x-experimental: true
+      summary: Trust an Ed25519 publisher key for one publisher.
+      description: Experimental. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionPublisherKeyCreate'}}}
+      responses:
+        '201': {description: Publisher key, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionPublisherKey'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/publisher-keys/{keyId}:
+    parameters:
+      - {name: keyId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: removeExtensionPublisherKey
+      x-audit: extension.publisher_key.removed
+      tags: [extensions]
+      x-experimental: true
+      summary: Revoke a trusted publisher key.
+      description: Experimental. Installed packages remain installed. Requires an installation administrator.
+      responses:
+        '204': {description: Revoked}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/themes:
+    get:
+      operationId: listExtensionThemes
+      tags: [extensions]
+      x-experimental: true
+      summary: List installed theme versions, newest first.
+      description: Experimental. Removed versions are absent. Requires an installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Themes, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionThemePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/themes/active:
+    delete:
+      operationId: deactivateExtensionTheme
+      x-audit: theme.deactivated
+      tags: [extensions]
+      x-experimental: true
+      summary: Deactivate the active theme.
+      description: >-
+        Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation
+        settings changed meanwhile. Requires an installation administrator.
+      parameters:
+        - {name: revision, in: query, required: true, schema: {type: integer, format: int64, minimum: 0}}
+      responses:
+        '200': {description: Installation state, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionState'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/themes/{versionId}/activate:
+    parameters:
+      - {name: versionId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: activateExtensionTheme
+      x-audit: theme.activated
+      tags: [extensions]
+      x-experimental: true
+      summary: Make one installed theme version active for the installation.
+      description: >-
+        Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation
+        settings changed meanwhile. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionThemeActivate'}}}
+      responses:
+        '200': {description: Active theme, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionTheme'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/themes/custom:
+    post:
+      operationId: createCustomTheme
+      x-audit: theme.customised
+      tags: [extensions]
+      x-experimental: true
+      summary: Create an immutable version of the local custom theme.
+      description: >-
+        Experimental. Creates a new version of `local/custom-theme` from the supplied tokens and CSS, using the previous
+        custom theme for any omitted field. CSS references must be local resources or allowed data URLs, and problems
+        name their source line. The version is not activated automatically. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionCustomTheme'}}}
+      responses:
+        '201': {description: Created theme version, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionTheme'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/themes/{versionId}/export:
+    parameters:
+      - {name: versionId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: exportExtensionTheme
+      tags: [extensions]
+      x-experimental: true
+      summary: Export an installed theme version as a .vrpkg archive.
+      description: Experimental. Requires an installation administrator.
+      responses:
+        '200':
+          description: Theme archive
+          headers:
+            Content-Disposition: {schema: {type: string}}
+            ETag: {schema: {type: string}}
+          content: {application/octet-stream: {schema: {type: string, format: binary}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/theme/active:
+    get:
+      operationId: getActiveTheme
+      tags: [extensions]
+      x-experimental: true
+      summary: Read the active theme for the dashboard.
+      description: >-
+        Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme
+        is active or extensions are disabled. Revalidates with an entity tag.
+      security: []
+      responses:
+        '200':
+          description: Active theme
+          headers:
+            ETag: {schema: {type: string}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionActiveTheme'}}}
+        '304': {description: The theme still has the entity tag in `If-None-Match`}
+        default: {$ref: '#/components/responses/Error'}
+
+  /extensions/state:
+    get:
+      operationId: getExtensionState
+      tags: [extensions]
+      x-experimental: true
+      summary: Read whether extensions are enabled and which theme is active.
+      description: Experimental. Requires an installation administrator.
+      responses:
+        '200': {description: Installation state, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionState'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setExtensionState
+      x-audit: extension.state.updated
+      tags: [extensions]
+      x-experimental: true
+      summary: Enable or disable extensions, or require signed packages.
+      description: >-
+        Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation
+        settings changed meanwhile. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionStatePut'}}}
+      responses:
+        '200': {description: Installation state, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionState'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/discovery/files:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -7242,6 +7503,12 @@ components:
         Repeating a key returns the original result. Reusing one with a different request fails with
         `idempotency_mismatch`.
       schema: {type: string, minLength: 1, maxLength: 200}
+    ExtensionPackageId:
+      name: packageId
+      in: path
+      required: true
+      description: The package identity publisher/name, with the slash percent-encoded as %2F in the path.
+      schema: {type: string, minLength: 3, maxLength: 131, pattern: '^[a-z0-9]+(-[a-z0-9]+)*(/|%2F)[a-z0-9]+(-[a-z0-9]+)*$'}
 
   responses:
     Error:
@@ -14899,3 +15166,315 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/MirrorRecoveryItem'}}
         nextCursor: {type: string}
+    ExtensionPublisher:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        url: {type: string}
+        email: {type: string}
+    ExtensionThemeTokens:
+      type: object
+      required: [light, dark]
+      properties:
+        light: {type: object, additionalProperties: {type: string}}
+        dark: {type: object, additionalProperties: {type: string}}
+    ExtensionThemeDefinition:
+      type: object
+      required: [tokens]
+      properties:
+        tokens: {$ref: '#/components/schemas/ExtensionThemeTokens'}
+        css: {type: string}
+        preview: {type: string}
+    ExtensionExtensionPoint:
+      type: object
+      required: [id, type, title, entry]
+      properties:
+        id: {type: string}
+        type: {type: string}
+        title: {type: string}
+        entry: {type: string}
+        icon: {type: string}
+        navigation: {type: string}
+    ExtensionDashboard:
+      type: object
+      properties:
+        entry: {type: string}
+        extensionPoints: {type: array, items: {$ref: '#/components/schemas/ExtensionExtensionPoint'}}
+    ExtensionScheduleRequest:
+      type: object
+      required: [name, cron, timeZone]
+      properties:
+        name: {type: string}
+        cron: {type: string}
+        timeZone: {type: string}
+    ExtensionStorageRequest:
+      type: object
+      properties:
+        bytes: {type: integer, format: int64}
+    ExtensionRequestsDeclaration:
+      type: object
+      x-bounded: At most 200 permissions, 32 hosts, 64 events, 16 schedules, and 64 settings.
+      properties:
+        permissions: {type: array, items: {type: string}}
+        outboundHosts: {type: array, items: {type: string}}
+        events: {type: array, items: {type: string}}
+        schedules: {type: array, items: {$ref: '#/components/schemas/ExtensionScheduleRequest'}}
+        storage: {$ref: '#/components/schemas/ExtensionStorageRequest'}
+        memoryBytes: {type: integer, format: int64}
+        deadlineSeconds: {type: integer}
+    ExtensionSetting:
+      type: object
+      additionalProperties: true
+    ExtensionManifest:
+      type: object
+      required: [api, id, name, version, kind, runtime, publisher, description]
+      properties:
+        api: {type: string}
+        id: {type: string}
+        name: {type: string}
+        version: {type: string}
+        kind: {$ref: '#/components/schemas/ExtensionKind'}
+        runtime: {type: string}
+        publisher: {$ref: '#/components/schemas/ExtensionPublisher'}
+        description: {type: string}
+        license: {type: string}
+        dependencies: {type: object, additionalProperties: {type: string}}
+        backend: {type: string}
+        dashboard: {$ref: '#/components/schemas/ExtensionDashboard'}
+        requests: {$ref: '#/components/schemas/ExtensionRequestsDeclaration'}
+        settings: {type: object, additionalProperties: {$ref: '#/components/schemas/ExtensionSetting'}}
+        theme: {$ref: '#/components/schemas/ExtensionThemeDefinition'}
+    ExtensionKind:
+      type: string
+      enum: [theme, plugin]
+    ExtensionPackageVersionState:
+      type: string
+      enum: [installed, removed]
+    ExtensionSignatureInfo:
+      type: object
+      required: [signed, trusted]
+      properties:
+        signed: {type: boolean}
+        trusted: {type: boolean}
+        algorithm: {type: string}
+        keyId: {type: string, description: The hex SHA-256 of the signer's public key.}
+        publicKey: {type: string}
+        publisherKeyId: {type: string, format: uuid, description: The trusted publisher key that verified the archive.}
+    ExtensionPackageVersion:
+      type: object
+      required: [versionId, packageId, version, kind, digest, sizeBytes, expandedBytes, fileCount, state, signature, createdAt]
+      properties:
+        versionId: {type: string, format: uuid}
+        packageId: {type: string}
+        version: {type: string}
+        kind: {$ref: '#/components/schemas/ExtensionKind'}
+        digest: {type: string}
+        sizeBytes: {type: integer, format: int64}
+        expandedBytes: {type: integer, format: int64}
+        fileCount: {type: integer}
+        state: {$ref: '#/components/schemas/ExtensionPackageVersionState'}
+        signature: {$ref: '#/components/schemas/ExtensionSignatureInfo'}
+        manifest: {$ref: '#/components/schemas/ExtensionManifest'}
+        createdBy: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+    ExtensionVersionUse:
+      type: object
+      required: [kind, name]
+      properties:
+        kind: {type: string, description: 'Such as `activation`, `dependency`, or `active_theme`.'}
+        id: {type: string, format: uuid}
+        name: {type: string}
+        detail: {type: string}
+    ExtensionPackage:
+      type: object
+      x-bounded: One entry for each installed and removed version of the package.
+      required: [id, publisher, name, kind, createdAt, versions, dependants]
+      properties:
+        id: {type: string}
+        publisher: {type: string}
+        name: {type: string}
+        kind: {$ref: '#/components/schemas/ExtensionKind'}
+        createdAt: {type: string, format: date-time}
+        versions: {type: array, items: {$ref: '#/components/schemas/ExtensionPackageVersion'}}
+        dependants:
+          type: array
+          description: Installed versions of any package that depend on this identity.
+          items: {$ref: '#/components/schemas/ExtensionDependant'}
+        usedBy:
+          type: array
+          description: Installed versions of this package that something still uses.
+          items: {$ref: '#/components/schemas/ExtensionVersionUse'}
+    ExtensionDependant:
+      type: object
+      required: [packageId, version, versionId, range]
+      properties:
+        packageId: {type: string}
+        version: {type: string}
+        versionId: {type: string, format: uuid}
+        range: {type: string}
+    ExtensionPackagePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ExtensionPackage'}}
+        nextCursor: {type: string}
+    ExtensionRequestSummary:
+      type: object
+      x-bounded: At most 200 permissions, 32 hosts, 64 events, and 16 schedules.
+      required: [permissions, outboundHosts, events, schedules, storageBytes]
+      properties:
+        permissions: {type: array, items: {type: string}}
+        outboundHosts: {type: array, items: {type: string}}
+        events: {type: array, items: {type: string}}
+        schedules: {type: array, items: {$ref: '#/components/schemas/ExtensionScheduleRequest'}}
+        storageBytes: {type: integer, format: int64, description: The effective storage allowance in bytes.}
+        memoryBytes: {type: integer, format: int64, description: The effective backend memory in bytes.}
+        deadlineSeconds: {type: integer, description: The effective backend call deadline.}
+    ExtensionCompatibility:
+      type: object
+      required: [serverVersion, development, runtimeRange, compatible, warnings]
+      properties:
+        serverVersion: {type: string}
+        development: {type: boolean, description: Whether the server is a development build without a release version.}
+        runtimeRange: {type: string}
+        compatible: {type: boolean}
+        warnings: {type: array, items: {type: string}}
+    ExtensionResolvedPackage:
+      type: object
+      required: [id, version]
+      properties:
+        id: {type: string}
+        version: {type: string}
+    ExtensionResolution:
+      type: object
+      x-bounded: At most 1,000 resolved packages and 100 direct dependencies.
+      required: [packages]
+      properties:
+        packages: {type: array, items: {$ref: '#/components/schemas/ExtensionResolvedPackage'}}
+        code: {type: string, description: Why resolution failed.}
+        message: {type: string}
+    ExtensionBlocker:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string, description: 'Stable, such as `unsigned_confirmation_required`, `signature_required`, `runtime_incompatible`, `dependency_missing`, `dependency_conflict`, or `version_immutable`.'}
+        message: {type: string}
+        field: {type: string}
+        uses: {type: array, items: {$ref: '#/components/schemas/ExtensionVersionUse'}}
+        dependants: {type: array, items: {$ref: '#/components/schemas/ExtensionDependant'}}
+    ExtensionInspection:
+      type: object
+      x-bounded: Blockers name every problem found, within the manifest and resolution limits.
+      required: [digest, sizeBytes, expandedBytes, fileCount, manifest, signature, requests, compatibility, resolution, blockers, installable, requiresConfirmation, alreadyInstalled]
+      properties:
+        digest: {type: string}
+        sizeBytes: {type: integer, format: int64}
+        expandedBytes: {type: integer, format: int64}
+        fileCount: {type: integer}
+        manifest: {$ref: '#/components/schemas/ExtensionManifest'}
+        signature: {$ref: '#/components/schemas/ExtensionSignatureInfo'}
+        requests: {$ref: '#/components/schemas/ExtensionRequestSummary'}
+        compatibility: {$ref: '#/components/schemas/ExtensionCompatibility'}
+        resolution: {$ref: '#/components/schemas/ExtensionResolution'}
+        blockers: {type: array, items: {$ref: '#/components/schemas/ExtensionBlocker'}}
+        installable: {type: boolean}
+        requiresConfirmation: {type: boolean, description: Whether installation needs `confirmUnsigned=true`.}
+        alreadyInstalled: {type: boolean}
+    ExtensionPublisherKey:
+      type: object
+      required: [id, publisher, fingerprint, publicKey, label, createdAt, revoked, author]
+      properties:
+        id: {type: string, format: uuid}
+        publisher: {type: string}
+        fingerprint: {type: string, description: The hex SHA-256 of the public key.}
+        publicKey: {type: string}
+        label: {type: string}
+        createdAt: {type: string, format: date-time}
+        revoked: {type: boolean}
+        revokedAt: {type: string, format: date-time}
+        author: {$ref: '#/components/schemas/Actor'}
+    ExtensionPublisherKeyCreate:
+      type: object
+      required: [publisher, publicKey]
+      properties:
+        publisher: {type: string, minLength: 1, maxLength: 64, pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'}
+        publicKey: {type: string, minLength: 1, maxLength: 4096, description: A PKIX PEM public key or a base64 raw Ed25519 public key.}
+        label: {type: string, maxLength: 200}
+    ExtensionPublisherKeyPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ExtensionPublisherKey'}}
+        nextCursor: {type: string}
+    ExtensionTheme:
+      type: object
+      x-bounded: At most 2,000 tokens for each mode.
+      required: [versionId, packageId, version, digest, name, description, publisher, light, dark, active, custom, assetCount, createdAt]
+      properties:
+        versionId: {type: string, format: uuid}
+        packageId: {type: string}
+        version: {type: string}
+        digest: {type: string}
+        name: {type: string}
+        description: {type: string}
+        publisher: {type: string}
+        light: {type: object, additionalProperties: {type: string}}
+        dark: {type: object, additionalProperties: {type: string}}
+        css: {type: string, description: Validated CSS with package references rewritten to the package path.}
+        sourceCss: {type: string, description: The CSS as it was packaged or written.}
+        previewUrl: {type: string}
+        assetCount: {type: integer}
+        active: {type: boolean}
+        custom: {type: boolean, description: Whether this version belongs to local/custom-theme.}
+        createdAt: {type: string, format: date-time}
+    ExtensionThemePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ExtensionTheme'}}
+        nextCursor: {type: string}
+    ExtensionThemeActivate:
+      type: object
+      required: [revision]
+      properties:
+        revision: {type: integer, format: int64, minimum: 0}
+    ExtensionCustomTheme:
+      type: object
+      properties:
+        light: {type: object, additionalProperties: {type: string}, description: Omit to reuse the previous custom theme's light tokens.}
+        dark: {type: object, additionalProperties: {type: string}, description: Omit to reuse the previous custom theme's dark tokens.}
+        css: {type: string, maxLength: 1000000, description: Omit to reuse the previous custom theme's CSS.}
+    ExtensionActiveTheme:
+      type: object
+      x-bounded: At most 2,000 tokens for each mode.
+      required: [versionId, packageId, version, digest, revision, light, dark]
+      properties:
+        versionId: {type: string, format: uuid}
+        packageId: {type: string}
+        version: {type: string}
+        digest: {type: string}
+        revision: {type: integer, format: int64}
+        light: {type: object, additionalProperties: {type: string}}
+        dark: {type: object, additionalProperties: {type: string}}
+        css: {type: string}
+        previewUrl: {type: string}
+    ExtensionState:
+      type: object
+      required: [enabled, effectiveEnabled, environmentDisabled, signaturesRequired, revision]
+      properties:
+        enabled: {type: boolean, description: The stored installation setting.}
+        effectiveEnabled: {type: boolean, description: 'Whether this server serves extensions, themes, and package files.'}
+        environmentDisabled: {type: boolean, description: Whether RUNTIME_EXTENSIONS=off switches them off in this process.}
+        signaturesRequired: {type: boolean}
+        activeThemeVersionId: {type: string, format: uuid}
+        revision: {type: integer, format: int64}
+        changedAt: {type: string, format: date-time}
+        changedBy: {$ref: '#/components/schemas/Actor'}
+    ExtensionStatePut:
+      type: object
+      required: [revision]
+      properties:
+        revision: {type: integer, format: int64, minimum: 0}
+        enabled: {type: boolean, description: Omit to leave enabled unchanged.}
+        signaturesRequired: {type: boolean, description: Omit to leave the signature requirement unchanged.}

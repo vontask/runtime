@@ -15,7 +15,7 @@ import (
 // contentPolicy lacks the origins that a page may connect to, which depend on the installation.
 const contentPolicy = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
 	"font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; " +
-	"frame-ancestors 'none'; form-action 'self'; connect-src 'self'"
+	"frame-ancestors 'none'; frame-src 'self'; form-action 'self'; connect-src 'self'"
 
 // dashboard serves built files and answers any other path with index.html so client-side routes can be reloaded. Its
 // pages may also connect to the given origins.
