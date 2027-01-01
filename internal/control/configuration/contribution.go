@@ -241,7 +241,7 @@ func FindAssets(
 		SELECT DISTINCT ON (v.digest) v.digest, v.asset_id, v.version
 		FROM asset_versions v JOIN assets a ON a.id = v.asset_id
 		WHERE v.workspace_id = $1 AND v.digest = ANY ($2) AND v.object_id IS NOT NULL AND v.verification = 'confirmed'
-			AND a.archived_at IS NULL AND (` + ReadableAsset(3) + ` OR ($5 AND a.scope_id = ANY ($6)))
+			AND a.archived_at IS NULL AND (` + ReadableAsset(ctx, 3) + ` OR ($5 AND a.scope_id = ANY ($6)))
 		ORDER BY v.digest, v.created_at DESC, v.asset_id, v.version DESC`
 
 	found := map[string]AssetPin{}
@@ -251,7 +251,7 @@ func FindAssets(
 	}
 
 	rows, err := source.Query(
-		ctx, statement, workspace, digests, access.Current(ctx).ID, access.Roles(access.ConfigRead), Entrusted(ctx),
+		ctx, statement, workspace, digests, access.Subject(ctx), access.Allowed(ctx, access.ConfigRead), Entrusted(ctx),
 		scopes,
 	)
 

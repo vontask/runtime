@@ -20,18 +20,18 @@ import (
 // ReadableAsset returns a condition that keeps an asset version, v of asset a, when the caller may read the asset's
 // scope or a scope whose entry, unfinished draft, or release references that version. Parameters are the caller's ID
 // and their roles, starting at first.
-func ReadableAsset(first int) string {
-	return `(` + access.Clause("a.scope_id", "NULL::uuid", first) + ` OR EXISTS (
+func ReadableAsset(ctx context.Context, first int) string {
+	return `(` + access.ScopedClause(ctx, "a.scope_id", "NULL::uuid", first) + ` OR EXISTS (
 			SELECT 1 FROM entry_versions x JOIN entries e ON e.id = x.entry_id
-			WHERE x.asset_id = v.asset_id AND x.asset_version = v.version AND ` + readableEntry(first) + `
+			WHERE x.asset_id = v.asset_id AND x.asset_version = v.version AND ` + readableEntry(ctx, first) + `
 		) OR EXISTS (
 			SELECT 1 FROM draft_changes used JOIN drafts d ON d.id = used.draft_id
 			WHERE used.asset_id = v.asset_id AND used.asset_version = v.version AND d.state IN ('open', 'submitted')
-				AND ` + ReadableDraft(first) + `
+				AND ` + ReadableDraft(ctx, first) + `
 		) OR EXISTS (
 			SELECT 1 FROM release_assets used JOIN releases r ON r.id = used.release_id
 			WHERE used.asset_id = v.asset_id AND used.version = v.version
-				AND ` + access.Clause("r.application_id", "r.environment_id", first) + `
+				AND ` + access.ScopedClause(ctx, "r.application_id", "r.environment_id", first) + `
 		))`
 }
 
@@ -149,7 +149,7 @@ func usableAssets(
 		JOIN assets a ON a.workspace_id = $1 AND a.id = wanted.asset
 		JOIN asset_versions v ON v.asset_id = a.id AND v.version = wanted.version
 			AND (v.object_id IS NOT NULL OR v.verification = 'declared')
-		WHERE a.scope_id = ANY ((SELECT s.lineage FROM scopes s WHERE s.id = $7)::uuid[]) OR ` + ReadableAsset(4)
+		WHERE a.scope_id = ANY ((SELECT s.lineage FROM scopes s WHERE s.id = $7)::uuid[]) OR ` + ReadableAsset(ctx, 4)
 
 	var positions []int
 
@@ -168,7 +168,7 @@ func usableAssets(
 	}
 
 	assets, versions := listAssets(changes)
-	subject, roles := access.Current(ctx).ID, access.Roles(access.ConfigRead)
+	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.ConfigRead)
 
 	rows, err := source.Query(
 		ctx, statement, workspace, assets, versions, subject, roles, positions, entrustedTarget(ctx),

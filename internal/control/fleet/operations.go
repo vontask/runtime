@@ -29,15 +29,14 @@ func (handler *Handler) ListOperations(
 	workspaceID generated.WorkspaceID,
 	params generated.ListOperationsParams,
 ) {
+	ctx := r.Context()
 	statement := describeOperations + `
 		WHERE o.workspace_id = $1 AND ($2::uuid IS NULL OR o.id < $2)
 			AND ($3::uuid IS NULL OR i.application_id = $3) AND ($4::uuid IS NULL OR i.environment_id = $4)
 			AND ($5::uuid IS NULL OR o.agent_id = $5) AND ($6::uuid IS NULL OR o.instance_id = $6)
 			AND ($7::uuid IS NULL OR o.deployment_id = $7) AND ($8::text IS NULL OR o.state = $8)
-			AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 9) + `
+			AND ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 9) + `
 		ORDER BY o.id DESC LIMIT $11`
-
-	ctx := r.Context()
 
 	if err := access.Reachable(ctx, handler.pool, workspaceID, access.OperationRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -54,8 +53,8 @@ func (handler *Handler) ListOperations(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.OperationRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.OperationRead)
 
 	operations, err := collectRows(
 		ctx, handler.pool, scanOperation, "list operations", statement,

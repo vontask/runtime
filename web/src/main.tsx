@@ -6,6 +6,7 @@ import {createRoot} from "react-dom/client";
 import {ApiError} from "@/api/client";
 import {router} from "@/app/router";
 import {ThemeKeeper} from "@/app/theme";
+import {BrandingProvider} from "@/features/branding/branding";
 import {ToastProvider} from "@/ui/toast";
 import {TooltipProvider} from "@/ui/tooltip";
 
@@ -45,11 +46,13 @@ createRoot(container).render(
     <StrictMode>
         <QueryClientProvider client={client}>
             <ThemeKeeper />
-            <TooltipProvider delayDuration={300}>
-                <ToastProvider>
-                    <RouterProvider router={router} />
-                </ToastProvider>
-            </TooltipProvider>
+            <BrandingProvider>
+                <TooltipProvider delayDuration={300}>
+                    <ToastProvider>
+                        <RouterProvider router={router} />
+                    </ToastProvider>
+                </TooltipProvider>
+            </BrandingProvider>
         </QueryClientProvider>
     </StrictMode>,
 );

@@ -59,7 +59,7 @@ func (handler *Handler) ListWorkspaces(
 
 	limit := httpapi.Limit(params.Limit)
 
-	rows, err := handler.pool.Query(ctx, statement, access.Current(ctx).ID, after, limit+1)
+	rows, err := handler.pool.Query(ctx, statement, access.Subject(ctx), after, limit+1)
 
 	if err != nil {
 		httpapi.Fail(w, r, fmt.Errorf("list workspaces: %w", err))

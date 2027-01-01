@@ -256,17 +256,17 @@ func (handler *Handler) ListRetainedData(
 	workspaceID generated.WorkspaceID,
 	params generated.ListRetainedDataParams,
 ) {
+	ctx := r.Context()
 	statement := `
 		SELECT d.instance_id, i.name, i.application_id, i.environment_id, d.agent_id, i.removed_at, d.reported_at,
 			d.volumes, d.files
 		FROM retained_data d JOIN instances i ON i.id = d.instance_id
 		WHERE d.workspace_id = $1 AND ($2::uuid IS NULL OR d.agent_id = $2)
-			AND ` + access.Clause("i.application_id", "i.environment_id", 3) + `
+			AND ` + access.ScopedClause(ctx, "i.application_id", "i.environment_id", 3) + `
 			AND ($5::timestamptz IS NULL OR (i.removed_at, d.instance_id) > ($5, $6::uuid))
 		ORDER BY i.removed_at, d.instance_id
 		LIMIT $7`
 
-	ctx := r.Context()
 	after, err := httpapi.Position[remainder](params.Cursor)
 
 	if err != nil {
@@ -306,8 +306,8 @@ func (handler *Handler) ListRetainedData(
 		return left, err
 	}
 
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.InstanceRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.InstanceRead)
 
 	limit := httpapi.Limit(params.Limit)
 
@@ -340,7 +340,7 @@ func (handler *Handler) ListRetainedData(
 			SELECT ` + movedColumns + `
 			FROM moved_data d JOIN instances i ON i.id = d.instance_id
 			WHERE d.workspace_id = $1 AND d.erased_at IS NULL AND ($2::uuid IS NULL OR d.agent_id = $2)
-				AND ` + access.Clause("i.application_id", "i.environment_id", 3) + `
+				AND ` + access.ScopedClause(ctx, "i.application_id", "i.environment_id", 3) + `
 			ORDER BY d.created_at, d.id`
 
 		moved, err := collectRows(

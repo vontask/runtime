@@ -3,6 +3,7 @@ package audit
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -131,6 +132,12 @@ func insert(ctx context.Context, tx pgx.Tx, record Record) (uuid.UUID, error) {
 
 	principal := access.Current(ctx)
 
+	details, err := describe(ctx, tx, record, principal)
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
 	_, err = tx.Exec(
 		ctx,
 		statement,
@@ -154,7 +161,7 @@ func insert(ctx context.Context, tx pgx.Tx, record Record) (uuid.UUID, error) {
 		optional(record.Operation),
 		record.Policies,
 		optional(httpapi.Correlation(ctx)),
-		describe(record),
+		details,
 	)
 
 	if err != nil {
@@ -164,7 +171,7 @@ func insert(ctx context.Context, tx pgx.Tx, record Record) (uuid.UUID, error) {
 	return id, nil
 }
 
-func describe(record Record) map[string]any {
+func describe(ctx context.Context, tx pgx.Tx, record Record, principal access.Principal) (map[string]any, error) {
 	details := map[string]any{}
 
 	for name, value := range record.Details {
@@ -175,7 +182,44 @@ func describe(record Record) map[string]any {
 		details["address"] = record.Source
 	}
 
-	return details
+	if principal.Kind != access.KindPlugin {
+		return details, nil
+	}
+
+	activation := principal.Activation
+
+	if activation == uuid.Nil {
+		activation = principal.ID
+	}
+
+	details["activationId"] = activation
+	details["packageId"] = principal.Name
+
+	version := principal.Version
+
+	if version == "" {
+		const read = `
+			SELECT v.version FROM extension_activations a
+			JOIN extension_package_versions v ON v.id = a.version_id
+			WHERE a.id = $1`
+
+		err := tx.QueryRow(ctx, read, activation).Scan(&version)
+
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("read activation version: %w", err)
+		}
+	}
+
+	if version != "" {
+		details["version"] = version
+	}
+
+	if principal.Caller != nil {
+		details["callerKind"] = principal.Caller.Kind
+		details["callerName"] = principal.Caller.Name
+	}
+
+	return details, nil
 }
 
 func optional[Value comparable](value Value) *Value {

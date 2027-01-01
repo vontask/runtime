@@ -35,6 +35,7 @@ func (handler *Handler) ListGroupInstances(
 	id generated.ScopeID,
 	params generated.ListGroupInstancesParams,
 ) {
+	ctx := r.Context()
 	statement := `
 		WITH RECURSIVE below (id) AS (
 			SELECT $4::uuid UNION SELECT e.child_id FROM below b JOIN group_edges e ON e.parent_id = b.id
@@ -46,7 +47,7 @@ func (handler *Handler) ListGroupInstances(
 			SELECT i.id, i.name, i.application_id, i.environment_id,
 				CASE WHEN $4::uuid = ANY (s.lineage) THEN 'home' ELSE 'included' END AS relation
 			FROM members m JOIN instances i ON i.id = m.id JOIN scopes s ON s.id = i.application_id
-			WHERE i.workspace_id = $1 AND ` + readable + `
+			WHERE i.workspace_id = $1 AND ` + readableClause(ctx) + `
 		), page AS MATERIALIZED (
 			SELECT * FROM listed l
 			WHERE ($5::text IS NULL OR l.relation = $5) AND strpos(lower(l.name), lower($6)) > 0
@@ -59,7 +60,6 @@ func (handler *Handler) ListGroupInstances(
 		)
 		FROM page p ORDER BY p.name, p.id`
 
-	ctx := r.Context()
 	viewer, err := identifyViewer(ctx, handler.pool, workspace)
 
 	if err == nil {
@@ -165,11 +165,11 @@ func explainInstance(
 			UNION SELECT e.parent_id FROM above a JOIN group_edges e ON e.child_id = a.id
 		), passed AS (SELECT id FROM below INTERSECT SELECT id FROM above)`
 
-	scopes := between + " SELECT " + referenceColumns + ", " + nameable + `,
+	scopes := between + " SELECT " + referenceColumns + ", " + nameableClause(ctx) + `,
 			(SELECT coalesce(array_agg(DISTINCT m.cause), '{}') FROM group_matches m
 				WHERE m.group_id = s.id AND m.instance_id = $5)
 		FROM passed p JOIN scopes s ON s.id = p.id
-		WHERE EXISTS (SELECT 1 FROM instances i WHERE i.workspace_id = $1 AND i.id = $5 AND ` + readable + `)
+		WHERE EXISTS (SELECT 1 FROM instances i WHERE i.workspace_id = $1 AND i.id = $5 AND ` + readableClause(ctx) + `)
 		ORDER BY lower(s.name), s.id`
 
 	const edges = between + `

@@ -45,11 +45,13 @@ type viewer struct {
 }
 
 // Conditions that keep what the viewer can see: instances, i, and scopes, s.
-var (
-	readable = access.InstanceClause("i.id", "i.application_id", "i.environment_id", 2)
+func readableClause(ctx context.Context) string {
+	return access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 2)
+}
 
-	nameable = access.Nameable("s", 2)
-)
+func nameableClause(ctx context.Context) string {
+	return access.ScopedNameable(ctx, "s", 2)
+}
 
 const referenceColumns = "s.id, s.kind, s.name, scope_path(s.lineage)"
 
@@ -79,7 +81,7 @@ func identifyViewer(ctx context.Context, source database.Source, workspace uuid.
 		}
 	}
 
-	return viewer{id: access.Current(ctx).ID, roles: access.Roles(access.InstanceRead)}, nil
+	return viewer{id: access.Subject(ctx), roles: access.Allowed(ctx, access.InstanceRead)}, nil
 }
 
 func (viewer viewer) arguments(workspace uuid.UUID, others ...any) []any {
@@ -95,7 +97,7 @@ func findScope(
 	id uuid.UUID,
 ) (generated.ScopeReference, error) {
 	statement := "SELECT " + referenceColumns + ` FROM scopes s
-		WHERE s.workspace_id = $1 AND s.id = $4 AND $3::text[] IS NOT NULL AND ` + nameable
+		WHERE s.workspace_id = $1 AND s.id = $4 AND $3::text[] IS NOT NULL AND ` + nameableClause(ctx)
 
 	found, err := collectRows(ctx, source, scanReference, statement, viewer.arguments(workspace, id)...)
 
@@ -190,7 +192,7 @@ func countInstances(
 		SELECT c.place, count(*), count(*) FILTER (WHERE c.seen),
 			count(*) FILTER (WHERE c.seen AND p.instance_id IS NOT NULL)
 		FROM (
-			SELECT d.place, i.id, ` + readable + ` AS seen FROM present d JOIN instances i ON i.id = d.instance_id
+			SELECT d.place, i.id, ` + readableClause(ctx) + ` AS seen FROM present d JOIN instances i ON i.id = d.instance_id
 			JOIN wanted w ON w.place = d.place AND (w.environments IS NULL OR i.environment_id = ANY (w.environments))
 			WHERE i.workspace_id = $1
 		) c LEFT JOIN pending p ON p.place = c.place AND p.instance_id = c.id
@@ -259,10 +261,10 @@ func readContents(
 		WITH RECURSIVE below (id) AS (
 			SELECT $4::uuid UNION SELECT e.child_id FROM below b JOIN group_edges e ON e.parent_id = b.id
 		), living AS (
-			SELECT ` + nameable + ` AS seen FROM scopes s WHERE s.lineage @> ARRAY[$4::uuid]
+			SELECT ` + nameableClause(ctx) + ` AS seen FROM scopes s WHERE s.lineage @> ARRAY[$4::uuid]
 				AND s.kind = 'application' AND s.archived_at IS NULL
 		), visiting AS (
-			SELECT ` + nameable + ` AS seen FROM scopes s WHERE s.id IN (SELECT application_id FROM included_members($4))
+			SELECT ` + nameableClause(ctx) + ` AS seen FROM scopes s WHERE s.id IN (SELECT application_id FROM included_members($4))
 		)
 		SELECT (SELECT count(*) FROM living), (SELECT count(*) FROM living WHERE seen),
 			(SELECT count(*) FROM visiting), (SELECT count(*) FROM visiting WHERE seen),
@@ -321,7 +323,7 @@ func readRule(
 	statement := `
 		SELECT r.version, r.ruled, r.environments, r.providers, r.labels, cardinality(r.applications), ARRAY(
 			SELECT a.id FROM unnest(r.applications) WITH ORDINALITY AS a (id, place) JOIN scopes s ON s.id = a.id
-			WHERE ` + nameable + ` ORDER BY a.place
+			WHERE ` + nameableClause(ctx) + ` ORDER BY a.place
 		)
 		FROM group_rules r WHERE r.workspace_id = $1 AND r.group_id = $4 AND $3::text[] IS NOT NULL`
 
@@ -452,8 +454,8 @@ func (handler *Handler) readMembers(
 		SELECT e.*, CASE WHEN e.kind = 'instance'
 			THEN EXISTS (SELECT 1 FROM instances i WHERE i.id = e.id AND `
 
-	common := "WITH " + entries + readable + `)
-			ELSE EXISTS (SELECT 1 FROM scopes s WHERE s.id = e.id AND ` + nameable + `) END AS seen
+	common := "WITH " + entries + readableClause(ctx) + `)
+			ELSE EXISTS (SELECT 1 FROM scopes s WHERE s.id = e.id AND ` + nameableClause(ctx) + `) END AS seen
 		FROM entries e WHERE ($5::text IS NULL OR e.relation = $5) AND strpos(lower(e.name), lower($6)) > 0
 	)`
 
@@ -463,7 +465,7 @@ func (handler *Handler) readMembers(
 			EXISTS (SELECT 1 FROM scopes c WHERE c.parent_id = v.id AND c.archived_at IS NULL)
 				OR EXISTS (SELECT 1 FROM scope_inclusions n WHERE n.group_id = v.id)
 				OR EXISTS (SELECT 1 FROM included_instances m WHERE m.group_id = v.id)
-		FROM visible v LEFT JOIN scopes s ON s.id = v.home AND ` + nameable + `
+		FROM visible v LEFT JOIN scopes s ON s.id = v.home AND ` + nameableClause(ctx) + `
 		LEFT JOIN LATERAL (SELECT scope_path(c.lineage) AS path FROM scopes c WHERE c.id = v.id) own ON true
 		WHERE v.seen AND ($7::integer IS NULL OR (v.rank, lower(v.name), v.id) > ($7, $8, $9::uuid))
 		ORDER BY v.rank, lower(v.name), v.id LIMIT $10`
@@ -604,6 +606,7 @@ func (handler *Handler) ListIncludingGroups(
 	id generated.ScopeID,
 	params generated.ListIncludingGroupsParams,
 ) {
+	ctx := r.Context()
 	// A group that the scope lives in has its settings in any case, so its rule adds nothing worth telling.
 	const holders = `WITH holders AS (
 		SELECT group_id, false AS matched, environments FROM scope_inclusions WHERE workspace_id = $1 AND member_id = $4
@@ -616,15 +619,14 @@ func (handler *Handler) ListIncludingGroups(
 
 	statement := holders + " SELECT " + referenceColumns + `, h.matched, h.environments
 		FROM holders h JOIN scopes s ON s.id = h.group_id
-		WHERE $3::text[] IS NOT NULL AND s.archived_at IS NULL AND ` + nameable + `
+		WHERE $3::text[] IS NOT NULL AND s.archived_at IS NULL AND ` + nameableClause(ctx) + `
 			AND ($5::text IS NULL OR (lower(s.name), s.id) > ($5, $6::uuid))
 		ORDER BY lower(s.name), s.id LIMIT $7`
 
 	hidden := holders + ` SELECT EXISTS (
-			SELECT 1 FROM holders h JOIN scopes s ON s.id = h.group_id WHERE $3::text[] IS NOT NULL AND NOT ` + nameable + `
+			SELECT 1 FROM holders h JOIN scopes s ON s.id = h.group_id WHERE $3::text[] IS NOT NULL AND NOT ` + nameableClause(ctx) + `
 		)`
 
-	ctx := r.Context()
 	viewer, err := identifyViewer(ctx, handler.pool, workspace)
 
 	if err == nil {

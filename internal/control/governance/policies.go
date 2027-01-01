@@ -36,12 +36,11 @@ func (handler *Handler) ListPolicies(
 	workspace generated.WorkspaceID,
 	params generated.ListPoliciesParams,
 ) {
+	ctx := r.Context()
 	statement := describePolicy + `
 		AND ($2::uuid IS NULL OR p.id > $2) AND ($3::uuid IS NULL OR p.scope_id = $3)
-		AND ($4::text IS NULL OR p.kind = $4) AND ` + access.Clause("p.scope_id", "p.environment_id", 5) + `
+		AND ($4::text IS NULL OR p.kind = $4) AND ` + access.ScopedClause(ctx, "p.scope_id", "p.environment_id", 5) + `
 		ORDER BY p.id LIMIT $7`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -58,8 +57,8 @@ func (handler *Handler) ListPolicies(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 
 	rows, err := handler.pool.Query(
 		ctx, statement, workspace, after, params.ScopeID, params.Kind, subject, roles, limit+1,

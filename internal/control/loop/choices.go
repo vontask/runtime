@@ -369,7 +369,7 @@ func (handler *Handler) openPetitions(
 ) ([]*petition, error) {
 	statement := selectChanges(true) + `
 		WHERE c.workspace_id = $1 AND c.id = ANY ($2)
-			AND ` + access.Clause("c.application_id", "c.environment_id", 3)
+			AND ` + access.ScopedClause(ctx, "c.application_id", "c.environment_id", 3)
 
 	author := access.Current(ctx)
 	ids := make([]uuid.UUID, len(body.Items))
@@ -379,7 +379,7 @@ func (handler *Handler) openPetitions(
 	}
 
 	changes, err := readChanges(
-		ctx, handler.pool, statement, workspace, ids, author.ID, access.Roles(access.ConfigRead),
+		ctx, handler.pool, statement, workspace, ids, author.ID, access.Allowed(ctx, access.ConfigRead),
 	)
 
 	if err != nil {
@@ -700,14 +700,14 @@ func admitMapping(
 			SELECT 1 FROM secrets n JOIN scopes s ON s.id = $3
 			WHERE n.workspace_id = $1 AND n.id = $2 AND n.latest_version > 0 AND n.scope_id = ANY (s.lineage)
 				AND (n.environment_id IS NULL OR n.environment_id = $4)
-				AND ` + access.Clause("n.scope_id", "n.environment_id", 5) + `
+				AND ` + access.ScopedClause(ctx, "n.scope_id", "n.environment_id", 5) + `
 		)`
 
 	var usable bool
 
 	row := source.QueryRow(
-		ctx, statement, target.workspace, secret, target.application, environment, access.Current(ctx).ID,
-		access.Roles(access.SecretUse),
+		ctx, statement, target.workspace, secret, target.application, environment, access.Subject(ctx),
+		access.Allowed(ctx, access.SecretUse),
 	)
 
 	if err := row.Scan(&usable); err != nil {

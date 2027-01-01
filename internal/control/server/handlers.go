@@ -4,6 +4,7 @@ import (
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/backups"
+	"github.com/vontask/runtime/internal/control/branding"
 	"github.com/vontask/runtime/internal/control/bulk"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/datastores"
@@ -69,6 +70,7 @@ type (
 	loopHandler         = loop.Handler
 	protectionsHandler  = protections.Handler
 	updatesHandler      = updates.Handler
+	brandingHandler     = branding.Handler
 )
 
 // handlers serves the whole contract. Each domain promotes its own endpoints.
@@ -106,6 +108,7 @@ type handlers struct {
 	*quotasHandler
 	*protectionsHandler
 	*updatesHandler
+	*brandingHandler
 }
 
 var _ generated.ServerInterface = handlers{}

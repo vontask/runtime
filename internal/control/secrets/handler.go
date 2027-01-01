@@ -48,14 +48,14 @@ func (handler *Handler) ListSecrets(
 	workspace generated.WorkspaceID,
 	params generated.ListSecretsParams,
 ) {
+	ctx := r.Context()
+
 	statement := `
 		SELECT ` + secretColumns + ` FROM secrets s
 		WHERE s.workspace_id = $1 AND s.latest_version > 0 AND ($2::uuid IS NULL OR s.id > $2) AND ($3::uuid IS NULL OR s.scope_id = $3)
 			AND NOT EXISTS (SELECT 1 FROM scopes held WHERE held.id = s.scope_id AND held.deleted_at IS NOT NULL)
-			AND ` + access.Clause("s.scope_id", "s.environment_id", 4) + `
+			AND ` + access.ScopedClause(ctx, "s.scope_id", "s.environment_id", 4) + `
 		ORDER BY s.id LIMIT $6`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.SecretRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -72,8 +72,8 @@ func (handler *Handler) ListSecrets(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.SecretRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.SecretRead)
 
 	rows, err := handler.pool.Query(ctx, statement, workspace, after, params.ScopeID, subject, roles, limit+1)
 

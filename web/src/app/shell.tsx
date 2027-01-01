@@ -3,6 +3,8 @@ import {Dialog as Primitive} from "radix-ui";
 import {useEffect, useRef, useState} from "react";
 import type {ReactElement} from "react";
 
+import {BrandLogo, BrandMark} from "@/features/branding/brand-image";
+import {useBranding} from "@/features/branding/branding";
 import {DraftBar} from "@/features/drafts/draft-bar";
 import {useUndecided, writeCount, type Undecided} from "@/features/loop/loop-use";
 import {Button} from "@/ui/button";
@@ -15,7 +17,6 @@ import {AccountMenu} from "./account-menu";
 import {AREAS} from "./areas";
 import {CommandPalette} from "./command-palette";
 import {EnvironmentTabs} from "./environment-tabs";
-import {Mark} from "./mark";
 import {ScopeTree} from "./scope-tree";
 import {useWorkspace} from "./workspace";
 import {WorkspaceMenu} from "./workspace-menu";
@@ -82,6 +83,7 @@ function CountBadge({undecided, wide}: BadgeProps): ReactElement {
 
 function Drawer(): ReactElement {
     const [open, setDrawerOpen] = useState(false);
+    const {applicationName} = useBranding();
 
     function close(): void {
         setDrawerOpen(false);
@@ -99,6 +101,10 @@ function Drawer(): ReactElement {
                     className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,88vw)] flex-col bg-ground shadow-float data-[state=open]:animate-slide"
                 >
                     <Primitive.Title className="sr-only">Navigation</Primitive.Title>
+                    <div className="flex items-center gap-3 bg-rail px-4 py-3 text-rail-ink">
+                        <BrandMark />
+                        <span className="min-w-0 truncate font-semibold">{applicationName}</span>
+                    </div>
                     <div className="bg-rail py-2 text-rail-ink"><Navigation wide onOpen={close} /></div>
                     <div className="flex items-center justify-between py-2.5 pr-2.5"><WorkspaceMenu /></div>
                     <ScopeTree onOpen={close} />
@@ -161,7 +167,9 @@ export function Shell(): ReactElement {
                 Skip to content
             </a>
             <div className="hidden min-h-0 flex-col bg-rail pb-2 text-rail-ink md:flex">
-                <span className="grid h-14 shrink-0 place-items-center"><Mark /></span>
+                <span className="grid min-h-14 shrink-0 place-items-center px-1 py-2">
+                    <BrandLogo size="rail" />
+                </span>
                 <Navigation />
             </div>
             <aside aria-label="Applications" className="hidden min-h-0 flex-col md:flex">
@@ -209,10 +217,11 @@ export function Shell(): ReactElement {
 
 function Ungranted(): ReactElement {
     const {name} = useWorkspace();
+    const {applicationName} = useBranding();
 
     return (
         <div className="px-4 pt-7 sm:px-8">
-            <title>{`${name} · Vontask Runtime`}</title>
+            <title>{`${name} · ${applicationName}`}</title>
             <Empty title={`You have no access in ${name} yet`}>
                 You are a member of this workspace, but nobody has granted you a role. Ask an administrator for a grant
                 on the applications you work with.

@@ -393,7 +393,7 @@ func repeatOperation(
 ) (uuid.UUID, error) {
 	failed := `
 		SELECT i.id, i.name, i.application_id, i.environment_id, ARRAY(SELECT jsonb_array_elements_text(t.reasons)),
-			` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 3) + `
+			` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 3) + `
 		FROM bulk_results t JOIN instances i ON i.id = t.instance_id
 		WHERE i.workspace_id = $1 AND t.bulk_id = $2 AND t.state = 'failed' AND i.removed_at IS NULL ORDER BY i.name, i.id`
 
@@ -418,7 +418,7 @@ func repeatOperation(
 	found := targets{summary: previous.Selection, incomplete: previous.Incomplete}
 
 	rows, err := tx.Query(
-		ctx, failed, workspace, origin, access.Current(ctx).ID, access.Roles(access.InstanceRead),
+		ctx, failed, workspace, origin, access.Subject(ctx), access.Allowed(ctx, access.InstanceRead),
 	)
 
 	if err != nil {
@@ -573,7 +573,7 @@ func readOperations(
 	}
 
 	rows, err := source.Query(
-		ctx, statement, append([]any{workspace, everything, access.Current(ctx).ID}, arguments...)...,
+		ctx, statement, append([]any{workspace, everything, access.Subject(ctx)}, arguments...)...,
 	)
 
 	if err != nil {
@@ -758,15 +758,15 @@ func (handler *Handler) ListBulkResults(
 	id generated.BulkPath,
 	params generated.ListBulkResultsParams,
 ) {
+	ctx := r.Context()
 	statement := `
 		SELECT i.id, i.name, i.application_id, i.environment_id, t.reasons, t.state, t.operation_id, t.code, t.message
 		FROM bulk_results t JOIN instances i ON i.id = t.instance_id
-		WHERE i.workspace_id = $1 AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 2) + `
+		WHERE i.workspace_id = $1 AND ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 2) + `
 			AND t.bulk_id = $4 AND ($5::text IS NULL OR t.state = $5) AND strpos(lower(i.name), lower($6)) > 0
 			AND ($7::text IS NULL OR (i.name, i.id) > ($7, $8::uuid))
 		ORDER BY i.name, i.id LIMIT $9`
 
-	ctx := r.Context()
 	found, err := readOperations(ctx, handler.pool, workspace, "b.id = $4", id)
 
 	if err == nil && len(found) == 0 {
@@ -803,7 +803,7 @@ func (handler *Handler) ListBulkResults(
 	}
 
 	rows, err := handler.pool.Query(
-		ctx, statement, workspace, access.Current(ctx).ID, access.Roles(access.InstanceRead), id, params.State, search,
+		ctx, statement, workspace, access.Subject(ctx), access.Allowed(ctx, access.InstanceRead), id, params.State, search,
 		name, last, limit+1,
 	)
 

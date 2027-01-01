@@ -38,14 +38,13 @@ func (handler *Handler) ListInstances(
 	workspaceID generated.WorkspaceID,
 	params generated.ListInstancesParams,
 ) {
+	ctx := r.Context()
 	statement := describeInstances(10) + `
 		WHERE i.workspace_id = $2 AND i.removed_at IS NULL AND ($3::uuid IS NULL OR i.id > $3)
 			AND ($4::uuid IS NULL OR i.application_id = $4) AND ($5::uuid IS NULL OR i.environment_id = $5)
 			AND ($6::uuid IS NULL OR i.agent_id = $6)
-			AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 7) + `
+			AND ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 7) + `
 		ORDER BY i.id LIMIT $9`
-
-	ctx := r.Context()
 
 	if err := access.Reachable(ctx, handler.pool, workspaceID, access.InstanceRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -70,8 +69,8 @@ func (handler *Handler) ListInstances(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.InstanceRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.InstanceRead)
 
 	instances, err := collectRows(
 		ctx, handler.pool, scanInstance, "list instances", statement,

@@ -41,10 +41,10 @@ const presented = `
 
 // visible is true for an import, i, of the caller, or for which they hold the permission at every scope. The parameters
 // are the caller's ID and the roles with the permission.
-func visible(first int) string {
+func visible(ctx context.Context, first int) string {
 	return fmt.Sprintf(`(i.author_id = $%d OR NOT EXISTS (
 		SELECT 1 FROM unnest(i.scopes) AS place (id) WHERE NOT %s))`,
-		first, access.Clause("place.id", "NULL::uuid", first))
+		first, access.ScopedClause(ctx, "place.id", "NULL::uuid", first))
 }
 
 func (handler *Handler) ListAssetImports(
@@ -53,11 +53,10 @@ func (handler *Handler) ListAssetImports(
 	workspace generated.WorkspaceID,
 	params generated.ListAssetImportsParams,
 ) {
-	statement := presented + `
-		WHERE i.workspace_id = $1 AND ($2::uuid IS NULL OR i.id < $2) AND ` + visible(3) + `
-		ORDER BY i.id DESC LIMIT $5`
-
 	ctx := r.Context()
+	statement := presented + `
+		WHERE i.workspace_id = $1 AND ($2::uuid IS NULL OR i.id < $2) AND ` + visible(ctx, 3) + `
+		ORDER BY i.id DESC LIMIT $5`
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigWrite); err != nil {
 		httpapi.Fail(w, r, err)
@@ -74,8 +73,8 @@ func (handler *Handler) ListAssetImports(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigWrite)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigWrite)
 	found, err := collect(ctx, handler.pool, scanImport, statement, workspace, before, subject, roles, limit+1)
 
 	if err != nil {
@@ -327,15 +326,15 @@ func (handler *Handler) GetAssetImport(
 
 // read returns an import that the caller may see.
 func (handler *Handler) read(ctx context.Context, workspace uuid.UUID, id uuid.UUID) (generated.AssetImport, error) {
-	statement := presented + " WHERE i.workspace_id = $1 AND i.id = $2 AND " + visible(3)
+	statement := presented + " WHERE i.workspace_id = $1 AND i.id = $2 AND " + visible(ctx, 3)
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigWrite); err != nil {
 		return generated.AssetImport{}, err
 	}
 
 	found, err := collect(
-		ctx, handler.pool, scanImport, statement, workspace, id, access.Current(ctx).ID,
-		access.Roles(access.ConfigWrite),
+		ctx, handler.pool, scanImport, statement, workspace, id, access.Subject(ctx),
+		access.Allowed(ctx, access.ConfigWrite),
 	)
 
 	if err != nil {

@@ -610,7 +610,7 @@ func usableSecrets(
 		WHERE n.scope_id = ANY (s.lineage)
 			AND (n.environment_id IS NULL OR n.environment_id = wanted.environment)
 			AND (wanted.version IS NULL OR wanted.version <= n.latest_version)
-			AND ((n.latest_version > 0 AND ` + access.Clause("n.scope_id", "n.environment_id", 6) + `) OR EXISTS (
+			AND ((n.latest_version > 0 AND ` + access.ScopedClause(ctx, "n.scope_id", "n.environment_id", 6) + `) OR EXISTS (
 				SELECT 1 FROM secret_stages g WHERE g.secret_id = n.id AND g.draft_id = wanted.draft
 			))`
 
@@ -641,8 +641,8 @@ func usableSecrets(
 		return usable, nil
 	}
 
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.SecretUse)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.SecretUse)
 
 	rows, err := source.Query(
 		ctx, statement, workspace, secrets, scopes, environments, versions, subject, roles, positions, drafts,

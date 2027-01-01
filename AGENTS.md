@@ -45,6 +45,7 @@ Runtime is pre-release software. Read `ROADMAP.md` for what exists and what to d
 you are changing.
 
 - [`+docs/system-architecture.md`](+docs/system-architecture.md): processes, trust boundaries, package map, and operation coordination.
+- [`+docs/branding.md`](+docs/branding.md): installation-wide identity, image rules, accent tokens, and the branding endpoints.
 - [`+docs/domain-model.md`](+docs/domain-model.md): vocabulary, revisions, desired and observed state, and permissions.
 - [`+docs/fleet-management.md`](+docs/fleet-management.md): managing workspaces, groups, and instances alike, for every capability.
 - [`+docs/groups.md`](+docs/groups.md): homes and included members, access through groups, and their presentation.

@@ -728,6 +728,7 @@ func (handler *Handler) ListWorkflowRuns(
 	workspaceID uuid.UUID,
 	params generated.ListWorkflowRunsParams,
 ) {
+	ctx := r.Context()
 	statement := `
 		SELECT ` + runColumns + ` FROM workflow_runs r
 		JOIN workflows w ON w.id = r.workflow_id AND w.workspace_id = r.workspace_id
@@ -736,12 +737,10 @@ func (handler *Handler) ListWorkflowRuns(
 			AND ($4::uuid IS NULL OR EXISTS (
 				SELECT 1 FROM workflow_run_targets t WHERE t.run_id = r.id AND t.instance_id = $4))
 			AND ($5::text IS NULL OR r.state = $5)
-			AND (` + access.Clause("w.scope_id", "NULL::uuid", 6) + `
+			AND (` + access.ScopedClause(ctx, "w.scope_id", "NULL::uuid", 6) + `
 				OR EXISTS (SELECT 1 FROM workflow_run_targets t
-					WHERE t.run_id = r.id AND ` + access.Clause("t.application_id", "t.environment_id", 6) + `))
+					WHERE t.run_id = r.id AND ` + access.ScopedClause(ctx, "t.application_id", "t.environment_id", 6) + `))
 		ORDER BY r.id DESC LIMIT $8`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.OperationRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -758,8 +757,8 @@ func (handler *Handler) ListWorkflowRuns(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.OperationRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.OperationRead)
 
 	var state *string
 

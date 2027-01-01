@@ -58,13 +58,13 @@ func (handler *Handler) ListProposals(
 	workspace generated.WorkspaceID,
 	params generated.ListProposalsParams,
 ) {
+	ctx := r.Context()
+
 	statement := describeProposal + `
 		AND ($2::uuid IS NULL OR p.id < $2) AND ($3::text IS NULL OR p.state = $3)
 		AND ($4::text IS NULL OR p.kind = $4) AND ($5::uuid IS NULL OR p.draft_id = $5)
-		AND ` + readableProposal(6) + `
+		AND ` + readableProposal(ctx, 6) + `
 		ORDER BY p.id DESC LIMIT $9`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -87,9 +87,9 @@ func (handler *Handler) ListProposals(
 		limit = min(limit, examinedLimit)
 	}
 
-	subject := access.Current(ctx).ID
-	readers := access.Roles(access.ConfigRead)
-	reviewers := access.Roles(access.ProposalReview)
+	subject := access.Subject(ctx)
+	readers := access.Allowed(ctx, access.ConfigRead)
+	reviewers := access.Allowed(ctx, access.ProposalReview)
 
 	rows, err := handler.pool.Query(
 		ctx, statement, workspace, before, params.State, params.Kind, params.DraftID, subject, readers, reviewers, limit+1,
@@ -1047,24 +1047,24 @@ func describeBlockers(review configuration.Review) []generated.Blocker {
 
 // readableProposal keeps a proposal when the caller may read all of its draft, or when they submitted or may review an
 // administrative change. Parameters are the caller's ID, the reading roles, and the reviewing roles, starting at first.
-func readableProposal(first int) string {
+func readableProposal(ctx context.Context, first int) string {
 	// ReadableDraft and Clause each take the caller's ID and one list of roles in consecutive parameters.
 	reviewing := strings.Replace(
-		access.Clause("p.scope_id", "p.environment_id", first),
+		access.ScopedClause(ctx, "p.scope_id", "p.environment_id", first),
 		fmt.Sprintf("held.authority && $%d::text[]", first+1),
 		fmt.Sprintf("held.authority && $%d::text[]", first+2), 1,
 	)
 
-	return `(CASE WHEN p.draft_id IS NOT NULL THEN ` + configuration.ReadableDraft(first) + `
+	return `(CASE WHEN p.draft_id IS NOT NULL THEN ` + configuration.ReadableDraft(ctx, first) + `
 		ELSE p.submitter_id = $` + fmt.Sprint(first) + ` OR ` + reviewing + ` END)`
 }
 
 func (handler *Handler) findProposal(ctx context.Context, workspace uuid.UUID, id uuid.UUID) (record, error) {
-	statement := describeProposal + " AND p.id = $2 AND " + readableProposal(3)
+	statement := describeProposal + " AND p.id = $2 AND " + readableProposal(ctx, 3)
 
-	subject := access.Current(ctx).ID
-	readers := access.Roles(access.ConfigRead)
-	reviewers := access.Roles(access.ProposalReview)
+	subject := access.Subject(ctx)
+	readers := access.Allowed(ctx, access.ConfigRead)
+	reviewers := access.Allowed(ctx, access.ProposalReview)
 
 	rows, err := handler.pool.Query(ctx, statement, workspace, id, subject, readers, reviewers)
 

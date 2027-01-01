@@ -903,11 +903,11 @@ func (handler *Handler) listRestores(
 	statement := "SELECT " + restoreColumns + ` FROM backup_restores r
 		WHERE r.workspace_id = $3 AND ($4::uuid IS NULL OR r.instance_id = $4)
 			AND ($5::uuid IS NULL OR r.backup_id = $5)
-			AND ` + access.Clause("r.application_id", "r.environment_id", 1) + `
+			AND ` + access.ScopedClause(ctx, "r.application_id", "r.environment_id", 1) + `
 		ORDER BY r.id DESC LIMIT 200`
 
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.BackupRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.BackupRead)
 
 	return collect(ctx, handler.pool, scanRestore, statement, subject, roles, workspace, instanceID, backupID)
 }

@@ -168,26 +168,32 @@ Representation extends the existing access model:
 
 - Add `access.KindPlugin = "plugin"` to `internal/control/access/principal.go` and the `ActorKind` enumeration in
   `api/openapi.yaml`, with migration 00248 widening the `audits.actor_kind` check.
-- Extend `access.Principal` with `Activation uuid.UUID` and `Caller Principal`. For a plugin principal, `Kind` is
+- Extend `access.Principal` with `Activation uuid.UUID`, `Caller *Principal` and `Version string`, built by
+  `access.NewPluginPrincipal(activation, packageID, version, workspace, caller)`. For a plugin principal, `Kind` is
   `KindPlugin`, `ID` is the activation UUID, `Name` is the package ID, `Workspace` is the activation workspace,
   `Owner` and `OwnerName` name the person behind `Caller`, and `Caller` is the exact triggering principal. `Caller` is
-  zero for background work from events, schedules and the lifecycle. A plugin never has `Administrator` set.
+  nil for background work from events, schedules and the lifecycle. A plugin never has `Administrator` set. A
+  `KindPlugin` without a usable activation, workspace and matching ID fails closed everywhere.
 - Extend `access.Held`, `Require`, `RequireEither`, `Anywhere`, `Reachable` and `Enter`. For `KindPlugin`, approved
   permissions for the activation at the request's scope come from `extension_approvals` where `state` is `approved`.
   For a person-triggered call the effective set is the intersection of that set with what `Caller` holds at the same
-  scope and environment. With zero `Caller`, the plugin's approved set alone applies. Other principals behave as before.
+  scope and environment. With nil `Caller`, the plugin's approved set alone applies. Other principals behave as before.
 - Add `access.Subject(ctx)`, returning `Current(ctx).Caller.ID` for a plugin and `Current(ctx).ID` otherwise, and
   `access.Allowed(ctx, permission)`, keeping `Roles(permission)` for a person and requiring both the caller's roles and
   an approved plugin row for a plugin. Replace direct `Current(ctx).ID` and `Roles(permission)` arguments at call sites
   of `Clause`, `InstanceClause`, `SharedClause`, `Visible` and `Nameable` with these values, and add
-  `access.PluginClause` for the approval condition, so list filters and direct checks agree.
+  `access.PluginClause` for the approval condition, so list filters and direct checks agree. Handlers use the
+  context-aware `access.ScopedClause`, `ScopedInstanceClause`, `ScopedSharedClause`, `ScopedVisible` and `ScopedNameable`,
+  which compose the person condition with `PluginClause` or use the approval alone for background work.
 - An `api.request` host call or dashboard request executes the public API operation through the same server handlers
   with the plugin principal attached, never by calling a store directly. Operations that the contract or
   `internal/explorer` refuses for generic clients (`x-secret`, `x-manual`, non-JSON or stream content) are refused with
   `not_callable`. Permissions that disclose secret values and installation administration cannot be requested: refuse
   manifest requests for `secret.reveal`, `secret.declassify` and `datastore.reveal`, and never map a plugin to
-  `Principal.Administrator` or an installation-level endpoint. Every change passes the same `governance.Gate` as any
-  other origin; governance approvals belong to people and are never granted by a plugin.
+  `Principal.Administrator` or an installation-level endpoint. Access checks also refuse `secret.reveal`,
+  `secret.declassify`, `datastore.reveal`, `access.manage`, `token.manage`, `proposal.review` and
+  `governance.override` for plugins even if an approval row exists. Every change passes the same `governance.Gate` as
+  any other origin; governance approvals belong to people and are never granted by a plugin.
 - `audit.Write` records the plugin as actor: `actor_kind` is `plugin`, `actor_id` is the activation UUID, and
   `actor_name` is the package ID. When a person triggered the call, `owner_id` and `owner_name` name that person, so both
   appear on one record. Details add `activationId`, `packageId` and, when present, `callerKind` and `callerName`. A
@@ -211,23 +217,45 @@ frame-ancestors https://<origin>; sandbox allow-scripts
 
 The handler removes the server's global `X-Frame-Options: DENY` for these responses because `frame-ancestors` replaces
 it. `contentPolicy` in `internal/control/server/dashboard.go` keeps `frame-src 'self'`, which also stops navigation to
-another origin. The dashboard loads a part, transfers one `MessageChannel` port once, and closes the frame if it misses
-the 5-second ready deadline. A failure shows an error card linking to the plugin management page and never blocks the
-surrounding page.
+another origin. The dashboard mounts the frame with `sandbox="allow-scripts"`, `referrerpolicy="no-referrer"` and a
+`title`, with no `allow` features. A frame that misses the 5-second ready deadline is closed and replaced by an error
+card linking to the plugin management page; the surrounding page keeps its flow in the loading, error and degraded
+states and is never blocked.
 
-Every bridge message is `{"v": 1, "id": "<uuid>", "type": "<name>", ...}`. Host to frame messages are `context` with
-`workspaceId`, `scope` (`kind`, `id`, `name`), optional `instance` (`id`, `name`), `activationId`, `packageId`,
-`version`, `permissions` and `locale`; `theme` with `mode`, `tokens` and `revision`, also sent as `theme.changed` when
-the theme or mode changes; `response` with `requestId`, `ok` and `result` or `error` (`code`, `message`); and `error`
-with `code`, `message` and optional `retryable`. Frame to host messages are `ready`; `resize` with `height` from 120 to
-4,000 pixels; `navigate` with a path beginning `/` that is not `/api/` and has no scheme or host; `toast` with `level`
-(`info`, `success`, `warning`, `error`) and bounded `message`; and `request` with `requestId`, either `operationId`
-with `parameters` and `body` or backend `method` and `params`, and an optional `Idempotency-Key`. Messages are validated
-against known types and fields, discarded above 64 KiB, and each frame may send at most 60 messages per second and 30
-requests per minute. The server enforces permissions, policy and limits; the browser is never the control. A `request`
-goes to `POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests`, which invokes the backend or
-dispatches the named public API operation under the intersection rule. The activation scope bounds every call and the
-response never outlives the frame.
+The handshake uses one `MessageChannel`. The page posts `ready` to its parent. The dashboard accepts only a valid
+`ready` whose `event.source` is that frame's `contentWindow`, without relying on `event.origin`, which is `null` for an
+opaque origin. It transfers one port in a `connect` message, targeted with `*` because an opaque origin has no
+origin to name, and then sends `context` and `theme` over the port. Every later window message from the frame is
+ignored, including another `ready` from a page the frame navigated itself to inside the package; the frame has only one
+port for its lifetime. A frame that navigates to another document loses its port, so the dashboard treats the
+navigation as a lost connection and aborts its pending requests. A navigation to another origin is refused by the
+dashboard's `frame-src 'self'`, which leaves the frame on Chromium's local error page without a request to that origin.
+
+Every bridge message is `{"v": 1, "id": "<uuid>", "type": "<name>", ...}`. Host to frame messages are `connect`;
+`context` with `workspaceId`, `scope` (`kind`, `id`, `name`), optional `instance` (`id`, `name`), `activationId`,
+`packageId`, `version`, `permissions` and `locale`; `theme` with `mode`, `tokens` and `revision`, also sent as
+`theme.changed` when the theme or mode changes; `response` with `requestId`, `ok` and `result` or `error` (`code`,
+`message`); and `error` with `code`, `message` and optional `retryable`. Frame to host messages are `ready`; `resize`
+with `height` from 120 to 4,000 pixels; `navigate` with a path beginning `/` that stays inside the dashboard; `toast`
+with `level` (`info`, `success`, `warning`, `error`) and bounded `message`; and `request` with `requestId`, either
+`operationId` with `parameters` and `body` or backend `method` and `params`, and an optional `idempotencyKey`.
+Navigation is normalised through repeated percent-decoding and URL resolution, and refused when it is protocol-relative,
+contains a backslash or control character, resolves to `/api` or `/extensions` in any letter case or after any
+encoded traversal, or exceeds 2,048 characters. The dashboard prefixes every toast with `Plugin <packageId>: ` so it
+cannot pass for Runtime's own message. Messages are validated against known types and fields, discarded above 64 KiB,
+and each frame may send at most 60 messages per second and 30 requests per minute. The server enforces permissions,
+policy and limits; the browser is never the control. A `request` goes to
+`POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests`, with the optional `idempotencyKey`
+sent as the `Idempotency-Key` header, which invokes the backend or dispatches the named public API operation under the
+intersection rule. The activation scope bounds every call and every pending request is aborted when the frame closes or
+loses its port.
+
+`web/src/features/extensions/frame` holds the frame component, the bridge and the theme-token reader. The stable design
+tokens sent to a frame are defined once in `sdk/dashboard/src/protocol.ts` and derived from `web/src/styles/index.css`.
+`sdk/dashboard` is the experimental, private TypeScript SDK, version `0.0.0` and dependent on nothing at runtime. It
+builds to one ES module, which Chromium loads and runs from an opaque origin under the package headers above because
+`Access-Control-Allow-Origin: *` permits the module fetch; no classic script build is needed. Its optional stylesheet
+styles plain HTML elements with the theme tokens in both modes.
 
 The v0alpha1 extension points are `workspace.page` with a navigation entry, `workspace.overview.widget`, and
 `group.page.panel`, `application.page.panel` and `instance.page.panel`. An activation applies at its scope and every
@@ -323,7 +351,8 @@ approved rows and checks them against the current version.
 ## Public interface
 
 All paths below are under `/api/v1`, except package files at `/extensions/<digest>/<path>`. Every non-GET operation
-names an `x-audit` action in `api/openapi.yaml`; `extensions` and `branding` endpoints are marked experimental. A
+names an `x-audit` action in `api/openapi.yaml`; `extensions` endpoints are marked experimental, while branding is
+installation identity and is described in [branding.md](branding.md). A
 missing audit action stops the server at startup, as `internal/control/server/contract.go` requires. Installation
 administration requires `access.Principal.Administrator`; its audit records have no workspace.
 

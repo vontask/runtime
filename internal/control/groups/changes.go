@@ -330,12 +330,12 @@ func checkCriteria(
 ) error {
 	statement := `
 		SELECT (SELECT count(*) FROM scopes s WHERE s.workspace_id = $1 AND s.id = ANY ($3)
-				AND s.kind = 'application' AND ` + nameable + `),
+				AND s.kind = 'application' AND ` + nameableClause(ctx) + `),
 			(SELECT count(*) FROM environments WHERE workspace_id = $1 AND id = ANY ($4))`
 
 	var known, staged int
 
-	row := tx.QueryRow(ctx, statement, workspace, access.Current(ctx).ID, applications, environments)
+	row := tx.QueryRow(ctx, statement, workspace, access.Subject(ctx), applications, environments)
 
 	if err := row.Scan(&known, &staged); err != nil {
 		return fmt.Errorf("check rule: %w", err)
@@ -364,7 +364,7 @@ func includeInstances(
 	// instance out again. Locking its row here could deadlock with that.
 	find := `
 		SELECT i.id FROM instances i
-		WHERE i.workspace_id = $1 AND i.id = ANY ($4) AND i.removed_at IS NULL AND ` + readable
+		WHERE i.workspace_id = $1 AND i.id = ANY ($4) AND i.removed_at IS NULL AND ` + readableClause(ctx)
 
 	const insert = `
 		INSERT INTO included_instances (workspace_id, group_id, instance_id) SELECT $1, $2, unnest($3::uuid[])

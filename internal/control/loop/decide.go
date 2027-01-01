@@ -125,13 +125,13 @@ func (handler *Handler) decideChanges(
 ) ([]generated.LoopVerdict, error) {
 	statement := selectChanges(false) + `
 		WHERE c.workspace_id = $1 AND c.id = ANY ($2)
-			AND ` + access.Clause("c.application_id", "c.environment_id", 3) + `
+			AND ` + access.ScopedClause(ctx, "c.application_id", "c.environment_id", 3) + `
 		ORDER BY c.application_id, c.environment_id, c.path, c.instance_id`
 
-	subject := access.Current(ctx).ID
+	subject := access.Subject(ctx)
 
 	changes, err := readChanges(
-		ctx, handler.pool, statement, workspace, body.ChangeIds, subject, access.Roles(access.ConfigRead),
+		ctx, handler.pool, statement, workspace, body.ChangeIds, subject, access.Allowed(ctx, access.ConfigRead),
 	)
 
 	if err != nil {

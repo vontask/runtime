@@ -393,7 +393,7 @@ func (handler *Handler) ApplyAccessBulk(
 
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO access_bulk_operations (id, workspace_id, principal_id, result)
-			VALUES ($1, $2, $3, $4::jsonb)`, resource, workspace, access.Current(ctx).ID, encoded); err != nil {
+			VALUES ($1, $2, $3, $4::jsonb)`, resource, workspace, access.Subject(ctx), encoded); err != nil {
 			return fmt.Errorf("store bulk access result: %w", err)
 		}
 
@@ -586,7 +586,7 @@ func (handler *Handler) captureBulkState(
 	subjects []uuid.UUID,
 ) (bulkState, error) {
 	state := bulkState{}
-	reader := access.Current(ctx).ID
+	reader := access.Subject(ctx)
 
 	for _, subject := range subjects {
 		filter := accessFilter{Subject: &subject, Reader: &reader}

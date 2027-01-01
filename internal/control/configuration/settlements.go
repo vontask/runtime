@@ -121,7 +121,7 @@ func requirePlaces(
 ) error {
 	statement := `
 		SELECT wanted.position FROM unnest($1::int[], $2::uuid[], $3::uuid[]) AS wanted (position, scope, environment)
-		WHERE NOT ` + access.Clause("wanted.scope", "wanted.environment", 4) + ` ORDER BY 1`
+		WHERE NOT ` + access.ScopedClause(ctx, "wanted.scope", "wanted.environment", 4) + ` ORDER BY 1`
 
 	scopes, environments := make([]uuid.UUID, len(changes)), make([]*uuid.UUID, len(changes))
 
@@ -143,7 +143,7 @@ func requireSecrets(
 	statement := `
 		SELECT wanted.position FROM unnest($1::int[], $2::uuid[]) AS wanted (position, secret)
 		JOIN secrets n ON n.id = wanted.secret
-		WHERE NOT ` + access.Clause("n.scope_id", "n.environment_id", 3) + ` ORDER BY 1`
+		WHERE NOT ` + access.ScopedClause(ctx, "n.scope_id", "n.environment_id", 3) + ` ORDER BY 1`
 
 	references := make([]uuid.UUID, len(changes))
 
@@ -174,7 +174,7 @@ func refuseUnauthorised(
 	}
 
 	arguments := append([]any{positions}, places...)
-	arguments = append(arguments, access.Current(ctx).ID, access.Roles(permission))
+	arguments = append(arguments, access.Subject(ctx), access.Allowed(ctx, permission))
 
 	rows, err := source.Query(ctx, statement, arguments...)
 

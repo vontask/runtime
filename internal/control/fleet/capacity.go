@@ -109,7 +109,7 @@ func (handler *Handler) findShortages(ctx context.Context, workspace uuid.UUID) 
 		JOIN targets t ON t.application_id = i.application_id AND t.environment_id = i.environment_id
 		WHERE i.workspace_id = $1 AND i.agent_id IS NULL AND i.removed_at IS NULL AND NOT i.desired_removed
 			AND i.desired_release_id IS NOT NULL
-			AND ` + access.Clause("t.application_id", "t.environment_id", 2) + `
+			AND ` + access.ScopedClause(ctx, "t.application_id", "t.environment_id", 2) + `
 		GROUP BY t.id, i.desired_release_id ORDER BY t.id, i.desired_release_id`
 
 	scan := func(row pgx.CollectableRow) (item shortage, err error) {
@@ -121,8 +121,8 @@ func (handler *Handler) findShortages(ctx context.Context, workspace uuid.UUID) 
 		return item, err
 	}
 
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.InstanceRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.InstanceRead)
 
 	found, err := collectRows(
 		ctx, handler.pool, scan, "find unplaced instances", statement, workspace, principal, roles,

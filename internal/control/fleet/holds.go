@@ -330,8 +330,8 @@ func (handler *Handler) ListHolds(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.InstanceRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.InstanceRead)
 	stateExpression := fmt.Sprintf(holdStateColumn, 8)
 
 	statement := `WITH described AS (
@@ -348,8 +348,8 @@ func (handler *Handler) ListHolds(
 		AND ($6::uuid IS NULL OR h.instance_id = $6)
 		AND ($7::boolean IS NULL OR (h.hold_state = 'active') = $7)
 		AND (
-			(h.scope_id IS NOT NULL AND ` + access.Clause("h.scope_id", "NULL::uuid", 2) + `)
-			OR (h.instance_id IS NOT NULL AND ` + access.InstanceClause("h.instance_id", "h.application_id", "h.environment_id", 2) + `)
+			(h.scope_id IS NOT NULL AND ` + access.ScopedClause(ctx, "h.scope_id", "NULL::uuid", 2) + `)
+			OR (h.instance_id IS NOT NULL AND ` + access.ScopedInstanceClause(ctx, "h.instance_id", "h.application_id", "h.environment_id", 2) + `)
 		)
 	ORDER BY h.id DESC LIMIT $9`
 

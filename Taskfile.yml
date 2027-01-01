@@ -17,6 +17,7 @@ tasks:
     cmds:
       - go mod download
       - pnpm -C web install --frozen-lockfile
+      - pnpm -C sdk/dashboard install --frozen-lockfile
 
   dev:
     desc: Run PostgreSQL, the server, the dashboard, and one local agent
@@ -39,6 +40,7 @@ tasks:
     cmds:
       - go test -short {{.CLI_ARGS | default "./..."}}
       - '{{if not .CLI_ARGS}}pnpm -C web test{{end}}'
+      - '{{if not .CLI_ARGS}}pnpm -C sdk/dashboard test{{end}}'
 
   test:changed:
     desc: Run tests affected by working tree changes. Preview with -- --dry-run
@@ -85,6 +87,8 @@ tasks:
       - '{{.GOLANGCI}} run {{.CLI_ARGS | default "./..."}}'
       - pnpm -C web lint
       - pnpm -C web typecheck
+      - pnpm -C sdk/dashboard lint
+      - pnpm -C sdk/dashboard typecheck
       - '{{if not .CLI_ARGS}}go run ./cmd/devstack contract check{{end}}'
 
   generate:

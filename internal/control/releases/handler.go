@@ -42,14 +42,14 @@ func (handler *Handler) ListReleases(
 	workspace generated.WorkspaceID,
 	params generated.ListReleasesParams,
 ) {
+	ctx := r.Context()
+
 	statement := `
 		SELECT ` + releaseColumns + ` FROM releases r
 		WHERE r.workspace_id = $1 AND ($2::uuid IS NULL OR r.id < $2)
 			AND ($3::uuid IS NULL OR r.application_id = $3) AND ($4::uuid IS NULL OR r.environment_id = $4)
-			AND ` + access.Clause("r.application_id", "r.environment_id", 5) + `
+			AND ` + access.ScopedClause(ctx, "r.application_id", "r.environment_id", 5) + `
 		ORDER BY r.id DESC LIMIT $7`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.ReleaseRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -66,8 +66,8 @@ func (handler *Handler) ListReleases(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ReleaseRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ReleaseRead)
 
 	rows, err := handler.pool.Query(
 		ctx, statement, workspace, before, params.ApplicationID, params.EnvironmentID, subject, roles, limit+1,

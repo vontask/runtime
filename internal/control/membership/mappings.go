@@ -23,16 +23,16 @@ func (handler *Handler) ListGroupMappings(
 	workspace generated.WorkspaceID,
 	params generated.ListGroupMappingsParams,
 ) {
+	ctx := r.Context()
+
 	statement := `
 		SELECT m.id, m.provider_id, p.name, m.group_name, m.role, m.role_id, c.name, m.scope_id, m.environment_id,
 			m.created_at
 		FROM group_mappings m JOIN identity_providers p ON p.id = m.provider_id
 		LEFT JOIN roles c ON c.id = m.role_id
 		WHERE m.workspace_id = $1 AND ($2::uuid IS NULL OR m.id > $2)
-			AND ` + access.Clause("m.scope_id", "m.environment_id", 3) + `
+			AND ` + access.ScopedClause(ctx, "m.scope_id", "m.environment_id", 3) + `
 		ORDER BY m.id LIMIT $5`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.AccessManage); err != nil {
 		httpapi.Fail(w, r, err)
@@ -49,8 +49,8 @@ func (handler *Handler) ListGroupMappings(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Current(ctx).ID
-	authority := access.Roles(access.AccessManage)
+	subject := access.Subject(ctx)
+	authority := access.Allowed(ctx, access.AccessManage)
 
 	rows, err := handler.pool.Query(ctx, statement, workspace, after, subject, authority, limit+1)
 

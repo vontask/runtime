@@ -55,6 +55,14 @@ func Reserve(ctx context.Context, tx pgx.Tx, claim Claim) (uuid.UUID, bool, erro
 	digest := sha256.Sum256(body)
 	principal := access.Current(ctx).ID
 
+	if current := access.Current(ctx); current.Kind == access.KindPlugin {
+		principal = current.ID
+
+		if current.Caller != nil {
+			principal = current.Caller.ID
+		}
+	}
+
 	tag, err := tx.Exec(
 		ctx, insert, claim.Workspace, principal, claim.Action, *claim.Key, digest[:], claim.Resource,
 	)

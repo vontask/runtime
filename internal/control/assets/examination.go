@@ -455,7 +455,7 @@ func allowFindings(
 	statement := `
 		SELECT a.scope_id, a.name, coalesce(v.examination, 'clear'), coalesce(v.findings, '[]'), v.allowed
 		FROM asset_versions v JOIN assets a ON a.id = v.asset_id
-		WHERE a.workspace_id = $1 AND a.id = $2 AND v.version = $3 AND ` + configuration.ReadableAsset(4) + `
+		WHERE a.workspace_id = $1 AND a.id = $2 AND v.version = $3 AND ` + configuration.ReadableAsset(ctx, 4) + `
 		FOR UPDATE OF v`
 
 	const settle = `
@@ -467,7 +467,7 @@ func allowFindings(
 	var findings []generated.CredentialFinding
 	var allowed []string
 
-	subject, roles := access.Current(ctx).ID, access.Roles(access.ConfigRead)
+	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.ConfigRead)
 	row := tx.QueryRow(ctx, statement, workspace, id, version, subject, roles)
 	err := row.Scan(&scope, &name, &state, &findings, &allowed)
 
