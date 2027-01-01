@@ -18,6 +18,9 @@ const (
 
 	KindSystem = "system"
 
+	// KindPlugin is an installed plugin acting through one activation in a workspace.
+	KindPlugin = "plugin"
+
 	// KindUnknown is whoever made a change found outside Runtime, or a caller who proved no identity.
 	KindUnknown = "unknown"
 )
@@ -39,10 +42,19 @@ type Principal struct {
 	// Workspace is the only workspace a token can hold grants in. It is zero for a user.
 	Workspace uuid.UUID
 
-	// Owner is the user a token acts for. It is zero for every other kind.
+	// Owner is the user a token or plugin acts for. It is zero for every other kind.
 	Owner uuid.UUID
 
 	OwnerName string
+
+	// Activation is the activation of a plugin principal. It equals ID for KindPlugin.
+	Activation uuid.UUID
+
+	// Caller is the exact principal that triggered a plugin call, or nil for background work.
+	Caller *Principal
+
+	// Version is the package version running under a plugin activation.
+	Version string
 }
 
 // System is the principal of work the server starts itself.

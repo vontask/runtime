@@ -23,12 +23,12 @@ func (handler *Handler) ListGrants(
 	workspace generated.WorkspaceID,
 	params generated.ListGrantsParams,
 ) {
+	ctx := r.Context()
+
 	condition := `
 		g.workspace_id = $1 AND ($2::uuid IS NULL OR g.id > $2) AND t.revoked_at IS NULL
 			AND ($3::uuid IS NULL OR g.subject_id = $3) AND ($4::uuid IS NULL OR g.scope_id = $4)
-			AND ` + access.Clause("g.scope_id", "g.environment_id", 5)
-
-	ctx := r.Context()
+			AND ` + access.ScopedClause(ctx, "g.scope_id", "g.environment_id", 5)
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.AccessManage); err != nil {
 		httpapi.Fail(w, r, err)
@@ -45,8 +45,8 @@ func (handler *Handler) ListGrants(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.AccessManage)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.AccessManage)
 
 	grants, err := readGrants(
 		ctx, handler.pool, condition, limit+1, workspace, after, params.SubjectID, params.ScopeID, subject, roles,

@@ -2,6 +2,7 @@ package audit
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"time"
 
@@ -73,12 +74,49 @@ type filter struct {
 	reach *reach
 }
 
+// accessPermitted returns the read authority condition for the principal, including plugin approvals.
+func accessPermitted(ctx context.Context) string {
+	principal := access.Current(ctx)
+
+	if principal.Kind != access.KindPlugin {
+		return permitted
+	}
+
+	if principal.Caller != nil && principal.Caller.Kind == access.KindPlugin {
+		return " AND FALSE"
+	}
+
+	activation := principal.Activation
+
+	if activation == uuid.Nil {
+		activation = principal.ID
+	}
+
+	approval := fmt.Sprintf(` AND EXISTS (
+		SELECT 1 FROM extension_activations plugin_activation
+		JOIN extension_approvals plugin_approval
+			ON plugin_approval.workspace_id = plugin_activation.workspace_id
+			AND plugin_approval.activation_id = plugin_activation.id
+		WHERE plugin_activation.id = '%s'::uuid
+			AND plugin_activation.workspace_id = $1
+			AND plugin_activation.state IN ('active', 'update_pending')
+			AND plugin_approval.kind = 'permission' AND plugin_approval.state = 'approved'
+			AND plugin_approval.value = ANY ($13::text[])
+			AND plugin_activation.scope_id = ANY (coalesce(s.lineage, a.lineage)))`, activation)
+
+	if principal.Caller == nil {
+		return approval
+	}
+
+	return permitted + approval
+}
+
 // arguments returns parameters 1 to 20 of a statement made from the clauses above.
 func (filter filter) arguments(ctx context.Context, chain uuid.UUID) []any {
 	arguments := append([]any{
 		chain, filter.principal, filter.kind, filter.resource, filter.action, filter.outcome, filter.scope,
-		filter.environment, filter.request, filter.from, filter.to, access.Current(ctx).ID,
-		access.Roles(access.AuditRead),
+		filter.environment, filter.request, filter.from, filter.to, access.Subject(ctx),
+		access.Allowed(ctx, access.AuditRead),
 	}, filter.reach.arguments()...)
 
 	return append(arguments, filter.instance)

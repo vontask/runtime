@@ -82,7 +82,7 @@ func (handler *Handler) ListTemplates(
 
 	limit := httpapi.Limit(params.Limit)
 	archived := params.Archived != nil && *params.Archived
-	subject, roles := access.Current(ctx).ID, access.Roles(access.ConfigRead)
+	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.ConfigRead)
 
 	found, err := collect(
 		ctx, handler.pool, scanTemplate, statement, workspace, before, params.ScopeID, archived, subject, roles, limit+1,
@@ -346,16 +346,16 @@ func (handler *Handler) ListTemplateUses(
 	id generated.TemplatePath,
 	params generated.ListTemplateUsesParams,
 ) {
+	ctx := r.Context()
+
 	statement := `
 		SELECT e.id, e.scope_id, scope_path(s.lineage), e.environment_id, (x.workload->'template'->>'version')::int
 		FROM entries e JOIN entry_versions x ON x.entry_id = e.id AND x.revision = e.revision
 		JOIN scopes s ON s.id = e.scope_id
 		WHERE e.workspace_id = $1 AND e.family = 'workload' AND NOT x.deleted
 			AND x.workload->'template'->>'id' = $2::text AND ($3::uuid IS NULL OR e.id > $3)
-			AND ` + access.Clause("e.scope_id", "e.environment_id", 4) + `
+			AND ` + access.ScopedClause(ctx, "e.scope_id", "e.environment_id", 4) + `
 		ORDER BY e.id LIMIT $6`
-
-	ctx := r.Context()
 
 	if _, err := find(ctx, handler.pool, workspace, id); err != nil {
 		httpapi.Fail(w, r, err)
@@ -372,7 +372,7 @@ func (handler *Handler) ListTemplateUses(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject, roles := access.Current(ctx).ID, access.Roles(access.ConfigRead)
+	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.ConfigRead)
 
 	scan := func(row pgx.CollectableRow) (found generated.TemplateUse, err error) {
 		err = row.Scan(&found.EntryID, &found.ScopeID, &found.ScopePath, &found.EnvironmentID, &found.Version)
@@ -413,7 +413,7 @@ func find(
 		SELECT ` + templateColumns + ` FROM templates t
 		WHERE t.workspace_id = $1 AND t.id = $2 AND ` + configuration.ReadableTemplate(3)
 
-	subject, roles := access.Current(ctx).ID, access.Roles(access.ConfigRead)
+	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.ConfigRead)
 	found, err := collect(ctx, source, scanTemplate, statement, workspace, id, subject, roles)
 
 	if err == nil && len(found) == 0 {

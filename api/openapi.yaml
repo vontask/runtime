@@ -7486,7 +7486,7 @@ components:
         kind: {$ref: '#/components/schemas/ActorKind'}
         id: {type: string, format: uuid}
         name: {type: string}
-    ActorKind: {type: string, enum: [user, token, agent, integration, system, unknown]}
+    ActorKind: {type: string, enum: [user, token, agent, integration, plugin, system, unknown]}
     Principal:
       type: object
       x-bounded: The workspaces that the caller belongs to.

@@ -143,6 +143,7 @@ func (e AccessTargetKind) Valid() bool {
 const (
 	ActorKindAgent       ActorKind = "agent"
 	ActorKindIntegration ActorKind = "integration"
+	ActorKindPlugin      ActorKind = "plugin"
 	ActorKindSystem      ActorKind = "system"
 	ActorKindToken       ActorKind = "token"
 	ActorKindUnknown     ActorKind = "unknown"
@@ -155,6 +156,8 @@ func (e ActorKind) Valid() bool {
 	case ActorKindAgent:
 		return true
 	case ActorKindIntegration:
+		return true
+	case ActorKindPlugin:
 		return true
 	case ActorKindSystem:
 		return true

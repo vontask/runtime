@@ -138,9 +138,9 @@ func findInstances(
 ) (map[uuid.UUID]wanted, error) {
 	statement := `
 		SELECT i.id, i.application_id, i.environment_id, i.agent_id,
-			` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 5) + `
+			` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 5) + `
 		FROM instances i WHERE i.workspace_id = $1 AND i.id = ANY ($2) AND i.removed_at IS NULL
-			AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 3)
+			AND ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 3)
 
 	scan := func(row pgx.CollectableRow) (wanted, error) {
 		item := wanted{spot: place{workspace: workspace}}
@@ -151,11 +151,11 @@ func findInstances(
 		return item, err
 	}
 
-	caller := access.Current(ctx).ID
+	caller := access.Subject(ctx)
 
 	items, err := collect(
-		ctx, tx, scan, statement, workspace, ids, caller, access.Roles(access.InstanceRead), caller,
-		access.Roles(access.FileRead),
+		ctx, tx, scan, statement, workspace, ids, caller, access.Allowed(ctx, access.InstanceRead), caller,
+		access.Allowed(ctx, access.FileRead),
 	)
 
 	if err != nil {

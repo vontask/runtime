@@ -62,14 +62,14 @@ func listEntries(
 		SELECT ` + entryColumns + ` FROM` + entrySources(3) + `
 		WHERE e.workspace_id = $1 AND e.scope_id = $2 AND NOT x.deleted
 			AND ($4::uuid IS NULL OR e.environment_id = $4) AND ($5::text IS NULL OR x.kind = $5)
-			AND ($6::text IS NULL OR (e.path, e.id) > ($6, $7::uuid)) AND ` + readableEntry(8) + `
+			AND ($6::text IS NULL OR (e.path, e.id) > ($6, $7::uuid)) AND ` + readableEntry(ctx, 8) + `
 		ORDER BY e.path, e.id LIMIT $10`
 
 	if err := access.Anywhere(ctx, tx, workspace, access.ConfigRead); err != nil {
 		return generated.EntryPage{}, err
 	}
 
-	subject := access.Current(ctx).ID
+	subject := access.Subject(ctx)
 
 	if err := requireVisible(ctx, tx, workspace, scope); err != nil {
 		return generated.EntryPage{}, err
@@ -99,7 +99,7 @@ func listEntries(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	roles := access.Roles(access.ConfigRead)
+	roles := access.Allowed(ctx, access.ConfigRead)
 
 	records, err := queryRecords(
 		ctx,
@@ -161,13 +161,13 @@ func listReferences(
 	known := `
 		SELECT EXISTS (
 			SELECT 1 FROM secrets n
-			WHERE n.workspace_id = $1 AND n.id = $2 AND ` + access.Clause("n.scope_id", "n.environment_id", 3) + `)`
+			WHERE n.workspace_id = $1 AND n.id = $2 AND ` + access.ScopedClause(ctx, "n.scope_id", "n.environment_id", 3) + `)`
 
 	statement := `
 		SELECT ` + entryColumns + ` FROM` + entrySources(3) + `
 		WHERE e.workspace_id = $1 AND e.id IN (SELECT entry_id FROM entry_versions WHERE secret_id = $2)
 			AND x.secret_id = $2 AND NOT x.deleted AND ($4::text IS NULL OR (e.path, e.id) > ($4, $5::uuid))
-			AND ` + readableEntry(6) + `
+			AND ` + readableEntry(ctx, 6) + `
 		ORDER BY e.path, e.id LIMIT $8`
 
 	if err := access.Anywhere(ctx, tx, workspace, access.SecretRead); err != nil {
@@ -176,8 +176,8 @@ func listReferences(
 
 	var visible bool
 
-	subject := access.Current(ctx).ID
-	row := tx.QueryRow(ctx, known, workspace, id, subject, access.Roles(access.SecretRead))
+	subject := access.Subject(ctx)
+	row := tx.QueryRow(ctx, known, workspace, id, subject, access.Allowed(ctx, access.SecretRead))
 
 	if err := row.Scan(&visible); err != nil {
 		return generated.EntryPage{}, fmt.Errorf("read secret: %w", err)
@@ -210,7 +210,7 @@ func listReferences(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	roles := access.Roles(access.ConfigRead)
+	roles := access.Allowed(ctx, access.ConfigRead)
 	records, err := queryRecords(ctx, tx, statement, workspace, id, revision, path, after, subject, roles, limit+1)
 
 	if err != nil {
@@ -289,7 +289,7 @@ func findEntry(
 ) (record, error) {
 	statement := `
 		SELECT ` + entryColumns + ` FROM` + entrySources(3) + `
-		WHERE e.workspace_id = $1 AND e.id = $2 AND ` + readableEntry(4)
+		WHERE e.workspace_id = $1 AND e.id = $2 AND ` + readableEntry(ctx, 4)
 
 	if err := access.Anywhere(ctx, source, workspace, access.ConfigRead); err != nil {
 		return record{}, err
@@ -301,8 +301,8 @@ func findEntry(
 		return record{}, err
 	}
 
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 
 	records, err := queryRecords(ctx, source, statement, workspace, id, revision, subject, roles)
 
@@ -323,11 +323,11 @@ func findEntry(
 
 func requireVisible(ctx context.Context, source database.Source, workspace uuid.UUID, scope uuid.UUID) error {
 	statement := `
-		SELECT true FROM scopes s WHERE s.workspace_id = $1 AND s.id = $2 AND ` + access.Visible("s", 3)
+		SELECT true FROM scopes s WHERE s.workspace_id = $1 AND s.id = $2 AND ` + access.ScopedVisible(ctx, "s", 3)
 
 	var visible bool
 
-	err := source.QueryRow(ctx, statement, workspace, scope, access.Current(ctx).ID).Scan(&visible)
+	err := source.QueryRow(ctx, statement, workspace, scope, access.Subject(ctx)).Scan(&visible)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fault.Missing("scope")
@@ -392,7 +392,7 @@ func pageEntries(
 // hideSelectors removes scopes the caller cannot see from selectors, which would otherwise reveal an ancestor's other
 // descendants to someone who only inherits the entry.
 func hideSelectors(ctx context.Context, source database.Source, records []record) error {
-	statement := "SELECT s.id FROM scopes s WHERE s.id = ANY ($1) AND " + access.Visible("s", 2)
+	statement := "SELECT s.id FROM scopes s WHERE s.id = ANY ($1) AND " + access.ScopedVisible(ctx, "s", 2)
 
 	selected := []uuid.UUID{}
 
@@ -405,7 +405,7 @@ func hideSelectors(ctx context.Context, source database.Source, records []record
 		return nil
 	}
 
-	rows, err := source.Query(ctx, statement, selected, access.Current(ctx).ID)
+	rows, err := source.Query(ctx, statement, selected, access.Subject(ctx))
 
 	if err != nil {
 		return fmt.Errorf("read selected scopes: %w", err)

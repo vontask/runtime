@@ -344,7 +344,7 @@ func (handler *Handler) span(ctx context.Context, extract *extract, after int64)
 	if extract.chain == installation {
 		statement += unrestricted
 	} else {
-		statement += permitted
+		statement += accessPermitted(ctx)
 	}
 
 	// Access may be withdrawn while a long export runs.

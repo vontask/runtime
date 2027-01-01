@@ -208,20 +208,20 @@ func (handler *Handler) deliver(
 			AND (CASE WHEN e.scope_id IS NULL
 				THEN EXISTS (SELECT 1 FROM grants g WHERE g.workspace_id = $1 AND g.subject_id = $4)
 					OR EXISTS (SELECT 1 FROM instance_grants g WHERE g.workspace_id = $1 AND g.subject_id = $4)
-				ELSE ` + access.Clause("e.scope_id", "coalesce(e.environment_id, held.environment_id)", 4) + `
-					OR ` + access.SharedClause("e.resource_id", 7) + `
+				ELSE ` + access.ScopedClause(ctx, "e.scope_id", "coalesce(e.environment_id, held.environment_id)", 4) + `
+					OR ` + access.ScopedSharedClause(ctx, "e.resource_id", 7) + `
 					OR (e.type LIKE 'operation.%' AND EXISTS (
 						SELECT 1 FROM operations o
-						WHERE o.id = e.resource_id AND ` + access.SharedClause("o.instance_id", 9) + `)) END)
+						WHERE o.id = e.resource_id AND ` + access.ScopedSharedClause(ctx, "o.instance_id", 9) + `)) END)
 		ORDER BY e.transaction, e.id LIMIT $6`
 
 	for {
 		after := strconv.FormatUint(current.transaction, 10)
-		subject := access.Current(ctx).ID
+		subject := access.Subject(ctx)
 
 		rows, err := handler.pool.Query(
-			ctx, statement, workspace, after, current.id, subject, access.Roles(access.ConfigRead), batchSize,
-			subject, access.Roles(access.InstanceRead), subject, access.Roles(access.OperationRead),
+			ctx, statement, workspace, after, current.id, subject, access.Allowed(ctx, access.ConfigRead), batchSize,
+			subject, access.Allowed(ctx, access.InstanceRead), subject, access.Allowed(ctx, access.OperationRead),
 		)
 
 		if err != nil {

@@ -60,15 +60,15 @@ func resolve(
 		WITH RECURSIVE below (id) AS (
 			SELECT unnest($6::uuid[]) UNION SELECT e.child_id FROM below b JOIN group_edges e ON e.parent_id = b.id
 		), named AS MATERIALIZED (
-			SELECT s.id, CASE WHEN ` + access.Nameable("s", 2) + ` THEN s.name END AS name
+			SELECT s.id, CASE WHEN ` + access.ScopedNameable(ctx, "s", 2) + ` THEN s.name END AS name
 			FROM below b JOIN scopes s ON s.id = b.id
 		), held AS (
 			SELECT m.instance_id, array_agg(DISTINCT n.name) FILTER (WHERE n.name IS NOT NULL) AS reasons
 			FROM named n JOIN group_matches m ON m.group_id = n.id GROUP BY m.instance_id
 		), found AS (
 			SELECT i.id, i.name, i.application_id, i.environment_id, coalesce(h.reasons, '{}') AS reasons,
-				` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 2) + ` AS seen,
-				` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 4) + ` AS controlled
+				` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 2) + ` AS seen,
+				` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 4) + ` AS controlled
 			FROM instances i LEFT JOIN held h ON h.instance_id = i.id
 			WHERE i.workspace_id = $1 AND i.removed_at IS NULL
 				AND ($8 OR h.instance_id IS NOT NULL OR i.id = ANY ($7::uuid[]))
@@ -106,7 +106,7 @@ func resolve(
 
 	found.summary = generated.BulkSummary{Filter: selection.Filter, Instances: len(instances), Names: names}
 
-	caller := access.Current(ctx).ID
+	caller := access.Subject(ctx)
 	everything := len(scopes)+len(instances) == 0
 	search := ""
 
@@ -115,7 +115,7 @@ func resolve(
 	}
 
 	rows, err := source.Query(
-		ctx, statement, workspace, caller, access.Roles(access.InstanceRead), caller, access.Roles(access.InstanceControl),
+		ctx, statement, workspace, caller, access.Allowed(ctx, access.InstanceRead), caller, access.Allowed(ctx, access.InstanceControl),
 		scopes, instances, everything, filter.ApplicationIds, filter.EnvironmentIds, filter.Providers, filter.Labels, search,
 		targetsMost+1,
 	)
@@ -167,14 +167,14 @@ func nameScopes(
 	scopes []uuid.UUID,
 ) ([]string, error) {
 	statement := `
-		SELECT s.name FROM scopes s WHERE s.workspace_id = $1 AND s.id = ANY ($3) AND ` + access.Nameable("s", 2) + `
+		SELECT s.name FROM scopes s WHERE s.workspace_id = $1 AND s.id = ANY ($3) AND ` + access.ScopedNameable(ctx, "s", 2) + `
 		ORDER BY lower(s.name), s.id`
 
 	if len(scopes) == 0 {
 		return []string{}, nil
 	}
 
-	rows, err := source.Query(ctx, statement, workspace, access.Current(ctx).ID, scopes)
+	rows, err := source.Query(ctx, statement, workspace, access.Subject(ctx), scopes)
 
 	if err != nil {
 		return nil, fmt.Errorf("read chosen scopes: %w", err)

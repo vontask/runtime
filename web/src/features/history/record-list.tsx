@@ -26,6 +26,7 @@ const ACTORS: Readonly<Record<ActorKind, string>> = {
     token: "API tokens",
     agent: "Agents",
     integration: "Integrations",
+    plugin: "Plugins",
     system: "Runtime itself",
     unknown: "Unknown",
 };
@@ -35,6 +36,7 @@ const ACTOR_NOTES: Readonly<Partial<Record<ActorKind, string>>> = {
     token: "API token",
     agent: "Agent",
     integration: "Integration",
+    plugin: "Plugin",
     system: "Runtime",
 };
 
@@ -124,7 +126,8 @@ function RecordRow({record, onOpen}: RowProps): ReactElement {
                 <span className="font-medium">{actor.name}</span>
                 <span className="ml-2 text-note text-ink-mute">
                     {ACTOR_NOTES[actor.kind]}
-                    {owner !== undefined && ` of ${owner.name}`}
+                    {owner !== undefined &&
+                        (actor.kind === "plugin" ? ` called by ${owner.name}` : ` of ${owner.name}`)}
                 </span>
             </Cell>
             <Cell label="Action">

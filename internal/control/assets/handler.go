@@ -115,13 +115,13 @@ func (handler *Handler) ListAssets(
 	workspace generated.WorkspaceID,
 	params generated.ListAssetsParams,
 ) {
+	ctx := r.Context()
+
 	statement := `
-		SELECT ` + assetColumns + ` FROM assets a ` + joinReadable(5) + `
+		SELECT ` + assetColumns + ` FROM assets a ` + joinReadable(ctx, 5) + `
 		WHERE a.workspace_id = $1 AND ($2::uuid IS NULL OR a.id < $2) AND ($3::uuid IS NULL OR a.scope_id = $3)
 			AND ($4 OR a.archived_at IS NULL)
 		ORDER BY a.id DESC LIMIT $7`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -139,8 +139,8 @@ func (handler *Handler) ListAssets(
 
 	limit := httpapi.Limit(params.Limit)
 	archived := params.Archived != nil && *params.Archived
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 
 	found, err := collect(
 		ctx, handler.pool, scanAsset, statement, workspace, before, params.ScopeID, archived, subject, roles, limit+1,
@@ -171,13 +171,14 @@ func (handler *Handler) GetAsset(
 	workspace generated.WorkspaceID,
 	id generated.AssetPath,
 ) {
+	ctx := r.Context()
+
 	statement := `
-		SELECT ` + assetColumns + ` FROM assets a ` + joinReadable(3) + `
+		SELECT ` + assetColumns + ` FROM assets a ` + joinReadable(ctx, 3) + `
 		WHERE a.workspace_id = $1 AND a.id = $2`
 
-	ctx := r.Context()
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 	found, err := collect(ctx, handler.pool, scanAsset, statement, workspace, id, subject, roles)
 
 	if err == nil && len(found) == 0 {
@@ -200,13 +201,13 @@ func (handler *Handler) ListAssetVersions(
 	id generated.AssetPath,
 	params generated.ListAssetVersionsParams,
 ) {
+	ctx := r.Context()
 	statement := `
 		SELECT ` + versionColumns + ` FROM assets a JOIN asset_versions v ON v.asset_id = a.id
 		WHERE a.workspace_id = $1 AND a.id = $2 AND ($3::int IS NULL OR v.version < $3)
-			AND ` + configuration.ReadableAsset(4) + `
+			AND ` + configuration.ReadableAsset(ctx, 4) + `
 		ORDER BY v.version DESC LIMIT $6`
 
-	ctx := r.Context()
 	before, err := httpapi.Position[int](params.Cursor)
 
 	if err != nil {
@@ -216,8 +217,8 @@ func (handler *Handler) ListAssetVersions(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 	found, err := collect(ctx, handler.pool, scanVersion, statement, workspace, id, before, subject, roles, limit+1)
 
 	if err == nil && len(found) == 0 && before == nil {
@@ -250,19 +251,19 @@ func (handler *Handler) ReadAsset(
 	id generated.AssetPath,
 	version int,
 ) {
+	ctx := r.Context()
 	statement := `
 		SELECT a.name, v.digest, a.scope_id, coalesce(v.examination = 'held', false)
 		FROM assets a JOIN asset_versions v ON v.asset_id = a.id
 		WHERE a.workspace_id = $1 AND a.id = $2 AND v.version = $3 AND v.object_id IS NOT NULL
-			AND ` + configuration.ReadableAsset(4)
+			AND ` + configuration.ReadableAsset(ctx, 4)
 
 	var name, digest string
 	var scope uuid.UUID
 	var withheld bool
 
-	ctx := r.Context()
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 	row := handler.pool.QueryRow(ctx, statement, workspace, id, version, subject, roles)
 	err := row.Scan(&name, &digest, &scope, &withheld)
 
@@ -333,7 +334,7 @@ func (handler *Handler) ArchiveAsset(
 
 func archiveAsset(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
 	statement := `
-		SELECT a.scope_id, a.name, a.archived_at IS NOT NULL FROM assets a ` + joinReadable(3) + `
+		SELECT a.scope_id, a.name, a.archived_at IS NOT NULL FROM assets a ` + joinReadable(ctx, 3) + `
 		WHERE a.workspace_id = $1 AND a.id = $2 FOR UPDATE OF a`
 
 	const archive = "UPDATE assets SET archived_at = now(), updated_at = now() WHERE id = $1"
@@ -342,8 +343,8 @@ func archiveAsset(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.U
 	var name string
 	var archived bool
 
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.ConfigRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ConfigRead)
 	err := tx.QueryRow(ctx, statement, workspace, id, subject, roles).Scan(&scope, &name, &archived)
 
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -594,10 +595,10 @@ func unavailable(err error) error {
 }
 
 // joinReadable adds the newest version, v, that the caller may read, and drops an asset, a, without one.
-func joinReadable(first int) string {
+func joinReadable(ctx context.Context, first int) string {
 	return `JOIN LATERAL (
 			SELECT * FROM asset_versions v
-			WHERE v.asset_id = a.id AND ` + configuration.ReadableAsset(first) + `
+			WHERE v.asset_id = a.id AND ` + configuration.ReadableAsset(ctx, first) + `
 			ORDER BY v.version DESC LIMIT 1
 		) v ON true`
 }

@@ -161,26 +161,32 @@ Representation extends the existing access model:
 
 - Add `access.KindPlugin = "plugin"` to `internal/control/access/principal.go` and the `ActorKind` enumeration in
   `api/openapi.yaml`, with migration 00248 widening the `audits.actor_kind` check.
-- Extend `access.Principal` with `Activation uuid.UUID` and `Caller Principal`. For a plugin principal, `Kind` is
+- Extend `access.Principal` with `Activation uuid.UUID`, `Caller *Principal` and `Version string`, built by
+  `access.NewPluginPrincipal(activation, packageID, version, workspace, caller)`. For a plugin principal, `Kind` is
   `KindPlugin`, `ID` is the activation UUID, `Name` is the package ID, `Workspace` is the activation workspace,
   `Owner` and `OwnerName` name the person behind `Caller`, and `Caller` is the exact triggering principal. `Caller` is
-  zero for background work from events, schedules and the lifecycle. A plugin never has `Administrator` set.
+  nil for background work from events, schedules and the lifecycle. A plugin never has `Administrator` set. A
+  `KindPlugin` without a usable activation, workspace and matching ID fails closed everywhere.
 - Extend `access.Held`, `Require`, `RequireEither`, `Anywhere`, `Reachable` and `Enter`. For `KindPlugin`, approved
   permissions for the activation at the request's scope come from `extension_approvals` where `state` is `approved`.
   For a person-triggered call the effective set is the intersection of that set with what `Caller` holds at the same
-  scope and environment. With zero `Caller`, the plugin's approved set alone applies. Other principals behave as before.
+  scope and environment. With nil `Caller`, the plugin's approved set alone applies. Other principals behave as before.
 - Add `access.Subject(ctx)`, returning `Current(ctx).Caller.ID` for a plugin and `Current(ctx).ID` otherwise, and
   `access.Allowed(ctx, permission)`, keeping `Roles(permission)` for a person and requiring both the caller's roles and
   an approved plugin row for a plugin. Replace direct `Current(ctx).ID` and `Roles(permission)` arguments at call sites
   of `Clause`, `InstanceClause`, `SharedClause`, `Visible` and `Nameable` with these values, and add
-  `access.PluginClause` for the approval condition, so list filters and direct checks agree.
+  `access.PluginClause` for the approval condition, so list filters and direct checks agree. Handlers use the
+  context-aware `access.ScopedClause`, `ScopedInstanceClause`, `ScopedSharedClause`, `ScopedVisible` and `ScopedNameable`,
+  which compose the person condition with `PluginClause` or use the approval alone for background work.
 - An `api.request` host call or dashboard request executes the public API operation through the same server handlers
   with the plugin principal attached, never by calling a store directly. Operations that the contract or
   `internal/explorer` refuses for generic clients (`x-secret`, `x-manual`, non-JSON or stream content) are refused with
   `not_callable`. Permissions that disclose secret values and installation administration cannot be requested: refuse
   manifest requests for `secret.reveal`, `secret.declassify` and `datastore.reveal`, and never map a plugin to
-  `Principal.Administrator` or an installation-level endpoint. Every change passes the same `governance.Gate` as any
-  other origin; governance approvals belong to people and are never granted by a plugin.
+  `Principal.Administrator` or an installation-level endpoint. Access checks also refuse `secret.reveal`,
+  `secret.declassify`, `datastore.reveal`, `access.manage`, `token.manage`, `proposal.review` and
+  `governance.override` for plugins even if an approval row exists. Every change passes the same `governance.Gate` as
+  any other origin; governance approvals belong to people and are never granted by a plugin.
 - `audit.Write` records the plugin as actor: `actor_kind` is `plugin`, `actor_id` is the activation UUID, and
   `actor_name` is the package ID. When a person triggered the call, `owner_id` and `owner_name` name that person, so both
   appear on one record. Details add `activationId`, `packageId` and, when present, `callerKind` and `callerName`. A

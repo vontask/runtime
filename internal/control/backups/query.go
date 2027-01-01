@@ -54,11 +54,11 @@ func (handler *Handler) listBackups(
 				SELECT 1 FROM scopes target
 				WHERE target.workspace_id = b.workspace_id AND target.id = $8
 					AND (target.kind = 'root' OR app.id = target.id OR target.id = ANY (app.lineage))))
-			AND ` + access.Clause("b.application_id", "b.environment_id", 1) + `
+			AND ` + access.ScopedClause(ctx, "b.application_id", "b.environment_id", 1) + `
 		ORDER BY b.id DESC LIMIT $9`
 
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.BackupRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.BackupRead)
 
 	found, err := collect(
 		ctx, handler.pool, scanBackup, statement, subject, roles, workspace, filter.Before, filter.InstanceID,
@@ -123,8 +123,8 @@ func (handler *Handler) overview(
 		return nil, err
 	}
 
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.BackupRead)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.BackupRead)
 
 	statement := `
 		WITH visible_instances AS (
@@ -137,11 +137,11 @@ func (handler *Handler) overview(
 					SELECT 1 FROM scopes target
 					WHERE target.workspace_id = i.workspace_id AND target.id = $5
 						AND (target.kind = 'root' OR app.id = target.id OR target.id = ANY (app.lineage))))
-				AND ` + access.Clause("i.application_id", "i.environment_id", 2) + `
+				AND ` + access.ScopedClause(ctx, "i.application_id", "i.environment_id", 2) + `
 		), visible_backups AS (
 			SELECT b.* FROM backups b
 			JOIN visible_instances vi ON vi.id = b.instance_id
-			WHERE b.workspace_id = $1 AND ` + access.Clause("b.application_id", "b.environment_id", 2) + `
+			WHERE b.workspace_id = $1 AND ` + access.ScopedClause(ctx, "b.application_id", "b.environment_id", 2) + `
 		)
 		SELECT
 			(SELECT count(*) FROM visible_instances),

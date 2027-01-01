@@ -151,7 +151,7 @@ func readTargets(
 					AND (m.environment_id IS NULL OR m.environment_id = t.environment_id)))
 			AND ($6::uuid IS NULL OR t.environment_id = $6)
 			AND ($7::boolean IS NULL OR (l.suspended_at IS NOT NULL) = $7)
-			AND ` + access.Clause("t.application_id", "t.environment_id", 8) + `
+			AND ` + access.ScopedClause(ctx, "t.application_id", "t.environment_id", 8) + `
 		ORDER BY t.application_id, t.environment_id LIMIT $10`
 
 	var application, environment *uuid.UUID
@@ -162,7 +162,7 @@ func readTargets(
 
 	rows, err := source.Query(
 		ctx, statement, workspace, application, environment, params.ScopeID, params.GroupID, params.EnvironmentID,
-		params.Suspended, access.Current(ctx).ID, access.Roles(access.ConfigRead), limit,
+		params.Suspended, access.Subject(ctx), access.Allowed(ctx, access.ConfigRead), limit,
 	)
 
 	if err != nil {

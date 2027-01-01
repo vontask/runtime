@@ -35,14 +35,13 @@ func (handler *Handler) ListDeployments(
 	workspaceID generated.WorkspaceID,
 	params generated.ListDeploymentsParams,
 ) {
+	ctx := r.Context()
 	statement := describeDeployments + `
 		WHERE d.workspace_id = $1 AND ($2::uuid IS NULL OR d.id < $2)
 			AND ($3::uuid IS NULL OR d.application_id = $3) AND ($4::uuid IS NULL OR d.environment_id = $4)
 			AND ($5::text IS NULL OR d.state = $5)
-			AND ` + access.Clause("d.application_id", "d.environment_id", 6) + `
+			AND ` + access.ScopedClause(ctx, "d.application_id", "d.environment_id", 6) + `
 		ORDER BY d.id DESC LIMIT $8`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.OperationRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -59,8 +58,8 @@ func (handler *Handler) ListDeployments(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.OperationRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.OperationRead)
 
 	deployments, err := collectRows(
 		ctx, handler.pool, scanDeployment, "list deployments", statement,

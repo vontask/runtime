@@ -106,6 +106,21 @@ func RequireEither(
 // Held returns every permission the caller has at the request's scope and environment, ignoring its permission. For an
 // instance it includes what grants on it and on groups that include it allow.
 func Held(ctx context.Context, source database.Source, request Request) ([]Permission, error) {
+	principal := Current(ctx)
+
+	if principal.Kind == KindPlugin {
+		return heldPlugin(ctx, source, request, principal)
+	}
+
+	return heldGrants(ctx, source, request, principal.ID)
+}
+
+func heldGrants(
+	ctx context.Context,
+	source database.Source,
+	request Request,
+	subject uuid.UUID,
+) ([]Permission, error) {
 	const place = `
 		SELECT DISTINCT g.authority, true
 		FROM scopes s
@@ -121,11 +136,11 @@ func Held(ctx context.Context, source database.Source, request Request) ([]Permi
 		WHERE workspace_id = $1 AND instance_id = $2 AND subject_id = $3 AND state = 'approved'`
 
 	statement := place
-	arguments := []any{request.Workspace, request.Scope, Current(ctx).ID, request.Environment}
+	arguments := []any{request.Workspace, request.Scope, subject, request.Environment}
 
 	if request.Instance != uuid.Nil {
 		statement = instance
-		arguments = []any{request.Workspace, request.Instance, Current(ctx).ID}
+		arguments = []any{request.Workspace, request.Instance, subject}
 	}
 
 	rows, err := source.Query(ctx, statement, arguments...)
@@ -158,6 +173,10 @@ func Held(ctx context.Context, source database.Source, request Request) ([]Permi
 
 // Anywhere allows an action that needs the permission at any scope in the workspace.
 func Anywhere(ctx context.Context, source database.Source, workspace uuid.UUID, permission Permission) error {
+	if Current(ctx).Kind == KindPlugin {
+		return anywherePlugin(ctx, source, workspace, permission, Current(ctx))
+	}
+
 	const statement = `
 		SELECT count(*) > 0, coalesce(bool_or(authority && $3), false)
 		FROM grants WHERE workspace_id = $1 AND subject_id = $2`
@@ -184,6 +203,17 @@ func Anywhere(ctx context.Context, source database.Source, workspace uuid.UUID, 
 
 // Reachable is Anywhere for an action on single instances. It also accepts access to an included instance.
 func Reachable(ctx context.Context, source database.Source, workspace uuid.UUID, permission Permission) error {
+	if Current(ctx).Kind == KindPlugin {
+		principal := Current(ctx)
+		refused := Anywhere(ctx, source, workspace, permission)
+
+		if refused == nil || !denied(refused) {
+			return refused
+		}
+
+		return reachablePlugin(ctx, source, workspace, permission, principal, refused)
+	}
+
 	const statement = `
 		SELECT count(*) > 0, coalesce(bool_or(h.authority && $3), false) FROM (
 			SELECT authority FROM instance_grants WHERE workspace_id = $1 AND subject_id = $2
@@ -228,6 +258,10 @@ func Enter(ctx context.Context, source database.Source, workspace uuid.UUID) err
 
 	if refused == nil || !denied(refused) {
 		return refused
+	}
+
+	if Current(ctx).Kind == KindPlugin {
+		return enterPlugin(ctx, source, workspace, Current(ctx), refused)
 	}
 
 	var member bool
@@ -323,6 +357,10 @@ func Nameable(scope string, position int) string {
 }
 
 func sees(ctx context.Context, source database.Source, request Request) (bool, error) {
+	if Current(ctx).Kind == KindPlugin {
+		return seesPlugin(ctx, source, request, Current(ctx))
+	}
+
 	statement := `
 		SELECT EXISTS (
 			SELECT 1 FROM scopes s

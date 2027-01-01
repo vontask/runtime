@@ -417,6 +417,12 @@ func (handler *Handler) GetPrincipal(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	principal := access.Current(ctx)
 
+	if principal.Kind == access.KindPlugin {
+		httpapi.Fail(w, r, fault.Forbidden("Only a person or token can read an account."))
+
+		return
+	}
+
 	workspaces, err := handler.workspaces(ctx, principal.ID)
 
 	if err != nil {
