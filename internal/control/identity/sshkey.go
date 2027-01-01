@@ -9,7 +9,6 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -315,16 +314,10 @@ func (handler *Handler) AuthenticateSftpPassword(
 		)
 	}
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "/", nil)
+	request, err := sftpRequest(ctx, remote)
 
 	if err != nil {
-		return access.Principal{}, "", fmt.Errorf("prepare SFTP sign-in: %w", err)
-	}
-
-	if host, _, split := net.SplitHostPort(remote); split == nil {
-		request.RemoteAddr = net.JoinHostPort(host, "0")
-	} else {
-		request.RemoteAddr = remote
+		return access.Principal{}, "", err
 	}
 
 	const read = "SELECT id, name, administrator, coalesce(password_hash, $2) FROM users WHERE email = $1"
@@ -383,6 +376,32 @@ func (handler *Handler) AuthenticateSftpPassword(
 	return access.Principal{Kind: access.KindUser, ID: user.ID, Name: user.Name, Administrator: user.Administrator}, hash, nil
 }
 
+// sftpRequest stands for an SFTP connection where the budgets of sign-in expect a request.
+func sftpRequest(ctx context.Context, remote string) (*http.Request, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "/", nil)
+
+	if err != nil {
+		return nil, fmt.Errorf("prepare SFTP sign-in: %w", err)
+	}
+
+	request.RemoteAddr = remote
+
+	return request, nil
+}
+
+// ChargeSftpFailure counts a refused SFTP sign-in, and fails once its source has used up what is recorded of them.
+func (handler *Handler) ChargeSftpFailure(ctx context.Context, remote string) error {
+	request, err := sftpRequest(ctx, remote)
+
+	if err != nil {
+		return err
+	}
+
+	return Spend(ctx, handler.pool, Budget{
+		Key: "sftp failure\n" + origin(request), Uses: crowdLimit, Span: attemptWindow,
+	})
+}
+
 // AuthenticateSftpSshKey finds the personal key that belongs to the named account and is still active.
 func (handler *Handler) AuthenticateSftpSshKey(
 	ctx context.Context,
@@ -431,11 +450,16 @@ func (handler *Handler) AuthenticateSftpSshKey(
 	return principal, keyID, nil
 }
 
-// VerifySftpPassword reports whether the password that authenticated a session is still the account's password.
+// VerifySftpPassword reports whether the password that authenticated a session still signs the account in. A second
+// factor confirmed since ends the session, because a password alone would no longer be accepted.
 func (handler *Handler) VerifySftpPassword(ctx context.Context, userID uuid.UUID, marker string) error {
+	const read = `
+		SELECT password_hash FROM users u WHERE id = $1 AND NOT EXISTS (
+			SELECT 1 FROM second_factors f WHERE f.user_id = u.id AND f.confirmed_at IS NOT NULL)`
+
 	var current *string
 
-	err := handler.pool.QueryRow(ctx, "SELECT password_hash FROM users WHERE id = $1", userID).Scan(&current)
+	err := handler.pool.QueryRow(ctx, read, userID).Scan(&current)
 
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (current == nil || subtle.ConstantTimeCompare([]byte(*current), []byte(marker)) != 1)) {
 		return fault.New(http.StatusUnauthorized, "unauthenticated", "The credential is no longer valid.")

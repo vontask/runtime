@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -27,6 +28,9 @@ const (
 	authTimeout = 10 * time.Second
 
 	auditTimeout = 5 * time.Second
+
+	// nameLimit is the longest email address, so a longer name was never an account's.
+	nameLimit = 254
 
 	// operationTimeout bounds a single metadata request. Streaming reads and changes use the session lifetimes.
 	operationTimeout = 2 * time.Minute
@@ -333,11 +337,8 @@ func (server *Server) serveConnection(ctx context.Context, conn net.Conn) {
 		handleLimit: server.config.MaxOpenFiles,
 	}
 
-	go func() {
-		<-ctx.Done()
-
-		_ = sshConn.Close()
-	}()
+	release := context.AfterFunc(ctx, func() { _ = sshConn.Close() })
+	defer release()
 
 	for incoming := range channels {
 		if incoming.ChannelType() != "session" {
@@ -604,7 +605,13 @@ func (server *Server) recordAuthFailure(
 	fingerprint string,
 	err error,
 ) {
-	details := map[string]any{"method": method, "email": metadata.User(), "reason": "rejected"}
+	name := metadata.User()
+
+	if len(name) > nameLimit {
+		name = strings.ToValidUTF8(name[:nameLimit], "")
+	}
+
+	details := map[string]any{"method": method, "email": name, "reason": "rejected"}
 
 	if fingerprint != "" {
 		details["fingerprint"] = fingerprint
@@ -620,6 +627,11 @@ func (server *Server) recordAuthFailure(
 
 	limited, cancel := context.WithTimeout(recorded, auditTimeout)
 	defer cancel()
+
+	// Nobody has signed in yet, so a source that keeps failing must not fill the audit log.
+	if server.identity.ChargeSftpFailure(limited, metadata.RemoteAddr().String()) != nil {
+		return
+	}
 
 	if writeErr := server.recordAuth(limited, audit.Record{
 		Action: "sftp.authentication_failed", Kind: "user", Outcome: audit.Denied, Code: details["reason"].(string),

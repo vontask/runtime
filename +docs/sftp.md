@@ -51,12 +51,12 @@ bits, and ECDSA below P-256 are refused. The stored form is canonical and omits 
 printable characters. The same public key may be enrolled once per account, and different accounts may each enrol it
 independently.
 
-A key's expiry is enforced at sign-in and on every later operation. Deleting a key or changing the password makes the
-affected credential invalid at once. An open SSH connection is not trusted for the rest of its life: every operation
-repeats authentication and the permission check, and a session already in progress is rechecked every five seconds as
-`instance-sessions.md` describes. Revoking a key, expiring it, removing a grant, losing workspace membership, or moving
-or removing the instance therefore ends what that credential may do, including while a connection stays open. A
-disconnected session is never resumed.
+A key's expiry is enforced at sign-in and on every later operation. Deleting a key, changing the password, or confirming
+a second factor on an account signed in by password makes the affected credential invalid at once. An open SSH
+connection is not trusted for the rest of its life: every operation repeats authentication and the permission check, and
+a session already in progress is rechecked every five seconds as `instance-sessions.md` describes. Revoking a key,
+expiring it, removing a grant, losing workspace membership, or moving or removing the instance therefore ends what that
+credential may do, including while a connection stays open. A disconnected session is never resumed.
 
 The dashboard's account security page and `runtime account ssh-keys`, `add-ssh-key`, and `remove-ssh-key` manage
 personal keys through the same API.
@@ -147,7 +147,8 @@ The gateway uses the caller's Runtime identity and holds no grants of its own. E
 Sign-in attempts are recorded at the installation level: `sftp.authenticated` names the account, method, and address,
 and `sftp.authentication_failed` names the attempted method and the reason code (`credentials_rejected`,
 `second_factor_required`, `rate_limited`, `unauthenticated`). Passwords, private keys, and file content are never
-recorded.
+recorded. Runtime records up to 100 refused attempts from one source in 15 minutes; later ones are still refused, but
+leave no record, because anyone who reaches the port could otherwise fill the audit log.
 
 Every read is recorded as `file.downloaded` before content is returned, and every change as `file.change_requested`
 before the agent receives it and as `file.uploaded`, `file.folder_created`, `file.moved`, or `file.deleted` afterwards.

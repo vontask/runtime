@@ -713,6 +713,27 @@ func TestSftpGateway(t *testing.T) {
 
 	closeClient(piperConnection, piperClient)
 
+	// Confirming a second factor ends work that a password alone had opened.
+	_, fernMember := e.member("fern")
+	e.grant(fernMember.UserID, "operator", nil)
+	fernConnection, fernClient := e.mustConnect("fern@example.com", ssh.Password(controltest.Password))
+
+	if _, err := fernClient.ReadDir(e.live("")); err != nil {
+		t.Fatalf("fern: %v", err)
+	}
+
+	if _, err := e.control.Pool.Exec(e.Context(), `
+		INSERT INTO second_factors (id, user_id, kind, name, credential_id, credential, confirmed_at)
+		VALUES (gen_random_uuid(), $1, 'passkey', 'key', '\x01', '{}', now())`, fernMember.UserID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := fernClient.ReadDir(e.live("")); err == nil {
+		t.Fatal("a password session outlived the second factor")
+	}
+
+	closeClient(fernConnection, fernClient)
+
 	// Removing a grant ends access for a connected session.
 	_, ginaMember := e.member("gina")
 	grant := e.grant(ginaMember.UserID, "operator", nil)
@@ -729,6 +750,24 @@ func TestSftpGateway(t *testing.T) {
 	}
 
 	closeClient(ginaConnection, ginaClient)
+
+	// A source that keeps failing fills its budget of records, not the audit log.
+	strangers := make([]ssh.Signer, 5)
+
+	for index := range strangers {
+		strangers[index], _ = newClientKey(t)
+	}
+
+	for range 25 {
+		if connection, client, err := e.connect("olive@example.com", ssh.PublicKeys(strangers...)); err == nil {
+			closeClient(connection, client)
+			t.Fatal("an unknown key signed in")
+		}
+	}
+
+	if got := e.auditCount("sftp.authentication_failed", "denied"); got > 100 {
+		t.Fatalf("one source recorded %d refused sign-ins", got)
+	}
 
 	// Bounds: per-user connections, channels, open files, and handshakes.
 	closeClient(passwordConnection, passwordClient)

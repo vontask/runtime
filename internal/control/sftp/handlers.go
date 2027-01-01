@@ -301,7 +301,7 @@ func (handler *sftpHandlers) checkVirtual(ctx context.Context, loc location) (uu
 	switch loc.kind {
 	case locRoot, locWorkspaces:
 		return uuid.Nil, nil
-	case locWorkspace:
+	case locWorkspace, locInstances:
 		workspace, err := handler.resolveWorkspace(ctx, loc.workspaceSlug)
 
 		if err != nil {
@@ -313,8 +313,6 @@ func (handler *sftpHandlers) checkVirtual(ctx context.Context, loc location) (uu
 		}
 
 		return workspace, nil
-	case locInstances:
-		return handler.resolveWorkspace(ctx, loc.workspaceSlug)
 	case locInstance:
 		workspace, err := handler.resolveWorkspace(ctx, loc.workspaceSlug)
 
