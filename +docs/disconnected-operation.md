@@ -46,6 +46,10 @@ Once it has begun, the operation runs to completion even if the lease expires, b
 application down. The result is then evidence rather than a result: the server may already have issued another attempt.
 It records what happened and lets the new attempt converge.
 
+An agent that gives an attempt up before it began records that as well, with `lease_expired` or `lease_lost`, so that
+nobody has to guess whether the instance was touched. What the evidence says about an attempt without a result is shown
+with the attempt, in the operation. It never changes the state of the operation.
+
 ### Exact authorisation
 
 A claimed operation authorises one attempt and nothing else. It names the agent, instance, placement generation,
@@ -190,8 +194,11 @@ Noncompliance changes nothing about a running application unless a policy says o
 | `shutdown` | The application is stopped gracefully and stays stopped until an operator starts it |
 
 `quarantine` and `shutdown` must be chosen explicitly with a grace period, and require a provider with the matching
-capability. A policy the provider cannot enforce is refused when it is saved or when the instance is placed, so it never
-appears to be in force. The agent counts the grace period offline, using the elapsed-time rules above, and announces the
+capability. A policy the provider cannot enforce is refused when it is saved. An instance that such a policy covers is
+not placed on a provider that cannot enforce it, and capacity names `noncompliance_unsupported` as the reason. If a
+provider loses the capability later, or an instance that is already placed comes under the policy by moving, the
+instance shows the action and the missing capabilities as `unenforced`, so the policy never appears to be in force. It
+keeps running. The agent counts the grace period offline, using the elapsed-time rules above, and announces the
 action in the journal before taking it. If even that cannot be written, a mandatory action still proceeds and is
 reported from the fixed summary record. Quarantine ends when compliance returns.
 
@@ -232,5 +239,26 @@ An emergency override also needs the control plane. There is no offline override
 The server checks the gate again when an agent claims a deployment operation. If its approval was invalidated, or a
 stricter policy applies, the deployment returns to `awaiting_approval` and the operation is not issued. Agents that
 reconnect together spread their requests with random delays.
+
+### Work that ended differently on each side
+
+An operation can end on the server while its agent finishes it without contact, for example because the approval was
+withdrawn, somebody cancelled the deployment, or no attempts were left.
+
+| On the server | The agent | What follows |
+| --- | --- | --- |
+| Still queued | Finished it | The next attempt returns the recorded outcome and settles the operation |
+| Still queued, approval withdrawn | Never began it | The operation is cancelled with `approval_required`, and the instance is unchanged |
+| Still queued, approval withdrawn | Finished it | As above, and the instance runs a release that is not wanted |
+| Failed or cancelled | Finished it | The operation keeps its state, and the instance runs a release that is not wanted |
+
+In the last two cases the server records `operation.contradicted` with the agent as the reporter and raises
+`attention.raised`, once for the operation and whichever of the two arrives first. The instance names the operation, the
+deployment, and the release as its `deviation` for as long as it runs that release. Runtime does not change it back by
+itself, because that would be new work that nobody approved. Deploying a release to the application settles it, also the
+one that is already active.
+
+A deployment held at a claim says that it had started, what is missing, and which approvals no longer count and why: the
+reviewer left the workspace or may no longer review, or the token was revoked or has expired.
 
 An instance's compliance during the outage is reported as `unknown` until its evidence has been processed.

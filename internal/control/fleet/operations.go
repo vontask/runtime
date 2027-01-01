@@ -89,7 +89,9 @@ func (handler *Handler) GetOperation(
 	operationID uuid.UUID,
 ) {
 	const attempts = `
-		SELECT attempt, agent_id, state, code, message, started_at, finished_at FROM operation_attempts
+		SELECT attempt, agent_id, state, code, message, started_at, finished_at, coalesce(evidence_phase, ''),
+			evidence_status, evidence_code, coalesce(evidence_at, started_at)
+		FROM operation_attempts
 		WHERE operation_id = $1 ORDER BY attempt`
 
 	const history = `
@@ -190,6 +192,7 @@ func scanOperation(row pgx.CollectableRow) (generated.Operation, error) {
 
 func scanAttempt(row pgx.CollectableRow) (generated.OperationAttempt, error) {
 	var attempt generated.OperationAttempt
+	var evidence generated.AttemptEvidence
 
 	err := row.Scan(
 		&attempt.Attempt,
@@ -199,7 +202,13 @@ func scanAttempt(row pgx.CollectableRow) (generated.OperationAttempt, error) {
 		&attempt.Message,
 		&attempt.StartedAt,
 		&attempt.FinishedAt,
+		&evidence.Phase,
+		&evidence.Status,
+		&evidence.Code,
+		&evidence.ReceivedAt,
 	)
+
+	attempt.Evidence = describeEvidence(attempt, evidence)
 
 	return attempt, err
 }

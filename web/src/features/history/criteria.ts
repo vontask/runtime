@@ -1,6 +1,9 @@
 import type {Schema} from "@/api/client";
 import type {AuditFilter} from "@/api/queries";
 
+/** The page that a list of records belongs to. Readers cannot leave it with the filters. */
+export type AuditPlace = Pick<AuditFilter, "scopeId" | "groupId" | "instanceId">;
+
 /** What the filter controls hold. An empty text means that the control does not narrow the list. */
 export interface Criteria {
     readonly outcome: Schema<"AuditOutcome"> | "";
@@ -40,7 +43,7 @@ function startDay(day: string, offset: number): string | undefined {
 export function createFilter(criteria: Criteria): AuditFilter {
     const {outcome, person, actor, action, scope, environment, resource, request, first, last} = criteria;
 
-    const filter: Record<keyof AuditFilter, string | undefined> = {
+    const filter: Record<Exclude<keyof AuditFilter, keyof AuditPlace>, string | undefined> & {scopeId: string} = {
         outcome,
         principalId: person,
         actorKind: actor,

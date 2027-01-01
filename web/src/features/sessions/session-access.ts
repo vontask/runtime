@@ -6,7 +6,7 @@ import {useWorkspace, type Workspace} from "@/app/workspace";
 
 type Instance = Schema<"Instance">;
 
-export type SessionView = "overview" | "console" | "files" | "loop";
+export type SessionView = "overview" | "console" | "files" | "loop" | "activity";
 
 /** What the reader's roles allow for one instance. */
 export interface SessionAccess {
@@ -27,6 +27,8 @@ export function resolveAccess(can: Workspace["can"], instance: Instance): Sessio
             "overview",
             ...(can("console.read", place) ? ["console" as const] : []),
             ...(can("file.read", place) ? ["files" as const] : []),
+            // Records belong to the application. A grant on the instance alone does not reach them.
+            ...(can("audit.read", {scopeId: applicationId, environmentId}) ? ["activity" as const] : []),
         ],
         command: can("console.write", place),
         write: can("file.write", place),

@@ -80,6 +80,8 @@ func (handler *Handler) Run(ctx context.Context) {
 
 	requests.Go(func() { handler.followRequests(ctx) })
 
+	requests.Go(func() { handler.followExaminations(ctx) })
+
 	defer requests.Wait()
 
 	ticker := time.NewTicker(collectInterval)

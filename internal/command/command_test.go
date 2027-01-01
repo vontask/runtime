@@ -17,6 +17,13 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 			return refusal(http.StatusConflict, "transfer_unsupported", "The agent cannot take part.")
 		}
 
+		// The smallest preview has a blocker, which stops the command.
+		if received.route.Operation.OperationID == "previewVariableConversion" {
+			return reply{body: map[string]any{
+				"to": "plaintext", "baseRevision": 1, "items": []any{}, "violations": []any{}, "confirmation": "issued",
+			}}
+		}
+
 		return automatic(received)
 	})
 
@@ -95,7 +102,9 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"effective", "show", id, "--env", id}, {"effective", "files", id, "--env", id},
 		{"effective", "content", id, "sample", "--env", id}, {"effective", "explain", id, "workload", "--env", id},
 		{"secret", "list", "--scope", id}, {"secret", "get", id}, {"secret", "versions", id},
-		{"secret", "reveal", id},
+		{"secret", "reveal", id}, {"secret", "variables", id},
+		{"variable", "protect", id, "--draft", id, "-m", "Protect"}, {"variable", "protect", id, "--preview"},
+		{"variable", "expose", id, "--yes"}, {"variable", "expose", "--secret", id, "--yes"},
 		{"release", "list", "--app", id}, {"release", "create", id, "--env", id}, {"release", "get", id},
 		{"release", "manifest", id}, {"release", "content", id, "a.txt"},
 		{"target", "list"}, {"target", "get", id, "--env", id}, {"target", "scale", id, "2", "--env", id},

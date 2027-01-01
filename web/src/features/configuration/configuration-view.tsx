@@ -9,6 +9,8 @@ import {effectiveQuery, entriesQuery} from "@/api/queries";
 import {useEnvironment, useWorkspace} from "@/app/workspace";
 import {useDraft} from "@/features/drafts/working-draft";
 import {ReachNote} from "@/features/groups/reach-note";
+import {EXPOSURE_PERMISSION, PROTECTION_PERMISSION, type Conversion} from "@/features/secrets/conversion-access";
+import {ConversionDialog} from "@/features/secrets/conversion-dialog";
 import {readViolations, type Violation} from "@/features/templates/template-definition";
 import {Button} from "@/ui/button";
 import {Icon} from "@/ui/icon";
@@ -20,6 +22,7 @@ import {AddDialog} from "./add-dialog";
 import {ItemPane} from "./item-pane";
 import {buildItems, type Item} from "./items";
 import {drawStrata, listLayers, mergeHeld, type EntryKind, type ItemKind, type Layer} from "./layers";
+import {VariableChooser} from "./variable-chooser";
 import {ViolationList} from "./violation-list";
 
 interface RowProps {
@@ -72,19 +75,25 @@ interface GroupProps {
     readonly layers: readonly Layer[];
     readonly selected: string | undefined;
     readonly returned: string | undefined;
+    readonly action?: ReactElement | false;
     readonly onSelect: (key: string) => void;
 }
 
-function ItemGroup({title, items, layers, selected, returned, onSelect}: GroupProps): ReactElement | null {
+function ItemGroup(props: GroupProps): ReactElement | null {
+    const {title, items, layers, selected, returned, action, onSelect} = props;
+
     if (items.length === 0) {
         return null;
     }
 
     return (
         <section aria-label={title}>
-            <h2 className="border-b border-edge px-4 pt-4 pb-1.5 text-note font-medium text-ink-mute sm:px-8">
-                {title} <span className="ml-1">{items.length}</span>
-            </h2>
+            <div className="flex items-end justify-between gap-3 border-b border-edge px-4 pt-4 pb-1.5 sm:pl-8">
+                <h2 className="text-note font-medium text-ink-mute">
+                    {title} <span className="ml-1">{items.length}</span>
+                </h2>
+                {action}
+            </div>
             {items.map(item => (
                 <ItemRow
                     key={item.key}
@@ -121,6 +130,8 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
     const [filter, setFilterText] = useState("");
     const [fresh, setFreshItem] = useState<Fresh>();
     const [left, setLeftKey] = useState<string>();
+    const [choosing, setChooserOpen] = useState(false);
+    const [conversion, setCurrentConversion] = useState<Conversion>();
     const resolvable: boolean = scope.kind === "application" && environment !== undefined;
     const drafted: boolean = draft !== undefined && changes.length > 0;
     const entries = useQuery(entriesQuery(id, scope.id));
@@ -165,6 +176,12 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
     }, [scope.id, entries.data, changes, environment, resolved]);
 
     const editable: boolean = can("config.write", {scopeId: scope.id, environmentId: environment?.id});
+
+    const place = {scopeId: scope.id, environmentId: environment?.id};
+
+    const convertible: boolean = editable
+        && (can(PROTECTION_PERMISSION, place) || can(EXPOSURE_PERMISSION, place))
+        && items.some(({kind, held}) => kind === "variable" && held.some(({entry}) => entry !== undefined));
 
     function select(key: string | undefined): void {
         void navigate({to: ".", search: previous => ({...previous, item: key})});
@@ -251,7 +268,7 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
                         ["workload", "Workload"],
                         ["file", "Files"],
                         ["variable", "Variables"],
-                    ] as const).map(([kind, title]) => (
+                    ] as const).filter(([kind]) => kind !== "variable" || !choosing).map(([kind, title]) => (
                         <ItemGroup
                             key={kind}
                             title={title}
@@ -259,6 +276,11 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
                             layers={layers}
                             selected={selected}
                             returned={current === undefined ? left : undefined}
+                            action={kind === "variable" && convertible && (
+                                <Button small tone="quiet" className="-my-1.5" onClick={() => setChooserOpen(true)}>
+                                    Convert
+                                </Button>
+                            )}
                             onSelect={key => {
                                 setLeftKey(undefined);
 
@@ -266,6 +288,13 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
                             }}
                         />
                     ))}
+                    {choosing && (
+                        <VariableChooser
+                            items={shown.filter(item => item.kind === "variable")}
+                            onConvert={(target, chosen) => setCurrentConversion({target, entries: chosen})}
+                            onClose={() => setChooserOpen(false)}
+                        />
+                    )}
                     {items.length === 0 && (
                         <div className="px-4 sm:pl-8">
                             <Empty title={`Nothing is set on ${subject}`}>
@@ -299,6 +328,13 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
                         )}
                 </div>
             </div>
+            {conversion !== undefined && (
+                <ConversionDialog
+                    {...conversion}
+                    onDone={() => setChooserOpen(false)}
+                    onClose={() => setCurrentConversion(undefined)}
+                />
+            )}
             {adding !== undefined && (
                 <AddDialog
                     kind={adding}

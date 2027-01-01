@@ -5,6 +5,7 @@ import {changesQuery, draftQuery} from "@/api/queries";
 import {usePreference} from "@/app/preference";
 import {useWorkspace} from "@/app/workspace";
 import type {Held} from "@/features/configuration/layers";
+import {useCredentialGate} from "@/features/secrets/credential-gate";
 import {useToast} from "@/ui/toast";
 
 export type Change = Schema<"Change">;
@@ -61,9 +62,10 @@ async function withdraw(workspaceId: string, draftId: string, held: Held): Promi
     }));
 }
 
-export function useEdit(): UseMutationResult<void, Error, Edit> {
+export function useEdit(): UseMutationResult<Change, Error, Edit> {
     const {id} = useWorkspace();
     const {draft, select} = useDraft();
+    const gate = useCredentialGate();
     const client = useQueryClient();
     const announce = useToast();
 
@@ -82,9 +84,14 @@ export function useEdit(): UseMutationResult<void, Error, Edit> {
                 await withdraw(id, destination.id, replaces);
             }
 
-            await unwrap(api.PUT("/workspaces/{workspaceId}/drafts/{draftId}/changes", {params, body: change}));
+            return gate(change, decided => unwrap(api.PUT(
+                "/workspaces/{workspaceId}/drafts/{draftId}/changes",
+                {params, body: {...change, ...decided}},
+            )));
         },
-        onSuccess: (_, {title}) => announce(`${title} added to your draft`),
+        onSuccess: ({credentials}, {title}) => announce((credentials?.warnings.length ?? 0) > 0
+            ? `${title} added to your draft. It may hold a credential that others can read.`
+            : `${title} added to your draft`),
         onSettled: () => client.invalidateQueries({queryKey: [id, "draft"]}),
     });
 }
@@ -99,6 +106,7 @@ export interface PinRequest {
 export function usePin(): UseMutationResult<string, Error, PinRequest> {
     const {id} = useWorkspace();
     const {draft, select} = useDraft();
+    const gate = useCredentialGate();
     const client = useQueryClient();
     const announce = useToast();
 
@@ -111,10 +119,10 @@ export function usePin(): UseMutationResult<string, Error, PinRequest> {
 
             select(destination.id);
 
-            await unwrap(api.PUT("/workspaces/{workspaceId}/drafts/{draftId}/template", {
+            await gate(body, decided => unwrap(api.PUT("/workspaces/{workspaceId}/drafts/{draftId}/template", {
                 params: {path: {workspaceId: id, draftId: destination.id}},
-                body,
-            }));
+                body: {...body, ...decided},
+            })));
 
             return destination.id;
         },

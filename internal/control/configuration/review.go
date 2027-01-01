@@ -57,6 +57,20 @@ func (handler *Handler) ReviewDraft(ctx context.Context, workspace uuid.UUID, id
 			return !violation.Introduced
 		})
 
+		obstacles, err := traceConversions(ctx, tx, measured.snapshot, changes)
+
+		if err != nil {
+			return err
+		}
+
+		undecided, err := handler.traceCredentials(ctx, tx, workspace, changes)
+
+		if err != nil {
+			return err
+		}
+
+		review.Violations = slices.Concat(review.Violations, obstacles, undecided)
+
 		validated := proposal{changes: changes, impact: measured}
 
 		review.Publication, err = validated.describePublication(Request{Workspace: workspace, Draft: id})

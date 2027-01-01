@@ -286,7 +286,38 @@ export function versionsQuery(workspaceId: string, secretId: string) {
     });
 }
 
+/** The published variables that refer to a secret, as far as the reader may see them. */
+export function referencesQuery(workspaceId: string, secretId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "secret", secretId, "variables"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET(
+            "/workspaces/{workspaceId}/secrets/{secretId}/variables",
+            {signal, params: {path: {workspaceId, secretId}, query: {limit, cursor}}},
+        ))),
+    });
+}
+
+/** What a conversion affects. Its confirmation covers exactly this answer, so it is not kept or refreshed silently. */
+export function conversionQuery(workspaceId: string, body: Schema<"ConversionPreviewCreate">) {
+    return queryOptions({
+        queryKey: [workspaceId, "conversion", body],
+        queryFn: ({signal}) => unwrap(api.POST("/workspaces/{workspaceId}/variables/conversions/preview", {
+            signal,
+            params: {path: {workspaceId}},
+            body,
+        })),
+        gcTime: 0,
+        retry: false,
+        staleTime: Infinity,
+    });
+}
+
 const VERIFICATION_PERIOD = 3000;
+
+/** Whether the server still verifies a version or looks for credentials in it. */
+function isChecking({verification, examination, available}: Schema<"AssetVersion">): boolean {
+    return verification === "declared" || (available && examination === "pending");
+}
 
 export function assetsQuery(workspaceId: string) {
     return queryOptions({
@@ -295,7 +326,7 @@ export function assetsQuery(workspaceId: string) {
             signal,
             params: {path: {workspaceId}, query: {limit, cursor}},
         }))),
-        refetchInterval: ({state}) => state.data?.some(({latest}) => latest.verification === "declared") === true
+        refetchInterval: ({state}) => state.data?.some(({latest}) => isChecking(latest)) === true
             && VERIFICATION_PERIOD,
     });
 }
@@ -307,7 +338,7 @@ export function assetVersionsQuery(workspaceId: string, assetId: string) {
             "/workspaces/{workspaceId}/assets/{assetId}/versions",
             {signal, params: {path: {workspaceId, assetId}, query: {limit, cursor}}},
         ))),
-        refetchInterval: ({state}) => state.data?.some(({verification}) => verification === "declared") === true
+        refetchInterval: ({state}) => state.data?.some(isChecking) === true
             && VERIFICATION_PERIOD,
     });
 }
@@ -1145,6 +1176,9 @@ export interface AuditFilter {
     readonly action?: string | undefined;
     readonly outcome?: Schema<"AuditOutcome"> | undefined;
     readonly scopeId?: string | undefined;
+    /** A group with everything in it, also what it only includes. */
+    readonly groupId?: string | undefined;
+    readonly instanceId?: string | undefined;
     readonly environmentId?: string | undefined;
     readonly requestId?: string | undefined;
     /** The earliest time to include. */
@@ -1247,7 +1281,7 @@ export function contentQuery(workspaceId: string, source: ContentSource) {
 
 /** Records of actions that belong to no workspace, such as sign-ins. Only installation administrators may read them. */
 export function installationAuditsQuery(filter: AuditFilter = {}) {
-    const {scopeId: _scope, environmentId: _environment, ...query} = filter;
+    const {scopeId: _scope, groupId: _group, instanceId: _instance, environmentId: _environment, ...query} = filter;
 
     return infiniteQueryOptions({
         queryKey: ["installation", "audit", query],

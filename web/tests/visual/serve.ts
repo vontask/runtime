@@ -242,8 +242,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             return page(data.versions);
         }
 
+        if (part === "variables") {
+            return page(data.entries.filter(item => item.variable?.secret?.id === id));
+        }
+
         return id === undefined ? page(data.secrets) : find(data.secrets, id);
     },
+    variables: (_, [, , part]) => part === "preview" ? data.exposure : data.protection,
     retention: (_, [, part]) => part === "preview"
         ? {releases: 12, versions: 5, dueVersions: 2, size: 184_320_000}
         : {releaseCount: 50, releaseDays: 90, graceDays: 14},

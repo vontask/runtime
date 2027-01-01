@@ -1,4 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
+import {Link} from "@tanstack/react-router";
 import type {ReactElement} from "react";
 
 import type {Schema} from "@/api/client";
@@ -10,6 +11,7 @@ import type {LimitName} from "@/features/configuration/workload-drafts";
 import {formatLimit} from "@/features/configuration/workload-limits";
 import {writeSize} from "@/features/configuration/workload-values";
 import {formatCores} from "@/features/fleet/capacity-bar";
+import {ReleaseName} from "@/features/releases/release-name";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
@@ -28,6 +30,7 @@ export function OverviewView({instance}: {readonly instance: Instance}): ReactEl
 
     return (
         <>
+            <Deviations instance={instance} />
             <UseSection instance={instance} terms={terms} />
             <MetricSection instance={instance} />
             <PortSection instance={instance} terms={terms} />
@@ -67,6 +70,49 @@ export function OverviewView({instance}: {readonly instance: Instance}): ReactEl
                 <CrashList instance={instance} />
             </Section>
         </>
+    );
+}
+
+const ACTIONS: Readonly<Record<Schema<"LoopResponse">, string>> = {
+    continue: "keep the instance running",
+    escalate: "notify people",
+    quarantine: "quarantine the instance",
+    shutdown: "shut the instance down",
+};
+
+function Deviations({instance: {deviation, unenforced}}: {readonly instance: Instance}): ReactElement | null {
+    const {slug} = useWorkspace();
+
+    if (deviation === undefined && unenforced === undefined) {
+        return null;
+    }
+
+    return (
+        <div className="mt-4 grid gap-2">
+            {deviation !== undefined && (
+                <Callout tone="warning">
+                    The agent finished{" "}
+                    <Link
+                        to="/$workspace/operations/$operationId"
+                        params={{workspace: slug, operationId: deviation.operationId}}
+                        search={previous => ({env: previous.env})}
+                        className="underline underline-offset-3"
+                    >
+                        an operation
+                    </Link>{" "}
+                    without contact, after Runtime had {deviation.state === "failed" ? "given it up" : "cancelled it"}.
+                    The instance therefore runs <ReleaseName releaseId={deviation.releaseId} />, which is not the
+                    release it should run. Deploy the release that you want to settle this.
+                </Callout>
+            )}
+            {unenforced !== undefined && (
+                <Callout tone="warning">
+                    A loop policy asks Runtime to {ACTIONS[unenforced.action]} after prolonged noncompliance. The{" "}
+                    {unenforced.provider} provider of this machine cannot do that, because it does not
+                    support {unenforced.missing.join(" and ")}.
+                </Callout>
+            )}
+        </div>
     );
 }
 

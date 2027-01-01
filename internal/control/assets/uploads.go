@@ -427,6 +427,10 @@ func (handler *Handler) completeUpload(
 		return generated.AssetVersion{}, err
 	}
 
+	if err := handler.examinePromptly(ctx, *found.asset, *found.version); err != nil {
+		return generated.AssetVersion{}, err
+	}
+
 	return findVersion(ctx, handler.pool, *found.asset, *found.version)
 }
 
@@ -653,9 +657,9 @@ func appendVersion(
 
 	const insert = `
 		INSERT INTO asset_versions (workspace_id, asset_id, version, digest, size, label, object_id, author_kind,
-			author_id, author_name, verification, source_instance_id)
+			author_id, author_name, verification, source_instance_id, examination)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $7::uuid IS NULL THEN 'declared' ELSE 'confirmed' END,
-			$11)`
+			$11, 'pending')`
 
 	const advance = "UPDATE assets SET latest_version = $2 WHERE id = $1"
 

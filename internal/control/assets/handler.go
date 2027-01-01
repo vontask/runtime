@@ -24,6 +24,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/intake"
 	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/transfers"
 )
@@ -33,6 +34,7 @@ const (
 
 	versionColumns = `v.asset_id, v.version, v.digest, v.size, v.label, v.object_id IS NOT NULL, v.author_kind,
 		v.author_id, v.author_name, v.created_at, v.verification, v.failure, v.source_instance_id,
+		v.examination, v.findings, nullif(v.partial, false),
 		CASE WHEN v.verification = 'declared' THEN (
 			SELECT max(t.verified) FROM asset_uploads u JOIN transfers t ON t.id = u.id
 			WHERE u.asset_id = v.asset_id AND u.version = v.version
@@ -78,20 +80,26 @@ type Handler struct {
 
 	logger *slog.Logger
 
+	policies intake.Policies
+
 	// refresher is nil until something keeps bundles.
 	refresher Refresher
 }
 
-// NewHandler takes the shelf of assets. Limit bounds one asset in bytes. Core moves the content of uploads.
+// NewHandler takes the shelf of assets. Limit bounds one asset in bytes. Core moves the content of uploads. Without
+// policies, built-in detection examines them.
 func NewHandler(
 	pool *pgxpool.Pool,
 	shelf Shelf,
 	limit int64,
 	gate access.Gate,
 	core *transfers.Handler,
+	policies intake.Policies,
 	logger *slog.Logger,
 ) *Handler {
-	handler := &Handler{pool: pool, shelf: shelf, limit: limit, gate: gate, core: core, logger: logger}
+	handler := &Handler{
+		pool: pool, shelf: shelf, limit: limit, gate: gate, core: core, policies: policies, logger: logger,
+	}
 
 	core.Adopt(purpose, handler)
 
@@ -240,19 +248,30 @@ func (handler *Handler) ReadAsset(
 	version int,
 ) {
 	statement := `
-		SELECT a.name, v.digest FROM assets a JOIN asset_versions v ON v.asset_id = a.id
+		SELECT a.name, v.digest, a.scope_id, coalesce(v.examination = 'held', false)
+		FROM assets a JOIN asset_versions v ON v.asset_id = a.id
 		WHERE a.workspace_id = $1 AND a.id = $2 AND v.version = $3 AND v.object_id IS NOT NULL
 			AND ` + configuration.ReadableAsset(4)
 
 	var name, digest string
+	var scope uuid.UUID
+	var withheld bool
 
 	ctx := r.Context()
 	subject := access.Current(ctx).ID
 	roles := access.Roles(access.ConfigRead)
-	err := handler.pool.QueryRow(ctx, statement, workspace, id, version, subject, roles).Scan(&name, &digest)
+	row := handler.pool.QueryRow(ctx, statement, workspace, id, version, subject, roles)
+	err := row.Scan(&name, &digest, &scope, &withheld)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = fault.Missing("asset content")
+	}
+
+	// Until somebody has decided, only those who could have uploaded the credentials may read them.
+	if err == nil && withheld {
+		err = access.Require(ctx, handler.pool, access.Request{
+			Workspace: workspace, Permission: access.ConfigWrite, Scope: scope,
+		})
 	}
 
 	if err != nil {
@@ -606,7 +625,7 @@ func versionFields(found *generated.AssetVersion) []any {
 	return []any{
 		&found.AssetID, &found.Version, &found.Digest, &found.Size, &found.Label, &found.Available, &found.Author.Kind,
 		&found.Author.ID, &found.Author.Name, &found.CreatedAt, &found.Verification, &found.Failure,
-		&found.SourceInstanceID, &found.Verified,
+		&found.SourceInstanceID, &found.Examination, &found.Findings, &found.Partial, &found.Verified,
 	}
 }
 

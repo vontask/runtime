@@ -19,6 +19,8 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/intake"
+	"github.com/vontask/runtime/internal/control/secrets"
 )
 
 // Handler serves entries, drafts, revisions, and effective configuration.
@@ -27,23 +29,15 @@ type Handler struct {
 
 	gate Gate
 
-	stages Stages
+	vault *secrets.Vault
+
+	policies intake.Policies
 }
 
-// Stages holds secret values that wait for a publication.
-type Stages interface {
-	// SettleStages turns the values that a draft refers to into versions.
-	SettleStages(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, draft uuid.UUID) error
-}
-
-// KeepStages makes publications settle staged secrets. Call it before the handler is used.
-func (handler *Handler) KeepStages(stages Stages) {
-	handler.stages = stages
-}
-
-// NewHandler publishes directly when the gate is nil.
-func NewHandler(pool *pgxpool.Pool, gate Gate) *Handler {
-	return &Handler{pool: pool, gate: gate}
+// NewHandler publishes directly when the gate is nil. The vault holds what conversions and extractions protect. Without
+// policies, built-in detection examines what people enter.
+func NewHandler(pool *pgxpool.Pool, gate Gate, vault *secrets.Vault, policies intake.Policies) *Handler {
+	return &Handler{pool: pool, gate: gate, vault: vault, policies: policies}
 }
 
 // ReadSnapshot runs work against one consistent view of the database, so that several queries agree.

@@ -305,6 +305,22 @@ const OUTCOMES: Readonly<Record<Schema<"OperationAttempt">["state"], string>> = 
     cancelled: "Cancelled",
 };
 
+/** What the agent recorded about an attempt whose result came too late, or never. */
+function describeEvidence({phase, status, code}: Schema<"AttemptEvidence">): string {
+    if (phase === "announced") {
+        return "The agent began to change the instance and has not reported how that ended.";
+    }
+
+    switch (status) {
+        case "succeeded":
+            return "The agent finished the work after losing contact.";
+        case "cancelled":
+            return "The agent gave up before it changed the instance.";
+        default:
+            return `The agent recorded a failure after losing contact${code === undefined ? "" : ` (${code})`}.`;
+    }
+}
+
 export function OperationPage(): ReactElement {
     const {id, slug, findEnvironment, holds} = useWorkspace();
     const {operationId = ""} = useParams({strict: false});
@@ -381,7 +397,7 @@ export function OperationPage(): ReactElement {
                     )
                     : <EventList events={events} live={state === "leased"} />}
             </Section>
-            {attempts.length > 1 && (
+            {(attempts.length > 1 || attempts.some(attempt => attempt.evidence !== undefined)) && (
                 <Section
                     title="Attempts"
                     note={`An agent that stops responding loses its attempt. At most ${data.maxAttempts} are made.`}
@@ -393,6 +409,14 @@ export function OperationPage(): ReactElement {
                                 <span>{OUTCOMES[attempt.state]}</span>
                                 <span className="text-ink-mute">{formatExact(attempt.startedAt)}</span>
                                 {attempt.message !== undefined && <span className="basis-full text-ink-soft">{attempt.message}</span>}
+                                {attempt.evidence !== undefined && (
+                                    <span className="basis-full text-ink-soft">
+                                        {describeEvidence(attempt.evidence)}{" "}
+                                        <span className="text-ink-mute">
+                                            Reported <Moment at={attempt.evidence.receivedAt} />.
+                                        </span>
+                                    </span>
+                                )}
                             </li>
                         ))}
                     </ol>

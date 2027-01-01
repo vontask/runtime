@@ -314,6 +314,7 @@ func (focus focus) publicEffective() (generated.Effective, error) {
 		effective.Variables = append(effective.Variables, generated.EffectiveVariable{
 			Name:       name,
 			Source:     *focus.snapshot.definedSource(definition),
+			Conversion: focus.snapshot.origins[definition.Origin.EntryID].conversion,
 			Provenance: focus.snapshot.publicOrigins([]resolve.Origin{definition.Origin})[0],
 		})
 	}
@@ -372,6 +373,7 @@ func (focus focus) publicDiff() (generated.Diff, error) {
 
 		if definition, ok := after.Variables[name]; ok {
 			variable.After = focus.snapshot.definedSource(definition)
+			variable.Conversion = focus.snapshot.origins[definition.Origin.EntryID].conversion
 		} else {
 			variable.Status = generated.DiffStatusRemoved
 		}

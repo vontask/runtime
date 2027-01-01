@@ -39,7 +39,7 @@ func TestNoOriginPublishesPastPolicy(t *testing.T) {
 	refuse(t, f.ada, "approval_required", post, f.draftPath(id)+"/publish", object{})
 	refuse(t, f.root, "approval_required", post, f.draftPath(id)+"/publish", object{})
 
-	handler := configuration.NewHandler(f.control.Pool, governance.Gate{})
+	handler := configuration.NewHandler(f.control.Pool, governance.Gate{}, nil, nil)
 	ctx := access.Attach(t.Context(), f.ada.principal())
 
 	for _, origin := range []configuration.Origin{

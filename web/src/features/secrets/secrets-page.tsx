@@ -12,18 +12,23 @@ import {Snippet} from "@/ui/copy";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input, Textarea} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
+import {Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending, Refusal} from "@/ui/notice";
 import {Page} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 
+import {EXPOSURE_PERMISSION} from "./conversion-access";
+import {ExposureDialog} from "./conversion-dialog";
+
 type Secret = Schema<"Secret">;
 
 export function SecretsPage(): ReactElement {
-    const {id, environment, findEnvironment, holds} = useWorkspace();
+    const {id, environment, findEnvironment, can, holds} = useWorkspace();
     const {data, error, refetch} = useQuery(secretsQuery(id));
     const [creating, setCreatorOpen] = useState(false);
     const [opened, setOpenedId] = useState<string>();
+    const [exposed, setExposedSecret] = useState<Secret>();
 
     // A secret for every environment also applies in the one being viewed.
     const secrets: readonly Secret[] = (data ?? []).filter(({environmentId}) => environment === undefined
@@ -53,7 +58,7 @@ export function SecretsPage(): ReactElement {
                 </Empty>
             )}
             {secrets.length > 0 && (
-                <Ledger label="Secrets" columns={["Name", "On", "Environment", "Version", "Changed"]}>
+                <Ledger label="Secrets" columns={["Name", "On", "Environment", "Version", "Changed", ""]}>
                     {secrets.map(secret => (
                         <tr key={secret.id}>
                             <Cell>
@@ -64,6 +69,9 @@ export function SecretsPage(): ReactElement {
                                 >
                                     {secret.name}
                                 </button>
+                                {secret.unused === true && (
+                                    <span className="ml-2 text-note text-ink-mute">Unused</span>
+                                )}
                             </Cell>
                             <Cell label="On"><ScopeLink scopeId={secret.scopeId} /></Cell>
                             <Cell label="Environment">
@@ -71,12 +79,36 @@ export function SecretsPage(): ReactElement {
                             </Cell>
                             <Cell label="Version"><span className="font-mono text-code">v{secret.latestVersion}</span></Cell>
                             <Cell label="Changed"><Moment at={secret.updatedAt} /></Cell>
+                            <Cell>
+                                <Menu
+                                    trigger={(
+                                        <Button
+                                            small
+                                            tone="quiet"
+                                            icon="more"
+                                            aria-label={`Actions for ${secret.name}`}
+                                        />
+                                    )}
+                                >
+                                    <Item icon="secret" onSelect={() => setOpenedId(secret.id)}>Show versions</Item>
+                                    {can(EXPOSURE_PERMISSION, secret) && (
+                                        <Item
+                                            icon="reveal"
+                                            note="In every variable that refers to it"
+                                            onSelect={() => setExposedSecret(secret)}
+                                        >
+                                            Turn into plaintext
+                                        </Item>
+                                    )}
+                                </Menu>
+                            </Cell>
                         </tr>
                     ))}
                 </Ledger>
             )}
             {creating && <CreateDialog onClose={() => setCreatorOpen(false)} />}
             {selected !== undefined && <SecretDialog secret={selected} onClose={() => setOpenedId(undefined)} />}
+            {exposed !== undefined && <ExposureDialog secret={exposed} onClose={() => setExposedSecret(undefined)} />}
         </Page>
     );
 }

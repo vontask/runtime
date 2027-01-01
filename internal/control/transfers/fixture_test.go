@@ -251,7 +251,7 @@ func newFixture(t *testing.T, options ...func(*settings.Settings)) *fixture {
 
 	store, err := asset.NewLocal(storage)
 	check(t, err)
-	f.content = assets.NewHandler(control.Pool, shelf{store}, 1<<40, governance.Gate{}, f.core, slog.New(slog.DiscardHandler))
+	f.content = assets.NewHandler(control.Pool, shelf{store}, 1<<40, governance.Gate{}, f.core, nil, slog.New(slog.DiscardHandler))
 
 	return f
 }
