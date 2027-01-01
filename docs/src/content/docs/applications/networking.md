@@ -38,7 +38,8 @@ Keep fixed ports out of the range that the agent uses for its own choice.
 
 :::caution[Published ports are open on every address of the machine]
 Docker opens them past most host firewalls, including `ufw`. If a port should not be reachable from the internet, block
-it in front of the machine, for example in the firewall of your hosting provider. :::
+it in front of the machine, for example in the firewall of your hosting provider.
+:::
 
 ## Putting a proxy in front
 

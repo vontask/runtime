@@ -15,7 +15,8 @@ with the scopes `bot` and `applications.commands`.
 
 :::note
 For this page, the example was run with an invented token, up to the point at which Discord's library refuses it. The
-answer to `/hello` has not been tested. :::
+answer to `/hello` has not been tested.
+:::
 
 ## 1. Store the token
 

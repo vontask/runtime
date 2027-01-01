@@ -135,4 +135,4 @@ reviewer before you create such a policy.
 
 An external system, for example your change management, can take part as a reviewer. Give it a token with permission to
 review, and have it created by an account that belongs to the system. Its approval counts as the approval of that
-account. [Webhooks](/docs/runtime/integrations) tell the system when a change is waiting.
+account. [Webhooks](/docs/runtime/integrations/webhooks) tell the system when a change is waiting.

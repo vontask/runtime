@@ -87,6 +87,6 @@ Do not change these containers with `docker` commands. The next deployment repla
 
 - One application is one container. A service with several parts becomes several applications in one group.
 - Runtime does not build images. Build them before you deploy, for example in your
-  [pipeline](/docs/runtime/integrations).
+  [pipeline](/docs/runtime/integrations/continuous-integration).
 - The networks need free address ranges. The agent takes them from `10.213.0.0/16` and `172.30.0.0/16`, and skips parts
   that the machine already uses. Set `RUNTIME_NETWORK_RANGES` if other machines in your network have such addresses.
