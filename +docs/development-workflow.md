@@ -25,7 +25,7 @@ go run github.com/go-task/task/v3/cmd/task@v3.55.0 setup
 
 Then `task dev` starts everything.
 
-The end-to-end tests also need the browser that Playwright downloads:
+The end-to-end tests and `test:visual` also need the browser that Playwright downloads:
 
 ```sh
 pnpm -C web exec playwright install --only-shell chromium
@@ -41,6 +41,7 @@ pnpm -C web exec playwright install --only-shell chromium
 | `test` | Runs fast Go and dashboard tests without Docker |
 | `test:integration` | Runs all untagged Go tests, including those that need Docker |
 | `test:e2e` | Runs end-to-end tests, including the dashboard in a browser |
+| `test:visual` | Builds the dashboard and runs its visual and accessibility tests against fixtures |
 | `test:panel` | Runs the panel providers against disposable Pterodactyl and Pelican installations |
 | `test:all` | Runs every suite except `test:panel` |
 | `test:coverage` | Writes `coverage/go.out` and prints a summary |
@@ -57,6 +58,21 @@ pnpm -C web exec playwright install --only-shell chromium
 
 Arguments after `--` select packages or tests, for example `task test -- ./internal/patch -run Merge`. For `logs`,
 they select `server`, `agent`, `dashboard`, `build`, or `postgres`.
+
+### Targeted verification
+
+Narrow a run to the affected component while iterating, then run the full suite before completing the change.
+
+| To verify | Command |
+| --- | --- |
+| A Go package or unit test | `task test -- ./internal/patch -run TestMergeDocuments` |
+| One Docker-backed integration package | `task test:integration -- ./internal/asset -run TestRemoteStore` |
+| One end-to-end test | `task test:e2e -- ./test/e2e -run TestDashboard` |
+| One dashboard unit file | `pnpm -C web exec vitest run tests/unit/loop.test.ts` |
+| One visual spec or test | `task test:visual -- accessibility.spec.ts -g "skips to the content"` |
+| Another visual port and worker count | `VISUAL_PORT=4273 VISUAL_WORKERS=2 task test:visual` |
+
+`VISUAL_PORT` defaults to `4173`, and an unset `VISUAL_WORKERS` leaves Playwright to choose the worker count.
 
 ## Development environment
 
