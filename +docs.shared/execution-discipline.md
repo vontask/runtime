@@ -55,15 +55,16 @@ User steering and interruption take precedence over batching convenience. In som
 - Keep tool-call batches small and coherent. Do not dispatch dozens of tool calls in a single turn or combine numerous unrelated operations into one shell invocation.
 - Never circumvent this requirement by packing commands into a shell script, command chain or background job to hide a large batch.
 - Set reasonable, operation-specific timeouts. Account for legitimate execution time without allowing stalled operations to run indefinitely.
-- Do not introduce arbitrary sleep periods. Use readiness checks, completion notifications, condition-based polling or appropriate synchronisation primitives.
+- Do not introduce arbitrary sleep periods. Use readiness checks, completion notifications, condition-based waits or appropriate synchronisation primitives.
 - Run inherently long-running categories of operations in the background regardless of their predicted duration. These include compilation and builds, including targeted and incremental compilation; tests, including individual tests; linting and static analysis; dependency installation and resolution; benchmarks and profiling; container builds; deployments and migrations; large file transfers; and development servers or persistent processes.
 - Background operations whose duration is substantial or unpredictable even when no independent work is available. Preserving responsiveness to user steering is sufficient justification.
 - Use native background execution and task management where the harness supports it. Do not immediately follow a background operation with a blocking wait that defeats its purpose.
-- Prefer completion notifications over polling. Never busy-wait, issue pointless commands to keep a session alive, or repeatedly request unchanged task status.
+- Distinguish automatic continuation from notification-only behaviour. Only end a turn while required work remains outstanding when the active harness reliably resumes inference on completion, or a native goal or loop continues the session. Otherwise remain engaged and await completion with the most efficient supported native wait or bounded condition check, preserving user interruptibility. Never terminate unattended work merely because a required background operation is still running.
+- Prefer completion notifications over polling. Never busy-wait, issue pointless commands to keep a session alive, repeatedly request unchanged task status or consume inference without progress.
 - Background execution does not imply parallel execution. Preserve dependency ordering and avoid unnecessary resource contention.
 - Inspect the results of background operations before performing dependent work. Keep processes observable and cancellable, and clean up unnecessary processes when finished.
 - Never report completion while required operations remain outstanding.
-- Harness-specific mechanisms and fallbacks are described in `harness-execution.md`. Use the native background tool of the active harness; only where it has none, use a managed background process with recorded output, process identity and a cancellation method, never an unmanaged detach.
+- Harness-specific mechanisms and fallbacks are described in `harness-execution.md` and the active harness guide under `harness/`. Use the native background tool of the active harness; only where it has none, use a managed background process with recorded output, process identity and cancellation method, never an unmanaged detach.
 
 ### Intelligent Command Selection
 
