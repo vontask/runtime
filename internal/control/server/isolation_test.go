@@ -232,6 +232,7 @@ func newEstate(t *testing.T) *estate {
 	estate.datastores(t)
 	estate.migrations(t, environment)
 	estate.panels(t, environment)
+	estate.sources(t)
 	estate.propose()
 
 	return estate

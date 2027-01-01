@@ -81,6 +81,9 @@ type profile struct {
 	// direct says that the operator allows direct uploads.
 	direct bool
 
+	// workspaces lists who may use the profile for imports. Nil means every workspace.
+	workspaces []uuid.UUID
+
 	places map[asset.Purpose]*place
 }
 
@@ -118,7 +121,9 @@ func New(pool *pgxpool.Pool, options Options, logger *slog.Logger) (*Depot, erro
 
 // define adds a profile. A plain one comes from the settings for assets alone and has keys without a purpose.
 func (depot *Depot) define(name string, configured settings.Profile, plain bool) error {
-	defined := &profile{name: name, direct: configured.Direct, places: map[asset.Purpose]*place{}}
+	defined := &profile{
+		name: name, direct: configured.Direct, workspaces: configured.Workspaces, places: map[asset.Purpose]*place{},
+	}
 
 	stock := func(purpose asset.Purpose, backend asset.Backend) {
 		defined.places[purpose] = &place{

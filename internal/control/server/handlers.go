@@ -53,6 +53,7 @@ type (
 	registriesHandler   = registries.Handler
 	templatesHandler    = templates.Handler
 	storageHandler      = storage.Handler
+	catalogueHandler    = storage.Catalogue
 	sessionsHandler     = sessions.Handler
 	transfersHandler    = transfers.Handler
 	importsHandler      = imports.Handler
@@ -86,6 +87,7 @@ type handlers struct {
 	*registriesHandler
 	*templatesHandler
 	*storageHandler
+	*catalogueHandler
 	*sessionsHandler
 	*transfersHandler
 	*importsHandler

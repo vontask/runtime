@@ -11,6 +11,7 @@ import {AccountPanel} from "./account-panel";
 import {ArchivePanel} from "./archive-panel";
 import {EnvironmentPanel} from "./environment-panel";
 import {GeneralPanel} from "./general-panel";
+import {ImportPanel} from "./import-panel";
 import {KeyPanel} from "./key-panel";
 import {MemberPanel} from "./member-panel";
 import {ProviderPanel} from "./provider-panel";
@@ -40,6 +41,7 @@ const PANELS: readonly Panel[] = [
     {key: "policies", label: "Policies", view: PolicyPanel, allowed: ({holds}) => holds("config.read")},
     {key: "quotas", label: "Quotas", view: QuotaPage, allowed: ({holds}) => holds("policy.manage")},
     {key: "registries", label: "Image registries", view: RegistryPanel, allowed: ({can}) => can("secret.read")},
+    {key: "imports", label: "Import profiles", view: ImportPanel, allowed: ({can}) => can("workspace.manage")},
     {key: "retention", label: "Retention", view: RetentionPanel, allowed: ({can}) => can("config.read")},
     {key: "archive", label: "Archive", view: ArchivePanel, allowed: ({holds}) => holds("config.read")},
     {key: "workspace", label: "Workspace", view: GeneralPanel, allowed: ({can}) => can("workspace.manage")},

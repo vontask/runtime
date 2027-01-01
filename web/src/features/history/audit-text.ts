@@ -17,6 +17,7 @@ const RESOURCES: Readonly<Record<string, string>> = {
     master_key: "master key",
     discovered_file: "unmanaged file",
     loop_change: "live change",
+    import_profile: "import profile",
 };
 
 /** Actions whose own words would mislead a reader. */

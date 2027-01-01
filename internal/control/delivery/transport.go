@@ -29,11 +29,13 @@ const (
 	answerLimit = 64 << 10
 )
 
+// CodeAddress means that the operator does not allow connections to an address.
+const CodeAddress = "address_forbidden"
+
 // CodeCredential means that a stored credential or signing secret could not be decrypted.
 const CodeCredential = "credential_unreadable"
 
 const (
-	codeAddress     = "address_forbidden"
 	codeRedirected  = "redirected"
 	codeRejected    = "rejected"
 	codeTimeout     = "timed_out"
@@ -127,6 +129,14 @@ func NewClient(allowed []netip.Prefix, roots *x509.CertPool) *http.Client {
 	}
 }
 
+// Permits reports whether a client of NewClient may connect to the host. Only an address can be judged here, so every
+// name passes and is checked when the client connects.
+func Permits(host string, allowed []netip.Prefix) bool {
+	literal, err := netip.ParseAddr(host)
+
+	return err != nil || permit(literal, allowed)
+}
+
 // CheckAddress refuses what could never be delivered to. The connection itself is checked again each time.
 func CheckAddress(address string, allowed []netip.Prefix) error {
 	target, err := url.Parse(address)
@@ -144,10 +154,8 @@ func CheckAddress(address string, allowed []netip.Prefix) error {
 		return fault.Invalid("The address must be an https URL without a user, query, or fragment.")
 	}
 
-	literal, err := netip.ParseAddr(target.Hostname())
-
-	if err == nil && !permit(literal, allowed) {
-		return fault.Unprocessable(codeAddress, "Runtime does not deliver to private or reserved addresses.")
+	if !Permits(target.Hostname(), allowed) {
+		return fault.Unprocessable(CodeAddress, "Runtime does not deliver to private or reserved addresses.")
 	}
 
 	return nil
@@ -215,7 +223,7 @@ func classify(err error) string {
 
 	switch {
 	case errors.Is(err, ErrAddress):
-		return codeAddress
+		return CodeAddress
 	case errors.Is(err, http.ErrSchemeMismatch) || errors.As(err, &verification) || errors.As(err, &alert) ||
 		errors.As(err, &header):
 		return codeTLS

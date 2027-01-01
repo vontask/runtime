@@ -49,6 +49,11 @@ const (
 	defaultOccurrenceBatch = 25
 )
 
+// Sources finds the read-only storage of panel archives, as far as the workspace may read it.
+type Sources interface {
+	Find(ctx context.Context, workspace uuid.UUID, reference string) (storage.Place, error)
+}
+
 // Shelf is the storage of backups. New objects go to the assigned profile, existing ones stay where they are.
 type Shelf interface {
 	Assigned() bool
@@ -79,8 +84,8 @@ var Holding = storage.Holding{
 type Options struct {
 	Shelf Shelf
 
-	// Sources is the read-only imports purpose, which holds panel archives before a handover.
-	Sources Shelf
+	// Sources holds panel archives before a handover.
+	Sources Sources
 
 	Transfers *transfers.Handler
 
@@ -109,7 +114,7 @@ type Handler struct {
 
 	shelf Shelf
 
-	sources Shelf
+	sources Sources
 
 	core *transfers.Handler
 

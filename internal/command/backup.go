@@ -415,9 +415,15 @@ func (cli *console) backupImport() *cobra.Command {
 				name = "Panel backup"
 			}
 
+			source, err := cli.importSource(ctx, api, space, profile)
+
+			if err != nil {
+				return nil, err
+			}
+
 			body := client.BackupImport{
 				InstanceID: instanceID, Panel: chosen, PanelBackupID: backupID, ServerID: server,
-				Name: name, Size: size, CompletedAt: completed, Profile: profile, Key: key,
+				Name: name, Size: size, CompletedAt: completed, Profile: source, Key: key,
 			}
 
 			if checksum != "" {
@@ -444,8 +450,8 @@ func (cli *console) backupImport() *cobra.Command {
 	command.Flags().StringVar(&completedAt, "completed-at", "", "the completion time in RFC 3339")
 	command.Flags().BoolVar(&locked, "locked", false, "protect the record like a locked panel backup")
 	command.Flags().StringSliceVar(&ignoredFiles, "ignored-file", nil, "an ignore pattern recorded by the panel")
-	command.Flags().StringVar(&profile, "profile", "", "the import storage profile")
-	command.Flags().StringVar(&key, "key", "", "the key of the original archive in the import profile")
+	command.Flags().StringVar(&profile, "profile", "", "the import source, such as panel or workspace:panel")
+	command.Flags().StringVar(&key, "key", "", "the key of the original archive in the import source")
 
 	for _, required := range []string{"panel-backup-id", "server-id", "profile", "key"} {
 		if err := command.MarkFlagRequired(required); err != nil {

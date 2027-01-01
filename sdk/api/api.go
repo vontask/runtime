@@ -1735,6 +1735,24 @@ func (e HookSelectionSelect) Valid() bool {
 	}
 }
 
+// Defines values for ImportSourceOrigin.
+const (
+	ImportSourceInstallation ImportSourceOrigin = "installation"
+	ImportSourceWorkspace    ImportSourceOrigin = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the ImportSourceOrigin enum.
+func (e ImportSourceOrigin) Valid() bool {
+	switch e {
+	case ImportSourceInstallation:
+		return true
+	case ImportSourceWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IncludedAccess.
 const (
 	IncludedApproval  IncludedAccess = "approval"
@@ -4652,7 +4670,7 @@ type AssetImportCreate struct {
 	Label    *string      `json:"label,omitempty"`
 	Pointers []DvcPointer `json:"pointers"`
 
-	// Profile A storage profile with credentials for `imports`.
+	// Profile The reference of an import source.
 	Profile string `json:"profile"`
 }
 
@@ -5178,9 +5196,11 @@ type BackupImport struct {
 	Name          string             `json:"name"`
 	Panel         BackupImportPanel  `json:"panel"`
 	PanelBackupID openapi_types.UUID `json:"panelBackupId"`
-	Profile       string             `json:"profile"`
-	ServerID      openapi_types.UUID `json:"serverId"`
-	Size          int64              `json:"size"`
+
+	// Profile The reference of an import source.
+	Profile  string             `json:"profile"`
+	ServerID openapi_types.UUID `json:"serverId"`
+	Size     int64              `json:"size"`
 }
 
 // BackupImportPanel defines model for BackupImport.Panel.
@@ -7789,6 +7809,104 @@ type IdentityProviderUpdate struct {
 
 	// Scopes Scopes to request besides `openid`, `email`, and `profile`. Many providers need one to send groups.
 	Scopes *ClientScopes `json:"scopes,omitempty"`
+}
+
+// ImportProfile defines model for ImportProfile.
+type ImportProfile struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor     `json:"author"`
+	Bucket    string    `json:"bucket"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Endpoint Absent for Amazon S3.
+	Endpoint *string            `json:"endpoint,omitempty"`
+	ID       openapi_types.UUID `json:"id"`
+	Name     string             `json:"name"`
+
+	// Passed Whether that test passed. Absent before the first.
+	Passed    *bool  `json:"passed,omitempty"`
+	PathStyle bool   `json:"pathStyle"`
+	Prefix    string `json:"prefix"`
+
+	// Reference The value for `profile` in a request that starts an import. It never changes.
+	Reference string `json:"reference"`
+	Region    string `json:"region"`
+
+	// TestedAt Time of the last test with the current settings.
+	TestedAt  *time.Time `json:"testedAt,omitempty"`
+	UpdatedAt time.Time  `json:"updatedAt"`
+}
+
+// ImportProfileCreate defines model for ImportProfileCreate.
+type ImportProfileCreate struct {
+	AccessKeyID *string `json:"accessKeyId,omitempty"`
+	Bucket      string  `json:"bucket"`
+
+	// Endpoint An http or https address. Leave it out for Amazon S3.
+	Endpoint *string `json:"endpoint,omitempty"`
+
+	// Name Must not be a UUID.
+	Name string `json:"name"`
+
+	// PathStyle Put the bucket in the path instead of the host name, as most self-hosted servers need.
+	PathStyle *bool `json:"pathStyle,omitempty"`
+
+	// Prefix Runtime reads only below this prefix. The default is the whole bucket.
+	Prefix *string `json:"prefix,omitempty"`
+
+	// Region The default is `us-east-1`.
+	Region          *string `json:"region,omitempty"`
+	SecretAccessKey *string `json:"secretAccessKey,omitempty"`
+}
+
+// ImportProfileList defines model for ImportProfileList.
+type ImportProfileList struct {
+	Items []ImportProfile `json:"items"`
+}
+
+// ImportProfileTest defines model for ImportProfileTest.
+type ImportProfileTest struct {
+	Passed bool          `json:"passed"`
+	Steps  []StorageStep `json:"steps"`
+}
+
+// ImportProfileUpdate Changing anything except the name requires both credentials.
+type ImportProfileUpdate struct {
+	AccessKeyID *string `json:"accessKeyId,omitempty"`
+	Bucket      *string `json:"bucket,omitempty"`
+
+	// Endpoint An http or https address. An empty string selects Amazon S3.
+	Endpoint *string `json:"endpoint,omitempty"`
+
+	// Name Must not be a UUID.
+	Name *string `json:"name,omitempty"`
+
+	// PathStyle Put the bucket in the path instead of the host name, as most self-hosted servers need.
+	PathStyle *bool `json:"pathStyle,omitempty"`
+
+	// Prefix Runtime reads only below this prefix. The default is the whole bucket.
+	Prefix          *string `json:"prefix,omitempty"`
+	Region          *string `json:"region,omitempty"`
+	SecretAccessKey *string `json:"secretAccessKey,omitempty"`
+}
+
+// ImportSource defines model for ImportSource.
+type ImportSource struct {
+	Name string `json:"name"`
+
+	// Origin `workspace` for an import profile of this workspace, and `installation` for one of the operator.
+	Origin ImportSourceOrigin `json:"origin"`
+
+	// Reference The value for `profile` in a request that starts an import.
+	Reference string `json:"reference"`
+}
+
+// ImportSourceOrigin `workspace` for an import profile of this workspace, and `installation` for one of the operator.
+type ImportSourceOrigin string
+
+// ImportSourceList defines model for ImportSourceList.
+type ImportSourceList struct {
+	Items []ImportSource `json:"items"`
 }
 
 // IncludedAccess What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
@@ -10605,9 +10723,11 @@ type StorageLocationKind string
 
 // StorageProfile defines model for StorageProfile.
 type StorageProfile struct {
-	Location *StorageLocation `json:"location,omitempty"`
-	Name     string           `json:"name"`
-	Recorded *StorageLocation `json:"recorded,omitempty"`
+	// ImportWorkspaces The workspaces that may use the profile for imports. Absent when every workspace may.
+	ImportWorkspaces *[]openapi_types.UUID `json:"importWorkspaces,omitempty"`
+	Location         *StorageLocation      `json:"location,omitempty"`
+	Name             string                `json:"name"`
+	Recorded         *StorageLocation      `json:"recorded,omitempty"`
 
 	// State `ready` when the profile is where it was recorded, `unused` before its first use, `moved` when its settings name another location, and `undefined` when this server has no settings for a profile that was used.
 	State StorageProfileState `json:"state"`
@@ -11920,6 +12040,9 @@ type IdempotencyKey = string
 
 // ImportPath defines model for ImportPath.
 type ImportPath = openapi_types.UUID
+
+// ImportProfilePath defines model for ImportProfilePath.
+type ImportProfilePath = openapi_types.UUID
 
 // InstanceFilter defines model for InstanceFilter.
 type InstanceFilter = openapi_types.UUID
@@ -13569,6 +13692,12 @@ type CreateHoldJSONRequestBody = HoldCreate
 // ReleaseHoldJSONRequestBody defines body for ReleaseHold for application/json ContentType.
 type ReleaseHoldJSONRequestBody = HoldRelease
 
+// CreateImportProfileJSONRequestBody defines body for CreateImportProfile for application/json ContentType.
+type CreateImportProfileJSONRequestBody = ImportProfileCreate
+
+// UpdateImportProfileJSONRequestBody defines body for UpdateImportProfile for application/json ContentType.
+type UpdateImportProfileJSONRequestBody = ImportProfileUpdate
+
 // ApproveInstanceAccessJSONRequestBody defines body for ApproveInstanceAccess for application/json ContentType.
 type ApproveInstanceAccessJSONRequestBody = InstanceAccessChoice
 
@@ -14572,7 +14701,7 @@ type ClientInterface interface {
 
 	// CreateAssetImportWithBody Import files that DVC tracks as assets.
 	//
-	// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+	// The client sends the pointers of one commit, and the server reads the files through an import source. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -14581,7 +14710,7 @@ type ClientInterface interface {
 
 	// CreateAssetImport Import files that DVC tracks as assets.
 	//
-	// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+	// The client sends the pointers of one commit, and the server reads the files through an import source. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -15797,6 +15926,77 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/holds/{holdId}/release (the `ReleaseHold` operationId).
 	ReleaseHold(ctx context.Context, workspaceID WorkspaceID, holdID openapi_types.UUID, body ReleaseHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListImportProfiles List the import profiles that belong to the workspace.
+	//
+	// Requires `workspace.manage` for the whole workspace. Credentials are never returned.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/import-profiles (the `ListImportProfiles` operationId).
+	ListImportProfiles(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateImportProfileWithBody Add S3-compatible storage that imports in this workspace can read.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Runtime only lists and reads below the prefix. Credentials are encrypted at rest and never returned. The server does not connect to the storage until it is tested or used.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/import-profiles (the `CreateImportProfile` operationId).
+	CreateImportProfileWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateImportProfile Add S3-compatible storage that imports in this workspace can read.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Runtime only lists and reads below the prefix. Credentials are encrypted at rest and never returned. The server does not connect to the storage until it is tested or used.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/import-profiles (the `CreateImportProfile` operationId).
+	CreateImportProfile(ctx context.Context, workspaceID WorkspaceID, body CreateImportProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteImportProfile Delete an import profile and its credentials.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Fails with `import_profile_in_use` while an unfinished import or an external backup needs the profile. Objects in the storage remain.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `DeleteImportProfile` operationId).
+	DeleteImportProfile(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetImportProfile Read an import profile without its credentials.
+	//
+	// Requires `workspace.manage` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `GetImportProfile` operationId).
+	GetImportProfile(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateImportProfileWithBody Change an import profile or replace its credentials.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Any change of where the profile reads requires both credentials again. A new name leaves existing imports and external backups unaffected.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `UpdateImportProfile` operationId).
+	UpdateImportProfileWithBody(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateImportProfile Change an import profile or replace its credentials.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Any change of where the profile reads requires both credentials again. A new name leaves existing imports and external backups unaffected.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `UpdateImportProfile` operationId).
+	UpdateImportProfile(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, body UpdateImportProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestImportProfile Test whether an import profile can list and read its storage.
+	//
+	// Lists below the prefix and reads one byte of the first object. A failed test does not fail the request. Requires `workspace.manage` for the whole workspace.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/import-profiles/{importProfileId}/test (the `TestImportProfile` operationId).
+	TestImportProfile(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListImportSources List the storage that an import in this workspace can read.
+	//
+	// Contains the import profiles of the workspace, and those of the installation that the operator permits it to use. It never contains an address, a bucket, or a credential. Requires `config.write` or `backup.create` anywhere in the workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/import-sources (the `ListImportSources` operationId).
+	ListImportSources(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListInstanceAccessRequests List the included members that wait for approval in grants on groups.
 	//
@@ -19485,7 +19685,7 @@ func (c *Client) ListAssetImports(ctx context.Context, workspaceID WorkspaceID, 
 
 // CreateAssetImportWithBody Import files that DVC tracks as assets.
 //
-// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+// The client sends the pointers of one commit, and the server reads the files through an import source. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
 //
 // Takes any type of body and a specified content type.
 //
@@ -19504,7 +19704,7 @@ func (c *Client) CreateAssetImportWithBody(ctx context.Context, workspaceID Work
 
 // CreateAssetImport Import files that DVC tracks as assets.
 //
-// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+// The client sends the pointers of one commit, and the server reads the files through an import source. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -22401,6 +22601,167 @@ func (c *Client) ReleaseHoldWithBody(ctx context.Context, workspaceID WorkspaceI
 // Corresponds with POST /workspaces/{workspaceId}/holds/{holdId}/release (the `ReleaseHold` operationId).
 func (c *Client) ReleaseHold(ctx context.Context, workspaceID WorkspaceID, holdID openapi_types.UUID, body ReleaseHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReleaseHoldRequest(c.Server, workspaceID, holdID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListImportProfiles List the import profiles that belong to the workspace.
+//
+// Requires `workspace.manage` for the whole workspace. Credentials are never returned.
+//
+// Corresponds with GET /workspaces/{workspaceId}/import-profiles (the `ListImportProfiles` operationId).
+func (c *Client) ListImportProfiles(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListImportProfilesRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateImportProfileWithBody Add S3-compatible storage that imports in this workspace can read.
+//
+// Requires `workspace.manage` and a recent sign-in. Runtime only lists and reads below the prefix. Credentials are encrypted at rest and never returned. The server does not connect to the storage until it is tested or used.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/import-profiles (the `CreateImportProfile` operationId).
+func (c *Client) CreateImportProfileWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateImportProfileRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateImportProfile Add S3-compatible storage that imports in this workspace can read.
+//
+// Requires `workspace.manage` and a recent sign-in. Runtime only lists and reads below the prefix. Credentials are encrypted at rest and never returned. The server does not connect to the storage until it is tested or used.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/import-profiles (the `CreateImportProfile` operationId).
+func (c *Client) CreateImportProfile(ctx context.Context, workspaceID WorkspaceID, body CreateImportProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateImportProfileRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteImportProfile Delete an import profile and its credentials.
+//
+// Requires `workspace.manage` and a recent sign-in. Fails with `import_profile_in_use` while an unfinished import or an external backup needs the profile. Objects in the storage remain.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `DeleteImportProfile` operationId).
+func (c *Client) DeleteImportProfile(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteImportProfileRequest(c.Server, workspaceID, importProfileID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetImportProfile Read an import profile without its credentials.
+//
+// Requires `workspace.manage` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `GetImportProfile` operationId).
+func (c *Client) GetImportProfile(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetImportProfileRequest(c.Server, workspaceID, importProfileID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateImportProfileWithBody Change an import profile or replace its credentials.
+//
+// Requires `workspace.manage` and a recent sign-in. Any change of where the profile reads requires both credentials again. A new name leaves existing imports and external backups unaffected.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `UpdateImportProfile` operationId).
+func (c *Client) UpdateImportProfileWithBody(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateImportProfileRequestWithBody(c.Server, workspaceID, importProfileID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateImportProfile Change an import profile or replace its credentials.
+//
+// Requires `workspace.manage` and a recent sign-in. Any change of where the profile reads requires both credentials again. A new name leaves existing imports and external backups unaffected.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `UpdateImportProfile` operationId).
+func (c *Client) UpdateImportProfile(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, body UpdateImportProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateImportProfileRequest(c.Server, workspaceID, importProfileID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestImportProfile Test whether an import profile can list and read its storage.
+//
+// Lists below the prefix and reads one byte of the first object. A failed test does not fail the request. Requires `workspace.manage` for the whole workspace.
+//
+// Corresponds with POST /workspaces/{workspaceId}/import-profiles/{importProfileId}/test (the `TestImportProfile` operationId).
+func (c *Client) TestImportProfile(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestImportProfileRequest(c.Server, workspaceID, importProfileID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListImportSources List the storage that an import in this workspace can read.
+//
+// Contains the import profiles of the workspace, and those of the installation that the operator permits it to use. It never contains an address, a bucket, or a credential. Requires `config.write` or `backup.create` anywhere in the workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/import-sources (the `ListImportSources` operationId).
+func (c *Client) ListImportSources(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListImportSourcesRequest(c.Server, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -38014,6 +38375,298 @@ func NewReleaseHoldRequestWithBody(server string, workspaceID WorkspaceID, holdI
 	return req, nil
 }
 
+// NewListImportProfilesRequest constructs an http.Request for the ListImportProfiles method
+func NewListImportProfilesRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/import-profiles"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateImportProfileRequest calls the generic CreateImportProfile builder with application/json body
+func NewCreateImportProfileRequest(server string, workspaceID WorkspaceID, body CreateImportProfileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateImportProfileRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateImportProfileRequestWithBody constructs an http.Request for the CreateImportProfile method, with any body, and a specified content type
+func NewCreateImportProfileRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/import-profiles"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteImportProfileRequest constructs an http.Request for the DeleteImportProfile method
+func NewDeleteImportProfileRequest(server string, workspaceID WorkspaceID, importProfileID ImportProfilePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "importProfileId", importProfileID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/import-profiles/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetImportProfileRequest constructs an http.Request for the GetImportProfile method
+func NewGetImportProfileRequest(server string, workspaceID WorkspaceID, importProfileID ImportProfilePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "importProfileId", importProfileID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/import-profiles/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateImportProfileRequest calls the generic UpdateImportProfile builder with application/json body
+func NewUpdateImportProfileRequest(server string, workspaceID WorkspaceID, importProfileID ImportProfilePath, body UpdateImportProfileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateImportProfileRequestWithBody(server, workspaceID, importProfileID, "application/json", bodyReader)
+}
+
+// NewUpdateImportProfileRequestWithBody constructs an http.Request for the UpdateImportProfile method, with any body, and a specified content type
+func NewUpdateImportProfileRequestWithBody(server string, workspaceID WorkspaceID, importProfileID ImportProfilePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "importProfileId", importProfileID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/import-profiles/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTestImportProfileRequest constructs an http.Request for the TestImportProfile method
+func NewTestImportProfileRequest(server string, workspaceID WorkspaceID, importProfileID ImportProfilePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "importProfileId", importProfileID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/import-profiles/" + pathParam1 + "/test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListImportSourcesRequest constructs an http.Request for the ListImportSources method
+func NewListImportSourcesRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/import-sources"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListInstanceAccessRequestsRequest constructs an http.Request for the ListInstanceAccessRequests method
 func NewListInstanceAccessRequestsRequest(server string, workspaceID WorkspaceID, params *ListInstanceAccessRequestsParams) (*http.Request, error) {
 	var err error
@@ -51767,7 +52420,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateAssetImportWithBodyWithResponse Import files that DVC tracks as assets.
 	//
-	// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+	// The client sends the pointers of one commit, and the server reads the files through an import source. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -51776,7 +52429,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateAssetImportWithResponse Import files that DVC tracks as assets.
 	//
-	// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+	// The client sends the pointers of one commit, and the server reads the files through an import source. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -53148,6 +53801,87 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/holds/{holdId}/release (the `ReleaseHold` operationId).
 	ReleaseHoldWithResponse(ctx context.Context, workspaceID WorkspaceID, holdID openapi_types.UUID, body ReleaseHoldJSONRequestBody, reqEditors ...RequestEditorFn) (*ReleaseHoldResponse, error)
+
+	// ListImportProfilesWithResponse List the import profiles that belong to the workspace.
+	//
+	// Requires `workspace.manage` for the whole workspace. Credentials are never returned.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/import-profiles (the `ListImportProfiles` operationId).
+	ListImportProfilesWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListImportProfilesResponse, error)
+
+	// CreateImportProfileWithBodyWithResponse Add S3-compatible storage that imports in this workspace can read.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Runtime only lists and reads below the prefix. Credentials are encrypted at rest and never returned. The server does not connect to the storage until it is tested or used.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/import-profiles (the `CreateImportProfile` operationId).
+	CreateImportProfileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateImportProfileResponse, error)
+
+	// CreateImportProfileWithResponse Add S3-compatible storage that imports in this workspace can read.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Runtime only lists and reads below the prefix. Credentials are encrypted at rest and never returned. The server does not connect to the storage until it is tested or used.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/import-profiles (the `CreateImportProfile` operationId).
+	CreateImportProfileWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateImportProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateImportProfileResponse, error)
+
+	// DeleteImportProfileWithResponse Delete an import profile and its credentials.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Fails with `import_profile_in_use` while an unfinished import or an external backup needs the profile. Objects in the storage remain.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `DeleteImportProfile` operationId).
+	DeleteImportProfileWithResponse(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*DeleteImportProfileResponse, error)
+
+	// GetImportProfileWithResponse Read an import profile without its credentials.
+	//
+	// Requires `workspace.manage` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `GetImportProfile` operationId).
+	GetImportProfileWithResponse(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*GetImportProfileResponse, error)
+
+	// UpdateImportProfileWithBodyWithResponse Change an import profile or replace its credentials.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Any change of where the profile reads requires both credentials again. A new name leaves existing imports and external backups unaffected.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `UpdateImportProfile` operationId).
+	UpdateImportProfileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateImportProfileResponse, error)
+
+	// UpdateImportProfileWithResponse Change an import profile or replace its credentials.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Any change of where the profile reads requires both credentials again. A new name leaves existing imports and external backups unaffected.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `UpdateImportProfile` operationId).
+	UpdateImportProfileWithResponse(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, body UpdateImportProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateImportProfileResponse, error)
+
+	// TestImportProfileWithResponse Test whether an import profile can list and read its storage.
+	//
+	// Lists below the prefix and reads one byte of the first object. A failed test does not fail the request. Requires `workspace.manage` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/import-profiles/{importProfileId}/test (the `TestImportProfile` operationId).
+	TestImportProfileWithResponse(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*TestImportProfileResponse, error)
+
+	// ListImportSourcesWithResponse List the storage that an import in this workspace can read.
+	//
+	// Contains the import profiles of the workspace, and those of the installation that the operator permits it to use. It never contains an address, a bucket, or a credential. Requires `config.write` or `backup.create` anywhere in the workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/import-sources (the `ListImportSources` operationId).
+	ListImportSourcesWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListImportSourcesResponse, error)
 
 	// ListInstanceAccessRequestsWithResponse List the included members that wait for approval in grants on groups.
 	//
@@ -64599,6 +65333,335 @@ func (r ReleaseHoldResponse) ContentType() string {
 	return ""
 }
 
+type ListImportProfilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ImportProfileList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListImportProfilesResponse) GetJSON200() *ImportProfileList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListImportProfilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListImportProfilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListImportProfilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListImportProfilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListImportProfilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateImportProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ImportProfile
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateImportProfileResponse) GetJSON201() *ImportProfile {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateImportProfileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateImportProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateImportProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateImportProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateImportProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteImportProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteImportProfileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteImportProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteImportProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteImportProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteImportProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetImportProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ImportProfile
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetImportProfileResponse) GetJSON200() *ImportProfile {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetImportProfileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetImportProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetImportProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetImportProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetImportProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateImportProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ImportProfile
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateImportProfileResponse) GetJSON200() *ImportProfile {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateImportProfileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateImportProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateImportProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateImportProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateImportProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TestImportProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ImportProfileTest
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TestImportProfileResponse) GetJSON200() *ImportProfileTest {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r TestImportProfileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r TestImportProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TestImportProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestImportProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TestImportProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListImportSourcesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ImportSourceList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListImportSourcesResponse) GetJSON200() *ImportSourceList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListImportSourcesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListImportSourcesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListImportSourcesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListImportSourcesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListImportSourcesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListInstanceAccessRequestsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -75582,7 +76645,7 @@ func (c *ClientWithResponses) ListAssetImportsWithResponse(ctx context.Context, 
 
 // CreateAssetImportWithBodyWithResponse Import files that DVC tracks as assets.
 //
-// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+// The client sends the pointers of one commit, and the server reads the files through an import source. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -75597,7 +76660,7 @@ func (c *ClientWithResponses) CreateAssetImportWithBodyWithResponse(ctx context.
 
 // CreateAssetImportWithResponse Import files that DVC tracks as assets.
 //
-// The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+// The client sends the pointers of one commit, and the server reads the files through an import source. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -77982,6 +79045,141 @@ func (c *ClientWithResponses) ReleaseHoldWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseReleaseHoldResponse(rsp)
+}
+
+// ListImportProfilesWithResponse List the import profiles that belong to the workspace.
+//
+// Requires `workspace.manage` for the whole workspace. Credentials are never returned.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/import-profiles (the `ListImportProfiles` operationId).
+func (c *ClientWithResponses) ListImportProfilesWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListImportProfilesResponse, error) {
+	rsp, err := c.ListImportProfiles(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListImportProfilesResponse(rsp)
+}
+
+// CreateImportProfileWithBodyWithResponse Add S3-compatible storage that imports in this workspace can read.
+//
+// Requires `workspace.manage` and a recent sign-in. Runtime only lists and reads below the prefix. Credentials are encrypted at rest and never returned. The server does not connect to the storage until it is tested or used.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/import-profiles (the `CreateImportProfile` operationId).
+func (c *ClientWithResponses) CreateImportProfileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateImportProfileResponse, error) {
+	rsp, err := c.CreateImportProfileWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateImportProfileResponse(rsp)
+}
+
+// CreateImportProfileWithResponse Add S3-compatible storage that imports in this workspace can read.
+//
+// Requires `workspace.manage` and a recent sign-in. Runtime only lists and reads below the prefix. Credentials are encrypted at rest and never returned. The server does not connect to the storage until it is tested or used.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/import-profiles (the `CreateImportProfile` operationId).
+func (c *ClientWithResponses) CreateImportProfileWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateImportProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateImportProfileResponse, error) {
+	rsp, err := c.CreateImportProfile(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateImportProfileResponse(rsp)
+}
+
+// DeleteImportProfileWithResponse Delete an import profile and its credentials.
+//
+// Requires `workspace.manage` and a recent sign-in. Fails with `import_profile_in_use` while an unfinished import or an external backup needs the profile. Objects in the storage remain.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `DeleteImportProfile` operationId).
+func (c *ClientWithResponses) DeleteImportProfileWithResponse(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*DeleteImportProfileResponse, error) {
+	rsp, err := c.DeleteImportProfile(ctx, workspaceID, importProfileID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteImportProfileResponse(rsp)
+}
+
+// GetImportProfileWithResponse Read an import profile without its credentials.
+//
+// Requires `workspace.manage` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `GetImportProfile` operationId).
+func (c *ClientWithResponses) GetImportProfileWithResponse(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*GetImportProfileResponse, error) {
+	rsp, err := c.GetImportProfile(ctx, workspaceID, importProfileID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetImportProfileResponse(rsp)
+}
+
+// UpdateImportProfileWithBodyWithResponse Change an import profile or replace its credentials.
+//
+// Requires `workspace.manage` and a recent sign-in. Any change of where the profile reads requires both credentials again. A new name leaves existing imports and external backups unaffected.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `UpdateImportProfile` operationId).
+func (c *ClientWithResponses) UpdateImportProfileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateImportProfileResponse, error) {
+	rsp, err := c.UpdateImportProfileWithBody(ctx, workspaceID, importProfileID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateImportProfileResponse(rsp)
+}
+
+// UpdateImportProfileWithResponse Change an import profile or replace its credentials.
+//
+// Requires `workspace.manage` and a recent sign-in. Any change of where the profile reads requires both credentials again. A new name leaves existing imports and external backups unaffected.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/import-profiles/{importProfileId} (the `UpdateImportProfile` operationId).
+func (c *ClientWithResponses) UpdateImportProfileWithResponse(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, body UpdateImportProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateImportProfileResponse, error) {
+	rsp, err := c.UpdateImportProfile(ctx, workspaceID, importProfileID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateImportProfileResponse(rsp)
+}
+
+// TestImportProfileWithResponse Test whether an import profile can list and read its storage.
+//
+// Lists below the prefix and reads one byte of the first object. A failed test does not fail the request. Requires `workspace.manage` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/import-profiles/{importProfileId}/test (the `TestImportProfile` operationId).
+func (c *ClientWithResponses) TestImportProfileWithResponse(ctx context.Context, workspaceID WorkspaceID, importProfileID ImportProfilePath, reqEditors ...RequestEditorFn) (*TestImportProfileResponse, error) {
+	rsp, err := c.TestImportProfile(ctx, workspaceID, importProfileID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestImportProfileResponse(rsp)
+}
+
+// ListImportSourcesWithResponse List the storage that an import in this workspace can read.
+//
+// Contains the import profiles of the workspace, and those of the installation that the operator permits it to use. It never contains an address, a bucket, or a credential. Requires `config.write` or `backup.create` anywhere in the workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/import-sources (the `ListImportSources` operationId).
+func (c *ClientWithResponses) ListImportSourcesWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListImportSourcesResponse, error) {
+	rsp, err := c.ListImportSources(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListImportSourcesResponse(rsp)
 }
 
 // ListInstanceAccessRequestsWithResponse List the included members that wait for approval in grants on groups.
@@ -88297,6 +89495,233 @@ func ParseReleaseHoldResponse(rsp *http.Response) (*ReleaseHoldResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Hold
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListImportProfilesResponse parses an HTTP response from a ListImportProfilesWithResponse call
+func ParseListImportProfilesResponse(rsp *http.Response) (*ListImportProfilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListImportProfilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ImportProfileList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateImportProfileResponse parses an HTTP response from a CreateImportProfileWithResponse call
+func ParseCreateImportProfileResponse(rsp *http.Response) (*CreateImportProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateImportProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ImportProfile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteImportProfileResponse parses an HTTP response from a DeleteImportProfileWithResponse call
+func ParseDeleteImportProfileResponse(rsp *http.Response) (*DeleteImportProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteImportProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetImportProfileResponse parses an HTTP response from a GetImportProfileWithResponse call
+func ParseGetImportProfileResponse(rsp *http.Response) (*GetImportProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetImportProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ImportProfile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateImportProfileResponse parses an HTTP response from a UpdateImportProfileWithResponse call
+func ParseUpdateImportProfileResponse(rsp *http.Response) (*UpdateImportProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateImportProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ImportProfile
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTestImportProfileResponse parses an HTTP response from a TestImportProfileWithResponse call
+func ParseTestImportProfileResponse(rsp *http.Response) (*TestImportProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestImportProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ImportProfileTest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListImportSourcesResponse parses an HTTP response from a ListImportSourcesWithResponse call
+func ParseListImportSourcesResponse(rsp *http.Response) (*ListImportSourcesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListImportSourcesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ImportSourceList
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

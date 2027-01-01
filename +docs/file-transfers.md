@@ -19,6 +19,7 @@ without object storage, which only takes load off the control plane.
 - [Directory trees](#directory-trees) - **Mandatory:** Repeated passes, the final pass, and its verification.
 - [Browser transfers](#browser-transfers) - **Mandatory:** Uploads through the server or straight to storage.
 - [Storage profiles](#storage-profiles) - **Mandatory:** Configuration, separation by purpose, and existing settings.
+- [Import profiles](#import-profiles) - **Mandatory:** Access of workspaces, references, and refused addresses.
 - [Store compatibility](#store-compatibility) - **Reference:** What S3-compatible services were found to support.
 - [Backups](#backups) - **Mandatory:** What backups require of transfers, and backups imported from a panel.
 - [DVC imports](#dvc-imports) - **Mandatory:** Finding, verifying, and storing tracked files.
@@ -411,7 +412,7 @@ in the file refuses to start and names the profile and field without repeating w
 
 A purpose without a profile fails with `storage_missing` where it needs one, or `asset_storage_missing` for assets, and
 everything else keeps working. `transfers` is never required. Imports name a profile when they begin, which must be a
-bucket.
+bucket, and can also use [profiles of their workspace](#import-profiles).
 
 **Separation.** These rules hold even if purposes share a profile:
 
@@ -445,10 +446,10 @@ prefix that belongs to another installation with `storage_foreign`, because it w
 objects as abandoned. The location is recorded only after this has succeeded, so a mistake in the settings of a new
 profile can be corrected without accepting anything.
 
-**Credentials** stay in files. They are never stored in the database, returned by an endpoint, or sent to an agent, so
-the master key protects nothing new. A changed secret file is read again within 10 seconds. While the file is missing or
-empty, the server continues with the previous secret and logs a warning. A new `access_key_id` is a change to the
-configuration and takes effect when the server restarts.
+**Credentials** of these profiles stay in files. They are never stored in the database, returned by an endpoint, or sent
+to an agent, so the master key protects nothing new. A changed secret file is read again within 10 seconds. While the
+file is missing or empty, the server continues with the previous secret and logs a warning. A new `access_key_id` is a
+change to the configuration and takes effect when the server restarts.
 
 **Checks.** At start and on request, the server tests what a profile must be able to do: list, write, read, and delete
 objects, and finish, inspect, and abort a multipart upload. A failed test is repeated every five minutes and after its
@@ -483,6 +484,64 @@ self-test fails, and needs it once the profile is defined in the file. Objects e
 `kms:Decrypt`, and writing them `kms:GenerateDataKey`. In Cloudflare R2, the equivalents are tokens with "Object Read &
 Write" or "Object Read only" for chosen buckets. Such a token covers the whole bucket, so purposes that must be
 separated from each other by the store itself need separate buckets there.
+
+## Import profiles
+
+An import reads the storage of another system, so it must be clear which workspace that system belongs to. Each
+workspace therefore manages import profiles of its own, and the operator decides which workspaces may use the profiles
+of the storage file.
+
+**Profiles of the operator.** Every workspace can import from a profile with credentials for `imports` unless the
+profile lists the workspaces that may:
+
+```yaml
+profiles:
+  previous-panel:
+    kind: s3
+    bucket: example-panel-backups
+    workspaces: [0190a5c8-7f3e-7cc1-9d2b-3f1a5b6c7d8e]
+    credentials:
+      imports: {access_key_id: example, secret_key_file: /run/secrets/panel-read}
+```
+
+The list limits only imports. It contains IDs of workspaces, because a slug can change and be used again. The server
+refuses to start if the list is empty, contains anything else, or belongs to a profile without credentials for
+`imports`. For a workspace that is not listed, the profile is refused exactly as an undefined one. An installation that
+several parties share should set the list on every such profile, because the key of an object or the digest of a file is
+otherwise all that a member of any workspace needs to read it.
+
+**Profiles of a workspace.** A profile consists of a name, endpoint, region, bucket, prefix, path style, and
+credentials. It can only be listed and read, directly below its prefix, and no other purpose can use it. A workspace can
+have 50. Managing and testing them requires `workspace.manage`, and every change a recent sign-in. Policies that govern
+the workspace apply to changes as they do to [panel connections](panel-imports.md).
+
+- **Credentials** are encrypted with the master key and [renewed with it](key-rotation.md#adding-protected-data). No
+  response, log, event, or audit record contains them. They were given for one location, so a change to anything except
+  the name requires both again. Otherwise whoever may change a profile could have requests signed for a server of
+  their own.
+- **Addresses** follow the rules of [audit destinations](audit-log.md#endpoints), including
+  `RUNTIME_DELIVERY_NETWORKS`. A literal address is refused when the profile is saved, and every address that a name
+  resolves to is checked when a connection is opened. Redirects are not followed. Unlike those destinations, a profile
+  can use `http`, which a store in an allowed private network may need.
+- **Answers** of the store are untrusted. Errors contain a code and a message of Runtime but never the text of the
+  store, which could repeat an address or a credential. A store that stops sending for a minute is treated as
+  unavailable, so that it cannot occupy a worker that other workspaces share.
+- **Agents and browsers** never receive a signed address for these profiles, because they would follow it without these
+  checks. The content passes through the server.
+
+Inside a workspace, a profile is shared. Whoever may import there can read every object below its prefix whose digest or
+key they know, so the prefix and the permissions of the key set the limit.
+
+**References.** Imports and backups name an operator's profile by its name, and a profile of the workspace as
+`workspace:<id>`. The name of an operator's profile cannot contain a colon, which makes a collision impossible. Records
+store the reference, so a profile can be renamed at any time. The server resolves a reference within the workspace of
+the import or backup each time it needs the storage, including retries, restores, and handovers. A profile of another
+workspace is `not_found`, like one that never existed. On the command line, `workspace:<name>` is accepted as well.
+
+**Deletion** is refused with `import_profile_in_use` while an unfinished import or an external backup refers to the
+profile. Recording a reference and deleting its profile exclude each other, so neither can overtake the other. A backup
+that was handed over keeps the reference as its origin and no longer needs the profile. Moving or deleting a profile
+also removes what earlier imports learned about the objects behind its reference.
 
 ## Store compatibility
 
@@ -712,7 +771,9 @@ A transfer grants nothing. Its author needs the permission for what it does:
 | Deleting a backup, or taking over an external one | `backup.delete` |
 | Import from DVC, and seeing or cancelling it | `config.write` at every scope that receives an asset |
 | Import of a panel's backups | `backup.create`, for the instances that receive them |
-| Profiles, checks, and `storage accept` | Installation administrator |
+| Listing what can be imported from | `config.write` or `backup.create` anywhere in the workspace |
+| Import profiles of the workspace | `workspace.manage` |
+| Storage profiles, checks, and `storage accept` | Installation administrator |
 
 The author, and anyone who holds the same permission, can see a transfer. Only they can pause or cancel it, and only the
 author can send its content. Someone else receives `not_found`. File names count as content and are shown to nobody
@@ -732,8 +793,11 @@ lost.
 
 An import from DVC is checked in the same way every 10 seconds, and cancelled with `forbidden` when its author has lost
 the permission at any of its scopes. It is recorded as `import.created`, and as `import.completed` or `import.cancelled`
-with the number of files. Whoever may import can read every object of a profile for `imports` whose digest they know.
-Give such a profile only to storage that all workspaces of the installation may read.
+with the number of files. Whoever may import can read every object of a profile whose digest they know, which is why
+[import profiles](#import-profiles) are limited to workspaces.
+
+Changes to import profiles are recorded as `import_profile.created`, `import_profile.updated`, and
+`import_profile.deleted` with the location before and after, and tests as `import_profile.tested`.
 
 [SFTP](sftp.md) is a separate interface for people and their tools. It signs in Runtime identities, follows the
 permissions and rules of `instance-sessions.md`, and records each file. Runtime itself never uses it to move anything.
@@ -776,6 +840,18 @@ progress.
 
 On the command line, `runtime asset import <repository>` reads the pointers and begins an import, and `runtime import`
 lists, shows, and cancels imports. With `--wait` it exits with 7 unless every file was imported.
+
+Import profiles belong to the workspace:
+
+| Request | Purpose |
+| --- | --- |
+| `GET /import-sources` | List what the workspace can import from, with only the name and reference of each |
+| `GET /import-profiles`, `GET /import-profiles/{importProfileId}` | List and read without credentials |
+| `POST /import-profiles`, `PATCH /import-profiles/{importProfileId}` | Add and change |
+| `POST /import-profiles/{importProfileId}/test` | List the storage, and read one byte of an object |
+| `DELETE /import-profiles/{importProfileId}` | Delete a profile that nothing needs any more |
+
+`runtime import-profile` covers them on the command line, and the settings of the workspace in the dashboard.
 
 Storage profiles belong to the installation, so their requests are below `/api/v1`:
 
@@ -834,6 +910,9 @@ A code without a status appears only as the reason why a transfer failed.
 | `transfer_paused`, `transfer_ended`, `transfer_verifying`, `transfer_placing` | 409 | The state does not allow the request |
 | `transfer_limit` | 429 | Too many transfers, or no free slot. `Retry-After` says when to try again |
 | `import_limit` | 429 | The workspace has too many unfinished imports |
+| `import_profile_exists`, `import_profile_limit` | 409 | The name is taken, or the workspace has 50 import profiles |
+| `import_profile_in_use` | 409 | `details` counts the `imports` and `backups` that need the profile |
+| `address_forbidden` | 422 | The storage is at a private or reserved address that the operator does not allow |
 | `import_ended` | 409 | The import has ended and cannot be cancelled |
 | `transfer_too_large` | 413 | A limit of the operator, which `details` names |
 | `transfer_waiting` | 503 | The source has not described or sent the content yet. Try again |

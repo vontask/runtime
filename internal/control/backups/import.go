@@ -145,7 +145,7 @@ func (handler *Handler) importBackup(
 		)
 	}
 
-	place, err := handler.sources.Find(ctx, input.Profile)
+	place, err := handler.sources.Find(ctx, workspace, input.Profile)
 
 	if err != nil {
 		return nil, false, err
@@ -236,6 +236,10 @@ func (handler *Handler) importBackup(
 		key := workspace.String() + "/" + input.InstanceID.String() + "/" + input.Panel + "/" + input.PanelBackupID.String()
 
 		if _, err := tx.Exec(ctx, serialise, key); err != nil {
+			return err
+		}
+
+		if err := storage.Retain(ctx, tx, workspace, input.Profile); err != nil {
 			return err
 		}
 

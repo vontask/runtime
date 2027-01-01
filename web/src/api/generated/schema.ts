@@ -2270,7 +2270,7 @@ export interface paths {
         put?: never;
         /**
          * Import files that DVC tracks as assets.
-         * @description The client sends the pointers of one commit, and the server reads the files through a storage profile with credentials for `imports`. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
+         * @description The client sends the pointers of one commit, and the server reads the files through an import source. It requires `config.write` at every scope that receives an asset. Repeating the request of an unfinished import returns that import.
          */
         post: operations["createAssetImport"];
         delete?: never;
@@ -6555,6 +6555,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/import-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the storage that an import in this workspace can read.
+         * @description Contains the import profiles of the workspace, and those of the installation that the operator permits it to use. It never contains an address, a bucket, or a credential. Requires `config.write` or `backup.create` anywhere in the workspace.
+         */
+        get: operations["listImportSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/import-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the import profiles that belong to the workspace.
+         * @description Requires `workspace.manage` for the whole workspace. Credentials are never returned.
+         */
+        get: operations["listImportProfiles"];
+        put?: never;
+        /**
+         * Add S3-compatible storage that imports in this workspace can read.
+         * @description Requires `workspace.manage` and a recent sign-in. Runtime only lists and reads below the prefix. Credentials are encrypted at rest and never returned. The server does not connect to the storage until it is tested or used.
+         */
+        post: operations["createImportProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/import-profiles/{importProfileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importProfileId: components["parameters"]["ImportProfilePath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read an import profile without its credentials.
+         * @description Requires `workspace.manage` for the whole workspace.
+         */
+        get: operations["getImportProfile"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an import profile and its credentials.
+         * @description Requires `workspace.manage` and a recent sign-in. Fails with `import_profile_in_use` while an unfinished import or an external backup needs the profile. Objects in the storage remain.
+         */
+        delete: operations["deleteImportProfile"];
+        options?: never;
+        head?: never;
+        /**
+         * Change an import profile or replace its credentials.
+         * @description Requires `workspace.manage` and a recent sign-in. Any change of where the profile reads requires both credentials again. A new name leaves existing imports and external backups unaffected.
+         */
+        patch: operations["updateImportProfile"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/import-profiles/{importProfileId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importProfileId: components["parameters"]["ImportProfilePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test whether an import profile can list and read its storage.
+         * @description Lists below the prefix and reads one byte of the first object. A failed test does not fail the request. Requires `workspace.manage` for the whole workspace.
+         */
+        post: operations["testImportProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/panel-connections": {
         parameters: {
             query?: never;
@@ -7793,7 +7895,7 @@ export interface components {
          */
         DvcProblem: "pointer_invalid" | "cloud_versioned" | "remote_other" | "output_uncached";
         AssetImportCreate: {
-            /** @description A storage profile with credentials for `imports`. */
+            /** @description The reference of an import source. */
             profile: string;
             /** @description The commit that the pointers were read from. */
             commit: string;
@@ -12421,6 +12523,8 @@ export interface components {
             location?: components["schemas"]["StorageLocation"];
             recorded?: components["schemas"]["StorageLocation"];
             uses: components["schemas"]["StorageUse"][];
+            /** @description The workspaces that may use the profile for imports. Absent when every workspace may. */
+            importWorkspaces?: string[];
         };
         StorageProfileList: {
             items: components["schemas"]["StorageProfile"][];
@@ -13032,6 +13136,7 @@ export interface components {
             /** @default false */
             locked?: boolean;
             ignoredFiles?: string[];
+            /** @description The reference of an import source. */
             profile: string;
             key: string;
         };
@@ -13347,6 +13452,81 @@ export interface components {
             removedGrantIds: string[];
             people: components["schemas"]["AccessBulkPerson"][];
         };
+        ImportSource: {
+            /** @description The value for `profile` in a request that starts an import. */
+            reference: string;
+            name: string;
+            /**
+             * @description `workspace` for an import profile of this workspace, and `installation` for one of the operator.
+             * @enum {string}
+             */
+            origin: "workspace" | "installation";
+        };
+        ImportSourceList: {
+            items: components["schemas"]["ImportSource"][];
+        };
+        ImportProfile: {
+            /** Format: uuid */
+            id: string;
+            /** @description The value for `profile` in a request that starts an import. It never changes. */
+            reference: string;
+            name: string;
+            /** @description Absent for Amazon S3. */
+            endpoint?: string;
+            region: string;
+            bucket: string;
+            prefix: string;
+            pathStyle: boolean;
+            /**
+             * Format: date-time
+             * @description Time of the last test with the current settings.
+             */
+            testedAt?: string;
+            /** @description Whether that test passed. Absent before the first. */
+            passed?: boolean;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ImportProfileList: {
+            items: components["schemas"]["ImportProfile"][];
+        };
+        ImportProfileCreate: {
+            /** @description Must not be a UUID. */
+            name: string;
+            /** @description An http or https address. Leave it out for Amazon S3. */
+            endpoint?: string;
+            /** @description The default is `us-east-1`. */
+            region?: string;
+            bucket: string;
+            /** @description Runtime reads only below this prefix. The default is the whole bucket. */
+            prefix?: string;
+            /** @description Put the bucket in the path instead of the host name, as most self-hosted servers need. */
+            pathStyle?: boolean;
+            accessKeyId: string;
+            secretAccessKey: string;
+        };
+        /** @description Changing anything except the name requires both credentials. */
+        ImportProfileUpdate: {
+            /** @description Must not be a UUID. */
+            name?: string;
+            /** @description An http or https address. An empty string selects Amazon S3. */
+            endpoint?: string;
+            region?: string;
+            bucket?: string;
+            /** @description Runtime reads only below this prefix. The default is the whole bucket. */
+            prefix?: string;
+            /** @description Put the bucket in the path instead of the host name, as most self-hosted servers need. */
+            pathStyle?: boolean;
+            accessKeyId?: string;
+            secretAccessKey?: string;
+        };
+        ImportProfileTest: {
+            passed: boolean;
+            steps: components["schemas"]["StorageStep"][];
+        };
         /** @enum {string} */
         PanelProduct: "pterodactyl" | "pelican";
         PanelConnection: {
@@ -13517,6 +13697,7 @@ export interface components {
         DatastoreBindingPath: string;
         AssetPath: string;
         ImportPath: string;
+        ImportProfilePath: string;
         PanelConnectionPath: string;
         PanelImportPath: string;
         TransferPath: string;
@@ -23896,6 +24077,177 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessBulkResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listImportSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import sources */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportSourceList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listImportProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import profiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportProfileList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createImportProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportProfileCreate"];
+            };
+        };
+        responses: {
+            /** @description Import profile */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportProfile"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getImportProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importProfileId: components["parameters"]["ImportProfilePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportProfile"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteImportProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importProfileId: components["parameters"]["ImportProfilePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateImportProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importProfileId: components["parameters"]["ImportProfilePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Import profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportProfile"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    testImportProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importProfileId: components["parameters"]["ImportProfilePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportProfileTest"];
                 };
             };
             default: components["responses"]["Error"];

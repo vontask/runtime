@@ -1733,6 +1733,24 @@ export function backupBatchesQuery(workspaceId: string) {
     });
 }
 
+export function importProfilesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "import_profile", "list"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/import-profiles", {
+            signal, params: {path: {workspaceId}},
+        })),
+    });
+}
+
+export function importSourcesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "import_profile", "source"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/import-sources", {
+            signal, params: {path: {workspaceId}},
+        })).then(list => list.items),
+    });
+}
+
 export function panelConnectionsQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "panel_connection", "list"],

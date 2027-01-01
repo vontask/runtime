@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/vontask/runtime/internal/asset"
@@ -37,6 +38,9 @@ type Profile struct {
 
 	// Direct allows clients to upload to the bucket themselves, if the store proves able to verify what they send.
 	Direct bool
+
+	// Workspaces lists who may use the profile for imports. Nil means every workspace.
+	Workspaces []uuid.UUID
 }
 
 type storageFile struct {
@@ -65,6 +69,9 @@ type profileFile struct {
 	Direct bool `yaml:"direct_uploads"`
 
 	Credentials map[asset.Purpose]credentialFile `yaml:"credentials"`
+
+	// Workspaces is a node, because an empty list must not mean the same as none.
+	Workspaces yaml.Node `yaml:"workspaces"`
 }
 
 type credentialFile struct {
@@ -223,7 +230,7 @@ func convertDirectory(file profileFile) (Profile, []error) {
 
 	foreign := file.Endpoint + file.Public + file.Region + file.Bucket + file.Prefix
 
-	if foreign != "" || file.Path || file.Direct || len(file.Credentials) > 0 {
+	if foreign != "" || file.Path || file.Direct || len(file.Credentials) > 0 || !file.Workspaces.IsZero() {
 		problems = append(problems, errors.New("a local profile has only a directory"))
 	}
 
@@ -299,5 +306,45 @@ func convertBucket(file profileFile) (Profile, []error) {
 		profile.Remotes[purpose] = access
 	}
 
+	workspaces, err := convertWorkspaces(file.Workspaces)
+
+	if err != nil {
+		problems = append(problems, err)
+	}
+
+	if _, readable := profile.Remotes[asset.PurposeImports]; !readable && !file.Workspaces.IsZero() {
+		problems = append(problems, errors.New("workspaces limits imports, so it needs credentials for imports"))
+	}
+
+	profile.Workspaces = workspaces
+
 	return profile, problems
+}
+
+// convertWorkspaces returns nil only for a setting that is absent. One without an entry is a mistake, since it could
+// mean nobody as well as everybody.
+func convertWorkspaces(node yaml.Node) ([]uuid.UUID, error) {
+	if node.IsZero() {
+		return nil, nil
+	}
+
+	var texts []string
+
+	if err := node.Decode(&texts); err != nil || len(texts) == 0 {
+		return nil, errors.New("workspaces must list the ID of at least one workspace, or be left out")
+	}
+
+	workspaces := make([]uuid.UUID, len(texts))
+
+	for index, text := range texts {
+		workspace, err := uuid.Parse(text)
+
+		if err != nil {
+			return nil, errors.New("workspaces must contain only IDs of workspaces")
+		}
+
+		workspaces[index] = workspace
+	}
+
+	return workspaces, nil
 }

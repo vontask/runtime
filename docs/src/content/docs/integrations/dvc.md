@@ -13,8 +13,25 @@ download anything.
 
 ## Giving the server access to the bucket
 
-Add a [storage profile](/docs/runtime/integrations/object-storage#several-places-for-different-purposes) for the bucket
-of DVC, with credentials for `imports`. A key that can only read is sufficient:
+Add an [import profile](/docs/runtime/integrations/object-storage#importing-from-other-storage) for the bucket of DVC to
+your workspace. A key that can only read is sufficient. The command reads the secret access key from a file:
+
+```cli
+runtime import-profile create dvc --bucket example-data --region eu-west-1 --access-key-id example --secret-key-file dvc.key
+```
+
+Test whether Runtime can list and read the bucket:
+
+```cli
+runtime import-profile test dvc
+```
+
+If the DVC remote points to a folder in the bucket, set this folder with `--prefix`. Only buckets with the S3 API are
+supported. In the examples below, `workspace:dvc` refers to this profile.
+
+An operator can provide the bucket in the
+[configuration file of the server](/docs/runtime/integrations/object-storage#several-places-for-different-purposes)
+instead. The commands then use the name of that profile without `workspace:`:
 
 ```yaml
 profiles:
@@ -28,23 +45,20 @@ profiles:
         secret_key_file: /run/secrets/dvc
 ```
 
-If the DVC remote points to a folder in the bucket, set this folder as `prefix`. Only buckets with the S3 API are
-supported.
-
 ## Trying the import
 
 Run the client in a clone of the repository. With `--dry-run`, Runtime compares the pointers with the bucket and
 publishes nothing:
 
 ```cli
-runtime asset import . --profile dvc --scope shop --dry-run --wait
+runtime asset import . --profile workspace:dvc --scope shop --dry-run --wait
 ```
 
 The client reads the last commit and ignores changes that you have not committed. `--commit` selects another one. To
 distribute the files among several groups or applications, assign folders to them:
 
 ```cli
-runtime asset import . --profile dvc --scope shop --map servers/web=shop/web --dry-run --wait
+runtime asset import . --profile workspace:dvc --scope shop --map servers/web=shop/web --dry-run --wait
 ```
 
 The command prints the ID of the import, with which you can list every file, its asset, and a possible problem:
@@ -56,7 +70,7 @@ runtime import entries <import-id>
 ## Importing
 
 ```cli
-runtime asset import . --profile dvc --scope shop --wait
+runtime asset import . --profile workspace:dvc --scope shop --wait
 ```
 
 Runtime calculates the checksum of every file again and publishes it only if it matches the pointer. Each file becomes

@@ -87,8 +87,13 @@ accepting any.
 
 **Storage profiles are files on the server, not records in the database.** Credentials in the database would depend on
 the master key and be lost with it, and an endpoint that changes them could point the server at any address. The cost is
-that all servers need the same file. Storage that a customer provides for one workspace needs another solution and
-belongs to milestone 16.
+that all servers need the same file. Storage that a customer provides for what Runtime stores itself needs another
+solution and belongs to milestone 16.
+
+**Import profiles of a workspace are records, and only readable.** The reasons above do not apply to them. Losing the
+credentials with the master key loses no data, since the storage belongs to another system, and the rules for outbound
+addresses apply to every connection. Keeping them in the operator's file would require the operator for each customer's
+panel. The reference contains the ID because names change, and its prefix cannot occur in an operator's name.
 
 **Credentials belong to a purpose, not to a profile.** One key for a shared bucket would let a fault in the cleanup of
 temporary files delete backups. The cost is a few more lines for an operator who does not mind using one key.

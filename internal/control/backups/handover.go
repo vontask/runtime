@@ -64,7 +64,7 @@ func (handler *Handler) handoverBackup(
 		)
 	}
 
-	source, err := handler.sources.Find(ctx, *backup.ArchiveProfile)
+	source, err := handler.sources.Find(ctx, workspace, *backup.ArchiveProfile)
 
 	if err != nil {
 		return nil, err

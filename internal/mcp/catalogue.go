@@ -16,6 +16,7 @@ var (
 		"workspace", "scope", "application", "environment", "instance", "agent", "secret", "draft", "revision",
 		"release", "deployment", "operation", "proposal", "asset", "discovered_file", "inventory", "metric", "backup",
 		"backupPolicy", "workflow", "workflowRun", "datastore", "instanceMigration", "bulkOperation",
+		"importSource",
 	}
 	inspectable = []string{
 		"workspace", "scope", "application", "instance", "agent", "draft", "revision", "release", "deployment",
@@ -48,7 +49,8 @@ func (link *bridge) catalogue() {
 	register(link, "find",
 		"List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, "+
 			"releases, deployments, operations, proposals, assets, backups, backup policies, workflows, workflow runs, "+
-			"datastores, instance migrations, or bulk operations. A discovered_file is a file on a machine that no "+
+			"datastores, instance migrations, bulk operations, or import sources, whose reference an import takes as its "+
+			"profile. A discovered_file is a file on a machine that no "+
 			"release owns, and its adoption says whether and why Loop holds it back. An inventory is the latest search "+
 			"of an instance for them. For metrics, summarise what applications publish about themselves over the "+
 			"instances you may read. Results are paged.",
@@ -306,6 +308,8 @@ func (link *bridge) source(ctx context.Context, input findInput) (pager, func(ma
 			}
 
 			return api.ListInstanceMigrations(ctx, space, params)
+		case "importSource":
+			return api.ListImportSources(ctx, space)
 		case "bulkOperation":
 			return api.ListBulkOperations(ctx, space, &client.ListBulkOperationsParams{Limit: limit, Cursor: cursor})
 		default:

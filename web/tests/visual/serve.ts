@@ -3,6 +3,7 @@ import type {Page, Route} from "@playwright/test";
 import {accessOverview, accessSelf, accessSummary} from "./access-fixtures";
 import * as data from "./fixtures";
 import {uuid} from "./fixtures";
+import {importProfiles, importSources, importTest} from "./import-fixtures";
 import {panelConnection, panelConnections, panelImport, panelImportItems, panelImports} from "./panel-fixtures";
 import {bulkOperations, bulkPreview, contents} from "./group-fixtures";
 import {quotaPreview, quotas} from "./quota-fixtures";
@@ -109,6 +110,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     },
     holds: () => page([]),
     "protected-paths": () => page([]),
+    "import-sources": () => page(importSources),
+    "import-profiles": (_, [, id, part]) => {
+        if (id === undefined) {
+            return page(importProfiles);
+        }
+
+        return part === "test" ? importTest : find(importProfiles, id);
+    },
     "panel-connections": (_, [, id]) => id === undefined ? page(panelConnections) : find([panelConnection], id),
     "panel-imports": (_, [, id, part]) => {
         if (id === undefined) {

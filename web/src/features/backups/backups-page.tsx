@@ -9,6 +9,7 @@ import {
     backupPoliciesQuery,
     backupsQuery,
     backupSummaryQuery,
+    importSourcesQuery,
     instancesQuery,
     restoresQuery,
 } from "@/api/queries";
@@ -103,6 +104,7 @@ export function BackupsPage(): ReactElement {
     const policies = useQuery(backupPoliciesQuery(id));
     const restores = useQuery(restoresQuery(id));
     const batches = useQuery(backupBatchesQuery(id));
+    const sources = useQuery({...importSourcesQuery(id), enabled: importing});
 
     const refresh = async (): Promise<void> => {
         await client.invalidateQueries({queryKey: [id, "backup"]});
@@ -390,14 +392,29 @@ export function BackupsPage(): ReactElement {
                                 />
                             )}
                         </Field>
-                        <Field label="Import profile">
+                        <Field
+                            label="Import source"
+                            hint={sources.data?.length === 0
+                                ? "Nothing is available yet. An administrator adds import profiles in the settings."
+                                : undefined}
+                            error={sources.error === null ? undefined : "The import sources could not be loaded."}
+                        >
                             {links => (
-                                <Input
+                                <Select
                                     {...links}
                                     value={profile}
                                     onChange={event => setProfile(event.target.value)}
                                     required
-                                />
+                                >
+                                    <option value="">Choose a source</option>
+                                    {(sources.data ?? []).map(source => (
+                                        <option key={source.reference} value={source.reference}>
+                                            {source.origin === "workspace"
+                                                ? source.name
+                                                : `${source.name} (installation)`}
+                                        </option>
+                                    ))}
+                                </Select>
                             )}
                         </Field>
                         <Field label="Archive key">

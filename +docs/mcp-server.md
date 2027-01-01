@@ -36,7 +36,7 @@ its own.
 
 | Tool | Changes | Purpose |
 | --- | --- | --- |
-| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, assets, discovered files, searches, backups, backup policies, workflows, workflow runs, datastores, instance migrations, and bulk operations, or summarise application metrics |
+| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, assets, discovered files, searches, backups, backup policies, workflows, workflow runs, datastores, instance migrations, bulk operations, and sources for imports, or summarise application metrics |
 | `inspect` | No | One resource, with an application's targets, an instance's application metrics, a draft's changes, a workflow's schedules, a datastore's outputs, a bulk operation's results, or what a waiting deployment needs |
 | `read_configuration` | No | Effective files, variables, and workload with their origins, or one file's content |
 | `preview_draft` | No | Changes, affected applications, violations, conflicts, readiness, and one application's diff |

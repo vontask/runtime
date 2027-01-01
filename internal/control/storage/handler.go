@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/vontask/runtime/internal/asset"
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
@@ -99,6 +100,10 @@ func (depot *Depot) inspect(ctx context.Context) ([]generated.StorageProfile, er
 
 		if defined != nil {
 			item.Location = describe(defined.location)
+
+			if defined.workspaces != nil {
+				item.ImportWorkspaces = &defined.workspaces
+			}
 		}
 
 		if item.Uses, err = depot.outline(ctx, name, defined); err != nil {
@@ -235,14 +240,7 @@ func (depot *Depot) present(check Check) generated.StorageCheck {
 	item := generated.StorageCheck{
 		Profile: check.Profile, Purpose: generated.StoragePurpose(check.Purpose), Passed: check.Report.Passed(),
 		DirectUploads: check.Direct, UnknownObjects: check.Unknown,
-		Steps: make([]generated.StorageStep, len(check.Report.Steps)),
-	}
-
-	for index, step := range check.Report.Steps {
-		item.Steps[index] = generated.StorageStep{
-			Name: step.Name, Outcome: generated.StorageStepOutcome(step.Outcome), Code: optional(step.Code),
-			Message: optional(step.Message),
-		}
+		Steps: presentSteps(check.Report.Steps),
 	}
 
 	if check.Bucket {
@@ -253,6 +251,19 @@ func (depot *Depot) present(check Check) generated.StorageCheck {
 	}
 
 	return item
+}
+
+func presentSteps(steps []asset.Step) []generated.StorageStep {
+	items := make([]generated.StorageStep, len(steps))
+
+	for index, step := range steps {
+		items[index] = generated.StorageStep{
+			Name: step.Name, Outcome: generated.StorageStepOutcome(step.Outcome), Code: optional(step.Code),
+			Message: optional(step.Message),
+		}
+	}
+
+	return items
 }
 
 func describe(location Location) *generated.StorageLocation {

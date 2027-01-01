@@ -731,6 +731,10 @@ Depends on phases B and C and on the Pterodactyl and Pelican providers in milest
 - [ ] **Partial:** Import of the panel's backups and their metadata by reference from an S3-compatible `imports`
   profile, with checksum and size verification and a derived Runtime file list. Listing backups through the panel API
   and reading archives from a Wings machine's local backup directory are not implemented yet
+- [x] Import profiles that belong to a workspace, for panel backups and DVC, with encrypted credentials, refused private
+  addresses, and an optional list of workspaces for each profile of the operator. **Verified:** tests cover isolation,
+  the list, address checks at connection time, secrecy, key rotation, and deletion while in use, and import a DVC
+  repository and a panel backup from an S3-compatible server through a workspace's profile
 - [x] Restoration of imported backups from the storage that already holds them, without copying them first
 - [x] Imported backups never deleted by Runtime's retention, and verified handover into a `backups` profile that leaves
   the panel's original archive untouched

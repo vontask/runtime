@@ -324,7 +324,7 @@ func (job *job) work(ctx context.Context) error {
 		return job.end(ctx, stateFailed, codeExpired)
 	}
 
-	place, err := job.handler.shelf.Find(ctx, job.profile)
+	place, err := job.handler.shelf.Find(ctx, job.workspace, job.profile)
 
 	if err != nil {
 		return err

@@ -371,7 +371,7 @@ func TestToolsWorkThroughARealSession(t *testing.T) {
 		t.Fatalf("file: %v", file)
 	}
 
-	for _, kind := range []string{"workspace", "application", "environment", "secret", "draft", "revision", "agent"} {
+	for _, kind := range []string{"workspace", "application", "environment", "secret", "draft", "revision", "agent", "importSource"} {
 		admin.call("find", object{"kind": kind})
 	}
 

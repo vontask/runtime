@@ -108,7 +108,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
             ["environment.manage", "Manage environments"],
             ["agent.read", "Read agents"],
             ["agent.manage", "Manage agents"],
-            ["workspace.manage", "Change workspace settings"],
+            ["workspace.manage", "Change workspace settings, panel connections, and import profiles"],
         ],
     },
 ];

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vontask/runtime/internal/control/assets"
@@ -76,9 +77,9 @@ const (
 	retention = 30 * 24 * time.Hour
 )
 
-// Shelf finds the storage that DVC uses.
+// Shelf finds the storage that DVC uses, as far as the workspace may read it.
 type Shelf interface {
-	Find(ctx context.Context, profile string) (storage.Place, error)
+	Find(ctx context.Context, workspace uuid.UUID, reference string) (storage.Place, error)
 }
 
 // Options holds what imports borrow from the rest of the control plane.

@@ -67,8 +67,8 @@ holds the old key.
 Everything that a master key protects must be registered with the key ring as a holding, which counts items by key and
 renews them. A value that is not registered is lost when its key is removed. Encrypted values store the ID of their key
 beside them, and bind their table, workspace, owner, and version as associated data. The credentials of storage profiles
-stay in files on the server and are therefore not a holding. Policy bundles are signed anew each time an agent reads
-one, so they need no holding either.
+stay in files on the server and are therefore not a holding, whereas those of a workspace's import profiles are one.
+Policy bundles are signed anew each time an agent reads one, so they need no holding either.
 
 ## Rotating a secret
 

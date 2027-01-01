@@ -1732,6 +1732,24 @@ func (e HookSelectionSelect) Valid() bool {
 	}
 }
 
+// Defines values for ImportSourceOrigin.
+const (
+	ImportSourceInstallation ImportSourceOrigin = "installation"
+	ImportSourceWorkspace    ImportSourceOrigin = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the ImportSourceOrigin enum.
+func (e ImportSourceOrigin) Valid() bool {
+	switch e {
+	case ImportSourceInstallation:
+		return true
+	case ImportSourceWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IncludedAccess.
 const (
 	IncludedApproval  IncludedAccess = "approval"
@@ -4649,7 +4667,7 @@ type AssetImportCreate struct {
 	Label    *string      `json:"label,omitempty"`
 	Pointers []DvcPointer `json:"pointers"`
 
-	// Profile A storage profile with credentials for `imports`.
+	// Profile The reference of an import source.
 	Profile string `json:"profile"`
 }
 
@@ -5175,9 +5193,11 @@ type BackupImport struct {
 	Name          string             `json:"name"`
 	Panel         BackupImportPanel  `json:"panel"`
 	PanelBackupID openapi_types.UUID `json:"panelBackupId"`
-	Profile       string             `json:"profile"`
-	ServerID      openapi_types.UUID `json:"serverId"`
-	Size          int64              `json:"size"`
+
+	// Profile The reference of an import source.
+	Profile  string             `json:"profile"`
+	ServerID openapi_types.UUID `json:"serverId"`
+	Size     int64              `json:"size"`
 }
 
 // BackupImportPanel defines model for BackupImport.Panel.
@@ -7786,6 +7806,104 @@ type IdentityProviderUpdate struct {
 
 	// Scopes Scopes to request besides `openid`, `email`, and `profile`. Many providers need one to send groups.
 	Scopes *ClientScopes `json:"scopes,omitempty"`
+}
+
+// ImportProfile defines model for ImportProfile.
+type ImportProfile struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor     `json:"author"`
+	Bucket    string    `json:"bucket"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Endpoint Absent for Amazon S3.
+	Endpoint *string            `json:"endpoint,omitempty"`
+	ID       openapi_types.UUID `json:"id"`
+	Name     string             `json:"name"`
+
+	// Passed Whether that test passed. Absent before the first.
+	Passed    *bool  `json:"passed,omitempty"`
+	PathStyle bool   `json:"pathStyle"`
+	Prefix    string `json:"prefix"`
+
+	// Reference The value for `profile` in a request that starts an import. It never changes.
+	Reference string `json:"reference"`
+	Region    string `json:"region"`
+
+	// TestedAt Time of the last test with the current settings.
+	TestedAt  *time.Time `json:"testedAt,omitempty"`
+	UpdatedAt time.Time  `json:"updatedAt"`
+}
+
+// ImportProfileCreate defines model for ImportProfileCreate.
+type ImportProfileCreate struct {
+	AccessKeyID *string `json:"accessKeyId,omitempty"`
+	Bucket      string  `json:"bucket"`
+
+	// Endpoint An http or https address. Leave it out for Amazon S3.
+	Endpoint *string `json:"endpoint,omitempty"`
+
+	// Name Must not be a UUID.
+	Name string `json:"name"`
+
+	// PathStyle Put the bucket in the path instead of the host name, as most self-hosted servers need.
+	PathStyle *bool `json:"pathStyle,omitempty"`
+
+	// Prefix Runtime reads only below this prefix. The default is the whole bucket.
+	Prefix *string `json:"prefix,omitempty"`
+
+	// Region The default is `us-east-1`.
+	Region          *string `json:"region,omitempty"`
+	SecretAccessKey *string `json:"secretAccessKey,omitempty"`
+}
+
+// ImportProfileList defines model for ImportProfileList.
+type ImportProfileList struct {
+	Items []ImportProfile `json:"items"`
+}
+
+// ImportProfileTest defines model for ImportProfileTest.
+type ImportProfileTest struct {
+	Passed bool          `json:"passed"`
+	Steps  []StorageStep `json:"steps"`
+}
+
+// ImportProfileUpdate Changing anything except the name requires both credentials.
+type ImportProfileUpdate struct {
+	AccessKeyID *string `json:"accessKeyId,omitempty"`
+	Bucket      *string `json:"bucket,omitempty"`
+
+	// Endpoint An http or https address. An empty string selects Amazon S3.
+	Endpoint *string `json:"endpoint,omitempty"`
+
+	// Name Must not be a UUID.
+	Name *string `json:"name,omitempty"`
+
+	// PathStyle Put the bucket in the path instead of the host name, as most self-hosted servers need.
+	PathStyle *bool `json:"pathStyle,omitempty"`
+
+	// Prefix Runtime reads only below this prefix. The default is the whole bucket.
+	Prefix          *string `json:"prefix,omitempty"`
+	Region          *string `json:"region,omitempty"`
+	SecretAccessKey *string `json:"secretAccessKey,omitempty"`
+}
+
+// ImportSource defines model for ImportSource.
+type ImportSource struct {
+	Name string `json:"name"`
+
+	// Origin `workspace` for an import profile of this workspace, and `installation` for one of the operator.
+	Origin ImportSourceOrigin `json:"origin"`
+
+	// Reference The value for `profile` in a request that starts an import.
+	Reference string `json:"reference"`
+}
+
+// ImportSourceOrigin `workspace` for an import profile of this workspace, and `installation` for one of the operator.
+type ImportSourceOrigin string
+
+// ImportSourceList defines model for ImportSourceList.
+type ImportSourceList struct {
+	Items []ImportSource `json:"items"`
 }
 
 // IncludedAccess What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
@@ -10602,9 +10720,11 @@ type StorageLocationKind string
 
 // StorageProfile defines model for StorageProfile.
 type StorageProfile struct {
-	Location *StorageLocation `json:"location,omitempty"`
-	Name     string           `json:"name"`
-	Recorded *StorageLocation `json:"recorded,omitempty"`
+	// ImportWorkspaces The workspaces that may use the profile for imports. Absent when every workspace may.
+	ImportWorkspaces *[]openapi_types.UUID `json:"importWorkspaces,omitempty"`
+	Location         *StorageLocation      `json:"location,omitempty"`
+	Name             string                `json:"name"`
+	Recorded         *StorageLocation      `json:"recorded,omitempty"`
 
 	// State `ready` when the profile is where it was recorded, `unused` before its first use, `moved` when its settings name another location, and `undefined` when this server has no settings for a profile that was used.
 	State StorageProfileState `json:"state"`
@@ -11917,6 +12037,9 @@ type IdempotencyKey = string
 
 // ImportPath defines model for ImportPath.
 type ImportPath = openapi_types.UUID
+
+// ImportProfilePath defines model for ImportProfilePath.
+type ImportProfilePath = openapi_types.UUID
 
 // InstanceFilter defines model for InstanceFilter.
 type InstanceFilter = openapi_types.UUID
@@ -13566,6 +13689,12 @@ type CreateHoldJSONRequestBody = HoldCreate
 // ReleaseHoldJSONRequestBody defines body for ReleaseHold for application/json ContentType.
 type ReleaseHoldJSONRequestBody = HoldRelease
 
+// CreateImportProfileJSONRequestBody defines body for CreateImportProfile for application/json ContentType.
+type CreateImportProfileJSONRequestBody = ImportProfileCreate
+
+// UpdateImportProfileJSONRequestBody defines body for UpdateImportProfile for application/json ContentType.
+type UpdateImportProfileJSONRequestBody = ImportProfileUpdate
+
 // ApproveInstanceAccessJSONRequestBody defines body for ApproveInstanceAccess for application/json ContentType.
 type ApproveInstanceAccessJSONRequestBody = InstanceAccessChoice
 
@@ -14360,6 +14489,27 @@ type ServerInterface interface {
 	// ReleaseHold Release an administrative hold.
 	// (POST /workspaces/{workspaceId}/holds/{holdId}/release)
 	ReleaseHold(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, holdID openapi_types.UUID)
+	// ListImportProfiles List the import profiles that belong to the workspace.
+	// (GET /workspaces/{workspaceId}/import-profiles)
+	ListImportProfiles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// CreateImportProfile Add S3-compatible storage that imports in this workspace can read.
+	// (POST /workspaces/{workspaceId}/import-profiles)
+	CreateImportProfile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeleteImportProfile Delete an import profile and its credentials.
+	// (DELETE /workspaces/{workspaceId}/import-profiles/{importProfileId})
+	DeleteImportProfile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, importProfileID ImportProfilePath)
+	// GetImportProfile Read an import profile without its credentials.
+	// (GET /workspaces/{workspaceId}/import-profiles/{importProfileId})
+	GetImportProfile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, importProfileID ImportProfilePath)
+	// UpdateImportProfile Change an import profile or replace its credentials.
+	// (PATCH /workspaces/{workspaceId}/import-profiles/{importProfileId})
+	UpdateImportProfile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, importProfileID ImportProfilePath)
+	// TestImportProfile Test whether an import profile can list and read its storage.
+	// (POST /workspaces/{workspaceId}/import-profiles/{importProfileId}/test)
+	TestImportProfile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, importProfileID ImportProfilePath)
+	// ListImportSources List the storage that an import in this workspace can read.
+	// (GET /workspaces/{workspaceId}/import-sources)
+	ListImportSources(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// ListInstanceAccessRequests List the included members that wait for approval in grants on groups.
 	// (GET /workspaces/{workspaceId}/instance-access-requests)
 	ListInstanceAccessRequests(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListInstanceAccessRequestsParams)
@@ -23126,6 +23276,224 @@ func (siw *ServerInterfaceWrapper) ReleaseHold(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReleaseHold(w, r, workspaceID, holdID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListImportProfiles operation middleware
+func (siw *ServerInterfaceWrapper) ListImportProfiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListImportProfiles(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateImportProfile operation middleware
+func (siw *ServerInterfaceWrapper) CreateImportProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateImportProfile(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteImportProfile operation middleware
+func (siw *ServerInterfaceWrapper) DeleteImportProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importProfileId" -------------
+	var importProfileID ImportProfilePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importProfileId", r.PathValue("importProfileId"), &importProfileID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importProfileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteImportProfile(w, r, workspaceID, importProfileID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetImportProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetImportProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importProfileId" -------------
+	var importProfileID ImportProfilePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importProfileId", r.PathValue("importProfileId"), &importProfileID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importProfileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetImportProfile(w, r, workspaceID, importProfileID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateImportProfile operation middleware
+func (siw *ServerInterfaceWrapper) UpdateImportProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importProfileId" -------------
+	var importProfileID ImportProfilePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importProfileId", r.PathValue("importProfileId"), &importProfileID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importProfileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateImportProfile(w, r, workspaceID, importProfileID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestImportProfile operation middleware
+func (siw *ServerInterfaceWrapper) TestImportProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importProfileId" -------------
+	var importProfileID ImportProfilePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importProfileId", r.PathValue("importProfileId"), &importProfileID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importProfileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestImportProfile(w, r, workspaceID, importProfileID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListImportSources operation middleware
+func (siw *ServerInterfaceWrapper) ListImportSources(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListImportSources(w, r, workspaceID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33820,6 +34188,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/access/export", wrapper.ExportAccess)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/access/bulk/preview", wrapper.PreviewAccessBulk)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/access/bulk/apply", wrapper.ApplyAccessBulk)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/import-sources", wrapper.ListImportSources)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/import-profiles", wrapper.ListImportProfiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/import-profiles", wrapper.CreateImportProfile)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/import-profiles/{importProfileId}", wrapper.DeleteImportProfile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/import-profiles/{importProfileId}", wrapper.GetImportProfile)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/import-profiles/{importProfileId}", wrapper.UpdateImportProfile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/import-profiles/{importProfileId}/test", wrapper.TestImportProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-connections", wrapper.ListPanelConnections)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-connections", wrapper.CreatePanelConnection)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-connections/{connectionId}", wrapper.DeletePanelConnection)

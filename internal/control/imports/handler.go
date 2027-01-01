@@ -21,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/storage"
 )
 
 // presented reads imports, i, with their progress. Lines without a transfer have nothing of their own on its way.
@@ -140,7 +141,7 @@ func (handler *Handler) create(
 	}
 
 	// A missing profile is the caller's to correct now, not something to wait for.
-	if _, err := handler.shelf.Find(ctx, body.Profile); err != nil {
+	if _, err := handler.shelf.Find(ctx, workspace, body.Profile); err != nil {
 		return generated.AssetImport{}, err
 	}
 
@@ -258,6 +259,10 @@ func (handler *Handler) record(
 
 	if err == nil || !errors.Is(err, pgx.ErrNoRows) {
 		return known, err
+	}
+
+	if err := storage.Retain(ctx, tx, workspace, body.Profile); err != nil {
+		return uuid.Nil, err
 	}
 
 	var open int

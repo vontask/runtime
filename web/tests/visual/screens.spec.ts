@@ -992,6 +992,39 @@ const SCREENS: readonly Screen[] = [
             await expect(dialog.getByRole("button", {name: "Delete data"})).toBeEnabled();
         },
     },
+    {name: "import-profiles", path: `${base}/settings/imports`},
+    {name: "import-profiles-empty", path: `${base}/settings/imports`, overrides: {"import-profiles": EMPTY}},
+    {
+        name: "import-profile-new",
+        path: `${base}/settings/imports`,
+        act: async page => {
+            await page.getByRole("button", {name: "Add import profile"}).click();
+            await expect(page.getByRole("dialog").getByRole("button", {name: "Add import profile"})).toBeDisabled();
+        },
+    },
+    {
+        name: "import-profile-change",
+        path: `${base}/settings/imports`,
+        act: async page => {
+            await openAction(page, "Actions for panel-backups", "Change");
+            await page.getByLabel("Bucket").fill("other-backups");
+            await expect(page.getByRole("dialog").getByText("Enter both credentials again")).toBeVisible();
+        },
+    },
+    {
+        name: "import-profile-test",
+        path: `${base}/settings/imports`,
+        act: async page => {
+            await openAction(page, "Actions for panel-backups", "Test");
+            await page.getByRole("button", {name: "Run test"}).click();
+            await expect(page.getByText("The key lacks the permission s3:GetObject.")).toBeVisible();
+        },
+    },
+    {
+        name: "import-profile-delete",
+        path: `${base}/settings/imports`,
+        act: page => openAction(page, "Actions for panel-backups", "Delete"),
+    },
     {name: "registries", path: `${base}/settings/registries`},
     {name: "registries-empty", path: `${base}/settings/registries`, overrides: {registries: EMPTY}},
     {
@@ -1531,6 +1564,7 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "Import panel backup"}).click();
             await expect(page.getByLabel("Archive key")).toBeVisible();
+            await page.getByLabel("Import source").selectOption("panel-backups");
         },
     },
     {

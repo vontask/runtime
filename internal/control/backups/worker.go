@@ -642,7 +642,7 @@ func (handler *Handler) archiveStore(ctx context.Context, backup *backupRow) (as
 		return nil, fault.Conflict("backup_missing", "The original archive of this external backup is not available.")
 	}
 
-	return handler.sources.Find(ctx, *backup.ArchiveProfile)
+	return handler.sources.Find(ctx, backup.Workspace, *backup.ArchiveProfile)
 }
 
 func restoreCode(err error) string {

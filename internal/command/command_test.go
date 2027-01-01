@@ -24,6 +24,11 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 			}}
 		}
 
+		// The smallest test of an import profile failed, which the exit code tells.
+		if received.route.Operation.OperationID == "testImportProfile" {
+			return reply{body: map[string]any{"passed": true, "steps": []any{}}}
+		}
+
 		return automatic(received)
 	})
 
@@ -206,6 +211,11 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"template", "import", "-", "--scope", id, "--port", "7777"},
 		{"template", "import", "-", "--scope", id, "--template", id, "--preview"},
 		{"template", "use", id, id, id, "--env", id, "--version", "2", "--set", "motd=a=b", "--secret", "token=" + id},
+		{"import-profile", "sources"}, {"import-profile", "list"}, {"import-profile", "get", id},
+		{"import-profile", "create", "dvc", "--endpoint", "https://s3.example.com", "--bucket", "example",
+			"--access-key-id", "runtime", "--path-style"},
+		{"import-profile", "update", id, "--name", "models"}, {"import-profile", "test", id},
+		{"import-profile", "delete", id},
 		{"panel", "connections", "list"},
 		{"panel", "connections", "get", id},
 		{"panel", "connections", "create", "pterodactyl", "--product", "pterodactyl",

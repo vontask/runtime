@@ -12,7 +12,7 @@ import (
 
 	"github.com/vontask/runtime/internal/asset"
 	"github.com/vontask/runtime/internal/control/assets"
-	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/transfers"
 )
 
@@ -422,7 +422,7 @@ func (origin *origin) Open(ctx context.Context, offset int64) (io.ReadCloser, er
 	if err != nil {
 		code, message := asset.Explain(err, "s3:GetObject")
 
-		return nil, fault.Unavailable(code, message, err)
+		return nil, storage.Unavailable(code, message, err)
 	}
 
 	return body, nil

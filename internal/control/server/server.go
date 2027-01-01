@@ -141,6 +141,7 @@ func New(
 		vault.Holding(pool, identity.ClientSecrets, logger),
 		vault.Holding(pool, identity.AuthenticatorKeys, logger),
 		vault.Holding(pool, panelimports.CredentialShelf, logger),
+		vault.Holding(pool, storage.ImportCredentials, logger),
 		sealer.Holding(),
 	)
 	sealer.Protect(delivery.Guard)
@@ -171,8 +172,13 @@ func New(
 		pool, depot.Shelf(asset.PurposeAssets), settings.Assets.Limit, gate, carrier, governance.Intake{}, logger,
 	)
 
+	// Imports read what a workspace may use, which includes the profiles that it owns.
+	catalogue := storage.NewCatalogue(pool, depot, storage.Tenancy{
+		Vault: vault, Gate: gate, Networks: settings.Networks, Roots: settings.Roots,
+	})
+
 	intake := imports.NewHandler(pool, imports.Options{
-		Shelf: depot.Shelf(asset.PurposeImports), Assets: content, Transfers: carrier,
+		Shelf: catalogue, Assets: content, Transfers: carrier,
 		Entries: settings.Archives.Entries, Logger: logger,
 	})
 
@@ -240,7 +246,7 @@ func New(
 	})
 
 	archives := backups.NewHandler(pool, backups.Options{
-		Shelf: depot.Shelf(asset.PurposeBackups), Sources: depot.Shelf(asset.PurposeImports),
+		Shelf: depot.Shelf(asset.PurposeBackups), Sources: catalogue,
 		Transfers: carrier, Entries: settings.Archives.Entries, Bytes: settings.Archives.Bytes, Logger: logger,
 		QueueRestore: func(
 			ctx context.Context, tx pgx.Tx, workspace, instance uuid.UUID, payload protocol.Restore, running bool,
@@ -313,6 +319,7 @@ func New(
 		registriesHandler:   shelves,
 		templatesHandler:    templateHandler,
 		storageHandler:      storage.NewHandler(depot),
+		catalogueHandler:    catalogue,
 		sessionsHandler:     sessionHandler,
 		transfersHandler:    carrier,
 		importsHandler:      intake,

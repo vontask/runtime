@@ -90,8 +90,14 @@ func (cli *console) assetImport() *cobra.Command {
 				return err
 			}
 
+			source, err := cli.importSource(ctx, api, space, profile)
+
+			if err != nil {
+				return err
+			}
+
 			started, err := fetch[client.AssetImport](api.CreateAssetImport(ctx, space, client.AssetImportCreate{
-				Profile: profile, Commit: found.commit, Label: new(first(label, found.commit[:shortCommit])),
+				Profile: source, Commit: found.commit, Label: new(first(label, found.commit[:shortCommit])),
 				DryRun: &trial, Pointers: pointers,
 			}))
 
@@ -112,7 +118,7 @@ func (cli *console) assetImport() *cobra.Command {
 
 	flags := cmd.Flags()
 
-	flags.StringVar(&profile, "profile", "", "storage profile with read access to the DVC remote")
+	flags.StringVar(&profile, "profile", "", "import source for the DVC remote, such as dvc or workspace:dvc")
 	flags.StringVar(&commit, "commit", "HEAD", "commit, branch, or tag to read")
 	flags.StringVar(&remote, "remote", "", "DVC remote that the profile stands for (default the repository's)")
 	flags.StringVar(&chosen.scope, "scope", "", "scope that receives the assets")

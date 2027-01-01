@@ -46,7 +46,7 @@ var purposes = []struct {
 	{access.EnvironmentManage, "Create, rename, and archive environments"},
 	{access.AgentRead, "Read agents and the capacity of machines"},
 	{access.AgentManage, "Enrol, cordon, rename, and revoke agents"},
-	{access.WorkspaceManage, "Rename the workspace"},
+	{access.WorkspaceManage, "Rename the workspace, and manage its panel connections and import profiles"},
 	{access.BackupRead, "Read backups, restores, and backup policies"},
 	{access.BackupCreate, "Back up instances and import backups"},
 	{access.BackupRestore, "Restore backups"},

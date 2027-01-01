@@ -249,9 +249,12 @@ truth for `storage check`.
 
 Creation and restoration fail with `storage_missing` when the assigned profile has no `backups` credentials, and fail
 without writing anything when the profile has moved or is unavailable. A profile used as the source of an imported panel
-backup is read through the `imports` purpose, which permits only listing and reading. A local profile cannot be an import
-source, and a profile with only `backups` credentials cannot be used as one. A handover writes only to a profile with
-`backups` credentials, either the assigned profile or the one named in its request.
+backup is read through the `imports` purpose, which permits only listing and reading. It is either a profile that the
+operator lets the workspace use or an [import profile of the workspace](file-transfers.md#import-profiles), and the
+workspace of the backup decides which one a reference means. An external backup keeps the import profile of its
+workspace from being deleted until the backup is handed over or its record is deleted. A local profile cannot be an
+import source, and a profile with only `backups` credentials cannot be used as one. A handover writes only to a profile
+with `backups` credentials, either the assigned profile or the one named in its request.
 
 ## Fleet management
 

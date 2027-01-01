@@ -83,6 +83,41 @@ Two further settings of a profile are useful with browsers and separate networks
 agents and browsers use if they cannot reach `endpoint`. `direct_uploads: true` lets browsers send large files straight
 to the storage, which also requires a CORS rule in the bucket for the address of your dashboard.
 
+## Importing from other storage
+
+To import files of another system, such as the backups of a panel or a [DVC repository](/docs/runtime/integrations/dvc),
+Runtime needs to read its bucket. Each workspace can add import profiles for this purpose under **Settings** and
+**Import profiles**, or with `runtime import-profile create`. This requires the permission to change workspace settings.
+
+Runtime never writes to this storage. It encrypts the credentials and does not show them again. If you change anything
+except the name of a profile, enter both credentials again. You can delete a profile when no unfinished import and no
+imported backup needs it. Backups that you have handed over to Runtime do not count.
+
+Everyone who may import in the workspace can use its profiles. Limit the key to the bucket, and set a prefix if the
+bucket also contains files that they should not read.
+
+If a profile is refused with `address_forbidden`, its endpoint is in a private network. The operator can allow the
+network with `RUNTIME_DELIVERY_NETWORKS`, as for [webhooks](/docs/runtime/integrations/webhooks).
+
+Operators can also offer storage with `imports` credentials in the configuration file above. Every workspace can read it
+unless the profile lists the IDs of the workspaces that may:
+
+```yaml
+profiles:
+  previous-panel:
+    kind: s3
+    region: eu-west-1
+    bucket: example-panel-backups
+    workspaces: [0190a5c8-7f3e-7cc1-9d2b-3f1a5b6c7d8e]
+    credentials:
+      imports:
+        access_key_id: example
+        secret_key_file: /run/secrets/panel-read
+```
+
+Set this list on every such profile if several teams or customers share the installation. `runtime workspace get` shows
+the ID of a workspace.
+
 ## Permissions of the key
 
 Create a key that can access only this bucket:
