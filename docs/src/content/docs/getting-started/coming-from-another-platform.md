@@ -69,7 +69,7 @@ all of them together.
 | --- | --- |
 | Node with Wings | Machine with an [agent](/docs/runtime/concepts/agents) |
 | Server | Instance of an application |
-| Egg | Template with versions. An exported Egg [can be imported](/docs/runtime/configuration), with a report of what could not be converted |
+| Egg | Template with versions. An exported Egg [can be imported](/docs/runtime/configuration/importing-eggs), with a report of what could not be converted |
 | Startup variables | Variables, which groups and environments can share |
 | Console and file manager | Console and files of an instance, with their own permissions |
 | Subusers | Roles for a workspace, a group, an application, or one instance |

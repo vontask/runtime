@@ -3,7 +3,7 @@ title: External secret stores
 description: Keeping secret values in a separate secret manager and letting Runtime read them when needed.
 status: planned
 sidebar:
-    order: 10
+    order: 90
 ---
 
 Runtime already stores encrypted secrets with immutable versions, audited reveal, and rotation. Reading secret values

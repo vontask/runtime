@@ -1,0 +1,173 @@
+---
+title: Patches
+description: How to change a few values in an inherited file without copying it, and how to notice when the original has changed.
+status: available
+sidebar:
+    order: 2
+---
+
+import { Image } from "astro:assets";
+import editorDark from "../../../assets/patch-editor-dark.png";
+import editorLight from "../../../assets/patch-editor-light.png";
+
+A group provides a configuration file of 200 lines, and one application needs a different number in it. If you copy the
+file, the copy stops following the group: a correction in the original never reaches it. A patch states only the
+difference. Runtime applies it to whatever the group provides at the time, so all other lines stay shared.
+
+Patches work on YAML, JSON, TOML, and properties files. Runtime reads the structure of the file and changes the value at
+a path of keys, which makes a patch independent of line numbers and indentation. Comments and the order of keys are
+kept.
+
+## A first patch
+
+The group `shop` provides this file:
+
+```toml patch-base
+# Shared by every part of the shop.
+[log]
+level = "info"
+
+[queue]
+poll-seconds = 30
+```
+
+The worker should look for work more often. Its patch contains one operation:
+
+```runtime-config
+operations:
+  - op: set
+    path: [queue, poll-seconds]
+    value: 5
+    expect: 30
+```
+
+The worker then receives this file, and every other application still receives the original:
+
+```toml patch-result
+# Shared by every part of the shop.
+[log]
+level = "info"
+
+[queue]
+poll-seconds = 5
+```
+
+Save the patch as `worker-patch.yaml` and publish it under the path of the file that it changes:
+
+```cli
+runtime apply shop/worker config/service.toml --kind patch -f worker-patch.yaml -m "Look for work more often"
+```
+
+Then check the result, which needs no deployment:
+
+```cli
+runtime effective content shop/worker config/service.toml --env production
+```
+
+In the dashboard, open the file in the application's **Configuration**, choose **Override** at the application, and then
+**Patch**. Keys are separated with dots there:
+
+<Image
+    class="screenshot light:sl-hidden"
+    src={editorDark}
+    alt="The patch editor in the dashboard, which sets queue.poll-seconds to 5 only if it currently is 30"
+/>
+<Image
+    class="screenshot dark:sl-hidden"
+    src={editorLight}
+    alt="The patch editor in the dashboard, which sets queue.poll-seconds to 5 only if it currently is 30"
+/>
+
+## Noticing a changed original
+
+`expect` records the value on which your decision was based. It is optional, and worth the extra line whenever your value
+depends on the original. Suppose that somebody changes the shared interval to 2 seconds. A worker that is held at 5 was
+meant to be the fast one and is now the slow one, and without `expect` nobody would notice.
+
+With it, the change to the group cannot be published until somebody has looked at the patch:
+
+```toml patch-base
+[queue]
+poll-seconds = 2
+```
+
+```runtime-config
+operations:
+  - op: set
+    path: [queue, poll-seconds]
+    value: 5
+    expect: 30
+```
+
+```text patch-error
+patch_conflict
+```
+
+The message names the application, the file, and the path. Put the change to the group and the corrected patch into one
+draft, and both are published together. To state that a key must not exist yet, use `expectAbsent: true` instead.
+
+## Lists
+
+Runtime offers no way to address "the third item" of a list, because an item that somebody inserts above it would
+silently redirect your patch. Choose the item by its content instead:
+
+```yaml patch-base
+servers:
+  - name: sydney
+    weight: 10
+  - name: frankfurt
+    weight: 10
+```
+
+```runtime-config
+operations:
+  - op: set
+    path: [servers, {match: {name: frankfurt}}, weight]
+    value: 30
+  - op: append
+    path: [servers]
+    value: {name: virginia, weight: 10}
+```
+
+```yaml patch-result
+servers:
+  - name: sydney
+    weight: 10
+  - name: frankfurt
+    weight: 30
+  - name: virginia
+    weight: 10
+```
+
+The patch fails if no item or more than one matches. If the items have nothing that identifies them, set the whole list.
+
+## Several patches on one file
+
+Each place can hold one patch for a file in general and one for each environment. They apply in the order of the
+layers, and each works on the result of the one before. A value set for `shop/worker` in production therefore wins over
+one that `shop/worker` sets in general.
+
+If a more specific place provides the whole file, that file replaces everything before it, including earlier patches.
+
+## Files that the application owns
+
+Some applications create their configuration on the first start and rewrite it later, as many game servers do. A file
+entry would overwrite their changes with every deployment. For such files, the workload has `settings`, which change
+values in the live file before each start and leave the rest alone:
+
+```yaml
+settings:
+  - path: server.properties
+    patch:
+      operations:
+        - op: set
+          path: [max-players]
+          value: ${max-players}
+```
+
+Settings differ from patches in several ways. They need no inherited file and create a missing one. They cannot use
+`expect`, and a rollback does not restore the file. They refuse secrets, because the value would remain in a file that
+Runtime does not manage.
+
+[Patch reference](/docs/runtime/configuration/patch-reference) describes every operation, each format's particularities,
+and the reasons for which a patch can fail.

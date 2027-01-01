@@ -633,7 +633,7 @@ capabilities they describe, so this milestone advances with every other one.
 - [x] Getting started: introduction, installation, first deployment, backup and upgrade, and coming from other
   platforms
 - [x] Concepts: workspaces, groups, applications, instances, environments, inheritance, revisions, and releases
-- [ ] Configuration: files, patches, variables, secrets, assets, templates, resolution, and provenance
+- [x] Configuration: files, patches, variables, secrets, assets, templates, resolution, and provenance
 - [ ] Deployment: releases, rollouts, readiness, hooks, rollback, recovery, and each provider
 - [ ] Applications: limits, networking, console, files, and native hosting
 - [ ] Loop: policies, ownership, conflicts, safeguards, discovery, and worked examples
@@ -641,7 +641,8 @@ capabilities they describe, so this milestone advances with every other one.
 - [ ] Security: sign-in, permissions, approvals, the audit log, agent trust, and disconnected operation
 - [ ] Integrations: continuous integration, webhooks, object storage, panels, and MCP
 - [ ] Troubleshooting by symptom, with every error code that people can meet
-- [ ] Complete examples for a web service, a worker, a chat bot, a scheduled job, and a game server
+- [ ] **Partial:** Complete examples for a web service, a worker, a chat bot, a scheduled job, and a game server. The
+  web service, scheduled job, and game server have pages
 
 **Developer experience**
 

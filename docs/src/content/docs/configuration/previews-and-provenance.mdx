@@ -1,0 +1,80 @@
+---
+title: Previews and provenance
+description: How to see exactly what an application would receive, and which place and revision each value comes from.
+status: available
+sidebar:
+    order: 10
+---
+
+import { Image } from "astro:assets";
+import provenanceDark from "../../../assets/provenance-dark.png";
+import provenanceLight from "../../../assets/provenance-light.png";
+
+With shared files, patches, and environments, the configuration of an application is the result of a calculation.
+Runtime shows that result for every application and environment, before and after a change, and names every entry that
+contributed to it. None of this needs a deployment.
+
+## In the dashboard
+
+Open an application, choose an environment at the top, and then **Configuration**. Select a file, a variable, or **How it
+runs** to see its layers, with the most specific one on top, and the result beneath them:
+
+<Image
+    class="screenshot light:sl-hidden"
+    src={provenanceDark}
+    alt="The layers of config/service.toml: shop provides the file, and worker patches values in it, both in revision 16"
+/>
+<Image
+    class="screenshot dark:sl-hidden"
+    src={provenanceLight}
+    alt="The layers of config/service.toml: shop provides the file, and worker patches values in it, both in revision 16"
+/>
+
+Here the group `shop` provides the file and the worker patches it, both since revision 16. No other place has a say.
+
+## With the client
+
+`effective show` lists everything that an application receives:
+
+```cli
+runtime effective show shop/worker --env production
+```
+
+`effective content` prints one file after all patches. Variables keep their names, so their values, including secrets,
+do not appear:
+
+```cli
+runtime effective content shop/worker config/service.toml --env production
+```
+
+`effective explain` answers where something comes from:
+
+```cli
+runtime effective explain shop/worker config/service.toml --env production
+```
+
+```text
+SCOPE        KIND   FROM         ENVIRONMENT ID  MANDATORY
+shop         file   revision 16                  false
+shop/worker  patch  revision 16                  false
+```
+
+The entries are listed in the order in which they applied.
+
+## Another point in time
+
+All of these commands take two options. `--draft` shows the result as it would be with a draft, and `--revision` as it
+was at an earlier revision:
+
+```cli
+runtime effective content shop/web config/service.toml --env production --revision 16
+```
+
+After an incident, the two answer what exactly an application was told before and after a change.
+`runtime revision list` names the author and message of each revision.
+
+## What these views do not show
+
+They show the published configuration, and not what runs. An application that has not been deployed since still has the
+earlier files. They also do not show values that exist only on a machine, such as an assigned port, or anything that the
+application has written itself.
