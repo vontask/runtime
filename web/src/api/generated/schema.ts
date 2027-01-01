@@ -11964,7 +11964,7 @@ export interface components {
              * @description The position after the last line.
              */
             next: number;
-            /** @description Output before these lines had already been deleted. */
+            /** @description Output directly before these lines may be missing, because it was deleted before it could be read. */
             lost: boolean;
             /** @description More output precedes these lines. Read it with `before` set to the first line's position. */
             earlier: boolean;
@@ -11983,7 +11983,7 @@ export interface components {
             text: string;
             /**
              * Format: int64
-             * @description Lines that were not kept because the application wrote too quickly. `text` is then empty.
+             * @description Lines that were counted but not recorded, usually because the application wrote too quickly. `text` is then empty.
              */
             dropped: number;
         };

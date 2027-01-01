@@ -390,13 +390,7 @@ func TestConsoleAcrossServers(t *testing.T) {
 
 	// A flood reaches somebody who reads it completely as numbers that only increase, and what is missing was counted.
 	e.command(operator, "flood")
-	number, dropped, missing, others := int64(0), int64(0), int64(0), int64(0)
-	var account []string
-	balance := func(place string) {
-		if difference := missing - dropped; difference != 0 {
-			account = append(account, fmt.Sprintf("%s: %+d", place, difference))
-		}
-	}
+	flood := tally{}
 	var refused []string
 	calm := make(chan struct{})
 	probes := make(chan struct{})
@@ -414,38 +408,19 @@ func TestConsoleAcrossServers(t *testing.T) {
 			}
 		}
 	}()
-	code := c.lines(3*time.Minute, func(line generated.ConsoleLine) bool {
-		dropped += line.Dropped
-		if value, err := strconv.ParseInt(line.Text, 10, 64); err == nil {
-			if value <= number {
-				t.Fatalf("%d came after %d", value, number)
-			}
-			missing += value - number - 1
-			number = value
-			balance(line.Text)
-			return false
-		}
-		if line.Dropped > 0 {
-			return false
-		}
-		others++
-		// What follows the numbers is "flooded" and one answer for each question, up to this one.
-		if index, found := strings.CutPrefix(line.Text, "heard calm "); found && number > 0 {
-			questions, _ := strconv.ParseInt(index, 10, 64)
-			missing += 1500000 - number + 1 + questions - others
-			balance(fmt.Sprintf("end after %d, with %d questions and %d others", number, questions, others))
-			return true
-		}
-		return false
-	})
+	code := c.lines(3*time.Minute, flood.visit)
 	close(calm)
 	<-probes
 	if code != "" {
 		t.Fatalf("the flood ended the stream: %s", code)
 	}
-	t.Logf("flood: %d of about 1500000 lines dropped and counted", dropped)
-	if missing != dropped {
-		t.Errorf("%d lines are missing, but %d were counted. Refused: %q. First differences: %q. Last: %q", missing, dropped,
+	if flood.disorder != "" {
+		t.Fatal(flood.disorder)
+	}
+	t.Logf("flood: %d of about %d lines dropped and counted", flood.dropped, floodLength)
+	if account := flood.account; flood.missing != flood.dropped {
+		t.Errorf("%d lines are missing, but %d were counted. Refused: %q. First differences: %q. Last: %q",
+			flood.missing, flood.dropped,
 			refused, account[:min(5, len(account))], account[max(0, len(account)-3):])
 		// Which of the two ends lacks the lines tells whether the engine, the agent's log, or the stream lost them.
 		kept := controltest.Expect[generated.ConsoleOutput](t, operator, 200, get, e.instance+"/console/history?limit=15", nil)

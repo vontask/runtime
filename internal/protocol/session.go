@@ -91,7 +91,8 @@ type Line struct {
 
 	Text string `json:"text"`
 
-	// Dropped counts lines that were not recorded here because the application wrote too quickly. Text is then empty.
+	// Dropped counts lines that were not recorded here, usually because the application wrote too quickly. Text is then
+	// empty.
 	Dropped int64 `json:"dropped,omitempty"`
 }
 
@@ -102,7 +103,7 @@ type Output struct {
 	// Next is the position to continue from.
 	Next int64 `json:"next"`
 
-	// Lost is true when output before these lines had already been deleted.
+	// Lost is true when output directly before these lines may be missing, because it was deleted before it was read.
 	Lost bool `json:"lost,omitempty"`
 
 	// Earlier is true when a search stopped before the oldest line.

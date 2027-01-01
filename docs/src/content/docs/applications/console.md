@@ -27,7 +27,9 @@ For each instance, the agent keeps the latest 8 MiB, and nothing older than 7 da
 you need it longer or want to search several applications together, send it from the application to a logging system of
 its own.
 
-An application that prints more than about 1 MiB a second loses lines. The console then shows how many.
+An application that prints more than about 1 MiB a second loses lines. The console then shows how many. It also marks
+places where output may be missing because it was deleted before the agent could read it, for example when a container
+was replaced while the agent was not running.
 
 Programs often hold back output when they are not connected to a terminal, so that it appears late or not at all. Many
 languages have a setting for this. For Python, it is the environment variable `PYTHONUNBUFFERED=1`.

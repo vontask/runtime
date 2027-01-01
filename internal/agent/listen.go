@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -38,9 +39,20 @@ const (
 
 // Teller is implemented by a provider that declares the output capability.
 type Teller interface {
-	// Follow passes on what the application has written after a time, and then what it writes, until it exits or the
-	// context ends. It returns nil once the application has exited and everything was passed on.
+	// Follow passes on what the application has written from a time on, and then what it writes, until it exits or the
+	// context ends. It begins with the first line that has the time itself, if that line is still kept. Every line is
+	// passed on in order, and one whose text cannot be given is passed on as dropped. It returns nil once no more
+	// output follows.
 	Follow(ctx context.Context, instance string, after time.Time, tell func(line protocol.Line) error) error
+}
+
+// register keeps the output of one application and how far recording has come.
+type register interface {
+	Last() console.Mark
+
+	Record(line protocol.Line, mark console.Mark) error
+
+	Break(at time.Time) error
 }
 
 // audience records the output of every application on this machine. Recording does not depend on anybody watching, so
@@ -145,6 +157,10 @@ func (agent *Agent) attend(ctx context.Context, item *instance, followers *sync.
 	followers.Go(func() {
 		err := agent.transcribe(ctx, teller, item, current.log)
 
+		if err == nil {
+			err = agent.conclude(ctx, provider, item.id, observed.Process, current.log)
+		}
+
 		if err != nil && ctx.Err() == nil {
 			agent.logger.Warn("Following console output failed and will be retried.", "instance", item.id)
 		}
@@ -157,6 +173,31 @@ func (agent *Agent) attend(ctx context.Context, item *instance, followers *sync.
 			}
 		})
 	})
+}
+
+// conclude notes that a process was heard to its end. An engine also ends the stream when it cannot read its own log
+// any further. The process is still running then, and what it writes next must be followed as well.
+func (agent *Agent) conclude(
+	ctx context.Context,
+	provider Provider,
+	instance, process string,
+	log *console.Log,
+) error {
+	scope, cancel := context.WithTimeout(ctx, observing)
+
+	defer cancel()
+
+	observed, err := provider.Observe(scope, instance)
+
+	if err != nil {
+		return err
+	}
+
+	if observed.Process == process && observed.running() {
+		return errors.New("the engine ended the output of a running application")
+	}
+
+	return log.Finish()
 }
 
 // transcribe reads the same rendition as crash reporting. Never start an unfiltered recording when it is unavailable.
@@ -209,14 +250,14 @@ func (agent *Agent) masks(item *instance) ([]string, error) {
 	return engine.Masks(tree)
 }
 
-// limiter allows a steady rate with bursts and counts what exceeds it.
+// limiter allows a steady rate with bursts.
 type limiter struct {
 	allowance float64
 	filled    time.Duration
-	dropped   int64
 
-	// at is when the last dropped line was written.
-	at time.Time
+	// dropped counts the lines that are not recorded, and at is when the last of them was written.
+	dropped int64
+	at      time.Time
 }
 
 func (limiter *limiter) admit(now time.Duration, size int) bool {
@@ -226,8 +267,6 @@ func (limiter *limiter) admit(now time.Duration, size int) bool {
 	limiter.filled = now
 
 	if cost > limiter.allowance {
-		limiter.dropped++
-
 		return false
 	}
 
@@ -237,33 +276,40 @@ func (limiter *limiter) admit(now time.Duration, size int) bool {
 }
 
 // follow records output no faster than a fixed rate. What exceeds it is counted instead, because an application must
-// not be able to occupy the disk of its machine through its console.
+// not be able to occupy the disk of its machine through its console. Every line is either recorded or counted, and the
+// position that is stored with it says so. After an interruption the provider therefore repeats exactly what was lost.
 func (agent *Agent) follow(
 	ctx context.Context,
 	teller Teller,
 	instance string,
-	log *console.Log,
+	log register,
 	filter func(*protocol.Line) error,
 ) error {
-	last := log.Last()
+	anchor := log.Last()
+
+	position := anchor
+	repeats := 0
+	joined := anchor.At.IsZero()
 	limiter := limiter{allowance: swell, filled: agent.clock.Elapsed()}
 
 	var recording sync.Mutex
 
+	// A failure keeps the count, which is not part of the stored position either.
 	settle := func() error {
 		if limiter.dropped == 0 {
 			return nil
 		}
 
-		// The time of the output itself, because recording continues after the newest time that was stored.
-		line := protocol.Line{At: limiter.at, Dropped: limiter.dropped}
+		if err := log.Record(protocol.Line{At: limiter.at, Dropped: limiter.dropped}, position); err != nil {
+			return err
+		}
 
 		limiter.dropped = 0
 
-		return log.Append(line)
+		return nil
 	}
 
-	scope, cancel := context.WithCancel(ctx)
+	scope, cancel := context.WithCancelCause(ctx)
 
 	var settling sync.WaitGroup
 
@@ -272,30 +318,61 @@ func (agent *Agent) follow(
 		for pause(scope, agent.clock, listening) {
 			recording.Lock()
 
-			_ = settle()
+			err := settle()
 
 			recording.Unlock()
+
+			// Following again reports the failure and reads what could not be counted once more.
+			if err != nil {
+				cancel(err)
+
+				return
+			}
 		}
 	})
 
-	err := teller.Follow(ctx, instance, last, func(line protocol.Line) error {
+	err := teller.Follow(scope, instance, anchor.At, func(line protocol.Line) error {
 		recording.Lock()
 
 		defer recording.Unlock()
 
-		// A provider may repeat the last line, because its filter includes the time it is given.
-		if !line.At.After(last) {
-			return nil
-		}
-
 		size := len(line.Text) + 32
 
+		// A repeated line passes the filter too, because a secret may continue in the line after it.
 		if err := filter(&line); err != nil {
 			return err
 		}
 
-		if !limiter.admit(agent.clock.Elapsed(), size) {
+		if !joined && !line.At.IsZero() {
+			joined = true
+
+			// The provider begins with the lines at the stored time. Only those that were handled already are repeated.
+			if line.At.Equal(anchor.At) {
+				repeats = anchor.Count
+			} else if !anchor.Ended {
+				if err := log.Break(line.At); err != nil {
+					return err
+				}
+			}
+		}
+
+		if repeats > 0 {
+			repeats--
+
+			return nil
+		}
+
+		next := position.Advance(line.At)
+
+		// Nobody knows when it was written, so it takes the newest time that is known.
+		if line.At = cmp.Or(line.At, position.At); line.At.IsZero() {
+			line.At = agent.clock.Now()
+		}
+
+		if line.Dropped > 0 || !limiter.admit(agent.clock.Elapsed(), size) {
+			limiter.dropped += max(line.Dropped, 1)
 			limiter.at = line.At
+			position = next
 
 			return nil
 		}
@@ -304,13 +381,21 @@ func (agent *Agent) follow(
 			return err
 		}
 
-		return log.Append(line)
+		if err := log.Record(line, next); err != nil {
+			return err
+		}
+
+		position = next
+
+		return nil
 	})
 
-	cancel()
+	failure := context.Cause(scope)
+
+	cancel(nil)
 	settling.Wait()
 
-	return errors.Join(err, settle())
+	return errors.Join(err, failure, settle())
 }
 
 func (audience *audience) update(change func()) {

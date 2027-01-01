@@ -5818,7 +5818,7 @@ type ConsoleCommand struct {
 type ConsoleLine struct {
 	At time.Time `json:"at"`
 
-	// Dropped Lines that were not kept because the application wrote too quickly. `text` is then empty.
+	// Dropped Lines that were counted but not recorded, usually because the application wrote too quickly. `text` is then empty.
 	Dropped int64 `json:"dropped"`
 
 	// Position Increases by an arbitrary amount from line to line.
@@ -5838,7 +5838,7 @@ type ConsoleOutput struct {
 	Earlier bool          `json:"earlier"`
 	Lines   []ConsoleLine `json:"lines"`
 
-	// Lost Output before these lines had already been deleted.
+	// Lost Output directly before these lines may be missing, because it was deleted before it could be read.
 	Lost bool `json:"lost"`
 
 	// Next The position after the last line.

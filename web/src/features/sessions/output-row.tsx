@@ -105,8 +105,8 @@ function MissingRow({row}: {readonly row: ConsoleRow}): ReactElement {
     return (
         <p className="border-y border-dashed border-edge py-1 font-sans text-note text-ink-soft">
             {row.kind === "dropped"
-                ? `${countLines(row.count)} missing here. The application wrote faster than Runtime could record.`
-                : "Some output is missing here. It was deleted to make room before this page could read it."}
+                ? `${countLines(row.count)} missing here. They were counted but not recorded.`
+                : "Output may be missing here. It was deleted to make room before it could be read."}
         </p>
     );
 }

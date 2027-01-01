@@ -38,7 +38,7 @@ func TestConsoleContinuesAfterInterruption(test *testing.T) {
 		test.Errorf("follow: %d %s", result.code, result.errors)
 	}
 
-	if result.output != strings.Repeat("red \n[12 lines were not kept, because they came too quickly]\n", 2) {
+	if result.output != strings.Repeat("red \n[12 lines were counted but not recorded]\n", 2) {
 		test.Errorf("output: %q", result.output)
 	}
 

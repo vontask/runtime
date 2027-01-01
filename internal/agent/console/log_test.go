@@ -61,7 +61,7 @@ func TestLogContinuesFromAPosition(t *testing.T) {
 	_, _ = file.WriteString("18000000000")
 	_ = file.Close()
 	log = openLog(t, directory, 1<<20)
-	if !log.Last().Equal(origin.Add(4)) {
+	if !log.Last().At.Equal(origin.Add(4)) {
 		t.Errorf("last = %v", log.Last())
 	}
 	add(t, log, 5, "five")

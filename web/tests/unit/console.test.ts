@@ -136,6 +136,15 @@ describe("ConsoleBuffer", () => {
         expect(buffer.view().rows.length).toBeLessThanOrEqual(2);
     });
 
+    it("shows missing output in front of the older lines that follow it", () => {
+        const buffer = new ConsoleBuffer({rows: 10, characters: 1000});
+
+        buffer.append(lines(5, 1), false);
+        buffer.prepend(lines(3, 2, {lost: true, earlier: true}));
+
+        expect(buffer.view().rows.map(({kind}) => kind)).toEqual(["lost", "line", "line", "line"]);
+    });
+
     it("shows missing output where it belongs", () => {
         const buffer = new ConsoleBuffer(limits);
         const [first, second, third] = lines(1, 3).lines;

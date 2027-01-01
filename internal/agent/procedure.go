@@ -65,6 +65,10 @@ type transcript struct {
 }
 
 func (text *transcript) add(line protocol.Line) error {
+	if line.Dropped > 0 {
+		return nil
+	}
+
 	text.mutex.Lock()
 
 	defer text.mutex.Unlock()

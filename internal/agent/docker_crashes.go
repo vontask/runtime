@@ -238,6 +238,10 @@ func (docker *Docker) Recall(ctx context.Context, exit Exit) (string, error) {
 	size := 0
 
 	err = separateLog(output, func(line protocol.Line) error {
+		if line.Dropped > 0 {
+			return nil
+		}
+
 		// Half a line could hold half a secret, which nothing would recognise.
 		if len(line.Text) > draught {
 			line.Text = "(a line that is too long was left out)"

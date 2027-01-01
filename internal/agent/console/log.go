@@ -38,7 +38,35 @@ const (
 	markError = 'E'
 
 	markDropped = 'D'
+
+	// markLost precedes output that may not follow what was stored before it, and markEnded follows the output of an
+	// application that has exited.
+	markLost = 'L'
+
+	markEnded = 'F'
 )
+
+// Mark says how far the output of an application was handled. Several lines can have the same time, and the times of
+// its two streams are not always in order, so a time alone does not identify a line.
+type Mark struct {
+	// At is the newest time of any line that was handled.
+	At time.Time
+
+	// Count is how many lines were handled from the first one with that time on.
+	Count int
+
+	// Ended is true when the application exited and everything that it had written was handled.
+	Ended bool
+}
+
+// Advance returns the mark after one more line.
+func (mark Mark) Advance(at time.Time) Mark {
+	if at.After(mark.At) {
+		return Mark{At: at, Count: 1}
+	}
+
+	return Mark{At: mark.At, Count: mark.Count + 1}
+}
 
 // Log stores one record per line. A position is the number of bytes written before a line since the log was created, so
 // it stays valid while older files are deleted.
@@ -52,7 +80,10 @@ type Log struct {
 	starts []int64
 	file   *os.File
 	end    int64
-	last   time.Time
+
+	// last is the time of the newest record, and mark what the newest record says about how far recording has come.
+	last time.Time
+	mark Mark
 
 	// changed is closed and replaced after every write.
 	changed chan struct{}
@@ -122,7 +153,7 @@ func (log *Log) resume() error {
 
 	log.end = start + int64(complete)
 
-	for index := len(log.starts) - 1; index >= 0 && log.last.IsZero(); index-- {
+	for index := len(log.starts) - 1; index >= 0 && log.mark.At.IsZero(); index-- {
 		if index < len(log.starts)-1 {
 			if content, err = os.ReadFile(log.locate(log.starts[index])); err != nil {
 				return fmt.Errorf("read console log: %w", err)
@@ -131,8 +162,16 @@ func (log *Log) resume() error {
 			content = content[:complete]
 		}
 
-		if lines := decode(content, 0); len(lines) > 0 {
-			log.last = lines[len(lines)-1].At
+		for _, found := range slices.Backward(decode(content, 0)) {
+			if log.last.IsZero() {
+				log.last = found.line.At
+			}
+
+			if !found.mark.At.IsZero() {
+				log.mark = found.mark
+
+				break
+			}
 		}
 	}
 
@@ -156,30 +195,56 @@ func (log *Log) Close() error {
 	return err
 }
 
-// Last returns the time of the newest line, or the zero time when there is none.
-func (log *Log) Last() time.Time {
+// Last returns how far recording has come, or the zero mark when nothing is stored.
+func (log *Log) Last() Mark {
 	log.mutex.Lock()
 
 	defer log.mutex.Unlock()
 
-	return log.last
+	return log.mark
 }
 
-// Append stores one line, in parts when it is long.
+// Append stores one line that follows all others in time.
 func (log *Log) Append(line protocol.Line) error {
-	mark := byte(markOutput)
+	return log.Record(line, Mark{At: line.At, Count: 1})
+}
+
+// Record stores one line, in parts when it is long, and how far recording has come with it. Both are written together,
+// so an interruption can neither skip a line nor repeat one. Only a line in parts may have some of them repeated.
+func (log *Log) Record(line protocol.Line, mark Mark) error {
+	kind := byte(markOutput)
 	text := strings.TrimRight(line.Text, "\r\n")
 
 	switch {
 	case line.Dropped > 0:
-		mark = markDropped
+		kind = markDropped
 		text = strconv.FormatInt(line.Dropped, 10)
 	case line.Stream == "stderr":
-		mark = markError
+		kind = markError
 	}
 
 	text = strings.ReplaceAll(strings.ToValidUTF8(text, "\uFFFD"), "\n", " ")
 
+	return log.store(line.At, kind, text, mark)
+}
+
+// Break notes that output may be missing before the next line.
+func (log *Log) Break(at time.Time) error {
+	return log.store(at, markLost, "", Mark{})
+}
+
+// Finish notes that the application has exited and that everything it had written is stored.
+func (log *Log) Finish() error {
+	mark := log.Last()
+
+	if mark.At.IsZero() || mark.Ended {
+		return nil
+	}
+
+	return log.store(mark.At, markEnded, "", mark)
+}
+
+func (log *Log) store(at time.Time, kind byte, text string, mark Mark) error {
 	log.mutex.Lock()
 
 	defer log.mutex.Unlock()
@@ -187,6 +252,8 @@ func (log *Log) Append(line protocol.Line) error {
 	if log.file == nil {
 		return fs.ErrClosed
 	}
+
+	mark.Ended = kind == markEnded
 
 	for {
 		part := text
@@ -197,8 +264,15 @@ func (log *Log) Append(line protocol.Line) error {
 
 		text = text[len(part):]
 
-		record := strconv.AppendInt(nil, line.At.UnixNano(), 10)
-		record = append(record, ' ', mark, ' ')
+		reached := mark
+
+		// The line is not stored until its last part is.
+		if text != "" {
+			reached = Mark{}
+		}
+
+		record := stamp(at, reached)
+		record = append(record, ' ', kind, ' ')
 		record = append(record, part...)
 		record = append(record, '\n')
 
@@ -211,13 +285,67 @@ func (log *Log) Append(line protocol.Line) error {
 		}
 	}
 
-	log.last = line.At
+	log.last = at
+
+	if !mark.At.IsZero() {
+		log.mark = mark
+	}
 
 	close(log.changed)
 
 	log.changed = make(chan struct{})
 
 	return nil
+}
+
+// stamp begins a record with its time. A mark that the time does not imply follows it, as the distance from the time
+// and the count. A plus sign says that the record has no mark.
+func stamp(at time.Time, mark Mark) []byte {
+	moment := strconv.AppendInt(nil, at.UnixNano(), 10)
+
+	if mark.At.IsZero() {
+		return append(moment, '+')
+	}
+
+	if mark.At.Equal(at) && mark.Count == 1 {
+		return moment
+	}
+
+	return fmt.Appendf(moment, ":%d:%d", mark.At.UnixNano()-at.UnixNano(), mark.Count)
+}
+
+func parse(moment string) (time.Time, Mark, error) {
+	first, rest, extended := strings.Cut(strings.TrimSuffix(moment, "+"), ":")
+	nanoseconds, err := strconv.ParseInt(first, 10, 64)
+
+	if err != nil {
+		return time.Time{}, Mark{}, err
+	}
+
+	at := time.Unix(0, nanoseconds).UTC()
+
+	if strings.HasSuffix(moment, "+") {
+		return at, Mark{}, nil
+	}
+
+	if !extended {
+		return at, Mark{At: at, Count: 1}, nil
+	}
+
+	distance, count, _ := strings.Cut(rest, ":")
+	ahead, err := strconv.ParseInt(distance, 10, 64)
+
+	if err != nil {
+		return time.Time{}, Mark{}, err
+	}
+
+	handled, err := strconv.Atoi(count)
+
+	if err != nil {
+		return time.Time{}, Mark{}, err
+	}
+
+	return at, Mark{At: at.Add(time.Duration(ahead)), Count: handled}, nil
 }
 
 func (log *Log) write(record []byte) error {
@@ -342,7 +470,8 @@ func (log *Log) load(start int64, from int64, until int64) ([]byte, error) {
 }
 
 // Read returns the lines that follow a position. A position that is no longer stored continues with the oldest line and
-// reports the loss, and one that never existed continues with new output.
+// reports the loss, and one that never existed continues with new output. Output that follows a break comes separately,
+// so that the loss is reported in its place.
 func (log *Log) Read(after int64) (protocol.Output, error) {
 	starts, end := log.bounds()
 
@@ -386,14 +515,31 @@ func (log *Log) Read(after int64) (protocol.Output, error) {
 
 		complete := bytes.LastIndexByte(content, '\n') + 1
 
-		output.Lines = decode(content[:complete], output.Next)
+		start := output.Next
 		output.Next += int64(complete)
+
+		for _, found := range decode(content[:complete], start) {
+			if found.kind == markLost && len(output.Lines) > 0 {
+				output.Next = found.line.Position
+
+				break
+			}
+
+			switch found.kind {
+			case markLost:
+				output.Lost = true
+			case markEnded:
+			default:
+				output.Lines = append(output.Lines, found.line)
+			}
+		}
 	}
 
 	return output, nil
 }
 
-// Search returns up to count of the newest lines before a position that contain the text, oldest first.
+// Search returns up to count of the newest lines before a position that contain the text, oldest first. Without a text
+// it stops where output may be missing, so that the loss is reported in its place.
 func (log *Log) Search(before *int64, text string, count int) (protocol.Output, error) {
 	starts, end := log.bounds()
 
@@ -418,9 +564,23 @@ func (log *Log) Search(before *int64, text string, count int) (protocol.Output, 
 
 		// A position from somewhere else may fall inside a line.
 		content = content[:bytes.LastIndexByte(content, '\n')+1]
-		lines := decode(content, starts[index])
 
-		for _, line := range slices.Backward(lines) {
+		for _, found := range slices.Backward(decode(content, starts[index])) {
+			line := found.line
+
+			if found.kind == markLost && text == "" && len(output.Lines) > 0 {
+				output.Lost = true
+				output.Earlier = true
+
+				slices.Reverse(output.Lines)
+
+				return output, nil
+			}
+
+			if found.kind == markLost || found.kind == markEnded {
+				continue
+			}
+
 			if text != "" && !strings.Contains(strings.ToLower(line.Text), text) {
 				continue
 			}
@@ -466,38 +626,46 @@ func (log *Log) Wait(ctx context.Context, after int64) error {
 	}
 }
 
+// entry is one record as it was stored.
+type entry struct {
+	line protocol.Line
+	kind byte
+	mark Mark
+}
+
 // decode skips what it cannot read, such as the rest of a line that a position fell into.
-func decode(content []byte, start int64) []protocol.Line {
-	var lines []protocol.Line
+func decode(content []byte, start int64) []entry {
+	var entries []entry
 
 	for record := range bytes.Lines(content) {
 		position := start
 		start += int64(len(record))
 
 		moment, rest, _ := bytes.Cut(bytes.TrimSuffix(record, []byte{'\n'}), []byte{' '})
-		nanoseconds, err := strconv.ParseInt(string(moment), 10, 64)
+		at, mark, err := parse(string(moment))
 
 		if err != nil || len(rest) < 2 || rest[1] != ' ' {
 			continue
 		}
 
-		line := protocol.Line{
-			Position: position, At: time.Unix(0, nanoseconds).UTC(), Stream: "stdout", Text: string(rest[2:]),
-		}
+		kind := rest[0]
+		line := protocol.Line{Position: position, At: at, Stream: "stdout", Text: string(rest[2:])}
 
-		switch rest[0] {
-		case markOutput:
+		switch kind {
+		case markOutput, markLost:
 		case markError:
 			line.Stream = "stderr"
 		case markDropped:
 			line.Dropped, _ = strconv.ParseInt(line.Text, 10, 64)
 			line.Text = ""
+		case markEnded:
+			mark.Ended = true
 		default:
 			continue
 		}
 
-		lines = append(lines, line)
+		entries = append(entries, entry{line: line, kind: kind, mark: mark})
 	}
 
-	return lines
+	return entries
 }

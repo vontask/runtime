@@ -137,7 +137,11 @@ export class ConsoleBuffer {
 
     /** Adds output that precedes what is held. */
     public prepend(output: Output): void {
-        const added: readonly ConsoleRow[] = createRows(output);
+        const added: ConsoleRow[] = createRows(output);
+
+        if (output.lost) {
+            added.unshift({key: ++sequence, kind: "lost"});
+        }
 
         this.rows = [...added, ...this.rows];
         this.characters += added.reduce((total, row) => total + measureRow(row), 0);

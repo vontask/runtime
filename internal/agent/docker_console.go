@@ -20,8 +20,8 @@ import (
 )
 
 const (
-	// earliest is how much output that was never recorded is read from the engine, which may have kept years of it.
-	earliest = "5000"
+	// earliest is how much output that was never recorded is kept from the engine, which may hold years of it.
+	earliest = 5000
 
 	// letter bounds one message of the engine's log.
 	letter = 1 << 20
@@ -95,8 +95,16 @@ func (docker *Docker) Follow(
 
 	options := client.ContainerLogsOptions{ShowStdout: true, ShowStderr: true, Timestamps: true, Follow: true}
 
+	surplus := 0
+
 	if after.IsZero() {
-		options.Tail = earliest
+		count, err := docker.tally(ctx, items[0].ID)
+
+		if err != nil {
+			return err
+		}
+
+		surplus = count - earliest
 	} else {
 		options.Since = fmt.Sprintf("%d.%09d", after.Unix(), after.Nanosecond())
 	}
@@ -113,10 +121,41 @@ func (docker *Docker) Follow(
 
 	defer output.Close()
 
-	return separateLog(output, tell)
+	return separateLog(output, func(line protocol.Line) error {
+		if surplus > 0 {
+			surplus--
+
+			line.Dropped = 1
+		}
+
+		return tell(line)
+	})
 }
 
-// separateLog splits the engine's stream, in which every message has a header with its origin and length.
+// tally counts what the engine has kept so far. Asking it for the newest lines alone would not tell how many it omits.
+func (docker *Docker) tally(ctx context.Context, id string) (int, error) {
+	options := client.ContainerLogsOptions{ShowStdout: true, ShowStderr: true, Timestamps: true}
+	output, err := docker.engine.ContainerLogs(ctx, id, options)
+
+	if err != nil {
+		return 0, fmt.Errorf("read container log: %w", err)
+	}
+
+	defer output.Close()
+
+	count := 0
+
+	err = separateLog(output, func(protocol.Line) error {
+		count++
+
+		return nil
+	})
+
+	return count, err
+}
+
+// separateLog splits the engine's stream, in which every message has a header with its origin and length. A message
+// whose time cannot be read has no place among the others, so it is passed on as a dropped line without time or text.
 func separateLog(output io.Reader, tell func(line protocol.Line) error) error {
 	const standardError = 2
 
@@ -150,11 +189,11 @@ func separateLog(output io.Reader, tell func(line protocol.Line) error) error {
 		stamp, text, _ := strings.Cut(string(content), " ")
 		at, err := time.Parse(time.RFC3339Nano, stamp)
 
-		if err != nil {
-			continue
-		}
-
 		line := protocol.Line{At: at.UTC(), Stream: "stdout", Text: strings.TrimSuffix(text, "\n")}
+
+		if err != nil {
+			line = protocol.Line{Stream: "stdout", Dropped: 1}
+		}
 
 		if header[0] == standardError {
 			line.Stream = "stderr"
@@ -258,6 +297,10 @@ func (docker *Docker) hear(ctx context.Context, spec Spec, observation Observati
 	defer output.Close()
 
 	err = separateLog(output, func(line protocol.Line) error {
+		if line.Dropped > 0 {
+			return nil
+		}
+
 		known.until = line.At
 
 		if expression.MatchString(strings.TrimRight(escapes.ReplaceAllString(line.Text, ""), "\r")) {

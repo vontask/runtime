@@ -11570,7 +11570,7 @@ components:
       properties:
         lines: {type: array, items: {$ref: '#/components/schemas/ConsoleLine'}}
         next: {type: integer, format: int64, description: The position after the last line.}
-        lost: {type: boolean, description: Output before these lines had already been deleted.}
+        lost: {type: boolean, description: 'Output directly before these lines may be missing, because it was deleted before it could be read.'}
         earlier: {type: boolean, description: 'More output precedes these lines. Read it with `before` set to the first line''s position.'}
     ConsoleLine:
       type: object
@@ -11580,7 +11580,7 @@ components:
         at: {type: string, format: date-time}
         stream: {type: string, enum: [stdout, stderr], x-enum-varnames: [ConsoleStdout, ConsoleStderr]}
         text: {type: string, description: 'Raw output, which may hold secrets, terminal control sequences, and markup. Never insert it into a page as HTML.'}
-        dropped: {type: integer, format: int64, description: 'Lines that were not kept because the application wrote too quickly. `text` is then empty.'}
+        dropped: {type: integer, format: int64, description: 'Lines that were counted but not recorded, usually because the application wrote too quickly. `text` is then empty.'}
     ConsoleCommand:
       type: object
       required: [command]

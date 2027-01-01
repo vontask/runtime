@@ -218,14 +218,14 @@ func (cli *console) printOutput(data []byte) error {
 
 func (cli *console) printLines(output client.ConsoleOutput) error {
 	if output.Lost {
-		cli.note("Earlier output has already been deleted.")
+		cli.note("Earlier output is missing. It was deleted before it could be read.")
 	}
 
 	for _, line := range output.Lines {
 		text := printable(controls.ReplaceAllString(line.Text, ""))
 
 		if line.Dropped > 0 {
-			text = fmt.Sprintf("[%d lines were not kept, because they came too quickly]", line.Dropped)
+			text = fmt.Sprintf("[%d lines were counted but not recorded]", line.Dropped)
 		}
 
 		if cli.flags.format == formatName {

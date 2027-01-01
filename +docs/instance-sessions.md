@@ -53,12 +53,27 @@ instance's files removes its output. None of it is stored by the control plane. 
 
 - **Positions.** Every line has a position, which grows by an arbitrary amount from one line to the next. A client that
   reconnects names the position it reached and continues without gaps or repeats, for as long as that output is kept.
-  `lost` says that some of it had already been deleted.
+  `lost` says that output directly before these lines may be missing. A client also receives it where the agent could
+  not continue a container's log. History then ends at that point, and the next request continues with what came before.
 - **Floods.** The agent records 1 MiB for each second and up to 4 MiB in one burst. It counts the lines beyond that
-  and stores the count in their place as `dropped`. A line longer than 8 KiB is stored in parts.
-- **Rotation.** Docker keeps at most 200 MB of output for a container and deletes the older half when it is full. If an
-  application writes that much faster than the agent can read it, lines disappear before the agent sees them, and
-  nothing counts them.
+  and stores the count in their place as `dropped`. If the count cannot be written, recording starts again from the last
+  stored line, so the same lines are read and counted once more. A line longer than 8 KiB is stored in parts.
+- **Accounting.** Every message that the provider passes on is recorded or counted, including one whose time cannot be
+  read. Each stored line carries how far recording had come: the newest time seen so far and the number of lines from
+  the first one with that time on. Docker stamps standard output and standard error separately, so lines can share a
+  time or be out of order, and a time alone would not tell which of them were handled. After an interruption the
+  provider repeats its log from that time, and the agent skips exactly the lines that it had handled.
+- **First contact.** When nothing is stored for an instance, the agent records the last 5,000 lines of the container's
+  log and counts the ones before them as `dropped`.
+- **Ends.** The agent notes that a container was heard to its end only after its stream has ended and its process is no
+  longer running. An engine can also end the stream because it cannot read its own log. The agent then follows again.
+  If a stream continues with other output than the last line that was handled, and the end had not been noted, `lost`
+  marks the place. This happens when a container was replaced before its output was read completely.
+- **Rotation.** Docker keeps at most 200 MB of output for a container and deletes the older half when it is full. If the
+  agent was not reading meanwhile, the line it had reached is gone and `lost` marks the place. If Docker rotates twice
+  while the agent is connected but behind, it skips a file without telling its client, and nothing reports the loss.
+  Docker also gives up on copying the remaining output of a container that exits after a few seconds. The agent never
+  sees those lines either.
 - **Secrets.** The agent filters known release values before recording output from a provider. History, search, and
   live streams read that same recording. Each stream tracks partial matches across chunks. A trailing fragment may
   be masked even when the next chunk proves it was ordinary text. Without the release's masks, recording waits.
