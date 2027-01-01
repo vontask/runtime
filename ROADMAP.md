@@ -282,8 +282,8 @@ placed using only public interfaces.
 ## 13. Loop and discovery
 
 - [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. The
-  policies, their combination, their management through the API and CLI, what the control plane does with a reported
-  change, and the drift actions of agents work. The dashboard lists policies but cannot create or edit them yet
+  policies, their combination, their management through the API, CLI, and dashboard, what the control plane does with a
+  reported change, and the drift actions of agents work. The public pages do not describe all of it yet
 - [x] Baselines and change detection on the agent, with restoration that backs up the live file first
 - [x] Inbound application of published configuration without a restart
 - [ ] **Partial:** Live edits returned as scoped patches with provenance. The control plane accepts observations and
@@ -297,9 +297,11 @@ placed using only public interfaces.
 - [ ] **Partial:** Conflict, churn, oscillation, and destructive-change protection. All of it works in the control plane
   and suspends live application as well. This is tested without real agents
 - [ ] **Partial:** Observable decisions and deferred changes. The API, CLI, MCP server, events, and metrics show them and
-  people can decide. The dashboard does not yet
+  people can decide. The dashboard lists changes, explains them by key, takes decisions for one or many, and ends
+  suspensions
 - [ ] **Partial:** Discovery of unmanaged files with metadata, limits, and sensitive-file detection. The search, intake,
-  storage, API, CLI, and MCP tools work, and agents search as their policy bundle asks. The dashboard has no page for it
+  storage, API, CLI, and MCP tools work, and agents search as their policy bundle asks. The dashboard lists files and
+  searches, previews text, and imports or dismisses files in bulk. Both sides are tested separately, not together
 - [ ] **Partial:** Reviewed adoption of discovered files. An import creates a draft for an application, a group, or the
   workspace, and a release resolves it. A binary is requested for asset storage first. Files with credentials are
   refused. The whole path has not run with a real agent yet

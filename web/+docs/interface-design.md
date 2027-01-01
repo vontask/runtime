@@ -72,6 +72,7 @@ navigation. "All environments" compares environments and is not merely an absent
 | --- | --- |
 | Overview | What needs attention |
 | Changes | What is drafted, what waits for approval, and what was published |
+| Loop | Which running files differ from the configuration, which files no release owns, and what needs a decision |
 | Deployments | What is being rolled out, and what happened before |
 | Instances | What runs where, and what removed instances left on their machines |
 | Agents | Which machines there are, and what they can take |
@@ -94,12 +95,16 @@ instance's provider cannot offer says so in its place.
 Activity has the views Records, Integrity and Delivery for those who may read every record, and Installation for
 administrators.
 
+Loop has the views Changes, Applications, Unmanaged files, and Searches. Groups, applications, and instances that a Loop
+policy concerns have a Loop view with the same lists, limited to that place. A workspace without a Loop policy has no
+entry for it in the rail, and the address explains what Loop does and how to begin. The rail counts the changes that wait
+for a decision.
+
 Future capabilities have these places:
 
 | Capability | Place |
 | --- | --- |
-| Discovery and providers | Views under Agents |
-| Loop and live drift | The application's Running view, with captured changes in Changes |
+| Providers | A view under Agents |
 
 ## Signature elements
 
@@ -248,6 +253,16 @@ reduced motion.
 - **Unsaved text.** Nothing but the reader's own choice discards it. If a file changed in the meantime, the page keeps
   the text, compares it with the other version, and lets the reader combine them. Saving then replaces exactly the
   version that was shown.
+- **Live changes.** The list starts with what needs a decision and shows an edit once, however many instances made it.
+  A change names each key with its inherited, old, and new value and says whether the key is set, removed, or inherited
+  again. The source text is the second view. A decision always says what happens to the running file and what happens to
+  the configuration, asks for a reason, and reports a result for each change of a selection.
+- **Credentials in files.** A finding shows its place, the kind of evidence, and the confidence, and never the value or
+  its length. The text says that detection can be wrong in both directions, so a file without findings is never called
+  safe. "Not a credential" prepares a rule for exactly that file and key.
+- **Policy editor.** Loop and detection policies have a page of their own instead of a dialog. The settings that decide
+  most come first, every field shows its default, and a warning stands beside the choice it concerns. Ordered rules can
+  be tested against a path before they are saved.
 - **Radix.** Supplies behaviour only. Its styling, and that of any copied component, is replaced.
 
 Each page designs these states:

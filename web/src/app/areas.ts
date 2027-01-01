@@ -5,6 +5,7 @@ interface Area {
     readonly to:
         | "/$workspace"
         | "/$workspace/changes"
+        | "/$workspace/loop"
         | "/$workspace/deployments"
         | "/$workspace/instances"
         | "/$workspace/agents"
@@ -30,6 +31,7 @@ const CHANGE_PAGES: readonly string[] = ["drafts", "proposals", "revisions"];
 export const AREAS: readonly Area[] = [
     {to: "/$workspace", icon: "overview", label: "Overview"},
     {to: "/$workspace/changes", icon: "draft", label: "Changes", needs: "config.read", pages: CHANGE_PAGES},
+    {to: "/$workspace/loop", icon: "loop", label: "Loop", needs: "config.read"},
     {to: "/$workspace/deployments", icon: "deployment", label: "Deployments", needs: "operation.read"},
     {to: "/$workspace/instances", icon: "instance", label: "Instances", needs: "instance.read", pages: INSTANCE_PAGES},
     {to: "/$workspace/agents", icon: "agent", label: "Agents", needs: "agent.read"},
@@ -38,5 +40,5 @@ export const AREAS: readonly Area[] = [
     {to: "/$workspace/assets", icon: "asset", label: "Assets", needs: "config.read"},
     {to: "/$workspace/transfers", icon: "transfer", label: "Transfers"},
     {to: "/$workspace/activity", icon: "activity", label: "Activity", needs: "audit.read"},
-    {to: "/$workspace/settings", icon: "settings", label: "Settings"},
+    {to: "/$workspace/settings", icon: "settings", label: "Settings", pages: ["policies"]},
 ];

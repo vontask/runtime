@@ -960,6 +960,8 @@ export interface PolicyPlace {
     readonly scopeId: string;
     /** Undefined asks about every environment. */
     readonly environmentId?: string | undefined;
+    /** Only loop policies can be limited to an instance. */
+    readonly instanceId?: string | undefined;
     readonly path?: string | undefined;
 }
 
@@ -970,6 +972,168 @@ export function effectivePolicyQuery(workspaceId: string, place: PolicyPlace) {
             signal,
             params: {path: {workspaceId}, query: place},
         })),
+        placeholderData: keepPreviousData,
+    });
+}
+
+/** What Loop and discovery lists can be limited to. */
+export interface LoopPlace {
+    /** An application, or everything that lives in a group. */
+    readonly scopeId?: string | undefined;
+    /** Everything in a group, with the members that it includes from elsewhere. */
+    readonly groupId?: string | undefined;
+    readonly environmentId?: string | undefined;
+    readonly instanceId?: string | undefined;
+}
+
+export interface LiveFilter extends LoopPlace {
+    readonly state?: readonly Schema<"LoopState">[] | undefined;
+    readonly path?: string | undefined;
+    readonly open?: boolean | undefined;
+}
+
+/** Most transitions of a live change announce no event, so an open page asks again. */
+const LOOP_PERIOD = 20_000;
+
+function spreadStates<State>(states: readonly State[] | undefined): {state?: State[]} {
+    return states === undefined ? {} : {state: [...states]};
+}
+
+export function liveChangesQuery(workspaceId: string, {state, ...filter}: LiveFilter) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "loop", "changes", filter, state],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/loop/changes", {
+            signal,
+            params: {
+                path: {workspaceId},
+                query: {limit: HISTORY_SIZE, cursor: pageParam, ...filter, ...spreadStates(state)},
+            },
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+        refetchInterval: LOOP_PERIOD,
+    });
+}
+
+export const DECISION_LIMIT = 100;
+
+/** The newest changes that need a person, of which the navigation shows the number. */
+export function undecidedQuery(workspaceId: string, state: readonly Schema<"LoopState">[]) {
+    return queryOptions({
+        queryKey: [workspaceId, "loop", "undecided", state],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/loop/changes", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: DECISION_LIMIT, state: [...state]}},
+        })),
+        refetchInterval: 3 * LOOP_PERIOD,
+    });
+}
+
+export function liveChangeQuery(workspaceId: string, changeId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "loop", "change", changeId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/loop/changes/{loopChangeId}", {
+            signal,
+            params: {path: {workspaceId, loopChangeId: changeId}},
+        })),
+        refetchInterval: LOOP_PERIOD,
+    });
+}
+
+/** Every open change of one path, which shows how the instances of an application differ. */
+export function siblingsQuery(workspaceId: string, {applicationId, environmentId, path}: Schema<"LoopChange">) {
+    return queryOptions({
+        queryKey: [workspaceId, "loop", "siblings", applicationId, environmentId, path],
+        queryFn: async ({signal}) => {
+            const items = await collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/loop/changes", {
+                signal,
+                params: {
+                    path: {workspaceId},
+                    query: {limit, cursor, scopeId: applicationId, environmentId, path, open: true},
+                },
+            })));
+
+            // The API looks for paths that contain the text.
+            return items.filter(item => item.path === path);
+        },
+    });
+}
+
+export interface TargetFilter extends Omit<LoopPlace, "instanceId"> {
+    readonly suspended?: boolean | undefined;
+}
+
+export function loopTargetsQuery(workspaceId: string, filter: TargetFilter) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "loop", "targets", filter],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/loop/targets", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, ...filter}},
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+        refetchInterval: LOOP_PERIOD,
+    });
+}
+
+export interface EventFilter extends Filter {
+    readonly changeId?: string | undefined;
+}
+
+export function loopEventsQuery(workspaceId: string, filter: EventFilter) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "loop", "events", filter],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/loop/events", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, ...filter}},
+        })),
+        ...paging,
+    });
+}
+
+export interface DiscoveryFilter extends LoopPlace {
+    readonly state?: readonly Schema<"DiscoveredState">[] | undefined;
+    readonly path?: string | undefined;
+}
+
+export function discoveredFilesQuery(workspaceId: string, {state, ...filter}: DiscoveryFilter) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "discovery", "files", filter, state],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/discovery/files", {
+            signal,
+            params: {
+                path: {workspaceId},
+                query: {limit: HISTORY_SIZE, cursor: pageParam, ...filter, ...spreadStates(state)},
+            },
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
+/** Reading collected content is recorded, so nothing but opening a preview may ask for it. */
+export function discoveredTextQuery(workspaceId: string, fileId: string) {
+    return queryOptions({
+        queryKey: ["live", workspaceId, "discovery", fileId],
+        refetchOnWindowFocus: false,
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/discovery/files/{fileId}/content", {
+            signal,
+            params: {path: {workspaceId, fileId}},
+        })),
+        retry: false,
+        staleTime: Infinity,
+        gcTime: 0,
+    });
+}
+
+export function inventoriesQuery(workspaceId: string, place: LoopPlace) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "discovery", "inventories", place],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/discovery/inventories", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, ...place}},
+        })),
+        ...paging,
         placeholderData: keepPreviousData,
     });
 }

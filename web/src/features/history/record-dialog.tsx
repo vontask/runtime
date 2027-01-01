@@ -1,10 +1,11 @@
+import {Link} from "@tanstack/react-router";
 import type {ReactElement, ReactNode} from "react";
 
 import {useWorkspace} from "@/app/workspace";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {useDirectory} from "@/features/governance/directory";
 import {PolicyPlace} from "@/features/governance/policy-place";
-import {Button} from "@/ui/button";
+import {Button, buttonClass} from "@/ui/button";
 import {Dialog} from "@/ui/dialog";
 import {formatExact} from "@/ui/moment";
 
@@ -32,7 +33,7 @@ interface DialogProps {
 }
 
 export function RecordDialog({record, onFilter, onClose}: DialogProps): ReactElement {
-    const {findEnvironment} = useWorkspace();
+    const {slug, findEnvironment} = useWorkspace();
     const {actor, owner, action, code, scopeId, resourceKind, resourceId, requestId, revision} = record;
     const {policies = [], details = {}} = record;
     const {title, subject} = describeAudit(record);
@@ -82,6 +83,16 @@ export function RecordDialog({record, onFilter, onClose}: DialogProps): ReactEle
                     )}
                 </dl>
                 <div className="mt-4 flex flex-wrap gap-2">
+                    {resourceKind === "loop_change" && resourceId !== undefined && (
+                        <Link
+                            to="/$workspace/loop/changes/$changeId"
+                            params={{workspace: slug, changeId: resourceId}}
+                            className={buttonClass("plain")}
+                            onClick={onClose}
+                        >
+                            Open the live change
+                        </Link>
+                    )}
                     {resourceId !== undefined && (
                         <Button onClick={() => onFilter({resource: resourceId})}>Everything about this resource</Button>
                     )}

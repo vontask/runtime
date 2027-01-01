@@ -12,6 +12,9 @@ import {PolicyView} from "@/features/governance/policy-view";
 import {AlsoLine} from "@/features/groups/also-line";
 import {countNoun} from "@/features/groups/group-text";
 import {InstanceList} from "@/features/groups/instance-list";
+import {locateScope} from "@/features/loop/loop-place";
+import {useConcerned} from "@/features/loop/loop-use";
+import {LoopView} from "@/features/loop/loop-view";
 import {DeployDialog} from "@/features/releases/deploy-dialog";
 import {ReleasesView} from "@/features/releases/releases-view";
 import {Button, buttonClass} from "@/ui/button";
@@ -31,6 +34,7 @@ const TABS: readonly {readonly view: ScopeView; readonly label: string}[] = [
     {view: "instances", label: "Instances"},
     {view: "configuration", label: "Configuration"},
     {view: "releases", label: "Releases"},
+    {view: "loop", label: "Loop"},
     {view: "policies", label: "Policies"},
 ];
 
@@ -105,6 +109,7 @@ export function ScopePage(): ReactElement {
     const [intent, setScopeIntent] = useState<ScopeAction>();
     const policies = useQuery({...policiesQuery(id), enabled: holds("config.read")});
     const node: ScopeNode | undefined = findScope(scopeId);
+    const watched: boolean = useConcerned({node, environmentId: environment?.id});
     const former = useFormer(node === undefined).get(scopeId);
 
     if (node === undefined && former !== undefined) {
@@ -155,6 +160,7 @@ export function ScopePage(): ReactElement {
 
     const tabs = TABS.filter(tab => (tab.view !== "releases" || application)
         && (tab.view !== "instances" || listed)
+        && (tab.view !== "loop" || watched || view === "loop")
         && (tab.view !== "policies" || governed));
 
     const deployable: boolean = application
@@ -222,6 +228,15 @@ export function ScopePage(): ReactElement {
             )}
             {view === "instances" && <div className="px-4 pt-6 sm:px-8"><InstanceList key={scopeId} node={node} /></div>}
             {view === "releases" && <div className="px-4 pt-6 sm:px-8"><ReleasesView key={scopeId} node={node} /></div>}
+            {view === "loop" && (
+                <div className="px-4 pt-6 sm:px-8">
+                    <LoopView
+                        key={scopeId}
+                        place={locateScope(scopeId, {findScope, environment})}
+                        subject={application ? "application" : "group"}
+                    />
+                </div>
+            )}
             {view === "policies" && <div className="px-4 pt-6 sm:px-8"><PolicyView key={scopeId} node={node} /></div>}
             {deploying && environment !== undefined && (
                 <DeployDialog node={node} environment={environment} onClose={() => setDeployOpen(false)} />

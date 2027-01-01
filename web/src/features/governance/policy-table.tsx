@@ -1,4 +1,5 @@
 import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
+import {useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -44,7 +45,8 @@ function PolicyDemand({settings, kind, names}: DemandProps): ReactElement {
 }
 
 export function PolicyTable({policies}: {readonly policies: readonly Policy[]}): ReactElement {
-    const {can} = useWorkspace();
+    const {slug, can} = useWorkspace();
+    const navigate = useNavigate();
     const {names} = useDirectory();
     const [intent, setDialogIntent] = useState<Intent>();
 
@@ -53,6 +55,20 @@ export function PolicyTable({policies}: {readonly policies: readonly Policy[]}):
 
     function close(): void {
         setDialogIntent(undefined);
+    }
+
+    function edit(policy: Policy): void {
+        if (APPROVAL_KINDS.includes(policy.kind)) {
+            setDialogIntent({kind: "edit", policy});
+
+            return;
+        }
+
+        void navigate({
+            to: "/$workspace/policies/$policyId",
+            params: {workspace: slug, policyId: policy.id},
+            search: previous => ({env: previous.env}),
+        });
     }
 
     return (
@@ -83,9 +99,7 @@ export function PolicyTable({policies}: {readonly policies: readonly Policy[]}):
                                         />
                                     )}
                                 >
-                                    {manageable && APPROVAL_KINDS.includes(kind) && (
-                                        <Item onSelect={() => setDialogIntent({kind: "edit", policy})}>Edit</Item>
-                                    )}
+                                    {manageable && <Item onSelect={() => edit(policy)}>Edit</Item>}
                                     <Item onSelect={() => setDialogIntent({kind: "history", policy})}>
                                         Version history
                                     </Item>

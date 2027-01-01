@@ -59,6 +59,8 @@ const THEME: Extension = EditorView.theme({
     ".cm-deletedChunk .cm-deletedText": {
         background: "color-mix(in oklab, var(--fail) 22%, transparent) !important",
     },
+    // The wash behind a changed word is stronger than that of its line, so a syntax colour would lack contrast.
+    ".cm-changedText, .cm-changedText *, .cm-deletedText, .cm-deletedText *": {color: "var(--ink) !important"},
     ".cm-changeGutter": {width: "3px", paddingLeft: "0"},
     ".cm-changedLineGutter": {background: "var(--gain) !important"},
     ".cm-deletedLineGutter": {background: "var(--fail) !important"},

@@ -15,6 +15,8 @@ const RESOURCES: Readonly<Record<string, string>> = {
     grant: "grant",
     destination: "audit destination",
     master_key: "master key",
+    discovered_file: "unmanaged file",
+    loop_change: "live change",
 };
 
 /** Actions whose own words would mislead a reader. */
@@ -35,6 +37,17 @@ const PHRASES: Readonly<Record<string, string>> = {
     "file.change_requested": "Asked to change a file",
     "file.folder_created": "Created a folder",
     "file.written": "Saved a file",
+    "loop.decided": "Decided about a live change",
+    "loop.suspended": "Suspended Loop",
+    "loop.released": "Ended a suspension of Loop",
+    "loop_change.observed": "Detected a live change",
+    "loop_change.pending": "Prepared a live change",
+    "loop_change.held": "Put a live change on hold",
+    "loop_change.conflict": "Found a live change in conflict",
+    "loop_change.suppressed": "Slowed down a file that changes too often",
+    "loop_change.superseded": "Replaced a live change with a newer one",
+    "discovered_file.read": "Read an unmanaged file",
+    "inventory.requested": "Asked for a search for unmanaged files",
     "governance.overridden": "Overrode approval requirements",
     "deployment.held": "Held deployment for approval",
     "target.live_blocked": "Could not apply published configuration",

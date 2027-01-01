@@ -4,6 +4,7 @@ import {useEffect, useRef, useState} from "react";
 import type {ReactElement} from "react";
 
 import {DraftBar} from "@/features/drafts/draft-bar";
+import {useUndecided, writeCount, type Undecided} from "@/features/loop/loop-use";
 import {Button} from "@/ui/button";
 import {Icon} from "@/ui/icon";
 import {Empty} from "@/ui/notice";
@@ -26,6 +27,7 @@ interface NavigationProps {
 
 function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
     const {slug, holds} = useWorkspace();
+    const undecided: Undecided | undefined = useUndecided();
     const page: string = useRouterState({select: ({location}) => location.pathname.split("/")[2] ?? ""});
 
     const shape: string = wide
@@ -46,9 +48,33 @@ function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
                 >
                     <Icon name={area.icon} size={wide ? 16 : 18} />
                     {area.label}
+                    {area.label === "Loop" && undecided !== undefined && undecided.count > 0 && (
+                        <CountBadge undecided={undecided} wide={wide} />
+                    )}
                 </Link>
             ))}
         </nav>
+    );
+}
+
+interface BadgeProps {
+    readonly undecided: Undecided;
+    readonly wide: boolean;
+}
+
+/** Counts what waits for a person, in words for anybody who does not see the number beside its icon. */
+function CountBadge({undecided, wide}: BadgeProps): ReactElement {
+    const count: string = writeCount(undecided);
+
+    return (
+        <span
+            className={`rounded-full bg-rail-ink px-1.5 text-tiny leading-4 font-semibold text-rail tabular-nums ${wide ? "ml-auto" : "absolute top-1 left-1/2 ml-1"}`}
+        >
+            <span aria-hidden>{count}</span>
+            <span className="sr-only">
+                {` ${count} ${undecided.count === 1 ? "change waits" : "changes wait"} for a decision`}
+            </span>
+        </span>
     );
 }
 

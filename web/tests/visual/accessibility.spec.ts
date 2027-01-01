@@ -6,7 +6,8 @@ import {expect, test, type Locator, type Page} from "@playwright/test";
 
 import {uuid} from "./fixtures";
 import {MIXED, winter} from "./group-fixtures";
-import {encodeOutput, serve} from "./serve";
+import {LOOPED, overtaken} from "./loop-fixtures";
+import {encodeOutput, serve, type Overrides} from "./serve";
 import {EGG} from "./template-fixtures";
 
 const base = "/tidewater";
@@ -14,8 +15,8 @@ const north = uuid("northreach");
 const state = `${base}/scopes/${north}/state?env=production`;
 const configuration = `${base}/scopes/${north}/configuration?env=production`;
 
-async function visit(page: Page, path: string): Promise<void> {
-    await serve(page);
+async function visit(page: Page, path: string, overrides?: Overrides): Promise<void> {
+    await serve(page, overrides);
     await page.goto(path);
 
     await expect(page.getByRole("heading", {level: 1})).toBeVisible();
@@ -459,6 +460,55 @@ test("offers from the menu of an entry what dragging does, and returns focus", a
     await expect(page.getByRole("dialog", {name: "Change the home of Winter event"})).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
+});
+
+test("decides about a live change from the keyboard, and returns focus when that is called off", async ({page}) => {
+    await visit(page, `${base}/loop/changes/${overtaken.id}`, LOOPED);
+
+    const trigger = page.getByRole("button", {name: "Publish", exact: true});
+
+    await tabTo(page, trigger);
+    await expectOutline(page);
+    await page.keyboard.press("Enter");
+
+    const dialog = page.getByRole("dialog");
+
+    await expect(dialog.getByLabel("Reason")).toBeFocused();
+    await expect(dialog.getByRole("button", {name: "Publish"})).toBeDisabled();
+
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+});
+
+test("announces how many live changes are chosen", async ({page}) => {
+    await visit(page, `${base}/loop`, LOOPED);
+
+    const boxes = page.getByRole("main").getByRole("checkbox");
+
+    await tabTo(page, boxes.nth(0));
+    await page.keyboard.press("Space");
+    await tabTo(page, boxes.nth(1));
+    await page.keyboard.press("Space");
+
+    await expect(page.getByRole("status").filter({hasText: "2 changes chosen"})).toBeVisible();
+});
+
+test("keeps focus in the discovery rules while they are moved and removed", async ({page}) => {
+    await visit(page, `${base}/policies/${uuid("policy/loop")}`, LOOPED);
+
+    const second = page.getByRole("button", {name: "Move rule 2 up"});
+
+    await second.focus();
+    await page.keyboard.press("Enter");
+
+    // The rule is the first one now, so it can only move down again.
+    await expect(page.getByRole("button", {name: "Move rule 1 down"})).toBeFocused();
+    await expectOutline(page);
+
+    await page.getByRole("button", {name: "Remove rule 1"}).focus();
+    await page.keyboard.press("Enter");
+
+    await expect(page.getByRole("list", {name: "Discovery rules"})).toBeFocused();
 });
 
 test.describe("on a short screen", () => {

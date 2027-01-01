@@ -21,6 +21,8 @@ interface DialogProps {
     /** Undefined creates one. */
     readonly policy: Schema<"Policy"> | undefined;
     /** Where a new policy starts out. */
+    /** The kind that a new policy starts with. */
+    readonly type?: Kind;
     readonly initial?: PlaceValue;
     readonly onClose: () => void;
 }
@@ -34,9 +36,9 @@ const NEW_SETTINGS: Schema<"PolicySettings"> = {
     separatePublisher: false,
 };
 
-export function PolicyDialog({policy, initial, onClose}: DialogProps): ReactElement {
+export function PolicyDialog({policy, type = "publication", initial, onClose}: DialogProps): ReactElement {
     const {id, tree, can} = useWorkspace();
-    const [kind, setPolicyKind] = useState<Kind>(policy?.kind ?? "publication");
+    const [kind, setPolicyKind] = useState<Kind>(policy?.kind ?? type);
     const [pattern, setPathPattern] = useState("");
     const [settings, setPolicySettings] = useState(policy?.settings ?? NEW_SETTINGS);
     const [approvals, setApprovalCount] = useState(String(settings.approvals));

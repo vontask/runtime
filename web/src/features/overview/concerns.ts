@@ -28,6 +28,8 @@ interface Evidence {
     /** Newest first. */
     readonly deployments: readonly Schema<"Deployment">[];
     readonly names: ReadonlyMap<string, string>;
+    /** Where Loop stopped by itself. */
+    readonly suspended: readonly Schema<"LoopTarget">[];
 }
 
 const ORDER: readonly StatusTone[] = ["failed", "warning", "unknown"];
@@ -144,10 +146,21 @@ function collectDeployments({deployments}: Evidence): readonly Concern[] {
     });
 }
 
+function collectSuspensions({suspended}: Evidence): readonly Concern[] {
+    return suspended.map(({applicationId, environmentId, suspension}) => ({
+        key: `suspension/${applicationId}/${environmentId}`,
+        tone: "warning",
+        title: "Loop is suspended",
+        detail: suspension?.message,
+        subject: {kind: "application", applicationId, environmentId},
+    }));
+}
+
 export function collectConcerns(evidence: Evidence): readonly Concern[] {
     return [
         ...collectDeployments(evidence),
         ...collectInstances(evidence),
+        ...collectSuspensions(evidence),
         ...collectDemands(evidence),
         ...collectAgents(evidence),
     ].sort((left, right) => ORDER.indexOf(left.tone) - ORDER.indexOf(right.tone));

@@ -13,8 +13,9 @@ import {Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {Glyph} from "@/ui/status";
 
+import {AddPolicy} from "./add-policy";
 import {useDirectory} from "./directory";
-import {PolicyDialog} from "./policy-dialog";
+import {LoopTable} from "./loop-table";
 import {PolicyPlace} from "./policy-place";
 import {PolicyTable} from "./policy-table";
 import {APPROVAL_KINDS, describeDetection, describeLoop, nameReviewers, POLICY_KINDS, type PersonNames} from "./policy-text";
@@ -35,11 +36,13 @@ export function PolicyView({node}: {readonly node: ScopeNode}): ReactElement {
     const {names} = useDirectory();
     const policies = useQuery(policiesQuery(id));
     const [path, setCheckedPath] = useState<string>();
-    const [adding, setCreatorOpen] = useState(false);
+    const [looped, setLoopedPath] = useState<string>();
     const {scope} = node;
     const place = {scopeId: scope.id, environmentId: environment?.id};
     const held = policies.data?.filter(policy => policy.scopeId === scope.id) ?? [];
-    const patterned: boolean = policies.data?.some(policy => policy.path !== undefined) ?? false;
+
+    const patterned: boolean = policies.data?.some(({kind, path: limit}) =>
+        kind === "publication" && limit !== undefined) ?? false;
 
     return (
         <>
@@ -61,14 +64,15 @@ export function PolicyView({node}: {readonly node: ScopeNode}): ReactElement {
                         {kind === "publication" && patterned && <PathCheck path={path} onCheck={setCheckedPath} />}
                     </EffectiveKind>
                 ))}
-                <EffectiveSettings kind="loop" scopeId={scope.id} environmentId={environment?.id} />
+                <EffectiveSettings kind="loop" scopeId={scope.id} environmentId={environment?.id} path={looped}>
+                    {policies.data?.some(({kind, path: limit}) => kind === "loop" && limit !== undefined) === true
+                        && <PathCheck path={looped} onCheck={setLoopedPath} />}
+                </EffectiveSettings>
                 <EffectiveSettings kind="detection" scopeId={scope.id} environmentId={environment?.id} />
             </Section>
             <Section
                 title="Held here"
-                actions={can("policy.manage", place) && (
-                    <Button icon="add" onClick={() => setCreatorOpen(true)}>Add policy</Button>
-                )}
+                actions={can("policy.manage", place) && <AddPolicy place={place} />}
             >
                 {policies.error !== null
                     && <Failure error={policies.error} subject="policies" retry={policies.refetch} />}
@@ -80,7 +84,6 @@ export function PolicyView({node}: {readonly node: ScopeNode}): ReactElement {
                 )}
                 {held.length > 0 && <PolicyTable policies={held} />}
             </Section>
-            {adding && <PolicyDialog policy={undefined} initial={place} onClose={() => setCreatorOpen(false)} />}
         </>
     );
 }
@@ -138,6 +141,8 @@ function EffectiveKind({kind, scopeId, environmentId, path, names, children}: Ki
 
 interface SettingsProps extends Pick<KindProps, "scopeId" | "environmentId"> {
     readonly kind: "loop" | "detection";
+    readonly path?: string | undefined;
+    readonly children?: ReactNode;
 }
 
 function describeCombined(kind: SettingsProps["kind"], {loop, detection}: Schema<"EffectivePolicy">): string {
@@ -149,11 +154,11 @@ function describeCombined(kind: SettingsProps["kind"], {loop, detection}: Schema
 }
 
 /** These kinds ask for no approval, so their combined settings replace the columns about approval. */
-function EffectiveSettings({kind, scopeId, environmentId}: SettingsProps): ReactElement {
+function EffectiveSettings({kind, scopeId, environmentId, path, children}: SettingsProps): ReactElement {
     const {id} = useWorkspace();
 
     const {data, error, refetch} = useQuery(
-        effectivePolicyQuery(id, {kind, scopeId, environmentId, path: undefined}),
+        effectivePolicyQuery(id, {kind, scopeId, environmentId, path}),
     );
 
     return (
@@ -162,6 +167,7 @@ function EffectiveSettings({kind, scopeId, environmentId}: SettingsProps): React
             {data !== undefined && <p className="text-ink-soft">{describeCombined(kind, data)}</p>}
             {data === undefined && error === null && <Pending rows={1} />}
             {error !== null && <Failure error={error} subject="what applies here" retry={refetch} />}
+            {children}
             {data !== undefined && data.sources.length > 0 && (
                 <div className="mt-2">
                     <Ledger label={`${POLICY_KINDS[kind].label} policies in effect`} columns={["Set on", "Why"]}>
@@ -178,6 +184,14 @@ function EffectiveSettings({kind, scopeId, environmentId}: SettingsProps): React
                         ))}
                     </Ledger>
                 </div>
+            )}
+            {data !== undefined && data.loop !== undefined && (
+                <details className="mt-3">
+                    <summary className="min-h-6 cursor-pointer text-ink-soft hover:text-ink">
+                        Every setting and the policy behind it
+                    </summary>
+                    <div className="mt-2"><LoopTable effective={data} /></div>
+                </details>
             )}
         </section>
     );

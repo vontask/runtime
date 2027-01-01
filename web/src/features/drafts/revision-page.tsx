@@ -8,6 +8,7 @@ import {revisionQuery, writtenQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {ContentView, PayloadView} from "@/features/configuration/item-pane";
 import {ScopeLink} from "@/features/fleet/scope-link";
+import {OriginSection} from "@/features/loop/origin-section";
 import {Button} from "@/ui/button";
 import {Icon} from "@/ui/icon";
 import {Moment} from "@/ui/moment";
@@ -65,6 +66,14 @@ export function RevisionPage(): ReactElement {
                     </Section>
                 )
                 : <MoveRecord move={data.move} />}
+            {entries[0] !== undefined && (
+                <OriginSection
+                    place={{scopeId: entries[0].scopeId}}
+                    path={entries.length === 1 ? entries[0].path : undefined}
+                    states={["published"]}
+                    matches={change => change.revision === number}
+                />
+            )}
             {reverting && (
                 <RevertDialog number={number} moved={data.move !== undefined} onClose={() => setRevertOpen(false)} />
             )}

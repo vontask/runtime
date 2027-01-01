@@ -11,6 +11,7 @@ import {assessInstance} from "@/features/fleet/condition";
 import {DeploymentTable} from "@/features/fleet/deployment-table";
 import {TallyMark} from "@/features/fleet/fleet-table";
 import {InstanceTable} from "@/features/fleet/instance-table";
+import {LoopSummary} from "@/features/loop/loop-summary";
 import {ReleaseName} from "@/features/releases/release-name";
 import {Button, buttonClass} from "@/ui/button";
 import {Cell, Ledger} from "@/ui/ledger";
@@ -263,6 +264,7 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
                         : "An instance appears once an agent has capacity for it."}
                 />
             </Section>
+            <LoopSummary node={node} environmentId={environment.id} live={target.live} />
             <Section title="Deployments">
                 <DeploymentTable
                     query={deployments}

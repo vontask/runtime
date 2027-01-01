@@ -273,6 +273,9 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         return id === undefined ? page([]) : find([data.proposal, data.moveProposal], id);
     },
     policies: (_, [, id]) => page(id === undefined ? [] : data.policyVersions),
+    // A workspace uses neither Loop nor discovery until one of its policies does.
+    loop: () => page([]),
+    discovery: () => page([]),
     "effective-policy": () => ({sources: []}),
     audit: (_, [, part]) => answerAudit(part) ?? page(data.audits),
 };
@@ -351,7 +354,7 @@ export async function serve(target: Page, overrides: Overrides = {}): Promise<vo
         const override = overrides[`${route.request().method()} ${local}`] ?? overrides[local];
 
         if (override !== undefined) {
-            await answer(route, typeof override === "function" ? (override as Handler)(address, []) : override);
+            await answer(route, typeof override === "function" ? await (override as Handler)(address, []) : override);
 
             return;
         }

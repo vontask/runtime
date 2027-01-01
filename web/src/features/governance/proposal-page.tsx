@@ -11,6 +11,7 @@ import {useWorkspace} from "@/app/workspace";
 import {ChangeReview} from "@/features/drafts/change-review";
 import {ImpactList} from "@/features/drafts/impact-list";
 import {MoveImpact} from "@/features/scopes/move-impact";
+import {OriginSection} from "@/features/loop/origin-section";
 import {Button, buttonClass} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Textarea} from "@/ui/field";
@@ -248,6 +249,14 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
                 >
                     <MoveImpact scopeId={change.resourceId} parentId={change.parentId} />
                 </Section>
+            )}
+            {publication && changes[0] !== undefined && (
+                <OriginSection
+                    place={{scopeId: changes[0].scopeId}}
+                    path={changes.length === 1 ? changes[0].path : undefined}
+                    states={["proposed", "published", "rejected"]}
+                    matches={item => item.proposalId === proposalId}
+                />
             )}
             {open && draft !== undefined && <DraftSections draftId={draft.id} changes={changes} />}
             <Section title="History">
