@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/pressly/goose/v3"
 
 	"github.com/vontask/runtime/internal/control/databasetest"
 )
@@ -15,7 +16,7 @@ func TestExtensionMigrationsMoveBothWays(t *testing.T) {
 	const before, latest = 231, 261
 
 	pool := databasetest.Open(t)
-	move := databasetest.Migrations(t, pool, latest)
+	move := databasetest.Migrations(t, pool, goose.MaxVersion)
 
 	exec := func(statement string, arguments ...any) {
 		t.Helper()
