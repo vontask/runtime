@@ -6052,8 +6052,8 @@ paths:
       x-experimental: true
       summary: Read the active theme for the dashboard.
       description: >-
-        Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme
-        is active or extensions are disabled. Revalidates with an entity tag.
+        Experimental and public. Answers with the active theme's tokens and rewritten CSS, or an empty `204` when no
+        theme is active or extensions are disabled. An active theme revalidates with an entity tag.
       security: []
       responses:
         '200':
@@ -6061,6 +6061,7 @@ paths:
           headers:
             ETag: {schema: {type: string}}
           content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionActiveTheme'}}}
+        '204': {description: No theme is active or extensions are disabled}
         '304': {description: The theme still has the entity tag in `If-None-Match`}
         default: {$ref: '#/components/responses/Error'}
 
@@ -10023,6 +10024,11 @@ components:
         name: {type: string}
         container: {type: integer}
         host: {type: integer}
+        address:
+          type: string
+          description: >-
+            The only IPv4 address of the machine that publishes the port. Every address of the machine does when this is
+            missing.
         protocol: {type: string}
     Resources:
       type: object
@@ -15800,14 +15806,15 @@ components:
       type: object
       description: >-
         Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional
-        `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the
-        other fields of `params` as query parameters, headers and body.
+        `params` for the plugin backend. For a backend call, `method` names the HTTP method and path, such as
+        `POST /notes`, and `params` is sent whole as the JSON body, or URL-encoded as the query for GET and DELETE.
+        Backend parameters are never interpreted as request controls.
       properties:
         operationId: {type: string, minLength: 1, maxLength: 200}
         parameters: {type: object, additionalProperties: true}
-        body: {description: The JSON body of the dispatched operation or backend call.}
+        body: {description: The JSON body of the dispatched API operation.}
         method: {type: string, minLength: 1, maxLength: 200}
-        params: {description: Backend method parameters.}
+        params: {description: 'Backend parameters, sent whole as the JSON body or query.'}
     ExtensionRequestReply:
       type: object
       required: [result]
@@ -15829,13 +15836,14 @@ components:
     ExtensionActivation:
       type: object
       x-bounded: The manifest of the running version and its non-secret settings fit the manifest limits.
-      required: [id, scopeId, packageId, version, versionId, state, settings, revision, failureCount, manifest, pendingApprovals, createdAt, updatedAt]
+      required: [id, scopeId, packageId, version, versionId, digest, state, settings, revision, failureCount, manifest, approvedPermissions, pendingApprovals, createdAt, updatedAt]
       properties:
         id: {type: string, format: uuid}
         scopeId: {type: string, format: uuid}
         packageId: {type: string}
         version: {type: string, description: The running package version.}
         versionId: {type: string, format: uuid}
+        digest: {type: string, description: 'The digest of the running package version, for addressing its files.'}
         previousVersion: {type: string, description: The version a rollback would return to unless another is named.}
         previousVersionId: {type: string, format: uuid}
         pendingVersion: {type: string, description: The requested version waiting in update_pending.}
@@ -15847,16 +15855,18 @@ components:
         circuitUntil: {type: string, format: date-time}
         degradedReason: {type: string}
         manifest: {$ref: '#/components/schemas/ExtensionManifest'}
+        approvedPermissions: {type: array, items: {type: string}, description: Runtime permissions approved for the running version.}
         pendingApprovals: {type: integer, minimum: 0, description: Requests waiting for a person's decision.}
         createdBy: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
     ExtensionActivationPage:
       type: object
-      required: [items]
+      required: [items, extensionsEnabled]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/ExtensionActivation'}}
         nextCursor: {type: string}
+        extensionsEnabled: {type: boolean, description: 'Whether extensions are effectively enabled for this server, so workspace members can avoid loading plugin frames while they are off.'}
     ExtensionActivationCreate:
       type: object
       required: [packageId]

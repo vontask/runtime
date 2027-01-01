@@ -66,6 +66,19 @@ const TOAST_LEVEL_SET = new Set(TOAST_LEVELS);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9._:-]{1,200}$/;
 const BACKEND_METHOD_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{0,199}$/;
+const BACKEND_HTTP_METHOD_PATTERN = /^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/i;
+const BACKEND_PATH_PATTERN = /^\/\S*$/;
+function validBackendMethod(value) {
+    if (typeof value !== "string" || value.length === 0 || value.length > 200 || hasControlCharacters(value)) {
+        return false;
+    }
+    if (BACKEND_METHOD_PATTERN.test(value) || BACKEND_PATH_PATTERN.test(value)) {
+        return true;
+    }
+    const space = value.indexOf(" ");
+    return space > 0 && BACKEND_HTTP_METHOD_PATTERN.test(value.slice(0, space))
+        && BACKEND_PATH_PATTERN.test(value.slice(space + 1));
+}
 const PACKAGE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const VERSION_PATTERN = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/;
 const ENCODER = new TextEncoder();
@@ -503,7 +516,7 @@ function parseFrameMessageUnchecked(data) {
             if (!hasOnlyKeys(record, backendKeys)) {
                 return undefined;
             }
-            if (typeof record["method"] !== "string" || !BACKEND_METHOD_PATTERN.test(record["method"])) {
+            if (!validBackendMethod(record["method"])) {
                 return undefined;
             }
             return {

@@ -8168,16 +8168,21 @@ type Event struct {
 
 // ExtensionActivation defines model for ExtensionActivation.
 type ExtensionActivation struct {
-	CircuitUntil *time.Time `json:"circuitUntil,omitempty"`
-	CreatedAt    time.Time  `json:"createdAt"`
+	// ApprovedPermissions Runtime permissions approved for the running version.
+	ApprovedPermissions []string   `json:"approvedPermissions"`
+	CircuitUntil        *time.Time `json:"circuitUntil,omitempty"`
+	CreatedAt           time.Time  `json:"createdAt"`
 
 	// CreatedBy Who performed an action. The name is the one recorded at the time.
-	CreatedBy      *Actor             `json:"createdBy,omitempty"`
-	DegradedReason *string            `json:"degradedReason,omitempty"`
-	FailureCount   int                `json:"failureCount"`
-	ID             openapi_types.UUID `json:"id"`
-	Manifest       ExtensionManifest  `json:"manifest"`
-	PackageID      string             `json:"packageId"`
+	CreatedBy      *Actor  `json:"createdBy,omitempty"`
+	DegradedReason *string `json:"degradedReason,omitempty"`
+
+	// Digest The digest of the running package version, for addressing its files.
+	Digest       string             `json:"digest"`
+	FailureCount int                `json:"failureCount"`
+	ID           openapi_types.UUID `json:"id"`
+	Manifest     ExtensionManifest  `json:"manifest"`
+	PackageID    string             `json:"packageId"`
 
 	// PendingApprovals Requests waiting for a person's decision.
 	PendingApprovals int `json:"pendingApprovals"`
@@ -8218,8 +8223,10 @@ type ExtensionActivationCreate struct {
 
 // ExtensionActivationPage defines model for ExtensionActivationPage.
 type ExtensionActivationPage struct {
-	Items      []ExtensionActivation `json:"items"`
-	NextCursor *string               `json:"nextCursor,omitempty"`
+	// ExtensionsEnabled Whether extensions are effectively enabled for this server, so workspace members can avoid loading plugin frames while they are off.
+	ExtensionsEnabled bool                  `json:"extensionsEnabled"`
+	Items             []ExtensionActivation `json:"items"`
+	NextCursor        *string               `json:"nextCursor,omitempty"`
 }
 
 // ExtensionActivationRetry defines model for ExtensionActivationRetry.
@@ -8557,15 +8564,15 @@ type ExtensionPublisherKeyPage struct {
 	NextCursor *string                 `json:"nextCursor,omitempty"`
 }
 
-// ExtensionRequest Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body.
+// ExtensionRequest Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. For a backend call, `method` names the HTTP method and path, such as `POST /notes`, and `params` is sent whole as the JSON body, or URL-encoded as the query for GET and DELETE. Backend parameters are never interpreted as request controls.
 type ExtensionRequest struct {
-	// Body The JSON body of the dispatched operation or backend call.
+	// Body The JSON body of the dispatched API operation.
 	Body        any             `json:"body,omitempty"`
 	Method      *string         `json:"method,omitempty"`
 	OperationID *string         `json:"operationId,omitempty"`
 	Parameters  *map[string]any `json:"parameters,omitempty"`
 
-	// Params Backend method parameters.
+	// Params Backend parameters, sent whole as the JSON body or query.
 	Params any `json:"params,omitempty"`
 }
 
@@ -11898,6 +11905,8 @@ type PolicyVersionPage struct {
 
 // Port defines model for Port.
 type Port struct {
+	// Address The only IPv4 address of the machine that publishes the port. Every address of the machine does when this is missing.
+	Address   *string `json:"address,omitempty"`
 	Container int     `json:"container"`
 	Host      *int    `json:"host,omitempty"`
 	Name      string  `json:"name"`
@@ -17417,7 +17426,7 @@ type ClientInterface interface {
 
 	// GetActiveTheme Read the active theme for the dashboard.
 	//
-	// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+	// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or an empty `204` when no theme is active or extensions are disabled. An active theme revalidates with an entity tag.
 	//
 	// Corresponds with GET /extensions/theme/active (the `GetActiveTheme` operationId).
 	GetActiveTheme(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -22749,7 +22758,7 @@ func (c *Client) SetExtensionState(ctx context.Context, body SetExtensionStateJS
 
 // GetActiveTheme Read the active theme for the dashboard.
 //
-// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or an empty `204` when no theme is active or extensions are disabled. An active theme revalidates with an entity tag.
 //
 // Corresponds with GET /extensions/theme/active (the `GetActiveTheme` operationId).
 func (c *Client) GetActiveTheme(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -62211,7 +62220,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetActiveThemeWithResponse Read the active theme for the dashboard.
 	//
-	// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+	// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or an empty `204` when no theme is active or extensions are disabled. An active theme revalidates with an entity tag.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -91016,7 +91025,7 @@ func (c *ClientWithResponses) SetExtensionStateWithResponse(ctx context.Context,
 
 // GetActiveThemeWithResponse Read the active theme for the dashboard.
 //
-// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or an empty `204` when no theme is active or extensions are disabled. An active theme revalidates with an entity tag.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -100969,6 +100978,9 @@ func ParseGetActiveThemeResponse(rsp *http.Response) (*GetActiveThemeResponse, e
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case rsp.StatusCode == 304:
 		break // No content-type

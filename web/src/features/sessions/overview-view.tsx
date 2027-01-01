@@ -639,13 +639,17 @@ function PortSection({instance: {observed}, terms: {workload}}: SectionProps): R
                 ? <p className="py-2 text-ink-mute">The agent reports no open ports for this instance.</p>
                 : (
                     <Ledger label="Ports" columns={workload === undefined ? columns : [...columns, "Chosen by"]}>
-                        {observed.ports.map(({name, container, host, protocol = "tcp"}) => (
+                        {observed.ports.map(({name, container, host, address, protocol = "tcp"}) => (
                             <tr key={name}>
                                 <Cell><span className="font-medium">{name}</span></Cell>
                                 <Cell label="On the machine">
                                     {host === undefined
                                         ? <span className="text-ink-mute">Not published</span>
-                                        : <code className="font-mono text-code font-semibold">{host}</code>}
+                                        : (
+                                            <code className="font-mono text-code font-semibold">
+                                                {address === undefined ? host : `${address}:${host}`}
+                                            </code>
+                                        )}
                                 </Cell>
                                 <Cell label="In the application">
                                     <code className="font-mono text-code">{container}/{protocol}</code>

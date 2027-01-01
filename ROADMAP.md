@@ -490,6 +490,11 @@ Depends on phase A and milestones 5, 9, 10, and 11.
   files, and a source that changes; `internal/control/fleet/intake_test.go`; and
   `internal/control/relocation/import_test.go` through the control plane and a real agent. Dashboard screens and imports
   of many instances in one action remain open.
+- [x] Replacement of a panel's server on the same machine while it still runs: ports published on one address, name
+  servers chosen for the agent's containers, an entry for a numeric user that the image does not know, and a release
+  deployed to a stopped instance whose ports are still in use. **Verified:** `internal/agent/docker_native_test.go` with
+  real Docker containers, `internal/agent/supply_test.go`, `internal/resolve/resolve_test.go`, and
+  `cmd/runtime-agent/provider_test.go`.
 - [x] Data at the source of a move kept by default, listed with its size, machine, and instance, and deleted on
   request. Real two-agent tests exercise fence retention, measurement, reporting, listing, and detached erasure,
   including an erasure queued while the former agent is stopped and completed after its restart.
@@ -889,6 +894,19 @@ in `v0alpha1`. Branding needs no package and stays available in safe mode.
   resolution
 - [x] Chunked archive storage in PostgreSQL, package management endpoints, theme activation, state and CLI
 - [ ] Dashboard screens for installed packages, publisher keys, themes and safe mode
+- [x] Workspace plugin management and placement: a Plugins area lists activations with their state, scope and degradation
+  reason and the installed plugins a workspace manager may activate at a chosen scope; one activation page reviews and
+  decides permissions, outbound hosts, events, schedules and storage with plain explanations, edits settings with
+  write-only secrets, shows recent logs, and offers update, rollback, retry, deactivation, reactivation and removal with
+  explicit storage deletion confirmation; active activations place workspace pages in navigation, overview widgets and
+  group, application and instance panels in sandboxed frames, while safe mode, disabled extensions, degraded activations
+  and workspaces without plugins load no frame and leave pages unchanged; plugins are marked experimental throughout.
+  **Verified:** `pnpm -C web typecheck`; `pnpm -C web lint`; `pnpm -C web exec vitest run
+  tests/unit/plugin-screens.test.ts` (5 tests); `pnpm -C web exec playwright test
+  tests/visual/plugin-screens.spec.ts` (10 tests covering activation at a chosen scope with approval, a degraded plugin
+  and retry, write-only secret settings, update, rollback, deactivation, reactivation, removal with storage
+  confirmation, a placed widget and plugin page with instance panel and frame request, a failed frame's error card,
+  safe mode, disabled extensions, and an unchanged page without plugins)
 - [ ] Workspace activations at chosen scopes, approvals that refuse permissions the approver lacks, and audit records
   naming both plugin and person
 - [ ] Plugin principals in the access model, with intersection against the calling person's permissions

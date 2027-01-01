@@ -280,7 +280,10 @@ Every bridge message is `{"v": 1, "id": "<uuid>", "type": "<name>", ...}`. Host 
 `message`); and `error` with `code`, `message` and optional `retryable`. Frame to host messages are `ready`; `resize`
 with `height` from 120 to 4,000 pixels; `navigate` with a path beginning `/` that stays inside the dashboard; `toast`
 with `level` (`info`, `success`, `warning`, `error`) and bounded `message`; and `request` with `requestId`, either
-`operationId` with `parameters` and `body` or backend `method` and `params`, and an optional `idempotencyKey`.
+`operationId` with `parameters` and `body` or backend `method` and `params`, and an optional `idempotencyKey`. For a
+backend call, `method` names the HTTP method and path, such as `POST /notes`, and `params` is passed whole as the JSON
+body, or URL-encoded as the query for GET and DELETE; backend parameters are never interpreted as controls. Explicit
+`parameters` and `body` remain for public API operations.
 Navigation is normalised through repeated percent-decoding and URL resolution, and refused when it is protocol-relative,
 contains a backslash or control character, resolves to `/api` or `/extensions` in any letter case or after any
 encoded traversal, or exceeds 2,048 characters. The dashboard prefixes every toast with `Plugin <packageId>: ` so it
@@ -302,6 +305,25 @@ styles plain HTML elements with the theme tokens in both modes.
 The v0alpha1 extension points are `workspace.page` with a navigation entry, `workspace.overview.widget`, and
 `group.page.panel`, `application.page.panel` and `instance.page.panel`. An activation applies at its scope and every
 descendant scope through the existing scope lineage; a more specific activation of the same plugin shadows an ancestor.
+
+Workspace plugin management lives at `/<workspace>/extensions`. It lists every activation in the workspace with its
+state, scope and any degradation reason, and links to one page per activation at `/<workspace>/extensions/<activationId>`.
+Someone who may manage the workspace root also sees the installed, compatible plugins from
+`GET /workspaces/{workspaceId}/extensions/available` and can request activation at any scope they may manage. The
+activation page shows the requests grouped by decision state with plain explanations, settings and recent logs. Secret
+settings are write-only: the dashboard shows only whether a value is stored, never the value, and saving a new value
+replaces it. Owners with `scope.manage` at the activation scope see the controls for approval decisions, updates,
+rollback, retry, deactivation, reactivation and removal, including the explicit confirmation before stored data is
+deleted. Settings and approvals read-only states remain visible to people with `config.read`. Plugins are marked as
+experimental wherever they appear.
+
+Placement reads `GET /workspaces/{workspaceId}/extensions/activations?scopeId=...` for workspace, group and application
+pages and `?instanceId=...` for instance pages, and places only activations whose state is `active`. A workspace page adds
+its navigation entry to the shell and renders at `/<workspace>/plugin-pages/<activationId>/<pointId>`. Widgets
+follow the overview content and panels follow group, application and instance page content. With no placements a page
+renders exactly as before, with no empty section and no blocking query. In safe mode or while extensions are switched
+off, no placement query or frame is loaded. Each placed frame receives the existing error card with a link to its
+activation page if it fails, so the surrounding page and its own content keep working.
 
 ## Themes and safe mode
 
@@ -436,12 +458,15 @@ administration requires `access.Principal.Administrator`; its audit records have
 In paths whose parameter is a package identity, the slash between publisher and name is percent-encoded as `%2F`.
 `GET /extensions/state` reports the stored `enabled` setting, `effectiveEnabled`, and `environmentDisabled`, so a server
 started with `RUNTIME_EXTENSIONS=off` shows why it behaves as disabled without changing the database. The public active
-theme answer is cached and revalidated with an entity tag; it returns `not_found` while extensions are disabled or no
-theme is active. Package files are served only while extensions are enabled.
+theme answer is cached and revalidated with an entity tag while a theme is active; it returns `204 No Content` while
+extensions are disabled or no theme is active. Package files are served only while extensions are enabled.
 
 Workspace extension paths use the activation scope, which is the workspace root or a chosen scope inside it. Reads need
 `config.read` at that scope; management needs `scope.manage` at that scope; approving also requires the approver to
-hold every requested Runtime permission there.
+hold every requested Runtime permission there. Each activation response carries the running version's `digest`, which
+addresses its files, and `approvedPermissions`, the permissions approved for the running version rather than the
+manifest's requested list. The activation list also carries `extensionsEnabled` for every workspace member so plugin
+frames are not loaded while extensions are switched off.
 
 | Method and path | Permission | Audit action | Scope |
 | --- | --- | --- | --- |

@@ -356,6 +356,8 @@ func scanInstance(row pgx.CollectableRow) (generated.Instance, error) {
 			described.Host = &port.Host
 		}
 
+		described.Address = optionalText(port.Address)
+
 		observed.Ports[index] = described
 	}
 

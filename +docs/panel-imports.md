@@ -83,8 +83,9 @@ deployment is started, so importing definitions does not run or stop any applica
 ### Ports, limits, and identity
 
 - **Ports.** The default allocation becomes the workload ports `primary` and `primary-udp`, and each further one
-  `port-<number>` and `port-<number>-udp`. Container and host port are equal. Runtime publishes a port on every address
-  of the machine, so allocations that share a number on several addresses become one port. A server without any
+  `port-<number>` and `port-<number>-udp`. Container and host port are equal. The import leaves out the `address` of a
+  port, so Runtime publishes it on every address of the machine, and allocations that share a number on several
+  addresses become one port. Set `address` on the workload to publish it only where the panel did. A server without any
   allocation gets 25565.
 - **Limits.** Memory, swap, disk, and processor limits are converted from MiB and percent. Zero means unlimited in the
   panels, so the workload then has no such limit, and no memory reservation either. Unlimited swap beside a memory limit

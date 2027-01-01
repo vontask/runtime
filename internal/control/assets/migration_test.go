@@ -1,11 +1,12 @@
 package assets_test
 
 import (
-	"os"
 	"testing"
 
-	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+
+	"github.com/vontask/runtime/internal/control/controltest"
+	"github.com/vontask/runtime/internal/control/databasetest"
 )
 
 // Uploads that began before they were transfers continue where they stopped, and survive a downgrade as well.
@@ -28,17 +29,11 @@ func TestUploadsMoveBetweenVersionsOfTheDatabase(t *testing.T) {
 
 	version := f.complete(t, f.root, published.ID)
 
-	connection := stdlib.OpenDBFromPool(f.control.Pool)
+	f.control.Stop()
 
-	t.Cleanup(func() { _ = connection.Close() })
+	move := databasetest.Migrations(t, f.control.Pool, goose.MaxVersion)
 
-	provider, err := goose.NewProvider(goose.DialectPostgres, connection, os.DirFS("../database/migrations"))
-	check(t, err)
-
-	_, err = provider.DownTo(t.Context(), before)
-
-	f.control.Pool.Reset()
-	check(t, err)
+	move(before, false)
 
 	const old = "SELECT count(*) FROM asset_uploads WHERE id = $1 AND received = $2 AND cardinality(tags) = 1 AND progress IS NOT NULL"
 
@@ -48,10 +43,10 @@ func TestUploadsMoveBetweenVersionsOfTheDatabase(t *testing.T) {
 
 	f.execute(t, "UPDATE asset_uploads SET expires_at = now() - interval '1 minute' WHERE id = $1", expired.ID)
 
-	_, err = provider.Up(t.Context())
+	move(goose.MaxVersion, true)
 
-	f.control.Pool.Reset()
-	check(t, err)
+	f.control = controltest.Join(t, f.control)
+	f.root = f.control.Adopt(f.root)
 
 	if f.count(t, "SELECT count(*) FROM transfers WHERE id = $1 AND state = 'expired'", expired.ID) != 1 {
 		t.Fatal("an expired upload came back")

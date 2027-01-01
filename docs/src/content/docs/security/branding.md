@@ -23,6 +23,10 @@ sign-in page in both themes as you edit, before you save anything.
 - **Sign-in message** is plain text shown above the sign-in form, such as a notice for people joining from a new
   identity provider. Line breaks are kept, and HTML is never interpreted.
 
+Branding is separate from [themes](/docs/runtime/security/themes). A theme supplies its own colours, but a light or
+dark accent chosen here still takes priority over the theme's accent, so your organisation's colour remains in use
+whichever theme is active.
+
 ## Colours
 
 The light and dark themes each have their own accent colour. Product defaults are near-black surfaces with azure
@@ -58,6 +62,10 @@ runtime branding upload logoLight logo-light.png
 ```
 
 ```cli
+runtime branding set --sign-in-message "Use your company account to continue."
+```
+
+```cli
 runtime branding remove logoLight
 ```
 
@@ -65,8 +73,13 @@ runtime branding remove logoLight
 runtime branding reset
 ```
 
+```cli
+runtime branding download <digest> --file logo-light.png
+```
+
 `set` changes only the flags you name; a flag with an empty value clears that field. Uploads accept a file path or
-`-` for standard input. Resetting returns every field to the product default and removes every image.
+`-` for standard input. Resetting returns every field to the product default and removes every image. `get` shows
+the current fields, revision, and image digests, and `download` retrieves an image by its digest.
 
 The API exposes the same operations. Reading branding is public because the sign-in page needs it:
 

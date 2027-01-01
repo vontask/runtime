@@ -32,6 +32,6 @@ CREATE TRIGGER extension_activations_notify
 
 -- +goose Down
 
-DROP TRIGGER extension_activations_notify;
-DROP TRIGGER extension_settings_notify;
+DROP TRIGGER extension_activations_notify ON extension_activations;
+DROP TRIGGER extension_settings_notify ON extension_settings;
 DROP FUNCTION extension_notify();

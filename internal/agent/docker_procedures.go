@@ -164,6 +164,7 @@ func (docker *Docker) assemble(ctx context.Context, spec Spec, run Run) (string,
 		RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyDisabled},
 		Mounts:        []mount.Mount{{Type: mount.TypeBind, Source: run.Directory, Target: procedure.Mount}},
 		LogConfig:     engineLog,
+		DNS:           docker.resolvers,
 	}
 
 	for _, volume := range run.Volumes {

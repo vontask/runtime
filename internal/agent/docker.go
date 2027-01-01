@@ -54,6 +54,9 @@ type Docker struct {
 	ranges []netip.Prefix
 	routes func() ([]netip.Prefix, error)
 
+	// resolvers answer the name lookups of new containers. The engine's own choice applies when there are none.
+	resolvers []netip.Addr
+
 	// mutex is held from choosing a range until its network exists.
 	mutex sync.Mutex
 
@@ -116,6 +119,7 @@ func (docker *Docker) Capabilities() []protocol.Capability {
 		protocol.CapabilityPatterns,
 		protocol.CapabilitySettings,
 		protocol.CapabilityQuarantine,
+		protocol.CapabilityAddresses,
 	}
 }
 
@@ -147,6 +151,11 @@ func (docker *Docker) Observe(ctx context.Context, instance string) (Observation
 // Attach limits every later change to objects that carry the agent's label, or none.
 func (docker *Docker) Attach(owner string) {
 	docker.owner = owner
+}
+
+// Consult gives every container created from now on these name servers. It must run before the provider is used.
+func (docker *Docker) Consult(resolvers []netip.Addr) {
+	docker.resolvers = resolvers
 }
 
 // Check validates everything that needs no engine.
@@ -294,6 +303,7 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 		RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyDisabled},
 		Mounts:        []mount.Mount{{Type: mount.TypeBind, Source: spec.Directory, Target: workload.Mount}},
 		LogConfig:     engineLog,
+		DNS:           docker.resolvers,
 	}
 
 	for _, volume := range workload.Volumes {
@@ -320,6 +330,10 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 	}
 
 	if err := inspectWarnings(workload, created.Warnings); err != nil {
+		return errors.Join(err, docker.erase(ctx, created.ID))
+	}
+
+	if err := docker.introduce(ctx, created.ID, workload); err != nil {
 		return errors.Join(err, docker.erase(ctx, created.ID))
 	}
 
@@ -551,7 +565,17 @@ func convertPorts(ports []release.Port) (network.PortSet, network.PortMap, error
 			return nil, nil, fmt.Errorf("%w: port %q has an invalid host port", ErrWorkload, port.Name)
 		}
 
-		binding := network.PortBinding{HostIP: netip.IPv4Unspecified()}
+		address := netip.IPv4Unspecified()
+
+		if port.Address != "" {
+			address, err = netip.ParseAddr(port.Address)
+
+			if err != nil || !address.Is4() {
+				return nil, nil, fmt.Errorf("%w: port %q has an invalid address", ErrWorkload, port.Name)
+			}
+		}
+
+		binding := network.PortBinding{HostIP: address}
 
 		if port.Host > 0 {
 			binding.HostPort = strconv.Itoa(port.Host)

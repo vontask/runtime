@@ -234,6 +234,14 @@ schema. Assets are not copied, as no release may change stored assets during a m
 Returning to the copy gives the database a new identity, so the audit log continues in a new segment, as
 [audit-log.md](audit-log.md#database-restores) defines.
 
+**A migration waits for other sessions only for a limited time.** It changes several tables in one transaction, so a
+server, backup, or tool that still uses them can block it or deadlock with it. Meanwhile everybody else who needs those
+tables queues behind the migration. It therefore gives up on a lock after 5 seconds, rolls back, and tries again after a
+pause of 3 seconds. The advisory lock that lets only one server migrate at a time is released between attempts. After 10
+attempts the program exits with `schema_busy`. Earlier migrations stay applied, and the next start continues with the
+one that failed. During an update the run fails instead, and the database is recovered as after any failed migration.
+This relies on every migration being one transaction, so none may use `NO TRANSACTION`.
+
 Several control-plane servers cannot be updated this way. A run is blocked with `several_servers` while more than one is
 running.
 

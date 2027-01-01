@@ -6,15 +6,18 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
 	"github.com/vontask/runtime/internal/protocol"
@@ -495,4 +498,68 @@ func TestDockerQuarantineWithdrawsPorts(t *testing.T) {
 	if s.inspect().State.Running {
 		t.Fatal("readmission started the application")
 	}
+}
+
+func TestDockerPublishesOnOneAddressAndUsesNameServers(t *testing.T) {
+	s := newSite(t)
+	s.docker.Consult([]netip.Addr{netip.MustParseAddr("10.0.0.53")})
+	source := s.release("r1", "r1", "one")
+	source.Manifest.Workload = release.Workload{
+		Image: testImage, Command: []string{"sleep", "600"}, Mount: "/data",
+		Ports: []release.Port{{Name: "game", Container: 8080, Address: "127.0.0.1"}, {Name: "web", Container: 8081}},
+	}
+	var err error
+	if _, source.Digest, err = release.EncodeManifest(source.Manifest); err != nil {
+		t.Fatal(err)
+	}
+	succeed(t, s.run("o1", protocol.KindDeploy, source))
+	host := s.inspect().HostConfig
+	for name, want := range map[string]string{"8080/tcp": "127.0.0.1", "8081/tcp": "0.0.0.0"} {
+		bindings := host.PortBindings[network.MustParsePort(name)]
+		if len(bindings) != 1 || bindings[0].HostIP.String() != want {
+			t.Errorf("%s is published on %v, want %s", name, bindings, want)
+		}
+	}
+	if len(host.DNS) != 1 || host.DNS[0].String() != "10.0.0.53" {
+		t.Errorf("name servers = %v", host.DNS)
+	}
+	observed, err := s.docker.Observe(t.Context(), s.instance)
+	if err != nil || len(observed.Ports) != 2 {
+		t.Fatalf("observed = %+v, %v", observed, err)
+	}
+	address, err := newProber(s.docker.engine, "192.0.2.1").reach(t.Context(), "game", observed, "")
+	if want := net.JoinHostPort("127.0.0.1", strconv.Itoa(observed.Ports[0].Host)); err != nil || address != want {
+		t.Errorf("address = %s, %v, want %s", address, err, want)
+	}
+}
+
+// The image has neither user, so their names and homes can only come from Runtime. A user that it has stays as it is.
+func TestDockerDescribesTheWorkloadsUser(t *testing.T) {
+	s := newSite(t)
+	for index, item := range []struct{ user, want string }{
+		{"4321:4322", "container:x:4321:4322::/data:/bin/sh"}, {"4323", "container:x:4323:0::/data:/bin/sh"}, {"0:0", "root:x:0:0:root:/root:/bin/sh"},
+	} {
+		id := strconv.Itoa(index)
+		source := s.script("r"+id, "echo \"$(whoami) $(head -n 1 /etc/passwd)\" > /data/user"+id+"; exec sleep 600", func(workload *release.Workload) { workload.User = item.user })
+		succeed(t, s.run("o"+id, protocol.KindDeploy, source))
+		name, _, _ := strings.Cut(item.want, ":")
+		s.wait("the application names its user "+item.want, s.contains("user"+id, name+" "+item.want))
+	}
+}
+
+func TestStoppedDeploymentNeedsNoFreePort(t *testing.T) {
+	s := newSite(t)
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	source := s.script("r1", "exec sleep 600", func(workload *release.Workload) {
+		workload.Ports = []release.Port{{Name: "game", Container: 8080, Host: listener.Addr().(*net.TCPAddr).Port, Address: "127.0.0.1"}}
+	})
+	if result := s.run("o1", protocol.KindDeploy, source); result.Status != protocol.StatusFailed || result.Code != codeConflict {
+		t.Fatalf("a running application got a port that is in use: %+v", result)
+	}
+	s.push(protocol.Operation{ID: "o2", InstanceID: s.instance, Kind: protocol.KindDeploy, Release: source})
+	succeed(t, s.finished("o2"))
 }

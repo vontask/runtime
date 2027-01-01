@@ -51,7 +51,8 @@ type Control struct {
 	stop func()
 }
 
-// Stop ends the server as the end of its process would. Others on the same database go on.
+// Stop ends the server as the end of its process would, and returns when its background work has finished. Others on the
+// same database go on.
 func (control *Control) Stop() {
 	control.stop()
 }
@@ -186,6 +187,19 @@ func (control *Control) Bearer(token string) *Caller {
 	control.seeds.Add(token)
 
 	return &Caller{URL: control.URL, Token: token, seeds: control.seeds}
+}
+
+// Adopt returns the same session or token for this server, after another one on the same database issued it.
+func (control *Control) Adopt(caller *Caller) *Caller {
+	adopted := *caller
+
+	adopted.URL = control.URL
+
+	if caller.Origin != "" {
+		adopted.Origin = control.URL
+	}
+
+	return &adopted
 }
 
 // Setup creates the first administrator, root@example.com, and returns their session.

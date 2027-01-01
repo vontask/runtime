@@ -15,6 +15,8 @@ how things work and why.
 | [Compatibility](/docs/runtime/reference/compatibility) | Which versions work together, and how to write programs that survive an update |
 | [Permissions](/docs/runtime/reference/permissions) | Every permission, and which of the built-in roles include it |
 | [Error codes](/docs/runtime/reference/error-codes) | Every code with which Runtime can refuse something |
+| [Extension packages](/docs/runtime/reference/extension-packages) | The package archive, manifest, signing, scaffolding, and worked examples |
+| [Extension SDKs](/docs/runtime/reference/extension-sdks) | Backend and dashboard SDKs, host calls, extension points, limits, and permissions |
 
 The pages about commands, the API, permissions, and error codes are generated from the source of Runtime during each
 build. They therefore always match the program.
