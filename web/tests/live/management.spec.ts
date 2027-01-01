@@ -231,6 +231,7 @@ test("asks for approval only once policies exist", async ({ada}) => {
 
     await capture(ada, "no-policies");
     await ada.getByRole("button", {name: "Add policy"}).click();
+    await ada.getByRole("menuitem", {name: /^Approval/}).click();
     await dialog.getByRole("button", {name: "Add policy"}).click();
 
     const table = ada.getByRole("table", {name: "Policies"});
@@ -238,6 +239,7 @@ test("asks for approval only once policies exist", async ({ada}) => {
     await expect(table.getByRole("row", {name: /Publishing/})).toContainText("1 approval from anyone");
 
     await ada.getByRole("button", {name: "Add policy"}).click();
+    await ada.getByRole("menuitem", {name: /^Approval/}).click();
     await dialog.getByText("Deploying", {exact: true}).click();
     await dialog.getByLabel("Environment").selectOption("Harbour trial");
 
