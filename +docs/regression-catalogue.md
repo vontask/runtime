@@ -660,6 +660,8 @@ fixed safety exclusions.
 **Evidence:** `tests/test_hot_bidirectional.py::test_unmanaged_live_files_are_never_considered`,
 `+docs/hot-sync/sync-scope.md`
 
+**Covered by:** `TestLoopImport` in `test/e2e`, in which unmanaged files only ever become candidates
+
 ### RC-LOOP-02
 
 **Disposition:** preserve. A broad policy pattern can match world data, databases, logs, or credentials.
@@ -687,6 +689,9 @@ declared policy.
 **Evidence:** `+docs/hot-sync/file-reconciliation.md`,
 `tests/test_hot_bidirectional.py::test_simultaneous_edit_uses_original_placeholder_baseline`
 
+**Covered by:** `TestLoopAgents/scenarios/patches` in `test/e2e`, `TestSourceAndLiveChangeDifferentKeys` in
+`internal/control/loop`
+
 ### RC-LOOP-05
 
 **Disposition:** preserve. An edit to an inherited file on one server must not change it for every server that inherits
@@ -696,6 +701,8 @@ it.
 a separate authorised action.
 
 **Evidence:** `tests/test_hot_bidirectional.py::test_shared_live_edit_creates_server_local_override`
+
+**Covered by:** `TestLoopAgents/scenarios/patches` in `test/e2e`, `TestEditKeepsInheritance` in `internal/control/loop`
 
 ### RC-LOOP-06
 
@@ -723,6 +730,9 @@ exclusion for that application only.
 **Required:** Writes by Runtime update the baseline and never create a draft.
 
 **Evidence:** `tests/test_hot_bidirectional.py::test_daemon_write_does_not_create_an_outgoing_commit`
+
+**Covered by:** `TestLoopAgents/scenarios/live` in `test/e2e`, in which two edits on two running instances lead to two
+revisions
 
 ### RC-LOOP-09
 
@@ -761,6 +771,9 @@ would be arbitrary.
 conflict.
 
 **Evidence:** `tests/test_hot_bidirectional.py::test_conflicting_entry_modes_freeze_environment`
+
+**Covered by:** `TestLoopAgents/scenarios/instances` in `test/e2e`, `TestInstancesAgreeOrDiverge` in
+`internal/control/loop`
 
 ### RC-LOOP-13
 
@@ -849,6 +862,8 @@ unreachable.
 **Evidence:** 4020956e3, `tests/test_hot_bidirectional.py::test_pending_change_survives_restart`,
 `tests/test_hot_publication.py::test_remote_outage_defers_new_publication_without_attempts`
 
+**Covered by:** `TestLoopAgents/interruption` in `test/e2e`
+
 ### RC-PUB-07
 
 **Disposition:** preserve. A late publication can revive a source that was removed or excluded in the meantime.
@@ -936,6 +951,10 @@ identity markers, or large losses.
 **Evidence:** `tests/test_hot_guard.py::test_full_volume_wipe_suspends_without_publishing`,
 `tests/test_hot_guard.py::test_partial_directory_wipe_suspends`
 
+**Covered by:** `TestLoopAgents/scenarios/loss` in `test/e2e`, `TestLossesSuspendPublication` in
+`internal/control/loop`, `TestLargeLossAwaitsControlPlane` and `TestSuspensionAndWipePreventRestoration` in
+`internal/agent`
+
 ### RC-GRD-02
 
 **Disposition:** preserve. Staggered deletions, restarts, and partial publication can slip under a per-scan threshold.
@@ -952,6 +971,8 @@ identity markers, or large losses.
 
 **Evidence:** `tests/test_hot_guard.py::test_suspension_persists_across_daemon_restart`,
 `+docs/hot-sync/outbound-publishing.md`
+
+**Covered by:** `TestLoopAgents/scenarios/loss` in `test/e2e`, `TestLossesSuspendPublication` in `internal/control/loop`
 
 ### RC-GRD-04
 
@@ -971,6 +992,16 @@ capture.
 
 **Evidence:** `tests/test_hot_guard.py::test_individual_deletion_still_publishes`
 
+### RC-GRD-06
+
+**Disposition:** introduce. An agent that restores files writes them into a volume that is only partly mounted, before
+the control plane has seen the loss.
+
+**Required:** An agent restores nothing while a loss reaches the limits of policy and nobody has judged it. It continues
+once the suspension ends.
+
+**Covered by:** `TestLoopAgents/scenarios/loss` in `test/e2e`, `TestLargeLossAwaitsControlPlane` in `internal/agent`
+
 ## Discovery
 
 ### RC-DSC-01
@@ -982,6 +1013,8 @@ automatically by default.
 
 **Evidence:** `+docs/discovery-feed.md`, `tests/test_discovery_feed.py`
 
+**Covered by:** `TestLoopImport` in `test/e2e`
+
 ### RC-DSC-02
 
 **Disposition:** improve. Published inspection content was readable by everyone with repository access and stayed in
@@ -991,6 +1024,9 @@ history.
 credential-like, or oversized content.
 
 **Evidence:** `tests/test_discovery_scan.py::test_scan_withholds_oversize_and_suppresses_sensitive_names`
+
+**Covered by:** `TestLoopImport` in `test/e2e`, which searches the database, every log, and every response for the
+credential
 
 ### RC-DSC-03
 

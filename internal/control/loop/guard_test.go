@@ -87,6 +87,10 @@ func TestLossesSuspendPublication(t *testing.T) {
 	handler := loop.NewHandler(f.control.Pool, loop.Options{})
 	decisions, err := handler.ListDecisions(t.Context(), f.control.Pool, f.agent.id)
 
+	if lost := decisions[f.instances[1]]; lost.Missing != 5 || lost.Managed != 10 {
+		t.Errorf("the agent is told of %d of %d files", lost.Missing, lost.Managed)
+	}
+
 	if err != nil || !decisions[f.instances[0]].Suspended {
 		t.Errorf("decisions %+v, %v", decisions, err)
 	}

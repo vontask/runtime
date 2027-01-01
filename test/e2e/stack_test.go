@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -79,7 +80,11 @@ type stack struct {
 	address   string
 	token     string
 	database  *postgres.PostgresContainer
+	server    *exec.Cmd
 	agent     *exec.Cmd
+
+	// serving is the server's environment, which a restart uses again.
+	serving []string
 
 	// extra adds settings to the agent's environment.
 	extra []string
@@ -138,7 +143,7 @@ func newStack(t *testing.T, browser bool) *stack {
 
 	t.Cleanup(func() {
 		if t.Failed() {
-			for _, name := range []string{"server", "agent"} {
+			for _, name := range stack.components() {
 				lines := slices.DeleteFunc(strings.Split(stack.journals[name].text(), "\n"), func(line string) bool {
 					return strings.Contains(line, `"status":2`)
 				})
@@ -174,6 +179,13 @@ func newStack(t *testing.T, browser bool) *stack {
 	stack.start(dashboard)
 
 	return stack
+}
+
+// components returns the server and every agent that was started, by the names of their journals.
+func (stack *stack) components() []string {
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(stack.journals)), func(name string) bool {
+		return name != "server" && !strings.HasPrefix(name, "agent")
+	})
 }
 
 func (stack *stack) build() {
@@ -266,7 +278,7 @@ func (stack *stack) start(dashboard string) {
 
 	stack.address = "http://" + listen
 
-	stack.spawn("server", "runtime-server", nil, []string{
+	stack.serving = []string{
 		"RUNTIME_DATABASE_URL=" + location,
 		"RUNTIME_LISTEN=" + listen,
 		"RUNTIME_PUBLIC_URL=" + stack.address,
@@ -274,7 +286,17 @@ func (stack *stack) start(dashboard string) {
 		"RUNTIME_SETUP_TOKEN=" + setup,
 		"RUNTIME_LOG_LEVEL=debug",
 		"RUNTIME_DASHBOARD_DIR=" + dashboard,
-	})
+		"RUNTIME_ASSET_DIRECTORY=" + filepath.Join(stack.directory, "assets"),
+	}
+
+	stack.serve()
+}
+
+// serve starts the server, which may be repeated after it was killed, and waits until it answers.
+func (stack *stack) serve() {
+	stack.t.Helper()
+
+	stack.server = stack.spawn("server", "runtime-server", nil, stack.serving)
 
 	stack.wait("the server to become ready", func() (bool, error) {
 		response, err := http.Get(stack.address + "/readyz")
@@ -340,13 +362,25 @@ func clean() []string {
 func (stack *stack) connect(enrolment string) {
 	stack.t.Helper()
 
-	stack.agent = stack.spawn("agent", "runtime-agent", []string{"run"}, append([]string{
+	stack.agent = stack.attach("agent", enrolment, stack.extra...)
+}
+
+// attach starts an agent of its own machine, whose name is that of its data directory and journal and begins with
+// "agent".
+func (stack *stack) attach(name, enrolment string, settings ...string) *exec.Cmd {
+	stack.t.Helper()
+
+	if stack.journals[name] == nil {
+		stack.journals[name] = &journal{}
+	}
+
+	return stack.spawn(name, "runtime-agent", []string{"run"}, append([]string{
 		"RUNTIME_SERVER_URL=" + stack.address,
 		"RUNTIME_ENROLMENT_TOKEN=" + enrolment,
-		"RUNTIME_DATA_DIRECTORY=" + filepath.Join(stack.directory, "agent"),
+		"RUNTIME_DATA_DIRECTORY=" + filepath.Join(stack.directory, name),
 		"RUNTIME_AGENT_LABELS=region=au",
 		"RUNTIME_PROVIDERS=docker,files",
-	}, stack.extra...))
+	}, settings...))
 }
 
 // run executes the command-line client and records what it printed.
@@ -570,9 +604,10 @@ func filter(instance string) string {
 	return "label=com.vontask.runtime.instance=" + instance
 }
 
-// discard removes the containers of every instance this agent has held and the networks it created, and no others.
+// discard removes the containers of every instance that the agents have held and the networks they created, and no
+// others.
 func (stack *stack) discard() {
-	instances, err := filepath.Glob(filepath.Join(stack.directory, "agent", "instances", "*"))
+	instances, err := filepath.Glob(filepath.Join(stack.directory, "agent*", "instances", "*"))
 
 	if err != nil {
 		stack.t.Error(err)
@@ -595,15 +630,20 @@ func (stack *stack) discard() {
 		}
 	}
 
-	stack.disconnect()
+	identities, err := filepath.Glob(filepath.Join(stack.directory, "agent*", "identity.json"))
+
+	if err != nil {
+		stack.t.Error(err)
+	}
+
+	for _, path := range identities {
+		stack.disconnect(path)
+	}
 }
 
-func (stack *stack) disconnect() {
-	content, err := os.ReadFile(filepath.Join(stack.directory, "agent", "identity.json"))
-
-	if os.IsNotExist(err) {
-		return
-	}
+// disconnect removes the networks of the agent whose identity the file holds.
+func (stack *stack) disconnect(path string) {
+	content, err := os.ReadFile(path)
 
 	var stored struct {
 		Identity struct {

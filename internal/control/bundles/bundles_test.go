@@ -333,6 +333,7 @@ func TestAgentReceivesTheMandatesOfItsInstances(t *testing.T) {
 			Volatile: []protocol.Volatile{{Pattern: "a.yml", Key: []string{"seen"}}},
 		}},
 		Detection: []protocol.DetectionRule{{Pattern: "a.yml", Key: []string{"pin"}}},
+		Loss:      &protocol.LossLimit{Files: 5, Percent: 50},
 		Discovery: &protocol.Discovery{Rules: []protocol.DiscoveryRule{{Pattern: "plugins/**", Content: true}}},
 	}
 
@@ -640,6 +641,37 @@ func TestDecisionsReachTheBundle(t *testing.T) {
 	if !mandate.Suspended || mandate.Discovery.Request != 7 || len(mandate.Uploads) != 1 || len(mandate.Secrets) != 1 ||
 		len(mandate.Rulings) != 2 || mandate.Rulings[0].Path != "a.yml" {
 		t.Errorf("mandate = %+v", mandate)
+	}
+
+	// The agent stops at a large loss by itself, unless the server knows of it and did not suspend the instance.
+	for _, known := range []struct {
+		decision bundles.Decision
+		guarded  bool
+	}{
+		{bundles.Decision{Missing: 4, Managed: 8}, true},
+		{bundles.Decision{Missing: 5, Managed: 11}, true},
+		{bundles.Decision{Missing: 7, Managed: 8}, false},
+		{bundles.Decision{Missing: 7, Managed: 8, Suspended: true}, true},
+	} {
+		loop[instance] = known.decision
+
+		refresh()
+
+		signed, err := handler.ReadBundle(t.Context(), agent.id)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		bundle, err := verify(signed, agent.pinned, agent.id)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if limit := bundle.Mandates[0].Loss; (limit != nil) != known.guarded {
+			t.Errorf("the limit is %+v with %+v", limit, known.decision)
+		}
 	}
 }
 

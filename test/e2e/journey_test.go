@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -635,8 +636,18 @@ func (app *journey) search() {
 	app.must("", "effective", "show", application, "--env", environment)
 	app.run("", "effective", "content", application, "index.txt", "--env", environment)
 
+	app.examine(nil)
+}
+
+// examine looks for private values in the database, the journals, and the evidence of every agent. The planted ones are
+// named by what they are.
+func (stack *stack) examine(planted map[string]string) {
+	t := stack.t
+
+	t.Helper()
+
 	// The database holds audit records, events, and logs of operations, all of which must be free of plain values.
-	_, dump, err := app.database.Exec(app.ctx, []string{"pg_dump", "--username", "runtime", "runtime"})
+	_, dump, err := stack.database.Exec(stack.ctx, []string{"pg_dump", "--username", "runtime", "runtime"})
 
 	if err != nil {
 		t.Fatal(err)
@@ -650,21 +661,29 @@ func (app *journey) search() {
 
 	sources := map[string]string{"database": string(stored)}
 
-	for name, journal := range app.journals {
+	for name, journal := range stack.journals {
 		sources[name] = journal.text()
 	}
 
-	evidence, err := os.ReadFile(filepath.Join(app.stack.directory, "agent", "evidence.journal"))
+	kept, err := filepath.Glob(filepath.Join(stack.directory, "agent*", "evidence.journal"))
 
-	// The running agent may hold the journal locked on Windows.
-	if err == nil {
-		sources["evidence"] = string(evidence)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range kept {
+		// A running agent may hold its journal locked on Windows.
+		if evidence, err := os.ReadFile(path); err == nil {
+			sources["evidence of "+filepath.Base(filepath.Dir(path))] = string(evidence)
+		}
 	}
 
 	private := map[string]string{
 		"first secret": firstSecret, "second secret": secondSecret, "password": password, "setup token": setup,
-		"API token": app.token, "reviewer password": reviewerPassword,
+		"API token": stack.token, "reviewer password": reviewerPassword,
 	}
+
+	maps.Copy(private, planted)
 
 	for source, content := range sources {
 		if content == "" {
@@ -678,7 +697,7 @@ func (app *journey) search() {
 		}
 	}
 
-	if err := context.Cause(app.ctx); err != nil {
+	if err := context.Cause(stack.ctx); err != nil {
 		t.Error(err)
 	}
 }

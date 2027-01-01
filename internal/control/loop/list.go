@@ -519,6 +519,11 @@ func (handler *Handler) ListDecisions(
 		JOIN loop_targets t ON t.application_id = i.application_id AND t.environment_id = i.environment_id
 		WHERE i.agent_id = $1 AND i.removed_at IS NULL AND t.suspended_at IS NOT NULL`
 
+	const losses = `
+		SELECT o.instance_id, o.missing, o.managed FROM loop_instances o
+		JOIN instances i ON i.id = o.instance_id AND i.placement = o.placement
+		WHERE i.agent_id = $1 AND i.removed_at IS NULL AND o.missing > 0`
+
 	const rulings = `
 		SELECT c.instance_id, c.id::text, c.path, c.digest, c.ruling FROM loop_changes c
 		JOIN instances i ON i.id = c.instance_id AND i.placement = c.placement
@@ -540,6 +545,28 @@ func (handler *Handler) ListDecisions(
 
 	for _, instance := range stopped {
 		decisions[instance] = bundles.Decision{Suspended: true}
+	}
+
+	rows, err = source.Query(ctx, losses, agent)
+
+	if err != nil {
+		return nil, fmt.Errorf("read losses: %w", err)
+	}
+
+	var loser uuid.UUID
+	var missing, managed int
+
+	_, err = pgx.ForEachRow(rows, []any{&loser, &missing, &managed}, func() error {
+		found := decisions[loser]
+
+		found.Missing, found.Managed = missing, managed
+		decisions[loser] = found
+
+		return nil
+	})
+
+	if err != nil {
+		return nil, fmt.Errorf("read losses: %w", err)
 	}
 
 	rows, err = source.Query(ctx, rulings, agent)

@@ -232,6 +232,8 @@ func (handler *Handler) mergeDecisions(
 			decision.Uploads = append(decision.Uploads, added.Uploads...)
 			decision.Secrets = append(decision.Secrets, added.Secrets...)
 			decision.Suspended = decision.Suspended || added.Suspended
+			decision.Missing = max(decision.Missing, added.Missing)
+			decision.Managed = max(decision.Managed, added.Managed)
 			decision.Request = max(decision.Request, added.Request)
 
 			merged[instance] = decision
@@ -268,6 +270,13 @@ func describeMandate(policy governance.LoopPolicy, decision Decision) protocol.M
 
 	if whole.Noncompliance.AfterMinutes != nil {
 		mandate.Noncompliance.AfterSeconds = int64(*whole.Noncompliance.AfterMinutes) * 60
+	}
+
+	limit := protocol.LossLimit{Files: whole.Loss.Files, Percent: whole.Loss.Percent}
+
+	// A loss that is known and did not suspend the instance was accepted, so the agent may restore the files.
+	if decision.Suspended || !limit.Reached(decision.Missing, decision.Managed) {
+		mandate.Loss = &limit
 	}
 
 	if len(policy.Discovery) > 0 {
