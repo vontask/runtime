@@ -661,6 +661,26 @@ func (estate *estate) enlist(t *testing.T, provider *issuer) {
 	estate.hide("webhookId", webhook.ID)
 	estate.hide("deliveryId", sent)
 
+	// The mirror is disabled, so nothing is sent to the public address that it needs.
+	mirror := create[generated.Mirror](t, root, prefix+"/mirror", object{
+		"url": "https://1.1.1.1/hidden.git", "credential": object{"kind": "token", "token": "hidden-token"},
+	})
+	recovery := uuid.New()
+
+	execute(t, estate.control, `INSERT INTO mirror_recoveries (id, workspace_id, url, branch, dry_run, state, author_kind,
+			author_id, author_name)
+		SELECT $1, workspace_id, url, branch, false, 'waiting', author_kind, author_id, author_name
+		FROM mirrors WHERE id = $2`, recovery, mirror.ID)
+
+	estate.hide("mirrorId", mirror.ID)
+	estate.hide("recoveryId", recovery)
+	estate.bodies["createMirror"] = []any{object{
+		"url": "https://1.1.1.1/stolen.git", "credential": object{"kind": "token", "token": "stolen-token"},
+	}}
+	estate.bodies["updateMirror"] = []any{object{"enabled": true}}
+	estate.bodies["scanMirrorHost"] = []any{object{"url": "ssh://git@1.1.1.1/stolen.git"}}
+	estate.bodies["acceptMirrorDivergence"] = []any{object{"commit": strings.Repeat("a", 40)}}
+
 	keys := read[generated.MasterKeyList](t, root, "/master-keys")
 
 	estate.values["keyId"] = keys.Items[0].KeyID
@@ -697,6 +717,8 @@ func (estate *estate) propose() {
 		{"action": "destination.delete", "resourceId": estate.values["destinationId"]},
 		{"action": "webhook.update", "resourceId": estate.values["webhookId"], "webhook": object{"enabled": false}},
 		{"action": "webhook.delete", "resourceId": estate.values["webhookId"]},
+		{"action": "mirror.update", "resourceId": estate.values["mirrorId"], "mirror": object{"enabled": true}},
+		{"action": "mirror.delete", "resourceId": estate.values["mirrorId"]},
 		{"action": "role.update", "resourceId": estate.values["roleId"], "role": object{"version": 1, "name": "stolen"}},
 		{"action": "group_mapping.create", "mapping": mapped},
 		{"action": "group_mapping.delete", "resourceId": estate.values["mappingId"]},

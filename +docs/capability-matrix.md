@@ -215,6 +215,7 @@ neither fits, these are the choices for the console, files, and hosting:
 | Safe repetition of requests | None. `external_id` is only unique | **Implemented** | Neither panel offers it. `internal/control/fleet/queue_test.go::TestIdempotencyKeyRepeatsTheAnswer` |
 | External identifiers for billing systems | `P2:routes/api-application.php` | **Excluded** | Selling hosting is not a goal. Integrations keep Runtime's stable IDs |
 | Webhooks | `LP:app/Jobs/ProcessWebhook.php` | **Implemented** | Always signed and retried. Pelican only, where a signature depends on the webhook type. `internal/control/webhooks/webhooks_test.go` |
+| Copy of the configuration in Git | None | **Implemented** | One-way commits for each revision over HTTPS or SSH, without secret values, and recovery into an empty workspace. Neither panel offers it. `internal/control/mirrors/mirrors_test.go`, `internal/control/mirrors/recovery_test.go` |
 | Live events | `W:events/events.go` | **Implemented** | Resumable events for a workspace. `internal/control/server/history_test.go` |
 | Plugins inside the panel | `P2:app/Services/Extensions`, `LP:app/Models/Plugin.php` | **Excluded** | Foreign code inside the control plane could bypass permissions, policies, and auditing. The API, events, webhooks, and MCP server are the extension points |
 | Themes | `P2:routes/api-admin.php` | **Excluded** | Presentation for hosting resellers, with a maintenance cost on every interface change |

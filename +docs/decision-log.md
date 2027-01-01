@@ -322,9 +322,32 @@ may begin. Once data has been swapped, finishing or rolling back is safer than s
 which would end most undo windows early. Procedures are the exception, because they may convert data in a way that files
 alone do not show.
 
+**A Git mirror goes one way.** Reading commits back would create a second source of configuration, whose authors Runtime
+could neither identify nor check. A mirror therefore only receives, and a recovery from it ends in an ordinary draft. The
+cost is that people who prefer to edit in Git still have to use the API for it.
+
+**One commit for each revision, built from the database.** A commit for each synchronisation would be cheaper after an
+outage and would lose who changed what. Each commit holds the complete tree, so any one of them is enough for a
+recovery. Names have no history in Runtime, so old commits that are written later show the names of today.
+
+**A mirror never forces a push.** Overwriting would always bring the copy up to date, but could destroy the only record
+of revisions that a restored database has lost. A person either continues on top of what is there or chooses an empty
+branch. The cost is that the mirror stands still until somebody decides.
+
+**Credentials that somebody allowed stay out of the mirror unless it says otherwise.** The decision to keep a value
+readable was made for people with permissions in Runtime, and a repository has readers of its own. Withholding the whole
+entry makes the gap visible, whereas a file with one value removed would look complete. The cost is that such an entry
+cannot be recovered from the mirror.
+
+**Git as a library in the server, not as a program.** The server image holds one static binary without a shell or a
+package manager. The `git` program would add an SSH client and a TLS stack, each with its own security updates, would
+take credentials from files or the environment, and would resolve and dial addresses outside Runtime's checks. `go-git`
+is maintained, written in Go, and works over transports that Runtime supplies. It is slower with large histories, which
+matters little here, because Runtime reads only the last commit of a branch and writes new ones from the database.
+
 ## Open questions
 
 - How an operator's declaration that a machine is lost is confirmed, and what happens if that machine returns.
 - How an operator recovers the journal of a revoked or lost agent, and how that evidence is labelled.
 - How a self-update is supervised so a failed agent update restores the previous binary.
-- Which Git integration modes are supported first and how each maps commits to drafts.
+- Whether commits from a Git repository can become drafts, and how each maps to an author and a change.

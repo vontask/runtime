@@ -108,9 +108,9 @@ var enrolments = view[client.Enrolment]{
 
 // enrolled prints a new enrolment token. Its value is the name so that scripts can capture it.
 var enrolled = view[client.EnrolmentCreated]{
-	titles: []string{"ID", "EXPIRES", "TOKEN"},
+	titles: []string{"ID", "EXPIRES", "SERVER URL", "TOKEN"},
 	row: func(item client.EnrolmentCreated) []string {
-		return []string{item.Enrolment.ID.String(), moment(item.Enrolment.ExpiresAt), item.Token}
+		return []string{item.Enrolment.ID.String(), moment(item.Enrolment.ExpiresAt), item.ServerURL, item.Token}
 	},
 	name: func(item client.EnrolmentCreated) string { return item.Token },
 }

@@ -93,11 +93,13 @@ func TestTransferLimits(t *testing.T) {
 	loaded, err = loadWith(t, map[string]string{
 		"RUNTIME_TRANSFER_LIMIT_BYTES": "1099511627776", "RUNTIME_TRANSFER_RATE_BYTES": "1048576",
 		"RUNTIME_TRANSFER_PARTS": "8", "RUNTIME_TRANSFER_SLOTS": "64", "RUNTIME_TRANSFER_WORKSPACE": "5",
-		"RUNTIME_TRANSFER_EXPIRY": "48h", "RUNTIME_ARCHIVE_ENTRIES": "7", "RUNTIME_ARCHIVE_BYTES": "9",
+		"RUNTIME_TRANSFER_EXPIRY": "48h", "RUNTIME_TRANSFER_PART_BYTES": "8388608",
+		"RUNTIME_TRANSFER_REQUEST_BYTES": "100000000", "RUNTIME_ARCHIVE_ENTRIES": "7", "RUNTIME_ARCHIVE_BYTES": "9",
 	})
 
 	want := transfers.Limits{
-		Direct: true, Storage: true, Size: 1 << 40, Rate: 1 << 20, Parts: 8, Slots: 64, Workspace: 5, Expiry: 48 * time.Hour,
+		Direct: true, Storage: true, Size: 1 << 40, Rate: 1 << 20, Parts: 8, Slots: 64,
+		Part: 8 << 20, Request: 100_000_000, Workspace: 5, Expiry: 48 * time.Hour,
 	}
 
 	if err != nil || loaded.Transfers != want || loaded.Archives.Entries != 7 || loaded.Archives.Bytes != 9 {
@@ -120,7 +122,8 @@ func TestTransferLimits(t *testing.T) {
 
 	mistakes := map[string]string{
 		"RUNTIME_TRANSFER_RATE_BYTES": "-1", "RUNTIME_TRANSFER_PARTS": "0", "RUNTIME_TRANSFER_SLOTS": "many",
-		"RUNTIME_TRANSFER_EXPIRY": "9m", "RUNTIME_ARCHIVE_ENTRIES": "0",
+		"RUNTIME_TRANSFER_EXPIRY": "9m", "RUNTIME_TRANSFER_PART_BYTES": "1024",
+		"RUNTIME_TRANSFER_REQUEST_BYTES": "1024", "RUNTIME_ARCHIVE_ENTRIES": "0",
 	}
 	_, err = loadWith(t, mistakes)
 

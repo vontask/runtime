@@ -45,6 +45,7 @@ tags:
   - name: history
   - name: datastores
   - name: imports
+  - name: mirrors
 
 paths:
   /version:
@@ -6537,6 +6538,273 @@ paths:
         '200': {description: Items, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImportItemPage'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/mirror:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getMirror
+      tags: [mirrors]
+      summary: Read the Git mirror of the workspace and how far it has come.
+      description: >-
+        Requires `config.read` for the whole workspace. Fails with `not_found` while the workspace has no mirror. Of the
+        stored credential, only its kind, the user name, and the public half of an SSH key are returned.
+      responses:
+        '200': {description: Mirror, content: {application/json: {schema: {$ref: '#/components/schemas/Mirror'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createMirror
+      x-audit: mirror.created
+      tags: [mirrors]
+      summary: Copy the published configuration to a Git repository.
+      description: >-
+        Runtime writes one commit for each revision, in the background and never by force. Create the mirror disabled to
+        test the repository first, to add the public key of a generated SSH key there, or to recover from it. Requires
+        `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in. Fails with `mirror_exists`
+        when the workspace already has one.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirrorCreate'}}}
+      responses:
+        '201': {description: Mirror, content: {application/json: {schema: {$ref: '#/components/schemas/Mirror'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateMirror
+      x-audit: mirror.updated
+      tags: [mirrors]
+      summary: Enable, disable, or redirect the mirror, or replace its credential.
+      description: >-
+        Another address or branch starts the copy again from the first revision and leaves the earlier one as it is.
+        Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the
+        keys of an SSH host. Without a new credential in the same request, the mirror waits in the state
+        `credential_required`. A credential alone never needs an approval. Requires
+        `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirrorUpdate'}}}
+      responses:
+        '200': {description: Mirror, content: {application/json: {schema: {$ref: '#/components/schemas/Mirror'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteMirror
+      x-audit: mirror.deleted
+      tags: [mirrors]
+      summary: Stop mirroring and forget the repository and its credential.
+      description: >-
+        The repository keeps everything it holds. Recoveries from it are deleted as well, and what they created stays.
+        Requires `workspace.manage` for the whole workspace and a recent sign-in.
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/mirror/host-keys:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: scanMirrorHost
+      x-read-only: true
+      x-audit: mirror.host_scanned
+      x-rate-limit: expensive
+      tags: [mirrors]
+      summary: Ask an SSH host for its keys without trusting them.
+      description: >-
+        Compare the fingerprints with those that the operator of the host publishes before you send the keys with the
+        mirror. Runtime does not sign in for this. Requires `workspace.manage` for the whole workspace.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirrorHostScan'}}}
+      responses:
+        '200': {description: Host keys, content: {application/json: {schema: {$ref: '#/components/schemas/MirrorHostKeyList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/mirror/test:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: testMirror
+      x-read-only: true
+      x-audit: mirror.tested
+      x-rate-limit: expensive
+      tags: [mirrors]
+      summary: Check the repository of the mirror without writing to it.
+      description: >-
+        Connects, signs in, and asks for permission to read and to push. A rule of the host that protects the branch
+        appears only when something is pushed. Requires `workspace.manage` for the whole workspace.
+      responses:
+        '200': {description: Result, content: {application/json: {schema: {$ref: '#/components/schemas/MirrorTest'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/mirror/sync:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: syncMirror
+      x-audit: mirror.sync_requested
+      tags: [mirrors]
+      summary: Try again now instead of waiting for the next attempt.
+      description: >-
+        Returns at once, and the attempt follows in the background. Fails with `mirror_disabled` while the mirror is
+        disabled. Requires `workspace.manage` for the whole workspace.
+      responses:
+        '200': {description: Mirror, content: {application/json: {schema: {$ref: '#/components/schemas/Mirror'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/mirror/accept:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: acceptMirrorDivergence
+      x-manual: person
+      x-audit: mirror.divergence_accepted
+      tags: [mirrors]
+      summary: Continue the mirror on top of commits that Runtime did not expect.
+      description: >-
+        The next commit has the named one as its parent and restores the content of Runtime, so the other commits stay in
+        the history and nothing is overwritten. Fails with `mirror_moved` when the branch no longer ends with the named
+        commit, and with `mirror_foreign` when the branch holds something other than a mirror of this workspace or of one
+        from which this workspace was recovered. Use an empty branch in that case. Requires `workspace.manage` and
+        `config.read` for the whole workspace, and a recent sign-in.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirrorAcceptance'}}}
+      responses:
+        '200': {description: Mirror, content: {application/json: {schema: {$ref: '#/components/schemas/Mirror'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/mirror/withheld:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listMirrorOmissions
+      tags: [mirrors]
+      summary: List what the newest commit of the mirror names without its content.
+      description: >-
+        A recovery cannot rebuild this content, so keep another copy of it. Requires `config.read` for the whole workspace.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Omissions, content: {application/json: {schema: {$ref: '#/components/schemas/MirrorOmissionPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/mirror-recoveries:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listMirrorRecoveries
+      tags: [mirrors]
+      summary: List recoveries from a Git mirror, newest first.
+      description: >-
+        Requires `workspace.manage` for the whole workspace.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Recoveries, content: {application/json: {schema: {$ref: '#/components/schemas/MirrorRecoveryPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createMirrorRecovery
+      x-audit: mirror_recovery.created
+      tags: [mirrors]
+      summary: Plan or begin rebuilding a workspace from the repository of its mirror.
+      description: >-
+        The workspace must have no revision, group, application, or template of its own, or the request fails with
+        `workspace_not_empty`. Its mirror must be disabled, or it fails with `mirror_enabled`. With `dryRun` true, only the
+        plan is stored. The recovery creates environments, groups, applications, and templates, waits until the secrets and
+        assets that it lists exist, and then writes an ordinary draft, which it never publishes. Requires
+        `workspace.manage`, `environment.manage`, `scope.manage`, `config.write`, and `secret.use` for the whole workspace,
+        and `config.enforce` where the configuration has mandatory entries. Without `dryRun` it also needs a recent sign-in.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirrorRecoveryCreate'}}}
+      responses:
+        '201': {description: Recovery, content: {application/json: {schema: {$ref: '#/components/schemas/MirrorRecovery'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/MirrorRecoveryPath'
+    get:
+      operationId: getMirrorRecovery
+      tags: [mirrors]
+      summary: Read a recovery and its counts.
+      description: >-
+        Requires `workspace.manage` for the whole workspace.
+      responses:
+        '200': {description: Recovery, content: {application/json: {schema: {$ref: '#/components/schemas/MirrorRecovery'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/items:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/MirrorRecoveryPath'
+    get:
+      operationId: listMirrorRecoveryItems
+      tags: [mirrors]
+      summary: List what a recovery creates, and what has to be supplied for it.
+      description: >-
+        Filter by the status `missing` to see the secrets and assets that are still needed. Requires `workspace.manage` for
+        the whole workspace.
+      parameters:
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/MirrorRecoveryItemKind'}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/MirrorRecoveryItemStatus'}}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Items, content: {application/json: {schema: {$ref: '#/components/schemas/MirrorRecoveryItemPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/execute:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/MirrorRecoveryPath'
+    post:
+      operationId: executeMirrorRecovery
+      x-audit: mirror_recovery.executed
+      tags: [mirrors]
+      summary: Carry out a finished plan with the commit that was planned.
+      description: >-
+        Needs the permissions of a new recovery and a recent sign-in. Repeating the request returns the recovery that is
+        already under way.
+      responses:
+        '200': {description: Recovery, content: {application/json: {schema: {$ref: '#/components/schemas/MirrorRecovery'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/MirrorRecoveryPath'
+    post:
+      operationId: resumeMirrorRecovery
+      x-audit: mirror_recovery.resumed
+      tags: [mirrors]
+      summary: Continue a recovery that waits for secrets or assets, or that failed.
+      description: >-
+        Looks for what was missing and goes on where the recovery stopped, without creating anything twice. It waits again
+        if something is still missing, unless `skipMissing` leaves out the entries that need it. Needs the permissions of a
+        new recovery and a recent sign-in.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MirrorRecoveryResume'}}}
+      responses:
+        '200': {description: Recovery, content: {application/json: {schema: {$ref: '#/components/schemas/MirrorRecovery'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/MirrorRecoveryPath'
+    post:
+      operationId: cancelMirrorRecovery
+      x-audit: mirror_recovery.cancelled
+      tags: [mirrors]
+      summary: End a recovery that has not finished.
+      description: >-
+        What it has created stays in the workspace. Requires `workspace.manage` for the whole workspace.
+      responses:
+        '200': {description: Recovery, content: {application/json: {schema: {$ref: '#/components/schemas/MirrorRecovery'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer}
@@ -6571,6 +6839,7 @@ components:
     ImportPath: {name: importId, in: path, required: true, schema: {type: string, format: uuid}}
     ImportProfilePath: {name: importProfileId, in: path, required: true, schema: {type: string, format: uuid}}
     PanelConnectionPath: {name: connectionId, in: path, required: true, schema: {type: string, format: uuid}}
+    MirrorRecoveryPath: {name: recoveryId, in: path, required: true, schema: {type: string, format: uuid}}
     PanelImportPath: {name: panelImportId, in: path, required: true, schema: {type: string, format: uuid}}
     TransferPath: {name: transferId, in: path, required: true, schema: {type: string, format: uuid}}
     UploadPath: {name: uploadId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -9331,7 +9600,7 @@ components:
         - ProposalCancelled
     ProposalAction:
       type: string
-      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update, audit.restart, destination.update, destination.delete, role.update, group_mapping.create, group_mapping.delete, content_retention.update, webhook.update, webhook.delete, instance_grant.create, instance_grant.delete, instance_access.approve, grant.update, group.update, scope.archive, scope.restore, scope.delete, quota.create, quota.update, quota.delete]
+      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update, audit.restart, destination.update, destination.delete, role.update, group_mapping.create, group_mapping.delete, content_retention.update, webhook.update, webhook.delete, instance_grant.create, instance_grant.delete, instance_access.approve, grant.update, group.update, scope.archive, scope.restore, scope.delete, quota.create, quota.update, quota.delete, mirror.update, mirror.delete]
       x-enum-varnames:
         - ActionPolicyCreate
         - ActionPolicyUpdate
@@ -9361,6 +9630,8 @@ components:
         - ActionQuotaCreate
         - ActionQuotaUpdate
         - ActionQuotaDelete
+        - ActionMirrorUpdate
+        - ActionMirrorDelete
     ProposalChange:
       type: object
       description: >-
@@ -9368,7 +9639,7 @@ components:
       required: [action]
       properties:
         action: {$ref: '#/components/schemas/ProposalAction'}
-        resourceId: {type: string, format: uuid, description: 'The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, grant on an instance, or quota to change.'}
+        resourceId: {type: string, format: uuid, description: 'The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, grant on an instance, quota, or mirror to change.'}
         policy: {$ref: '#/components/schemas/PolicyCreate'}
         update: {$ref: '#/components/schemas/PolicyUpdate'}
         grant: {$ref: '#/components/schemas/GrantCreate'}
@@ -9390,6 +9661,7 @@ components:
         quota: {$ref: '#/components/schemas/QuotaCreate'}
         quotaUpdate: {$ref: '#/components/schemas/QuotaUpdate'}
         quotaSubject: {$ref: '#/components/schemas/QuotaSubject'}
+        mirror: {$ref: '#/components/schemas/MirrorUpdate'}
     QuotaSubject:
       type: object
       description: >-
@@ -10893,10 +11165,11 @@ components:
         lifetimeMinutes: {type: integer, minimum: 1, maximum: 10080, default: 60}
     EnrolmentCreated:
       type: object
-      required: [enrolment, token]
+      required: [enrolment, token, serverUrl]
       properties:
         enrolment: {$ref: '#/components/schemas/Enrolment'}
         token: {type: string, x-secret: true}
+        serverUrl: {type: string, description: Address of this server that the agent should connect to.}
 
     OperationKind: {type: string, enum: [deploy, start, stop, restart, reinstall, takeover, remove, erase, run-hooks, import]}
     Crash:
@@ -12335,7 +12608,7 @@ components:
       required: [secretVersions, credentials, signInSecrets, auditChains]
       properties:
         secretVersions: {type: integer, format: int64}
-        credentials: {type: integer, format: int64, description: "Credentials of audit destinations and image registries, signing secrets of webhooks, and the collected text of discovered files."}
+        credentials: {type: integer, format: int64, description: "Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks, and the collected text of discovered files."}
         signInSecrets: {type: integer, format: int64, description: Client secrets of identity providers and keys of authenticator apps.}
         auditChains: {type: integer, format: int64, description: Audit logs whose newest signatures need the key.}
     MasterKey:
@@ -13516,4 +13789,316 @@ components:
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/PanelImportItem'}}
+        nextCursor: {type: string}
+    MirrorState:
+      type: string
+      description: >-
+        `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the
+        latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end
+        with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its
+        new address, and continues as soon as that is sent.
+      enum: [disabled, pending, current, failing, diverged, credential_required]
+      x-enum-varnames: [MirrorDisabled, MirrorPending, MirrorCurrent, MirrorFailing, MirrorDiverged, MirrorCredentialRequired]
+    MirrorCredentialKind:
+      type: string
+      enum: [token, ssh_key]
+      x-enum-varnames: [MirrorCredentialToken, MirrorCredentialSSHKey]
+    MirrorCredentialInput:
+      type: object
+      description: >-
+        A `token` is for HTTPS addresses and needs `token`. An `ssh_key` is for SSH addresses. Without `privateKey`,
+        Runtime generates an Ed25519 key and returns its public half with the mirror.
+      required: [kind]
+      properties:
+        kind: {$ref: '#/components/schemas/MirrorCredentialKind'}
+        username: {type: string, minLength: 1, maxLength: 200, description: 'The user name that goes with a token, `git` unless the host needs another.'}
+        token: {type: string, minLength: 1, maxLength: 8192, writeOnly: true, x-secret: true}
+        privateKey: {type: string, minLength: 1, maxLength: 16384, writeOnly: true, x-secret: true, description: An unencrypted private key in PEM or OpenSSH format.}
+    MirrorCredential:
+      type: object
+      description: What can be shown of the stored credential.
+      required: [kind]
+      properties:
+        kind: {$ref: '#/components/schemas/MirrorCredentialKind'}
+        username: {type: string}
+        publicKey: {type: string, description: 'The public half of an SSH key, to add to the repository with permission to write.'}
+        fingerprint: {type: string, description: The SHA-256 fingerprint of the SSH key.}
+        generated: {type: boolean, description: 'Whether Runtime generated the SSH key, so that nobody else has its private half.'}
+        updatedAt: {type: string, format: date-time}
+    MirrorHostKey:
+      type: object
+      required: [algorithm, fingerprint, publicKey]
+      properties:
+        algorithm: {type: string, example: ssh-ed25519}
+        fingerprint: {type: string, example: 'SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU'}
+        publicKey: {type: string, description: 'Algorithm and key as in a `known_hosts` file, without the host.'}
+    MirrorHostKeyList:
+      type: object
+      x-bounded: One key for each algorithm that Runtime supports.
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MirrorHostKey'}}
+    MirrorAddress:
+      type: string
+      minLength: 1
+      maxLength: 2048
+      description: >-
+        An address such as `https://github.com/studio/runtime-mirror.git`, `ssh://git@git.example.com:2222/mirror.git`,
+        or `git@github.com:studio/runtime-mirror.git`. An HTTPS address has no user, query, or fragment.
+      example: git@github.com:studio/runtime-mirror.git
+    MirrorBranch:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: A branch that nothing else writes to. The default is `main`.
+      example: main
+    MirrorHostKeys:
+      type: array
+      minItems: 1
+      maxItems: 10
+      description: >-
+        The keys with which an SSH host may identify itself, each as in `MirrorHostKey.publicKey`. Required for an SSH
+        address and refused for an HTTPS one.
+      items: {type: string, minLength: 1, maxLength: 4096}
+    MirrorCommit: {type: string, pattern: '^([0-9a-f]{40}|[0-9a-f]{64})$', description: A complete commit hash.}
+    MirrorHostScan:
+      type: object
+      required: [url]
+      properties:
+        url: {$ref: '#/components/schemas/MirrorAddress'}
+    Mirror:
+      type: object
+      x-bounded: At most 10 host keys.
+      required: [id, url, branch, enabled, state, hostKeys, includeAllowed, publishedRevision, mirroredRevision, pendingRevisions, withheldEntries, attempts, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        url: {type: string}
+        branch: {type: string}
+        enabled: {type: boolean}
+        state: {$ref: '#/components/schemas/MirrorState'}
+        credential:
+          allOf: [{$ref: '#/components/schemas/MirrorCredential'}]
+          description: Absent after a redirection that discarded it, until another one is sent.
+        hostKeys: {type: array, description: Empty for an HTTPS address., items: {$ref: '#/components/schemas/MirrorHostKey'}}
+        includeAllowed: {type: boolean, description: 'Whether content with a detected credential is copied where somebody allowed it.'}
+        publishedRevision: {type: integer, format: int64, description: The latest revision of the workspace.}
+        mirroredRevision: {type: integer, format: int64, description: The latest revision that the repository has accepted. Zero before the first.}
+        pendingRevisions: {type: integer, format: int64, description: How many revisions the repository lacks.}
+        behindSince: {type: string, format: date-time, description: When the oldest revision that the repository lacks was published.}
+        commit: {type: string, description: The commit that Runtime last confirmed at the end of the branch.}
+        mirroredAt: {type: string, format: date-time, description: When the repository last accepted a commit.}
+        checkedAt: {type: string, format: date-time, description: When the branch was last found to end with the expected commit.}
+        withheldEntries: {type: integer, description: 'How many entries and template versions the newest commit lists without their content, because it holds a credential.'}
+        attempts: {type: integer, description: Failed attempts since the last success.}
+        failingSince: {type: string, format: date-time}
+        code: {type: string, description: Why the latest attempt failed., example: access_denied}
+        message: {type: string, description: An explanation of the code that quotes nothing from the host.}
+        nextAttemptAt: {type: string, format: date-time}
+        divergence: {$ref: '#/components/schemas/MirrorDivergence'}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    MirrorDivergenceCode:
+      type: string
+      description: >-
+        `foreign_commits` when somebody else added to the mirror. `history_rewritten` when the expected commit is no
+        longer part of the branch. `revision_ahead` when the repository has revisions that this database lacks, as after
+        restoring a backup. `other_workspace` when the branch mirrors another workspace, and `foreign_repository` when it
+        holds no mirror.
+      enum: [foreign_commits, history_rewritten, revision_ahead, other_workspace, foreign_repository]
+      x-enum-varnames: [MirrorForeignCommits, MirrorHistoryRewritten, MirrorRevisionAhead, MirrorOtherWorkspace, MirrorForeignRepository]
+    MirrorDivergence:
+      type: object
+      required: [code, commit, acceptable, detectedAt]
+      properties:
+        code: {$ref: '#/components/schemas/MirrorDivergenceCode'}
+        commit: {type: string, description: The commit at the end of the branch. Send it back to accept the divergence.}
+        expectedCommit: {type: string}
+        revision: {type: integer, format: int64, description: 'The revision that the commit names, if it belongs to a mirror.'}
+        acceptable: {type: boolean, description: 'Whether the mirror can continue on top of it. Otherwise choose an empty branch or repository.'}
+        detectedAt: {type: string, format: date-time}
+    MirrorCreate:
+      type: object
+      required: [url, credential]
+      properties:
+        url: {$ref: '#/components/schemas/MirrorAddress'}
+        branch: {$ref: '#/components/schemas/MirrorBranch'}
+        credential: {$ref: '#/components/schemas/MirrorCredentialInput'}
+        hostKeys: {$ref: '#/components/schemas/MirrorHostKeys'}
+        includeAllowed:
+          type: boolean
+          default: false
+          description: >-
+            Copy content with a detected credential where somebody allowed it. Needs `secret.declassify` for the whole
+            workspace.
+        enabled:
+          type: boolean
+          default: false
+          description: Leave it disabled when a policy governs administration, and propose to enable it.
+    MirrorUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        url: {$ref: '#/components/schemas/MirrorAddress'}
+        branch: {$ref: '#/components/schemas/MirrorBranch'}
+        credential: {$ref: '#/components/schemas/MirrorCredentialInput'}
+        hostKeys: {$ref: '#/components/schemas/MirrorHostKeys'}
+        includeAllowed: {type: boolean, description: Turning it on needs `secret.declassify` for the whole workspace.}
+        enabled: {type: boolean}
+    MirrorAcceptance:
+      type: object
+      required: [commit]
+      properties:
+        commit: {$ref: '#/components/schemas/MirrorCommit'}
+    MirrorTestStep:
+      type: object
+      required: [name, outcome]
+      properties:
+        name:
+          type: string
+          enum: [connect, host_key, sign_in, read, write, history]
+          x-enum-varnames: [MirrorStepConnect, MirrorStepHostKey, MirrorStepSignIn, MirrorStepRead, MirrorStepWrite, MirrorStepHistory]
+        outcome:
+          type: string
+          enum: [passed, failed, skipped]
+          x-enum-varnames: [MirrorStepPassed, MirrorStepFailed, MirrorStepSkipped]
+        code: {type: string, example: host_key_mismatch}
+        message: {type: string}
+    MirrorTest:
+      type: object
+      x-bounded: One entry for each step.
+      required: [passed, steps]
+      properties:
+        passed: {type: boolean}
+        empty: {type: boolean, description: Whether the branch does not exist yet. Absent when the branch could not be read.}
+        steps: {type: array, items: {$ref: '#/components/schemas/MirrorTestStep'}}
+    MirrorOmissionKind:
+      type: string
+      enum: [file, patch, variable, workload, template]
+      x-enum-varnames: [MirrorOmissionFile, MirrorOmissionPatch, MirrorOmissionVariable, MirrorOmissionWorkload, MirrorOmissionTemplate]
+    MirrorOmissionReason:
+      type: string
+      description: >-
+        `credential` for content in which a credential was detected, and `allowed_credential` where somebody allowed it
+        but the mirror does not include such content.
+      enum: [credential, allowed_credential]
+      x-enum-varnames: [MirrorOmissionCredential, MirrorOmissionAllowed]
+    MirrorOmission:
+      type: object
+      required: [scopeId, kind, path, reason]
+      properties:
+        entryId: {type: string, format: uuid, description: Absent for a version of a template.}
+        templateId: {type: string, format: uuid}
+        version: {type: integer, description: The version of the template.}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/MirrorOmissionKind'}
+        path: {type: string, description: 'The path of the entry, or the name of the template.'}
+        reason: {$ref: '#/components/schemas/MirrorOmissionReason'}
+    MirrorOmissionPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MirrorOmission'}}
+        nextCursor: {type: string}
+    MirrorRecoveryState:
+      type: string
+      description: >-
+        A `waiting` recovery needs secrets or assets. One that `succeeded` has a draft, or a plan if it is a dry run.
+      enum: [queued, running, waiting, succeeded, failed, cancelled]
+      x-enum-varnames: [MirrorRecoveryQueued, MirrorRecoveryRunning, MirrorRecoveryWaiting, MirrorRecoverySucceeded, MirrorRecoveryFailed, MirrorRecoveryCancelled]
+    MirrorRecoveryCreate:
+      type: object
+      properties:
+        commit: {$ref: '#/components/schemas/MirrorCommit'}
+        dryRun: {type: boolean, default: true, description: Store the plan and change nothing else.}
+    MirrorRecoveryResume:
+      type: object
+      properties:
+        skipMissing: {type: boolean, default: false, description: 'Leave out every entry that needs something missing, and list it as skipped.'}
+    MirrorRecoverySource:
+      type: object
+      description: What the commit says about its origin.
+      required: [workspaceId, name, slug, revision, publishedAt, format]
+      properties:
+        workspaceId: {type: string, format: uuid}
+        name: {type: string}
+        slug: {type: string}
+        revision: {type: integer, format: int64}
+        publishedAt: {type: string, format: date-time}
+        format: {type: integer, description: The version of the repository layout.}
+    MirrorRecovery:
+      type: object
+      required: [id, url, branch, dryRun, state, total, missing, applied, skipped, failed, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        url: {type: string}
+        branch: {type: string}
+        commit: {type: string, description: Absent until the repository has been read.}
+        source: {$ref: '#/components/schemas/MirrorRecoverySource'}
+        dryRun: {type: boolean}
+        state: {$ref: '#/components/schemas/MirrorRecoveryState'}
+        code: {type: string, description: Why the recovery failed.}
+        message: {type: string, description: An explanation that quotes nothing from the host.}
+        draftId: {type: string, format: uuid, description: The draft with the recovered configuration. Review and publish it as usual.}
+        total: {type: integer}
+        missing: {type: integer, description: Secrets and assets that still have to be supplied.}
+        applied: {type: integer}
+        skipped: {type: integer}
+        failed: {type: integer}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    MirrorRecoveryPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MirrorRecovery'}}
+        nextCursor: {type: string}
+    MirrorRecoveryItemKind:
+      type: string
+      description: >-
+        `content` is an entry or template version that the repository lists without its content. `datastore` is a binding
+        whose datastore has to be registered again.
+      enum: [environment, scope, template, entry, secret, asset, content, datastore]
+      x-enum-varnames: [MirrorItemEnvironment, MirrorItemScope, MirrorItemTemplate, MirrorItemEntry, MirrorItemSecret, MirrorItemAsset, MirrorItemContent, MirrorItemDatastore]
+    MirrorRecoveryItemAction:
+      type: string
+      description: >-
+        `create` adds it, `match` uses what the workspace already has, `supply` needs a person before the recovery can
+        go on, and `restore` has to be done by hand afterwards. `skip` leaves it out.
+      enum: [create, match, supply, restore, skip]
+      x-enum-varnames: [MirrorActionCreate, MirrorActionMatch, MirrorActionSupply, MirrorActionRestore, MirrorActionSkip]
+    MirrorRecoveryItemStatus:
+      type: string
+      enum: [planned, missing, applied, skipped, failed]
+      x-enum-varnames: [MirrorItemPlanned, MirrorItemMissing, MirrorItemApplied, MirrorItemSkipped, MirrorItemFailed]
+    MirrorRecoveryItem:
+      type: object
+      required: [id, kind, action, status, name, scopePath]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/MirrorRecoveryItemKind'}
+        action: {$ref: '#/components/schemas/MirrorRecoveryItemAction'}
+        status: {$ref: '#/components/schemas/MirrorRecoveryItemStatus'}
+        name: {type: string, description: 'The name of an object, or the path of an entry. Supply a secret under exactly this name.'}
+        scopePath: {type: string, description: Where it is held. Empty for the root and for environments.}
+        environment: {type: string, description: The slug of the environment to which it is limited.}
+        sourceId: {type: string, format: uuid, description: The ID that it had in the mirrored workspace.}
+        scopeId: {type: string, format: uuid, description: 'The scope in this workspace, once it exists. Supply a secret or asset there.'}
+        environmentId: {type: string, format: uuid, description: 'The environment in this workspace, once it exists.'}
+        targetId: {type: string, format: uuid, description: 'The object in this workspace, once it exists.'}
+        version: {type: integer, description: 'The version that the configuration named, or the newest at the time.'}
+        digest: {type: string, description: The SHA-256 digest that the content of an asset must have.}
+        size: {type: integer, format: int64, description: The size of an asset in bytes.}
+        uses: {type: integer, description: How many entries need this secret or asset.}
+        code: {type: string}
+        message: {type: string}
+    MirrorRecoveryItemPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MirrorRecoveryItem'}}
         nextCursor: {type: string}

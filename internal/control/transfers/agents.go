@@ -578,7 +578,14 @@ func (handler *Handler) learnSource(
 	part := transfer.PartSize
 
 	if part == nil && (renewal.Size != nil || renewal.Bound > 0) {
-		part = new(ChoosePart(max(value(renewal.Size), renewal.Bound)))
+		// A bound is only a ceiling, so content of unknown size is refused by its real size alone.
+		chosen, fits := handler.limits.ChoosePart(max(value(renewal.Size), renewal.Bound))
+
+		if !fits && renewal.Size != nil {
+			return true, fail(ctx, tx, transfer, "transfer_too_large")
+		}
+
+		part = &chosen
 	}
 
 	learned := part != transfer.PartSize

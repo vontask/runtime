@@ -844,6 +844,14 @@ func (handler *Handler) performChange(
 		_, err = handler.webhooks.ChangeWebhook(ctx, tx, workspace, resource, *change.Webhook)
 	case change.Action == generated.ActionWebhookDelete:
 		err = handler.webhooks.RemoveWebhook(ctx, tx, workspace, resource)
+	case change.Action == generated.ActionMirrorUpdate && change.Mirror != nil:
+		if change.Mirror.Credential != nil {
+			return fault.Invalid("A proposal cannot hold a credential. Send it to the mirror after the change was applied.")
+		}
+
+		_, err = handler.mirrors.ChangeMirror(ctx, tx, workspace, resource, *change.Mirror)
+	case change.Action == generated.ActionMirrorDelete:
+		err = handler.mirrors.RemoveMirror(ctx, tx, workspace, resource)
 	case change.Action == generated.ActionRoleUpdate && change.Role != nil:
 		_, err = handler.members.ChangeRole(ctx, tx, workspace, resource, *change.Role)
 	case change.Action == generated.ActionMappingCreate && change.Mapping != nil:

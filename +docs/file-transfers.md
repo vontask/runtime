@@ -23,6 +23,7 @@ without object storage, which only takes load off the control plane.
 - [Store compatibility](#store-compatibility) - **Reference:** What S3-compatible services were found to support.
 - [Backups](#backups) - **Mandatory:** What backups require of transfers, and backups imported from a panel.
 - [DVC imports](#dvc-imports) - **Mandatory:** Finding, verifying, and storing tracked files.
+- [Proxies](#proxies) - **Mandatory:** Request limits, idle timeouts, and the agent address.
 - [Limits](#limits) - **Mandatory:** Settings, priorities, and fairness.
 - [Cleanup](#cleanup) - **Mandatory:** What is deleted, when, and on what evidence.
 - [Access and auditing](#access-and-auditing) - **Mandatory:** Permissions, revocation, and records.
@@ -74,8 +75,8 @@ operation, which reports their progress. They use the same parts, verification, 
 
 ## Parts
 
-The server chooses one part size for the whole transfer: 16 MiB, or as many MiB more as it takes to stay within 9,000
-parts. Every part except the last has exactly that size. Some stores require equal parts, and all of them allow at most
+The server chooses one part size for the whole transfer: 16 MiB or the size that the operator prefers, or as many MiB
+more as it takes to stay within 9,000 parts. A [proxy's request limit](#proxies) caps it. Every part except the last has exactly that size. Some stores require equal parts, and all of them allow at most
 10,000. The largest file is therefore limited by the operator's settings and the store, never by the protocol.
 
 A part is identified by its offset. Its request carries the digest of the part as `Content-Digest: sha-256=:…:`, and the
@@ -702,6 +703,27 @@ unfinished imports.
 
 `migration-considerations.md` defines what becomes of the pointers themselves.
 
+## Proxies
+
+A proxy in front of the server can refuse large requests and cut requests that stay silent. Transfers satisfy both
+without a direct connection.
+
+- **Request size.** `RUNTIME_TRANSFER_REQUEST_BYTES` caps the part size, rounded down to whole MiB. A file that needs
+  larger parts to stay within 9,000 of them is refused when the transfer begins, with `transfer_too_large` and the
+  largest size that fits. An archive of unknown size is refused only by its real size. A transfer keeps the part size it
+  was given, so a changed setting applies to new transfers.
+- **Lost requests.** The dashboard and the CLI repeat a part or a completion after a dropped connection or a status of
+  502, 503, 504, or 520 to 524, whatever the body. A 413 ends the attempt with an explanation.
+- **Completion.** Storage finishes an object even if the caller leaves. A repeated completion waits for that work and
+  returns the same result.
+- **Downloads.** The server answers within about a minute: with the first bytes, or with `transfer_waiting`. Afterwards
+  each part is passed on while it arrives. An archive whose next part takes the machine longer to produce than the proxy
+  waits is cut. A smaller `RUNTIME_TRANSFER_PART_BYTES` shortens that gap.
+- **Agents.** `RUNTIME_AGENT_URL` names the address that agents use where it differs from `RUNTIME_PUBLIC_URL`, such as
+  a private one that bypasses the proxy. Enrolment responses carry it as `serverUrl`.
+
+[Instance sessions](instance-sessions.md#proxies) lists the requests that can outlast a proxy.
+
 ## Limits
 
 Every limit is a setting, and an empty one means no limit where the table gives none. A server sends its limits for
@@ -714,6 +736,8 @@ archives with each request. An agent applies the lower one if it has its own.
 | `RUNTIME_TRANSFER_ROUTES` | Server | `direct,storage,relay`. The relay is always allowed |
 | `RUNTIME_TRANSFER_PARTS` | Server | 4 parts in flight for each transfer |
 | `RUNTIME_TRANSFER_SLOTS` | Server | 32 parts passing through each server |
+| `RUNTIME_TRANSFER_PART_BYTES` | Server | 16 MiB. The preferred part size, from 5 MiB to 5 GiB |
+| `RUNTIME_TRANSFER_REQUEST_BYTES` | Server | None. The largest request body that a proxy in front accepts, at least 5 MiB |
 | `RUNTIME_TRANSFER_RATE_BYTES` | Server and agent | None. Bytes for each second, both directions together |
 | `RUNTIME_TRANSFER_EXPIRY` | Server | `24h` without progress, from `10m` to `720h` |
 | `RUNTIME_TRANSFER_WORKSPACE` | Server | 100 unfinished transfers in a workspace |

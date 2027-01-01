@@ -135,38 +135,12 @@ func (handler *Handler) CreateTemplate(w http.ResponseWriter, r *http.Request, w
 		return
 	}
 
-	fresh, err := prepare(body.Definition, body.Note)
+	var created generated.Template
 
-	if err != nil {
-		httpapi.Fail(w, r, err)
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		created, err = handler.AddTemplate(ctx, tx, workspace, body)
 
-		return
-	}
-
-	created := generated.Template{ScopeID: body.ScopeID, Name: body.Name}
-
-	if body.Description != nil {
-		created.Description = *body.Description
-	}
-
-	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		if created, err = create(ctx, tx, workspace, created); err != nil {
-			return err
-		}
-
-		examined, err := handler.examine(ctx, tx, workspace, created, fresh, body.Credentials)
-
-		if err != nil {
-			return err
-		}
-
-		if _, err := add(ctx, tx, workspace, created, examined); err != nil {
-			return err
-		}
-
-		created.LatestVersion, created.Credentials = 1, examined.credentials
-
-		return record(ctx, tx, workspace, created, "template.created", map[string]any{"digest": examined.digest})
+		return err
 	})
 
 	if err != nil {
@@ -176,6 +150,44 @@ func (handler *Handler) CreateTemplate(w http.ResponseWriter, r *http.Request, w
 	}
 
 	httpapi.Respond(w, r, http.StatusCreated, created)
+}
+
+// AddTemplate creates a template with its first version as the context's principal.
+func (handler *Handler) AddTemplate(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	body generated.TemplateCreate,
+) (generated.Template, error) {
+	created := generated.Template{ScopeID: body.ScopeID, Name: body.Name}
+
+	if body.Description != nil {
+		created.Description = *body.Description
+	}
+
+	fresh, err := prepare(body.Definition, body.Note)
+
+	if err != nil {
+		return created, err
+	}
+
+	if created, err = create(ctx, tx, workspace, created); err != nil {
+		return created, err
+	}
+
+	examined, err := handler.examine(ctx, tx, workspace, created, fresh, body.Credentials)
+
+	if err != nil {
+		return created, err
+	}
+
+	if _, err := add(ctx, tx, workspace, created, examined); err != nil {
+		return created, err
+	}
+
+	created.LatestVersion, created.Credentials = 1, examined.credentials
+
+	return created, record(ctx, tx, workspace, created, "template.created", map[string]any{"digest": examined.digest})
 }
 
 func (handler *Handler) UpdateTemplate(

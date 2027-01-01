@@ -117,7 +117,10 @@ history or changing permissions unexpectedly.
 - [x] Retention that preserves everything a release or rollback can reach
 - [ ] Collection of ordinary file content that no kept release or revision reaches, which needs history that can outlive
   its content
-- [ ] Optional Git integration that cannot bypass validation, permissions, or revisions
+- [x] One-way mirror of published configuration to a private Git repository, with references in place of secrets and
+  assets, visible lag, and no forced push
+- [x] Recovery of a workspace's configuration from its Git mirror into a draft, with a list of what has to be supplied
+- [ ] Optional changes from Git as drafts that cannot bypass validation, permissions, or revisions
 
 **Complete when** any past release can be rebuilt to the same digest and concurrent publishers never lose a change.
 
@@ -522,6 +525,9 @@ and credentials. No feature that uses it may need object storage, which only tak
 - [x] One record for each transfer, with progress, cancellation, and recovery, the same in the API, CLI, and dashboard
 - [x] Cleanup of abandoned transfers, unfinished multipart uploads, and temporary objects
 - [x] Limits for transfers and archives set by the operator, instead of fixed ceilings
+- [ ] **Partial:** Operation behind a proxy that limits requests. Parts fit a configured size, uploads resume through
+  gateway failures and lost completions, and agents can be given another address. Verified with a test proxy and the CLI.
+  Long file changes and storage acceptance still need a connection without the proxy
 
 **Faster routes.** Not needed before instances move:
 

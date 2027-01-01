@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/explicit-module-boundary-types -- Query options infer types from the schema. */
 import {infiniteQueryOptions, keepPreviousData, queryOptions} from "@tanstack/react-query";
 
-import {api, collect, PAGE_SIZE, settle, unwrap, type Schema} from "./client";
+import {api, collect, isCode, PAGE_SIZE, settle, unwrap, type Schema} from "./client";
 
 /*
  * Every workspace key is [workspaceId, resource, ...]. The resource equals the prefix of the event types that change
@@ -1807,5 +1807,68 @@ export function panelImportItemsQuery(workspaceId: string, importId: string) {
 
             return list === undefined ? false : 1500;
         },
+    });
+}
+
+/** Null while the workspace has no mirror, which the API answers with `not_found`. */
+export function mirrorQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "mirror"],
+        queryFn: async ({signal}): Promise<Schema<"Mirror"> | null> => {
+            try {
+                return await unwrap(api.GET("/workspaces/{workspaceId}/mirror", {
+                    signal, params: {path: {workspaceId}},
+                }));
+            } catch (exception) {
+                if (isCode(exception, "not_found")) {
+                    return null;
+                }
+
+                throw exception;
+            }
+        },
+    });
+}
+
+export function mirrorOmissionsQuery(workspaceId: string) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "mirror", "withheld"],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/mirror/withheld", {
+            signal, params: {path: {workspaceId}, query: {limit, cursor: pageParam}},
+        })),
+        ...paging,
+    });
+}
+
+export function mirrorRecoveriesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "mirror_recovery", "list"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/mirror-recoveries", {
+            signal, params: {path: {workspaceId}, query: {limit: HISTORY_SIZE}},
+        })),
+    });
+}
+
+export function mirrorRecoveryQuery(workspaceId: string, recoveryId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "mirror_recovery", recoveryId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}", {
+            signal, params: {path: {workspaceId, recoveryId}},
+        })),
+    });
+}
+
+export function mirrorItemsQuery(
+    workspaceId: string,
+    recoveryId: string,
+    status: Schema<"MirrorRecoveryItemStatus"> | undefined,
+) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "mirror_recovery", recoveryId, "items", status ?? "all"],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET(
+            "/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/items",
+            {signal, params: {path: {workspaceId, recoveryId}, query: {status, limit, cursor: pageParam}}},
+        )),
+        ...paging,
     });
 }
