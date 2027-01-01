@@ -977,6 +977,8 @@ func TestProlongedNoncompliance(t *testing.T) {
 			if action == protocol.ResponseQuarantine {
 				during = want[:3]
 			}
+			// Time can pass before the restarted agent has had its turn to act.
+			r.until("the response takes effect", func() bool { return len(r.engine.history()) >= len(during) })
 			if got := r.engine.history(); !slices.Equal(got, during) {
 				t.Fatalf("history = %v", got)
 			}

@@ -864,7 +864,7 @@ func commands(sel selection, opts options) ([]check, error) {
 		}
 
 		if !found {
-			return nil, errors.New("Go test arguments were given, but no Go check is selected")
+			return nil, errors.New("cannot pass Go test arguments, because no Go check is selected")
 		}
 	}
 
