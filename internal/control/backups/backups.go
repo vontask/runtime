@@ -58,12 +58,15 @@ type Shelf interface {
 	Find(ctx context.Context, profile string) (storage.Place, error)
 }
 
-// Holding finds the recorded backup objects for storage checks.
+// Holding finds the recorded backup objects for storage checks. Only an available backup of Runtime must have its objects:
+// a key is recorded before the upload begins, and an external archive belongs to its panel.
 var Holding = storage.Holding{
-	Live: `SELECT key, coalesce(size, 0) FROM (
-			SELECT archive_key AS key, archive_size AS size FROM backups WHERE archive_profile = $1 AND archive_key IS NOT NULL
+	Live: `SELECT key, size FROM (
+			SELECT archive_key AS key, archive_size AS size FROM backups
+			WHERE archive_profile = $1 AND state = 'available' AND owner = 'runtime'
 			UNION ALL
-			SELECT manifest_key AS key, manifest_size AS size FROM backups WHERE manifest_profile = $1 AND manifest_key IS NOT NULL
+			SELECT manifest_key AS key, manifest_size AS size FROM backups
+			WHERE manifest_profile = $1 AND state = 'available' AND owner = 'runtime'
 		) objects`,
 	Known: `SELECT key FROM (
 			SELECT archive_key AS key FROM backups WHERE archive_profile = $1 AND archive_key IS NOT NULL

@@ -54,6 +54,24 @@ func TestBackupCompletionFailsWhenBytesExceedQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Only an available backup of Runtime must have its objects when somebody moves the storage.
+	required := func() (count int) {
+		t.Helper()
+
+		err := pool.QueryRow(
+			ctx, "SELECT count(key) + 0 * coalesce(sum(size), 0)::bigint FROM ("+Holding.Live+") AS held", "local",
+		).Scan(&count)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return count
+	}
+
+	if count := required(); count != 2 {
+		t.Errorf("an available backup requires %d objects, want its archive and its list", count)
+	}
+
 	tx, err = pool.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -70,6 +88,10 @@ func TestBackupCompletionFailsWhenBytesExceedQuota(t *testing.T) {
 
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatal(err)
+	}
+
+	if count := required(); count != 0 {
+		t.Errorf("a failed backup still requires %d objects", count)
 	}
 
 	var state, code string
