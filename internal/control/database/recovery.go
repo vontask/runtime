@@ -171,14 +171,15 @@ type Recovery struct {
 
 // NewRecovery does not connect.
 func NewRecovery(address string) (*Recovery, error) {
-	configuration, err := pgx.ParseConfig(address)
+	// The server reads the same address, and PostgreSQL refuses options that are meant for its pool.
+	configuration, err := pgxpool.ParseConfig(address)
 
 	if err != nil {
 		// The parse error can quote the address, which holds a password.
 		return nil, errors.New("parse database URL: invalid address")
 	}
 
-	return &Recovery{configuration: configuration}, nil
+	return &Recovery{configuration: configuration.ConnConfig}, nil
 }
 
 // RecoveryFor works on the database that a pool uses.

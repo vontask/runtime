@@ -6,11 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"maps"
 	"net/http"
 	"slices"
-	"strings"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -159,6 +161,7 @@ func (world *world) start(body object) generated.UpdateRun {
 	wanted := maps.Clone(body)
 
 	delete(wanted, "reason")
+	delete(wanted, "timing")
 
 	plan := world.preview(wanted)
 
@@ -804,6 +807,9 @@ func TestAutomaticPolicy(t *testing.T) {
 		"all":           {"1.0.0", []string{"1.0.1", "1.1.0", "2.0.0"}, object{"automatic": "all"}, "2.0.0"},
 		"not on stable": {"1.0.0", []string{"1.1.0-beta.1"}, object{"automatic": "all"}, ""},
 		"beta with rc":  {"1.0.0", []string{"1.1.0-rc.1"}, object{"automatic": "all", "channel": "beta"}, "1.1.0-rc.1"},
+		"alpha": {
+			"0.1.0-alpha.1", []string{"0.1.0-alpha.2"}, object{"automatic": "patch", "channel": "alpha"}, "0.1.0-alpha.2",
+		},
 		"pinned version": {
 			"1.0.0", []string{"1.1.0", "2.0.0"},
 			object{"automatic": "all", "pin": object{"version": "1.1.0", "untilChannelRelease": false}}, "1.1.0",
@@ -853,6 +859,117 @@ func TestAutomaticPolicy(t *testing.T) {
 				t.Fatalf("run: %+v", active)
 			}
 		})
+	}
+}
+
+// An automatic run has to reach its end without a person, and not only to begin.
+func TestAutomaticRunSucceedsInsideItsWindow(t *testing.T) {
+	world := newWorld(t, "1.0.0", "1.1.0")
+
+	world.configureUpdates(object{"automatic": "all", "windows": []object{always}})
+	world.check()
+
+	request := world.asked()
+
+	world.report(journal(request, "1.0.0", update.StateSucceeded))
+	world.restart("1.1.0")
+
+	world.until("the run ends", func() bool { return world.overview().LastRun != nil })
+
+	last := world.overview().LastRun
+
+	if last.State != generated.UpdateRunSucceeded || !last.Automatic || last.ToVersion != "1.1.0" {
+		t.Fatalf("run: %+v", last)
+	}
+}
+
+// always is a set of windows without a gap.
+var always = object{
+	"days": []string{"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"}, "start": "00:00",
+	"durationMinutes": 1440,
+}
+
+func TestRunWaitsForItsWindow(t *testing.T) {
+	world := newWorld(t, "1.0.0", "1.1.0")
+	later := object{
+		"days": always["days"], "start": time.Now().UTC().Add(3 * time.Hour).Format("15:04"), "durationMinutes": 30,
+	}
+
+	world.check()
+	world.configureUpdates(object{"windows": []object{later}})
+
+	run := world.start(object{"timing": "window"})
+
+	if run.State != generated.UpdateRunWaiting || run.StartsAt == nil || time.Until(*run.StartsAt) < time.Hour {
+		t.Fatalf("run: %+v", run)
+	}
+
+	// Every turn of the control plane looks at the run, and a later check proves that some have passed.
+	checked := world.check()
+
+	if _, err := world.mailbox.Request(); !errors.Is(err, fs.ErrNotExist) || checked.ActiveRun == nil {
+		t.Fatalf("the updater was asked before the window: %v, %+v", err, checked)
+	}
+
+	world.configureUpdates(object{"windows": []object{always}})
+
+	if request := world.asked(); request.Version != "1.1.0" {
+		t.Fatalf("request: %+v", request)
+	}
+
+	if found := world.run(run.ID); found.State != generated.UpdateRunRunning || found.StartsAt != nil {
+		t.Fatalf("run: %+v", found)
+	}
+}
+
+func TestExternalBackupReachesTheUpdater(t *testing.T) {
+	world := newWorld(t, "1.0.0", "1.1.0")
+
+	world.check()
+
+	run := world.start(object{"snapshot": "external"})
+
+	if request := world.asked(); request.Snapshot != update.SnapshotExternal {
+		t.Fatalf("request: %+v", request)
+	}
+
+	if run.Snapshot != generated.UpdateSnapshotExternal {
+		t.Fatalf("run: %+v", run)
+	}
+}
+
+func TestBatchOfSeveralAgents(t *testing.T) {
+	world := newWorld(t, "1.1.0", "1.1.0")
+	first, second, third := world.enrol("a", "1.0.0"), world.enrol("b", "1.0.0"), world.enrol("c", "1.0.0")
+
+	world.check()
+	world.configureUpdates(object{"batchSize": 2, "failureLimit": 2})
+
+	run := world.start(object{"selection": "agents"})
+	orders := []protocol.UpdateOrder{first.ordered(), second.ordered()}
+
+	if order := third.confer(); order != nil {
+		t.Fatalf("a third agent was told to update during a batch of two: %+v", order)
+	}
+
+	// One failure is below the limit, so the next batch begins.
+	first.conclude(orders[0], update.StateRestored)
+
+	if order := third.confer(); order != nil {
+		t.Fatalf("the next batch began before the first one ended: %+v", order)
+	}
+
+	second.conclude(orders[1], update.StateSucceeded)
+	second.beat()
+	third.beat()
+
+	third.conclude(third.ordered(), update.StateSucceeded)
+	third.beat()
+
+	ended := world.await(run.ID, generated.UpdateRunFailed)
+
+	if ended.Agents.Succeeded != 2 || ended.Agents.Restored != 1 {
+		t.Fatalf("run: %+v", ended)
 	}
 }
 

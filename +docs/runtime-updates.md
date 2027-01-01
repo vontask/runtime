@@ -208,6 +208,7 @@ machine of the server or updater. The machine of the database has to provide the
 | --- | --- | --- |
 | `CREATEDB`, and ownership of the database | To create, rename, and remove the copy | By the preview, which is blocked with `snapshot_unavailable` and names the `external` choice |
 | A connection to the database `postgres` or `template1` | A database cannot be copied or renamed from inside | When the copy is made |
+| A connection to the copy, `<database>_update_<14 digits>` | The copy is compared with the original. A `pg_hba.conf` that names single databases needs a rule for it, such as `"/^runtime_update_[0-9]{14}$"` in PostgreSQL 16 or later | When the copy is made |
 | A direct connection, or a pool that keeps one session for each client | The statements cannot run through a pool for transactions | When the copy is made |
 | No other connection to the database, such as that of a monitoring tool | PostgreSQL copies only an unused database. Runtime waits up to 30 seconds | When the copy is made |
 | Free space for the size of the database, and as much again for its write-ahead log | The copy is complete, and PostgreSQL logs it | **No.** PostgreSQL does not report its free space, so the preview shows the size for a person to compare |
@@ -300,8 +301,10 @@ replaced in the same way, and has no service.
 | The master key, database, or storage is lost | **No** | Follows [installation.md](installation.md#restore-and-recovery) |
 | The updater is damaged | **No** | Starts the component by hand, and installs the updater again |
 
-A failed result contains the instructions for its own case. The updater writes them into its `status` directory too, so
-they can be read on the machine when the control plane does not run.
+A failed result contains the instructions for its own case. That includes one whose previous version runs again: it says
+where the reason is recorded, and what to do before the next attempt. The output of a failed container is copied to the
+log of its updater before the container is removed, because it would be lost otherwise. The updater writes the
+instructions into its `status` directory too, so they can be read on the machine when the control plane does not run.
 
 ## Management
 

@@ -585,6 +585,8 @@ func (docker *Docker) Return(ctx context.Context, move Move) error {
 	}
 
 	if next != nil {
+		docker.quote(ctx, next.ID)
+
 		if _, err := docker.engine.ContainerRemove(ctx, next.ID, client.ContainerRemoveOptions{Force: true}); err != nil {
 			return fmt.Errorf("remove the new container: %w", err)
 		}
@@ -605,6 +607,30 @@ func (docker *Docker) Return(ctx context.Context, move Move) error {
 	}
 
 	return nil
+}
+
+// quote keeps the last output of a failed container, which would otherwise disappear with it. Only the log of this
+// machine receives it.
+func (docker *Docker) quote(ctx context.Context, id string) {
+	logs, err := docker.engine.ContainerLogs(ctx, id, client.ContainerLogsOptions{
+		ShowStdout: true, ShowStderr: true, Tail: "50",
+	})
+
+	if err != nil {
+		docker.options.Logger.Warn("The output of the failed version could not be read.", "error", err)
+
+		return
+	}
+
+	defer logs.Close()
+
+	var output bytes.Buffer
+
+	if _, err := stdcopy.StdCopy(&output, &output, io.LimitReader(logs, 1<<20)); err != nil {
+		docker.options.Logger.Warn("The output of the failed version could not be read.", "error", err)
+	}
+
+	docker.options.Logger.Error("The new version failed. Its last output follows.", "output", output.String())
 }
 
 // Execute runs a version once with the environment, mounts, and networks of the component, and without its ports.

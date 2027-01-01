@@ -63,7 +63,20 @@ func prepare(t *testing.T) (string, *database.Recovery) {
 
 	execute(t, address, "CREATE TABLE update_notes (text text)", "INSERT INTO update_notes VALUES ('before')")
 
-	recovery, err := database.NewRecovery(address)
+	location, err := url.Parse(address)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// An operator may limit the pool of the server in the same address.
+	query := location.Query()
+
+	query.Set("pool_max_conns", "20")
+
+	location.RawQuery = query.Encode()
+
+	recovery, err := database.NewRecovery(location.String())
 
 	if err != nil {
 		t.Fatal(err)
