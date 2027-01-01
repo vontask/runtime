@@ -446,6 +446,31 @@ func TestNames(t *testing.T) {
 	}
 }
 
+// An exception counts only when nothing above it still marks the place, or the whole file around it.
+func TestExemptedPlaces(t *testing.T) {
+	key := []string{"session", "salt"}
+	exact := protocol.DetectionRule{Pattern: "config/app.yml", Key: key, Ordinary: true}
+	broad := protocol.DetectionRule{Pattern: "**", Key: []string{"**"}, Ordinary: true}
+	whole := protocol.DetectionRule{Pattern: "config/*.yml"}
+	mandatory := protocol.DetectionRule{Pattern: "**", Key: []string{"**", "salt"}, Mandatory: true}
+
+	for name, example := range map[string]struct {
+		rules []protocol.DetectionRule
+		want  bool
+	}{
+		"no rule":                  {nil, false},
+		"an exact exception":       {[]protocol.DetectionRule{exact}, true},
+		"a broad exception":        {[]protocol.DetectionRule{broad}, false},
+		"a mandatory rule":         {[]protocol.DetectionRule{mandatory, exact}, false},
+		"a secret file around it":  {[]protocol.DetectionRule{whole, exact}, false},
+		"a later rule in its turn": {[]protocol.DetectionRule{exact, {Pattern: "config/app.yml", Key: key}}, false},
+	} {
+		if got := NewDetector(example.rules).Exempts("config/app.yml", key); got != example.want {
+			t.Errorf("%s: exempts = %t, want %t", name, got, example.want)
+		}
+	}
+}
+
 func TestRules(t *testing.T) {
 	content := "auth:\n  code: 7\n  words:\n    a: b\npassword: swordfish\ntoken: ghp" + "_" + letters + "\n"
 	secret := func(pattern string, key ...string) protocol.DetectionRule {

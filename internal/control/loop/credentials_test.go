@@ -609,8 +609,16 @@ func TestOneDecisionCoversSeveralInstances(t *testing.T) {
 
 // Every credential of a file is decided by itself, and the others stay where they are.
 func TestUndecidedCredentialsStayWithheld(t *testing.T) {
+	for _, mode := range []generated.LoopMode{generated.LoopObserve, generated.LoopDirect} {
+		t.Run(string(mode), func(t *testing.T) { decideSeparately(t, mode) })
+	}
+}
+
+func decideSeparately(t *testing.T, mode generated.LoopMode) {
+	t.Helper()
+
 	f := newFixture(t)
-	f.policy(t, generated.LoopObserve)
+	f.policy(t, mode)
 
 	operations := strings.NewReplacer("ONE", "${config.mail.password}", "TWO", "${config.token}").Replace(
 		`{"op":"set","path":["mail"],"value":{"password":"ONE"}},{"op":"set","path":["token"],"value":"TWO"}`)

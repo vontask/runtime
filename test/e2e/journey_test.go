@@ -607,7 +607,7 @@ func (app *journey) verify(stream *journal) {
 }
 
 // search looks for every private value in everything a person or a log collector could read.
-func (app *journey) search() {
+func (app *journey) search(further ...string) {
 	t := app.t
 
 	t.Helper()
@@ -664,6 +664,10 @@ func (app *journey) search() {
 	private := map[string]string{
 		"first secret": firstSecret, "second secret": secondSecret, "password": password, "setup token": setup,
 		"API token": app.token, "reviewer password": reviewerPassword,
+	}
+
+	for index, value := range further {
+		private[fmt.Sprintf("further value %d", index+1)] = value
 	}
 
 	for source, content := range sources {

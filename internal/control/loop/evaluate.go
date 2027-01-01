@@ -348,9 +348,10 @@ func (evaluator *evaluator) inspectChange(
 	}
 
 	base, current := *found.base, present
-	converted := present.template && latest.Ancestor != nil
+	converted := present.template && (latest.Ancestor != nil || latest.Template)
 
-	// Either this change or an earlier one makes a template of the file, so its versions are compared as templates.
+	// This change, a decision about one of its credentials, or an earlier change makes a template of the file, so its
+	// versions are compared as templates.
 	if !released.template && (wanted.template || converted) {
 		wanted, base, current = wanted.lift(), base.lift(), current.lift()
 	}
