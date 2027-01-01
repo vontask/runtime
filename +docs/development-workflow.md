@@ -43,7 +43,7 @@ pnpm -C web exec playwright install --only-shell chromium
 | `test:e2e` | Runs end-to-end tests, including the dashboard in a browser |
 | `test:visual` | Builds the dashboard and runs its visual and accessibility tests against fixtures |
 | `test:panel` | Runs the panel providers against disposable Pterodactyl and Pelican installations |
-| `test:all` | Runs every suite except `test:panel` |
+| `test:all` | Runs `test:integration`, `test:e2e`, and the dashboard unit tests |
 | `test:coverage` | Writes `coverage/go.out` and prints a summary |
 | `lint` | Runs golangci-lint, ESLint, the TypeScript compiler, and `contract:check` |
 | `generate` | Regenerates code from `api/openapi.yaml` |
