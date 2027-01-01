@@ -159,6 +159,14 @@ operations, grants, policies, and audit log. External panels stay supported as p
 connection for each session would multiply reconnection and limits. A single multiplexed WebSocket keeps both apart, so
 losing it costs a console and never a deployment. Sessions therefore cannot carry anything that must be durable.
 
+**Long file changes are jobs of their own, handed over through the session channel.** A proxy such as Cloudflare cuts a
+silent request after about two minutes. An operation would survive that, but it has the instance to itself from
+beginning to end, so a copy of many gigabytes would delay every deployment, and a transfer describes content that moves
+between two ends. A file job reuses the admission, path rules, staging, evidence, and audit records of file sessions.
+Only its record is new, on both sides. The server follows jobs with one question a second for each connected agent that
+has any, and the agent needs its consent to put a result in place. Revoking access therefore ends a job as it ends a
+session.
+
 **Browsers read consoles as server-sent events.** A WebSocket would need a ticket in its URL or a protocol header for
 clients with tokens, and its own reconnection. Output flows one way, so an ordinary response with the usual cookie or
 header is enough, and `Last-Event-ID` continues it. The cost is a separate request for each command, which also gives

@@ -310,6 +310,9 @@ export interface FileAddress {
     readonly volume?: string | undefined;
 }
 
+/** One instance can have 20 unfinished jobs, so these are always among the newest. */
+const JOB_LIMIT = 25;
+
 export function listingQuery(workspaceId: string, instanceId: string, {path, volume}: FileAddress) {
     return queryOptions({
         queryKey: ["live", workspaceId, instanceId, "listing", volume ?? "", path],
@@ -319,6 +322,17 @@ export function listingQuery(workspaceId: string, instanceId: string, {path, vol
             params: {path: {workspaceId, instanceId}, query: {volume, ...(path === "" ? {} : {path})}},
         })),
         retry: false,
+    });
+}
+
+/** Jobs are records of the control plane, but they follow the machine, so this page asks for them itself. */
+export function fileJobsQuery(workspaceId: string, instanceId: string) {
+    return queryOptions({
+        queryKey: ["live", workspaceId, instanceId, "jobs"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/file-jobs", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: JOB_LIMIT, instanceId}},
+        })),
     });
 }
 

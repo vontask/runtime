@@ -78,7 +78,9 @@ func (agent *Agent) location(item *instance, volume string) (string, error) {
 	return filepath.Join(item.directory, deploy.FilesDirectory), nil
 }
 
-func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tree, error) {
+// inside opens the live files or a volume for a session. Options may bring a meter and another way to remember what is
+// unfinished.
+func (agent *Agent) inside(item *instance, session protocol.Session, options files.Options) (*files.Tree, error) {
 	volume := session.File.Volume
 	location, err := agent.location(item, volume)
 
@@ -98,34 +100,33 @@ func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tre
 		return nil, err
 	}
 
-	mark := func(path string) (func(), error) { return agent.remember(item.id, volume, path) }
+	if options.Mark == nil {
+		options.Mark = func(path string) (func(), error) { return agent.remember(item.id, volume, path) }
+	}
+
+	options.Protected = session.Protected
+	options.Reveal = session.Reveal
+	options.Entries = agent.entries(session.File)
+	options.Fetcher = agent.settings.fetch
 
 	// No release owns anything in a volume.
 	if volume != "" {
-		return files.Open(location, files.Options{
-			Claims:    func() (map[string]bool, error) { return nil, nil },
-			Protected: session.Protected,
-			Reveal:    session.Reveal, Entries: agent.entries(session.File), Mark: mark,
-			Fetcher: agent.settings.fetch, Volume: volume,
-		})
+		options.Claims = func() (map[string]bool, error) { return nil, nil }
+		options.Volume = volume
+
+		return files.Open(location, options)
 	}
+
+	options.Claims = func() (map[string]bool, error) { return deploy.Claims(item.directory) }
+	options.Managed = session.Managed
 
 	item.mutex.Lock()
 
-	drifted := item.drifted
+	options.Drifted = item.drifted
 
 	item.mutex.Unlock()
 
-	return files.Open(location, files.Options{
-		Claims:    func() (map[string]bool, error) { return deploy.Claims(item.directory) },
-		Drifted:   drifted,
-		Reveal:    session.Reveal,
-		Managed:   session.Managed,
-		Entries:   agent.entries(session.File),
-		Mark:      mark,
-		Fetcher:   agent.settings.fetch,
-		Protected: session.Protected,
-	})
+	return files.Open(location, options)
 }
 
 // entries returns the lower of the two limits that the control plane and this machine's operator have set.
@@ -215,7 +216,7 @@ func (agent *Agent) browse(
 	item *instance,
 	session protocol.Session,
 ) error {
-	tree, err := agent.inside(item, session)
+	tree, err := agent.inside(item, session, files.Options{})
 
 	if err != nil {
 		return err
@@ -338,7 +339,7 @@ func (agent *Agent) alter(
 	item *instance,
 	session protocol.Session,
 ) error {
-	tree, err := agent.inside(item, session)
+	tree, err := agent.inside(item, session, files.Options{})
 
 	if err != nil {
 		return err
@@ -554,7 +555,7 @@ func (agent *Agent) occupy(ctx context.Context, item *instance, session protocol
 
 	if held {
 		return &files.Refusal{
-			Code: "instance_moving", Message: "The instance is moving between machines. Try again after the move.",
+			Code: codeMoving, Message: "The instance is moving between machines. Try again after the move.",
 		}
 	}
 
@@ -564,8 +565,12 @@ func (agent *Agent) occupy(ctx context.Context, item *instance, session protocol
 		}
 	}
 
-	if !sound || current != item || !agent.unmoved(item, change) {
+	if !sound || current != item {
 		return busy
+	}
+
+	if !agent.unmoved(item, change) {
+		return &files.Refusal{Code: files.CodeChanged, Message: "The volume was replaced meanwhile. Try again."}
 	}
 
 	if change.permit != nil {

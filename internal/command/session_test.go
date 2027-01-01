@@ -64,6 +64,10 @@ func TestConsoleGivesUpReconnecting(test *testing.T) {
 
 func TestFileFetchSendsTheAddressAndDestination(test *testing.T) {
 	stub := newFake(test, func(received call) reply {
+		if received.route.Operation.OperationID == "startFileJob" {
+			return reply{status: http.StatusAccepted, body: fileJob("succeeded")}
+		}
+
 		return automatic(received)
 	})
 	digest := strings.Repeat("a", 64)
@@ -79,12 +83,12 @@ func TestFileFetchSendsTheAddressAndDestination(test *testing.T) {
 	var sent call
 
 	for _, received := range stub.recorded() {
-		if received.route.Operation.OperationID == "fetchFile" {
+		if received.route.Operation.OperationID == "startFileJob" {
 			sent = received
 		}
 	}
 
-	if sent.method != http.MethodPost || sent.route.Operation.OperationID != "fetchFile" {
+	if sent.method != http.MethodPost || sent.route.Operation.OperationID != "startFileJob" {
 		test.Fatalf("fetch request was not sent: %+v", stub.recorded())
 	}
 
@@ -93,8 +97,8 @@ func TestFileFetchSendsTheAddressAndDestination(test *testing.T) {
 		test.Fatal(err)
 	}
 
-	if body["url"] != "https://example.com/file.jar" || body["path"] != "plugins/file.jar" ||
-		body["replace"] != true || body["managed"] != true || body["digest"] != digest {
+	if body["action"] != "fetch" || body["url"] != "https://example.com/file.jar" ||
+		body["path"] != "plugins/file.jar" || body["replace"] != true || body["managed"] != true || body["digest"] != digest {
 		test.Errorf("fetch body = %v", body)
 	}
 }
@@ -165,7 +169,19 @@ func TestFilesTravelWholeToOldAgents(test *testing.T) {
 		}
 	}
 
-	if calls := stub.recorded(); len(calls) != 4 {
-		test.Errorf("changes were repeated: %d calls", len(calls))
+	keys := map[string]bool{}
+	others := 0
+
+	for _, sent := range stub.recorded() {
+		if sent.route.Operation.OperationID == "startFileJob" {
+			keys[sent.header.Get("Idempotency-Key")] = true
+		} else {
+			others++
+		}
+	}
+
+	// Only a job may be sent again, because its key keeps it from starting twice.
+	if others != 3 || len(keys) != 1 || keys[""] {
+		test.Errorf("%d other changes were sent, and jobs with the keys %v", others, keys)
 	}
 }

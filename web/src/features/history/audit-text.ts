@@ -36,6 +36,7 @@ const PHRASES: Readonly<Record<string, string>> = {
     "console.command_sent": "Sent a console command",
     "file.listed": "Listed files",
     "file.change_requested": "Asked to change a file",
+    "file.cancel_requested": "Asked to cancel a file job",
     "file.folder_created": "Created a folder",
     "file.written": "Saved a file",
     "loop.decided": "Decided about a live change",

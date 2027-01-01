@@ -4970,6 +4970,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/jobs": {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start deleting, copying, compressing, extracting, or fetching files in the background.
+         * @description Returns as soon as the instance's agent holds the job, which then needs neither this request nor its client. A quick job may already be finished in the response. Otherwise follow it with `getFileJob`. Needs `file.write`, `config.write` with `managed`, and `secret.reveal` when what is copied may hold secrets. The author's access is checked again until the job ends, and losing it cancels the job. Only one job or deployment changes an instance at a time, and a job waits for its turn.
+         *     `delete` takes `paths`. `copy` takes `path` and `target`. `compress` takes `paths` and a `target` that ends in `.zip`, `.tar.gz`, or `.tgz`. `extract` takes the archive as `path` and a folder as `target`, which is the live directory or volume itself when absent. `fetch` takes `url`, and `path` with the meaning that it has in `FileFetch`. A property that belongs to another action is refused.
+         *     Fails with `agent_unsupported` when the agent is too old, with `agent_unreachable` when it is not connected, and with `file_job_limit` when the instance has 20 unfinished jobs.
+         */
+        post: operations["startFileJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/file-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List file jobs, newest first.
+         * @description Contains the caller's own jobs, and those of every instance at which the caller has `file.read`. Finished jobs are kept for 30 days.
+         */
+        get: operations["listFileJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/file-jobs/{fileJobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                fileJobId: components["parameters"]["FileJobPath"];
+            };
+            cookie?: never;
+        };
+        /** Read the state, progress, and result of a file job. */
+        get: operations["getFileJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/file-jobs/{fileJobId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                fileJobId: components["parameters"]["FileJobPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a file job to stop.
+         * @description Needs `file.write` at the instance. The request is kept until the agent can receive it. A copy, archive, extraction, or fetch that is not in place yet leaves nothing behind. A deletion puts back what it has not erased and reports `partial` when something is gone. A job whose result is already being put in place finishes instead, so read its final state. Repeating the request changes nothing. Fails with `file_job_finished` afterwards.
+         */
+        post: operations["cancelFileJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/instances/{instanceId}/files/delete": {
         parameters: {
             query?: {
@@ -4985,7 +5078,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Delete files and folders with everything in them. */
+        /**
+         * Delete files and folders with everything in them.
+         * @deprecated
+         * @description Use `startFileJob`, which does not keep a request open that a proxy may end.
+         */
         post: operations["deleteFiles"];
         delete?: never;
         options?: never;
@@ -5010,7 +5107,9 @@ export interface paths {
         put?: never;
         /**
          * Pack files and folders into a new archive.
-         * @description `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
+         * @deprecated
+         * @description Use `startFileJob`, which does not keep a request open that a proxy may end.
+         *     `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
          */
         post: operations["compressFiles"];
         delete?: never;
@@ -5036,7 +5135,9 @@ export interface paths {
         put?: never;
         /**
          * Unpack an archive into a folder.
-         * @description Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
+         * @deprecated
+         * @description Use `startFileJob`, which does not keep a request open that a proxy may end.
+         *     Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
          */
         post: operations["extractFile"];
         delete?: never;
@@ -5062,7 +5163,9 @@ export interface paths {
         put?: never;
         /**
          * Copy a file or folder within the live directory or one volume.
-         * @description Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
+         * @deprecated
+         * @description Use `startFileJob`, which does not keep a request open that a proxy may end.
+         *     Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
          */
         post: operations["copyFile"];
         delete?: never;
@@ -5088,7 +5191,9 @@ export interface paths {
         put?: never;
         /**
          * Download a public HTTP or HTTPS address into a file or folder.
-         * @description Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
+         * @deprecated
+         * @description Use `startFileJob`, which does not keep a request open that a proxy may end.
+         *     Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
          */
         post: operations["fetchFile"];
         delete?: never;
@@ -13644,6 +13749,125 @@ export interface components {
             replace?: boolean;
             managed?: components["schemas"]["ManagedFlag"];
         };
+        /** @enum {string} */
+        FileJobAction: "delete" | "copy" | "compress" | "extract" | "fetch";
+        /**
+         * @description `queued` and `running` are unfinished. `failed` and `cancelled` may have had a partial effect, see `partial`.
+         * @enum {string}
+         */
+        FileJobState: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+        /**
+         * @description `preparing` reads and writes beside the destination, where nothing is visible yet. `placing` puts the result in place or takes the deleted items out of it. `erasing` frees the space of deleted items. `restoring` puts back what a stopped deletion has not erased.
+         * @enum {string}
+         */
+        FileJobPhase: "preparing" | "placing" | "erasing" | "restoring";
+        FileJobCreate: {
+            /**
+             * @description Copying and compressing can put a secret where another tool would read it.
+             * @enum {string}
+             */
+            action: "delete" | "copy" | "compress" | "extract" | "fetch";
+            /** @description The source of a copy, the archive to extract, or the destination of a fetch. */
+            path?: string;
+            /** @description What to delete or compress. */
+            paths?: components["schemas"]["LivePath"][];
+            /** @description The destination of a copy, the new archive, or the folder to extract into. */
+            target?: string;
+            /** @description The public HTTP or HTTPS address to fetch, without credentials. The job keeps only its scheme and host. */
+            url?: string;
+            /** @description The SHA-256 digest that fetched content must have. */
+            digest?: string;
+            /**
+             * @description Replace existing files. A deletion has no such choice.
+             * @default false
+             */
+            replace?: boolean;
+            managed?: components["schemas"]["ManagedFlag"];
+        };
+        FileJob: {
+            /**
+             * Format: uuid
+             * @description Also names the change in the audit log, as `sessionId`.
+             */
+            id: string;
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            agentId: string;
+            action: components["schemas"]["FileJobAction"];
+            state: components["schemas"]["FileJobState"];
+            phase?: components["schemas"]["FileJobPhase"];
+            /** @description Somebody asked the job to stop and it has not ended yet. */
+            cancelling: boolean;
+            /** @description Whether the agent reported on the job recently. Without contact, an unfinished job keeps the progress that was last known. Always true once it has finished. */
+            connected: boolean;
+            volume?: string;
+            path?: string;
+            /** @description At most 100. */
+            paths?: string[];
+            target?: string;
+            /**
+             * @description The scheme and host of a fetched address.
+             * @example https://example.com
+             */
+            source?: string;
+            replace: boolean;
+            managed: boolean;
+            /** @description A protected path is involved and somebody else started the job, so its paths and message are left out. */
+            concealed: boolean;
+            /**
+             * Format: int64
+             * @description Files and folders that the current phase has processed.
+             */
+            items: number;
+            /**
+             * Format: int64
+             * @description Content that the current phase has processed.
+             */
+            bytes: number;
+            /**
+             * Format: int64
+             * @description Absent when it is unknown or would take long to count.
+             */
+            totalItems?: number;
+            /**
+             * Format: int64
+             * @description Absent when it is unknown or would take long to count.
+             */
+            totalBytes?: number;
+            /** @description Files that were written, or named items that were deleted. */
+            changed: number;
+            /** @description Links, special files, and files with secrets that an archive leaves out. */
+            skipped: number;
+            /** @description The job ended early and part of its effect remains, or may remain. */
+            partial: boolean;
+            digest?: components["schemas"]["ContentDigest"];
+            /** @description Where the new file or folder is. A fetch into a folder decides it itself. */
+            result?: string;
+            /** @description Why the job did not succeed. `outcome_unknown` means that nobody can say how it ended. */
+            code?: string;
+            message?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /**
+             * Format: date-time
+             * @description An unfinished job ends at this time.
+             */
+            expiresAt: string;
+        };
+        FileJobPage: {
+            items: components["schemas"]["FileJob"][];
+            nextCursor?: string;
+        };
         FileMode: {
             path: components["schemas"]["LivePath"];
             /** @description Permission bits, from 000 to 777 in octal. Other values fail with `mode_invalid`. */
@@ -16773,6 +16997,7 @@ export interface components {
         PanelConnectionPath: string;
         MirrorRecoveryPath: string;
         PanelImportPath: string;
+        FileJobPath: string;
         TransferPath: string;
         UploadPath: string;
         WebhookPath: string;
@@ -24675,6 +24900,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startFileJob: {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileJobCreate"];
+            };
+        };
+        responses: {
+            /** @description The job was recorded */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileJob"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listFileJobs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Covers everything beneath the scope. */
+                scopeId?: string;
+                /** @description Also covers the members that the group includes. */
+                groupId?: string;
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                agentId?: components["parameters"]["AgentFilter"];
+                instanceId?: components["parameters"]["InstanceFilter"];
+                action?: components["schemas"]["FileJobAction"];
+                /** @description Keep jobs in any of these states. */
+                state?: components["schemas"]["FileJobState"][];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileJobPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getFileJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                fileJobId: components["parameters"]["FileJobPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileJob"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelFileJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                fileJobId: components["parameters"]["FileJobPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancellation requested */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileJob"];
                 };
             };
             default: components["responses"]["Error"];

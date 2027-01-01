@@ -85,6 +85,31 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
         title: "This path is a special file",
         detail: "Links, pipes, sockets, and devices cannot be read, copied, or changed here.",
     },
+    outcome_unknown: {
+        title: "Nobody knows how this ended",
+        detail: "The agent stopped or lost its record at a moment when the change may have taken effect. Check the "
+            + "files before you repeat it.",
+    },
+    not_started: {
+        title: "This never started",
+        detail: "The request did not reach the agent, so nothing was changed. You can try again.",
+    },
+    file_job_expired: {
+        title: "This took longer than a day",
+        detail: "Runtime ends such jobs after 24 hours.",
+    },
+    file_job_limit: {
+        title: "Too many jobs are waiting",
+        detail: "One instance can have 20 unfinished jobs on its files. Wait until some have ended, or cancel one.",
+    },
+    file_job_finished: {
+        title: "This has already ended",
+        detail: "It was too late to cancel. Refresh the folder to see the result.",
+    },
+    job_cancelled: {
+        title: "Somebody cancelled this",
+        detail: "It ended before it was complete.",
+    },
     forbidden: {
         title: "You no longer have access",
         detail: "Your role does not allow this for the application in this environment. A workspace administrator can "

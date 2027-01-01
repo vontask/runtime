@@ -111,6 +111,12 @@ type Options struct {
 
 	// Protected holds the rules that bind the caller. Nothing is protected without any.
 	Protected []protection.Rule
+
+	// Meter counts what long work has done. Nil counts nothing.
+	Meter *Meter
+
+	// Aside replaces Mark for an item that Withdraw is about to rename, so that it can be put back later.
+	Aside func(item Withdrawn) error
 }
 
 // Tree is an open live directory.

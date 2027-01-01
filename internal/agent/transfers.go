@@ -238,7 +238,7 @@ func (ends *fileEnds) enter(current protocol.Transfer) (*files.Tree, *instance, 
 		return nil, nil, interpret(err)
 	}
 
-	tree, err := ends.agent.inside(item, session)
+	tree, err := ends.agent.inside(item, session, files.Options{})
 
 	return tree, item, interpret(err)
 }

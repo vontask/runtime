@@ -102,8 +102,13 @@ func expired() error {
 	return fault.Conflict(codeEnded, "The session reached its time limit. Open it again to continue.")
 }
 
+// cleanPath keeps a path whole, because a shortened one would name something else.
+func cleanPath(path string) string {
+	return strings.ToValidUTF8(strings.ReplaceAll(path, "\x00", ""), "")
+}
+
 func cleanMessage(message string) string {
-	message = strings.ToValidUTF8(strings.ReplaceAll(message, "\x00", ""), "")
+	message = cleanPath(message)
 
 	if len(message) > messageLimit {
 		message = strings.ToValidUTF8(message[:messageLimit], "")

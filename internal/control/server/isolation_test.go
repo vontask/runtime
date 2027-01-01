@@ -236,6 +236,7 @@ func newEstate(t *testing.T) *estate {
 	estate.panels(t, environment)
 	estate.sources(t)
 	estate.intakes(t)
+	estate.labour(t)
 	estate.updates(t)
 	estate.branding(t)
 	estate.extensions(t)
@@ -541,6 +542,20 @@ func (estate *estate) intakes(t *testing.T) {
 		author_kind, author_name, created_at, updated_at, finished_at)
 		VALUES ($1, $2, $3, $4, 1, '/hidden/source', 'cancelled', 'system', 'Runtime', now(), now(), now())`,
 		estate.values["importId"], estate.workspace.ID, estate.values["instanceId"], estate.values["agentId"])
+}
+
+// labour adds a file job that waits for its agent, in the first application's instance.
+func (estate *estate) labour(t *testing.T) {
+	t.Helper()
+
+	job := uuid.New()
+	execute(t, estate.control, `INSERT INTO file_jobs (id, workspace_id, instance_id, application_id, environment_id,
+		agent_id, placement, action, paths, author_kind, author_id, author_name, author, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, 1, 'delete', '{hidden/folder}', 'system', $7, 'Runtime', '{}',
+			now() + interval '1 day')`, job, estate.workspace.ID, estate.values["instanceId"], estate.near,
+		estate.values["environmentId"], estate.values["agentId"], uuid.New())
+	estate.hide("fileJobId", job)
+	estate.bodies["startFileJob"] = []any{object{"action": "delete", "paths": []string{"hidden/folder"}}}
 }
 
 // panels adds a panel connection and a completed dry-run import for the import endpoints.

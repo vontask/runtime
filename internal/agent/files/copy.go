@@ -159,6 +159,10 @@ func (tree *Tree) Copy(
 		ctx: ctx, copier: copier, budget: budget, limit: entries, tree: tree, owned: owned,
 	}
 
+	if total, known := tree.Survey(ctx, []string{name}); known {
+		tree.options.Meter.expect(total)
+	}
+
 	if info.IsDir() {
 		err = scan.folder(source.root, path.Base(name), destination.root, copier.temporary, info, name)
 	} else {
@@ -228,6 +232,8 @@ func (scan *copyScan) counted(folder bool) error {
 	}
 
 	scan.copier.entries++
+
+	scan.tree.options.Meter.addItem()
 
 	if !folder {
 		scan.copier.files++

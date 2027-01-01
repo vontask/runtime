@@ -93,7 +93,9 @@ bulk release leaves it in place.
 
 Console commands, other changes to live files, members, grants, groups, policies, agents, holds on a scope, audit
 destinations, storage profiles, and installation-wide history have no tool of their own and are reached through
-`call_api`. Not offered at all: revealing, issuing, or writing secret values, tokens, sign-in and account security,
+`call_api`. That includes [file jobs](instance-sessions.md#file-jobs), which a client starts, follows, and cancels with
+`startFileJob`, `getFileJob`, and `cancelFileJob`. Copying and compressing are refused there, because either can put a
+secret where another tool could read it. Not offered at all: revealing, issuing, or writing secret values, tokens, sign-in and account security,
 uploads and downloads, emergency overrides, audit restarts, and the change of the master key. Use the command line for
 those, or the dashboard where it has them.
 

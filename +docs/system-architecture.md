@@ -100,7 +100,9 @@ PostgreSQL or HTTP handlers, and both extension SDKs import nothing from `intern
 Deployments, lifecycle commands, scaling, and Loop all change an instance through operations, and an instance has at
 most one leased operation at any time. This is the rule that stops independent workflows from interleaving writes to one
 filesystem. A person's console command or file change goes through a session instead, as `instance-sessions.md` defines.
-A file change holds the same lock on the agent while it is put in place.
+A file change holds the same lock on the agent while it is put in place. Long file changes are
+[file jobs](instance-sessions.md#file-jobs), which the control plane records and the agent carries out without an
+operation, because one would keep the instance from being deployed for as long as the data takes.
 
 `queued` → `leased` → `succeeded`, `failed`, or `cancelled`. An expired lease returns the operation to `queued` with a
 higher attempt number until its attempts run out. Every agent write names the attempt it holds. A stale attempt is

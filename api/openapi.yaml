@@ -4612,6 +4612,97 @@ paths:
         '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/instances/{instanceId}/files/jobs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
+    post:
+      operationId: startFileJob
+      x-audit: file.change_requested
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Start deleting, copying, compressing, extracting, or fetching files in the background.
+      description: >-
+        Returns as soon as the instance's agent holds the job, which then needs neither this request nor its client. A
+        quick job may already be finished in the response. Otherwise follow it with `getFileJob`. Needs `file.write`,
+        `config.write` with `managed`, and `secret.reveal` when what is copied may hold secrets. The author's access is
+        checked again until the job ends, and losing it cancels the job. Only one job or deployment changes an instance
+        at a time, and a job waits for its turn.
+
+        `delete` takes `paths`. `copy` takes `path` and `target`. `compress` takes `paths` and a `target` that ends in
+        `.zip`, `.tar.gz`, or `.tgz`. `extract` takes the archive as `path` and a folder as `target`, which is the live
+        directory or volume itself when absent. `fetch` takes `url`, and `path` with the meaning that it has in
+        `FileFetch`. A property that belongs to another action is refused.
+
+        Fails with `agent_unsupported` when the agent is too old, with `agent_unreachable` when it is not connected, and
+        with `file_job_limit` when the instance has 20 unfinished jobs.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileJobCreate'}}}
+      responses:
+        '202': {description: The job was recorded, content: {application/json: {schema: {$ref: '#/components/schemas/FileJob'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/file-jobs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listFileJobs
+      tags: [sessions]
+      summary: List file jobs, newest first.
+      description: >-
+        Contains the caller's own jobs, and those of every instance at which the caller has `file.read`. Finished jobs
+        are kept for 30 days.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: scopeId, in: query, description: Covers everything beneath the scope., schema: {type: string, format: uuid}}
+        - {name: groupId, in: query, description: Also covers the members that the group includes., schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - $ref: '#/components/parameters/AgentFilter'
+        - $ref: '#/components/parameters/InstanceFilter'
+        - {name: action, in: query, schema: {$ref: '#/components/schemas/FileJobAction'}}
+        - name: state
+          in: query
+          description: Keep jobs in any of these states.
+          schema: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/FileJobState'}}
+      responses:
+        '200': {description: Jobs, content: {application/json: {schema: {$ref: '#/components/schemas/FileJobPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/file-jobs/{fileJobId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/FileJobPath'
+    get:
+      operationId: getFileJob
+      tags: [sessions]
+      summary: Read the state, progress, and result of a file job.
+      responses:
+        '200': {description: Job, content: {application/json: {schema: {$ref: '#/components/schemas/FileJob'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/file-jobs/{fileJobId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/FileJobPath'
+    post:
+      operationId: cancelFileJob
+      x-audit: file.cancel_requested
+      tags: [sessions]
+      summary: Ask a file job to stop.
+      description: >-
+        Needs `file.write` at the instance. The request is kept until the agent can receive it. A copy, archive,
+        extraction, or fetch that is not in place yet leaves nothing behind. A deletion puts back what it has not erased
+        and reports `partial` when something is gone. A job whose result is already being put in place finishes instead,
+        so read its final state. Repeating the request changes nothing. Fails with `file_job_finished` afterwards.
+      responses:
+        '202': {description: Cancellation requested, content: {application/json: {schema: {$ref: '#/components/schemas/FileJob'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/instances/{instanceId}/files/delete:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -4619,9 +4710,11 @@ paths:
       - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: deleteFiles
+      deprecated: true
       x-audit: file.deleted
       tags: [sessions]
       summary: Delete files and folders with everything in them.
+      description: Use `startFileJob`, which does not keep a request open that a proxy may end.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/FileDelete'}}}
@@ -4636,12 +4729,15 @@ paths:
       - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: compressFiles
+      deprecated: true
       x-secret: true
       x-audit: file.compressed
       x-rate-limit: expensive
       tags: [sessions]
       summary: Pack files and folders into a new archive.
       description: >-
+        Use `startFileJob`, which does not keep a request open that a proxy may end.
+
         `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that
         Runtime rendered unless you have `secret.reveal`.
       requestBody:
@@ -4658,11 +4754,14 @@ paths:
       - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: extractFile
+      deprecated: true
       x-audit: file.extracted
       x-rate-limit: expensive
       tags: [sessions]
       summary: Unpack an archive into a folder.
       description: >-
+        Use `startFileJob`, which does not keep a request open that a proxy may end.
+
         Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is
         refused as a whole, and nothing is unpacked.
       requestBody:
@@ -4679,12 +4778,15 @@ paths:
       - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: copyFile
+      deprecated: true
       x-secret: true
       x-audit: file.copied
       x-rate-limit: expensive
       tags: [sessions]
       summary: Copy a file or folder within the live directory or one volume.
       description: >-
+        Use `startFileJob`, which does not keep a request open that a proxy may end.
+
         Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a
         link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a
         temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See
@@ -4703,11 +4805,14 @@ paths:
       - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: fetchFile
+      deprecated: true
       x-audit: file.fetched
       x-rate-limit: expensive
       tags: [sessions]
       summary: Download a public HTTP or HTTPS address into a file or folder.
       description: >-
+        Use `startFileJob`, which does not keep a request open that a proxy may end.
+
         Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so
         the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address,
         private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused
@@ -7742,6 +7847,7 @@ components:
     PanelConnectionPath: {name: connectionId, in: path, required: true, schema: {type: string, format: uuid}}
     MirrorRecoveryPath: {name: recoveryId, in: path, required: true, schema: {type: string, format: uuid}}
     PanelImportPath: {name: panelImportId, in: path, required: true, schema: {type: string, format: uuid}}
+    FileJobPath: {name: fileJobId, in: path, required: true, schema: {type: string, format: uuid}}
     TransferPath: {name: transferId, in: path, required: true, schema: {type: string, format: uuid}}
     UploadPath: {name: uploadId, in: path, required: true, schema: {type: string, format: uuid}}
     WebhookPath: {name: webhookId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -13132,6 +13238,84 @@ components:
         digest: {$ref: '#/components/schemas/ContentDigest'}
         replace: {type: boolean, default: false, description: Replace a regular file at the destination.}
         managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FileJobAction:
+      type: string
+      enum: [delete, copy, compress, extract, fetch]
+      x-enum-varnames: [FileJobDelete, FileJobCopy, FileJobCompress, FileJobExtract, FileJobFetch]
+    FileJobState:
+      type: string
+      description: '`queued` and `running` are unfinished. `failed` and `cancelled` may have had a partial effect, see `partial`.'
+      enum: [queued, running, succeeded, failed, cancelled]
+      x-enum-varnames: [FileJobQueued, FileJobRunning, FileJobSucceeded, FileJobFailed, FileJobCancelled]
+    FileJobPhase:
+      type: string
+      description: >-
+        `preparing` reads and writes beside the destination, where nothing is visible yet. `placing` puts the result in
+        place or takes the deleted items out of it. `erasing` frees the space of deleted items. `restoring` puts back
+        what a stopped deletion has not erased.
+      enum: [preparing, placing, erasing, restoring]
+      x-enum-varnames: [FileJobPreparing, FileJobPlacing, FileJobErasing, FileJobRestoring]
+    FileJobCreate:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          description: Copying and compressing can put a secret where another tool would read it.
+          enum: [delete, copy, compress, extract, fetch]
+          x-enum-varnames: [StartFileDelete, StartFileCopy, StartFileCompress, StartFileExtract, StartFileFetch]
+          x-manual-values: [copy, compress]
+        path: {type: string, maxLength: 1024, description: 'The source of a copy, the archive to extract, or the destination of a fetch.'}
+        paths: {type: array, minItems: 1, maxItems: 100, description: What to delete or compress., items: {$ref: '#/components/schemas/LivePath'}}
+        target: {type: string, maxLength: 1024, description: 'The destination of a copy, the new archive, or the folder to extract into.'}
+        url: {type: string, minLength: 1, maxLength: 4096, description: 'The public HTTP or HTTPS address to fetch, without credentials. The job keeps only its scheme and host.'}
+        digest: {type: string, pattern: '^[0-9a-f]{64}$', description: The SHA-256 digest that fetched content must have.}
+        replace: {type: boolean, default: false, description: Replace existing files. A deletion has no such choice.}
+        managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FileJob:
+      type: object
+      required: [id, instanceId, applicationId, environmentId, agentId, action, state, cancelling, connected, replace, managed, concealed, items, bytes, changed, skipped, partial, author, createdAt, expiresAt]
+      properties:
+        id: {type: string, format: uuid, description: 'Also names the change in the audit log, as `sessionId`.'}
+        instanceId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        action: {$ref: '#/components/schemas/FileJobAction'}
+        state: {$ref: '#/components/schemas/FileJobState'}
+        phase: {$ref: '#/components/schemas/FileJobPhase'}
+        cancelling: {type: boolean, description: Somebody asked the job to stop and it has not ended yet.}
+        connected: {type: boolean, description: 'Whether the agent reported on the job recently. Without contact, an unfinished job keeps the progress that was last known. Always true once it has finished.'}
+        volume: {type: string}
+        path: {type: string}
+        paths: {type: array, description: At most 100., items: {type: string}}
+        target: {type: string}
+        source: {type: string, description: The scheme and host of a fetched address., example: 'https://example.com'}
+        replace: {type: boolean}
+        managed: {type: boolean}
+        concealed: {type: boolean, description: 'A protected path is involved and somebody else started the job, so its paths and message are left out.'}
+        items: {type: integer, format: int64, description: Files and folders that the current phase has processed.}
+        bytes: {type: integer, format: int64, description: Content that the current phase has processed.}
+        totalItems: {type: integer, format: int64, description: Absent when it is unknown or would take long to count.}
+        totalBytes: {type: integer, format: int64, description: Absent when it is unknown or would take long to count.}
+        changed: {type: integer, description: 'Files that were written, or named items that were deleted.'}
+        skipped: {type: integer, description: 'Links, special files, and files with secrets that an archive leaves out.'}
+        partial: {type: boolean, description: 'The job ended early and part of its effect remains, or may remain.'}
+        digest: {$ref: '#/components/schemas/ContentDigest'}
+        result: {type: string, description: Where the new file or folder is. A fetch into a folder decides it itself.}
+        code: {type: string, description: 'Why the job did not succeed. `outcome_unknown` means that nobody can say how it ended.'}
+        message: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time, description: An unfinished job ends at this time.}
+    FileJobPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/FileJob'}}
+        nextCursor: {type: string}
     FileMode:
       type: object
       required: [path, mode]
