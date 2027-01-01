@@ -13006,8 +13006,8 @@ components:
         bucket: {type: string, minLength: 2, maxLength: 63}
         prefix: {type: string, maxLength: 512, description: Runtime reads only below this prefix. The default is the whole bucket.}
         pathStyle: {type: boolean, description: 'Put the bucket in the path instead of the host name, as most self-hosted servers need.'}
-        accessKeyId: {type: string, minLength: 1, maxLength: 256, writeOnly: true}
-        secretAccessKey: {type: string, minLength: 1, maxLength: 1024, writeOnly: true}
+        accessKeyId: {type: string, minLength: 1, maxLength: 256, writeOnly: true, x-secret: true}
+        secretAccessKey: {type: string, minLength: 1, maxLength: 1024, writeOnly: true, x-secret: true}
     ImportProfileUpdate:
       type: object
       minProperties: 1
@@ -13019,8 +13019,8 @@ components:
         bucket: {type: string, minLength: 2, maxLength: 63}
         prefix: {type: string, maxLength: 512, description: Runtime reads only below this prefix. The default is the whole bucket.}
         pathStyle: {type: boolean, description: 'Put the bucket in the path instead of the host name, as most self-hosted servers need.'}
-        accessKeyId: {type: string, minLength: 1, maxLength: 256, writeOnly: true}
-        secretAccessKey: {type: string, minLength: 1, maxLength: 1024, writeOnly: true}
+        accessKeyId: {type: string, minLength: 1, maxLength: 256, writeOnly: true, x-secret: true}
+        secretAccessKey: {type: string, minLength: 1, maxLength: 1024, writeOnly: true, x-secret: true}
     ImportProfileTest:
       type: object
       required: [passed, steps]
