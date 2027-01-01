@@ -15785,6 +15785,7 @@ components:
         message: {type: string}
     ExtensionThemeValidation:
       type: object
+      x-bounded: At most 1,000 problems for one stylesheet.
       required: [valid, problems]
       properties:
         valid: {type: boolean}

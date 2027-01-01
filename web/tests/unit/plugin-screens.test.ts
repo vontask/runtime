@@ -105,6 +105,7 @@ describe("plugin placements", () => {
         };
 
         const manifest = manifestWith([point]);
+
         const placement = buildPlacements([activation({
             manifest: {
                 ...manifest,
