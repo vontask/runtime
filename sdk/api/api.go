@@ -1618,6 +1618,42 @@ func (e EntryKind) Valid() bool {
 	}
 }
 
+// Defines values for ExtensionKind.
+const (
+	ExtensionKindPlugin ExtensionKind = "plugin"
+	ExtensionKindTheme  ExtensionKind = "theme"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionKind enum.
+func (e ExtensionKind) Valid() bool {
+	switch e {
+	case ExtensionKindPlugin:
+		return true
+	case ExtensionKindTheme:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionPackageVersionState.
+const (
+	ExtensionPackageVersionStateInstalled ExtensionPackageVersionState = "installed"
+	ExtensionPackageVersionStateRemoved   ExtensionPackageVersionState = "removed"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionPackageVersionState enum.
+func (e ExtensionPackageVersionState) Valid() bool {
+	switch e {
+	case ExtensionPackageVersionStateInstalled:
+		return true
+	case ExtensionPackageVersionStateRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileKind.
 const (
 	EntryFile   FileKind = "file"
@@ -7989,6 +8025,359 @@ type Event struct {
 	Type string `json:"type"`
 }
 
+// ExtensionActiveTheme defines model for ExtensionActiveTheme.
+type ExtensionActiveTheme struct {
+	CSS        *string            `json:"css,omitempty"`
+	Dark       map[string]string  `json:"dark"`
+	Digest     string             `json:"digest"`
+	Light      map[string]string  `json:"light"`
+	PackageID  string             `json:"packageId"`
+	PreviewURL *string            `json:"previewUrl,omitempty"`
+	Revision   int64              `json:"revision"`
+	Version    string             `json:"version"`
+	VersionID  openapi_types.UUID `json:"versionId"`
+}
+
+// ExtensionBlocker defines model for ExtensionBlocker.
+type ExtensionBlocker struct {
+	// Code Stable, such as `unsigned_confirmation_required`, `signature_required`, `runtime_incompatible`, `dependency_missing`, `dependency_conflict`, or `version_immutable`.
+	Code       string                 `json:"code"`
+	Dependants *[]ExtensionDependant  `json:"dependants,omitempty"`
+	Field      *string                `json:"field,omitempty"`
+	Message    string                 `json:"message"`
+	Uses       *[]ExtensionVersionUse `json:"uses,omitempty"`
+}
+
+// ExtensionCompatibility defines model for ExtensionCompatibility.
+type ExtensionCompatibility struct {
+	Compatible bool `json:"compatible"`
+
+	// Development Whether the server is a development build without a release version.
+	Development   bool     `json:"development"`
+	RuntimeRange  string   `json:"runtimeRange"`
+	ServerVersion string   `json:"serverVersion"`
+	Warnings      []string `json:"warnings"`
+}
+
+// ExtensionCustomTheme defines model for ExtensionCustomTheme.
+type ExtensionCustomTheme struct {
+	// CSS Omit to reuse the previous custom theme's CSS.
+	CSS *string `json:"css,omitempty"`
+
+	// Dark Omit to reuse the previous custom theme's dark tokens.
+	Dark *map[string]string `json:"dark,omitempty"`
+
+	// Light Omit to reuse the previous custom theme's light tokens.
+	Light *map[string]string `json:"light,omitempty"`
+}
+
+// ExtensionDashboard defines model for ExtensionDashboard.
+type ExtensionDashboard struct {
+	Entry           *string                    `json:"entry,omitempty"`
+	ExtensionPoints *[]ExtensionExtensionPoint `json:"extensionPoints,omitempty"`
+}
+
+// ExtensionDependant defines model for ExtensionDependant.
+type ExtensionDependant struct {
+	PackageID string             `json:"packageId"`
+	Range     string             `json:"range"`
+	Version   string             `json:"version"`
+	VersionID openapi_types.UUID `json:"versionId"`
+}
+
+// ExtensionExtensionPoint defines model for ExtensionExtensionPoint.
+type ExtensionExtensionPoint struct {
+	Entry      string  `json:"entry"`
+	Icon       *string `json:"icon,omitempty"`
+	ID         string  `json:"id"`
+	Navigation *string `json:"navigation,omitempty"`
+	Title      string  `json:"title"`
+	Type       string  `json:"type"`
+}
+
+// ExtensionInspection defines model for ExtensionInspection.
+type ExtensionInspection struct {
+	AlreadyInstalled bool                    `json:"alreadyInstalled"`
+	Blockers         []ExtensionBlocker      `json:"blockers"`
+	Compatibility    ExtensionCompatibility  `json:"compatibility"`
+	Digest           string                  `json:"digest"`
+	ExpandedBytes    int64                   `json:"expandedBytes"`
+	FileCount        int                     `json:"fileCount"`
+	Installable      bool                    `json:"installable"`
+	Manifest         ExtensionManifest       `json:"manifest"`
+	Requests         ExtensionRequestSummary `json:"requests"`
+
+	// RequiresConfirmation Whether installation needs `confirmUnsigned=true`.
+	RequiresConfirmation bool                   `json:"requiresConfirmation"`
+	Resolution           ExtensionResolution    `json:"resolution"`
+	Signature            ExtensionSignatureInfo `json:"signature"`
+	SizeBytes            int64                  `json:"sizeBytes"`
+}
+
+// ExtensionKind defines model for ExtensionKind.
+type ExtensionKind string
+
+// ExtensionManifest defines model for ExtensionManifest.
+type ExtensionManifest struct {
+	API          string                        `json:"api"`
+	Backend      *string                       `json:"backend,omitempty"`
+	Dashboard    *ExtensionDashboard           `json:"dashboard,omitempty"`
+	Dependencies *map[string]string            `json:"dependencies,omitempty"`
+	Description  string                        `json:"description"`
+	ID           string                        `json:"id"`
+	Kind         ExtensionKind                 `json:"kind"`
+	License      *string                       `json:"license,omitempty"`
+	Name         string                        `json:"name"`
+	Publisher    ExtensionPublisher            `json:"publisher"`
+	Requests     *ExtensionRequestsDeclaration `json:"requests,omitempty"`
+	Runtime      string                        `json:"runtime"`
+	Settings     *map[string]ExtensionSetting  `json:"settings,omitempty"`
+	Theme        *ExtensionThemeDefinition     `json:"theme,omitempty"`
+	Version      string                        `json:"version"`
+}
+
+// ExtensionPackage defines model for ExtensionPackage.
+type ExtensionPackage struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Dependants Installed versions of any package that depend on this identity.
+	Dependants []ExtensionDependant `json:"dependants"`
+	ID         string               `json:"id"`
+	Kind       ExtensionKind        `json:"kind"`
+	Name       string               `json:"name"`
+	Publisher  string               `json:"publisher"`
+
+	// UsedBy Installed versions of this package that something still uses.
+	UsedBy   *[]ExtensionVersionUse    `json:"usedBy,omitempty"`
+	Versions []ExtensionPackageVersion `json:"versions"`
+}
+
+// ExtensionPackagePage defines model for ExtensionPackagePage.
+type ExtensionPackagePage struct {
+	Items      []ExtensionPackage `json:"items"`
+	NextCursor *string            `json:"nextCursor,omitempty"`
+}
+
+// ExtensionPackageVersion defines model for ExtensionPackageVersion.
+type ExtensionPackageVersion struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedBy Who performed an action. The name is the one recorded at the time.
+	CreatedBy     *Actor                       `json:"createdBy,omitempty"`
+	Digest        string                       `json:"digest"`
+	ExpandedBytes int64                        `json:"expandedBytes"`
+	FileCount     int                          `json:"fileCount"`
+	Kind          ExtensionKind                `json:"kind"`
+	Manifest      *ExtensionManifest           `json:"manifest,omitempty"`
+	PackageID     string                       `json:"packageId"`
+	Signature     ExtensionSignatureInfo       `json:"signature"`
+	SizeBytes     int64                        `json:"sizeBytes"`
+	State         ExtensionPackageVersionState `json:"state"`
+	Version       string                       `json:"version"`
+	VersionID     openapi_types.UUID           `json:"versionId"`
+}
+
+// ExtensionPackageVersionState defines model for ExtensionPackageVersionState.
+type ExtensionPackageVersionState string
+
+// ExtensionPublisher defines model for ExtensionPublisher.
+type ExtensionPublisher struct {
+	Email *string `json:"email,omitempty"`
+	Name  string  `json:"name"`
+	URL   *string `json:"url,omitempty"`
+}
+
+// ExtensionPublisherKey defines model for ExtensionPublisherKey.
+type ExtensionPublisherKey struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor     `json:"author"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Fingerprint The hex SHA-256 of the public key.
+	Fingerprint string             `json:"fingerprint"`
+	ID          openapi_types.UUID `json:"id"`
+	Label       string             `json:"label"`
+	PublicKey   string             `json:"publicKey"`
+	Publisher   string             `json:"publisher"`
+	Revoked     bool               `json:"revoked"`
+	RevokedAt   *time.Time         `json:"revokedAt,omitempty"`
+}
+
+// ExtensionPublisherKeyCreate defines model for ExtensionPublisherKeyCreate.
+type ExtensionPublisherKeyCreate struct {
+	Label *string `json:"label,omitempty"`
+
+	// PublicKey A PKIX PEM public key or a base64 raw Ed25519 public key.
+	PublicKey string `json:"publicKey"`
+	Publisher string `json:"publisher"`
+}
+
+// ExtensionPublisherKeyPage defines model for ExtensionPublisherKeyPage.
+type ExtensionPublisherKeyPage struct {
+	Items      []ExtensionPublisherKey `json:"items"`
+	NextCursor *string                 `json:"nextCursor,omitempty"`
+}
+
+// ExtensionRequestSummary defines model for ExtensionRequestSummary.
+type ExtensionRequestSummary struct {
+	// DeadlineSeconds The effective backend call deadline.
+	DeadlineSeconds *int     `json:"deadlineSeconds,omitempty"`
+	Events          []string `json:"events"`
+
+	// MemoryBytes The effective backend memory in bytes.
+	MemoryBytes   *int64                     `json:"memoryBytes,omitempty"`
+	OutboundHosts []string                   `json:"outboundHosts"`
+	Permissions   []string                   `json:"permissions"`
+	Schedules     []ExtensionScheduleRequest `json:"schedules"`
+
+	// StorageBytes The effective storage allowance in bytes.
+	StorageBytes int64 `json:"storageBytes"`
+}
+
+// ExtensionRequestsDeclaration defines model for ExtensionRequestsDeclaration.
+type ExtensionRequestsDeclaration struct {
+	DeadlineSeconds *int                        `json:"deadlineSeconds,omitempty"`
+	Events          *[]string                   `json:"events,omitempty"`
+	MemoryBytes     *int64                      `json:"memoryBytes,omitempty"`
+	OutboundHosts   *[]string                   `json:"outboundHosts,omitempty"`
+	Permissions     *[]string                   `json:"permissions,omitempty"`
+	Schedules       *[]ExtensionScheduleRequest `json:"schedules,omitempty"`
+	Storage         *ExtensionStorageRequest    `json:"storage,omitempty"`
+}
+
+// ExtensionResolution defines model for ExtensionResolution.
+type ExtensionResolution struct {
+	// Code Why resolution failed.
+	Code     *string                    `json:"code,omitempty"`
+	Message  *string                    `json:"message,omitempty"`
+	Packages []ExtensionResolvedPackage `json:"packages"`
+}
+
+// ExtensionResolvedPackage defines model for ExtensionResolvedPackage.
+type ExtensionResolvedPackage struct {
+	ID      string `json:"id"`
+	Version string `json:"version"`
+}
+
+// ExtensionScheduleRequest defines model for ExtensionScheduleRequest.
+type ExtensionScheduleRequest struct {
+	Cron     string `json:"cron"`
+	Name     string `json:"name"`
+	TimeZone string `json:"timeZone"`
+}
+
+// ExtensionSetting defines model for ExtensionSetting.
+type ExtensionSetting map[string]any
+
+// ExtensionSignatureInfo defines model for ExtensionSignatureInfo.
+type ExtensionSignatureInfo struct {
+	Algorithm *string `json:"algorithm,omitempty"`
+
+	// KeyID The hex SHA-256 of the signer's public key.
+	KeyID     *string `json:"keyId,omitempty"`
+	PublicKey *string `json:"publicKey,omitempty"`
+
+	// PublisherKeyID The trusted publisher key that verified the archive.
+	PublisherKeyID *openapi_types.UUID `json:"publisherKeyId,omitempty"`
+	Signed         bool                `json:"signed"`
+	Trusted        bool                `json:"trusted"`
+}
+
+// ExtensionState defines model for ExtensionState.
+type ExtensionState struct {
+	ActiveThemeVersionID *openapi_types.UUID `json:"activeThemeVersionId,omitempty"`
+	ChangedAt            *time.Time          `json:"changedAt,omitempty"`
+
+	// ChangedBy Who performed an action. The name is the one recorded at the time.
+	ChangedBy *Actor `json:"changedBy,omitempty"`
+
+	// EffectiveEnabled Whether this server serves extensions, themes, and package files.
+	EffectiveEnabled bool `json:"effectiveEnabled"`
+
+	// Enabled The stored installation setting.
+	Enabled bool `json:"enabled"`
+
+	// EnvironmentDisabled Whether RUNTIME_EXTENSIONS=off switches them off in this process.
+	EnvironmentDisabled bool  `json:"environmentDisabled"`
+	Revision            int64 `json:"revision"`
+	SignaturesRequired  bool  `json:"signaturesRequired"`
+}
+
+// ExtensionStatePut defines model for ExtensionStatePut.
+type ExtensionStatePut struct {
+	// Enabled Omit to leave enabled unchanged.
+	Enabled  *bool `json:"enabled,omitempty"`
+	Revision int64 `json:"revision"`
+
+	// SignaturesRequired Omit to leave the signature requirement unchanged.
+	SignaturesRequired *bool `json:"signaturesRequired,omitempty"`
+}
+
+// ExtensionStorageRequest defines model for ExtensionStorageRequest.
+type ExtensionStorageRequest struct {
+	Bytes *int64 `json:"bytes,omitempty"`
+}
+
+// ExtensionTheme defines model for ExtensionTheme.
+type ExtensionTheme struct {
+	Active     bool      `json:"active"`
+	AssetCount int       `json:"assetCount"`
+	CreatedAt  time.Time `json:"createdAt"`
+
+	// CSS Validated CSS with package references rewritten to the package path.
+	CSS *string `json:"css,omitempty"`
+
+	// Custom Whether this version belongs to local/custom-theme.
+	Custom      bool              `json:"custom"`
+	Dark        map[string]string `json:"dark"`
+	Description string            `json:"description"`
+	Digest      string            `json:"digest"`
+	Light       map[string]string `json:"light"`
+	Name        string            `json:"name"`
+	PackageID   string            `json:"packageId"`
+	PreviewURL  *string           `json:"previewUrl,omitempty"`
+	Publisher   string            `json:"publisher"`
+
+	// SourceCSS The CSS as it was packaged or written.
+	SourceCSS *string            `json:"sourceCss,omitempty"`
+	Version   string             `json:"version"`
+	VersionID openapi_types.UUID `json:"versionId"`
+}
+
+// ExtensionThemeActivate defines model for ExtensionThemeActivate.
+type ExtensionThemeActivate struct {
+	Revision int64 `json:"revision"`
+}
+
+// ExtensionThemeDefinition defines model for ExtensionThemeDefinition.
+type ExtensionThemeDefinition struct {
+	CSS     *string              `json:"css,omitempty"`
+	Preview *string              `json:"preview,omitempty"`
+	Tokens  ExtensionThemeTokens `json:"tokens"`
+}
+
+// ExtensionThemePage defines model for ExtensionThemePage.
+type ExtensionThemePage struct {
+	Items      []ExtensionTheme `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
+
+// ExtensionThemeTokens defines model for ExtensionThemeTokens.
+type ExtensionThemeTokens struct {
+	Dark  map[string]string `json:"dark"`
+	Light map[string]string `json:"light"`
+}
+
+// ExtensionVersionUse defines model for ExtensionVersionUse.
+type ExtensionVersionUse struct {
+	Detail *string             `json:"detail,omitempty"`
+	ID     *openapi_types.UUID `json:"id,omitempty"`
+
+	// Kind Such as `activation`, `dependency`, or `active_theme`.
+	Kind string `json:"kind"`
+	Name string `json:"name"`
+}
+
 // FileChange The result of a change to live files. Every change needs `file.write` and is audited with its paths before the agent receives it. A change to a file that the active release owns fails with `path_managed` unless the request sets `managed`. That also needs `config.write`, fails with `approval_required` where a policy demands an approval, and is reported as drift until a deployment replaces it. A change waits up to 5 seconds for a running deployment and then fails with `instance_busy`.
 type FileChange struct {
 	// Changed Files that were written or deleted.
@@ -14092,6 +14481,9 @@ type EnvironmentFilter = openapi_types.UUID
 // EnvironmentPath defines model for EnvironmentPath.
 type EnvironmentPath = openapi_types.UUID
 
+// ExtensionPackageID defines model for ExtensionPackageId.
+type ExtensionPackageID = string
+
 // FilePath defines model for FilePath.
 type FilePath = string
 
@@ -14238,6 +14630,51 @@ type VerifyInstallationAuditsParams struct {
 
 	// Hash The hash of that checkpoint. Requires `sequence`.
 	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
+}
+
+// ListExtensionPackagesParams defines parameters for ListExtensionPackages.
+type ListExtensionPackagesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// InstallExtensionPackageParams defines parameters for InstallExtensionPackage.
+type InstallExtensionPackageParams struct {
+	Digest          string `form:"digest" json:"digest"`
+	ConfirmUnsigned *bool  `form:"confirmUnsigned,omitempty" json:"confirmUnsigned,omitempty"`
+}
+
+// InspectExtensionPackageParams defines parameters for InspectExtensionPackage.
+type InspectExtensionPackageParams struct {
+	ConfirmUnsigned *bool `form:"confirmUnsigned,omitempty" json:"confirmUnsigned,omitempty"`
+}
+
+// RemoveExtensionPackageVersionParams defines parameters for RemoveExtensionPackageVersion.
+type RemoveExtensionPackageVersionParams struct {
+	DeleteStorage *bool `form:"deleteStorage,omitempty" json:"deleteStorage,omitempty"`
+}
+
+// ListExtensionPublisherKeysParams defines parameters for ListExtensionPublisherKeys.
+type ListExtensionPublisherKeysParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListExtensionThemesParams defines parameters for ListExtensionThemes.
+type ListExtensionThemesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// DeactivateExtensionThemeParams defines parameters for DeactivateExtensionTheme.
+type DeactivateExtensionThemeParams struct {
+	Revision int64 `form:"revision" json:"revision"`
 }
 
 // FinishProviderSignInParams defines parameters for FinishProviderSignIn.
@@ -15695,6 +16132,18 @@ type SetInstallationRetentionJSONRequestBody = AuditRetentionPut
 // SetBrandingJSONRequestBody defines body for SetBranding for application/json ContentType.
 type SetBrandingJSONRequestBody = BrandingPut
 
+// AddExtensionPublisherKeyJSONRequestBody defines body for AddExtensionPublisherKey for application/json ContentType.
+type AddExtensionPublisherKeyJSONRequestBody = ExtensionPublisherKeyCreate
+
+// SetExtensionStateJSONRequestBody defines body for SetExtensionState for application/json ContentType.
+type SetExtensionStateJSONRequestBody = ExtensionStatePut
+
+// CreateCustomThemeJSONRequestBody defines body for CreateCustomTheme for application/json ContentType.
+type CreateCustomThemeJSONRequestBody = ExtensionCustomTheme
+
+// ActivateExtensionThemeJSONRequestBody defines body for ActivateExtensionTheme for application/json ContentType.
+type ActivateExtensionThemeJSONRequestBody = ExtensionThemeActivate
+
 // CreateIdentityProviderJSONRequestBody defines body for CreateIdentityProvider for application/json ContentType.
 type CreateIdentityProviderJSONRequestBody = IdentityProviderCreate
 
@@ -16443,6 +16892,166 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /branding/reset (the `ResetBranding` operationId).
 	ResetBranding(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListExtensionPackages List installed extension packages, newest first.
+	//
+	// Experimental. Includes removed versions as tombstones. Requires an installation administrator.
+	//
+	// Corresponds with GET /extensions/packages (the `ListExtensionPackages` operationId).
+	ListExtensionPackages(ctx context.Context, params *ListExtensionPackagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InstallExtensionPackageWithBody Install a package version from an archive.
+	//
+	// Experimental. The body is the raw .vrpkg archive and `digest` must repeat the SHA-256 digest that inspection reported; a changed archive fails with `digest_mismatch`. An unsigned package or one signed by an untrusted key needs `confirmUnsigned=true` unless the installation requires signatures, in which case it is refused. Installing an already installed identical archive returns the existing version. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /extensions/packages (the `InstallExtensionPackage` operationId).
+	InstallExtensionPackageWithBody(ctx context.Context, params *InstallExtensionPackageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InspectExtensionPackageWithBody Inspect an archive before installing it.
+	//
+	// Experimental. Returns the manifest, digest, signature and its trust, requested permissions, compatibility with this server and with installed packages, dependency resolution, and everything that prevents installation. Changes nothing. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /extensions/packages/inspect (the `InspectExtensionPackage` operationId).
+	InspectExtensionPackageWithBody(ctx context.Context, params *InspectExtensionPackageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExtensionPackage Read one package with every version and its dependants.
+	//
+	// Experimental. Requires an installation administrator.
+	//
+	// Corresponds with GET /extensions/packages/{packageId} (the `GetExtensionPackage` operationId).
+	GetExtensionPackage(ctx context.Context, packageID ExtensionPackageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveExtensionPackageVersion Remove a package version, keeping a tombstone.
+	//
+	// Experimental. Refused with `version_in_use` and the list of dependants, activations, or the active theme while something still uses the version. `deleteStorage=true` also deletes storage that no remaining activation uses. Requires an installation administrator.
+	//
+	// Corresponds with DELETE /extensions/packages/{packageId}/versions/{version} (the `RemoveExtensionPackageVersion` operationId).
+	RemoveExtensionPackageVersion(ctx context.Context, packageID ExtensionPackageID, version string, params *RemoveExtensionPackageVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListExtensionPublisherKeys List trusted publisher keys, newest first.
+	//
+	// Experimental. Includes revoked keys. Requires an installation administrator.
+	//
+	// Corresponds with GET /extensions/publisher-keys (the `ListExtensionPublisherKeys` operationId).
+	ListExtensionPublisherKeys(ctx context.Context, params *ListExtensionPublisherKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddExtensionPublisherKeyWithBody Trust an Ed25519 publisher key for one publisher.
+	//
+	// Experimental. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /extensions/publisher-keys (the `AddExtensionPublisherKey` operationId).
+	AddExtensionPublisherKeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddExtensionPublisherKey Trust an Ed25519 publisher key for one publisher.
+	//
+	// Experimental. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /extensions/publisher-keys (the `AddExtensionPublisherKey` operationId).
+	AddExtensionPublisherKey(ctx context.Context, body AddExtensionPublisherKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveExtensionPublisherKey Revoke a trusted publisher key.
+	//
+	// Experimental. Installed packages remain installed. Requires an installation administrator.
+	//
+	// Corresponds with DELETE /extensions/publisher-keys/{keyId} (the `RemoveExtensionPublisherKey` operationId).
+	RemoveExtensionPublisherKey(ctx context.Context, keyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExtensionState Read whether extensions are enabled and which theme is active.
+	//
+	// Experimental. Requires an installation administrator.
+	//
+	// Corresponds with GET /extensions/state (the `GetExtensionState` operationId).
+	GetExtensionState(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetExtensionStateWithBody Enable or disable extensions, or require signed packages.
+	//
+	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /extensions/state (the `SetExtensionState` operationId).
+	SetExtensionStateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetExtensionState Enable or disable extensions, or require signed packages.
+	//
+	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /extensions/state (the `SetExtensionState` operationId).
+	SetExtensionState(ctx context.Context, body SetExtensionStateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetActiveTheme Read the active theme for the dashboard.
+	//
+	// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+	//
+	// Corresponds with GET /extensions/theme/active (the `GetActiveTheme` operationId).
+	GetActiveTheme(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListExtensionThemes List installed theme versions, newest first.
+	//
+	// Experimental. Removed versions are absent. Requires an installation administrator.
+	//
+	// Corresponds with GET /extensions/themes (the `ListExtensionThemes` operationId).
+	ListExtensionThemes(ctx context.Context, params *ListExtensionThemesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeactivateExtensionTheme Deactivate the active theme.
+	//
+	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+	//
+	// Corresponds with DELETE /extensions/themes/active (the `DeactivateExtensionTheme` operationId).
+	DeactivateExtensionTheme(ctx context.Context, params *DeactivateExtensionThemeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCustomThemeWithBody Create an immutable version of the local custom theme.
+	//
+	// Experimental. Creates a new version of `local/custom-theme` from the supplied tokens and CSS, using the previous custom theme for any omitted field. CSS references must be local resources or allowed data URLs, and problems name their source line. The version is not activated automatically. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
+	CreateCustomThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateCustomTheme Create an immutable version of the local custom theme.
+	//
+	// Experimental. Creates a new version of `local/custom-theme` from the supplied tokens and CSS, using the previous custom theme for any omitted field. CSS references must be local resources or allowed data URLs, and problems name their source line. The version is not activated automatically. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
+	CreateCustomTheme(ctx context.Context, body CreateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateExtensionThemeWithBody Make one installed theme version active for the installation.
+	//
+	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /extensions/themes/{versionId}/activate (the `ActivateExtensionTheme` operationId).
+	ActivateExtensionThemeWithBody(ctx context.Context, versionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateExtensionTheme Make one installed theme version active for the installation.
+	//
+	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /extensions/themes/{versionId}/activate (the `ActivateExtensionTheme` operationId).
+	ActivateExtensionTheme(ctx context.Context, versionID openapi_types.UUID, body ActivateExtensionThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExportExtensionTheme Export an installed theme version as a .vrpkg archive.
+	//
+	// Experimental. Requires an installation administrator.
+	//
+	// Corresponds with GET /extensions/themes/{versionId}/export (the `ExportExtensionTheme` operationId).
+	ExportExtensionTheme(ctx context.Context, versionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListIdentityProviders List OpenID Connect providers.
 	//
@@ -21275,6 +21884,366 @@ func (c *Client) UploadBrandingImageWithBody(ctx context.Context, kind BrandingI
 // Corresponds with POST /branding/reset (the `ResetBranding` operationId).
 func (c *Client) ResetBranding(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewResetBrandingRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListExtensionPackages List installed extension packages, newest first.
+//
+// Experimental. Includes removed versions as tombstones. Requires an installation administrator.
+//
+// Corresponds with GET /extensions/packages (the `ListExtensionPackages` operationId).
+func (c *Client) ListExtensionPackages(ctx context.Context, params *ListExtensionPackagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListExtensionPackagesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallExtensionPackageWithBody Install a package version from an archive.
+//
+// Experimental. The body is the raw .vrpkg archive and `digest` must repeat the SHA-256 digest that inspection reported; a changed archive fails with `digest_mismatch`. An unsigned package or one signed by an untrusted key needs `confirmUnsigned=true` unless the installation requires signatures, in which case it is refused. Installing an already installed identical archive returns the existing version. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /extensions/packages (the `InstallExtensionPackage` operationId).
+func (c *Client) InstallExtensionPackageWithBody(ctx context.Context, params *InstallExtensionPackageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallExtensionPackageRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InspectExtensionPackageWithBody Inspect an archive before installing it.
+//
+// Experimental. Returns the manifest, digest, signature and its trust, requested permissions, compatibility with this server and with installed packages, dependency resolution, and everything that prevents installation. Changes nothing. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /extensions/packages/inspect (the `InspectExtensionPackage` operationId).
+func (c *Client) InspectExtensionPackageWithBody(ctx context.Context, params *InspectExtensionPackageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInspectExtensionPackageRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExtensionPackage Read one package with every version and its dependants.
+//
+// Experimental. Requires an installation administrator.
+//
+// Corresponds with GET /extensions/packages/{packageId} (the `GetExtensionPackage` operationId).
+func (c *Client) GetExtensionPackage(ctx context.Context, packageID ExtensionPackageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExtensionPackageRequest(c.Server, packageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveExtensionPackageVersion Remove a package version, keeping a tombstone.
+//
+// Experimental. Refused with `version_in_use` and the list of dependants, activations, or the active theme while something still uses the version. `deleteStorage=true` also deletes storage that no remaining activation uses. Requires an installation administrator.
+//
+// Corresponds with DELETE /extensions/packages/{packageId}/versions/{version} (the `RemoveExtensionPackageVersion` operationId).
+func (c *Client) RemoveExtensionPackageVersion(ctx context.Context, packageID ExtensionPackageID, version string, params *RemoveExtensionPackageVersionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveExtensionPackageVersionRequest(c.Server, packageID, version, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListExtensionPublisherKeys List trusted publisher keys, newest first.
+//
+// Experimental. Includes revoked keys. Requires an installation administrator.
+//
+// Corresponds with GET /extensions/publisher-keys (the `ListExtensionPublisherKeys` operationId).
+func (c *Client) ListExtensionPublisherKeys(ctx context.Context, params *ListExtensionPublisherKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListExtensionPublisherKeysRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddExtensionPublisherKeyWithBody Trust an Ed25519 publisher key for one publisher.
+//
+// Experimental. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /extensions/publisher-keys (the `AddExtensionPublisherKey` operationId).
+func (c *Client) AddExtensionPublisherKeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddExtensionPublisherKeyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddExtensionPublisherKey Trust an Ed25519 publisher key for one publisher.
+//
+// Experimental. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /extensions/publisher-keys (the `AddExtensionPublisherKey` operationId).
+func (c *Client) AddExtensionPublisherKey(ctx context.Context, body AddExtensionPublisherKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddExtensionPublisherKeyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveExtensionPublisherKey Revoke a trusted publisher key.
+//
+// Experimental. Installed packages remain installed. Requires an installation administrator.
+//
+// Corresponds with DELETE /extensions/publisher-keys/{keyId} (the `RemoveExtensionPublisherKey` operationId).
+func (c *Client) RemoveExtensionPublisherKey(ctx context.Context, keyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveExtensionPublisherKeyRequest(c.Server, keyID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExtensionState Read whether extensions are enabled and which theme is active.
+//
+// Experimental. Requires an installation administrator.
+//
+// Corresponds with GET /extensions/state (the `GetExtensionState` operationId).
+func (c *Client) GetExtensionState(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExtensionStateRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetExtensionStateWithBody Enable or disable extensions, or require signed packages.
+//
+// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /extensions/state (the `SetExtensionState` operationId).
+func (c *Client) SetExtensionStateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetExtensionStateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetExtensionState Enable or disable extensions, or require signed packages.
+//
+// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /extensions/state (the `SetExtensionState` operationId).
+func (c *Client) SetExtensionState(ctx context.Context, body SetExtensionStateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetExtensionStateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetActiveTheme Read the active theme for the dashboard.
+//
+// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+//
+// Corresponds with GET /extensions/theme/active (the `GetActiveTheme` operationId).
+func (c *Client) GetActiveTheme(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetActiveThemeRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListExtensionThemes List installed theme versions, newest first.
+//
+// Experimental. Removed versions are absent. Requires an installation administrator.
+//
+// Corresponds with GET /extensions/themes (the `ListExtensionThemes` operationId).
+func (c *Client) ListExtensionThemes(ctx context.Context, params *ListExtensionThemesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListExtensionThemesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeactivateExtensionTheme Deactivate the active theme.
+//
+// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+//
+// Corresponds with DELETE /extensions/themes/active (the `DeactivateExtensionTheme` operationId).
+func (c *Client) DeactivateExtensionTheme(ctx context.Context, params *DeactivateExtensionThemeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeactivateExtensionThemeRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCustomThemeWithBody Create an immutable version of the local custom theme.
+//
+// Experimental. Creates a new version of `local/custom-theme` from the supplied tokens and CSS, using the previous custom theme for any omitted field. CSS references must be local resources or allowed data URLs, and problems name their source line. The version is not activated automatically. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
+func (c *Client) CreateCustomThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCustomThemeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateCustomTheme Create an immutable version of the local custom theme.
+//
+// Experimental. Creates a new version of `local/custom-theme` from the supplied tokens and CSS, using the previous custom theme for any omitted field. CSS references must be local resources or allowed data URLs, and problems name their source line. The version is not activated automatically. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
+func (c *Client) CreateCustomTheme(ctx context.Context, body CreateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateCustomThemeRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateExtensionThemeWithBody Make one installed theme version active for the installation.
+//
+// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /extensions/themes/{versionId}/activate (the `ActivateExtensionTheme` operationId).
+func (c *Client) ActivateExtensionThemeWithBody(ctx context.Context, versionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateExtensionThemeRequestWithBody(c.Server, versionID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateExtensionTheme Make one installed theme version active for the installation.
+//
+// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /extensions/themes/{versionId}/activate (the `ActivateExtensionTheme` operationId).
+func (c *Client) ActivateExtensionTheme(ctx context.Context, versionID openapi_types.UUID, body ActivateExtensionThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateExtensionThemeRequest(c.Server, versionID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExportExtensionTheme Export an installed theme version as a .vrpkg archive.
+//
+// Experimental. Requires an installation administrator.
+//
+// Corresponds with GET /extensions/themes/{versionId}/export (the `ExportExtensionTheme` operationId).
+func (c *Client) ExportExtensionTheme(ctx context.Context, versionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExportExtensionThemeRequest(c.Server, versionID)
 	if err != nil {
 		return nil, err
 	}
@@ -32491,6 +33460,765 @@ func NewResetBrandingRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListExtensionPackagesRequest constructs an http.Request for the ListExtensionPackages method
+func NewListExtensionPackagesRequest(server string, params *ListExtensionPackagesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/packages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewInstallExtensionPackageRequestWithBody constructs an http.Request for the InstallExtensionPackage method, with any body, and a specified content type
+func NewInstallExtensionPackageRequestWithBody(server string, params *InstallExtensionPackageParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/packages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "digest", params.Digest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.ConfirmUnsigned != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirmUnsigned", *params.ConfirmUnsigned, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewInspectExtensionPackageRequestWithBody constructs an http.Request for the InspectExtensionPackage method, with any body, and a specified content type
+func NewInspectExtensionPackageRequestWithBody(server string, params *InspectExtensionPackageParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/packages/inspect"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ConfirmUnsigned != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirmUnsigned", *params.ConfirmUnsigned, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetExtensionPackageRequest constructs an http.Request for the GetExtensionPackage method
+func NewGetExtensionPackageRequest(server string, packageID ExtensionPackageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "packageId", packageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/packages/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveExtensionPackageVersionRequest constructs an http.Request for the RemoveExtensionPackageVersion method
+func NewRemoveExtensionPackageVersionRequest(server string, packageID ExtensionPackageID, version string, params *RemoveExtensionPackageVersionParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "packageId", packageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/packages/" + pathParam0 + "/versions/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DeleteStorage != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "deleteStorage", *params.DeleteStorage, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListExtensionPublisherKeysRequest constructs an http.Request for the ListExtensionPublisherKeys method
+func NewListExtensionPublisherKeysRequest(server string, params *ListExtensionPublisherKeysParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/publisher-keys"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddExtensionPublisherKeyRequest calls the generic AddExtensionPublisherKey builder with application/json body
+func NewAddExtensionPublisherKeyRequest(server string, body AddExtensionPublisherKeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddExtensionPublisherKeyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAddExtensionPublisherKeyRequestWithBody constructs an http.Request for the AddExtensionPublisherKey method, with any body, and a specified content type
+func NewAddExtensionPublisherKeyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/publisher-keys"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveExtensionPublisherKeyRequest constructs an http.Request for the RemoveExtensionPublisherKey method
+func NewRemoveExtensionPublisherKeyRequest(server string, keyID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "keyId", keyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/publisher-keys/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetExtensionStateRequest constructs an http.Request for the GetExtensionState method
+func NewGetExtensionStateRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/state"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetExtensionStateRequest calls the generic SetExtensionState builder with application/json body
+func NewSetExtensionStateRequest(server string, body SetExtensionStateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetExtensionStateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetExtensionStateRequestWithBody constructs an http.Request for the SetExtensionState method, with any body, and a specified content type
+func NewSetExtensionStateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/state"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetActiveThemeRequest constructs an http.Request for the GetActiveTheme method
+func NewGetActiveThemeRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/theme/active"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListExtensionThemesRequest constructs an http.Request for the ListExtensionThemes method
+func NewListExtensionThemesRequest(server string, params *ListExtensionThemesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/themes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeactivateExtensionThemeRequest constructs an http.Request for the DeactivateExtensionTheme method
+func NewDeactivateExtensionThemeRequest(server string, params *DeactivateExtensionThemeParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/themes/active"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "revision", params.Revision, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateCustomThemeRequest calls the generic CreateCustomTheme builder with application/json body
+func NewCreateCustomThemeRequest(server string, body CreateCustomThemeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateCustomThemeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateCustomThemeRequestWithBody constructs an http.Request for the CreateCustomTheme method, with any body, and a specified content type
+func NewCreateCustomThemeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/themes/custom"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewActivateExtensionThemeRequest calls the generic ActivateExtensionTheme builder with application/json body
+func NewActivateExtensionThemeRequest(server string, versionID openapi_types.UUID, body ActivateExtensionThemeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewActivateExtensionThemeRequestWithBody(server, versionID, "application/json", bodyReader)
+}
+
+// NewActivateExtensionThemeRequestWithBody constructs an http.Request for the ActivateExtensionTheme method, with any body, and a specified content type
+func NewActivateExtensionThemeRequestWithBody(server string, versionID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "versionId", versionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/themes/" + pathParam0 + "/activate"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewExportExtensionThemeRequest constructs an http.Request for the ExportExtensionTheme method
+func NewExportExtensionThemeRequest(server string, versionID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "versionId", versionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/themes/" + pathParam0 + "/export"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -58393,6 +60121,186 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /branding/reset (the `ResetBranding` operationId).
 	ResetBrandingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ResetBrandingResponse, error)
 
+	// ListExtensionPackagesWithResponse List installed extension packages, newest first.
+	//
+	// Experimental. Includes removed versions as tombstones. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /extensions/packages (the `ListExtensionPackages` operationId).
+	ListExtensionPackagesWithResponse(ctx context.Context, params *ListExtensionPackagesParams, reqEditors ...RequestEditorFn) (*ListExtensionPackagesResponse, error)
+
+	// InstallExtensionPackageWithBodyWithResponse Install a package version from an archive.
+	//
+	// Experimental. The body is the raw .vrpkg archive and `digest` must repeat the SHA-256 digest that inspection reported; a changed archive fails with `digest_mismatch`. An unsigned package or one signed by an untrusted key needs `confirmUnsigned=true` unless the installation requires signatures, in which case it is refused. Installing an already installed identical archive returns the existing version. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/packages (the `InstallExtensionPackage` operationId).
+	InstallExtensionPackageWithBodyWithResponse(ctx context.Context, params *InstallExtensionPackageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallExtensionPackageResponse, error)
+
+	// InspectExtensionPackageWithBodyWithResponse Inspect an archive before installing it.
+	//
+	// Experimental. Returns the manifest, digest, signature and its trust, requested permissions, compatibility with this server and with installed packages, dependency resolution, and everything that prevents installation. Changes nothing. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/packages/inspect (the `InspectExtensionPackage` operationId).
+	InspectExtensionPackageWithBodyWithResponse(ctx context.Context, params *InspectExtensionPackageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InspectExtensionPackageResponse, error)
+
+	// GetExtensionPackageWithResponse Read one package with every version and its dependants.
+	//
+	// Experimental. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /extensions/packages/{packageId} (the `GetExtensionPackage` operationId).
+	GetExtensionPackageWithResponse(ctx context.Context, packageID ExtensionPackageID, reqEditors ...RequestEditorFn) (*GetExtensionPackageResponse, error)
+
+	// RemoveExtensionPackageVersionWithResponse Remove a package version, keeping a tombstone.
+	//
+	// Experimental. Refused with `version_in_use` and the list of dependants, activations, or the active theme while something still uses the version. `deleteStorage=true` also deletes storage that no remaining activation uses. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /extensions/packages/{packageId}/versions/{version} (the `RemoveExtensionPackageVersion` operationId).
+	RemoveExtensionPackageVersionWithResponse(ctx context.Context, packageID ExtensionPackageID, version string, params *RemoveExtensionPackageVersionParams, reqEditors ...RequestEditorFn) (*RemoveExtensionPackageVersionResponse, error)
+
+	// ListExtensionPublisherKeysWithResponse List trusted publisher keys, newest first.
+	//
+	// Experimental. Includes revoked keys. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /extensions/publisher-keys (the `ListExtensionPublisherKeys` operationId).
+	ListExtensionPublisherKeysWithResponse(ctx context.Context, params *ListExtensionPublisherKeysParams, reqEditors ...RequestEditorFn) (*ListExtensionPublisherKeysResponse, error)
+
+	// AddExtensionPublisherKeyWithBodyWithResponse Trust an Ed25519 publisher key for one publisher.
+	//
+	// Experimental. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/publisher-keys (the `AddExtensionPublisherKey` operationId).
+	AddExtensionPublisherKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddExtensionPublisherKeyResponse, error)
+
+	// AddExtensionPublisherKeyWithResponse Trust an Ed25519 publisher key for one publisher.
+	//
+	// Experimental. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/publisher-keys (the `AddExtensionPublisherKey` operationId).
+	AddExtensionPublisherKeyWithResponse(ctx context.Context, body AddExtensionPublisherKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*AddExtensionPublisherKeyResponse, error)
+
+	// RemoveExtensionPublisherKeyWithResponse Revoke a trusted publisher key.
+	//
+	// Experimental. Installed packages remain installed. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /extensions/publisher-keys/{keyId} (the `RemoveExtensionPublisherKey` operationId).
+	RemoveExtensionPublisherKeyWithResponse(ctx context.Context, keyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RemoveExtensionPublisherKeyResponse, error)
+
+	// GetExtensionStateWithResponse Read whether extensions are enabled and which theme is active.
+	//
+	// Experimental. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /extensions/state (the `GetExtensionState` operationId).
+	GetExtensionStateWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetExtensionStateResponse, error)
+
+	// SetExtensionStateWithBodyWithResponse Enable or disable extensions, or require signed packages.
+	//
+	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /extensions/state (the `SetExtensionState` operationId).
+	SetExtensionStateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetExtensionStateResponse, error)
+
+	// SetExtensionStateWithResponse Enable or disable extensions, or require signed packages.
+	//
+	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /extensions/state (the `SetExtensionState` operationId).
+	SetExtensionStateWithResponse(ctx context.Context, body SetExtensionStateJSONRequestBody, reqEditors ...RequestEditorFn) (*SetExtensionStateResponse, error)
+
+	// GetActiveThemeWithResponse Read the active theme for the dashboard.
+	//
+	// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /extensions/theme/active (the `GetActiveTheme` operationId).
+	GetActiveThemeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetActiveThemeResponse, error)
+
+	// ListExtensionThemesWithResponse List installed theme versions, newest first.
+	//
+	// Experimental. Removed versions are absent. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /extensions/themes (the `ListExtensionThemes` operationId).
+	ListExtensionThemesWithResponse(ctx context.Context, params *ListExtensionThemesParams, reqEditors ...RequestEditorFn) (*ListExtensionThemesResponse, error)
+
+	// DeactivateExtensionThemeWithResponse Deactivate the active theme.
+	//
+	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /extensions/themes/active (the `DeactivateExtensionTheme` operationId).
+	DeactivateExtensionThemeWithResponse(ctx context.Context, params *DeactivateExtensionThemeParams, reqEditors ...RequestEditorFn) (*DeactivateExtensionThemeResponse, error)
+
+	// CreateCustomThemeWithBodyWithResponse Create an immutable version of the local custom theme.
+	//
+	// Experimental. Creates a new version of `local/custom-theme` from the supplied tokens and CSS, using the previous custom theme for any omitted field. CSS references must be local resources or allowed data URLs, and problems name their source line. The version is not activated automatically. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
+	CreateCustomThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCustomThemeResponse, error)
+
+	// CreateCustomThemeWithResponse Create an immutable version of the local custom theme.
+	//
+	// Experimental. Creates a new version of `local/custom-theme` from the supplied tokens and CSS, using the previous custom theme for any omitted field. CSS references must be local resources or allowed data URLs, and problems name their source line. The version is not activated automatically. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
+	CreateCustomThemeWithResponse(ctx context.Context, body CreateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCustomThemeResponse, error)
+
+	// ActivateExtensionThemeWithBodyWithResponse Make one installed theme version active for the installation.
+	//
+	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/themes/{versionId}/activate (the `ActivateExtensionTheme` operationId).
+	ActivateExtensionThemeWithBodyWithResponse(ctx context.Context, versionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ActivateExtensionThemeResponse, error)
+
+	// ActivateExtensionThemeWithResponse Make one installed theme version active for the installation.
+	//
+	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/themes/{versionId}/activate (the `ActivateExtensionTheme` operationId).
+	ActivateExtensionThemeWithResponse(ctx context.Context, versionID openapi_types.UUID, body ActivateExtensionThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*ActivateExtensionThemeResponse, error)
+
+	// ExportExtensionThemeWithResponse Export an installed theme version as a .vrpkg archive.
+	//
+	// Experimental. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /extensions/themes/{versionId}/export (the `ExportExtensionTheme` operationId).
+	ExportExtensionThemeWithResponse(ctx context.Context, versionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ExportExtensionThemeResponse, error)
+
 	// ListIdentityProvidersWithResponse List OpenID Connect providers.
 	//
 	// Never returns a client secret. Requires a signed-in installation administrator.
@@ -64278,6 +66186,768 @@ func (r ResetBrandingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ResetBrandingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListExtensionPackagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionPackagePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListExtensionPackagesResponse) GetJSON200() *ExtensionPackagePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListExtensionPackagesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListExtensionPackagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListExtensionPackagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListExtensionPackagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListExtensionPackagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InstallExtensionPackageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ExtensionPackageVersion
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r InstallExtensionPackageResponse) GetJSON201() *ExtensionPackageVersion {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r InstallExtensionPackageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r InstallExtensionPackageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InstallExtensionPackageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InstallExtensionPackageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InstallExtensionPackageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InspectExtensionPackageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionInspection
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r InspectExtensionPackageResponse) GetJSON200() *ExtensionInspection {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r InspectExtensionPackageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r InspectExtensionPackageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InspectExtensionPackageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InspectExtensionPackageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InspectExtensionPackageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetExtensionPackageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionPackage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExtensionPackageResponse) GetJSON200() *ExtensionPackage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetExtensionPackageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExtensionPackageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExtensionPackageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExtensionPackageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExtensionPackageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveExtensionPackageVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveExtensionPackageVersionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveExtensionPackageVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveExtensionPackageVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveExtensionPackageVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveExtensionPackageVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListExtensionPublisherKeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionPublisherKeyPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListExtensionPublisherKeysResponse) GetJSON200() *ExtensionPublisherKeyPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListExtensionPublisherKeysResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListExtensionPublisherKeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListExtensionPublisherKeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListExtensionPublisherKeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListExtensionPublisherKeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddExtensionPublisherKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ExtensionPublisherKey
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddExtensionPublisherKeyResponse) GetJSON201() *ExtensionPublisherKey {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddExtensionPublisherKeyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddExtensionPublisherKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddExtensionPublisherKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddExtensionPublisherKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddExtensionPublisherKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveExtensionPublisherKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveExtensionPublisherKeyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveExtensionPublisherKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveExtensionPublisherKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveExtensionPublisherKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveExtensionPublisherKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetExtensionStateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionState
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExtensionStateResponse) GetJSON200() *ExtensionState {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetExtensionStateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExtensionStateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExtensionStateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExtensionStateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExtensionStateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetExtensionStateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionState
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetExtensionStateResponse) GetJSON200() *ExtensionState {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetExtensionStateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetExtensionStateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetExtensionStateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetExtensionStateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetExtensionStateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetActiveThemeResponse200Headers the declared response headers of an HTTP 200 response for GetActiveTheme
+type GetActiveThemeResponse200Headers struct {
+	ETag *string
+}
+
+type GetActiveThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionActiveTheme
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetActiveThemeResponse200Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetActiveThemeResponse) GetJSON200() *ExtensionActiveTheme {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetActiveThemeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetActiveThemeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetActiveThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetActiveThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetActiveThemeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListExtensionThemesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionThemePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListExtensionThemesResponse) GetJSON200() *ExtensionThemePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListExtensionThemesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListExtensionThemesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListExtensionThemesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListExtensionThemesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListExtensionThemesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeactivateExtensionThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionState
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeactivateExtensionThemeResponse) GetJSON200() *ExtensionState {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeactivateExtensionThemeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeactivateExtensionThemeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeactivateExtensionThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeactivateExtensionThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeactivateExtensionThemeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateCustomThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ExtensionTheme
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateCustomThemeResponse) GetJSON201() *ExtensionTheme {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateCustomThemeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateCustomThemeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateCustomThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateCustomThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateCustomThemeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ActivateExtensionThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionTheme
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ActivateExtensionThemeResponse) GetJSON200() *ExtensionTheme {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ActivateExtensionThemeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ActivateExtensionThemeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ActivateExtensionThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ActivateExtensionThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ActivateExtensionThemeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ExportExtensionThemeResponse200Headers the declared response headers of an HTTP 200 response for ExportExtensionTheme
+type ExportExtensionThemeResponse200Headers struct {
+	ContentDisposition *string
+	ETag               *string
+}
+
+type ExportExtensionThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ExportExtensionThemeResponse200Headers
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ExportExtensionThemeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ExportExtensionThemeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExportExtensionThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExportExtensionThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExportExtensionThemeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -85205,6 +87875,306 @@ func (c *ClientWithResponses) ResetBrandingWithResponse(ctx context.Context, req
 	return ParseResetBrandingResponse(rsp)
 }
 
+// ListExtensionPackagesWithResponse List installed extension packages, newest first.
+//
+// Experimental. Includes removed versions as tombstones. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /extensions/packages (the `ListExtensionPackages` operationId).
+func (c *ClientWithResponses) ListExtensionPackagesWithResponse(ctx context.Context, params *ListExtensionPackagesParams, reqEditors ...RequestEditorFn) (*ListExtensionPackagesResponse, error) {
+	rsp, err := c.ListExtensionPackages(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListExtensionPackagesResponse(rsp)
+}
+
+// InstallExtensionPackageWithBodyWithResponse Install a package version from an archive.
+//
+// Experimental. The body is the raw .vrpkg archive and `digest` must repeat the SHA-256 digest that inspection reported; a changed archive fails with `digest_mismatch`. An unsigned package or one signed by an untrusted key needs `confirmUnsigned=true` unless the installation requires signatures, in which case it is refused. Installing an already installed identical archive returns the existing version. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/packages (the `InstallExtensionPackage` operationId).
+func (c *ClientWithResponses) InstallExtensionPackageWithBodyWithResponse(ctx context.Context, params *InstallExtensionPackageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallExtensionPackageResponse, error) {
+	rsp, err := c.InstallExtensionPackageWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallExtensionPackageResponse(rsp)
+}
+
+// InspectExtensionPackageWithBodyWithResponse Inspect an archive before installing it.
+//
+// Experimental. Returns the manifest, digest, signature and its trust, requested permissions, compatibility with this server and with installed packages, dependency resolution, and everything that prevents installation. Changes nothing. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/packages/inspect (the `InspectExtensionPackage` operationId).
+func (c *ClientWithResponses) InspectExtensionPackageWithBodyWithResponse(ctx context.Context, params *InspectExtensionPackageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InspectExtensionPackageResponse, error) {
+	rsp, err := c.InspectExtensionPackageWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInspectExtensionPackageResponse(rsp)
+}
+
+// GetExtensionPackageWithResponse Read one package with every version and its dependants.
+//
+// Experimental. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /extensions/packages/{packageId} (the `GetExtensionPackage` operationId).
+func (c *ClientWithResponses) GetExtensionPackageWithResponse(ctx context.Context, packageID ExtensionPackageID, reqEditors ...RequestEditorFn) (*GetExtensionPackageResponse, error) {
+	rsp, err := c.GetExtensionPackage(ctx, packageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExtensionPackageResponse(rsp)
+}
+
+// RemoveExtensionPackageVersionWithResponse Remove a package version, keeping a tombstone.
+//
+// Experimental. Refused with `version_in_use` and the list of dependants, activations, or the active theme while something still uses the version. `deleteStorage=true` also deletes storage that no remaining activation uses. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /extensions/packages/{packageId}/versions/{version} (the `RemoveExtensionPackageVersion` operationId).
+func (c *ClientWithResponses) RemoveExtensionPackageVersionWithResponse(ctx context.Context, packageID ExtensionPackageID, version string, params *RemoveExtensionPackageVersionParams, reqEditors ...RequestEditorFn) (*RemoveExtensionPackageVersionResponse, error) {
+	rsp, err := c.RemoveExtensionPackageVersion(ctx, packageID, version, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveExtensionPackageVersionResponse(rsp)
+}
+
+// ListExtensionPublisherKeysWithResponse List trusted publisher keys, newest first.
+//
+// Experimental. Includes revoked keys. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /extensions/publisher-keys (the `ListExtensionPublisherKeys` operationId).
+func (c *ClientWithResponses) ListExtensionPublisherKeysWithResponse(ctx context.Context, params *ListExtensionPublisherKeysParams, reqEditors ...RequestEditorFn) (*ListExtensionPublisherKeysResponse, error) {
+	rsp, err := c.ListExtensionPublisherKeys(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListExtensionPublisherKeysResponse(rsp)
+}
+
+// AddExtensionPublisherKeyWithBodyWithResponse Trust an Ed25519 publisher key for one publisher.
+//
+// Experimental. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/publisher-keys (the `AddExtensionPublisherKey` operationId).
+func (c *ClientWithResponses) AddExtensionPublisherKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddExtensionPublisherKeyResponse, error) {
+	rsp, err := c.AddExtensionPublisherKeyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddExtensionPublisherKeyResponse(rsp)
+}
+
+// AddExtensionPublisherKeyWithResponse Trust an Ed25519 publisher key for one publisher.
+//
+// Experimental. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/publisher-keys (the `AddExtensionPublisherKey` operationId).
+func (c *ClientWithResponses) AddExtensionPublisherKeyWithResponse(ctx context.Context, body AddExtensionPublisherKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*AddExtensionPublisherKeyResponse, error) {
+	rsp, err := c.AddExtensionPublisherKey(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddExtensionPublisherKeyResponse(rsp)
+}
+
+// RemoveExtensionPublisherKeyWithResponse Revoke a trusted publisher key.
+//
+// Experimental. Installed packages remain installed. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /extensions/publisher-keys/{keyId} (the `RemoveExtensionPublisherKey` operationId).
+func (c *ClientWithResponses) RemoveExtensionPublisherKeyWithResponse(ctx context.Context, keyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RemoveExtensionPublisherKeyResponse, error) {
+	rsp, err := c.RemoveExtensionPublisherKey(ctx, keyID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveExtensionPublisherKeyResponse(rsp)
+}
+
+// GetExtensionStateWithResponse Read whether extensions are enabled and which theme is active.
+//
+// Experimental. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /extensions/state (the `GetExtensionState` operationId).
+func (c *ClientWithResponses) GetExtensionStateWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetExtensionStateResponse, error) {
+	rsp, err := c.GetExtensionState(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExtensionStateResponse(rsp)
+}
+
+// SetExtensionStateWithBodyWithResponse Enable or disable extensions, or require signed packages.
+//
+// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /extensions/state (the `SetExtensionState` operationId).
+func (c *ClientWithResponses) SetExtensionStateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetExtensionStateResponse, error) {
+	rsp, err := c.SetExtensionStateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetExtensionStateResponse(rsp)
+}
+
+// SetExtensionStateWithResponse Enable or disable extensions, or require signed packages.
+//
+// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /extensions/state (the `SetExtensionState` operationId).
+func (c *ClientWithResponses) SetExtensionStateWithResponse(ctx context.Context, body SetExtensionStateJSONRequestBody, reqEditors ...RequestEditorFn) (*SetExtensionStateResponse, error) {
+	rsp, err := c.SetExtensionState(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetExtensionStateResponse(rsp)
+}
+
+// GetActiveThemeWithResponse Read the active theme for the dashboard.
+//
+// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /extensions/theme/active (the `GetActiveTheme` operationId).
+func (c *ClientWithResponses) GetActiveThemeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetActiveThemeResponse, error) {
+	rsp, err := c.GetActiveTheme(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetActiveThemeResponse(rsp)
+}
+
+// ListExtensionThemesWithResponse List installed theme versions, newest first.
+//
+// Experimental. Removed versions are absent. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /extensions/themes (the `ListExtensionThemes` operationId).
+func (c *ClientWithResponses) ListExtensionThemesWithResponse(ctx context.Context, params *ListExtensionThemesParams, reqEditors ...RequestEditorFn) (*ListExtensionThemesResponse, error) {
+	rsp, err := c.ListExtensionThemes(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListExtensionThemesResponse(rsp)
+}
+
+// DeactivateExtensionThemeWithResponse Deactivate the active theme.
+//
+// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /extensions/themes/active (the `DeactivateExtensionTheme` operationId).
+func (c *ClientWithResponses) DeactivateExtensionThemeWithResponse(ctx context.Context, params *DeactivateExtensionThemeParams, reqEditors ...RequestEditorFn) (*DeactivateExtensionThemeResponse, error) {
+	rsp, err := c.DeactivateExtensionTheme(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeactivateExtensionThemeResponse(rsp)
+}
+
+// CreateCustomThemeWithBodyWithResponse Create an immutable version of the local custom theme.
+//
+// Experimental. Creates a new version of `local/custom-theme` from the supplied tokens and CSS, using the previous custom theme for any omitted field. CSS references must be local resources or allowed data URLs, and problems name their source line. The version is not activated automatically. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
+func (c *ClientWithResponses) CreateCustomThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateCustomThemeResponse, error) {
+	rsp, err := c.CreateCustomThemeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCustomThemeResponse(rsp)
+}
+
+// CreateCustomThemeWithResponse Create an immutable version of the local custom theme.
+//
+// Experimental. Creates a new version of `local/custom-theme` from the supplied tokens and CSS, using the previous custom theme for any omitted field. CSS references must be local resources or allowed data URLs, and problems name their source line. The version is not activated automatically. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
+func (c *ClientWithResponses) CreateCustomThemeWithResponse(ctx context.Context, body CreateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCustomThemeResponse, error) {
+	rsp, err := c.CreateCustomTheme(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateCustomThemeResponse(rsp)
+}
+
+// ActivateExtensionThemeWithBodyWithResponse Make one installed theme version active for the installation.
+//
+// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/themes/{versionId}/activate (the `ActivateExtensionTheme` operationId).
+func (c *ClientWithResponses) ActivateExtensionThemeWithBodyWithResponse(ctx context.Context, versionID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ActivateExtensionThemeResponse, error) {
+	rsp, err := c.ActivateExtensionThemeWithBody(ctx, versionID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateExtensionThemeResponse(rsp)
+}
+
+// ActivateExtensionThemeWithResponse Make one installed theme version active for the installation.
+//
+// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/themes/{versionId}/activate (the `ActivateExtensionTheme` operationId).
+func (c *ClientWithResponses) ActivateExtensionThemeWithResponse(ctx context.Context, versionID openapi_types.UUID, body ActivateExtensionThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*ActivateExtensionThemeResponse, error) {
+	rsp, err := c.ActivateExtensionTheme(ctx, versionID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateExtensionThemeResponse(rsp)
+}
+
+// ExportExtensionThemeWithResponse Export an installed theme version as a .vrpkg archive.
+//
+// Experimental. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /extensions/themes/{versionId}/export (the `ExportExtensionTheme` operationId).
+func (c *ClientWithResponses) ExportExtensionThemeWithResponse(ctx context.Context, versionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ExportExtensionThemeResponse, error) {
+	rsp, err := c.ExportExtensionTheme(ctx, versionID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExportExtensionThemeResponse(rsp)
+}
+
 // ListIdentityProvidersWithResponse List OpenID Connect providers.
 //
 // Never returns a client secret. Requires a signed-in installation administrator.
@@ -94318,6 +97288,555 @@ func ParseResetBrandingResponse(rsp *http.Response) (*ResetBrandingResponse, err
 		}
 		response.JSONDefault = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseListExtensionPackagesResponse parses an HTTP response from a ListExtensionPackagesWithResponse call
+func ParseListExtensionPackagesResponse(rsp *http.Response) (*ListExtensionPackagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListExtensionPackagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionPackagePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInstallExtensionPackageResponse parses an HTTP response from a InstallExtensionPackageWithResponse call
+func ParseInstallExtensionPackageResponse(rsp *http.Response) (*InstallExtensionPackageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InstallExtensionPackageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ExtensionPackageVersion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInspectExtensionPackageResponse parses an HTTP response from a InspectExtensionPackageWithResponse call
+func ParseInspectExtensionPackageResponse(rsp *http.Response) (*InspectExtensionPackageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InspectExtensionPackageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionInspection
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetExtensionPackageResponse parses an HTTP response from a GetExtensionPackageWithResponse call
+func ParseGetExtensionPackageResponse(rsp *http.Response) (*GetExtensionPackageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExtensionPackageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionPackage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveExtensionPackageVersionResponse parses an HTTP response from a RemoveExtensionPackageVersionWithResponse call
+func ParseRemoveExtensionPackageVersionResponse(rsp *http.Response) (*RemoveExtensionPackageVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveExtensionPackageVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListExtensionPublisherKeysResponse parses an HTTP response from a ListExtensionPublisherKeysWithResponse call
+func ParseListExtensionPublisherKeysResponse(rsp *http.Response) (*ListExtensionPublisherKeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListExtensionPublisherKeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionPublisherKeyPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddExtensionPublisherKeyResponse parses an HTTP response from a AddExtensionPublisherKeyWithResponse call
+func ParseAddExtensionPublisherKeyResponse(rsp *http.Response) (*AddExtensionPublisherKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddExtensionPublisherKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ExtensionPublisherKey
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveExtensionPublisherKeyResponse parses an HTTP response from a RemoveExtensionPublisherKeyWithResponse call
+func ParseRemoveExtensionPublisherKeyResponse(rsp *http.Response) (*RemoveExtensionPublisherKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveExtensionPublisherKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetExtensionStateResponse parses an HTTP response from a GetExtensionStateWithResponse call
+func ParseGetExtensionStateResponse(rsp *http.Response) (*GetExtensionStateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExtensionStateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionState
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetExtensionStateResponse parses an HTTP response from a SetExtensionStateWithResponse call
+func ParseSetExtensionStateResponse(rsp *http.Response) (*SetExtensionStateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetExtensionStateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionState
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetActiveThemeResponse parses an HTTP response from a GetActiveThemeWithResponse call
+func ParseGetActiveThemeResponse(rsp *http.Response) (*GetActiveThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetActiveThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionActiveTheme
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetActiveThemeResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseListExtensionThemesResponse parses an HTTP response from a ListExtensionThemesWithResponse call
+func ParseListExtensionThemesResponse(rsp *http.Response) (*ListExtensionThemesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListExtensionThemesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionThemePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeactivateExtensionThemeResponse parses an HTTP response from a DeactivateExtensionThemeWithResponse call
+func ParseDeactivateExtensionThemeResponse(rsp *http.Response) (*DeactivateExtensionThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeactivateExtensionThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionState
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateCustomThemeResponse parses an HTTP response from a CreateCustomThemeWithResponse call
+func ParseCreateCustomThemeResponse(rsp *http.Response) (*CreateCustomThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateCustomThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ExtensionTheme
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseActivateExtensionThemeResponse parses an HTTP response from a ActivateExtensionThemeWithResponse call
+func ParseActivateExtensionThemeResponse(rsp *http.Response) (*ActivateExtensionThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ActivateExtensionThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionTheme
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExportExtensionThemeResponse parses an HTTP response from a ExportExtensionThemeWithResponse call
+func ParseExportExtensionThemeResponse(rsp *http.Response) (*ExportExtensionThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExportExtensionThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ExportExtensionThemeResponse200Headers
+		if values := rsp.Header.Values("Content-Disposition"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Disposition", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentDisposition = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

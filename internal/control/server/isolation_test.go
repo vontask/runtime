@@ -40,7 +40,8 @@ const marker = "hidden"
 // unprotected lists the operations that need no credential. A new one must be added here on purpose.
 var unprotected = []string{
 	"answerSignInChallenge", "completeAccountReset", "completeSetup", "createSession", "finishProviderSignIn",
-	"getBuild", "getContract", "getSetup", "getSignInChallenge", "getSignInMethods", "startProviderSignIn",
+	"getBranding", "getBrandingImage", "getBuild", "getContract", "getSetup", "getSignInChallenge",
+	"getSignInMethods", "startProviderSignIn",
 }
 
 // personal lists the operations outside a workspace that everyone may use, because they cover only the
@@ -235,9 +236,25 @@ func newEstate(t *testing.T) *estate {
 	estate.sources(t)
 	estate.intakes(t)
 	estate.updates(t)
+	estate.branding(t)
 	estate.propose()
 
 	return estate
+}
+
+// branding adds an uploaded image so that image paths and kinds name real values.
+func (estate *estate) branding(t *testing.T) {
+	t.Helper()
+
+	content := []byte("hidden branding image")
+	sum := sha256.Sum256(content)
+	digest := hex.EncodeToString(sum[:])
+
+	execute(t, estate.control, `INSERT INTO branding_images (kind, digest, content_type, width, height, bytes, content)
+		VALUES ('logoDark', $1, 'image/png', 1, 1, $2, $3)`, digest, len(content), content)
+
+	estate.values["kind"] = "logoDark"
+	estate.values["digest"] = digest
 }
 
 // updates records a release that was refused and a finished run, which only administrators of the installation see.

@@ -885,9 +885,10 @@ in `v0alpha1`. Branding needs no package and stays available in safe mode.
   `web/tests/visual/branding-screens.ts` checks the screen and its accessibility
 - [ ] Theme packages with light and dark tokens, validated CSS, local assets, preview, custom CSS and export
 - [ ] Editable theme management in the dashboard
-- [ ] Package format, manifest validation, archive limits, signatures, trusted publisher keys and deterministic dependency
+- [x] Package format, manifest validation, archive limits, signatures, trusted publisher keys and deterministic dependency
   resolution
-- [ ] Chunked archive storage in PostgreSQL and package management endpoints, CLI and dashboard
+- [x] Chunked archive storage in PostgreSQL, package management endpoints, theme activation, state and CLI
+- [ ] Dashboard screens for installed packages, publisher keys, themes and safe mode
 - [ ] Workspace activations at chosen scopes, approvals that refuse permissions the approver lacks, and audit records
   naming both plugin and person
 - [ ] Plugin principals in the access model, with intersection against the calling person's permissions

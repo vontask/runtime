@@ -94,7 +94,11 @@ func run(ctx context.Context) error {
 			return prepare(ctx, os.Args[2:])
 		}
 
-		return errors.New("usage: runtime-server [version | reset-account [--clear-second-factors] <email>]")
+		if os.Args[1] == "extensions" {
+			return extensionsCommand(ctx, os.Args[2:])
+		}
+
+		return errors.New("usage: runtime-server [version | reset-account [--clear-second-factors] <email> | extensions <disable|enable|status>]")
 	}
 
 	configured, err := settings.Load(os.Getenv)
