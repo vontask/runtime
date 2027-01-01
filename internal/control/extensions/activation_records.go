@@ -79,6 +79,11 @@ const activationColumns = `id, workspace_id, scope_id, package_id, version_id, p
 	pending_version_id, state, settings, revision, failure_count, failure_window_at, circuit_until, degraded_reason,
 	created_by_kind, created_by_id, created_by_name, created_at, updated_at`
 
+const activationAliasedColumns = `a.id, a.workspace_id, a.scope_id, a.package_id, a.version_id,
+	a.previous_version_id, a.pending_version_id, a.state, a.settings, a.revision, a.failure_count,
+	a.failure_window_at, a.circuit_until, a.degraded_reason, a.created_by_kind, a.created_by_id, a.created_by_name,
+	a.created_at, a.updated_at`
+
 func scanActivation(row pgx.Row) (activationRecord, error) {
 	var record activationRecord
 
@@ -517,7 +522,7 @@ func parseScheduleApproval(value string) (extension.Schedule, error) {
 func (handler *Handler) effectiveActivationAt(
 	ctx context.Context, source database.Source, workspace uuid.UUID, packageID string, scopeID uuid.UUID,
 ) (*activationRecord, error) {
-	const query = `SELECT ` + activationColumns + `
+	const query = `SELECT ` + activationAliasedColumns + `
 		FROM extension_activations a
 		JOIN scopes s ON s.workspace_id = a.workspace_id AND s.id = $3
 		WHERE a.workspace_id = $1 AND a.package_id = $2 AND a.scope_id = ANY (s.lineage)
