@@ -1,6 +1,6 @@
 ---
 title: Hooks
-description: Taking an instance out of a load balancer before it stops, testing it after it starts, and returning its traffic.
+description: Taking an instance out of a load balancer before it stops, testing it afterwards, and telling a running application that its files changed.
 status: experimental
 sidebar:
     order: 3
@@ -53,6 +53,73 @@ ready: The application is ready.
 hook: The validate hook succeeded. page answered with 200
 hook: The restore hook succeeded. ok
 ```
+
+## Change hooks
+
+Some applications can read part of their configuration again while they run. A change hook tells them which part to
+read. The following rule sends `tide reload` to the console when a deployment changes a settings file of the Tide
+plugin, and for no other file:
+
+```yaml
+hooks:
+  changes:
+    rules:
+      tide:
+        kind: console
+        input: tide reload
+        mode: automatic
+        repeatable: true
+        paths: ["plugins/Tide/**/*.yml"]
+        exclude: ["plugins/Tide/data/**"]
+```
+
+A change hook has the same kinds, limits, and permissions as the other hooks. `paths` and `exclude` take the same
+patterns as [Loop policies](/docs/runtime/loop/policies). The agent compares them with the files that it really wrote or
+removed on the instance, and runs the hook once however many of them match. Rules are inherited by name like the rest of
+the workload, so an application can replace one property of a rule or remove the rule with `null`.
+
+Change hooks run only while the same process continues, which means in a [live
+deployment](/docs/runtime/deployment/rollouts#changing-files-without-a-restart) or with `live: true` in the workload. An
+application that starts anew reads its files anyway.
+
+### When they run
+
+Nothing runs unless you ask for it. `mode` can be set for all rules or for one of them:
+
+| Mode | What happens to a matching hook |
+| --- | --- |
+| `skip` | It is not run and not kept. The operation names it. This is the default |
+| `automatic` | It runs once the files are in place and the application is ready |
+| `deferred` | It waits on the instance until somebody runs it |
+
+A single deployment can choose a mode for all of its change hooks, with the dialog in the dashboard or with
+`runtime deploy --live --change-hooks deferred`. Several deferred hooks run one after the other, by `order` and then by
+name.
+
+The mode decides only whether change hooks run. Readiness checks, `validate`, and the deployment gate apply in every
+mode.
+
+### Running them later
+
+The instance page lists pending hooks and offers to run them. From the command line:
+
+```sh
+runtime instance run-hooks <instance>
+runtime instance run-hooks <instance> --hook tide
+runtime instance run-hooks <instance> --matched
+```
+
+The first command runs the pending hooks, `--hook` runs the rules that you name, and `--matched` runs those that matched
+the most recent change of files, including skipped ones. Running hooks changes no files and restarts nothing. It needs
+the permission to control instances, and `runtime bulk run-hooks` does it for a group or an application. An application
+that starts anew discards its pending hooks.
+
+### When a change hook fails
+
+Applying the files and running the hooks are reported separately. By default a failed hook leaves the new files in place,
+the remaining hooks still run, and the hook stays pending so that you can run it again. Set `onFailure: rollback` if the
+application must not keep files that it could not load. The agent then puts the previous files back, runs the hooks that
+had begun once more, and fails the deployment.
 
 ## Three kinds
 
