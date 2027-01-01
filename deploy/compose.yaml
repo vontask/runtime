@@ -62,6 +62,8 @@ services:
       RUNTIME_ENROLMENT_TOKEN: ${RUNTIME_ENROLMENT_TOKEN:-}
       RUNTIME_DATA_DIRECTORY: /var/lib/vontask-agent
       RUNTIME_AGENT_NAME: ${RUNTIME_AGENT_NAME:-local}
+      # On the host's network the agent cannot recognise its own container, so it is told where ports are published.
+      RUNTIME_PROBE_ADDRESS: 127.0.0.1
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /var/lib/vontask-agent:/var/lib/vontask-agent

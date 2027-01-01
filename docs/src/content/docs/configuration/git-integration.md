@@ -3,7 +3,7 @@ title: Git integration
 description: Connecting a Git repository to Runtime's drafts without bypassing validation, permissions, or revisions.
 status: planned
 sidebar:
-    order: 20
+    order: 91
 ---
 
 Configuration already lives in Runtime as drafts and immutable revisions, and Runtime already imports assets that a

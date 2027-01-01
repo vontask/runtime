@@ -1,0 +1,60 @@
+---
+const stages = [
+    { name: "Draft", text: "Changes you are still editing. Only its preview uses them.", side: "configuration" },
+    { name: "Revision", text: "A published draft with a number. It never changes again.", side: "configuration" },
+    { name: "Release", text: "The files and values of one application in one environment, as that revision gives them.", side: "configuration" },
+    { name: "Deployment", text: "The rollout of a release to the instances, a few at a time.", side: "machines" },
+    { name: "Instance", text: "One running copy, which reports whether it is ready.", side: "machines" },
+];
+---
+
+<figure class="diagram journey not-content">
+    <ol>
+        {stages.map((stage) => (
+            <li data-side={stage.side}>
+                <strong>{stage.name}</strong>
+                <span>{stage.text}</span>
+            </li>
+        ))}
+    </ol>
+    <figcaption>
+        A change passes through five stages. The first three only describe what should run, and a machine is not touched
+        before a deployment starts.
+    </figcaption>
+</figure>
+
+<style>
+    ol {
+        display: grid;
+        list-style: none;
+    }
+
+    li {
+        display: grid;
+        align-content: start;
+        gap: 0.35rem;
+        padding: 0.9rem 1rem 1rem;
+        border: 1px solid var(--rule);
+        background: var(--paper);
+    }
+
+    li + li {
+        border-top: 0;
+    }
+
+    li span {
+        color: var(--muted);
+        font-size: 0.875rem;
+        line-height: 1.45;
+    }
+
+    li strong {
+        color: var(--ink);
+        font-weight: 600;
+    }
+
+    li[data-side="machines"] {
+        background: var(--azure-tint);
+        box-shadow: inset 3px 0 0 var(--accent-strong);
+    }
+</style>

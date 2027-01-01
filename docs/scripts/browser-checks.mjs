@@ -5,6 +5,9 @@ import { startServer } from "./server.mjs";
 const pages = [
     { name: "landing", path: "/" },
     { name: "overview", path: "/getting-started" },
+    { name: "diagram", path: "/getting-started/how-runtime-works" },
+    { name: "tabs", path: "/getting-started/first-deployment" },
+    { name: "table", path: "/concepts/inheritance" },
     { name: "api", path: "/reference/api/operations/getbuild" },
     { name: "cli", path: "/reference/cli/workspace" },
 ];
