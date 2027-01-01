@@ -81,13 +81,47 @@ func TestInstancesOfAnotherAgentAreNotReported(t *testing.T) {
 	}
 }
 
+// freeBlock returns the first /24 of a /22 that no network on the engine uses, because an interrupted run leaves its
+// networks behind.
+func freeBlock(t *testing.T) netip.Prefix {
+	t.Helper()
+	docker, err := NewDocker(testRanges, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer docker.Close()
+	if _, err := docker.Probe(t.Context()); err != nil {
+		t.Skipf("no Docker engine: %v", err)
+	}
+	networks, err := docker.networks(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for third := 0; third < 128; third += 4 {
+		whole := netip.PrefixFrom(netip.AddrFrom4([4]byte{10, 251, byte(third), 0}), 22)
+		used := slices.ContainsFunc(networks, func(item network.Summary) bool {
+			return slices.ContainsFunc(item.IPAM.Config, func(config network.IPAMConfig) bool {
+				return config.Subnet.IsValid() && config.Subnet.Overlaps(whole)
+			})
+		})
+		if !used {
+			return netip.PrefixFrom(whole.Addr(), 24)
+		}
+	}
+	t.Fatal("every test range is in use")
+
+	return netip.Prefix{}
+}
+
 func TestDockerHoldsManyInstanceNetworks(t *testing.T) {
 	if testing.Short() {
 		t.Skip("needs a Docker engine")
 	}
 	// The range holds 64 networks. Another network takes 16 of them, and a route one more.
-	ranges := []netip.Prefix{netip.MustParsePrefix("10.251.0.0/22")}
-	route := netip.MustParsePrefix("10.251.1.4/32")
+	block := freeBlock(t)
+	ranges := []netip.Prefix{netip.PrefixFrom(block.Addr(), 22)}
+	base := block.Addr().As4()
+	route := netip.PrefixFrom(netip.AddrFrom4([4]byte{base[0], base[1], base[2] + 1, 4}), 32)
 	open := func() *Docker {
 		t.Helper()
 		docker, err := NewDocker(ranges, "")
@@ -128,7 +162,7 @@ func TestDockerHoldsManyInstanceNetworks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	create("foreign", other, "10.251.0.0/24")
+	create("foreign", other, block.String())
 	if limit, err := docker.Limit(ctx, owner); err != nil || limit != 47 {
 		t.Fatalf("limit = %d, %v", limit, err)
 	}
