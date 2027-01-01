@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"unicode/utf8"
+
+	"github.com/vontask/runtime/internal/explorer"
 )
 
 const (
@@ -21,6 +23,8 @@ const (
 	textLimit     = 8 << 10
 	itemLimit     = 200
 )
+
+var errUnread = errors.New("read the response")
 
 // refusal is an error a caller can act on.
 type refusal struct {
@@ -70,6 +74,7 @@ var guidance = map[string]string{
 
 func classify(ctx context.Context, err error) *refusal {
 	var fault *refusal
+	var unmet *explorer.Fault
 	var address *url.Error
 
 	switch {
@@ -83,6 +88,8 @@ func classify(ctx context.Context, err error) *refusal {
 		return &refusal{Code: "cancelled", Message: "The call was cancelled."}
 	case errors.As(err, &fault):
 		return fault
+	case errors.As(err, &unmet):
+		return &refusal{Code: unmet.Code, Message: unmet.Message, Next: unmet.Next}
 	case errors.As(err, &address):
 		return &refusal{
 			Code:    "unavailable",
@@ -104,7 +111,7 @@ func receive(response *http.Response, err error) ([]byte, error) {
 	content, err := io.ReadAll(io.LimitReader(response.Body, responseLimit))
 
 	if err != nil {
-		return nil, fmt.Errorf("read the response: %w", err)
+		return nil, fmt.Errorf("%w: %w", errUnread, err)
 	}
 
 	if response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices {
@@ -172,13 +179,20 @@ func record(response *http.Response, err error) (map[string]any, error) {
 
 // clip shortens long strings and lists, so that no result grows without bound. It changes maps in place.
 func clip(value any) any {
+	return shorten(value, textLimit, itemLimit, func() {})
+}
+
+// shorten cuts strings and lists to the given sizes, marks each cut, and calls noted for it.
+func shorten(value any, text, items int, noted func()) any {
 	switch typed := value.(type) {
 	case string:
-		if len(typed) <= textLimit {
+		if len(typed) <= text {
 			return typed
 		}
 
-		end := textLimit
+		end := text
+
+		noted()
 
 		for !utf8.RuneStart(typed[end]) {
 			end--
@@ -187,17 +201,19 @@ func clip(value any) any {
 		return typed[:end] + fmt.Sprintf("… [%d bytes omitted]", len(typed)-end)
 	case map[string]any:
 		for key, item := range typed {
-			typed[key] = clip(item)
+			typed[key] = shorten(item, text, items, noted)
 		}
 	case []any:
-		omitted := len(typed) - itemLimit
+		omitted := len(typed) - items
 
 		if omitted > 0 {
-			typed = append(typed[:itemLimit:itemLimit], fmt.Sprintf("[%d items omitted]", omitted))
+			noted()
+
+			typed = append(typed[:items:items], fmt.Sprintf("[%d items omitted]", omitted))
 		}
 
 		for index, item := range typed {
-			typed[index] = clip(item)
+			typed[index] = shorten(item, text, items, noted)
 		}
 
 		return typed

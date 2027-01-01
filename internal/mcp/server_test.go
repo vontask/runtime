@@ -34,13 +34,13 @@ var (
 	compiled error
 
 	reading = []string{
-		"find", "follow", "inspect", "inspect_group", "inspect_proposal", "list_files", "preview_bulk",
+		"describe_api", "find", "follow", "inspect", "inspect_group", "inspect_proposal", "list_files", "preview_bulk",
 		"preview_conversion", "preview_draft", "preview_group", "preview_quotas", "read_configuration", "read_console",
 		"read_discovered_file", "read_file", "read_live_changes", "read_monitoring", "read_policies", "read_quotas",
 		"read_usage", "sample_usage", "search_audit", "verify_audit",
 	}
 	changing = []string{
-		"change_group", "control", "convert_variables", "create_draft", "decide", "decide_live_changes",
+		"call_api", "change_group", "control", "convert_variables", "create_draft", "decide", "decide_live_changes",
 		"decide_live_credential", "deploy", "edit_draft", "manage_backup", "manage_bulk", "manage_quotas",
 		"manage_workflow", "publish_draft", "publish_proposal", "revert_revision", "rollback", "submit_proposal",
 	}
@@ -304,7 +304,18 @@ func (s *session) names() []string {
 	for _, tool := range listed.Tools {
 		names = append(names, tool.Name)
 
-		if tool.Annotations.ReadOnlyHint != slices.Contains(reading, tool.Name) || tool.OutputSchema == nil {
+		harmless := slices.Contains(reading, tool.Name)
+
+		if tool.Name == "call_api" {
+			// It only reads in a session that has no tool to change something with.
+			harmless = !slices.ContainsFunc(listed.Tools, func(other *sdk.Tool) bool { return other.Name == "deploy" })
+
+			if *tool.Annotations.DestructiveHint == harmless || *tool.Annotations.OpenWorldHint == harmless {
+				s.harness.t.Errorf("%s is described wrongly", tool.Name)
+			}
+		}
+
+		if tool.Annotations.ReadOnlyHint != harmless || tool.OutputSchema == nil {
 			s.harness.t.Errorf("%s is described wrongly", tool.Name)
 		}
 	}
@@ -492,7 +503,7 @@ func TestPermissionsAndReadOnlyMode(t *testing.T) {
 
 	restricted := h.connect(h.token(h.root, "reader", "admin"), "--read-only")
 
-	if found := restricted.names(); !slices.Equal(found, reading) {
+	if found := restricted.names(); !slices.Equal(found, append([]string{"call_api"}, reading...)) {
 		t.Fatalf("tools: %v", found)
 	}
 

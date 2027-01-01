@@ -89,6 +89,9 @@ Every operation refers to the shared structured error as its `default` response.
 parameters `limit` and `cursor` and the property `nextCursor`, or states in `x-bounded` on its schema what limits its
 length. A list that grows with use always has pages. A test enforces both rules.
 
+An operation or property that reveals, issues, or takes a secret, or that concerns signing in, carries a mark that
+generic clients obey. [mcp-server.md](mcp-server.md#what-is-refused) defines the marks and the test that demands them.
+
 Every server returns its own contract at `GET /api/v1/openapi.yaml`, without authentication and with an entity tag.
 `runtime contract` prints it.
 

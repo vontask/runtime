@@ -7,6 +7,7 @@ It lives in `internal/mcp` and is built on the official Go SDK, `github.com/mode
 
 - [Boundary](#boundary) - **Mandatory:** What the server may use and do.
 - [Tools](#tools) - **Reference:** The tool set.
+- [Generic calls](#generic-calls) - **Mandatory:** Operations without a tool of their own, and what is refused.
 - [Results and errors](#results-and-errors) - **Mandatory:** Bounds, untrusted text, secrets, and refusals.
 - [Monitoring and usage](#monitoring-and-usage) - **Mandatory:** Overview, history, bounded live sampling, and permissions.
 - [Delegated quotas](#delegated-quotas) - **Mandatory:** Listing, previewing, and managing quota limits with permission and visibility rules.
@@ -26,7 +27,10 @@ its own.
   proposals and deployments.
 - `--read-only` leaves every tool that changes anything unregistered. It does not replace a narrow grant, because the
   credential itself is unchanged.
-- A new capability reaches MCP through the public API first. Add a tool only for a workflow, not for each endpoint.
+- A new capability reaches MCP through the public API first. Add a dedicated tool for a workflow that assistants carry
+  out often, or that needs names resolved, a preview, or an explanation of what follows. An endpoint alone is no reason
+  for a tool, because `describe_api` and `call_api` already reach it. Where a dedicated tool replaces an operation, name
+  it in `served` in `internal/mcp/explorer.go`, so that the generic tools refer to it.
 
 ## Tools
 
@@ -37,7 +41,7 @@ its own.
 | `read_configuration` | No | Effective files, variables, and workload with their origins, or one file's content |
 | `preview_draft` | No | Changes, affected applications, violations, conflicts, readiness, and one application's diff |
 | `preview_conversion` | No | What converting variables between plaintext and secrets affects, and the confirmation that exposing needs |
-| `preview_bulk` | No | Resolve bulk operation targets and return the digest needed to start one |
+| `preview_bulk` | No | Resolve bulk operation targets and return the digest needed to start one. For a hold or release, also which listed instances it would skip |
 | `inspect_proposal` | No | A proposal, its digests and requirements, changes, and decisions |
 | `read_policies` | No | Policies, or those that apply at one place |
 | `read_quotas` | No | Delegated quotas at visible scopes, optionally filtered by scope, principal, or resource |
@@ -67,9 +71,11 @@ its own.
 | `change_group` | Destructive | Include or remove members, or change the rule, at the version of the group that was previewed |
 | `control` | Destructive | Start or cancel a deployment, start, stop, or restart one or several instances, or restart an application within its limits |
 | `manage_backup` | Destructive | Create, restore, delete, protect or unprotect a backup, or accept a completed restore |
-| `manage_bulk` | Destructive | Start, pause, resume, cancel, or retry a bulk operation |
+| `manage_bulk` | Destructive | Start, pause, resume, cancel, or retry a bulk operation that starts, stops, restarts, holds, or releases instances or runs their change hooks |
 | `manage_quotas` | Destructive | Create a delegated quota, change its limit, or remove it |
 | `manage_workflow` | Destructive | Start a workflow run, or cancel or retry a run |
+| `describe_api` | No | Search the operations of the API, or describe one operation or schema |
+| `call_api` | Destructive, or no with `--read-only` | Run one operation of the API that has no tool of its own |
 
 Each tool declares input and output schemas and read-only and destructive annotations. Annotations are hints for the
 client. The server's permission checks are the control.
@@ -78,11 +84,73 @@ client. The server's permission checks are the control.
 and cannot say whether a secret equals the live value. Rotating a secret and declaring that something is no credential
 affect more than the file at hand, so a person does both elsewhere.
 
-Not offered: sending console commands, changing live files, revealing or writing secret values, uploading or downloading
-assets, ending a suspension of Loop, tokens, members, grants, creating, moving, or deleting groups, policy edits,
-administrative proposals, cancelling proposals, emergency overrides, agent management, audit restarts and destinations,
-master keys, storage profiles, and installation-wide audit history. Use the command line for those, or the dashboard
-where it has them.
+`manage_bulk` demands the digest of a preview for every operation that it starts. `hold` also needs a reason and accepts
+`expiresAt`, and `release` accepts a reason. `preview_bulk` for one of these two marks each listed instance as `skipped` when
+it already has a hold of its own, or has none to release. A hold on a scope above an instance does not count, because a
+bulk release leaves it in place.
+
+Console commands, other changes to live files, members, grants, groups, policies, agents, holds on a scope, audit
+destinations, storage profiles, and installation-wide history have no tool of their own and are reached through
+`call_api`. Not offered at all: revealing, issuing, or writing secret values, tokens, sign-in and account security,
+uploads and downloads, emergency overrides, audit restarts, and the change of the master key. Use the command line for
+those, or the dashboard where it has them.
+
+## Generic calls
+
+`describe_api` and `call_api` read the contract that is built into the client and never fetch one. `internal/explorer`
+owns the search, the description, the checks, and the request, and the commands `runtime api list`, `runtime api
+describe`, and `runtime api call` share it.
+
+- `call_api` takes an `operationId` with named parameters and a JSON body. It accepts no address, method, host, or
+  header. `Idempotency-Key` is a parameter of the operations that document it. If it is left out, one is generated and
+  returned as `idempotencyKey`.
+- Names, types, formats, limits, required values, and unknown properties are checked before anything is sent. All
+  problems are reported at once, without repeating a value. Path parameters are escaped, and one that is empty, `.`, or
+  `..` is refused.
+- `workspaceId` may be left out, in which case the default workspace applies. Other parameters take IDs, which `find`
+  returns.
+- A change is sent once. If its answer does not arrive, the call fails with `outcome_unknown` and says how to find out
+  what happened. The command line repeats a failed `PUT` of its own commands, but not one of `runtime api call`.
+- The server authorises and audits the request like any other, so `forbidden` and `approval_required` arrive unchanged.
+
+### What is refused
+
+`call_api` fails with `not_callable`, and `describe_api` gives the reason, for everything that the contract marks or
+that follows from its content types. Never keep a list of such operations in the client. Mark them in
+`api/openapi.yaml`:
+
+| Extension | Place | Meaning |
+| --- | --- | --- |
+| `x-secret: true` | Property or schema | Holds a secret. An operation that returns it, or that cannot be called without sending it, is refused. Where it is optional in a request, only the property is refused |
+| `x-secret: true` | Operation | Reveals or issues a secret, or can put one where another tool would read it |
+| `x-secret: true` | Parameter | Can make a secret appear in the result, so the parameter is refused |
+| `x-manual: sign-in` | Operation | Signs somebody in, or changes how somebody does |
+| `x-manual: person` | Operation | Overrides a safeguard or accepts a loss, which needs a person's judgement |
+| `x-manual: transfer` | Operation | Begins or ends moving a file whose content a JSON call cannot carry |
+| `x-manual-values` | Enumeration | Values that only a person chooses, such as allowing a detected credential |
+| `x-read-only: true` | Operation | Changes nothing although its method is not `GET`, as a preview does |
+
+Streams, files, and every other content type than JSON are refused without a mark. An operation that returns or takes a
+property with a name such as `token`, `secret`, or `password` must be marked, or the property listed as harmless with a
+reason in `internal/explorer/explorer_test.go`. Until then, that test fails.
+
+- **Secrets in requests are refused as well.** A value that an assistant sends has already been in its context and in
+  the history of the client. That holds for a new secret value, the password of a registry, and the key of a panel.
+- **Files that Runtime rendered stay closed.** `readFile`, and copying, moving, or compressing files, can bring their
+  content to light for a credential with `secret.reveal`. They are refused for every file, because the contract cannot
+  tell which one is rendered. `read_file` checks the file itself.
+- **Installation-wide operations follow the caller's permission.** Only those marked above are refused, which are the
+  identity providers, the change of the master key, and the restart of a broken audit log.
+- **`--read-only`** keeps `call_api` and limits it to `GET` and operations marked `x-read-only`. Both modes declare
+  matching annotations: read-only in the first case, destructive and with effects beyond the server in the second.
+
+### Size of results
+
+`call_api` asks for 25 items where the operation has pages and no `limit` was given. A result has at most 64 KiB, and
+`truncated` says what is missing. From a page that is too large, whole items are removed at the end together with
+`nextCursor`, and the remark names the `limit` with which the same page can be read without a gap. Elsewhere, long texts
+and lists are cut with a marker at the place. A description expands nested schemas as far as 48 KiB allow. Below that it
+names the schema, which `describe_api` shows when asked for `schema`.
 
 ## Results and errors
 

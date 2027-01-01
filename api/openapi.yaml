@@ -11,6 +11,12 @@ info:
     with the `x-rate-limit` extension is counted for each caller. Exceeding a limit fails with `rate_limited`, and the
     `Retry-After` header gives the seconds to wait. A list has pages, with the parameters `limit` and `cursor` and the
     property `nextCursor`, or it is complete and its schema states in `x-bounded` what limits its length.
+    Further extensions tell clients that call any operation by its name, such as the MCP server, what to leave alone.
+    `x-secret` marks a property that holds a secret, a parameter that can make one appear, or an operation that reveals
+    or issues one. `x-manual` marks an operation that such a client refuses, because it concerns how somebody signs in
+    (`sign-in`), needs the judgement of a person (`person`), or begins or ends moving a file (`transfer`).
+    `x-manual-values` lists the values of an enumeration that only a person may choose. `x-read-only` marks a request
+    that changes nothing although its method is not `GET`.
   license:
     name: AGPL-3.0
 servers:
@@ -76,6 +82,7 @@ paths:
         default: {$ref: '#/components/responses/Error'}
     post:
       operationId: completeSetup
+      x-manual: sign-in
       x-audit: user.created
       tags: [identity]
       summary: Create the first administrator and sign them in.
@@ -94,6 +101,7 @@ paths:
   /sessions:
     post:
       operationId: createSession
+      x-manual: sign-in
       x-audit: session.created
       tags: [identity]
       summary: Sign in with an email address and password.
@@ -115,6 +123,7 @@ paths:
   /sessions/current:
     delete:
       operationId: deleteSession
+      x-manual: sign-in
       x-audit: session.deleted
       tags: [identity]
       summary: Sign out.
@@ -126,6 +135,7 @@ paths:
   /sessions/challenge:
     get:
       operationId: getSignInChallenge
+      x-manual: sign-in
       tags: [identity]
       summary: Read the second factor that a sign-in still needs.
       description: >-
@@ -136,6 +146,7 @@ paths:
         default: {$ref: '#/components/responses/Error'}
     post:
       operationId: answerSignInChallenge
+      x-manual: sign-in
       x-audit: session.created
       tags: [identity]
       summary: Finish signing in with a second factor.
@@ -166,6 +177,7 @@ paths:
   /sign-ins:
     post:
       operationId: startProviderSignIn
+      x-manual: sign-in
       x-audit: session.created
       tags: [identity]
       summary: Begin signing in through an identity provider.
@@ -185,6 +197,7 @@ paths:
   /sign-ins/callback:
     get:
       operationId: finishProviderSignIn
+      x-manual: sign-in
       x-audit: session.created
       tags: [identity]
       summary: Receive the answer of an identity provider.
@@ -204,6 +217,7 @@ paths:
   /account-resets/complete:
     post:
       operationId: completeAccountReset
+      x-manual: sign-in
       x-audit: account.recovered
       tags: [identity]
       summary: Set a new password with a one-time reset code.
@@ -230,6 +244,7 @@ paths:
   /me/password:
     put:
       operationId: changePassword
+      x-manual: sign-in
       x-rate-limit: expensive
       x-audit: password.changed
       tags: [identity]
@@ -244,6 +259,7 @@ paths:
   /me/security:
     get:
       operationId: getAccountSecurity
+      x-manual: sign-in
       tags: [identity]
       summary: Read how the signed-in user can prove who they are.
       responses:
@@ -253,6 +269,7 @@ paths:
   /me/second-factors:
     post:
       operationId: createSecondFactor
+      x-manual: sign-in
       x-audit: second_factor.prepared
       tags: [identity]
       summary: Begin adding an authenticator app or passkey.
@@ -271,6 +288,7 @@ paths:
       - {name: factorId, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       operationId: confirmSecondFactor
+      x-manual: sign-in
       x-audit: second_factor.created
       tags: [identity]
       summary: Finish adding a second factor.
@@ -289,6 +307,7 @@ paths:
       - {name: factorId, in: path, required: true, schema: {type: string, format: uuid}}
     delete:
       operationId: deleteSecondFactor
+      x-manual: sign-in
       x-audit: second_factor.deleted
       tags: [identity]
       summary: Remove a second factor.
@@ -301,6 +320,7 @@ paths:
   /me/recovery-codes:
     post:
       operationId: replaceRecoveryCodes
+      x-manual: sign-in
       x-audit: recovery_codes.replaced
       tags: [identity]
       summary: Replace all recovery codes.
@@ -313,6 +333,7 @@ paths:
   /me/ssh-keys:
     get:
       operationId: listSshKeys
+      x-manual: sign-in
       tags: [identity]
       summary: List the SSH public keys that can sign in to SFTP as the signed-in user.
       description: >-
@@ -322,6 +343,7 @@ paths:
         default: {$ref: '#/components/responses/Error'}
     post:
       operationId: createSshKey
+      x-manual: sign-in
       x-audit: ssh_key.created
       tags: [identity]
       summary: Add an SSH public key for SFTP.
@@ -342,6 +364,7 @@ paths:
       - {name: sshKeyId, in: path, required: true, schema: {type: string, format: uuid}}
     delete:
       operationId: deleteSshKey
+      x-manual: sign-in
       x-audit: ssh_key.deleted
       tags: [identity]
       summary: Remove one of the signed-in user's SSH keys.
@@ -355,6 +378,7 @@ paths:
   /me/identities:
     post:
       operationId: linkIdentity
+      x-manual: sign-in
       x-audit: identity.linked
       tags: [identity]
       summary: Begin linking a provider's identity to the signed-in account.
@@ -376,6 +400,7 @@ paths:
       - {name: identityId, in: path, required: true, schema: {type: string, format: uuid}}
     delete:
       operationId: unlinkIdentity
+      x-manual: sign-in
       x-audit: identity.unlinked
       tags: [identity]
       summary: Remove a linked identity.
@@ -407,6 +432,7 @@ paths:
       - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
     post:
       operationId: createAccountReset
+      x-manual: sign-in
       x-audit: account.reset_issued
       tags: [identity]
       summary: Issue a one-time code that lets somebody set a new password.
@@ -434,6 +460,7 @@ paths:
         default: {$ref: '#/components/responses/Error'}
     post:
       operationId: createIdentityProvider
+      x-manual: sign-in
       x-rate-limit: expensive
       x-audit: identity_provider.created
       tags: [identity]
@@ -454,6 +481,7 @@ paths:
       - {name: providerId, in: path, required: true, schema: {type: string, format: uuid}}
     patch:
       operationId: updateIdentityProvider
+      x-manual: sign-in
       x-rate-limit: expensive
       x-audit: identity_provider.updated
       tags: [identity]
@@ -469,6 +497,7 @@ paths:
         default: {$ref: '#/components/responses/Error'}
     delete:
       operationId: deleteIdentityProvider
+      x-manual: sign-in
       x-audit: identity_provider.deleted
       tags: [identity]
       summary: Remove a provider and every identity linked to it.
@@ -844,6 +873,7 @@ paths:
         default: {$ref: '#/components/responses/Error'}
     post:
       operationId: createToken
+      x-secret: true
       x-audit: token.created
       tags: [access]
       summary: Create an API token.
@@ -1078,6 +1108,7 @@ paths:
       - $ref: '#/components/parameters/ScopeId'
     post:
       operationId: previewGroupContents
+      x-read-only: true
       x-audit: group.previewed
       x-rate-limit: expensive
       tags: [groups]
@@ -1391,6 +1422,7 @@ paths:
       - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
     put:
       operationId: allowAssetCredentials
+      x-manual: person
       x-audit: asset.credentials_allowed
       tags: [assets]
       summary: Allow credentials that were found in an asset version.
@@ -1681,6 +1713,7 @@ paths:
       - $ref: '#/components/parameters/DatastoreOutputPath'
     post:
       operationId: revealDatastoreOutput
+      x-secret: true
       x-audit: datastore.output_revealed
       tags: [datastores]
       summary: Reveal an output's current value.
@@ -2041,6 +2074,7 @@ paths:
         default: {$ref: '#/components/responses/Error'}
     post:
       operationId: createUpload
+      x-manual: transfer
       x-audit: upload.created
       tags: [assets]
       summary: Start uploading an asset version, or resume an identical unfinished upload.
@@ -2102,6 +2136,7 @@ paths:
       - $ref: '#/components/parameters/UploadPath'
     post:
       operationId: completeUpload
+      x-manual: transfer
       x-audit: asset.published
       tags: [assets]
       summary: Verify the digest and create the version.
@@ -2248,6 +2283,7 @@ paths:
       - $ref: '#/components/parameters/TransferPath'
     post:
       operationId: createTransferAddresses
+      x-secret: true
       x-audit: transfer.addressed
       tags: [transfers]
       summary: Receive addresses that write the next parts straight to storage.
@@ -2314,6 +2350,7 @@ paths:
       - $ref: '#/components/parameters/TransferPath'
     post:
       operationId: completeTransfer
+      x-manual: transfer
       x-audit: transfer.completed
       tags: [transfers]
       summary: Verify the whole file, and publish or place it.
@@ -2507,6 +2544,7 @@ paths:
       - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
     post:
       operationId: revealVersion
+      x-secret: true
       x-audit: secret.revealed
       tags: [secrets]
       summary: Read a secret value. Every call is audited.
@@ -2557,6 +2595,7 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
       operationId: previewVariableConversion
+      x-read-only: true
       x-audit: variable.previewed
       x-rate-limit: expensive
       tags: [secrets]
@@ -2828,6 +2867,7 @@ paths:
       - $ref: '#/components/parameters/DeploymentPath'
     post:
       operationId: overrideDeployment
+      x-manual: person
       x-audit: governance.overridden
       tags: [governance]
       summary: Start one deployment in an emergency without the approvals it lacks.
@@ -3315,6 +3355,7 @@ paths:
       - $ref: '#/components/parameters/ProposalPath'
     post:
       operationId: overrideProposal
+      x-manual: person
       x-audit: governance.overridden
       tags: [governance]
       summary: Publish one proposal in an emergency without the approvals it lacks.
@@ -3371,6 +3412,7 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
       operationId: previewBulkOperation
+      x-read-only: true
       x-audit: bulk_operation.previewed
       x-rate-limit: expensive
       tags: [fleet]
@@ -3995,6 +4037,7 @@ paths:
         default: {$ref: '#/components/responses/Error'}
     post:
       operationId: createEnrolment
+      x-secret: true
       x-audit: enrolment.created
       tags: [fleet]
       summary: Create a single-use enrolment token.
@@ -4259,6 +4302,7 @@ paths:
       - $ref: '#/components/parameters/VolumeFilter'
     get:
       operationId: readFile
+      x-secret: true
       x-audit: file.read
       tags: [sessions]
       summary: Read a text file of at most 1 MiB.
@@ -4332,6 +4376,7 @@ paths:
       - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: beginFileTransfer
+      x-manual: transfer
       x-audit: transfer.started
       x-rate-limit: expensive
       tags: [transfers]
@@ -4373,6 +4418,7 @@ paths:
       - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: moveFile
+      x-secret: true
       x-audit: file.moved
       tags: [sessions]
       summary: Move or rename a file or folder.
@@ -4407,6 +4453,7 @@ paths:
       - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: compressFiles
+      x-secret: true
       x-audit: file.compressed
       x-rate-limit: expensive
       tags: [sessions]
@@ -4449,6 +4496,7 @@ paths:
       - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: copyFile
+      x-secret: true
       x-audit: file.copied
       x-rate-limit: expensive
       tags: [sessions]
@@ -4534,7 +4582,7 @@ paths:
       parameters:
         - {name: path, in: query, description: The folder to search. The root of the live directory or volume when absent., schema: {type: string, maxLength: 1024}}
         - {name: name, in: query, description: 'Accept entries whose name contains this text, regardless of letter case.', schema: {type: string, maxLength: 255}}
-        - {name: content, in: query, description: 'Accept regular files with a line that contains this text, regardless of letter case.', schema: {type: string, maxLength: 1024}}
+        - {name: content, in: query, x-secret: true, description: 'Accept regular files with a line that contains this text, regardless of letter case.', schema: {type: string, maxLength: 1024}}
         - {name: kind, in: query, description: Accept only files or only folders., schema: {type: string, enum: [file, folder]}}
         - {name: minSize, in: query, description: Accept entries of at least this many bytes., schema: {type: integer, format: int64, minimum: 0}}
         - {name: maxSize, in: query, description: Accept entries of at most this many bytes., schema: {type: integer, format: int64, minimum: 0}}
@@ -4851,6 +4899,7 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
       operationId: restartAudits
+      x-manual: person
       x-audit: audit.restarted
       tags: [history]
       summary: Continue a broken audit log in a new segment.
@@ -4943,6 +4992,7 @@ paths:
         default: {$ref: '#/components/responses/Error'}
     post:
       operationId: createWebhook
+      x-secret: true
       x-audit: webhook.created
       tags: [history]
       summary: Send events to an HTTPS endpoint.
@@ -5001,6 +5051,7 @@ paths:
       - $ref: '#/components/parameters/WebhookPath'
     post:
       operationId: rotateWebhookSecret
+      x-secret: true
       x-audit: webhook.secret_rotated
       tags: [history]
       summary: Replace the signing secret.
@@ -5053,6 +5104,7 @@ paths:
   /audit/restart:
     post:
       operationId: restartInstallationAudits
+      x-manual: person
       x-audit: audit.restarted
       tags: [history]
       summary: Continue a broken audit log in a new segment.
@@ -5143,6 +5195,7 @@ paths:
       - {name: keyId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
     post:
       operationId: activateMasterKey
+      x-manual: person
       x-audit: master_key.activated
       tags: [secrets]
       summary: Make a master key the one that encrypts and signs.
@@ -5500,6 +5553,7 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
       operationId: previewBackupPolicy
+      x-read-only: true
       x-audit: backup.policy_previewed
       tags: [backups]
       summary: Show which instances gain or lose a proposed backup policy.
@@ -5975,6 +6029,7 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
       operationId: previewAccessBulk
+      x-read-only: true
       x-audit: access.bulk_previewed
       tags: [access]
       summary: Preview adding, changing, and removing many grants.
@@ -6300,7 +6355,7 @@ components:
       type: object
       required: [token, email, name, password]
       properties:
-        token: {type: string, description: The setup token configured for or printed by the server.}
+        token: {type: string, description: The setup token configured for or printed by the server., x-secret: true}
         email: {$ref: '#/components/schemas/EmailAddress'}
         name: {$ref: '#/components/schemas/DisplayName'}
         password: {$ref: '#/components/schemas/NewPassword'}
@@ -6309,7 +6364,7 @@ components:
       required: [email, password]
       properties:
         email: {$ref: '#/components/schemas/EmailAddress'}
-        password: {type: string, maxLength: 1024}
+        password: {type: string, maxLength: 1024, x-secret: true}
     Session:
       type: object
       required: [user, expiresAt]
@@ -6350,8 +6405,8 @@ components:
       minProperties: 1
       maxProperties: 1
       properties:
-        code: {type: string, pattern: '^[0-9]{6}$', description: The code an authenticator app shows.}
-        recoveryCode: {type: string, minLength: 1, maxLength: 64}
+        code: {type: string, pattern: '^[0-9]{6}$', description: The code an authenticator app shows., x-secret: true}
+        recoveryCode: {type: string, minLength: 1, maxLength: 64, x-secret: true}
         passkey: {type: object, description: The browser's `PublicKeyCredential` as JSON., additionalProperties: true}
     ProviderSignIn:
       type: object
@@ -6372,7 +6427,7 @@ components:
       type: object
       required: [code, password]
       properties:
-        code: {type: string, minLength: 1, maxLength: 200}
+        code: {type: string, minLength: 1, maxLength: 200, x-secret: true}
         password: {$ref: '#/components/schemas/NewPassword'}
     AccountResetCreate:
       type: object
@@ -6385,7 +6440,7 @@ components:
       type: object
       required: [code, expiresAt]
       properties:
-        code: {type: string}
+        code: {type: string, x-secret: true}
         expiresAt: {type: string, format: date-time}
     AccountSecurity:
       type: object
@@ -6452,8 +6507,8 @@ components:
       required: [id]
       properties:
         id: {type: string, format: uuid}
-        secret: {type: string, description: The base32 key for an authenticator app. Shown only here.}
-        uri: {type: string, description: The same key as an `otpauth` address.}
+        secret: {type: string, description: The base32 key for an authenticator app. Shown only here., x-secret: true}
+        uri: {type: string, description: The same key as an `otpauth` address., x-secret: true}
         passkey:
           type: object
           description: The options for `navigator.credentials.create`, with binary values encoded as base64url.
@@ -6463,14 +6518,14 @@ components:
       minProperties: 1
       maxProperties: 1
       properties:
-        code: {type: string, pattern: '^[0-9]{6}$'}
+        code: {type: string, pattern: '^[0-9]{6}$', x-secret: true}
         passkey: {type: object, description: The browser's `PublicKeyCredential` as JSON., additionalProperties: true}
     RecoveryCodes:
       type: object
       x-bounded: One set of codes.
       required: [codes]
       properties:
-        codes: {type: array, description: Empty when the account keeps the codes it has., items: {type: string}}
+        codes: {type: array, description: Empty when the account keeps the codes it has., items: {type: string}, x-secret: true}
     LinkedIdentity:
       type: object
       required: [id, providerId, providerName, createdAt]
@@ -6519,7 +6574,7 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/IdentityProvider'}}
     ClientID: {type: string, minLength: 1, maxLength: 500}
-    ClientSecret: {type: string, minLength: 1, maxLength: 4096, description: Leave out for a public client.}
+    ClientSecret: {type: string, minLength: 1, maxLength: 4096, description: Leave out for a public client., x-secret: true}
     ClientScopes:
       type: array
       maxItems: 20
@@ -6562,11 +6617,11 @@ components:
       type: object
       required: [currentPassword, newPassword]
       properties:
-        currentPassword: {type: string, maxLength: 1024}
+        currentPassword: {type: string, maxLength: 1024, x-secret: true}
         newPassword: {$ref: '#/components/schemas/NewPassword'}
     EmailAddress: {type: string, minLength: 3, maxLength: 254}
     DisplayName: {type: string, minLength: 1, maxLength: 100}
-    NewPassword: {type: string, minLength: 12, maxLength: 1024}
+    NewPassword: {type: string, minLength: 12, maxLength: 1024, x-secret: true}
     Slug:
       type: string
       description: Lowercase letters, digits, and single hyphens between them.
@@ -6923,7 +6978,7 @@ components:
       required: [token, value]
       properties:
         token: {$ref: '#/components/schemas/Token'}
-        value: {type: string}
+        value: {type: string, x-secret: true}
 
     Environment:
       type: object
@@ -7602,8 +7657,8 @@ components:
       properties:
         offset: {type: integer, format: int64}
         size: {type: integer, format: int64}
-        url: {type: string, description: A credential. Never log or show it.}
-        headers: {type: object, additionalProperties: {type: string}, description: Headers that the request must have.}
+        url: {type: string, description: A credential. Never log or show it., x-secret: true}
+        headers: {type: object, additionalProperties: {type: string}, description: Headers that the request must have., x-secret: true}
     TransferAddressList:
       type: object
       x-bounded: At most the 100 parts that one request names.
@@ -7716,6 +7771,7 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Change'}}
     CredentialAction:
+      x-manual-values: [allow]
       type: string
       description: >-
         `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its
@@ -8032,7 +8088,7 @@ components:
         environmentId: {type: string, format: uuid}
         name: {$ref: '#/components/schemas/DisplayName'}
         value: {$ref: '#/components/schemas/SecretValue'}
-    SecretValue: {type: string, minLength: 1, maxLength: 65536}
+    SecretValue: {type: string, minLength: 1, maxLength: 65536, x-secret: true}
     Version:
       type: object
       required: [version, author, createdAt]
@@ -8056,7 +8112,7 @@ components:
       required: [version, value]
       properties:
         version: {type: integer}
-        value: {type: string}
+        value: {type: string, x-secret: true}
     ConversionTarget:
       type: string
       description: >-
@@ -9265,6 +9321,7 @@ components:
         proposalId: {type: string, format: uuid}
         revision: {type: integer, format: int64}
     LoopCredentialChoice:
+      x-manual-values: [rotate, except]
       type: string
       description: >-
         `adopt` stores the live value as a new secret. `map` refers to an existing secret, whose value replaces the live
@@ -10443,7 +10500,7 @@ components:
       required: [enrolment, token]
       properties:
         enrolment: {$ref: '#/components/schemas/Enrolment'}
-        token: {type: string}
+        token: {type: string, x-secret: true}
 
     OperationKind: {type: string, enum: [deploy, start, stop, restart, reinstall, takeover, remove, erase, run-hooks]}
     Crash:
@@ -10655,19 +10712,19 @@ components:
       properties:
         secret: {type: boolean}
         description: {type: string, maxLength: 500}
-        value: {type: string, maxLength: 16384, description: Never returned for a secret output.}
+        value: {type: string, maxLength: 16384, description: Never returned for a secret output., x-secret: true}
     DatastoreOutputRotate:
       type: object
       required: [value]
       properties:
-        value: {type: string, maxLength: 16384, description: Never returned for a secret output.}
+        value: {type: string, maxLength: 16384, description: Never returned for a secret output., x-secret: true}
     DatastoreOutputRevealed:
       type: object
       required: [name, version, value]
       properties:
         name: {type: string}
         version: {type: integer}
-        value: {type: string}
+        value: {type: string, x-secret: true}
     DatastoreBindingItem:
       type: object
       required: [output, kind, path, pinnedVersion, source]
@@ -10750,7 +10807,7 @@ components:
         action: {type: string, enum: [create, adopt, archive, remove, rotate_credential, retire_credential]}
         database: {type: string, maxLength: 255}
         account: {type: string, maxLength: 255}
-        password: {type: string, maxLength: 16384, description: An account password supplied by the caller for rotate_credential. It is never stored in an operation record or audit detail.}
+        password: {type: string, maxLength: 16384, description: An account password supplied by the caller for rotate_credential. It is never stored in an operation record or audit detail., x-secret: true}
     RetainedDataPage:
       type: object
       required: [items]
@@ -10770,7 +10827,7 @@ components:
       required: [username, password]
       properties:
         username: {type: string, minLength: 1, maxLength: 255}
-        password: {type: string, minLength: 1, maxLength: 16384, description: A password or an access token. It is never returned.}
+        password: {type: string, minLength: 1, maxLength: 16384, description: A password or an access token. It is never returned., x-secret: true}
     RegistryList:
       type: object
       x-bounded: At most 50 for each workspace.
@@ -11629,6 +11686,7 @@ components:
         url: {type: string, minLength: 1, maxLength: 2000, description: 'An HTTPS address without a user, query, or fragment. For a bucket, the address of its storage.'}
         storage: {$ref: '#/components/schemas/DestinationStorage'}
         credential:
+          x-secret: true
           type: string
           minLength: 1
           maxLength: 8192
@@ -11646,7 +11704,7 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 100}
         enabled: {type: boolean}
-        credential: {type: string, maxLength: 8192, writeOnly: true, description: 'An empty value removes it, where none is required.'}
+        credential: {type: string, maxLength: 8192, writeOnly: true, description: 'An empty value removes it, where none is required.', x-secret: true}
         accessKeyId: {type: string, minLength: 1, maxLength: 200, description: 'The access key of a bucket, to replace it together with its secret.'}
     WebhookEventType:
       type: string
@@ -11716,7 +11774,7 @@ components:
       required: [webhook, secret]
       properties:
         webhook: {$ref: '#/components/schemas/Webhook'}
-        secret: {type: string, description: The key that signs messages. It is never returned again.}
+        secret: {type: string, description: The key that signs messages. It is never returned again., x-secret: true}
     WebhookMessage:
       type: object
       description: >-
@@ -12753,16 +12811,16 @@ components:
         name: {type: string, minLength: 1, maxLength: 100}
         product: {$ref: '#/components/schemas/PanelProduct'}
         address: {type: string, minLength: 8, maxLength: 2048}
-        applicationKey: {type: string, minLength: 1, maxLength: 8192, writeOnly: true}
-        clientKey: {type: string, maxLength: 8192, writeOnly: true, description: Optional client API key.}
+        applicationKey: {type: string, minLength: 1, maxLength: 8192, writeOnly: true, x-secret: true}
+        clientKey: {type: string, maxLength: 8192, writeOnly: true, description: Optional client API key., x-secret: true}
     PanelConnectionUpdate:
       type: object
       minProperties: 1
       properties:
         name: {type: string, minLength: 1, maxLength: 100}
         address: {type: string, minLength: 8, maxLength: 2048, description: 'A new address requires the application key again, and the client key if one is stored.'}
-        applicationKey: {type: string, minLength: 1, maxLength: 8192, writeOnly: true}
-        clientKey: {type: string, maxLength: 8192, writeOnly: true, description: An empty string removes the stored client key.}
+        applicationKey: {type: string, minLength: 1, maxLength: 8192, writeOnly: true, x-secret: true}
+        clientKey: {type: string, maxLength: 8192, writeOnly: true, description: An empty string removes the stored client key., x-secret: true}
     PanelImportState:
       type: string
       enum: [queued, running, succeeded, failed, cancelled]

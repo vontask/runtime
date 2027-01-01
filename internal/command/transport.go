@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/vontask/runtime/internal/build"
+	"github.com/vontask/runtime/internal/explorer"
 )
 
 const (
@@ -68,7 +69,7 @@ func (wire *transport) Do(request *http.Request) (*http.Response, error) {
 
 	ctx := request.Context()
 
-	repeatable := retryable(request)
+	repeatable := retryable(request) && !explorer.Single(ctx)
 	sender := wire.client
 
 	if takesLong(request) {

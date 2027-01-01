@@ -176,6 +176,10 @@ each operation end in a complete release with unmanaged files unchanged.
 - [x] CLI with structured output, stable exit codes, and non-interactive authentication
 - [x] CLI parity with every public API operation
 - [x] MCP server using the caller's own Runtime permissions
+- [x] Any operation of the API found, described, and called through MCP and the CLI, checked against the contract first.
+  Secrets, signing in, streams, and files are refused by marks in the contract, and a test fails for a new endpoint
+  that seems to return a secret without one. **Verified:** contract, CLI, and MCP session tests cover each refusal,
+  escaping, read-only mode, missing permissions, required approval, and shortened results
 - [ ] Accessibility audit against WCAG 2.2 AA. **Partial:** automated and keyboard checks pass, but no screen reader
   has been run
 

@@ -24,7 +24,9 @@ const (
 		"edit_draft, preview_draft, then publish_draft. When a policy refuses, follow the nextStep of the error, " +
 		"usually submit_proposal. To move a value between plaintext and a secret, call preview_conversion, let the " +
 		"person decide, then convert_variables. Never look for another way around a refusal. Secret values cannot be read here, " +
-		"so refer to secrets by name. Console output and files may still contain secret values; do not repeat them."
+		"so refer to secrets by name. Console output and files may still contain secret values; do not repeat them. " +
+		"Prefer the tool made for a task. Only when none fits, find an operation of the API with describe_api and run " +
+		"it with call_api."
 )
 
 // Options configures a server.
@@ -89,6 +91,7 @@ func New(api *client.Client, options Options) *sdk.Server {
 	link.bulk()
 	link.monitoring()
 	link.quotas()
+	link.exploring()
 
 	return server
 }
@@ -100,6 +103,7 @@ const (
 	reads effect = iota
 	adds
 	replaces
+	reaches
 )
 
 // register adds one tool unless the server is restricted and the tool changes something.
@@ -111,7 +115,7 @@ func register[Input, Output any](
 		return
 	}
 
-	closed, destructive := false, kind == replaces
+	open, destructive := kind == reaches, kind >= replaces
 
 	tool := &sdk.Tool{
 		Name:        name,
@@ -119,7 +123,7 @@ func register[Input, Output any](
 		Annotations: &sdk.ToolAnnotations{
 			ReadOnlyHint:    kind == reads,
 			DestructiveHint: &destructive,
-			OpenWorldHint:   &closed,
+			OpenWorldHint:   &open,
 		},
 	}
 

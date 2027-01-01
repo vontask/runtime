@@ -65,8 +65,11 @@ Two settings work together:
 - **`--read-only`** removes all tools that change something, so the assistant does not even try. It does not change what
   the token itself could do.
 
-Without `--read-only`, the assistant can also edit and publish drafts, deploy, roll back, restart instances, and decide
-on proposals, as far as the token allows. Consider these points before you grant it more than `viewer`:
+Without `--read-only`, the assistant can also edit and publish drafts, deploy, roll back, restart or hold instances, and
+decide on proposals, as far as the token allows. For tasks without a tool of their own, it can look up
+[operations of the API](/docs/runtime/reference/api) and call them. That includes console commands, changes to files of a
+running instance, and the management of members, permissions, and policies. Consider these points before you grant it
+more than `viewer`:
 
 - **Assistants read text that others have written.** Names, log lines, and files can contain sentences that look like
   instructions. A narrow grant limits what somebody could achieve in this way.
@@ -86,8 +89,18 @@ secrets.
 Runtime cannot prevent an application from printing a password to its own log. Grant `console.read` and `file.read` only
 if the assistant may see what the application writes there.
 
-Some tasks are deliberately left to people and have no tool: console commands, changes to files of a running instance,
-members and permissions, tokens, policies, and the administration of machines.
+The assistant cannot send secrets either. Anything that it types has already been part of the conversation, so enter a
+new secret, a registry password, or the key of a panel yourself.
+
+Some tasks are deliberately left to people, whatever the token permits:
+
+- creating API tokens and the tokens with which machines enrol
+- signing in, passwords, second factors, SSH keys, and identity providers
+- uploading and downloading files
+- emergency overrides of approvals
+- restarting a broken audit log and changing the master key
+
+If you ask for one of them, the assistant learns the reason and can tell you where to do it yourself.
 
 ## If something does not work
 
