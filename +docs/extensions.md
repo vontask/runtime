@@ -249,7 +249,8 @@ Safe mode works through every entry point without depending on a theme to render
 - **Dashboard.** `?safe-mode=1` works on any dashboard address, including sign-in. Before applying a theme or loading a
   frame, the dashboard checks the parameter, loads no extension stylesheet or frame, and offers the extension
   management screens with its own CSS. A theme cannot style this state because its styles are never loaded.
-- **CLI.** `runtime extensions disable`, `enable` and `status` call the administration endpoint as an administrator.
+- **CLI.** `runtime extensions disable`, `enable` and `status` call the administration endpoint as an administrator. The
+  command group is also available as `runtime extension`, which carries the offline package commands as well.
 - **Server command.** `runtime-server extensions disable`, `enable` and `status` read `RUNTIME_DATABASE_URL` and update
   `extension_settings.enabled` directly in PostgreSQL, with an installation-level audit record using the system
   principal. This works with no server reachable.
@@ -299,10 +300,11 @@ crash after a call only leaves an occurrence to its retry rule.
 ## Package and activation lifecycle
 
 A package identity holds immutable versions. Installing creates a version in `installed`; updates install another
-version. Removal marks a version `removed` only when no activation, dependency or pending update references it, and
-otherwise lists the dependants and activations that refuse it. The row remains as a tombstone so the version can never
-return with another digest, while its archive is deleted. `deleteStorage` deletes storage of activations removed in
-the same transaction. Audit records are never deleted. An activation moves through these states:
+version. Removal marks a version `removed` only when no activation, dependency, active theme or other user references
+it, and otherwise lists the dependants and activations that refuse it. The row remains as a tombstone so the version can
+never return with another digest, while its archive is deleted. `deleteStorage` deletes storage whose activation has
+already been removed; storage of a remaining activation stays. Audit records are never deleted. An activation moves
+through these states:
 
 | State | Meaning | Allowed transitions |
 | --- | --- | --- |
@@ -345,6 +347,12 @@ administration requires `access.Principal.Administrator`; its audit records have
 | `GET /extensions/state` | Administrator | none | installation |
 | `PUT /extensions/state` | Administrator | `extension.state.updated` | installation |
 | `GET /extensions/{digest}/{path}` | public, without session | none | installed version |
+
+In paths whose parameter is a package identity, the slash between publisher and name is percent-encoded as `%2F`.
+`GET /extensions/state` reports the stored `enabled` setting, `effectiveEnabled`, and `environmentDisabled`, so a server
+started with `RUNTIME_EXTENSIONS=off` shows why it behaves as disabled without changing the database. The public active
+theme answer is cached and revalidated with an entity tag; it returns `not_found` while extensions are disabled or no
+theme is active. Package files are served only while extensions are enabled.
 
 Workspace extension paths use the activation scope, which is the workspace root or a chosen scope inside it. Reads need
 `config.read` at that scope; management needs `scope.manage` at that scope; approving also requires the approver to

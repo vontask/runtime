@@ -6298,6 +6298,291 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/extensions/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List installed extension packages, newest first.
+         * @description Experimental. Includes removed versions as tombstones. Requires an installation administrator.
+         */
+        get: operations["listExtensionPackages"];
+        put?: never;
+        /**
+         * Install a package version from an archive.
+         * @description Experimental. The body is the raw .vrpkg archive and `digest` must repeat the SHA-256 digest that inspection reported; a changed archive fails with `digest_mismatch`. An unsigned package or one signed by an untrusted key needs `confirmUnsigned=true` unless the installation requires signatures, in which case it is refused. Installing an already installed identical archive returns the existing version. Requires an installation administrator.
+         */
+        post: operations["installExtensionPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/packages/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inspect an archive before installing it.
+         * @description Experimental. Returns the manifest, digest, signature and its trust, requested permissions, compatibility with this server and with installed packages, dependency resolution, and everything that prevents installation. Changes nothing. Requires an installation administrator.
+         */
+        post: operations["inspectExtensionPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/packages/{packageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The package identity publisher/name, with the slash percent-encoded as %2F in the path. */
+                packageId: components["parameters"]["ExtensionPackageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read one package with every version and its dependants.
+         * @description Experimental. Requires an installation administrator.
+         */
+        get: operations["getExtensionPackage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/packages/{packageId}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The package identity publisher/name, with the slash percent-encoded as %2F in the path. */
+                packageId: components["parameters"]["ExtensionPackageId"];
+                version: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a package version, keeping a tombstone.
+         * @description Experimental. Refused with `version_in_use` and the list of dependants, activations, or the active theme while something still uses the version. `deleteStorage=true` also deletes storage that no remaining activation uses. Requires an installation administrator.
+         */
+        delete: operations["removeExtensionPackageVersion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/publisher-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List trusted publisher keys, newest first.
+         * @description Experimental. Includes revoked keys. Requires an installation administrator.
+         */
+        get: operations["listExtensionPublisherKeys"];
+        put?: never;
+        /**
+         * Trust an Ed25519 publisher key for one publisher.
+         * @description Experimental. Requires an installation administrator.
+         */
+        post: operations["addExtensionPublisherKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/publisher-keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a trusted publisher key.
+         * @description Experimental. Installed packages remain installed. Requires an installation administrator.
+         */
+        delete: operations["removeExtensionPublisherKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/themes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List installed theme versions, newest first.
+         * @description Experimental. Removed versions are absent. Requires an installation administrator.
+         */
+        get: operations["listExtensionThemes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/themes/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Deactivate the active theme.
+         * @description Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+         */
+        delete: operations["deactivateExtensionTheme"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/themes/{versionId}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make one installed theme version active for the installation.
+         * @description Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+         */
+        post: operations["activateExtensionTheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/themes/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an immutable version of the local custom theme.
+         * @description Experimental. Creates a new version of `local/custom-theme` from the supplied tokens and CSS, using the previous custom theme for any omitted field. CSS references must be local resources or allowed data URLs, and problems name their source line. The version is not activated automatically. Requires an installation administrator.
+         */
+        post: operations["createCustomTheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/themes/{versionId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export an installed theme version as a .vrpkg archive.
+         * @description Experimental. Requires an installation administrator.
+         */
+        get: operations["exportExtensionTheme"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/theme/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the active theme for the dashboard.
+         * @description Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+         */
+        get: operations["getActiveTheme"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/extensions/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether extensions are enabled and which theme is active.
+         * @description Experimental. Requires an installation administrator.
+         */
+        get: operations["getExtensionState"];
+        /**
+         * Enable or disable extensions, or require signed packages.
+         * @description Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
+         */
+        put: operations["setExtensionState"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/discovery/files": {
         parameters: {
             query?: never;
@@ -15496,6 +15781,322 @@ export interface components {
             items: components["schemas"]["MirrorRecoveryItem"][];
             nextCursor?: string;
         };
+        ExtensionPublisher: {
+            name: string;
+            url?: string;
+            email?: string;
+        };
+        ExtensionThemeTokens: {
+            light: {
+                [key: string]: string;
+            };
+            dark: {
+                [key: string]: string;
+            };
+        };
+        ExtensionThemeDefinition: {
+            tokens: components["schemas"]["ExtensionThemeTokens"];
+            css?: string;
+            preview?: string;
+        };
+        ExtensionExtensionPoint: {
+            id: string;
+            type: string;
+            title: string;
+            entry: string;
+            icon?: string;
+            navigation?: string;
+        };
+        ExtensionDashboard: {
+            entry?: string;
+            extensionPoints?: components["schemas"]["ExtensionExtensionPoint"][];
+        };
+        ExtensionScheduleRequest: {
+            name: string;
+            cron: string;
+            timeZone: string;
+        };
+        ExtensionStorageRequest: {
+            /** Format: int64 */
+            bytes?: number;
+        };
+        ExtensionRequestsDeclaration: {
+            permissions?: string[];
+            outboundHosts?: string[];
+            events?: string[];
+            schedules?: components["schemas"]["ExtensionScheduleRequest"][];
+            storage?: components["schemas"]["ExtensionStorageRequest"];
+            /** Format: int64 */
+            memoryBytes?: number;
+            deadlineSeconds?: number;
+        };
+        ExtensionSetting: {
+            [key: string]: unknown;
+        };
+        ExtensionManifest: {
+            api: string;
+            id: string;
+            name: string;
+            version: string;
+            kind: components["schemas"]["ExtensionKind"];
+            runtime: string;
+            publisher: components["schemas"]["ExtensionPublisher"];
+            description: string;
+            license?: string;
+            dependencies?: {
+                [key: string]: string;
+            };
+            backend?: string;
+            dashboard?: components["schemas"]["ExtensionDashboard"];
+            requests?: components["schemas"]["ExtensionRequestsDeclaration"];
+            settings?: {
+                [key: string]: components["schemas"]["ExtensionSetting"];
+            };
+            theme?: components["schemas"]["ExtensionThemeDefinition"];
+        };
+        /** @enum {string} */
+        ExtensionKind: "theme" | "plugin";
+        /** @enum {string} */
+        ExtensionPackageVersionState: "installed" | "removed";
+        ExtensionSignatureInfo: {
+            signed: boolean;
+            trusted: boolean;
+            algorithm?: string;
+            /** @description The hex SHA-256 of the signer's public key. */
+            keyId?: string;
+            publicKey?: string;
+            /**
+             * Format: uuid
+             * @description The trusted publisher key that verified the archive.
+             */
+            publisherKeyId?: string;
+        };
+        ExtensionPackageVersion: {
+            /** Format: uuid */
+            versionId: string;
+            packageId: string;
+            version: string;
+            kind: components["schemas"]["ExtensionKind"];
+            digest: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: int64 */
+            expandedBytes: number;
+            fileCount: number;
+            state: components["schemas"]["ExtensionPackageVersionState"];
+            signature: components["schemas"]["ExtensionSignatureInfo"];
+            manifest?: components["schemas"]["ExtensionManifest"];
+            createdBy?: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ExtensionVersionUse: {
+            /** @description Such as `activation`, `dependency`, or `active_theme`. */
+            kind: string;
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            detail?: string;
+        };
+        ExtensionPackage: {
+            id: string;
+            publisher: string;
+            name: string;
+            kind: components["schemas"]["ExtensionKind"];
+            /** Format: date-time */
+            createdAt: string;
+            versions: components["schemas"]["ExtensionPackageVersion"][];
+            /** @description Installed versions of any package that depend on this identity. */
+            dependants: components["schemas"]["ExtensionDependant"][];
+            /** @description Installed versions of this package that something still uses. */
+            usedBy?: components["schemas"]["ExtensionVersionUse"][];
+        };
+        ExtensionDependant: {
+            packageId: string;
+            version: string;
+            /** Format: uuid */
+            versionId: string;
+            range: string;
+        };
+        ExtensionPackagePage: {
+            items: components["schemas"]["ExtensionPackage"][];
+            nextCursor?: string;
+        };
+        ExtensionRequestSummary: {
+            permissions: string[];
+            outboundHosts: string[];
+            events: string[];
+            schedules: components["schemas"]["ExtensionScheduleRequest"][];
+            /**
+             * Format: int64
+             * @description The effective storage allowance in bytes.
+             */
+            storageBytes: number;
+            /**
+             * Format: int64
+             * @description The effective backend memory in bytes.
+             */
+            memoryBytes?: number;
+            /** @description The effective backend call deadline. */
+            deadlineSeconds?: number;
+        };
+        ExtensionCompatibility: {
+            serverVersion: string;
+            /** @description Whether the server is a development build without a release version. */
+            development: boolean;
+            runtimeRange: string;
+            compatible: boolean;
+            warnings: string[];
+        };
+        ExtensionResolvedPackage: {
+            id: string;
+            version: string;
+        };
+        ExtensionResolution: {
+            packages: components["schemas"]["ExtensionResolvedPackage"][];
+            /** @description Why resolution failed. */
+            code?: string;
+            message?: string;
+        };
+        ExtensionBlocker: {
+            /** @description Stable, such as `unsigned_confirmation_required`, `signature_required`, `runtime_incompatible`, `dependency_missing`, `dependency_conflict`, or `version_immutable`. */
+            code: string;
+            message: string;
+            field?: string;
+            uses?: components["schemas"]["ExtensionVersionUse"][];
+            dependants?: components["schemas"]["ExtensionDependant"][];
+        };
+        ExtensionInspection: {
+            digest: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: int64 */
+            expandedBytes: number;
+            fileCount: number;
+            manifest: components["schemas"]["ExtensionManifest"];
+            signature: components["schemas"]["ExtensionSignatureInfo"];
+            requests: components["schemas"]["ExtensionRequestSummary"];
+            compatibility: components["schemas"]["ExtensionCompatibility"];
+            resolution: components["schemas"]["ExtensionResolution"];
+            blockers: components["schemas"]["ExtensionBlocker"][];
+            installable: boolean;
+            /** @description Whether installation needs `confirmUnsigned=true`. */
+            requiresConfirmation: boolean;
+            alreadyInstalled: boolean;
+        };
+        ExtensionPublisherKey: {
+            /** Format: uuid */
+            id: string;
+            publisher: string;
+            /** @description The hex SHA-256 of the public key. */
+            fingerprint: string;
+            publicKey: string;
+            label: string;
+            /** Format: date-time */
+            createdAt: string;
+            revoked: boolean;
+            /** Format: date-time */
+            revokedAt?: string;
+            author: components["schemas"]["Actor"];
+        };
+        ExtensionPublisherKeyCreate: {
+            publisher: string;
+            /** @description A PKIX PEM public key or a base64 raw Ed25519 public key. */
+            publicKey: string;
+            label?: string;
+        };
+        ExtensionPublisherKeyPage: {
+            items: components["schemas"]["ExtensionPublisherKey"][];
+            nextCursor?: string;
+        };
+        ExtensionTheme: {
+            /** Format: uuid */
+            versionId: string;
+            packageId: string;
+            version: string;
+            digest: string;
+            name: string;
+            description: string;
+            publisher: string;
+            light: {
+                [key: string]: string;
+            };
+            dark: {
+                [key: string]: string;
+            };
+            /** @description Validated CSS with package references rewritten to the package path. */
+            css?: string;
+            /** @description The CSS as it was packaged or written. */
+            sourceCss?: string;
+            previewUrl?: string;
+            assetCount: number;
+            active: boolean;
+            /** @description Whether this version belongs to local/custom-theme. */
+            custom: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ExtensionThemePage: {
+            items: components["schemas"]["ExtensionTheme"][];
+            nextCursor?: string;
+        };
+        ExtensionThemeActivate: {
+            /** Format: int64 */
+            revision: number;
+        };
+        ExtensionCustomTheme: {
+            /** @description Omit to reuse the previous custom theme's light tokens. */
+            light?: {
+                [key: string]: string;
+            };
+            /** @description Omit to reuse the previous custom theme's dark tokens. */
+            dark?: {
+                [key: string]: string;
+            };
+            /** @description Omit to reuse the previous custom theme's CSS. */
+            css?: string;
+        };
+        ExtensionActiveTheme: {
+            /** Format: uuid */
+            versionId: string;
+            packageId: string;
+            version: string;
+            digest: string;
+            /** Format: int64 */
+            revision: number;
+            light: {
+                [key: string]: string;
+            };
+            dark: {
+                [key: string]: string;
+            };
+            css?: string;
+            previewUrl?: string;
+        };
+        ExtensionState: {
+            /** @description The stored installation setting. */
+            enabled: boolean;
+            /** @description Whether this server serves extensions, themes, and package files. */
+            effectiveEnabled: boolean;
+            /** @description Whether RUNTIME_EXTENSIONS=off switches them off in this process. */
+            environmentDisabled: boolean;
+            signaturesRequired: boolean;
+            /** Format: uuid */
+            activeThemeVersionId?: string;
+            /** Format: int64 */
+            revision: number;
+            /** Format: date-time */
+            changedAt?: string;
+            changedBy?: components["schemas"]["Actor"];
+        };
+        ExtensionStatePut: {
+            /** Format: int64 */
+            revision: number;
+            /** @description Omit to leave enabled unchanged. */
+            enabled?: boolean;
+            /** @description Omit to leave the signature requirement unchanged. */
+            signaturesRequired?: boolean;
+        };
     };
     responses: {
         /** @description Request failed */
@@ -15597,6 +16198,8 @@ export interface components {
         DiscoveryInstanceFilter: string;
         /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
         IdempotencyKey: string;
+        /** @description The package identity publisher/name, with the slash percent-encoded as %2F in the path. */
+        ExtensionPackageId: string;
     };
     requestBodies: never;
     headers: never;
@@ -25376,6 +25979,406 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listExtensionPackages: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Packages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionPackagePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    installExtensionPackage: {
+        parameters: {
+            query: {
+                digest: string;
+                confirmUnsigned?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Installed version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionPackageVersion"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    inspectExtensionPackage: {
+        parameters: {
+            query?: {
+                confirmUnsigned?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Inspection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionInspection"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getExtensionPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The package identity publisher/name, with the slash percent-encoded as %2F in the path. */
+                packageId: components["parameters"]["ExtensionPackageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionPackage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeExtensionPackageVersion: {
+        parameters: {
+            query?: {
+                deleteStorage?: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description The package identity publisher/name, with the slash percent-encoded as %2F in the path. */
+                packageId: components["parameters"]["ExtensionPackageId"];
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listExtensionPublisherKeys: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Publisher keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionPublisherKeyPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addExtensionPublisherKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionPublisherKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description Publisher key */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionPublisherKey"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeExtensionPublisherKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listExtensionThemes: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Themes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionThemePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deactivateExtensionTheme: {
+        parameters: {
+            query: {
+                revision: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Installation state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionState"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    activateExtensionTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionThemeActivate"];
+            };
+        };
+        responses: {
+            /** @description Active theme */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionTheme"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createCustomTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionCustomTheme"];
+            };
+        };
+        responses: {
+            /** @description Created theme version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionTheme"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    exportExtensionTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Theme archive */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getActiveTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active theme */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionActiveTheme"];
+                };
+            };
+            /** @description The theme still has the entity tag in `If-None-Match` */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getExtensionState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Installation state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionState"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setExtensionState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionStatePut"];
+            };
+        };
+        responses: {
+            /** @description Installation state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionState"];
                 };
             };
             default: components["responses"]["Error"];

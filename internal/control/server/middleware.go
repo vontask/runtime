@@ -15,6 +15,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/metrics"
 	"github.com/vontask/runtime/internal/control/transfers"
+	"github.com/vontask/runtime/internal/extension"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -71,6 +72,11 @@ func chooseLimit(r *http.Request, largest int64) int64 {
 
 	relayed := strings.HasPrefix(r.URL.Path, protocol.PathTransfers+"/") ||
 		strings.HasPrefix(r.URL.Path, transfers.PathReplica+"/")
+
+	if r.Method == http.MethodPost &&
+		(r.URL.Path == basePath+"/extensions/packages" || r.URL.Path == basePath+"/extensions/packages/inspect") {
+		return extension.MaxArchiveBytes
+	}
 
 	if r.Method == http.MethodPut && (part || relayed) {
 		return transfers.PartLimit

@@ -34,6 +34,7 @@ import (
 	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/discovery"
 	"github.com/vontask/runtime/internal/control/events"
+	"github.com/vontask/runtime/internal/control/extensions"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/governance"
@@ -342,12 +343,18 @@ func New(
 		Networks: settings.Networks, Roots: settings.Roots,
 	})
 
+	extensionHandler := extensions.NewHandler(pool, extensions.Options{
+		Version: cmp.Or(settings.Updates.Version, build.Version()), Origin: settings.Origin.String(),
+		Disabled: settings.ExtensionsDisabled,
+	})
+
 	domains := handlers{
 		identityHandler:   identities,
 		membershipHandler: members,
 		workspaceHandler:  scopes,
 		auditHandler:      records,
 		eventsHandler:     events.NewHandler(pool, hub, closing, verify),
+		extensionsHandler: extensionHandler,
 		configHandler:     drafts,
 		secretsHandler:    secrets.NewHandler(pool, vault, ring),
 		datastoresHandler: datastores.NewHandler(pool, datastores.Options{
@@ -401,6 +408,9 @@ func New(
 	router.HandleFunc("GET /readyz", ready(pool, depot, closing))
 	router.HandleFunc("GET /healthz/audit", records.Healthy)
 	router.HandleFunc("/api/", missing)
+	router.HandleFunc("GET /extensions/{digest}/{path...}", extensionHandler.ServePackageFile)
+	router.HandleFunc("/extensions/", missing)
+	router.HandleFunc("/extensions", missing)
 	router.Handle("/agent/", agents.Gateway())
 	router.HandleFunc("GET "+sessions.PathReplica, exchange.ServeReplica)
 	router.HandleFunc("PUT "+transfers.PathReplica+"/{id}/parts/{offset}", carrier.ServeReplica)

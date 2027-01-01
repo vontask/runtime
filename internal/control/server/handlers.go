@@ -10,6 +10,7 @@ import (
 	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/discovery"
 	"github.com/vontask/runtime/internal/control/events"
+	"github.com/vontask/runtime/internal/control/extensions"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/governance"
 	"github.com/vontask/runtime/internal/control/groups"
@@ -42,6 +43,7 @@ type (
 	workspaceHandler    = workspace.Handler
 	auditHandler        = audit.Handler
 	eventsHandler       = events.Handler
+	extensionsHandler   = extensions.Handler
 	configHandler       = configuration.Handler
 	secretsHandler      = secrets.Handler
 	datastoresHandler   = datastores.Handler
@@ -78,6 +80,7 @@ type handlers struct {
 	*workspaceHandler
 	*auditHandler
 	*eventsHandler
+	*extensionsHandler
 	*configHandler
 	*secretsHandler
 	*datastoresHandler
