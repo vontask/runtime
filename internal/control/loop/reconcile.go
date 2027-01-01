@@ -267,7 +267,11 @@ func (handler *Handler) reconcileTarget(ctx context.Context, claim claim) (time.
 			return err
 		}
 
-		return handler.moveAll(ctx, tx, moves)
+		if err := handler.moveAll(ctx, tx, moves); err != nil {
+			return err
+		}
+
+		return handler.requestSecrets(ctx, tx, planned.requests)
 	})
 
 	if err != nil {
@@ -288,7 +292,7 @@ func readOpen(ctx context.Context, source database.Source, target target) ([]cha
 	statement := selectChanges(true) + `
 		LEFT JOIN drafts d ON d.id = c.draft_id
 		WHERE c.application_id = $1 AND c.environment_id = $2 AND c.current
-			AND c.state IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'suppressed')
+			AND c.state IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'suppressed', 'withheld')
 			AND (c.state <> 'proposed' OR d.loop_application_id IS NOT NULL)
 		ORDER BY c.path, c.instance_id`
 
@@ -574,7 +578,7 @@ func (handler *Handler) holdAll(ctx context.Context, claim claim, changes []chan
 		moves := []move{}
 
 		for _, change := range changes {
-			if change.State != generated.LoopObserved {
+			if change.State != generated.LoopObserved && change.State != generated.LoopWithheld {
 				moves = append(moves, move{change: change, verdict: verdict{
 					state: generated.LoopHeld, reason: "suspended",
 					message: "Loop is suspended for this application and environment.",
@@ -637,7 +641,17 @@ func (handler *Handler) entrust(ctx context.Context, target target, items []item
 		contributors[change.Path] = append(contributors[change.Path], change.Instance)
 	}
 
-	return configuration.Entrust(ctx, mandate{handler: handler, target: target, instances: contributors})
+	variables := map[string]string{}
+
+	for _, item := range items {
+		for _, adopted := range item.adoptions {
+			variables[adopted.name] = item.path
+		}
+	}
+
+	return configuration.Entrust(ctx, mandate{
+		handler: handler, target: target, instances: contributors, variables: variables,
+	})
 }
 
 // publishDirect publishes items in one revision. It returns the ones that need an approval, which are all or none.
@@ -907,11 +921,17 @@ func (handler *Handler) composeDraft(
 	}
 
 	changes := listChanges(items)
+	stages, err := reserveSecrets(ctx, tx, target, items)
 
-	draft, err := handler.drafts.ComposeDraft(ctx, tx, draft, configuration.Composition{
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	draft, err = handler.drafts.ComposeDraft(ctx, tx, draft, configuration.Composition{
 		Workspace:  target.workspace,
 		Title:      truncate("Live changes of "+title, 200),
 		Changes:    listEntries(items),
+		Stages:     stages,
 		Authors:    authors(changes),
 		Provenance: provenance(changes, digestItems(items)),
 	})
@@ -969,7 +989,13 @@ func (handler *Handler) PruneChanges(ctx context.Context) error {
 				AND (i.removed_at IS NOT NULL OR i.placement <> c.placement)
 		)`
 
-	for _, statement := range []string{purge, remove, revisit} {
+	// A secret without a version was reserved for a change that was never published. A discarded draft may still name it.
+	const forget = `
+		DELETE FROM secrets s WHERE s.latest_version = 0
+			AND NOT EXISTS (SELECT 1 FROM secret_stages g WHERE g.secret_id = s.id)
+			AND NOT EXISTS (SELECT 1 FROM draft_changes c WHERE c.secret_id = s.id)`
+
+	for _, statement := range []string{purge, remove, revisit, forget} {
 		if _, err := handler.pool.Exec(ctx, statement); err != nil {
 			return fmt.Errorf("prune live changes: %w", err)
 		}

@@ -3065,7 +3065,10 @@ type Change struct {
 	Patch         *PatchDocument       `json:"patch,omitempty"`
 	Path          string               `json:"path"`
 	ScopeID       openapi_types.UUID   `json:"scopeId"`
-	UpdatedAt     time.Time            `json:"updatedAt"`
+
+	// Template For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.
+	Template  *bool     `json:"template,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
 
 	// Variable Exactly one of `literal` and `secret` is set.
 	Variable *VariableSource `json:"variable,omitempty"`
@@ -3103,6 +3106,9 @@ type ChangePut struct {
 	Patch     *PatchDocument        `json:"patch,omitempty"`
 	Path      string                `json:"path"`
 	ScopeID   openapi_types.UUID    `json:"scopeId"`
+
+	// Template For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.
+	Template *bool `json:"template,omitempty"`
 
 	// Variable Exactly one of `literal` and `secret` is set.
 	Variable *VariableSource `json:"variable,omitempty"`
@@ -3681,6 +3687,9 @@ type Entry struct {
 	// Revision The revision that wrote this version.
 	Revision int64              `json:"revision"`
 	ScopeID  openapi_types.UUID `json:"scopeId"`
+
+	// Template For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.
+	Template *bool `json:"template,omitempty"`
 
 	// Variable Exactly one of `literal` and `secret` is set.
 	Variable *VariableSource `json:"variable,omitempty"`

@@ -566,7 +566,48 @@ func (handler *Handler) ListDecisions(
 		return nil, fmt.Errorf("read rulings: %w", err)
 	}
 
-	return decisions, nil
+	return decisions, handler.listWanted(ctx, source, agent, decisions)
+}
+
+// listWanted adds the credentials that no agent has delivered yet.
+func (handler *Handler) listWanted(
+	ctx context.Context,
+	source database.Source,
+	agent uuid.UUID,
+	decisions map[uuid.UUID]bundles.Decision,
+) error {
+	const statement = `
+		SELECT c.instance_id, g.id::text, c.path, c.digest, g.reference FROM secret_stages g
+		JOIN loop_changes c ON c.id = g.change_id
+		JOIN instances i ON i.id = c.instance_id AND i.placement = c.placement
+		WHERE i.agent_id = $1 AND i.removed_at IS NULL AND c.current AND g.answered_at IS NULL
+		ORDER BY c.instance_id, c.path, g.reference`
+
+	rows, err := source.Query(ctx, statement, agent)
+
+	if err != nil {
+		return fmt.Errorf("read requests for credentials: %w", err)
+	}
+
+	var instance uuid.UUID
+	var wanted protocol.WantedSecret
+
+	scanned := []any{&instance, &wanted.Request, &wanted.Path, &wanted.Digest, &wanted.Reference}
+
+	_, err = pgx.ForEachRow(rows, scanned, func() error {
+		found := decisions[instance]
+
+		found.Secrets = append(found.Secrets, wanted)
+		decisions[instance] = found
+
+		return nil
+	})
+
+	if err != nil {
+		return fmt.Errorf("read requests for credentials: %w", err)
+	}
+
+	return nil
 }
 
 var _ bundles.Decisions = (*Handler)(nil)

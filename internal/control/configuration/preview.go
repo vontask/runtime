@@ -175,7 +175,49 @@ func loadChanges(
 		SELECT ` + changeColumns + ` FROM` + changeSources + `
 		WHERE x.workspace_id = $1 AND x.draft_id = $2 ORDER BY x.id`
 
-	return queryRecords(ctx, source, statement, workspace, draft)
+	const staged = "SELECT secret_id, id FROM secret_stages WHERE workspace_id = $1 AND draft_id = $2"
+
+	changes, err := queryRecords(ctx, source, statement, workspace, draft)
+
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := source.Query(ctx, staged, workspace, draft)
+
+	if err != nil {
+		return nil, fmt.Errorf("read staged secrets: %w", err)
+	}
+
+	stages := map[uuid.UUID]uuid.UUID{}
+
+	var secret, stage uuid.UUID
+
+	_, err = pgx.ForEachRow(rows, []any{&secret, &stage}, func() error {
+		stages[secret] = stage
+
+		return nil
+	})
+
+	if err != nil {
+		return nil, fmt.Errorf("read staged secrets: %w", err)
+	}
+
+	for index := range changes {
+		change := &changes[index]
+
+		change.draft = draft
+
+		if change.secret == nil {
+			continue
+		}
+
+		if stage, found := stages[*change.secret]; found {
+			change.stage = &stage
+		}
+	}
+
+	return changes, nil
 }
 
 // findConflicts lists entries that were published after the draft's base revision under a key the draft changes.

@@ -26,6 +26,19 @@ type Handler struct {
 	pool *pgxpool.Pool
 
 	gate Gate
+
+	stages Stages
+}
+
+// Stages holds secret values that wait for a publication.
+type Stages interface {
+	// SettleStages turns the values that a draft refers to into versions.
+	SettleStages(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, draft uuid.UUID) error
+}
+
+// KeepStages makes publications settle staged secrets. Call it before the handler is used.
+func (handler *Handler) KeepStages(stages Stages) {
+	handler.stages = stages
 }
 
 // NewHandler publishes directly when the gate is nil.

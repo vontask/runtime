@@ -60,6 +60,12 @@ type record struct {
 
 	version *int
 
+	// stage is the staged value that publishing the change turns into the secret's next version.
+	stage *uuid.UUID
+
+	// draft lets a change use a secret that so far exists only for its draft.
+	draft uuid.UUID
+
 	workload []byte
 
 	asset assetRecord
@@ -83,7 +89,8 @@ type assetRecord struct {
 }
 
 const (
-	payloadColumns = `x.digest, b.size, x.executable, x.template, x.patch, x.literal, x.secret_id, n.name,
+	payloadColumns = `x.digest, b.size, x.executable, x.template, x.patch, x.literal, x.secret_id,
+		CASE WHEN n.latest_version > 0 THEN n.name END,
 		n.latest_version, x.secret_version, x.workload, x.asset_id, x.asset_version, a.name, av.digest, av.size,
 		av.verification`
 
@@ -221,6 +228,15 @@ func (record record) variableSource() *generated.VariableSource {
 	return nil
 }
 
+// marksTemplate returns the flag of a patch. That of a file is part of its content.
+func (record record) marksTemplate() *bool {
+	if record.kind != generated.EntryKindPatch || !record.template {
+		return nil
+	}
+
+	return &record.template
+}
+
 func (record record) publicEntry() generated.Entry {
 	return generated.Entry{
 		ID:            *record.entry,
@@ -235,6 +251,7 @@ func (record record) publicEntry() generated.Entry {
 		Revision:      *record.revision,
 		File:          record.fileContent(),
 		Patch:         optionalDocument(record.patch),
+		Template:      record.marksTemplate(),
 		Variable:      record.variableSource(),
 		Workload:      optionalDocument(record.workload),
 		Asset:         record.assetReference(),
@@ -255,6 +272,7 @@ func (record record) publicChange() generated.Change {
 		Delete:        record.deleted,
 		File:          record.fileContent(),
 		Patch:         optionalDocument(record.patch),
+		Template:      record.marksTemplate(),
 		Variable:      record.variableSource(),
 		Workload:      optionalDocument(record.workload),
 		Asset:         record.assetReference(),

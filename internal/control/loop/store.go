@@ -284,6 +284,13 @@ func moveChange(ctx context.Context, tx pgx.Tx, change change, verdict verdict) 
 		return false, fmt.Errorf("update live change: %w", err)
 	}
 
+	// Whatever still waits for a publication is erased with the change that brought it.
+	if verdict.closed || !slices.Contains(openStates, verdict.state) {
+		if _, err := tx.Exec(ctx, "DELETE FROM secret_stages WHERE change_id = $1", change.ID); err != nil {
+			return false, fmt.Errorf("erase staged secrets: %w", err)
+		}
+	}
+
 	ruled := deref(change.Ruling) != verdict.ruling
 
 	if change.State == verdict.state && deref(change.Reason) == verdict.reason && !verdict.decided {

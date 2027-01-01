@@ -102,6 +102,9 @@ type Options struct {
 	// Observations stores what agents found in live files. Without it, agents report none.
 	Observations Observations
 
+	// Deliveries stores credentials that policy bundles asked for. Without it, none are accepted.
+	Deliveries Observations
+
 	// Policies supplies policy bundles. Without it, agents have none.
 	Policies Policies
 
@@ -142,6 +145,8 @@ type Handler struct {
 
 	observations Observations
 
+	deliveries Observations
+
 	policies Policies
 
 	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
@@ -176,6 +181,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		sessions:      options.Sessions,
 		transfers:     options.Transfers,
 		observations:  options.Observations,
+		deliveries:    options.Deliveries,
 		policies:      options.Policies,
 		refuse:        options.Refuse,
 		closing:       options.Closing,

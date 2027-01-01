@@ -192,6 +192,89 @@ func (bench *Workbench) ReadEntry(
 	return owned, err
 }
 
+// OwnedVariable is the definition of a variable that the application receives in the workbench's environment.
+type OwnedVariable struct {
+	Entry uuid.UUID
+
+	Scope uuid.UUID
+
+	Environment *uuid.UUID
+
+	// Secret is nil for a literal.
+	Secret *uuid.UUID
+
+	// Latest is the secret's newest version, and Pinned is true when the entry names a version.
+	Latest int
+
+	Pinned bool
+
+	Mandatory bool
+
+	Include []uuid.UUID
+
+	Exclude []uuid.UUID
+
+	Revision int64
+}
+
+// ReadVariable returns the definition of a variable in effect, or nil when there is none.
+func (bench *Workbench) ReadVariable(name string) *OwnedVariable {
+	definition, exists := bench.before.result.Variables[name]
+
+	if !exists {
+		return nil
+	}
+
+	found, known := bench.snapshot.origins[definition.Origin.EntryID]
+
+	if !known || found.entry == nil {
+		return &OwnedVariable{}
+	}
+
+	owned := &OwnedVariable{
+		Entry: *found.entry, Scope: found.scope, Environment: found.environment, Secret: found.secret,
+		Pinned: found.version != nil, Mandatory: found.mandatory, Include: found.include, Exclude: found.exclude,
+	}
+
+	if found.latest != nil {
+		owned.Latest = *found.latest
+	}
+
+	if found.revision != nil {
+		owned.Revision = *found.revision
+	}
+
+	return owned
+}
+
+// CountReferences returns how often the files and the workload in effect refer to a variable.
+func (bench *Workbench) CountReferences(name string) int {
+	result := bench.before.result
+	templates := [][]byte{}
+
+	for _, file := range result.Manifest.Files {
+		if file.Template {
+			templates = append(templates, result.Content[file.Digest])
+		}
+	}
+
+	for _, value := range result.Manifest.Workload.Environment {
+		templates = append(templates, []byte(value))
+	}
+
+	count := 0
+
+	for _, content := range templates {
+		for _, reference := range resolve.Scan(content) {
+			if reference.Name == name {
+				count++
+			}
+		}
+	}
+
+	return count
+}
+
 // TryChanges resolves the application in every environment with the changes applied.
 func (bench *Workbench) TryChanges(
 	ctx context.Context,

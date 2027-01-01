@@ -121,10 +121,13 @@ type imprint struct {
 
 	Workload []byte `json:"workload"`
 
-	// The last two are left out for other kinds, so approvals given before assets existed still match.
+	// What follows is left out where it does not apply, so approvals given before it existed still match.
 	Asset *uuid.UUID `json:"asset,omitempty"`
 
 	AssetVersion *int `json:"assetVersion,omitempty"`
+
+	// Stage is the staged value that becomes a version of the secret.
+	Stage *uuid.UUID `json:"stage,omitempty"`
 }
 
 func (proposal proposal) describePublication(request Request) (Publication, error) {
@@ -200,6 +203,7 @@ func digestContent(changes []record) (string, error) {
 
 			Asset:        change.asset.id,
 			AssetVersion: change.asset.version,
+			Stage:        change.stage,
 		}
 	}
 

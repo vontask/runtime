@@ -43,7 +43,7 @@ type Bundles interface {
 	Refresh(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, agents []uuid.UUID) error
 }
 
-// Vault returns secret values. Loop compares content with them and keeps none.
+// Vault returns secret values. Loop compares content with them and keeps none outside it.
 type Vault interface {
 	Open(
 		ctx context.Context,
@@ -51,6 +51,16 @@ type Vault interface {
 		workspace uuid.UUID,
 		references []release.Secret,
 	) (map[release.Secret]string, error)
+
+	// FillStage stores a credential that an agent delivered until the change that needs it is published.
+	FillStage(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, stage uuid.UUID, value string) error
+
+	OpenStages(
+		ctx context.Context,
+		source database.Source,
+		workspace uuid.UUID,
+		stages []uuid.UUID,
+	) (map[uuid.UUID]string, error)
 }
 
 type Options struct {

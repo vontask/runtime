@@ -61,6 +61,9 @@ type Composition struct {
 
 	Changes []generated.ChangePut
 
+	// Stages lists the staged secrets that publishing the draft turns into versions.
+	Stages []uuid.UUID
+
 	// Authors are the people behind the live changes, who count as authors of the draft. An unknown one is recorded.
 	Authors []access.Principal
 
@@ -79,6 +82,10 @@ func (handler *Handler) ComposeDraft(
 	const describe = "UPDATE drafts SET provenance = $2, base_revision = $3, title = $4 WHERE id = $1"
 
 	const assign = "UPDATE drafts SET loop_application_id = $2, loop_environment_id = $3 WHERE id = $1"
+
+	const release = "UPDATE secret_stages SET draft_id = NULL WHERE draft_id = $1"
+
+	const bind = "UPDATE secret_stages SET draft_id = $2 WHERE workspace_id = $1 AND id = ANY ($3)"
 
 	const contribute = `
 		INSERT INTO draft_contributors (workspace_id, draft_id, kind, principal_id, name)
@@ -112,6 +119,14 @@ func (handler *Handler) ComposeDraft(
 
 	if _, err := tx.Exec(ctx, "DELETE FROM draft_changes WHERE draft_id = $1", id); err != nil {
 		return uuid.Nil, fmt.Errorf("clear draft: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, release, id); err != nil {
+		return uuid.Nil, fmt.Errorf("release staged secrets: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, bind, workspace, id, composition.Stages); err != nil {
+		return uuid.Nil, fmt.Errorf("bind staged secrets: %w", err)
 	}
 
 	if err := storeContents(ctx, tx, workspace, composition.Changes); err != nil {

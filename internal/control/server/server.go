@@ -120,6 +120,7 @@ func New(
 	ring.Adopt(
 		secrets.RecordRetirement,
 		vault.Holding(pool, secrets.Versions, logger),
+		vault.Holding(pool, secrets.Stages, logger),
 		vault.Holding(pool, delivery.Credentials, logger),
 		vault.Holding(pool, webhooks.Secrets, logger),
 		vault.Holding(pool, registries.Passwords, logger),
@@ -203,10 +204,16 @@ func New(
 		Observations: func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error {
 			return live.ServeObservations(w, r, agent, workspace)
 		},
+		Deliveries: func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error {
+			return live.ServeSecrets(w, r, agent, workspace)
+		},
 	})
 
 	scopes := workspace.NewHandler(pool, gate, agents)
 	drafts := configuration.NewHandler(pool, gate)
+
+	drafts.KeepStages(vault)
+
 	collections := groups.NewHandler(pool, members)
 	batches := bulk.NewHandler(pool, agents, logger)
 

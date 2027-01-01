@@ -190,7 +190,7 @@ func validateDraft(ctx context.Context, tx pgx.Tx, request Request) (proposal, e
 	for _, change := range changes {
 		published, exists := validated.impact.snapshot.findPublished(change)
 
-		if (change.deleted && exists) || (!change.deleted && (!exists || !samePayload(published, change))) {
+		if (change.deleted && exists) || (!change.deleted && (!exists || change.stage != nil || !samePayload(published, change))) {
 			validated.effective = append(validated.effective, *change.change)
 		}
 	}
@@ -361,6 +361,12 @@ func (handler *Handler) commitDraft(
 		}
 	} else if err := writeRevision(ctx, tx, request, validated, number, policies); err != nil {
 		return generated.Revision{}, err
+	}
+
+	if handler.stages != nil {
+		if err := handler.stages.SettleStages(ctx, tx, workspace, draft.ID); err != nil {
+			return generated.Revision{}, err
+		}
 	}
 
 	if _, err := tx.Exec(ctx, finish, draft.ID, number, time.Now()); err != nil {
