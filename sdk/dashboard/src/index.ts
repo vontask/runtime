@@ -16,6 +16,7 @@ import {
     TOAST_LEVELS,
     clampFrameHeight,
     createMessageId,
+    hasControlCharacters,
     normaliseDashboardPath,
     parseFrameMessage,
     parseHostMessage,
@@ -66,21 +67,12 @@ export {
     withinMessageLimit,
 } from "./protocol.ts";
 
-export type ExtensionErrorCode =
-    | "handshake_timeout"
-    | "invalid_message"
-    | "invalid_request"
-    | "invalid_navigation"
-    | "invalid_resize"
-    | "invalid_toast"
-    | "not_connected"
-    | "closed"
-    | "cancelled"
-    | "timeout"
-    | "connection_lost"
-    | "host_error"
-    | "request_failed"
-    | string;
+/**
+ * SDK codes include `handshake_timeout`, `invalid_message`, `invalid_request`, `invalid_navigation`, `invalid_resize`,
+ * `invalid_toast`, `not_connected`, `closed`, `cancelled`, `timeout`, `connection_lost`, `host_error` and
+ * `request_failed`. Server responses may carry other stable codes.
+ */
+export type ExtensionErrorCode = string;
 
 export interface ExtensionErrorOptions {
     readonly retryable?: boolean;
@@ -180,7 +172,7 @@ function validateToast(level: ToastLevel, message: string): void {
     }
 
     if (typeof message !== "string" || message.length === 0 || message.length > MAX_TOAST_LENGTH
-        || /[\u0000-\u001f\u007f]/.test(message)) {
+        || hasControlCharacters(message)) {
         throw new ExtensionError(
             "invalid_toast",
             `A toast message must be 1 to ${MAX_TOAST_LENGTH} printable characters on one line.`,
@@ -188,13 +180,8 @@ function validateToast(level: ToastLevel, message: string): void {
     }
 }
 
-function validateIdempotencyKey(key: string): void {
-    if (!/^[A-Za-z0-9._:-]{1,200}$/.test(key)) {
-        throw new ExtensionError(
-            "invalid_request",
-            "An idempotency key must be 1 to 200 characters from letters, digits, dot, underscore, colon and hyphen.",
-        );
-    }
+function validIdempotencyKey(key: string): boolean {
+    return /^[A-Za-z0-9._:-]{1,200}$/.test(key);
 }
 
 function readTheme(record: HostToFrameMessage): ThemeState | undefined {
@@ -292,6 +279,7 @@ export function connect(options: ConnectOptions = {}): Promise<ExtensionClient> 
         let frameRequest: number | undefined;
         let lastHeight = 0;
         let resizeObserver: ResizeObserver | undefined;
+
         const pending = new Map<string, PendingRequest>();
         const listeners = new Set<(theme: ThemeState) => void>();
 
@@ -376,6 +364,7 @@ export function connect(options: ConnectOptions = {}): Promise<ExtensionClient> 
 
                 if (height !== lastHeight) {
                     lastHeight = height;
+
                     sendMessage({
                         v: PROTOCOL_VERSION,
                         id: createMessageId(),
@@ -547,6 +536,7 @@ export function connect(options: ConnectOptions = {}): Promise<ExtensionClient> 
                         : clampFrameHeight(height);
 
                     lastHeight = target;
+
                     sendMessage({
                         v: PROTOCOL_VERSION,
                         id: createMessageId(),
@@ -606,12 +596,12 @@ export function connect(options: ConnectOptions = {}): Promise<ExtensionClient> 
 
             const requestId: string = createMessageId();
 
-            if (requestOptions.idempotencyKey !== undefined) {
-                try {
-                    validateIdempotencyKey(requestOptions.idempotencyKey);
-                } catch (error) {
-                    return Promise.reject(error);
-                }
+            if (requestOptions.idempotencyKey !== undefined && !validIdempotencyKey(requestOptions.idempotencyKey)) {
+                return Promise.reject(new ExtensionError(
+                    "invalid_request",
+                    "An idempotency key must be 1 to 200 characters from letters, digits, dot, underscore, "
+                        + "colon and hyphen.",
+                ));
             }
 
             const message: FrameRequestMessage = {
@@ -681,6 +671,7 @@ export function connect(options: ConnectOptions = {}): Promise<ExtensionClient> 
                     activePort.postMessage(message);
                 } catch (error) {
                     release();
+
                     rejectPromise(new ExtensionError(
                         "invalid_request",
                         "The request could not be sent.",

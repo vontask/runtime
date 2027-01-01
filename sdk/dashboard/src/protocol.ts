@@ -201,7 +201,6 @@ export type FrameToHostMessage =
     | FrameRequestMessage;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const CONTROL_PATTERN = /[\u0000-\u001f\u007f]/;
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9._:-]{1,200}$/;
 const BACKEND_METHOD_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{0,199}$/;
 const PACKAGE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -210,6 +209,19 @@ const VERSION_PATTERN = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/;
 const ENCODER = new TextEncoder();
 
 type UnknownRecord = Record<string, unknown>;
+
+/** Whether a string contains C0 or DEL control characters. */
+export function hasControlCharacters(value: string): boolean {
+    for (let index = 0; index < value.length; index++) {
+        const code: number = value.charCodeAt(index);
+
+        if (code <= 0x1f || code === 0x7f) {
+            return true;
+        }
+    }
+
+    return false;
+}
 
 /** Builds a fresh message identifier. */
 export function createMessageId(): string {
@@ -273,7 +285,7 @@ export function normaliseDashboardPath(raw: string): string | undefined {
         return undefined;
     }
 
-    if (raw.includes("\\") || CONTROL_PATTERN.test(raw)) {
+    if (raw.includes("\\") || hasControlCharacters(raw)) {
         return undefined;
     }
 
@@ -299,7 +311,7 @@ export function normaliseDashboardPath(raw: string): string | undefined {
         decoded = next;
     }
 
-    if (decoded.includes("\\") || CONTROL_PATTERN.test(decoded)) {
+    if (decoded.includes("\\") || hasControlCharacters(decoded)) {
         return undefined;
     }
 
@@ -327,6 +339,7 @@ export function normaliseDashboardPath(raw: string): string | undefined {
 
     for (const candidate of [parsed.pathname, decodedParsed.pathname]) {
         const lower: string = candidate.toLowerCase();
+
         const reserved: boolean = lower === "/api"
             || lower.startsWith("/api/")
             || lower === "/extensions"
@@ -369,7 +382,8 @@ function validText(value: unknown, maxLength: number, optional = false): value i
         return true;
     }
 
-    return typeof value === "string" && value.length > 0 && value.length <= maxLength && !CONTROL_PATTERN.test(value);
+    return typeof value === "string" && value.length > 0 && value.length <= maxLength
+        && !hasControlCharacters(value);
 }
 
 function validIdentifier(value: unknown): value is string {
@@ -423,7 +437,7 @@ function validThemeTokens(value: unknown): ThemeTokens | undefined {
             return undefined;
         }
 
-        if (typeof token !== "string" || token.length > MAX_TOKEN_VALUE_LENGTH || CONTROL_PATTERN.test(token)) {
+        if (typeof token !== "string" || token.length > MAX_TOKEN_VALUE_LENGTH || hasControlCharacters(token)) {
             return undefined;
         }
 
@@ -573,7 +587,7 @@ function parseHostMessageUnchecked(data: unknown): HostToFrameMessage | undefine
                 activationId: record["activationId"],
                 packageId: record["packageId"],
                 version: record["version"],
-                permissions: permissions as string[],
+                permissions,
                 locale: record["locale"],
             };
 
@@ -699,7 +713,7 @@ function parseFrameMessageUnchecked(data: unknown): FrameToHostMessage | undefin
             }
 
             if (typeof message !== "string" || message.length === 0
-                || message.length > MAX_TOAST_LENGTH || CONTROL_PATTERN.test(message)) {
+                || message.length > MAX_TOAST_LENGTH || hasControlCharacters(message)) {
                 return undefined;
             }
 

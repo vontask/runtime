@@ -80,6 +80,14 @@ func TestPlanMapsChangedFiles(t *testing.T) {
 			checks: 2,
 		},
 		{
+			name:   "dashboard SDK counts as dashboard source",
+			files:  []string{"sdk/dashboard/src/protocol.ts"},
+			want:   []string{"pnpm -C web test", "pnpm -C web test:visual"},
+			avoid:  []string{"go test", "vitest run", "-tags=e2e"},
+			kinds:  []string{"web", "visual"},
+			checks: 2,
+		},
+		{
 			name:   "unknown path falls back to fast Go and dashboard checks",
 			files:  []string{"mystery.bin"},
 			want:   []string{"go test -short ./...", "pnpm -C web test"},

@@ -94,7 +94,7 @@ normalisation. The dashboard imports the same module, so both sides validate one
 tests and this package's tests exercise it separately.
 
 Build with `pnpm build` (emits `dist/runtime-extension.js` and `dist/runtime-extension.css`), typecheck with
-`pnpm typecheck`, and run the protocol tests with `pnpm test`.
+`pnpm typecheck`, lint with `pnpm lint`, and run the protocol tests with `pnpm test`.
 
 ## Opaque-origin notes
 

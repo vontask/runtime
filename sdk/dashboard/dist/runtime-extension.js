@@ -64,12 +64,21 @@ const SCOPE_KIND_SET = new Set(SCOPE_KINDS);
 export const TOAST_LEVELS = ["info", "success", "warning", "error"];
 const TOAST_LEVEL_SET = new Set(TOAST_LEVELS);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const CONTROL_PATTERN = /[\u0000-\u001f\u007f]/;
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9._:-]{1,200}$/;
 const BACKEND_METHOD_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{0,199}$/;
 const PACKAGE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const VERSION_PATTERN = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/;
 const ENCODER = new TextEncoder();
+/** Whether a string contains C0 or DEL control characters. */
+export function hasControlCharacters(value) {
+    for (let index = 0; index < value.length; index++) {
+        const code = value.charCodeAt(index);
+        if (code <= 0x1f || code === 0x7f) {
+            return true;
+        }
+    }
+    return false;
+}
 /** Builds a fresh message identifier. */
 export function createMessageId() {
     const cryptoApi = globalThis.crypto;
@@ -118,7 +127,7 @@ export function normaliseDashboardPath(raw) {
     if (!raw.startsWith("/") || raw.startsWith("//")) {
         return undefined;
     }
-    if (raw.includes("\\") || CONTROL_PATTERN.test(raw)) {
+    if (raw.includes("\\") || hasControlCharacters(raw)) {
         return undefined;
     }
     let decoded = raw;
@@ -138,7 +147,7 @@ export function normaliseDashboardPath(raw) {
         }
         decoded = next;
     }
-    if (decoded.includes("\\") || CONTROL_PATTERN.test(decoded)) {
+    if (decoded.includes("\\") || hasControlCharacters(decoded)) {
         return undefined;
     }
     if (!decoded.startsWith("/") || decoded.startsWith("//")) {
@@ -192,7 +201,8 @@ function validText(value, maxLength, optional = false) {
     if (value === undefined && optional) {
         return true;
     }
-    return typeof value === "string" && value.length > 0 && value.length <= maxLength && !CONTROL_PATTERN.test(value);
+    return typeof value === "string" && value.length > 0 && value.length <= maxLength
+        && !hasControlCharacters(value);
 }
 function validIdentifier(value) {
     return typeof value === "string" && UUID_PATTERN.test(value);
@@ -232,7 +242,7 @@ function validThemeTokens(value) {
         if (!TOKEN_SET.has(name)) {
             return undefined;
         }
-        if (typeof token !== "string" || token.length > MAX_TOKEN_VALUE_LENGTH || CONTROL_PATTERN.test(token)) {
+        if (typeof token !== "string" || token.length > MAX_TOKEN_VALUE_LENGTH || hasControlCharacters(token)) {
             return undefined;
         }
         tokens[name] = token;
@@ -346,7 +356,7 @@ function parseHostMessageUnchecked(data) {
                 activationId: record["activationId"],
                 packageId: record["packageId"],
                 version: record["version"],
-                permissions: permissions,
+                permissions,
                 locale: record["locale"],
             };
             return message;
@@ -443,7 +453,7 @@ function parseFrameMessageUnchecked(data) {
                 return undefined;
             }
             if (typeof message !== "string" || message.length === 0
-                || message.length > MAX_TOAST_LENGTH || CONTROL_PATTERN.test(message)) {
+                || message.length > MAX_TOAST_LENGTH || hasControlCharacters(message)) {
                 return undefined;
             }
             return { ...base, type, level: level, message };
@@ -554,14 +564,12 @@ function validateToast(level, message) {
         throw new ExtensionError("invalid_toast", `Unknown toast level: ${String(level)}.`);
     }
     if (typeof message !== "string" || message.length === 0 || message.length > MAX_TOAST_LENGTH
-        || /[\u0000-\u001f\u007f]/.test(message)) {
+        || hasControlCharacters(message)) {
         throw new ExtensionError("invalid_toast", `A toast message must be 1 to ${MAX_TOAST_LENGTH} printable characters on one line.`);
     }
 }
-function validateIdempotencyKey(key) {
-    if (!/^[A-Za-z0-9._:-]{1,200}$/.test(key)) {
-        throw new ExtensionError("invalid_request", "An idempotency key must be 1 to 200 characters from letters, digits, dot, underscore, colon and hyphen.");
-    }
+function validIdempotencyKey(key) {
+    return /^[A-Za-z0-9._:-]{1,200}$/.test(key);
 }
 function readTheme(record) {
     if (record.type === "theme" || record.type === "theme.changed") {
@@ -897,13 +905,9 @@ export function connect(options = {}) {
                 return Promise.reject(new ExtensionError("cancelled", "The request was cancelled."));
             }
             const requestId = createMessageId();
-            if (requestOptions.idempotencyKey !== undefined) {
-                try {
-                    validateIdempotencyKey(requestOptions.idempotencyKey);
-                }
-                catch (error) {
-                    return Promise.reject(error);
-                }
+            if (requestOptions.idempotencyKey !== undefined && !validIdempotencyKey(requestOptions.idempotencyKey)) {
+                return Promise.reject(new ExtensionError("invalid_request", "An idempotency key must be 1 to 200 characters from letters, digits, dot, underscore, "
+                    + "colon and hyphen."));
             }
             const message = {
                 v: PROTOCOL_VERSION,

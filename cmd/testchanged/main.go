@@ -369,6 +369,9 @@ func plan(root string, files []string) (selection, error) {
 		case strings.HasPrefix(file, "web/"):
 			record(sel.entries, "web", file+" changes shared dashboard configuration or assets")
 			record(sel.entries, "visual", file+" changes shared dashboard configuration or assets")
+		case strings.HasPrefix(file, "sdk/dashboard/"):
+			record(sel.entries, "web", file+" changes the experimental dashboard SDK")
+			record(sel.entries, "visual", file+" changes the experimental dashboard SDK")
 		case file == "go.mod" || file == "go.sum" || file == "tools/go.mod" || file == "tools/go.sum":
 			record(sel.entries, "integration", file+" changes the module graph")
 			record(sel.entries, "e2e", file+" changes the module graph")

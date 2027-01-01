@@ -13,7 +13,7 @@ import {
 
 const id = createMessageId();
 
-test("accepts valid host messages and rejects hostile ones", () => {
+void test("accepts valid host messages and rejects hostile ones", () => {
     const context = parseHostMessage({
         v: PROTOCOL_VERSION,
         id,
@@ -60,9 +60,10 @@ test("accepts valid host messages and rejects hostile ones", () => {
     }
 });
 
-test("accepts valid frame messages and rejects unsafe navigation and oversized payloads", () => {
+void test("accepts valid frame messages and rejects unsafe navigation and oversized payloads", () => {
     assert.equal(parseFrameMessage({v: PROTOCOL_VERSION, id, type: "ready"})?.type, "ready");
     assert.equal(parseFrameMessage({v: PROTOCOL_VERSION, id, type: "resize", height: 320})?.type, "resize");
+
     assert.equal(parseFrameMessage({
         v: PROTOCOL_VERSION,
         id,
