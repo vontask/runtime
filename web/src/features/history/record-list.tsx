@@ -15,7 +15,7 @@ import {Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
 
 import {describeAudit, describeOutcome, type AuditRecord} from "./audit-text";
-import {countCriteria, createFilter, NO_CRITERIA, type Criteria} from "./criteria";
+import {countCriteria, createFilter, NO_CRITERIA, type AuditPlace, type Criteria} from "./criteria";
 import {ExportDialog} from "./export-dialog";
 import {RecordDialog} from "./record-dialog";
 
@@ -47,14 +47,16 @@ const OUTCOMES: readonly ChoiceOption<Criteria["outcome"]>[] = [
 
 interface ListProps {
     readonly chain: Chain;
+    /** Keeps the list to one group, application, or instance. */
+    readonly place?: AuditPlace | undefined;
 }
 
 /** The records of a workspace, or those of the installation when no chain is named. */
-export function RecordList({chain}: ListProps): ReactElement {
+export function RecordList({chain, place}: ListProps): ReactElement {
     const [criteria, setFilterCriteria] = useState(NO_CRITERIA);
     const [shown, setRecordShown] = useState<AuditRecord>();
     const [exporting, setExportOpen] = useState(false);
-    const filter: AuditFilter = createFilter(criteria);
+    const filter: AuditFilter = {...createFilter(criteria), ...place};
     const local = useInfiniteQuery({...auditsQuery(chain ?? "", filter), enabled: chain !== undefined});
     const general = useInfiniteQuery({...installationAuditsQuery(filter), enabled: chain === undefined});
     const query = chain === undefined ? general : local;
@@ -65,6 +67,7 @@ export function RecordList({chain}: ListProps): ReactElement {
         <>
             <FilterBar
                 chain={chain}
+                place={place}
                 criteria={criteria}
                 actions={actions}
                 onChange={setFilterCriteria}
@@ -160,7 +163,7 @@ interface BarProps extends ListProps {
     readonly onExport: () => void;
 }
 
-function FilterBar({chain, criteria, actions, onChange, onExport}: BarProps): ReactElement {
+function FilterBar({chain, place, criteria, actions, onChange, onExport}: BarProps): ReactElement {
     const [expanded, setFiltersExpanded] = useState(false);
     const {outcome, resource, request} = criteria;
     const count: number = countCriteria(criteria);
@@ -185,7 +188,9 @@ function FilterBar({chain, criteria, actions, onChange, onExport}: BarProps): Re
                 {count > 0 && <Button tone="quiet" onClick={() => onChange(NO_CRITERIA)}>Clear</Button>}
                 <Button className="ml-auto" onClick={onExport}>Export</Button>
             </div>
-            {expanded && <FilterFields chain={chain} criteria={criteria} actions={actions} onChange={onChange} />}
+            {expanded && (
+                <FilterFields chain={chain} place={place} criteria={criteria} actions={actions} onChange={onChange} />
+            )}
             {(resource !== "" || request !== "") && (
                 <p className="flex flex-wrap items-center gap-x-3 text-ink-soft">
                     {resource !== "" && <span>Only resource <code className="font-mono text-code break-all">{resource}</code></span>}
@@ -198,7 +203,7 @@ function FilterBar({chain, criteria, actions, onChange, onExport}: BarProps): Re
 
 type FieldsProps = Omit<BarProps, "onExport">;
 
-function FilterFields({chain, criteria, actions, onChange}: FieldsProps): ReactElement {
+function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps): ReactElement {
     const {id, name, tree, environments, archived, can, holds} = useWorkspace();
     const {person, actor, scope, environment, first, last} = criteria;
     const placed: boolean = chain !== undefined;
@@ -244,39 +249,39 @@ function FilterFields({chain, criteria, actions, onChange}: FieldsProps): ReactE
                 actions={actions}
                 onChange={action => onChange({...criteria, action})}
             />
-            {placed && (
-                <>
-                    <Field label="Scope" hint="Includes everything below it.">
-                        {links => (
-                            <Select
-                                {...links}
-                                value={scope}
-                                onChange={event => onChange({...criteria, scope: event.target.value})}
-                            >
-                                <option value="">Anywhere</option>
-                                {places.map(node => (
-                                    <option key={node.scope.id} value={node.scope.id}>
-                                        {describePath(node, name)}
-                                    </option>
-                                ))}
-                            </Select>
-                        )}
-                    </Field>
-                    <Field label="Environment">
-                        {links => (
-                            <Select
-                                {...links}
-                                value={environment}
-                                onChange={event => onChange({...criteria, environment: event.target.value})}
-                            >
-                                <option value="">Any</option>
-                                {[...environments, ...archived].map(item => (
-                                    <option key={item.id} value={item.id}>{item.name}</option>
-                                ))}
-                            </Select>
-                        )}
-                    </Field>
-                </>
+            {placed && place === undefined && (
+                <Field label="Scope" hint="Includes everything below it.">
+                    {links => (
+                        <Select
+                            {...links}
+                            value={scope}
+                            onChange={event => onChange({...criteria, scope: event.target.value})}
+                        >
+                            <option value="">Anywhere</option>
+                            {places.map(node => (
+                                <option key={node.scope.id} value={node.scope.id}>
+                                    {describePath(node, name)}
+                                </option>
+                            ))}
+                        </Select>
+                    )}
+                </Field>
+            )}
+            {placed && place?.instanceId === undefined && (
+                <Field label="Environment">
+                    {links => (
+                        <Select
+                            {...links}
+                            value={environment}
+                            onChange={event => onChange({...criteria, environment: event.target.value})}
+                        >
+                            <option value="">Any</option>
+                            {[...environments, ...archived].map(item => (
+                                <option key={item.id} value={item.id}>{item.name}</option>
+                            ))}
+                        </Select>
+                    )}
+                </Field>
             )}
             <Field label="From">
                 {links => (

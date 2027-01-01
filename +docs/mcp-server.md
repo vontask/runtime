@@ -39,9 +39,11 @@ its own.
 | `follow` | No | Wait for a deployment or operation, with progress |
 | `read_console` | No | Read or search an instance's recent console output |
 | `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
+| `inspect_group` | No | What a group contains and why, its members or instances, the groups that include something, and members that wait for access |
 | `read_discovered_file` | No | The collected text of a file that no release owns, with references for recognised credentials |
 | `read_live_changes` | No | Live changes that Loop recorded, or one of them with its difference |
-| `search_audit`, `verify_audit` | No | Workspace audit history and its integrity |
+| `search_audit`, `verify_audit` | No | Audit history of a workspace, a group, or an instance, and the integrity of the workspace's log |
+| `preview_group` | No | What a change to a group's members or rule would add, remove, and refuse |
 | `create_draft` | Adds | Start a draft |
 | `revert_revision` | Adds | Start a draft that returns to a revision or undoes one, with what was left out |
 | `edit_draft` | Destructive | Set, delete, or remove a change, including a reference to an uploaded asset, or discard the draft |
@@ -51,15 +53,17 @@ its own.
 | `decide_live_changes` | Destructive | Publish, propose, restore, keep, or retry live changes |
 | `publish_proposal` | Destructive | Publish an approved proposal |
 | `deploy`, `rollback` | Destructive | Roll out a release, or return to an earlier one |
+| `change_group` | Destructive | Include or remove members, or change the rule, at the version of the group that was previewed |
 | `control` | Destructive | Start or cancel a deployment, start, stop, or restart one or several instances, or restart an application within its limits |
 
 Each tool declares input and output schemas and read-only and destructive annotations. Annotations are hints for the
 client. The server's permission checks are the control.
 
 Not offered: sending console commands, changing live files, revealing or writing secret values, uploading or downloading
-assets, ending a suspension of Loop, tokens, members, grants, policy edits, administrative proposals, cancelling proposals, emergency overrides,
-agent management, audit restarts and destinations, master keys, storage profiles, and installation-wide audit history.
-Use the command line for those, or the dashboard where it has them.
+assets, ending a suspension of Loop, tokens, members, grants, creating, moving, or deleting groups, policy edits,
+administrative proposals, cancelling proposals, emergency overrides, agent management, audit restarts and destinations,
+master keys, storage profiles, and installation-wide audit history. Use the command line for those, or the dashboard
+where it has them.
 
 ## Results and errors
 

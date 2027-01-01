@@ -109,6 +109,9 @@ it("gives a scope only the pages it has", () => {
     expect(pickView("releases", "group")).toBe("state");
     expect(pickView("releases", "application")).toBe("releases");
     expect(pickView("elsewhere", "group")).toBe("state");
+    expect(pickView("activity", "group")).toBe("activity");
+    expect(pickView("activity", "application")).toBe("activity");
+    expect(pickView("activity", "root")).toBe("state");
 });
 
 it("knows whether anything beneath a group is included", () => {

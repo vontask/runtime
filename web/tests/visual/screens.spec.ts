@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import {expect, test, type Page} from "@playwright/test";
 
+import type {Schema} from "../../src/api/client";
+
 import * as data from "./fixtures";
 import {assetVersions, changes, preview, principal, uuid} from "./fixtures";
 import {
@@ -115,6 +117,61 @@ const STOPPED = {
     desired: {...data.instances[0]!.desired, running: false},
     observed: {...data.instances[0]!.observed, state: "stopped", ready: false},
 };
+
+/** An instance that its agent changed after the approval of the deployment had been withdrawn. */
+const DEVIATING: Schema<"Instance"> = {
+    ...data.instances.find(item => SESSION.endsWith(item.id))!,
+    observed: {
+        ...data.instances.find(item => SESSION.endsWith(item.id))!.observed,
+        releaseId: uuid("release/earlier"),
+    },
+    deviation: {
+        releaseId: uuid("release/earlier"),
+        operationId: reinstalled.id,
+        deploymentId: uuid("deployment/held"),
+        state: "cancelled",
+        code: "approval_required",
+    },
+    unenforced: {action: "quarantine", provider: "docker", missing: ["ports"]},
+};
+
+const SEVERED: Schema<"Operation"> = {
+    ...reinstalled,
+    kind: "deploy",
+    state: "cancelled",
+    code: "approval_required",
+    message: "The deployment waits for approval again.",
+    attempt: 2,
+    attempts: [
+        {
+            attempt: 1,
+            agentId: uuid("syd-02"),
+            state: "expired",
+            startedAt: "2026-11-30T03:40:00Z",
+            finishedAt: "2026-11-30T03:41:00Z",
+            evidence: {phase: "ended", status: "succeeded", receivedAt: "2026-11-30T03:52:00Z"},
+        },
+        {
+            attempt: 2,
+            agentId: uuid("syd-02"),
+            state: "expired",
+            startedAt: "2026-11-30T03:42:00Z",
+            finishedAt: "2026-11-30T03:43:00Z",
+            evidence: {phase: "ended", status: "cancelled", code: "lease_expired", receivedAt: "2026-11-30T03:52:00Z"},
+        },
+    ],
+};
+
+/** Filters the activity of one place, and waits until the server is asked about that place again. */
+async function narrowActivity(page: Page, place: string): Promise<void> {
+    await expect(page.getByRole("table", {name: "Activity"})).toBeVisible();
+
+    const asked = page.waitForRequest(request => request.url().includes(place)
+        && request.url().includes("outcome=succeeded"));
+
+    await page.getByText("Succeeded", {exact: true}).click();
+    await asked;
+}
 
 /** Opens the notes, changes them, and saves. */
 async function editNotes(page: Page): Promise<void> {
@@ -452,6 +509,54 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("The application does not publish it.")).toBeVisible();
         },
     },
+    {
+        name: "instance-deviation",
+        path: PEER,
+        overrides: {[SESSION]: DEVIATING},
+        act: async page => {
+            await expect(page.getByText("Changed without contact")).toBeVisible();
+            await expect(page.getByText("cannot do that, because it does not")).toBeVisible();
+        },
+    },
+    {
+        name: "operation-evidence",
+        path: `${base}/operations/${reinstalled.id}`,
+        overrides: {[`operations/${reinstalled.id}`]: SEVERED},
+        act: async page => {
+            const evidence = page.getByText("The agent finished the work after losing contact.");
+
+            await expect(evidence).toBeVisible();
+            await evidence.scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "instance-activity",
+        path: `${PEER}/activity`,
+        act: async page => {
+            await narrowActivity(page, `instanceId=${SESSION.split("/")[1]}`);
+            await page.getByRole("button", {name: "Filters"}).click();
+            await expect(page.getByLabel("Environment", {exact: true})).toHaveCount(0);
+        },
+    },
+    {
+        name: "group-activity",
+        path: `${WINTER}/activity`,
+        overrides: MIXED,
+        act: async page => {
+            await expect(page.getByText("what it includes now")).toBeVisible();
+            await narrowActivity(page, `groupId=${winter.id}`);
+        },
+    },
+    {
+        name: "group-activity-restricted",
+        path: `${WINTER}/activity`,
+        overrides: {...MIXED, me: principal(["config.read", "instance.read"])},
+        act: async page => {
+            await expect(page.getByText("You cannot read this activity")).toBeVisible();
+            await expect(page.getByRole("link", {name: "Activity"})).toHaveCount(0);
+        },
+    },
+    {name: "application-activity", path: `${base}/scopes/${north}/activity`},
     {
         name: "instance-crashes",
         path: PEER,

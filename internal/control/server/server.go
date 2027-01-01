@@ -216,6 +216,8 @@ func New(
 		Deliveries: func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error {
 			return live.ServeSecrets(w, r, agent, workspace)
 		},
+
+		Obligations: governance.ResolveObligations,
 	})
 
 	scopes := workspace.NewHandler(pool, gate, agents)

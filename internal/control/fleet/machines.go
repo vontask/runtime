@@ -30,6 +30,9 @@ type demand struct {
 
 	// native lists what its limits, volumes, and crash policy need.
 	native []protocol.Capability
+
+	// owed is what policy asks for one particular instance. It limits where the instance may be placed.
+	owed Obligation
 }
 
 // reservation is what an instance holds on its agent.
@@ -222,6 +225,10 @@ func (host *machine) admits(name string, labels map[string]string, wanted demand
 		return problem
 	}
 
+	if problem := host.enforces(name, wanted.owed); problem != nil {
+		return problem
+	}
+
 	if problem := host.differs(labels); problem != nil {
 		return problem
 	}
@@ -335,8 +342,9 @@ func (host *machine) adjust(held reservation, wanted reservation) {
 	host.used.ports = append(host.used.ports, wanted.ports...)
 }
 
-// lockPlacement serialises everything that adds a reservation in a workspace or takes an agent out of use.
-func lockPlacement(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
+// LockPlacement serialises everything that adds a reservation in a workspace, takes an agent out of use, or changes what
+// policies ask of the providers there.
+func LockPlacement(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
 	const statement = "SELECT pg_advisory_xact_lock(hashtextextended('fleet.placement:' || $1::text, 0))"
 
 	return runStatement(ctx, tx, "lock placement", statement, workspace)

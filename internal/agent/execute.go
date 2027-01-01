@@ -455,6 +455,16 @@ func (task *errand) finish(err error) (*protocol.Result, error) {
 		record.Outcome, record.Code = judge(err, codeInternal)
 
 		task.agent.note(record, essential)
+	} else if !task.begun && (task.hold.expired() || errors.Is(err, errLost)) {
+		// Nobody else can say that the attempt never touched the instance. An outcome without an announcement means so.
+		record := task.record(protocol.PhaseEnded)
+		record.Outcome, record.Code = protocol.StatusCancelled, codeLost
+
+		if task.hold.expired() {
+			record.Code = codeExpired
+		}
+
+		task.agent.note(record, ordinary)
 	}
 
 	if task.hold.expired() {

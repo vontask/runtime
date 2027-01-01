@@ -3662,6 +3662,8 @@ paths:
         - $ref: '#/components/parameters/AuditActionFilter'
         - $ref: '#/components/parameters/AuditOutcomeFilter'
         - $ref: '#/components/parameters/AuditScopeFilter'
+        - $ref: '#/components/parameters/AuditGroupFilter'
+        - $ref: '#/components/parameters/AuditInstanceFilter'
         - $ref: '#/components/parameters/EnvironmentFilter'
         - $ref: '#/components/parameters/AuditRequestFilter'
         - $ref: '#/components/parameters/AuditFromFilter'
@@ -3698,6 +3700,8 @@ paths:
         - $ref: '#/components/parameters/AuditActionFilter'
         - $ref: '#/components/parameters/AuditOutcomeFilter'
         - $ref: '#/components/parameters/AuditScopeFilter'
+        - $ref: '#/components/parameters/AuditGroupFilter'
+        - $ref: '#/components/parameters/AuditInstanceFilter'
         - $ref: '#/components/parameters/EnvironmentFilter'
         - $ref: '#/components/parameters/AuditRequestFilter'
         - $ref: '#/components/parameters/AuditFromFilter'
@@ -4442,6 +4446,18 @@ components:
     AuditActionFilter: {name: action, in: query, description: 'An exact action, such as `grant.created`.', schema: {type: string, maxLength: 100}}
     AuditOutcomeFilter: {name: outcome, in: query, schema: {$ref: '#/components/schemas/AuditOutcome'}}
     AuditScopeFilter: {name: scopeId, in: query, description: Return records for this scope and everything beneath it., schema: {type: string, format: uuid}}
+    AuditGroupFilter:
+      name: groupId
+      in: query
+      description: >-
+        Return records that concern this group or anything in it now, whether it lives there or is included. Only records
+        that you can read are returned.
+      schema: {type: string, format: uuid}
+    AuditInstanceFilter:
+      name: instanceId
+      in: query
+      description: Return records about this instance and its operations.
+      schema: {type: string, format: uuid}
     AuditRequestFilter: {name: requestId, in: query, schema: {type: string, maxLength: 100}}
     AuditFromFilter: {name: from, in: query, description: The earliest time to include., schema: {type: string, format: date-time}}
     AuditToFilter: {name: to, in: query, description: The first time to exclude., schema: {type: string, format: date-time}}
@@ -7227,6 +7243,8 @@ components:
         desired: {$ref: '#/components/schemas/InstanceDesired'}
         observed: {$ref: '#/components/schemas/InstanceObserved'}
         operationId: {type: string, format: uuid, description: 'The queued or leased operation, if any.'}
+        deviation: {$ref: '#/components/schemas/InstanceDeviation'}
+        unenforced: {$ref: '#/components/schemas/UnenforcedAction'}
         labels: {$ref: '#/components/schemas/Labels'}
         permissions:
           type: array
@@ -8107,6 +8125,50 @@ components:
         message: {type: string}
         startedAt: {type: string, format: date-time}
         finishedAt: {type: string, format: date-time}
+        evidence: {$ref: '#/components/schemas/AttemptEvidence'}
+    AttemptEvidence:
+      type: object
+      description: >-
+        What the agent recorded about an attempt whose lease expired. It shows what happened, and changes neither the
+        attempt nor the operation. Absent until the agent has delivered it.
+      required: [phase, receivedAt]
+      properties:
+        phase:
+          type: string
+          enum: [announced, ended]
+          x-enum-varnames: [EvidenceAnnounced, EvidenceEnded]
+          description: >-
+            `announced` when the agent began and no outcome has arrived, which means that it is still working or was
+            interrupted. `ended` once it reported how the attempt ended.
+        status: {type: string, enum: [succeeded, failed, cancelled], x-enum-varnames: [EvidenceSucceeded, EvidenceFailed, EvidenceCancelled], description: Present with `ended`.}
+        code:
+          type: string
+          description: '`lease_expired` or `lease_lost` with `cancelled` means that the agent gave up before it changed the instance.'
+        receivedAt: {type: string, format: date-time}
+    InstanceDeviation:
+      type: object
+      description: >-
+        Why an instance runs a release that Runtime does not want on it. Its agent finished an operation after the lease
+        had expired, and the operation has ended otherwise in the meantime, for example because its approval no longer
+        counted. Runtime leaves the instance as it is. Deploying a release to the application settles it.
+      required: [releaseId, operationId, state]
+      properties:
+        releaseId: {type: string, format: uuid, description: The release that the instance runs.}
+        operationId: {type: string, format: uuid}
+        deploymentId: {type: string, format: uuid}
+        state: {$ref: '#/components/schemas/OperationState'}
+        code: {type: string, description: 'Why the operation ended, such as `approval_required`.'}
+    UnenforcedAction:
+      type: object
+      description: >-
+        The action for prolonged noncompliance that the instance's `loop` policy asks for and its provider cannot carry
+        out. Saving such a policy and placing such an instance are refused, so this appears only after something else
+        changed, such as the home of the application or the capabilities of the agent.
+      required: [action, provider, missing]
+      properties:
+        action: {$ref: '#/components/schemas/LoopResponse'}
+        provider: {type: string}
+        missing: {type: array, items: {type: string}, description: The capabilities that the provider lacks.}
     OperationEvent:
       type: object
       required: [attempt, sequence, stage, message, at]
@@ -8192,7 +8254,7 @@ components:
         agentId: {type: string, format: uuid}
         code:
           type: string
-          enum: [stale, cordoned, incompatible, provider_missing, provider_unavailable, capability_missing, label_mismatch, insufficient_memory, insufficient_cpu, port_conflict, instance_limit]
+          enum: [stale, cordoned, incompatible, provider_missing, provider_unavailable, capability_missing, label_mismatch, insufficient_memory, insufficient_cpu, port_conflict, instance_limit, noncompliance_unsupported]
         message: {type: string}
 
     UsageMetric:

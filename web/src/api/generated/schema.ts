@@ -7481,6 +7481,8 @@ export interface components {
              * @description The queued or leased operation, if any.
              */
             operationId?: string;
+            deviation?: components["schemas"]["InstanceDeviation"];
+            unenforced?: components["schemas"]["UnenforcedAction"];
             labels: components["schemas"]["Labels"];
             /** @description What the caller may do with this instance, including through a group. Only reading a single instance returns it. */
             permissions?: components["schemas"]["Permission"][];
@@ -8348,6 +8350,46 @@ export interface components {
             startedAt: string;
             /** Format: date-time */
             finishedAt?: string;
+            evidence?: components["schemas"]["AttemptEvidence"];
+        };
+        /** @description What the agent recorded about an attempt whose lease expired. It shows what happened, and changes neither the attempt nor the operation. Absent until the agent has delivered it. */
+        AttemptEvidence: {
+            /**
+             * @description `announced` when the agent began and no outcome has arrived, which means that it is still working or was interrupted. `ended` once it reported how the attempt ended.
+             * @enum {string}
+             */
+            phase: "announced" | "ended";
+            /**
+             * @description Present with `ended`.
+             * @enum {string}
+             */
+            status?: "succeeded" | "failed" | "cancelled";
+            /** @description `lease_expired` or `lease_lost` with `cancelled` means that the agent gave up before it changed the instance. */
+            code?: string;
+            /** Format: date-time */
+            receivedAt: string;
+        };
+        /** @description Why an instance runs a release that Runtime does not want on it. Its agent finished an operation after the lease had expired, and the operation has ended otherwise in the meantime, for example because its approval no longer counted. Runtime leaves the instance as it is. Deploying a release to the application settles it. */
+        InstanceDeviation: {
+            /**
+             * Format: uuid
+             * @description The release that the instance runs.
+             */
+            releaseId: string;
+            /** Format: uuid */
+            operationId: string;
+            /** Format: uuid */
+            deploymentId?: string;
+            state: components["schemas"]["OperationState"];
+            /** @description Why the operation ended, such as `approval_required`. */
+            code?: string;
+        };
+        /** @description The action for prolonged noncompliance that the instance's `loop` policy asks for and its provider cannot carry out. Saving such a policy and placing such an instance are refused, so this appears only after something else changed, such as the home of the application or the capabilities of the agent. */
+        UnenforcedAction: {
+            action: components["schemas"]["LoopResponse"];
+            provider: string;
+            /** @description The capabilities that the provider lacks. */
+            missing: string[];
         };
         OperationEvent: {
             attempt: number;
@@ -8434,7 +8476,7 @@ export interface components {
             /** Format: uuid */
             agentId: string;
             /** @enum {string} */
-            code: "stale" | "cordoned" | "incompatible" | "provider_missing" | "provider_unavailable" | "capability_missing" | "label_mismatch" | "insufficient_memory" | "insufficient_cpu" | "port_conflict" | "instance_limit";
+            code: "stale" | "cordoned" | "incompatible" | "provider_missing" | "provider_unavailable" | "capability_missing" | "label_mismatch" | "insufficient_memory" | "insufficient_cpu" | "port_conflict" | "instance_limit" | "noncompliance_unsupported";
             message: string;
         };
         /** @enum {string} */
@@ -9468,6 +9510,10 @@ export interface components {
         AuditOutcomeFilter: components["schemas"]["AuditOutcome"];
         /** @description Return records for this scope and everything beneath it. */
         AuditScopeFilter: string;
+        /** @description Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned. */
+        AuditGroupFilter: string;
+        /** @description Return records about this instance and its operations. */
+        AuditInstanceFilter: string;
         AuditRequestFilter: string;
         /** @description The earliest time to include. */
         AuditFromFilter: string;
@@ -15772,6 +15818,10 @@ export interface operations {
                 outcome?: components["parameters"]["AuditOutcomeFilter"];
                 /** @description Return records for this scope and everything beneath it. */
                 scopeId?: components["parameters"]["AuditScopeFilter"];
+                /** @description Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned. */
+                groupId?: components["parameters"]["AuditGroupFilter"];
+                /** @description Return records about this instance and its operations. */
+                instanceId?: components["parameters"]["AuditInstanceFilter"];
                 environmentId?: components["parameters"]["EnvironmentFilter"];
                 requestId?: components["parameters"]["AuditRequestFilter"];
                 /** @description The earliest time to include. */
@@ -15813,6 +15863,10 @@ export interface operations {
                 outcome?: components["parameters"]["AuditOutcomeFilter"];
                 /** @description Return records for this scope and everything beneath it. */
                 scopeId?: components["parameters"]["AuditScopeFilter"];
+                /** @description Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned. */
+                groupId?: components["parameters"]["AuditGroupFilter"];
+                /** @description Return records about this instance and its operations. */
+                instanceId?: components["parameters"]["AuditInstanceFilter"];
                 environmentId?: components["parameters"]["EnvironmentFilter"];
                 requestId?: components["parameters"]["AuditRequestFilter"];
                 /** @description The earliest time to include. */

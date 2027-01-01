@@ -1145,6 +1145,9 @@ export interface AuditFilter {
     readonly action?: string | undefined;
     readonly outcome?: Schema<"AuditOutcome"> | undefined;
     readonly scopeId?: string | undefined;
+    /** A group with everything in it, also what it only includes. */
+    readonly groupId?: string | undefined;
+    readonly instanceId?: string | undefined;
     readonly environmentId?: string | undefined;
     readonly requestId?: string | undefined;
     /** The earliest time to include. */
@@ -1247,7 +1250,7 @@ export function contentQuery(workspaceId: string, source: ContentSource) {
 
 /** Records of actions that belong to no workspace, such as sign-ins. Only installation administrators may read them. */
 export function installationAuditsQuery(filter: AuditFilter = {}) {
-    const {scopeId: _scope, environmentId: _environment, ...query} = filter;
+    const {scopeId: _scope, groupId: _group, instanceId: _instance, environmentId: _environment, ...query} = filter;
 
     return infiniteQueryOptions({
         queryKey: ["installation", "audit", query],

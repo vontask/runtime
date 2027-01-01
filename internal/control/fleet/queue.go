@@ -501,6 +501,12 @@ func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ende
 		return err
 	}
 
+	if !succeeded {
+		if err := reportContradiction(ctx, tx, operation); err != nil {
+			return err
+		}
+	}
+
 	return announceOperation(ctx, tx, operation)
 }
 

@@ -13,6 +13,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
 )
@@ -580,15 +581,15 @@ func admitLoop(
 		}
 	}
 
-	var needed []string
+	needed := enforcementNeeds(chosen.Noncompliance.Action)
 
-	switch chosen.Noncompliance.Action {
-	case generated.NoncomplianceShutdown:
-		needed = []string{string(protocol.CapabilityLifecycle)}
-	case generated.NoncomplianceQuarantine:
-		needed = []string{string(protocol.CapabilityLifecycle), string(protocol.CapabilityPorts)}
-	default:
+	if len(needed) == 0 {
 		return nil
+	}
+
+	// An instance placed at the same time then either waits for this policy or is seen here.
+	if err := fleet.LockPlacement(ctx, tx, workspace); err != nil {
+		return err
 	}
 
 	var unable bool
@@ -606,4 +607,55 @@ func admitLoop(
 	}
 
 	return nil
+}
+
+// enforcementNeeds lists what a provider must be able to do for the action.
+func enforcementNeeds(action generated.LoopResponse) []protocol.Capability {
+	switch action {
+	case generated.NoncomplianceShutdown:
+		return []protocol.Capability{protocol.CapabilityLifecycle}
+	case generated.NoncomplianceQuarantine:
+		return []protocol.Capability{protocol.CapabilityLifecycle, protocol.CapabilityPorts}
+	default:
+		return nil
+	}
+}
+
+// ResolveObligations implements fleet.Obligations.
+func ResolveObligations(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	positions []fleet.Position,
+) (map[uuid.UUID]fleet.Obligation, error) {
+	places := make([]LoopPlace, len(positions))
+
+	for index, position := range positions {
+		places[index] = LoopPlace{
+			Application: position.Application, Environment: position.Environment, Instance: position.Instance,
+		}
+	}
+
+	policies, err := ResolveLoop(ctx, source, workspace, places)
+
+	if err != nil {
+		return nil, err
+	}
+
+	owed := map[uuid.UUID]fleet.Obligation{}
+
+	for place, policy := range policies {
+		if len(policy.Rules) == 0 {
+			continue
+		}
+
+		// Every rule of a place has the same action.
+		action := policy.Rules[0].Settings.Noncompliance.Action
+
+		if needs := enforcementNeeds(action); len(needs) > 0 {
+			owed[place.Instance] = fleet.Obligation{Action: action, Needs: needs}
+		}
+	}
+
+	return owed, nil
 }

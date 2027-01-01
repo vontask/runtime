@@ -75,6 +75,7 @@ func New(api *client.Client, options Options) *sdk.Server {
 	link := &bridge{api: api, server: server, options: options}
 
 	link.catalogue()
+	link.grouping()
 	link.configuration()
 	link.drafting()
 	link.governance()

@@ -25,7 +25,8 @@ missed notification only adds delay.
 ## Placement
 
 An instance goes to an agent that reports, is not cordoned, has every label the target asks for, and has an available
-provider with the capabilities the release needs. The agent must also have enough unreserved memory, CPU, and host
+provider with the capabilities the release needs. The provider must also be able to carry out the `noncompliance` action
+of a `loop` policy that covers the instance. The agent must also have enough unreserved memory, CPU, and host
 ports, and its provider must have room for another instance. A host port counts as taken if an instance reserves it or
 was given it by the agent. Among those, the agent with the fewest instances of the target wins, then the one with the
 fewest instances overall.

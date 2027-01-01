@@ -543,6 +543,69 @@ func explainUnmet(unmet []generated.Requirement) string {
 	)
 }
 
+// explainHold says what is missing and why an approval that was given no longer counts. Reviewers' names are part of the
+// decision history, which everybody who can read the deployment can read as well.
+func explainHold(
+	ctx context.Context,
+	reader database.Source,
+	matter matter,
+	unmet []generated.Requirement,
+) (string, error) {
+	const statement = `
+		SELECT DISTINCT ON (d.actor_id) d.actor_id, d.person_id, d.actor_name,
+			CASE WHEN t.revoked_at IS NOT NULL THEN 'the token was revoked'
+				WHEN t.expires_at <= now() THEN 'the token expired'
+				WHEN m.user_id IS NULL THEN 'the reviewer left the workspace'
+				ELSE 'the reviewer may no longer review here' END
+		FROM decisions d LEFT JOIN tokens t ON t.id = d.actor_id
+		LEFT JOIN members m ON m.workspace_id = d.workspace_id AND m.user_id = d.person_id
+		WHERE d.deployment_id = $1 AND d.action = 'approved' AND d.content = $2
+		ORDER BY d.actor_id, d.id DESC`
+
+	message := explainUnmet(unmet)
+	rows, err := reader.Query(ctx, statement, matter.deployment, matter.content)
+
+	if err != nil {
+		return "", fmt.Errorf("read lapsed approvals: %w", err)
+	}
+
+	type approval struct {
+		reviewer reviewer
+
+		name string
+
+		cause string
+	}
+
+	given, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (item approval, err error) {
+		err = row.Scan(&item.reviewer.principal, &item.reviewer.person, &item.name, &item.cause)
+
+		return item, err
+	})
+
+	if err != nil {
+		return "", fmt.Errorf("read lapsed approvals: %w", err)
+	}
+
+	if len(given) == 0 {
+		return message, nil
+	}
+
+	eligible, err := findReviewers(ctx, reader, matter)
+
+	if err != nil {
+		return "", err
+	}
+
+	for _, item := range given {
+		if !slices.Contains(eligible, item.reviewer) {
+			message += fmt.Sprintf(" The approval by %s no longer counts, because %s.", item.name, item.cause)
+		}
+	}
+
+	return message, nil
+}
+
 func (policy policy) reference() generated.RequirementReference {
 	return generated.RequirementReference{PolicyID: policy.id, Version: policy.version}
 }

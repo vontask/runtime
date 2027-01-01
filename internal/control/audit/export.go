@@ -90,6 +90,10 @@ func (extract *extract) prepare(ctx context.Context, tx pgx.Tx, ring *keyring.Ri
 		return err
 	}
 
+	if err := extract.filter.resolve(ctx, tx, extract.chain); err != nil {
+		return err
+	}
+
 	current, _, err := readState(ctx, tx, extract.chain, "")
 
 	if err != nil {
@@ -334,7 +338,7 @@ func (handler *Handler) span(ctx context.Context, extract *extract, after int64)
 	statement := `
 		SELECT sealed.sequence, sealed.hash, ` + sealedColumns + `
 		FROM audit_seals sealed JOIN audits a ON a.id = sealed.audit_id LEFT JOIN scopes s ON s.id = a.scope_id
-		WHERE sealed.chain = $1 AND sealed.sequence > $14 AND sealed.sequence <= $15
+		WHERE sealed.chain = $1 AND sealed.sequence > $21 AND sealed.sequence <= $22
 			AND ` + owned(extract.chain) + " AND " + matching
 
 	if extract.chain == installation {

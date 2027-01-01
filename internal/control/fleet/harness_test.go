@@ -46,6 +46,7 @@ type world struct {
 	main    *tenant
 	// follows is where published configuration is applied by itself, which is nowhere unless a test says so.
 	follows *follows
+	owed    map[uuid.UUID]fleet.Obligation // by application
 }
 
 type tenant struct {
@@ -143,8 +144,22 @@ func newHandler(world *world, pool *pgxpool.Pool, judge fleet.Gate) *fleet.Handl
 	return fleet.NewHandler(pool, fleet.Options{
 		Loader: load, Reader: configuration.ReadBlob, Vault: vault{}, Clock: world.clock.read, Gate: judge,
 		Registries: shelf{}, Subscriptions: world.follows,
-		Refuse: audit.NewJournal(pool, slog.Default()).Refuse,
+		Obligations: world.oblige,
+		Refuse:      audit.NewJournal(pool, slog.Default()).Refuse,
 	})
+}
+
+// oblige answers for the applications that the test names.
+func (world *world) oblige(
+	_ context.Context, _ database.Source, _ uuid.UUID, positions []fleet.Position,
+) (map[uuid.UUID]fleet.Obligation, error) {
+	found := map[uuid.UUID]fleet.Obligation{}
+	for _, position := range positions {
+		if owed, exists := world.owed[position.Application]; exists {
+			found[position.Instance] = owed
+		}
+	}
+	return found, nil
 }
 
 func newWorld(t *testing.T) *world { return buildWorld(t, false) }
