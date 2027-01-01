@@ -7,9 +7,11 @@ import {Callout} from "@/ui/notice";
 interface ViolationProps {
     readonly title: string;
     readonly violations: readonly Schema<"Violation">[];
+    /** Names applications that are not in use. */
+    readonly nameFormer?: (scopeId: string) => string | undefined;
 }
 
-export function Violations({title, violations}: ViolationProps): ReactElement {
+export function Violations({title, violations, nameFormer}: ViolationProps): ReactElement {
     const {findScope, findEnvironment} = useWorkspace();
 
     return (
@@ -20,7 +22,7 @@ export function Violations({title, violations}: ViolationProps): ReactElement {
                     {violations.map(({code, message, path, applicationId, environmentId}, index) => {
                         const application = applicationId === undefined
                             ? undefined
-                            : findScope(applicationId)?.scope.name;
+                            : findScope(applicationId)?.scope.name ?? nameFormer?.(applicationId);
 
                         const environment = findEnvironment(environmentId)?.name;
 

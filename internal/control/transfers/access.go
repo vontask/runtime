@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -14,6 +15,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/sessions"
 )
 
 const codeForbidden = "forbidden"
@@ -116,20 +118,13 @@ func (handler *Handler) judge(
 // authorise repeats the checks that began the transfer in the name of its author, because the grant may have ended or
 // a policy may have been added.
 func (handler *Handler) authorise(ctx context.Context, source database.Source, transfer *Transfer) error {
-	const alive = `
-		SELECT EXISTS (
-			SELECT 1 FROM tokens WHERE id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()))`
+	// Begin lets the system be an author only for what the server has decided itself.
+	if transfer.Author.Kind == access.KindSystem {
+		return nil
+	}
 
-	if transfer.Author.Kind == access.KindToken {
-		var usable bool
-
-		if err := source.QueryRow(ctx, alive, transfer.Author.ID).Scan(&usable); err != nil {
-			return fmt.Errorf("read token: %w", err)
-		}
-
-		if !usable {
-			return fault.Forbidden("The token that began this transfer has been revoked or has expired.")
-		}
+	if err := Usable(ctx, source, transfer.Author); err != nil {
+		return err
 	}
 
 	ctx = access.Attach(ctx, transfer.Author)
@@ -138,11 +133,46 @@ func (handler *Handler) authorise(ctx context.Context, source database.Source, t
 		if err := admit(ctx, source, transfer.Workspace, end); err != nil {
 			return err
 		}
+
+		if end.Permission == access.FileRead || end.Permission == access.FileWrite {
+			paths, reveal, err := sessions.FileAccess(ctx, source, transfer.Workspace, end.Instance)
+
+			if err != nil {
+				return err
+			}
+
+			if !slices.Equal(end.Details.Protected, paths) || (end.Details.Reveal && !reveal) {
+				return fault.Forbidden("File access changed. Begin a new transfer.")
+			}
+		}
 	}
 
 	_, err := handler.judge(ctx, source, transfer.Workspace, &transfer.Target)
 
 	return err
+}
+
+// Usable refuses a token that has been revoked or has expired since it began something. Other authors only lose grants.
+func Usable(ctx context.Context, source database.Source, author access.Principal) error {
+	const statement = `
+		SELECT EXISTS (
+			SELECT 1 FROM tokens WHERE id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()))`
+
+	if author.Kind != access.KindToken {
+		return nil
+	}
+
+	var usable bool
+
+	if err := source.QueryRow(ctx, statement, author.ID).Scan(&usable); err != nil {
+		return fmt.Errorf("read token: %w", err)
+	}
+
+	if !usable {
+		return fault.Forbidden("The token that began this transfer has been revoked or has expired.")
+	}
+
+	return nil
 }
 
 // withdrawn reports whether an error of authorise means that the author has lost the permission.

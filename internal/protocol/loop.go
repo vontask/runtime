@@ -7,6 +7,9 @@ import (
 	"github.com/vontask/runtime/internal/ledger"
 )
 
+// PathObservations is where agents report live changes.
+const PathObservations = "/agent/v1/observations"
+
 // CapabilityLoop detects live changes, applies the policy bundle, and searches for unmanaged files.
 const CapabilityLoop Capability = "loop"
 

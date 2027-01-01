@@ -68,7 +68,9 @@ func (cli *console) retained() *cobra.Command {
 				params.AgentID = &found
 			}
 
-			return func(*int, *string) (*http.Response, error) {
+			return func(limit *int, cursor *string) (*http.Response, error) {
+				params.Limit, params.Cursor = limit, cursor
+
 				return api.ListRetainedData(ctx, space, params)
 			}, nil
 		})

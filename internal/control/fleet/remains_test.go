@@ -177,6 +177,40 @@ func TestCrashesAreKeptAndBounded(t *testing.T) {
 	}
 }
 
+func TestRetainedDataHasPages(t *testing.T) {
+	world := newWorld(t)
+	main := world.main
+	agent := main.enrol(t, "one", 100*mebibyte)
+	main.serving(t, 3, 1, agent)
+	var left []protocol.Retained
+	for _, instance := range main.instances(t) {
+		left = append(left, protocol.Retained{InstanceID: instance.ID.String(), Files: true})
+	}
+	main.scale(t, 0, 1)
+	world.reconcile(t)
+	drain(t, agent)
+	agent.submit(t, protocol.Report{Retained: left})
+	// Instances that were removed at the same moment still have one order.
+	world.exec(t, "UPDATE instances SET removed_at = date_trunc('second', removed_at) WHERE removed_at IS NOT NULL")
+	seen := map[uuid.UUID]bool{}
+	path := "/retained-data?limit=2"
+	first := call[generated.RetainedDataPage](t, main, 200, http.MethodGet, path, nil)
+	if len(first.Items) != 2 || first.NextCursor == nil {
+		t.Fatalf("the first page is %+v", first)
+	}
+	second := call[generated.RetainedDataPage](t, main, 200, http.MethodGet, path+"&cursor="+*first.NextCursor, nil)
+	if len(second.Items) != 1 || second.NextCursor != nil {
+		t.Fatalf("the second page is %+v", second)
+	}
+	for _, item := range append(first.Items, second.Items...) {
+		seen[item.InstanceID] = true
+	}
+	if len(seen) != 3 {
+		t.Errorf("%d instances are listed", len(seen))
+	}
+	main.refuse(t, "invalid_request", http.MethodGet, "/retained-data?cursor=nonsense", nil)
+}
+
 func TestDataOfRemovedInstancesIsDeletedOnlyOnRequest(t *testing.T) {
 	world := newWorld(t)
 	main := world.main
@@ -190,7 +224,7 @@ func TestDataOfRemovedInstancesIsDeletedOnlyOnRequest(t *testing.T) {
 	}, {InstanceID: uuid.NewString()}, {InstanceID: "nonsense"}}}
 	list := func() []generated.RetainedData {
 		t.Helper()
-		return call[generated.RetainedDataList](t, main, 200, http.MethodGet, "/retained-data", nil).Items
+		return call[generated.RetainedDataPage](t, main, 200, http.MethodGet, "/retained-data", nil).Items
 	}
 
 	// An agent cannot declare the data of an instance that still exists as left behind.

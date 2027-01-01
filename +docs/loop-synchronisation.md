@@ -153,6 +153,13 @@ a semantic patch, restored source content, or a reason for withholding.
 The origin is `session` with the person who edited the file through Runtime, or `unknown`. An agent never guesses an
 author.
 
+The server examines received content again with `internal/sensitive` and the detection rules in force, because an agent
+may be older than both. A credential that it finds is replaced by a reference before anything is stored. If it cannot be
+separated from the rest, the change is stored as `withheld` without its content. A value that the release already
+contains as plain text is left alone.
+
+The content of a change is removed 30 days after its decision, and the record of a replaced one after 180 days.
+
 The response acknowledges exactly the paths and digests that were stored. The agent keeps anything else and sends it
 again. Repeating an observation changes only its latest time and count. The server ignores observations with an older
 placement, and compares one made against an earlier release with that release.
@@ -179,7 +186,9 @@ recorded once with its reason, audited, and published as an event.
 
 People decide with `POST /workspaces/{workspaceId}/loop/decisions`, for any number of changes at once: `publish`,
 `propose`, `restore`, `keep`, or `retry`. `publish` and `propose` use the caller's own permissions and pass the gate as
-the caller. Every decision takes a reason.
+the caller. Every decision takes a reason. The content of a change needs `file.read`, and a [protected
+path](change-governance.md) hides it as in a file session. Whoever may not read such a file cannot publish or propose it
+either. What a policy lets Loop publish by itself is unaffected.
 
 ## Turning a change into configuration
 
@@ -189,7 +198,13 @@ about other applications. In a format with semantic patches, a change amends the
 
 The change is merged three ways, between the source of the release it was observed against, the current source, and the
 live content. Different keys combine. If both sides changed the same place, the change is a `conflict` and no side wins.
+If Loop has already published an earlier edit of the same file on the same instance, and no newer release has replaced it
+there, that edit takes the place of the release in the comparison. Somebody can therefore keep editing a file, or take
+back a part of an edit, before the next deployment.
 A change that the source already contains is `published` with the revision that contains it, and no revision is created.
+
+For a file that is gone, the entry at the destination is removed, which brings an inherited file back. If the destination
+has no entry, an exclusion hides the inherited file for this application only.
 
 A change to mandatory configuration of an ancestor is `held` with `mandatory_configuration`. A result that fails
 validation is `held` with the violations. Independent changes continue.
@@ -292,15 +307,63 @@ The signed policy bundle also carries rulings: for one instance and path with an
 open proposal gives `keep`, unless policy restores during review. A rejected proposal gives the follow-up of the policy.
 A suspension gives `keep` for everything. A ruling never applies to content with another digest.
 
+A ruling or suspension enters the bundle in the transaction that records it, so the agent never sees one that was undone.
+
 `disconnected-operation.md` defines how the agent verifies the bundle and how age limits it.
 
 ## Applying published configuration
 
-With `apply` set to `live`, every revision that changes an application's managed files is released and deployed at once,
-whoever published it. The deployment passes the deployment gate. It replaces files while the application keeps running,
-so it is used only if the new release differs from the active one in nothing but files. Any other difference waits for
-an ordinary deployment and is reported as `restart_required`. An application that reads its files only on start needs a
-lifecycle hook to reload them.
+With `apply` set to `live`, every revision that changes an application's managed files is released and deployed within a
+few seconds, whoever published it. The deployment passes the deployment gate, so it waits for an approval where a policy
+requires one. It replaces files while the application keeps running and is therefore used only if the new release
+differs from the active one in nothing but files. An application that reads its files only on start has to be told to
+read them again, for which `deployment-rollouts.md` describes a hook.
+
+Runtime compares the active release with the newest revision when either of them changes, and looks again at targets
+that are waiting or blocked. Several revisions published in quick succession, or while a deployment is running, become
+one deployment of the newest. Turning `live` on also applies revisions that were published since the last deployment.
+
+The release and the deployment are created by the system under the name `Runtime Loop`, which holds no role. Its only
+authority is the policy, which is read again in the transaction that creates them. A deployment always covers all
+instances of an application in an environment, so a policy for a single instance cannot turn `live` on. When the policy
+no longer applies, or the environment is archived, a deployment that still waits for approval is cancelled.
+
+Every changed file must be covered by `live`. A file also counts as changed when a variable that its template uses has a
+new value, including a new version of a secret. A new secret version is picked up by the next revision and never causes
+a deployment by itself.
+
+The target shows the outcome in `live`:
+
+| State | Code | Meaning |
+| --- | --- | --- |
+| `current` | | The active release has everything that the newest revision contains |
+| `applying` | | A live deployment is in progress |
+| `waiting` | `release_missing` | The application has never been deployed here, which a person has to do once |
+| `waiting` | `deployment_running` | Another deployment has to finish first |
+| `waiting` | `approval_required` | The live deployment waits for approval |
+| `waiting` | `instance_unavailable` | An instance is not placed, not reachable, not ready, busy, or on another release |
+| `paused` | `deployment_succeeded`, `deployment_failed`, `deployment_cancelled` | A deployment that was requested when this configuration had already been published takes precedence |
+| `blocked` | `restart_required` | The revision changes the workload, a variable it uses, or a binary, which `path` then names, or the application defines an `upgrade` procedure |
+| `blocked` | `path_manual` | A changed file, named in `path`, is not covered by `live` |
+| `blocked` | `agent_unsupported` | An agent is too old and would restart the application |
+| `blocked` | `loop_suspended` | Loop is suspended after a [loss](#safeguards), so only an ordinary deployment applies changes |
+| `blocked` | `release_invalid` | The configuration does not resolve |
+| `blocked` | Code of the gate | A policy refuses the deployment |
+
+A blocked revision creates neither a release nor a deployment, not even for the files that could have been replaced,
+because a release is always applied whole. Entering this state is recorded in the audit log and announced as the event
+`target.live_blocked`.
+
+**Decisions of people come first.** Every deployment remembers the newest revision at the time it was requested. Live
+application leaves the target alone until a later revision changes what the application would receive. A rollback to an
+earlier release therefore stays in place, and a revision that failed, was cancelled, or was rejected is not tried again.
+A later revision that changes only other applications does not end the pause. To continue without a new revision, deploy
+the newest one.
+
+**Formatting is not preserved.** When a published live edit comes back to the instance it was made on, a file that is
+identical to the release byte for byte is not written, so its modification time stays the same. A file with the same
+meaning but another formatting is replaced once, after a backup. Ownership and baselines compare digests, and only the
+application's own parser could say whether two formattings mean the same to it.
 
 ## Discovery
 
@@ -333,8 +396,9 @@ the text, or a secret value of the release appears where detection expects none,
 larger files, logs, databases, and session data are listed with the reason. In a larger file, only the first 64 KiB are
 examined for credentials. A folder that holds a game world is listed as one entry, and nothing inside it is examined.
 
-The control plane judges every file again. It withholds text in which it still finds a credential, since the agent may
-be older than its own rules, and refuses an inventory of an earlier placement. Collected content is encrypted together
+The control plane judges every file again, with the detection policies in force, when it stores the file and when
+somebody imports it. It withholds text in which it still finds a credential, since the agent may be older than its own
+rules, and refuses an inventory of an earlier placement. Collected content is encrypted together
 with its findings and expires seven days after a search last found it. Lists need `instance.read`. The text needs
 `file.read` and `config.read` as well, and every reading is audited. The largest folders are listed for each instance,
 so that a pattern can be corrected.
@@ -352,8 +416,14 @@ Each file of a request is decided on its own. Files for the same place must have
 refused with `content_differs`. A path that the published configuration already has is refused with `path_managed`. A
 file with credentials is refused with `credentials_detected` until its credentials have become secrets.
 
-A binary can be imported as well, as a reference to an asset with the same digest. If asset storage does not have it,
-the result is `needs_upload`. The file is uploaded first, and the draft receives it once the upload has been verified.
+A binary can be imported as well, as a reference to an asset with the same digest. If there is none that the caller can
+refer to, the import requests the content for an asset at the destination, named after the file, as `asset-storage.md`
+describes. The result is `needs_upload`, and the file shows in `upload` whether the content is wanted, stored, or
+failed. The caller imports the file again once it is stored. A new draft is created only when a file goes into it, and
+dismissing the file ends its upload.
+
+A path that a `protected` policy hides from the caller stays listed. Its text can be neither read nor imported, which is
+refused with `secret_protected`.
 
 ## Automatic adoption
 

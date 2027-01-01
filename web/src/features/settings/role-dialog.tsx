@@ -1,10 +1,10 @@
-import {useMutation, useQueryClient} from "@tanstack/react-query";
+import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
 import type {Permission} from "@/api/access";
 import {api, unwrap, type Schema} from "@/api/client";
-import {principalQuery} from "@/api/queries";
+import {principalQuery, rolesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {Dialog, Form} from "@/ui/dialog";
@@ -33,6 +33,7 @@ export function RoleDialog({role, onClose}: DialogProps): ReactElement {
     const [description, setRoleDescription] = useState(role?.description ?? "");
     const [chosen, setChosenPermissions] = useState<ReadonlySet<Permission>>(() => new Set(role?.permissions));
     const client = useQueryClient();
+    const roles = useQuery(rolesQuery(id));
     const others: readonly Permission[] = listOthers(role);
     const permissions: Permission[] = [...chosen];
     const before: ReadonlySet<Permission> = new Set(role?.permissions);
@@ -134,13 +135,21 @@ export function RoleDialog({role, onClose}: DialogProps): ReactElement {
                         <fieldset key={label} className="min-w-0">
                             <legend className="mb-1 font-medium">{label}</legend>
                             {items.map(([permission, text]) => (
-                                <Checkbox
-                                    key={permission}
-                                    label={text}
-                                    checked={chosen.has(permission)}
-                                    disabled={!can(permission) && !chosen.has(permission)}
-                                    onChange={included => toggle(permission, included)}
-                                />
+                                <div key={permission}>
+                                    <Checkbox
+                                        label={text}
+                                        checked={chosen.has(permission)}
+                                        disabled={!can(permission) && !chosen.has(permission)}
+                                        onChange={included => toggle(permission, included)}
+                                    />
+                                    {chosen.has(permission) && roles.data?.warnings?.map(item => (
+                                        item.permission === permission && (
+                                            <p key={permission} className="mb-2 ml-6 text-note text-ink-soft">
+                                                {item.message}
+                                            </p>
+                                        )
+                                    ))}
+                                </div>
                             ))}
                         </fieldset>
                     ))}

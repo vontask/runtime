@@ -31,6 +31,9 @@ type Arrival struct {
 	// Path says where the file comes from, for people.
 	Path string
 
+	// Instance is set when the file belongs to an instance.
+	Instance uuid.UUID
+
 	// Source identifies the content where it comes from. Its SHA-256 digest is not known yet.
 	Source string
 }
@@ -158,23 +161,25 @@ func (handler *Handler) ReuseArrival(
 		return Published{}, false, fmt.Errorf("read asset version: %w", err)
 	}
 
-	id, version, created, err := appendVersion(ctx, tx, upload{
+	found := upload{
 		workspace: arrival.Workspace, scope: arrival.Scope, name: arrival.Name, label: arrival.Label, digest: digest,
 		size: arrival.Size,
-	}, &content)
+	}
+
+	if arrival.Instance != uuid.Nil {
+		found.instance = &arrival.Instance
+	}
+
+	id, version, created, err := appendVersion(ctx, tx, found, &content)
 
 	if err != nil {
 		return Published{}, false, err
 	}
 
-	return Published{Asset: id, Version: version}, true, audit.Write(ctx, tx, audit.Record{
-		Workspace: arrival.Workspace,
-		Action:    "asset.published",
-		Kind:      "asset",
-		Resource:  id,
-		Scope:     arrival.Scope,
-		Details: map[string]any{
-			"name": arrival.Name, "version": version, "digest": digest, "size": arrival.Size, "created": created,
-		},
-	})
+	found.asset, found.version = &id, &version
+
+	record := found.describe("asset.published")
+	record.Details["created"] = created
+
+	return Published{Asset: id, Version: version}, true, audit.Write(ctx, tx, record)
 }

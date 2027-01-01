@@ -181,6 +181,9 @@ type Handler struct {
 
 	// arrivals wakes a verifier when an upload has been completed at this server.
 	arrivals chan struct{}
+
+	// landings wakes the loop that finishes objects when an agent has sent the last part to this server.
+	landings chan struct{}
 }
 
 func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
@@ -202,7 +205,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		client: &http.Client{Transport: transport}, closing: options.Closing,
 		logger: options.Logger, publishers: map[string]Publisher{}, signals: newSwitchboard(pool),
 		slots: newSlots(limits.Slots), desks: map[uuid.UUID]*desk{}, queues: map[uuid.UUID]int{},
-		arrivals: make(chan struct{}, 1),
+		arrivals: make(chan struct{}, 1), landings: make(chan struct{}, 1),
 	}
 
 	if limits.Rate > 0 {
@@ -231,6 +234,8 @@ func (handler *Handler) Run(ctx context.Context) {
 	for range verifiers {
 		tasks.Go(func() { handler.verify(ctx) })
 	}
+
+	tasks.Go(func() { handler.land(ctx) })
 
 	tasks.Go(func() {
 		every(ctx, watchInterval, func() {

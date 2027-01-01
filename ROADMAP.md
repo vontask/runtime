@@ -77,6 +77,9 @@ tasks, and CI runs every suite on `main`.
 - [x] Impact-based authorisation for shared configuration
 - [x] Workspace isolation enforced by queries and by database constraints
 - [x] Custom roles and separate control of mandatory configuration
+- [ ] **Partial:** Separate permissions for secret metadata, use, management, disclosure, and declassification.
+  Conversion, intake exceptions, and detection rules still need to enforce declassification
+- [x] Warnings on roles and grants that can let people run code with application credentials
 - [x] Single sign-on through OpenID Connect
 - [x] Second factor for password accounts, and recovery of a lost password or factor
 - [x] API tokens limited to chosen network addresses
@@ -96,7 +99,7 @@ revoked principal, and none of them can read or change protected data.
 - [x] Hierarchical groups and applications that can be renamed and moved safely
 - [x] Targets holding replicas, provider, placement, and active release
 - [x] Instances with separate desired and observed state
-- [ ] Archival and deletion with retained history
+- [x] Archival, restoration, and deletion of applications and groups, with retained history
 - [ ] Configurable promotion paths between environments, including branches
 
 **Complete when** a workspace with hundreds of applications can be created, reorganised, and operated without losing
@@ -106,7 +109,7 @@ history or changing permissions unexpectedly.
 
 - [x] Drafts with atomic publication and entry-level conflict detection
 - [x] Immutable revisions with history and diffs
-- [ ] Revert to an earlier revision as a new revision
+- [x] Revert to an earlier revision, or undo one, as a new revision
 - [x] Layered resolution across scopes and environments with recorded provenance
 - [x] Selectors, exclusions, and mandatory entries
 - [x] Impact preview of every affected application before publication
@@ -128,7 +131,8 @@ history or changing permissions unexpectedly.
 - [x] Encrypted secrets with immutable versions and audited reveal
 - [x] Secret rotation that identifies affected applications and creates their releases
 - [x] Master key rotation without downtime
-- [ ] Shared detection of credentials, with inherited rules, mappings, and exceptions
+- [ ] **Partial:** Shared detection of credentials, with inherited rules, mappings, and exceptions. The inherited rules
+  can be managed through the API and CLI, but the shared detector does not exist yet
 - [ ] Credentials caught in files, patches, variables, imports, and uploads before they are stored
 - [ ] Conversion of variables into secrets and back, one at a time and in bulk
 - [ ] External secret stores
@@ -187,7 +191,8 @@ with the CLI, without either using an undocumented endpoint.
 - [x] A broken audit chain restarted under review, with the break kept visible
 - [x] Audit sealing that continues after a database restore or master key change
 - [x] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
-- [ ] Signed policy bundles retained by agents, with freshness limits
+- [ ] **Partial:** Signed policy bundles retained by agents, with freshness limits. The server builds, renews, signs,
+  and serves them. Agents do not read them yet
 - [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
 - [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
 - [x] Audit delivery to HTTPS endpoints, and to a file or standard output for log collectors
@@ -217,6 +222,7 @@ needs no additional steps.
 - [x] Versioned asset references in releases
 - [x] Integrity verification and bounded agent caches
 - [x] Reachability-based garbage collection with a grace period
+- [x] Live files of an instance uploaded as assets at the server's request, resumable and searched for secrets first
 
 **Complete when** a multi-gigabyte release deploys without passing through the control plane, and collection under
 concurrent publication never removes a reachable object.
@@ -258,15 +264,17 @@ release that never becomes ready stops within its configured limits.
 
 ## 12. Telemetry and external automation
 
-- [ ] Documented OpenAPI contract with structured errors and pagination
+- [x] Documented OpenAPI contract with structured errors and pagination, which every server returns
 - [x] Resumable event stream
 - [x] Capacity, reservations, pending demand, constraints, and machine health for external provisioners
 - [x] Signed webhooks with event identity, retry, delivery history, and secret rotation
 - [ ] Email notices for events a person chooses
 - [x] Prometheus metrics for the control plane and agents
 - [x] CPU, memory, disk, and network use per instance and machine, explicitly unknown where a provider cannot measure it
-- [ ] Custom application metrics with unit, source, time, and freshness
-- [ ] API compatibility policy and generated SDKs
+- [x] Custom application metrics with unit, source, time, and freshness, summarised over applications, groups, and workspaces
+- [x] API compatibility policy, and a check that names breaking changes since the last published contract
+- [x] Go SDK with structured errors, page iteration, idempotency keys, and repetition of safe requests
+- [ ] **Partial:** TypeScript SDK. Types can be generated from the contract of a server, but there is no package
 - [ ] Reference external provisioner
 
 **Complete when** the reference provisioner can detect unmet demand, enrol a machine, and see the pending instance
@@ -275,24 +283,30 @@ placed using only public interfaces.
 ## 13. Loop and discovery
 
 - [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. The
-  policies, their combination, and their management through the API and CLI work. The dashboard lists them but cannot
-  create or edit them, and nothing acts on them yet
+  policies, their combination, their management through the API and CLI, and what the control plane does with a reported
+  change work. The dashboard lists them but cannot create or edit them, and agents do not act on them yet
 - [ ] **Partial:** Baselines and change detection on the agent. The deployment engine finds changed files, compares them
   with their baseline, and restores them with a backup. The agent does not call it yet
-- [ ] Inbound application of published configuration without a restart
-- [ ] Live edits returned as scoped patches with provenance
+- [x] Inbound application of published configuration without a restart
+- [ ] **Partial:** Live edits returned as scoped patches with provenance. The control plane accepts observations and
+  publishes or proposes them as patches that keep inheritance. Agents do not send observations yet
 - [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
-  and secrets are withheld. Nothing is sent or published yet
-- [ ] Ownership when several instances edit one resource
-- [ ] Conflict, churn, oscillation, and destructive-change protection
-- [ ] Observable decisions and deferred changes
+  and secrets are withheld. The control plane examines what it receives once more. Agents send nothing yet
+- [ ] **Partial:** Ownership when several instances edit one resource. Equal edits count once and different ones are a
+  conflict, but agents report none yet
+- [ ] **Partial:** Conflict, churn, oscillation, and destructive-change protection. All of it works in the control plane
+  and suspends live application as well. Agents do not report changes or losses yet
+- [ ] **Partial:** Observable decisions and deferred changes. The API, CLI, MCP server, events, and metrics show them and
+  people can decide. The dashboard does not yet
 - [ ] **Partial:** Discovery of unmanaged files with metadata, limits, and sensitive-file detection. The search, intake,
-  storage, API, CLI, and MCP tools work. Agents receive no policy bundles yet, so none searches outside tests, and the
-  dashboard has no page for it
+  storage, API, CLI, and MCP tools work. Agents do not fetch their policy bundles yet, so none searches outside tests,
+  and the dashboard has no page for it
 - [ ] **Partial:** Reviewed adoption of discovered files. An import creates a draft for an application, a group, or the
-  workspace, and a release resolves it. Files with credentials are refused, and binaries need an asset in storage
+  workspace, and a release resolves it. A binary is requested for asset storage first. Files with credentials are
+  refused, and agents do not send binaries before they fetch their policy bundles
 - [ ] Automatic adoption of new files where policy asks for it
-- [ ] Changed and discovered binaries in asset storage
+- [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works and policy bundles ask for it, but
+  agents do not act on bundles yet. The import of a discovered file requests an upload, and no Loop change does
 - [ ] Adoption of detected credentials as secrets, with references left in the configuration
 
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or
@@ -484,6 +498,9 @@ The API document and the ledger of audit actions are shared. The first workstrea
 #### Console, files, and automation
 
 - [x] Live console, commands, and searchable history with retention
+- [ ] **Partial:** Filtering of known values before console recording. Verify provider reconnections, rotation during
+  deployment, and sustained output with many secrets
+- [x] Masked file previews and checks at the source of inherited secrets in observed and desired releases
 - [ ] Live and historical resource use for each instance
 - [x] File browsing and editing that shows which paths Runtime manages
 - [x] Uploads, downloads, compression, and extraction
@@ -492,9 +509,13 @@ The API document and the ledger of audit actions are shared. The first workstrea
   itself never depends on it
 - [ ] Personal SSH keys for file access
 - [ ] Fetching a remote file into an instance, with internal addresses refused
-- [ ] Data paths a template or administrator protects from delegated users
+- [x] Inherited protected paths across listings, downloads, links, moves, archives and instance file transfers
+- [ ] Connect search, copy, mode changes and SFTP to inherited path protection when those operations land
+  - Connect `Tree.Copy` at both ends, `Tree.SetMode`, and `Tree.Search` before matching names or reading content
+  - Apply the same session checks to SFTP `Filelist`, `Lstat`, `RealPath`, `Fileread`, `Filewrite`, `Filecmd`, and
+    `PosixRename`. Keep `Readlink` refused and recheck open handles after policy changes
 - [x] Live file changes subject to ownership, permissions, and governance
-- [ ] Live file changes subject to Loop
+- [ ] **Partial:** Live file changes subject to Loop. The control plane handles them, but agents do not report them yet
 - [x] Console and file screens in the dashboard
 - [ ] Backups with schedules, retention, verification, and restoration, moved by the transfer subsystem
 - [ ] Backups protected from retention and removal
@@ -612,18 +633,19 @@ capabilities they describe, so this milestone advances with every other one.
 
 **Infrastructure**
 
-- [ ] A documentation site built from `docs/` with search, navigation, both themes, and the Vontask design
+- [x] A documentation site built from `docs/` with search, navigation, both themes, and the Vontask design
 - [ ] Publication at `vontask.com/docs/runtime` from a checked commit on `main`
 - [ ] Documentation of each release beside that of the development version
-- [ ] Visible status for available, experimental, and planned capabilities
+- [x] Visible status for available, experimental, and planned capabilities
 
 **Reference and checks**
 
-- [ ] API reference generated from `api/openapi.yaml`
-- [ ] CLI reference generated from the command definitions
+- [x] API reference generated from `api/openapi.yaml`
+- [x] CLI reference generated from the command definitions
 - [ ] Reference for configuration schemas, permissions, events, metrics, limits, and error codes from their sources
-- [ ] Examples of configuration, requests, and commands checked against their schemas
-- [ ] Checks for links, anchors, descriptions, and accessibility in continuous integration
+- [x] Examples of configuration, requests, and commands checked against their schemas
+- [ ] Checks for links, anchors, descriptions, and accessibility in continuous integration. **Implemented:** `task
+  docs:check` passes locally and the `docs` job runs it; the job has not run in continuous integration yet
 - [ ] Published compatibility rules for the API, CLI, agents, and stored data
 
 **Content**
@@ -631,11 +653,13 @@ capabilities they describe, so this milestone advances with every other one.
 - [ ] Getting started: introduction, installation, first deployment, and coming from Pterodactyl or Pelican
 - [ ] Concepts: workspaces, groups, applications, instances, environments, inheritance, revisions, and releases
 - [ ] Configuration: files, patches, variables, secrets, assets, templates, resolution, and provenance
+- [ ] Explain protected paths, masked previews, role warnings and the limits of redaction in the public access guide
 - [ ] Deployment: releases, rollouts, readiness, hooks, rollback, recovery, and each provider
 - [ ] Applications: limits, networking, console, files, and native hosting
 - [ ] Loop: policies, ownership, conflicts, safeguards, discovery, and worked examples
 - [ ] Fleet: placement, moving and cloning, backups, workflows, datastores, and monitoring
 - [ ] Security: sign-in, permissions, approvals, the audit log, agent trust, and disconnected operation
+- [ ] Secret permissions, migration of custom roles, and the limits of redaction when applications run arbitrary code
 - [ ] Integrations: continuous integration, webhooks, object storage, panels, and MCP
 - [ ] Troubleshooting by symptom, with every error code that people can meet
 - [ ] Complete examples for a web service, a worker, a chat bot, a scheduled job, and a game server

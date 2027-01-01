@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -315,5 +317,56 @@ func TestChangedSourceEndsTheTransfer(t *testing.T) {
 
 	if len(plane.results) != 1 || plane.results[0].Code != CodeChanged {
 		t.Fatalf("results = %+v", plane.results)
+	}
+}
+
+// rewritten is a file that somebody truncates and fills again while it is read.
+type rewritten struct {
+	reads int
+}
+
+func (file *rewritten) Read(buffer []byte) (int, error) {
+	file.reads++
+
+	if file.reads == 2 {
+		return 0, io.EOF
+	}
+
+	return min(len(buffer), 4), nil
+}
+
+func TestSenderFailsWhenAPartEndsEarly(t *testing.T) {
+	watched := watch(t.Context())
+
+	defer watched.stop()
+
+	content := &paced{watched: watched, runner: &Runner{}, content: &rewritten{}, remaining: 8}
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+	}))
+
+	defer server.Close()
+
+	limited, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+
+	defer cancel()
+
+	request, err := http.NewRequestWithContext(limited, http.MethodPut, server.URL, content)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	request.ContentLength = 8
+	response, err := server.Client().Do(request)
+
+	if err == nil {
+		_ = response.Body.Close()
+	}
+
+	var fault *Fault
+
+	if !errors.As(err, &fault) || fault.Code != CodeChanged {
+		t.Fatalf("the request ended with %v", err)
 	}
 }

@@ -227,6 +227,11 @@ func sample(reference *openapi3.SchemaRef) any {
 			object[name] = sample(schema.Properties[name])
 		}
 
+		// A refusal makes a command fail, and this value stands for success.
+		if _, answers := object["accepted"]; answers {
+			object["accepted"] = true
+		}
+
 		return object
 	case schema.Type.Is("array"):
 		return []any{sample(schema.Items)}

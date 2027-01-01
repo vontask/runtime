@@ -289,7 +289,9 @@ type engine struct {
 	onPrepare func(context.Context, Spec) error
 	onStart   func(context.Context, string) error
 	// onEffect runs before and after every change the provider makes.
-	onEffect   func(string)
+	onEffect func(string)
+	// address is where the ports of every instance answer.
+	address    string
 	running    int
 	concurrent int
 }
@@ -450,6 +452,16 @@ func (fake *engine) Ready(_ context.Context, spec Spec, observation Observation)
 	}
 
 	return nil
+}
+
+func (fake *engine) Reach(context.Context, string, string, Observation) (string, error) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if fake.address == "" {
+		return "", errors.New("no port")
+	}
+
+	return fake.address, nil
 }
 
 func (fake *engine) Remove(_ context.Context, instance string) error {

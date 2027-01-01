@@ -380,7 +380,9 @@ func (cli *console) fileImport() *cobra.Command {
 				return err
 			}
 
-			cli.note("Draft: %s", result.value.DraftID)
+			if result.value.DraftID != nil {
+				cli.note("Draft: %s", *result.value.DraftID)
+			}
 
 			rows, refused := outcomeRows(result.value.Items)
 

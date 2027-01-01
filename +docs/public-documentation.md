@@ -104,6 +104,8 @@ description or status, and an accessibility violation. Links to other sites are 
 failures must not block a change.
 
 Code blocks that hold Runtime configuration, API requests, or commands are marked, so that the checks can read them.
+An example of a patch shows the document before and after it, marked `patch-base` and `patch-result`. The check applies
+the patch with the product's own code and compares the result. `text patch-error` instead names the error it must cause.
 
 ## Keeping pages current
 
@@ -114,6 +116,8 @@ a missing one.
 ## Build contract
 
 `pnpm -C docs install --frozen-lockfile` and `pnpm -C docs build` are the whole interface to the website.
-They need Node 24, the Go version in `go.mod`, and no running service. The result is `docs/dist`, whose `index.html` is the page at
-`/docs/runtime`. It also holds `404.html` and `csp.json`, which lists the hashes of every inline script under `scripts`,
-so that the website can allow exactly those.
+They need Node 24, the Go version in `go.mod`, and no running service. The result is `docs/dist`, whose `index.html`
+is the page at `/docs/runtime`. It also holds `404.html` and `csp.json`, which lists the hashes of every inline script
+under `scripts`, so that the website can allow exactly those. Style sheets load icons as files and never as `data:`
+addresses, because the website allows images from its own address only. The checks serve the site under the same
+policy.

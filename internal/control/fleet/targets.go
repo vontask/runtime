@@ -21,8 +21,12 @@ import (
 func describeTargets() string {
 	return `
 		SELECT t.id, t.application_id, t.environment_id, t.replicas, t.provider, t.labels, t.max_unavailable,
-			t.active_release_id, t.updated_at, counts.pending, counts.running, counts.ready, counts.unknown
+			t.active_release_id, t.updated_at, counts.pending, counts.running, counts.ready, counts.unknown,
+			CASE WHEN l.target_id IS NOT NULL THEN json_strip_nulls(json_build_object('state', l.state,
+				'revision', l.revision, 'code', l.code, 'message', l.message, 'path', l.path,
+				'deploymentId', l.deployment_id, 'updatedAt', l.updated_at)) END
 		FROM targets t
+		LEFT JOIN live_applications l ON l.target_id = t.id
 		CROSS JOIN LATERAL (
 			SELECT count(*) FILTER (WHERE i.agent_id IS NULL) AS pending,
 				count(*) FILTER (WHERE ` + trustCondition(1) + ` AND o.state IN ('running', 'managed')) AS running,
@@ -42,6 +46,7 @@ func (handler *Handler) ListTargets(
 	statement := describeTargets() + `
 		WHERE t.workspace_id = $2 AND ($3::uuid IS NULL OR t.id > $3)
 			AND ($4::uuid IS NULL OR t.application_id = $4) AND ($5::uuid IS NULL OR t.environment_id = $5)
+			AND ($4 IS NOT NULL OR EXISTS (SELECT 1 FROM scopes s WHERE s.id = t.application_id AND s.archived_at IS NULL))
 			AND ` + access.Clause("t.application_id", "t.environment_id", 6) + `
 		ORDER BY t.id LIMIT $8`
 
@@ -188,9 +193,9 @@ func (handler *Handler) storeTarget(
 	body generated.TargetPut,
 ) (uuid.UUID, error) {
 	const check = `
-		SELECT s.kind = 'application', e.archived_at IS NOT NULL
+		SELECT s.kind = 'application', e.archived_at IS NOT NULL, s.archived_at IS NOT NULL
 		FROM scopes s JOIN environments e ON e.workspace_id = s.workspace_id
-		WHERE s.workspace_id = $1 AND s.id = $2 AND e.id = $3 FOR SHARE OF e`
+		WHERE s.workspace_id = $1 AND s.id = $2 AND e.id = $3 FOR SHARE OF e, s`
 
 	const insert = `
 		INSERT INTO targets (id, workspace_id, application_id, environment_id, replicas, provider, created_at)
@@ -215,10 +220,10 @@ func (handler *Handler) storeTarget(
 		return uuid.Nil, err
 	}
 
-	var deployable, archived bool
+	var deployable, archived, frozen bool
 
-	// Holding the environment stops it from being archived while instances are added.
-	err := tx.QueryRow(ctx, check, workspace, application, environment).Scan(&deployable, &archived)
+	// Holding the environment and the application stops them from being archived while instances are added.
+	err := tx.QueryRow(ctx, check, workspace, application, environment).Scan(&deployable, &archived, &frozen)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, fault.Missing("environment")
@@ -230,6 +235,10 @@ func (handler *Handler) storeTarget(
 
 	if !deployable {
 		return uuid.Nil, fault.Unprocessable("not_application", "Only an application can have a target.")
+	}
+
+	if frozen {
+		return uuid.Nil, access.RefuseScope("Restore the application before changing its targets.")
 	}
 
 	if archived {
@@ -353,6 +362,7 @@ func scanTarget(row pgx.CollectableRow) (generated.Target, error) {
 		&status.Running,
 		&status.Ready,
 		&status.Unknown,
+		&target.Live,
 	)
 
 	return target, err

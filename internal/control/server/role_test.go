@@ -37,6 +37,11 @@ func TestCustomRolesAllowExactlyTheirPermissions(t *testing.T) {
 		t.Fatalf("unexpected grant %+v", granted)
 	}
 
+	if role.Warnings == nil || granted.Warnings == nil || !slices.Equal(*role.Warnings, *granted.Warnings) ||
+		len(*role.Warnings) != 1 || (*role.Warnings)[0].Permission != access.ConfigWrite {
+		t.Fatal("the role and grant must explain the risk of changing startup commands")
+	}
+
 	succeed(t, ada, 201, post, prefix+"/drafts", object{"title": "Draft"})
 	refuse(t, ada, "forbidden", get, prefix+"/audit", nil)
 	refuse(t, ada, "forbidden", get, roles, nil)

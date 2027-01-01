@@ -75,6 +75,33 @@ export function scopesQuery(workspaceId: string) {
     });
 }
 
+/** What ordinary lists leave out: every scope that is archived or deleted. */
+export function formerScopesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "scope", "former"],
+        queryFn: async ({signal}) => {
+            const scopes = await collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/scopes", {
+                signal,
+                params: {path: {workspaceId}, query: {limit, cursor, deleted: true}},
+            })));
+
+            return scopes.filter(scope => scope.archivedAt !== undefined);
+        },
+        staleTime: 30_000,
+    });
+}
+
+export function scopeArchiveQuery(workspaceId: string, scopeId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "scope", "archive", scopeId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/scopes/{scopeId}/archive", {
+            signal,
+            params: {path: {workspaceId, scopeId}},
+        })),
+        retry: false,
+    });
+}
+
 export function environmentsQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "environment"],
@@ -130,6 +157,18 @@ export function usageQuery(workspaceId: string, instanceId: string) {
     });
 }
 
+/** What the application publishes about itself, which its agent reads at an interval of its own. */
+export function metricsQuery(workspaceId: string, instanceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "instance", "metrics", instanceId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/metrics", {
+            signal,
+            params: {path: {workspaceId, instanceId}},
+        })),
+        refetchInterval: MEASURE_PERIOD,
+    });
+}
+
 export function crashesQuery(workspaceId: string, instanceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "instance", "crashes", instanceId],
@@ -143,10 +182,10 @@ export function crashesQuery(workspaceId: string, instanceId: string) {
 export function retainedQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "retained"],
-        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/retained-data", {
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/retained-data", {
             signal,
-            params: {path: {workspaceId}},
-        })),
+            params: {path: {workspaceId}, query: {limit, cursor}},
+        }))),
     });
 }
 

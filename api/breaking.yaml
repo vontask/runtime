@@ -1,0 +1,6 @@
+# Changes to api/openapi.yaml that break clients of the last published contract, each with its reason.
+# "task contract:check" names the changes. +docs/api-compatibility.md explains when one is acceptable.
+changes:
+  - change: "DELETE /workspaces/{}/scopes/{}: required query confirm parameter added"
+    reason: Deletion now covers applications and whole groups and cannot be undone, so it needs the exact path of an
+      archived scope. Archive the group first, then delete it with that confirmation.

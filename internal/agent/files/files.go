@@ -85,6 +85,8 @@ type Options struct {
 	// Reveal allows access to files that may hold a secret, and Managed allows changes to owned files.
 	Reveal bool
 
+	Protected protocol.Protection
+
 	Managed bool
 
 	// Entries limits the files and folders of one archive. Zero means 50,000.
@@ -185,6 +187,10 @@ func checkNew(name string) error {
 
 // enter opens a folder one name at a time and follows no link. With create, missing folders are made on the way.
 func (tree *Tree) enter(name string, create bool) (folder, error) {
+	if err := tree.Check(name, false); err != nil {
+		return folder{}, err
+	}
+
 	current, err := tree.root.OpenRoot(".")
 
 	if err != nil {
@@ -374,8 +380,38 @@ func (tree *Tree) identifies(owned claims, info fs.FileInfo) bool {
 	return false
 }
 
+// Check guards a named path and, for operations on whole folders, every protected root below it.
+func (tree *Tree) Check(name string, recursive bool) error {
+	roots := tree.options.Protected
+
+	if len(roots) == 0 {
+		return nil
+	}
+
+	if roots.Blocks(name, recursive) || (runtime.GOOS == "windows" && strings.Contains(name, "~")) {
+		return refuse(CodeSecret, "This request reaches a protected file or folder.")
+	}
+
+	return nil
+}
+
+// checkLink uses the open handle. An alias can point anywhere under a protected directory, even in another volume.
+func (tree *Tree) checkLink(file *os.File, info fs.FileInfo) error {
+	if len(tree.options.Protected) > 0 && linked(file, info) {
+		return refuse(CodeSecret, "A linked file may refer to protected content.")
+	}
+
+	return nil
+}
+
 // admit refuses a change to owned files unless the session allows one.
 func (tree *Tree) admit(names ...string) error {
+	for _, name := range names {
+		if err := tree.Check(name, true); err != nil {
+			return err
+		}
+	}
+
 	owned, err := tree.claims()
 
 	if err != nil || tree.options.Managed {
@@ -475,7 +511,7 @@ func (tree *Tree) List(name string) ([]protocol.FileEntry, bool, error) {
 	entries := make([]protocol.FileEntry, 0, len(names))
 
 	for _, item := range names {
-		if path.Join(name, item) == marker {
+		if path.Join(name, item) == marker || tree.Check(path.Join(name, item), false) != nil {
 			continue
 		}
 
@@ -567,7 +603,7 @@ func (tree *Tree) Read(name string, limit int64) (io.ReadCloser, protocol.FileEn
 		return nil, protocol.FileEntry{}, err
 	}
 
-	entry, err := tree.vet(name, info)
+	entry, err := tree.vet(name, file, info)
 
 	if err == nil && limit > 0 && info.Size() > limit {
 		err = refuse(CodeSize, "The file has %d bytes and at most %d can be read here.", info.Size(), limit)
@@ -584,7 +620,15 @@ func (tree *Tree) Read(name string, limit int64) (io.ReadCloser, protocol.FileEn
 
 // vet decides about a file that is already open. A promotion that began earlier is then known, and one that begins later
 // cannot change what was opened.
-func (tree *Tree) vet(name string, info fs.FileInfo) (protocol.FileEntry, error) {
+func (tree *Tree) vet(name string, file *os.File, info fs.FileInfo) (protocol.FileEntry, error) {
+	if err := tree.Check(name, false); err != nil {
+		return protocol.FileEntry{}, err
+	}
+
+	if err := tree.checkLink(file, info); err != nil {
+		return protocol.FileEntry{}, err
+	}
+
 	owned, err := tree.claims()
 
 	if err != nil {

@@ -14,13 +14,14 @@ import {countNoun} from "@/features/groups/group-text";
 import {InstanceList} from "@/features/groups/instance-list";
 import {DeployDialog} from "@/features/releases/deploy-dialog";
 import {ReleasesView} from "@/features/releases/releases-view";
-import {Button} from "@/ui/button";
+import {Button, buttonClass} from "@/ui/button";
 import {Menu} from "@/ui/menu";
-import {Failure} from "@/ui/notice";
+import {Empty, Failure} from "@/ui/notice";
 import {Status} from "@/ui/status";
 import {ViewTabs} from "@/ui/view-tabs";
 
 import {ApplicationState} from "./application-state";
+import {useFormer} from "./former";
 import {GroupState} from "./group-state";
 import {ScopeDialogs, ScopeItems, type ScopeAction} from "./scope-actions";
 import {pickView, type ScopeView} from "./scope-view";
@@ -104,6 +105,31 @@ export function ScopePage(): ReactElement {
     const [intent, setScopeIntent] = useState<ScopeAction>();
     const policies = useQuery({...policiesQuery(id), enabled: holds("config.read")});
     const node: ScopeNode | undefined = findScope(scopeId);
+    const former = useFormer(node === undefined).get(scopeId);
+
+    if (node === undefined && former !== undefined) {
+        const restorable: boolean = former.deletedAt === undefined;
+
+        return (
+            <div className="px-4 pt-4 sm:px-8">
+                <Empty
+                    title={`${former.name} is ${restorable ? "archived" : "deleted"}`}
+                    action={restorable && (
+                        <Link
+                            to="/$workspace/settings/$section"
+                            params={{workspace: slug, section: "archive"}}
+                            className={buttonClass()}
+                        >
+                            Open the archive
+                        </Link>
+                    )}
+                >
+                    Its revisions, releases, and audit records remain. It was at{" "}
+                    <code className="font-mono text-code">{former.path}</code>.
+                </Empty>
+            </div>
+        );
+    }
 
     if (node === undefined) {
         return (

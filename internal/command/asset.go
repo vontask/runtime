@@ -40,12 +40,13 @@ var assets = view[client.Asset]{
 
 var assetVersions = view[client.AssetVersion]{
 	titles: []string{
-		"VERSION", "ASSET ID", "LABEL", "DIGEST", "SIZE", "VERIFICATION", "AVAILABLE", "AUTHOR", "CREATED",
+		"VERSION", "ASSET ID", "LABEL", "DIGEST", "SIZE", "VERIFICATION", "AVAILABLE", "AUTHOR", "SOURCE INSTANCE", "CREATED",
 	},
 	row: func(item client.AssetVersion) []string {
 		return []string{
 			number(item.Version), item.AssetID.String(), optional(item.Label), item.Digest, number(item.Size),
-			examined(item), fmt.Sprint(item.Available), item.Author.Name, moment(item.CreatedAt),
+			examined(item), fmt.Sprint(item.Available), item.Author.Name, optional(item.SourceInstanceID),
+			moment(item.CreatedAt),
 		}
 	},
 	name: func(item client.AssetVersion) string { return number(item.Version) },

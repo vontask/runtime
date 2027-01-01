@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -572,6 +574,42 @@ func (e DestinationStorageLockMode) Valid() bool {
 	}
 }
 
+// Defines values for DetectionIntake.
+const (
+	IntakeProtect DetectionIntake = "protect"
+	IntakeWarn    DetectionIntake = "warn"
+)
+
+// Valid indicates whether the value is a known member of the DetectionIntake enum.
+func (e DetectionIntake) Valid() bool {
+	switch e {
+	case IntakeProtect:
+		return true
+	case IntakeWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DetectionTreatment.
+const (
+	TreatmentOrdinary DetectionTreatment = "ordinary"
+	TreatmentSecret   DetectionTreatment = "secret"
+)
+
+// Valid indicates whether the value is a known member of the DetectionTreatment enum.
+func (e DetectionTreatment) Valid() bool {
+	switch e {
+	case TreatmentOrdinary:
+		return true
+	case TreatmentSecret:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiffStatus.
 const (
 	DiffStatusAdded   DiffStatus = "added"
@@ -614,6 +652,27 @@ func (e DiscoveredState) Valid() bool {
 	case DiscoveredImported:
 		return true
 	case DiscoveredManaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DiscoveredUploadState.
+const (
+	DiscoveredUploadFailed DiscoveredUploadState = "failed"
+	DiscoveredUploadStored DiscoveredUploadState = "stored"
+	DiscoveredUploadWanted DiscoveredUploadState = "wanted"
+)
+
+// Valid indicates whether the value is a known member of the DiscoveredUploadState enum.
+func (e DiscoveredUploadState) Valid() bool {
+	switch e {
+	case DiscoveredUploadFailed:
+		return true
+	case DiscoveredUploadStored:
+		return true
+	case DiscoveredUploadWanted:
 		return true
 	default:
 		return false
@@ -998,6 +1057,33 @@ func (e InstanceState) Valid() bool {
 	}
 }
 
+// Defines values for LiveApplicationState.
+const (
+	LiveApplicationStateApplying LiveApplicationState = "applying"
+	LiveApplicationStateBlocked  LiveApplicationState = "blocked"
+	LiveApplicationStateCurrent  LiveApplicationState = "current"
+	LiveApplicationStatePaused   LiveApplicationState = "paused"
+	LiveApplicationStateWaiting  LiveApplicationState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the LiveApplicationState enum.
+func (e LiveApplicationState) Valid() bool {
+	switch e {
+	case LiveApplicationStateApplying:
+		return true
+	case LiveApplicationStateBlocked:
+		return true
+	case LiveApplicationStateCurrent:
+		return true
+	case LiveApplicationStatePaused:
+		return true
+	case LiveApplicationStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoopApply.
 const (
 	ApplyLive   LoopApply = "live"
@@ -1010,6 +1096,51 @@ func (e LoopApply) Valid() bool {
 	case ApplyLive:
 		return true
 	case ApplyManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopCredentials.
+const (
+	CredentialsAdopt   LoopCredentials = "adopt"
+	CredentialsProtect LoopCredentials = "protect"
+)
+
+// Valid indicates whether the value is a known member of the LoopCredentials enum.
+func (e LoopCredentials) Valid() bool {
+	switch e {
+	case CredentialsAdopt:
+		return true
+	case CredentialsProtect:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopDecisionAction.
+const (
+	LoopKeep    LoopDecisionAction = "keep"
+	LoopPropose LoopDecisionAction = "propose"
+	LoopPublish LoopDecisionAction = "publish"
+	LoopRestore LoopDecisionAction = "restore"
+	LoopRetry   LoopDecisionAction = "retry"
+)
+
+// Valid indicates whether the value is a known member of the LoopDecisionAction enum.
+func (e LoopDecisionAction) Valid() bool {
+	switch e {
+	case LoopKeep:
+		return true
+	case LoopPropose:
+		return true
+	case LoopPublish:
+		return true
+	case LoopRestore:
+		return true
+	case LoopRetry:
 		return true
 	default:
 		return false
@@ -1055,6 +1186,27 @@ func (e LoopDrift) Valid() bool {
 	}
 }
 
+// Defines values for LoopFindingConfidence.
+const (
+	LoopCertain  LoopFindingConfidence = "certain"
+	LoopLikely   LoopFindingConfidence = "likely"
+	LoopPossible LoopFindingConfidence = "possible"
+)
+
+// Valid indicates whether the value is a known member of the LoopFindingConfidence enum.
+func (e LoopFindingConfidence) Valid() bool {
+	switch e {
+	case LoopCertain:
+		return true
+	case LoopLikely:
+		return true
+	case LoopPossible:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoopFollowUp.
 const (
 	FollowEscalate LoopFollowUp = "escalate"
@@ -1067,6 +1219,33 @@ func (e LoopFollowUp) Valid() bool {
 	case FollowEscalate:
 		return true
 	case FollowRestore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopForm.
+const (
+	LoopFormAsset    LoopForm = "asset"
+	LoopFormContent  LoopForm = "content"
+	LoopFormMissing  LoopForm = "missing"
+	LoopFormPatch    LoopForm = "patch"
+	LoopFormWithheld LoopForm = "withheld"
+)
+
+// Valid indicates whether the value is a known member of the LoopForm enum.
+func (e LoopForm) Valid() bool {
+	switch e {
+	case LoopFormAsset:
+		return true
+	case LoopFormContent:
+		return true
+	case LoopFormMissing:
+		return true
+	case LoopFormPatch:
+		return true
+	case LoopFormWithheld:
 		return true
 	default:
 		return false
@@ -1094,6 +1273,24 @@ func (e LoopMode) Valid() bool {
 	case LoopObserve:
 		return true
 	case LoopProposal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopOriginKind.
+const (
+	LoopOriginSession LoopOriginKind = "session"
+	LoopOriginUnknown LoopOriginKind = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the LoopOriginKind enum.
+func (e LoopOriginKind) Valid() bool {
+	switch e {
+	case LoopOriginSession:
+		return true
+	case LoopOriginUnknown:
 		return true
 	default:
 		return false
@@ -1142,6 +1339,72 @@ func (e LoopResponse) Valid() bool {
 	}
 }
 
+// Defines values for LoopState.
+const (
+	LoopConflict   LoopState = "conflict"
+	LoopHeld       LoopState = "held"
+	LoopKept       LoopState = "kept"
+	LoopObserved   LoopState = "observed"
+	LoopPending    LoopState = "pending"
+	LoopProposed   LoopState = "proposed"
+	LoopPublished  LoopState = "published"
+	LoopRejected   LoopState = "rejected"
+	LoopRestored   LoopState = "restored"
+	LoopSuperseded LoopState = "superseded"
+	LoopSuppressed LoopState = "suppressed"
+	LoopWithheld   LoopState = "withheld"
+)
+
+// Valid indicates whether the value is a known member of the LoopState enum.
+func (e LoopState) Valid() bool {
+	switch e {
+	case LoopConflict:
+		return true
+	case LoopHeld:
+		return true
+	case LoopKept:
+		return true
+	case LoopObserved:
+		return true
+	case LoopPending:
+		return true
+	case LoopProposed:
+		return true
+	case LoopPublished:
+		return true
+	case LoopRejected:
+		return true
+	case LoopRestored:
+		return true
+	case LoopSuperseded:
+		return true
+	case LoopSuppressed:
+		return true
+	case LoopWithheld:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopSuspensionCode.
+const (
+	LoopLost     LoopSuspensionCode = "loss"
+	LoopUnmarked LoopSuspensionCode = "unmarked"
+)
+
+// Valid indicates whether the value is a known member of the LoopSuspensionCode enum.
+func (e LoopSuspensionCode) Valid() bool {
+	switch e {
+	case LoopLost:
+		return true
+	case LoopUnmarked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MasterKeyState.
 const (
 	Abandoned MasterKeyState = "abandoned"
@@ -1163,6 +1426,45 @@ func (e MasterKeyState) Valid() bool {
 	case Retired:
 		return true
 	case Retiring:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MetricKind.
+const (
+	Counter MetricKind = "counter"
+	Gauge   MetricKind = "gauge"
+)
+
+// Valid indicates whether the value is a known member of the MetricKind enum.
+func (e MetricKind) Valid() bool {
+	switch e {
+	case Counter:
+		return true
+	case Gauge:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MetricState.
+const (
+	MetricStateFresh   MetricState = "fresh"
+	MetricStateMissing MetricState = "missing"
+	MetricStateStale   MetricState = "stale"
+)
+
+// Valid indicates whether the value is a known member of the MetricState enum.
+func (e MetricState) Valid() bool {
+	switch e {
+	case MetricStateFresh:
+		return true
+	case MetricStateMissing:
+		return true
+	case MetricStateStale:
 		return true
 	default:
 		return false
@@ -1289,8 +1591,10 @@ const (
 	PermissionReleaseRead        Permission = "release.read"
 	PermissionScheduleManage     Permission = "schedule.manage"
 	PermissionScopeManage        Permission = "scope.manage"
+	PermissionSecretDeclassify   Permission = "secret.declassify"
 	PermissionSecretRead         Permission = "secret.read"
 	PermissionSecretReveal       Permission = "secret.reveal"
+	PermissionSecretUse          Permission = "secret.use"
 	PermissionSecretWrite        Permission = "secret.write"
 	PermissionTargetWrite        Permission = "target.write"
 	PermissionTokenManage        Permission = "token.manage"
@@ -1356,9 +1660,13 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionScopeManage:
 		return true
+	case PermissionSecretDeclassify:
+		return true
 	case PermissionSecretRead:
 		return true
 	case PermissionSecretReveal:
+		return true
+	case PermissionSecretUse:
 		return true
 	case PermissionSecretWrite:
 		return true
@@ -1377,7 +1685,9 @@ func (e Permission) Valid() bool {
 const (
 	PolicyAdministration PolicyKind = "administration"
 	PolicyDeployment     PolicyKind = "deployment"
+	PolicyDetection      PolicyKind = "detection"
 	PolicyLoop           PolicyKind = "loop"
+	PolicyProtected      PolicyKind = "protected"
 	PolicyPublication    PolicyKind = "publication"
 )
 
@@ -1388,7 +1698,11 @@ func (e PolicyKind) Valid() bool {
 		return true
 	case PolicyDeployment:
 		return true
+	case PolicyDetection:
+		return true
 	case PolicyLoop:
+		return true
+	case PolicyProtected:
 		return true
 	case PolicyPublication:
 		return true
@@ -1399,6 +1713,7 @@ func (e PolicyKind) Valid() bool {
 
 // Defines values for PolicyReason.
 const (
+	ReasonAdded        PolicyReason = "added"
 	ReasonMandatory    PolicyReason = "mandatory"
 	ReasonMostSpecific PolicyReason = "most_specific"
 	ReasonReplaced     PolicyReason = "replaced"
@@ -1407,6 +1722,8 @@ const (
 // Valid indicates whether the value is a known member of the PolicyReason enum.
 func (e PolicyReason) Valid() bool {
 	switch e {
+	case ReasonAdded:
+		return true
 	case ReasonMandatory:
 		return true
 	case ReasonMostSpecific:
@@ -1439,7 +1756,10 @@ const (
 	ActionPolicyUpdate          ProposalAction = "policy.update"
 	ActionRetentionUpdate       ProposalAction = "retention.update"
 	ActionRoleUpdate            ProposalAction = "role.update"
+	ActionScopeArchive          ProposalAction = "scope.archive"
+	ActionScopeDelete           ProposalAction = "scope.delete"
 	ActionScopeMove             ProposalAction = "scope.move"
+	ActionScopeRestore          ProposalAction = "scope.restore"
 	ActionWebhookDelete         ProposalAction = "webhook.delete"
 	ActionWebhookUpdate         ProposalAction = "webhook.update"
 )
@@ -1485,7 +1805,13 @@ func (e ProposalAction) Valid() bool {
 		return true
 	case ActionRoleUpdate:
 		return true
+	case ActionScopeArchive:
+		return true
+	case ActionScopeDelete:
+		return true
 	case ActionScopeMove:
+		return true
+	case ActionScopeRestore:
 		return true
 	case ActionWebhookDelete:
 		return true
@@ -1556,6 +1882,24 @@ func (e ReadinessKind) Valid() bool {
 	case ReadinessKindRunning:
 		return true
 	case ReadinessKindTCP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RevertMode.
+const (
+	RevertModeRestore RevertMode = "restore"
+	RevertModeUndo    RevertMode = "undo"
+)
+
+// Valid indicates whether the value is a known member of the RevertMode enum.
+func (e RevertMode) Valid() bool {
+	switch e {
+	case RevertModeRestore:
+		return true
+	case RevertModeUndo:
 		return true
 	default:
 		return false
@@ -2102,6 +2446,12 @@ func (e WithheldReason) Valid() bool {
 // AccessRequestState defines model for AccessRequestState.
 type AccessRequestState string
 
+// AccessWarnings defines model for AccessWarnings.
+type AccessWarnings = []struct {
+	Message    string     `json:"message"`
+	Permission Permission `json:"permission"`
+}
+
 // AccountRecovery defines model for AccountRecovery.
 type AccountRecovery struct {
 	Code     string      `json:"code"`
@@ -2376,6 +2726,9 @@ type AssetVersion struct {
 	Failure *string `json:"failure,omitempty"`
 	Label   *string `json:"label,omitempty"`
 	Size    int64   `json:"size"`
+
+	// SourceInstanceID The instance whose live file became this version. Absent when a person or an import supplied the content.
+	SourceInstanceID *openapi_types.UUID `json:"sourceInstanceId,omitempty"`
 
 	// Verification `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
 	Verification *AssetVerification `json:"verification,omitempty"`
@@ -3093,8 +3446,11 @@ type Deployment struct {
 	ID               openapi_types.UUID `json:"id"`
 
 	// Kind `restart` restarts instances on the release they already have.
-	Kind    DeploymentKind `json:"kind"`
-	Message *string        `json:"message,omitempty"`
+	Kind DeploymentKind `json:"kind"`
+
+	// Live Whether the files are replaced while the application keeps running.
+	Live    bool    `json:"live"`
+	Message *string `json:"message,omitempty"`
 
 	// PreviousReleaseID The active release when the deployment started.
 	PreviousReleaseID *openapi_types.UUID `json:"previousReleaseId,omitempty"`
@@ -3260,6 +3616,35 @@ type DestinationUpdate struct {
 	Name       *string `json:"name,omitempty"`
 }
 
+// DetectionIntake `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found. The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default is `protect`.
+type DetectionIntake string
+
+// DetectionRule defines model for DetectionRule.
+type DetectionRule struct {
+	// Key The fields from the root of the document. `*` matches one field and `**` any number of them. Omit it for the whole file.
+	Key *[]string `json:"key,omitempty"`
+
+	// Pattern The files it applies to. `*` matches within one segment and `**` matches any number of segments.
+	Pattern string `json:"pattern"`
+	Reason  string `json:"reason"`
+
+	// Treatment `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
+	Treatment DetectionTreatment `json:"treatment"`
+
+	// Variable The variable that a `secret` rule uses for the value.
+	Variable *string `json:"variable,omitempty"`
+}
+
+// DetectionSettings Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+type DetectionSettings struct {
+	// Intake `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found. The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default is `protect`.
+	Intake *DetectionIntake `json:"intake,omitempty"`
+	Rules  *[]DetectionRule `json:"rules,omitempty"`
+}
+
+// DetectionTreatment `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
+type DetectionTreatment string
+
 // Diff defines model for Diff.
 type Diff struct {
 	// AfterWorkload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
@@ -3314,7 +3699,7 @@ type DiscoveredContent struct {
 type DiscoveredFile struct {
 	ApplicationID openapi_types.UUID `json:"applicationId"`
 
-	// Content The content can be read and imported now.
+	// Content The text is stored now, so that it can be read and imported.
 	Content bool `json:"content"`
 
 	// Digest The SHA-256 digest of the content. It is absent for a file that consists of credentials or was too large to read. For a file that holds some credentials it is keyed, so it identifies equal content on one machine only.
@@ -3345,6 +3730,9 @@ type DiscoveredFile struct {
 	// State `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
 	State DiscoveredState `json:"state"`
 
+	// Upload What became of the upload that an import of this content requested. It is absent when nobody asked for one, and after the upload was withdrawn or forgotten.
+	Upload *DiscoveredUpload `json:"upload,omitempty"`
+
 	// Withheld Why the content was not collected. `off` means that no policy asks for content. `world` marks a folder that holds a game world, which is listed as one entry.
 	Withheld *WithheldReason `json:"withheld,omitempty"`
 }
@@ -3357,6 +3745,18 @@ type DiscoveredFilePage struct {
 
 // DiscoveredState `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
 type DiscoveredState string
+
+// DiscoveredUpload What became of the upload that an import of this content requested. It is absent when nobody asked for one, and after the upload was withdrawn or forgotten.
+type DiscoveredUpload struct {
+	// Code Why the upload failed.
+	Code *string `json:"code,omitempty"`
+
+	// State A `stored` file can be imported. The import of a `failed` one requests the upload again.
+	State DiscoveredUploadState `json:"state"`
+}
+
+// DiscoveredUploadState A `stored` file can be imported. The import of a `failed` one requests the upload again.
+type DiscoveredUploadState string
 
 // DiscoveryFolder defines model for DiscoveryFolder.
 type DiscoveryFolder struct {
@@ -3501,8 +3901,11 @@ type EffectiveFile struct {
 	Template   bool         `json:"template"`
 }
 
-// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. Without an environment, it leaves out what only one environment has.
+// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. For the kind `detection`, `detection` holds the rules of all policies in order. Without an environment, both leave out what only one environment has.
 type EffectivePolicy struct {
+	// Detection Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+	Detection *DetectionSettings `json:"detection,omitempty"`
+
 	// Loop How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
 	Loop    *LoopSettings  `json:"loop,omitempty"`
 	Sources []PolicySource `json:"sources"`
@@ -3723,6 +4126,9 @@ type FileEntry struct {
 	ModifiedAt time.Time `json:"modifiedAt"`
 	Name       string    `json:"name"`
 
+	// Preview A masked preview in place of contents the caller cannot reveal. Never use it as an edit.
+	Preview *string `json:"preview,omitempty"`
+
 	// Rendered Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.
 	Rendered bool `json:"rendered"`
 
@@ -3766,8 +4172,9 @@ type FileImport struct {
 
 // FileImportResult defines model for FileImportResult.
 type FileImportResult struct {
-	DraftID openapi_types.UUID `json:"draftId"`
-	Items   []FileOutcome      `json:"items"`
+	// DraftID Absent when the request named no draft and every file it could use must be uploaded first.
+	DraftID *openapi_types.UUID `json:"draftId,omitempty"`
+	Items   []FileOutcome       `json:"items"`
 }
 
 // FileInput Exactly one of `text` and `base64` is required. Content is limited to 1 MiB.
@@ -3908,7 +4315,8 @@ type Grant struct {
 	Subject  Subject            `json:"subject"`
 
 	// Waiting Included instances that wait for approval.
-	Waiting int `json:"waiting"`
+	Waiting  int             `json:"waiting"`
+	Warnings *AccessWarnings `json:"warnings,omitempty"`
 }
 
 // GrantCreate defines model for GrantCreate.
@@ -4459,8 +4867,9 @@ type InstanceGrant struct {
 	RoleID *openapi_types.UUID `json:"roleId,omitempty"`
 
 	// RoleName The name of a custom role.
-	RoleName *string `json:"roleName,omitempty"`
-	Subject  Subject `json:"subject"`
+	RoleName *string         `json:"roleName,omitempty"`
+	Subject  Subject         `json:"subject"`
+	Warnings *AccessWarnings `json:"warnings,omitempty"`
 }
 
 // InstanceGrantCreate defines model for InstanceGrantCreate.
@@ -4485,6 +4894,49 @@ type InstanceGrantPage struct {
 // InstanceLabels defines model for InstanceLabels.
 type InstanceLabels struct {
 	Labels map[string]string `json:"labels"`
+}
+
+// InstanceMetric defines model for InstanceMetric.
+type InstanceMetric struct {
+	ApplicationID   openapi_types.UUID `json:"applicationId"`
+	EnvironmentID   openapi_types.UUID `json:"environmentId"`
+	InstanceID      openapi_types.UUID `json:"instanceId"`
+	InstanceName    string             `json:"instanceName"`
+	IntervalSeconds int                `json:"intervalSeconds"`
+
+	// Kind A gauge rises and falls. A counter only rises until the application starts again.
+	Kind       MetricKind `json:"kind"`
+	MeasuredAt *time.Time `json:"measuredAt,omitempty"`
+	Name       string     `json:"name"`
+
+	// Points The last value of every five minutes for six hours, oldest first. Only for a single instance.
+	Points *[]MetricPoint `json:"points,omitempty"`
+
+	// Problem Why the last attempt failed: `unsupported`, `not_running`, `unreachable`, `timeout`, `status`, `too_large`, `malformed`, `absent`, `ambiguous`, or `out_of_range`.
+	Problem *string `json:"problem,omitempty"`
+
+	// RatePerSecond The increase of a counter. Absent until one process has been read twice.
+	RatePerSecond *float64 `json:"ratePerSecond,omitempty"`
+
+	// State Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never read, which never appears as zero.
+	State MetricState `json:"state"`
+
+	// Unit Empty when the workload names none.
+	Unit string `json:"unit"`
+
+	// Value The last value that was read. Absent when there is none.
+	Value *float64 `json:"value,omitempty"`
+}
+
+// InstanceMetricList defines model for InstanceMetricList.
+type InstanceMetricList struct {
+	Items []InstanceMetric `json:"items"`
+}
+
+// InstanceMetricPage defines model for InstanceMetricPage.
+type InstanceMetricPage struct {
+	Items      []InstanceMetric `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
 }
 
 // InstanceObserved defines model for InstanceObserved.
@@ -4567,11 +5019,99 @@ type LinkedIdentity struct {
 	ProviderName string             `json:"providerName"`
 }
 
+// LiveApplication How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else.
+type LiveApplication struct {
+	// Code Why the revision is not in place. `restart_required` means that more than files changed, so only an ordinary deployment applies it.
+	//
+	// Example: restart_required
+	Code         *string             `json:"code,omitempty"`
+	DeploymentID *openapi_types.UUID `json:"deploymentId,omitempty"`
+	Message      *string             `json:"message,omitempty"`
+
+	// Path The file that the reason is about.
+	Path *string `json:"path,omitempty"`
+
+	// Revision The newest revision that was compared with the active release.
+	Revision int64 `json:"revision"`
+
+	// State `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once the reason has passed. `paused` leaves a newer decision about the target alone until the next revision. `blocked` needs somebody to act.
+	State     LiveApplicationState `json:"state"`
+	UpdatedAt time.Time            `json:"updatedAt"`
+}
+
+// LiveApplicationState `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once the reason has passed. `paused` leaves a newer decision about the target alone until the next revision. `blocked` needs somebody to act.
+type LiveApplicationState string
+
 // LivePath A path below the instance's live directory, with forward slashes.
 type LivePath = string
 
 // LoopApply defines model for LoopApply.
 type LoopApply string
+
+// LoopChange One path of one instance with one content.
+type LoopChange struct {
+	// Action What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
+	Action        *LoopDrift         `json:"action,omitempty"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// Count How often the file changed since it last agreed with its release.
+	Count     int        `json:"count"`
+	DecidedAt *time.Time `json:"decidedAt,omitempty"`
+
+	// DecidedBy Who performed an action. The name is the one recorded at the time.
+	DecidedBy *Actor `json:"decidedBy,omitempty"`
+
+	// Detail Source text with its references. It never holds a substituted value.
+	Detail *LoopDetail `json:"detail,omitempty"`
+
+	// Digest The SHA-256 of the live content. A missing file has none.
+	Digest  *string             `json:"digest,omitempty"`
+	DraftID *openapi_types.UUID `json:"draftId,omitempty"`
+
+	// DueAt When a tolerated change reaches its limit.
+	DueAt         *time.Time         `json:"dueAt,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// Findings Credentials that stayed on the machine. The content has a reference in place of each.
+	Findings *[]LoopFinding `json:"findings,omitempty"`
+	FirstAt  time.Time      `json:"firstAt"`
+
+	// Form How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded. `withheld` content never left the machine.
+	Form         LoopForm           `json:"form"`
+	ID           openapi_types.UUID `json:"id"`
+	InstanceID   openapi_types.UUID `json:"instanceId"`
+	InstanceName string             `json:"instanceName"`
+
+	// Instances Other instances of the application that made the same change.
+	Instances  *[]openapi_types.UUID `json:"instances,omitempty"`
+	LatestAt   time.Time             `json:"latestAt"`
+	Message    *string               `json:"message,omitempty"`
+	Origin     LoopOrigin            `json:"origin"`
+	Path       string                `json:"path"`
+	Policy     LoopPolicyReference   `json:"policy"`
+	ProposalID *openapi_types.UUID   `json:"proposalId,omitempty"`
+
+	// Reason A stable code that explains the state.
+	//
+	// Example: mandatory_configuration
+	Reason *string `json:"reason,omitempty"`
+
+	// ReleaseID The release that the live file was compared with.
+	ReleaseID openapi_types.UUID `json:"releaseId"`
+	Revision  *int64             `json:"revision,omitempty"`
+	Size      *int64             `json:"size,omitempty"`
+	State     LoopState          `json:"state"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+
+	// Withheld What stayed on the machine.
+	Withheld *[]LoopWithheldPart `json:"withheld,omitempty"`
+}
+
+// LoopChangePage defines model for LoopChangePage.
+type LoopChangePage struct {
+	Items      []LoopChange `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
 
 // LoopChurn Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is then published, once every `quietMinutes`.
 type LoopChurn struct {
@@ -4580,8 +5120,58 @@ type LoopChurn struct {
 	WindowMinutes int `json:"windowMinutes"`
 }
 
+// LoopCredentials `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
+type LoopCredentials string
+
+// LoopDecision defines model for LoopDecision.
+type LoopDecision struct {
+	// Action `publish` and `propose` turn the change into configuration. `restore` replaces the live content with the released one, `keep` leaves it in place, and `retry` asks Loop to look at the change again.
+	Action    LoopDecisionAction   `json:"action"`
+	ChangeIds []openapi_types.UUID `json:"changeIds"`
+	Reason    string               `json:"reason"`
+}
+
+// LoopDecisionAction `publish` and `propose` turn the change into configuration. `restore` replaces the live content with the released one, `keep` leaves it in place, and `retry` asks Loop to look at the change again.
+type LoopDecisionAction string
+
+// LoopDecisionResult defines model for LoopDecisionResult.
+type LoopDecisionResult struct {
+	Items []LoopVerdict `json:"items"`
+}
+
 // LoopDestination defines model for LoopDestination.
 type LoopDestination string
+
+// LoopDetail Source text with its references. It never holds a substituted value.
+type LoopDetail struct {
+	// After What the source would become.
+	After *string `json:"after,omitempty"`
+
+	// Before The source that the release was made from.
+	Before *string `json:"before,omitempty"`
+
+	// Conflicts Places that both sides changed. An empty path is the whole file.
+	Conflicts []struct {
+		Path string `json:"path"`
+	} `json:"conflicts"`
+	Destination LoopPlace `json:"destination"`
+
+	// Format Example: yaml
+	Format *string `json:"format,omitempty"`
+
+	// Patch The semantic patch from the released source to the live content.
+	Patch      *json.RawMessage `json:"patch,omitempty"`
+	Violations []Violation      `json:"violations"`
+}
+
+// LoopDiagnostic defines model for LoopDiagnostic.
+type LoopDiagnostic struct {
+	// Code Example: state_invalid
+	Code       string             `json:"code"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Message    string             `json:"message"`
+	Path       *string            `json:"path,omitempty"`
+}
 
 // LoopDiscovery Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all others. A policy limited to a path cannot have any.
 type LoopDiscovery struct {
@@ -4604,8 +5194,60 @@ type LoopDiscoveryRule struct {
 // LoopDrift What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
 type LoopDrift string
 
+// LoopEvent One transition of a change. An event without a change concerns the whole application and environment.
+type LoopEvent struct {
+	// Actor Who performed an action. The name is the one recorded at the time.
+	Actor         Actor               `json:"actor"`
+	ApplicationID openapi_types.UUID  `json:"applicationId"`
+	At            time.Time           `json:"at"`
+	ChangeID      *openapi_types.UUID `json:"changeId,omitempty"`
+	EnvironmentID openapi_types.UUID  `json:"environmentId"`
+	ID            openapi_types.UUID  `json:"id"`
+	Message       *string             `json:"message,omitempty"`
+	Reason        *string             `json:"reason,omitempty"`
+
+	// State The state of the change. Without one, `suspended`, `released`, `alarmed`, or `recovered`.
+	State string `json:"state"`
+}
+
+// LoopEventPage defines model for LoopEventPage.
+type LoopEventPage struct {
+	Items      []LoopEvent `json:"items"`
+	NextCursor *string     `json:"nextCursor,omitempty"`
+}
+
+// LoopFinding A recognised credential. It never describes the value itself.
+type LoopFinding struct {
+	Confidence LoopFindingConfidence `json:"confidence"`
+
+	// Key The fields from the root of the document. Empty in text without structure.
+	Key []string `json:"key"`
+
+	// Kind The strongest evidence.
+	//
+	// Example: name
+	Kind string `json:"kind"`
+	Line *int   `json:"line,omitempty"`
+
+	// Reference The variable that stands in the content in place of the value.
+	Reference *string `json:"reference,omitempty"`
+}
+
+// LoopFindingConfidence defines model for LoopFinding.Confidence.
+type LoopFindingConfidence string
+
 // LoopFollowUp defines model for LoopFollowUp.
 type LoopFollowUp string
+
+// LoopForm How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded. `withheld` content never left the machine.
+type LoopForm string
+
+// LoopFreshness Placed instances by the policy their agent last used. `stale` ones reported with an earlier policy than the latest, or longer ago than policy allows. `missing` ones have not reported.
+type LoopFreshness struct {
+	Current int `json:"current"`
+	Missing int `json:"missing"`
+	Stale   int `json:"stale"`
+}
 
 // LoopLoss Suspends publication once both this many and this share of the managed files of an instance are missing.
 type LoopLoss struct {
@@ -4624,6 +5266,57 @@ type LoopNoncompliance struct {
 	AfterMinutes *int `json:"afterMinutes,omitempty"`
 }
 
+// LoopOrigin defines model for LoopOrigin.
+type LoopOrigin struct {
+	// Actor Who performed an action. The name is the one recorded at the time.
+	Actor *Actor `json:"actor,omitempty"`
+
+	// Kind `session` is an edit through Runtime. The author of any other edit is unknown.
+	Kind      LoopOriginKind      `json:"kind"`
+	SessionID *openapi_types.UUID `json:"sessionId,omitempty"`
+}
+
+// LoopOriginKind `session` is an edit through Runtime. The author of any other edit is unknown.
+type LoopOriginKind string
+
+// LoopPlace defines model for LoopPlace.
+type LoopPlace struct {
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	ScopeID       openapi_types.UUID  `json:"scopeId"`
+}
+
+// LoopPolicyReference defines model for LoopPolicyReference.
+type LoopPolicyReference struct {
+	// Drift What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
+	Drift LoopDrift `json:"drift"`
+
+	// Mode What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
+	Mode     LoopMode            `json:"mode"`
+	PolicyID *openapi_types.UUID `json:"policyId,omitempty"`
+	Version  *int                `json:"version,omitempty"`
+}
+
+// LoopRelease defines model for LoopRelease.
+type LoopRelease struct {
+	Once    bool                  `json:"once"`
+	Reason  string                `json:"reason"`
+	Targets []LoopTargetReference `json:"targets"`
+}
+
+// LoopReleaseResult defines model for LoopReleaseResult.
+type LoopReleaseResult struct {
+	Items []LoopReleaseVerdict `json:"items"`
+}
+
+// LoopReleaseVerdict defines model for LoopReleaseVerdict.
+type LoopReleaseVerdict struct {
+	Accepted      bool               `json:"accepted"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	Code          *string            `json:"code,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	Message       *string            `json:"message,omitempty"`
+}
+
 // LoopRepresentation `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
 type LoopRepresentation string
 
@@ -4638,7 +5331,10 @@ type LoopSettings struct {
 	Assets *bool `json:"assets,omitempty"`
 
 	// Churn Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is then published, once every `quietMinutes`.
-	Churn       *LoopChurn       `json:"churn,omitempty"`
+	Churn *LoopChurn `json:"churn,omitempty"`
+
+	// Credentials `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
+	Credentials *LoopCredentials `json:"credentials,omitempty"`
 	Destination *LoopDestination `json:"destination,omitempty"`
 
 	// Discovery Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all others. A policy limited to a path cannot have any.
@@ -4671,6 +5367,70 @@ type LoopSettings struct {
 	Volatile *[]LoopVolatile `json:"volatile,omitempty"`
 }
 
+// LoopState defines model for LoopState.
+type LoopState string
+
+// LoopSuspension defines model for LoopSuspension.
+type LoopSuspension struct {
+	Code       LoopSuspensionCode `json:"code"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Managed    int                `json:"managed"`
+	Message    string             `json:"message"`
+	Missing    int                `json:"missing"`
+	Since      time.Time          `json:"since"`
+}
+
+// LoopSuspensionCode defines model for LoopSuspension.Code.
+type LoopSuspensionCode string
+
+// LoopTarget Loop in one application and environment.
+type LoopTarget struct {
+	// Agents Placed instances by the policy their agent last used. `stale` ones reported with an earlier policy than the latest, or longer ago than policy allows. `missing` ones have not reported.
+	Agents        LoopFreshness      `json:"agents"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	Apply         LoopApply          `json:"apply"`
+
+	// Counts Undecided and withheld changes by state.
+	Counts      map[string]int   `json:"counts"`
+	Diagnostics []LoopDiagnostic `json:"diagnostics"`
+
+	// Drift What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
+	Drift         LoopDrift          `json:"drift"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	Instances     int                `json:"instances"`
+	LatestAt      *time.Time         `json:"latestAt,omitempty"`
+
+	// Mode What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
+	Mode       LoopMode        `json:"mode"`
+	Suspension *LoopSuspension `json:"suspension,omitempty"`
+}
+
+// LoopTargetPage defines model for LoopTargetPage.
+type LoopTargetPage struct {
+	Items      []LoopTarget `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// LoopTargetReference defines model for LoopTargetReference.
+type LoopTargetReference struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+}
+
+// LoopVerdict defines model for LoopVerdict.
+type LoopVerdict struct {
+	Accepted bool               `json:"accepted"`
+	ChangeID openapi_types.UUID `json:"changeId"`
+
+	// Code Why the decision was refused.
+	Code       *string             `json:"code,omitempty"`
+	DraftID    *openapi_types.UUID `json:"draftId,omitempty"`
+	Message    *string             `json:"message,omitempty"`
+	ProposalID *openapi_types.UUID `json:"proposalId,omitempty"`
+	Revision   *int64              `json:"revision,omitempty"`
+	State      *LoopState          `json:"state,omitempty"`
+}
+
 // LoopVolatile defines model for LoopVolatile.
 type LoopVolatile struct {
 	// Key The fields from the root of the document. A field called `*` matches any.
@@ -4680,6 +5440,15 @@ type LoopVolatile struct {
 	Path string `json:"path"`
 
 	// Reason Why the key changes by itself.
+	Reason string `json:"reason"`
+}
+
+// LoopWithheldPart defines model for LoopWithheldPart.
+type LoopWithheldPart struct {
+	// Key The fields from the root of the document. Empty for the whole file.
+	Key []string `json:"key"`
+
+	// Reason Example: secret_changed
 	Reason string `json:"reason"`
 }
 
@@ -4792,6 +5561,46 @@ type MemberPage struct {
 	NextCursor *string  `json:"nextCursor,omitempty"`
 }
 
+// MetricKind A gauge rises and falls. A counter only rises until the application starts again.
+type MetricKind string
+
+// MetricPage defines model for MetricPage.
+type MetricPage struct {
+	// Incomplete Whether the chosen scope has instances with metrics that the caller may not read. Their values are left out.
+	Incomplete bool            `json:"incomplete"`
+	Items      []MetricSummary `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// MetricPoint defines model for MetricPoint.
+type MetricPoint struct {
+	MeasuredAt    time.Time `json:"measuredAt"`
+	RatePerSecond *float64  `json:"ratePerSecond,omitempty"`
+	Value         float64   `json:"value"`
+}
+
+// MetricState Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never read, which never appears as zero.
+type MetricState string
+
+// MetricSummary One metric over several instances. Metrics with the same name and another unit or kind are summarised apart. The four statistics use the values of gauges and the increase per second of counters, only from fresh instances. They are absent when `covered` is zero.
+type MetricSummary struct {
+	Average *float64 `json:"average,omitempty"`
+
+	// Covered How many instances the statistics include. Fewer than `fresh` only when a counter has no rate yet.
+	Covered int `json:"covered"`
+	Fresh   int `json:"fresh"`
+
+	// Kind A gauge rises and falls. A counter only rises until the application starts again.
+	Kind    MetricKind `json:"kind"`
+	Maximum *float64   `json:"maximum,omitempty"`
+	Minimum *float64   `json:"minimum,omitempty"`
+	Missing int        `json:"missing"`
+	Name    string     `json:"name"`
+	Stale   int        `json:"stale"`
+	Sum     *float64   `json:"sum,omitempty"`
+	Unit    string     `json:"unit"`
+}
+
 // NewPassword defines model for NewPassword.
 type NewPassword = string
 
@@ -4901,12 +5710,12 @@ type Policy struct {
 	ID            openapi_types.UUID  `json:"id"`
 	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind    PolicyKind         `json:"kind"`
 	Path    *string            `json:"path,omitempty"`
 	ScopeID openapi_types.UUID `json:"scopeId"`
 
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings  PolicySettings `json:"settings"`
 	UpdatedAt time.Time      `json:"updatedAt"`
 	Version   int            `json:"version"`
@@ -4917,21 +5726,21 @@ type PolicyCreate struct {
 	// EnvironmentID Omit to cover every environment.
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// InstanceID Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
+	// InstanceID Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
 	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind PolicyKind `json:"kind"`
 
-	// Path Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments.
+	// Path Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy requires a literal file or folder path and applies to the live directory and volumes.
 	Path    *string            `json:"path,omitempty"`
 	ScopeID openapi_types.UUID `json:"scopeId"`
 
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings PolicySettings `json:"settings"`
 }
 
-// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 type PolicyKind string
 
 // PolicyPage defines model for PolicyPage.
@@ -4940,13 +5749,16 @@ type PolicyPage struct {
 	NextCursor *string  `json:"nextCursor,omitempty"`
 }
 
-// PolicyReason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+// PolicyReason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
 type PolicyReason string
 
-// PolicySettings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+// PolicySettings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 type PolicySettings struct {
 	// Approvals How many different people must approve.
 	Approvals int `json:"approvals"`
+
+	// Detection Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+	Detection *DetectionSettings `json:"detection,omitempty"`
 
 	// Loop How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
 	Loop *LoopSettings `json:"loop,omitempty"`
@@ -4969,13 +5781,13 @@ type PolicySource struct {
 	Applies bool   `json:"applies"`
 	Policy  Policy `json:"policy"`
 
-	// Reason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+	// Reason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
 	Reason PolicyReason `json:"reason"`
 }
 
 // PolicyUpdate defines model for PolicyUpdate.
 type PolicyUpdate struct {
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings PolicySettings `json:"settings"`
 
 	// Version The version being replaced.
@@ -4991,7 +5803,7 @@ type PolicyVersion struct {
 	// Deleted The policy ended with this version.
 	Deleted bool `json:"deleted"`
 
-	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings PolicySettings `json:"settings"`
 	Version  int            `json:"version"`
 }
@@ -5136,6 +5948,10 @@ type ProposalChange struct {
 
 	// Approval Takes either items or a filter.
 	Approval *InstanceAccessChoice `json:"approval,omitempty"`
+	Archival *ScopeArchival        `json:"archival,omitempty"`
+
+	// Confirmation The exact path of a scope to delete.
+	Confirmation *string `json:"confirmation,omitempty"`
 
 	// ContentRetention A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed.
 	ContentRetention *ContentRetention `json:"contentRetention,omitempty"`
@@ -5153,12 +5969,13 @@ type ProposalChange struct {
 	Policy   *PolicyCreate       `json:"policy,omitempty"`
 
 	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.
-	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
-	Restart    *AuditRestart       `json:"restart,omitempty"`
-	Retention  *AuditRetentionPut  `json:"retention,omitempty"`
-	Role       *RoleUpdate         `json:"role,omitempty"`
-	Update     *PolicyUpdate       `json:"update,omitempty"`
-	Webhook    *WebhookUpdate      `json:"webhook,omitempty"`
+	ResourceID  *openapi_types.UUID `json:"resourceId,omitempty"`
+	Restart     *AuditRestart       `json:"restart,omitempty"`
+	Restoration *ScopeRestoration   `json:"restoration,omitempty"`
+	Retention   *AuditRetentionPut  `json:"retention,omitempty"`
+	Role        *RoleUpdate         `json:"role,omitempty"`
+	Update      *PolicyUpdate       `json:"update,omitempty"`
+	Webhook     *WebhookUpdate      `json:"webhook,omitempty"`
 }
 
 // ProposalCreate Takes either a draft or a change.
@@ -5294,7 +6111,7 @@ type Requirement struct {
 	Approvals     int                 `json:"approvals"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind      PolicyKind `json:"kind"`
 	Mandatory bool       `json:"mandatory"`
 	Met       bool       `json:"met"`
@@ -5340,9 +6157,10 @@ type RetainedData struct {
 	Volumes      []RetainedVolume   `json:"volumes"`
 }
 
-// RetainedDataList defines model for RetainedDataList.
-type RetainedDataList struct {
-	Items []RetainedData `json:"items"`
+// RetainedDataPage defines model for RetainedDataPage.
+type RetainedDataPage struct {
+	Items      []RetainedData `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
 }
 
 // RetainedVolume defines model for RetainedVolume.
@@ -5365,6 +6183,43 @@ type RetentionPreview struct {
 
 	// Versions Asset versions that nothing would reach any more.
 	Versions int `json:"versions"`
+}
+
+// RevertMode `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+type RevertMode string
+
+// RevertRequest defines model for RevertRequest.
+type RevertRequest struct {
+	// EnvironmentID Only entries limited to this environment.
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Mode `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+	Mode RevertMode `json:"mode"`
+
+	// ScopeID Only entries held at this scope or beneath it.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+	Title   *string             `json:"title,omitempty"`
+}
+
+// RevertResult defines model for RevertResult.
+type RevertResult struct {
+	Draft Draft `json:"draft"`
+
+	// Incomplete Whether entries that the caller cannot read were left out as well.
+	Incomplete bool         `json:"incomplete"`
+	Skipped    []RevertSkip `json:"skipped"`
+}
+
+// RevertSkip defines model for RevertSkip.
+type RevertSkip struct {
+	// Code Example: changed_since
+	Code          string              `json:"code"`
+	EntryID       openapi_types.UUID  `json:"entryId"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	Kind          EntryKind           `json:"kind"`
+	Message       string              `json:"message"`
+	Path          string              `json:"path"`
+	ScopeID       openapi_types.UUID  `json:"scopeId"`
 }
 
 // Revision defines model for Revision.
@@ -5415,14 +6270,16 @@ type RoleDefinition struct {
 	Permissions []Permission        `json:"permissions"`
 
 	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
-	Role      Role       `json:"role"`
-	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
-	Version   *int       `json:"version,omitempty"`
+	Role      Role            `json:"role"`
+	UpdatedAt *time.Time      `json:"updatedAt,omitempty"`
+	Version   *int            `json:"version,omitempty"`
+	Warnings  *AccessWarnings `json:"warnings,omitempty"`
 }
 
 // RoleList defines model for RoleList.
 type RoleList struct {
-	Items []RoleDefinition `json:"items"`
+	Items    []RoleDefinition `json:"items"`
+	Warnings *AccessWarnings  `json:"warnings,omitempty"`
 }
 
 // RolePermissions defines model for RolePermissions.
@@ -5447,7 +6304,14 @@ type Rollout struct {
 
 // Scope defines model for Scope.
 type Scope struct {
-	CreatedAt time.Time          `json:"createdAt"`
+	ArchivedAt *time.Time `json:"archivedAt,omitempty"`
+
+	// ArchivedWith The scope that was archived, which is this one or a group above it. Restoring that scope restores this one.
+	ArchivedWith *openapi_types.UUID `json:"archivedWith,omitempty"`
+	CreatedAt    time.Time           `json:"createdAt"`
+
+	// DeletedAt Only its history remains.
+	DeletedAt *time.Time         `json:"deletedAt,omitempty"`
 	ID        openapi_types.UUID `json:"id"`
 
 	// Includes Whether it includes members directly or has a rule. Listing its members shows them.
@@ -5461,6 +6325,27 @@ type Scope struct {
 	// Path Slugs from the root, such as `bukkit/practice/lobby`. Empty for the root.
 	Path string `json:"path"`
 	Slug string `json:"slug"`
+}
+
+// ScopeArchival defines model for ScopeArchival.
+type ScopeArchival struct {
+	// RetireInstances Scale every target beneath the scope to zero.
+	RetireInstances *bool `json:"retireInstances,omitempty"`
+}
+
+// ScopeArchive defines model for ScopeArchive.
+type ScopeArchive struct {
+	// Applications Applications that are covered, including the scope itself.
+	Applications int `json:"applications"`
+
+	// Groups Groups that are covered, including the scope itself.
+	Groups int `json:"groups"`
+
+	// Instances Instances that have not been removed.
+	Instances int `json:"instances"`
+
+	// Violations What stops the restoration. Empty for a scope that is not archived.
+	Violations []Violation `json:"violations"`
 }
 
 // ScopeCreate defines model for ScopeCreate.
@@ -5498,6 +6383,12 @@ type ScopeReference struct {
 	Kind ScopeKind          `json:"kind"`
 	Name string             `json:"name"`
 	Path string             `json:"path"`
+}
+
+// ScopeRestoration defines model for ScopeRestoration.
+type ScopeRestoration struct {
+	// AllowViolations Restore although the configuration cannot be resolved, for example to repair it.
+	AllowViolations *bool `json:"allowViolations,omitempty"`
 }
 
 // ScopeUpdate defines model for ScopeUpdate.
@@ -5871,9 +6762,12 @@ type Target struct {
 	EnvironmentID   openapi_types.UUID  `json:"environmentId"`
 	ID              openapi_types.UUID  `json:"id"`
 	Labels          Labels              `json:"labels"`
-	MaxUnavailable  int                 `json:"maxUnavailable"`
-	Provider        string              `json:"provider"`
-	Replicas        int                 `json:"replicas"`
+
+	// Live How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else.
+	Live           *LiveApplication `json:"live,omitempty"`
+	MaxUnavailable int              `json:"maxUnavailable"`
+	Provider       string           `json:"provider"`
+	Replicas       int              `json:"replicas"`
 
 	// Status Instance counts from the latest agent reports.
 	Status    TargetStatus `json:"status"`
@@ -6562,13 +7456,17 @@ type Workload struct {
 	Install *Procedure `json:"install,omitempty"`
 
 	// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
-	Limits    *Limits    `json:"limits,omitempty"`
-	Live      *bool      `json:"live,omitempty"`
-	Mount     *string    `json:"mount,omitempty"`
-	Ports     *[]Port    `json:"ports,omitempty"`
-	Readiness *Readiness `json:"readiness,omitempty"`
-	Resources *Resources `json:"resources,omitempty"`
-	Rollout   *Rollout   `json:"rollout,omitempty"`
+	Limits *Limits `json:"limits,omitempty"`
+	Live   *bool   `json:"live,omitempty"`
+
+	// Metrics Numbers that the application publishes about itself in the Prometheus text format.
+	Metrics   *WorkloadMetrics   `json:"metrics,omitempty"`
+	Mount     *string            `json:"mount,omitempty"`
+	Ports     *[]Port            `json:"ports,omitempty"`
+	Readiness *Readiness         `json:"readiness,omitempty"`
+	Resources *Resources         `json:"resources,omitempty"`
+	Rollout   *Rollout           `json:"rollout,omitempty"`
+	Settings  *[]WorkloadSetting `json:"settings,omitempty"`
 
 	// Stop How the application is asked to stop. The default is the stop signal of its image.
 	Stop        *StopRequest `json:"stop,omitempty"`
@@ -6584,6 +7482,49 @@ type Workload struct {
 
 // WorkloadDocument A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 type WorkloadDocument = json.RawMessage
+
+// WorkloadMetric defines model for WorkloadMetric.
+type WorkloadMetric struct {
+	// Kind `gauge` or `counter`. Defaults to `gauge`.
+	Kind *string `json:"kind,omitempty"`
+
+	// Labels Only series with all of these values.
+	Labels *map[string]string `json:"labels,omitempty"`
+
+	// Series The name that the application uses. Defaults to the metric's own name.
+	Series *string `json:"series,omitempty"`
+
+	// Sum Add every selected series. Without it, several are the problem `ambiguous`.
+	Sum *bool `json:"sum,omitempty"`
+
+	// Unit Shown beside the value and never converted.
+	Unit *string `json:"unit,omitempty"`
+}
+
+// WorkloadMetrics Numbers that the application publishes about itself in the Prometheus text format.
+type WorkloadMetrics struct {
+	// IntervalSeconds How often the agent reads them, from 10 to 3600. Defaults to 30.
+	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
+
+	// Path Defaults to `/metrics`.
+	Path *string `json:"path,omitempty"`
+
+	// Port The name of a TCP port of the workload.
+	Port string `json:"port"`
+
+	// Values At most 20 metrics by the name they are shown under. Everything else the application publishes is ignored.
+	Values map[string]WorkloadMetric `json:"values"`
+}
+
+// WorkloadSetting Values that Runtime changes in a live file of the application before each start.
+type WorkloadSetting struct {
+	// Format One of `yaml`, `json`, `toml`, and `properties`. The file extension decides when absent.
+	Format *string `json:"format,omitempty"`
+
+	// Patch A semantic patch without expectations.
+	Patch map[string]any `json:"patch"`
+	Path  string         `json:"path"`
+}
 
 // Workspace defines model for Workspace.
 type Workspace struct {
@@ -6702,6 +7643,9 @@ type InstancePath = openapi_types.UUID
 
 // Limit defines model for Limit.
 type Limit = int
+
+// MetricScopeFilter defines model for MetricScopeFilter.
+type MetricScopeFilter = openapi_types.UUID
 
 // PolicyPath defines model for PolicyPath.
 type PolicyPath = openapi_types.UUID
@@ -7322,9 +8266,84 @@ type TakeVolumeParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ListLoopChangesParams defines parameters for ListLoopChanges.
+type ListLoopChangesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// State Keep changes in any of these states.
+	State *[]LoopState `form:"state,omitempty" json:"state,omitempty"`
+
+	// ScopeID Covers everything beneath the scope.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Also covers the members that the group includes.
+	GroupID       *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	InstanceID    *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+
+	// Path Keep paths that contain this text.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// Open Keep only changes that nobody and nothing has decided yet.
+	Open *bool `form:"open,omitempty" json:"open,omitempty"`
+}
+
+// ListLoopEventsParams defines parameters for ListLoopEvents.
+type ListLoopEventsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor        *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ChangeID      *openapi_types.UUID `form:"changeId,omitempty" json:"changeId,omitempty"`
+	ApplicationID *openapi_types.UUID `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+}
+
+// ListLoopTargetsParams defines parameters for ListLoopTargets.
+type ListLoopTargetsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Covers everything beneath the scope.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Also covers the members that the group includes.
+	GroupID       *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Suspended     *bool               `form:"suspended,omitempty" json:"suspended,omitempty"`
+}
+
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMetricsParams defines parameters for ListMetrics.
+type ListMetricsParams struct {
+	// ScopeID Only instances of this application or group, including the members that a group includes. Absent means the whole workspace.
+	ScopeID       *MetricScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	EnvironmentID *EnvironmentFilter `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Limit         *Limit             `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMetricInstancesParams defines parameters for ListMetricInstances.
+type ListMetricInstancesParams struct {
+	// ScopeID Only instances of this application or group, including the members that a group includes. Absent means the whole workspace.
+	ScopeID       *MetricScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	EnvironmentID *EnvironmentFilter `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	State         *MetricState       `form:"state,omitempty" json:"state,omitempty"`
+	Limit         *Limit             `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -7408,6 +8427,10 @@ type ReadReleaseParams struct {
 // ListRetainedDataParams defines parameters for ListRetainedData.
 type ListRetainedDataParams struct {
 	AgentID *AgentFilter `form:"agentId,omitempty" json:"agentId,omitempty"`
+	Limit   *Limit       `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // PreviewContentRetentionParams defines parameters for PreviewContentRetention.
@@ -7441,6 +8464,18 @@ type ListScopesParams struct {
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Archived Include archived scopes.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+
+	// Deleted Include archived and deleted scopes. Several may have the same path.
+	Deleted *bool `form:"deleted,omitempty" json:"deleted,omitempty"`
+}
+
+// DeleteScopeParams defines parameters for DeleteScope.
+type DeleteScopeParams struct {
+	// Confirm The exact path of the scope, such as `bukkit/practice/lobby`.
+	Confirm string `form:"confirm" json:"confirm"`
 }
 
 // ListEntriesParams defines parameters for ListEntries.
@@ -7826,6 +8861,12 @@ type SetInstanceLabelsJSONRequestBody = InstanceLabels
 // TakeVolumeJSONRequestBody defines body for TakeVolume for application/json ContentType.
 type TakeVolumeJSONRequestBody = VolumeTakeover
 
+// DecideLoopChangesJSONRequestBody defines body for DecideLoopChanges for application/json ContentType.
+type DecideLoopChangesJSONRequestBody = LoopDecision
+
+// ReleaseLoopJSONRequestBody defines body for ReleaseLoop for application/json ContentType.
+type ReleaseLoopJSONRequestBody = LoopRelease
+
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = MemberCreate
 
@@ -7859,6 +8900,9 @@ type CreateReleaseJSONRequestBody = ReleaseCreate
 // SetContentRetentionJSONRequestBody defines body for SetContentRetention for application/json ContentType.
 type SetContentRetentionJSONRequestBody = ContentRetention
 
+// RevertRevisionJSONRequestBody defines body for RevertRevision for application/json ContentType.
+type RevertRevisionJSONRequestBody = RevertRequest
+
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleCreate
 
@@ -7871,11 +8915,17 @@ type CreateScopeJSONRequestBody = ScopeCreate
 // UpdateScopeJSONRequestBody defines body for UpdateScope for application/json ContentType.
 type UpdateScopeJSONRequestBody = ScopeUpdate
 
+// ArchiveScopeJSONRequestBody defines body for ArchiveScope for application/json ContentType.
+type ArchiveScopeJSONRequestBody = ScopeArchival
+
 // UpdateGroupContentsJSONRequestBody defines body for UpdateGroupContents for application/json ContentType.
 type UpdateGroupContentsJSONRequestBody = GroupUpdate
 
 // PreviewGroupContentsJSONRequestBody defines body for PreviewGroupContents for application/json ContentType.
 type PreviewGroupContentsJSONRequestBody = GroupUpdate
+
+// RestoreScopeJSONRequestBody defines body for RestoreScope for application/json ContentType.
+type RestoreScopeJSONRequestBody = ScopeRestoration
 
 // CreateSecretJSONRequestBody defines body for CreateSecret for application/json ContentType.
 type CreateSecretJSONRequestBody = SecretCreate
@@ -8321,6 +9371,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
 	GetAccountSecurity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetContract Read this document as the server uses it.
+	//
+	// Corresponds with GET /openapi.yaml (the `GetContract` operationId).
+	GetContract(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSessionWithBody Sign in with an email address and password.
 	//
@@ -9015,7 +10070,7 @@ type ClientInterface interface {
 
 	// ImportFilesWithBody Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9024,7 +10079,7 @@ type ClientInterface interface {
 
 	// ImportFiles Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9656,6 +10711,11 @@ type ClientInterface interface {
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
 	SetInstanceLabels(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetInstanceMetrics Report the application's own metrics of one instance, with their recent history.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/metrics (the `GetInstanceMetrics` operationId).
+	GetInstanceMetrics(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
@@ -9678,6 +10738,66 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
 	TakeVolume(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, body TakeVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListLoopChanges List live changes to managed files, latest first.
+	//
+	// Each change is one path of one instance with one content. The list covers every place where the caller has `config.read`.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/changes (the `ListLoopChanges` operationId).
+	ListLoopChanges(ctx context.Context, workspaceID WorkspaceID, params *ListLoopChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetLoopChange Read a live change with its content.
+	//
+	// The content needs `file.read` as well as `config.read`. Without it, the response has no detail.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/changes/{loopChangeId} (the `GetLoopChange` operationId).
+	GetLoopChange(ctx context.Context, workspaceID WorkspaceID, loopChangeID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideLoopChangesWithBody Decide what happens to several live changes.
+	//
+	// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+	DecideLoopChangesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideLoopChanges Decide what happens to several live changes.
+	//
+	// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+	DecideLoopChanges(ctx context.Context, workspaceID WorkspaceID, body DecideLoopChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListLoopEvents List what Loop and people decided, latest first.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/events (the `ListLoopEvents` operationId).
+	ListLoopEvents(ctx context.Context, workspaceID WorkspaceID, params *ListLoopEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReleaseLoopWithBody End the suspension of several applications.
+	//
+	// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+	ReleaseLoopWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReleaseLoop End the suspension of several applications.
+	//
+	// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+	ReleaseLoop(ctx context.Context, workspaceID WorkspaceID, body ReleaseLoopJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListLoopTargets Summarise Loop for each application and environment.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/targets (the `ListLoopTargets` operationId).
+	ListLoopTargets(ctx context.Context, workspaceID WorkspaceID, params *ListLoopTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMembers List members.
 	//
@@ -9706,6 +10826,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/members/{userId} (the `DeleteMember` operationId).
 	DeleteMember(ctx context.Context, workspaceID WorkspaceID, userID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMetrics Summarise the applications' own metrics over the instances the caller may read.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/metrics (the `ListMetrics` operationId).
+	ListMetrics(ctx context.Context, workspaceID WorkspaceID, params *ListMetricsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMetricInstances List what each instance reports for one metric.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/metrics/{metricName}/instances (the `ListMetricInstances` operationId).
+	ListMetricInstances(ctx context.Context, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListOperations List operations, newest first.
 	//
@@ -10007,6 +11137,24 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/revisions/{number}/entries (the `InspectRevision` operationId).
 	InspectRevision(ctx context.Context, workspaceID WorkspaceID, number int64, params *InspectRevisionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RevertRevisionWithBody Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevisionWithBody(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevertRevision Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevision(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListRoles List built-in and custom roles.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/roles (the `ListRoles` operationId).
@@ -10057,7 +11205,7 @@ type ClientInterface interface {
 
 	// ListScopes List the scope tree.
 	//
-	// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages.
+	// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages. Archived and deleted scopes are left out unless they are asked for.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/scopes (the `ListScopes` operationId).
 	ListScopes(ctx context.Context, workspaceID WorkspaceID, params *ListScopesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10080,12 +11228,12 @@ type ClientInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
 	CreateScope(ctx context.Context, workspaceID WorkspaceID, body CreateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteScope Delete a group that nothing uses.
+	// DeleteScope Delete an archived application or group, and keep its history.
 	//
-	// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+	// Needs `scope.manage` at the scope and its home. For a group in which nothing lives, `group.manage` at both is enough. Everything beneath the scope is deleted with it, and nothing can be restored afterwards. Its name, path, revisions, releases, and audit records stay readable, and its slug becomes free. Grants, policies, and inclusions that name it end. Fails with `scope_active` unless it is archived, with `confirmation_mismatch` unless `confirm` is its exact path, and with `scope_in_use` while an instance has not been removed yet.
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
-	DeleteScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DeleteScopeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetScope Read a scope.
 	//
@@ -10109,6 +11257,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId} (the `UpdateScope` operationId).
 	UpdateScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetScopeArchive Read what archiving a scope would cover, or what stops its restoration.
+	//
+	// Needs `config.read` at the scope for every environment. For a scope that is in use it counts what archiving it would cover. For an archived one it counts what restoring it would bring back, and lists the violations that its configuration would have in the present tree.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `GetScopeArchive` operationId).
+	GetScopeArchive(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ArchiveScopeWithBody Archive an application or group, with everything beneath it.
+	//
+	// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+	ArchiveScopeWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ArchiveScope Archive an application or group, with everything beneath it.
+	//
+	// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+	ArchiveScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body ArchiveScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetGroupContents Read what a group contains, as counts, and its rule.
 	//
@@ -10194,6 +11367,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview (the `PreviewMove` operationId).
 	PreviewMove(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreScopeWithBody Restore an archived application or group.
+	//
+	// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+	RestoreScopeWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreScope Restore an archived application or group.
+	//
+	// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+	RestoreScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body RestoreScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSecrets List secret names.
 	//
@@ -11361,6 +12552,21 @@ func (c *Client) ConfirmSecondFactor(ctx context.Context, factorID openapi_types
 // Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
 func (c *Client) GetAccountSecurity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAccountSecurityRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetContract Read this document as the server uses it.
+//
+// Corresponds with GET /openapi.yaml (the `GetContract` operationId).
+func (c *Client) GetContract(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetContractRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -13014,7 +14220,7 @@ func (c *Client) GetDiscoveredContent(ctx context.Context, workspaceID Workspace
 
 // ImportFilesWithBody Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -13033,7 +14239,7 @@ func (c *Client) ImportFilesWithBody(ctx context.Context, workspaceID WorkspaceI
 
 // ImportFiles Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14505,6 +15711,21 @@ func (c *Client) SetInstanceLabels(ctx context.Context, workspaceID WorkspaceID,
 	return c.Client.Do(req)
 }
 
+// GetInstanceMetrics Report the application's own metrics of one instance, with their recent history.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/metrics (the `GetInstanceMetrics` operationId).
+func (c *Client) GetInstanceMetrics(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstanceMetricsRequest(c.Server, workspaceID, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetInstanceUsage Report what an instance uses now and used in the last day.
 //
 // Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
@@ -14548,6 +15769,146 @@ func (c *Client) TakeVolumeWithBody(ctx context.Context, workspaceID WorkspaceID
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
 func (c *Client) TakeVolume(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, body TakeVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewTakeVolumeRequest(c.Server, workspaceID, instanceID, volume, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLoopChanges List live changes to managed files, latest first.
+//
+// Each change is one path of one instance with one content. The list covers every place where the caller has `config.read`.
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/changes (the `ListLoopChanges` operationId).
+func (c *Client) ListLoopChanges(ctx context.Context, workspaceID WorkspaceID, params *ListLoopChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLoopChangesRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetLoopChange Read a live change with its content.
+//
+// The content needs `file.read` as well as `config.read`. Without it, the response has no detail.
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/changes/{loopChangeId} (the `GetLoopChange` operationId).
+func (c *Client) GetLoopChange(ctx context.Context, workspaceID WorkspaceID, loopChangeID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLoopChangeRequest(c.Server, workspaceID, loopChangeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideLoopChangesWithBody Decide what happens to several live changes.
+//
+// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+func (c *Client) DecideLoopChangesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideLoopChangesRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideLoopChanges Decide what happens to several live changes.
+//
+// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+func (c *Client) DecideLoopChanges(ctx context.Context, workspaceID WorkspaceID, body DecideLoopChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideLoopChangesRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLoopEvents List what Loop and people decided, latest first.
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/events (the `ListLoopEvents` operationId).
+func (c *Client) ListLoopEvents(ctx context.Context, workspaceID WorkspaceID, params *ListLoopEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLoopEventsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReleaseLoopWithBody End the suspension of several applications.
+//
+// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+func (c *Client) ReleaseLoopWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReleaseLoopRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReleaseLoop End the suspension of several applications.
+//
+// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+func (c *Client) ReleaseLoop(ctx context.Context, workspaceID WorkspaceID, body ReleaseLoopJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReleaseLoopRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLoopTargets Summarise Loop for each application and environment.
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/targets (the `ListLoopTargets` operationId).
+func (c *Client) ListLoopTargets(ctx context.Context, workspaceID WorkspaceID, params *ListLoopTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLoopTargetsRequest(c.Server, workspaceID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -14616,6 +15977,36 @@ func (c *Client) CreateMember(ctx context.Context, workspaceID WorkspaceID, body
 // Corresponds with DELETE /workspaces/{workspaceId}/members/{userId} (the `DeleteMember` operationId).
 func (c *Client) DeleteMember(ctx context.Context, workspaceID WorkspaceID, userID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteMemberRequest(c.Server, workspaceID, userID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMetrics Summarise the applications' own metrics over the instances the caller may read.
+//
+// Corresponds with GET /workspaces/{workspaceId}/metrics (the `ListMetrics` operationId).
+func (c *Client) ListMetrics(ctx context.Context, workspaceID WorkspaceID, params *ListMetricsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMetricsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMetricInstances List what each instance reports for one metric.
+//
+// Corresponds with GET /workspaces/{workspaceId}/metrics/{metricName}/instances (the `ListMetricInstances` operationId).
+func (c *Client) ListMetricInstances(ctx context.Context, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMetricInstancesRequest(c.Server, workspaceID, metricName, params)
 	if err != nil {
 		return nil, err
 	}
@@ -15366,6 +16757,44 @@ func (c *Client) InspectRevision(ctx context.Context, workspaceID WorkspaceID, n
 	return c.Client.Do(req)
 }
 
+// RevertRevisionWithBody Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *Client) RevertRevisionWithBody(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevertRevisionRequestWithBody(c.Server, workspaceID, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevertRevision Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *Client) RevertRevision(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevertRevisionRequest(c.Server, workspaceID, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListRoles List built-in and custom roles.
 //
 // Corresponds with GET /workspaces/{workspaceId}/roles (the `ListRoles` operationId).
@@ -15476,7 +16905,7 @@ func (c *Client) UpdateRole(ctx context.Context, workspaceID WorkspaceID, roleID
 
 // ListScopes List the scope tree.
 //
-// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages.
+// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages. Archived and deleted scopes are left out unless they are asked for.
 //
 // Corresponds with GET /workspaces/{workspaceId}/scopes (the `ListScopes` operationId).
 func (c *Client) ListScopes(ctx context.Context, workspaceID WorkspaceID, params *ListScopesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15529,13 +16958,13 @@ func (c *Client) CreateScope(ctx context.Context, workspaceID WorkspaceID, body 
 	return c.Client.Do(req)
 }
 
-// DeleteScope Delete a group that nothing uses.
+// DeleteScope Delete an archived application or group, and keep its history.
 //
-// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+// Needs `scope.manage` at the scope and its home. For a group in which nothing lives, `group.manage` at both is enough. Everything beneath the scope is deleted with it, and nothing can be restored afterwards. Its name, path, revisions, releases, and audit records stay readable, and its slug becomes free. Grants, policies, and inclusions that name it end. Fails with `scope_active` unless it is archived, with `confirmation_mismatch` unless `confirm` is its exact path, and with `scope_in_use` while an instance has not been removed yet.
 //
 // Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
-func (c *Client) DeleteScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteScopeRequest(c.Server, workspaceID, scopeID)
+func (c *Client) DeleteScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DeleteScopeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteScopeRequest(c.Server, workspaceID, scopeID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -15589,6 +17018,61 @@ func (c *Client) UpdateScopeWithBody(ctx context.Context, workspaceID WorkspaceI
 // Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId} (the `UpdateScope` operationId).
 func (c *Client) UpdateScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateScopeRequest(c.Server, workspaceID, scopeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetScopeArchive Read what archiving a scope would cover, or what stops its restoration.
+//
+// Needs `config.read` at the scope for every environment. For a scope that is in use it counts what archiving it would cover. For an archived one it counts what restoring it would bring back, and lists the violations that its configuration would have in the present tree.
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `GetScopeArchive` operationId).
+func (c *Client) GetScopeArchive(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetScopeArchiveRequest(c.Server, workspaceID, scopeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ArchiveScopeWithBody Archive an application or group, with everything beneath it.
+//
+// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+func (c *Client) ArchiveScopeWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewArchiveScopeRequestWithBody(c.Server, workspaceID, scopeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ArchiveScope Archive an application or group, with everything beneath it.
+//
+// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+func (c *Client) ArchiveScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body ArchiveScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewArchiveScopeRequest(c.Server, workspaceID, scopeID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -15804,6 +17288,44 @@ func (c *Client) DiffMove(ctx context.Context, workspaceID WorkspaceID, scopeID 
 // Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview (the `PreviewMove` operationId).
 func (c *Client) PreviewMove(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPreviewMoveRequest(c.Server, workspaceID, scopeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreScopeWithBody Restore an archived application or group.
+//
+// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+func (c *Client) RestoreScopeWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreScopeRequestWithBody(c.Server, workspaceID, scopeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreScope Restore an archived application or group.
+//
+// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+func (c *Client) RestoreScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body RestoreScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreScopeRequest(c.Server, workspaceID, scopeID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -18136,6 +19658,33 @@ func NewGetAccountSecurityRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/me/security"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetContractRequest constructs an http.Request for the GetContract method
+func NewGetContractRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/openapi.yaml"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -26189,6 +27738,47 @@ func NewSetInstanceLabelsRequestWithBody(server string, workspaceID WorkspaceID,
 	return req, nil
 }
 
+// NewGetInstanceMetricsRequest constructs an http.Request for the GetInstanceMetrics method
+func NewGetInstanceMetricsRequest(server string, workspaceID WorkspaceID, instanceID InstancePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/metrics"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetInstanceUsageRequest constructs an http.Request for the GetInstanceUsage method
 func NewGetInstanceUsageRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -26301,6 +27891,528 @@ func NewTakeVolumeRequestWithBody(server string, workspaceID WorkspaceID, instan
 			req.Header.Set("Idempotency-Key", headerParam0)
 		}
 
+	}
+
+	return req, nil
+}
+
+// NewListLoopChangesRequest constructs an http.Request for the ListLoopChanges method
+func NewListLoopChangesRequest(server string, workspaceID WorkspaceID, params *ListLoopChangesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/changes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Path != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", *params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Open != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "open", *params.Open, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetLoopChangeRequest constructs an http.Request for the GetLoopChange method
+func NewGetLoopChangeRequest(server string, workspaceID WorkspaceID, loopChangeID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "loopChangeId", loopChangeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/changes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDecideLoopChangesRequest calls the generic DecideLoopChanges builder with application/json body
+func NewDecideLoopChangesRequest(server string, workspaceID WorkspaceID, body DecideLoopChangesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideLoopChangesRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewDecideLoopChangesRequestWithBody constructs an http.Request for the DecideLoopChanges method, with any body, and a specified content type
+func NewDecideLoopChangesRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/decisions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListLoopEventsRequest constructs an http.Request for the ListLoopEvents method
+func NewListLoopEventsRequest(server string, workspaceID WorkspaceID, params *ListLoopEventsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/events"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ChangeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "changeId", *params.ChangeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ApplicationID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "applicationId", *params.ApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReleaseLoopRequest calls the generic ReleaseLoop builder with application/json body
+func NewReleaseLoopRequest(server string, workspaceID WorkspaceID, body ReleaseLoopJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReleaseLoopRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewReleaseLoopRequestWithBody constructs an http.Request for the ReleaseLoop method, with any body, and a specified content type
+func NewReleaseLoopRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/releases"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListLoopTargetsRequest constructs an http.Request for the ListLoopTargets method
+func NewListLoopTargetsRequest(server string, workspaceID WorkspaceID, params *ListLoopTargetsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/loop/targets"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Suspended != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "suspended", *params.Suspended, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
 	}
 
 	return req, nil
@@ -26460,6 +28572,219 @@ func NewDeleteMemberRequest(server string, workspaceID WorkspaceID, userID opena
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMetricsRequest constructs an http.Request for the ListMetrics method
+func NewListMetricsRequest(server string, workspaceID WorkspaceID, params *ListMetricsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/metrics"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMetricInstancesRequest constructs an http.Request for the ListMetricInstances method
+func NewListMetricInstancesRequest(server string, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "metricName", metricName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/metrics/" + pathParam1 + "/instances"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -28081,6 +30406,30 @@ func NewListRetainedDataRequest(server string, workspaceID WorkspaceID, params *
 
 		}
 
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -28516,6 +30865,60 @@ func NewInspectRevisionRequest(server string, workspaceID WorkspaceID, number in
 	return req, nil
 }
 
+// NewRevertRevisionRequest calls the generic RevertRevision builder with application/json body
+func NewRevertRevisionRequest(server string, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRevertRevisionRequestWithBody(server, workspaceID, number, "application/json", bodyReader)
+}
+
+// NewRevertRevisionRequestWithBody constructs an http.Request for the RevertRevision method, with any body, and a specified content type
+func NewRevertRevisionRequestWithBody(server string, workspaceID WorkspaceID, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/revisions/" + pathParam1 + "/revert"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListRolesRequest constructs an http.Request for the ListRoles method
 func NewListRolesRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
 	var err error
@@ -28751,6 +31154,30 @@ func NewListScopesRequest(server string, workspaceID WorkspaceID, params *ListSc
 
 		}
 
+		if params.Archived != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "archived", *params.Archived, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Deleted != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "deleted", *params.Deleted, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -28813,7 +31240,7 @@ func NewCreateScopeRequestWithBody(server string, workspaceID WorkspaceID, conte
 }
 
 // NewDeleteScopeRequest constructs an http.Request for the DeleteScope method
-func NewDeleteScopeRequest(server string, workspaceID WorkspaceID, scopeID ScopeID) (*http.Request, error) {
+func NewDeleteScopeRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, params *DeleteScopeParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -28843,6 +31270,29 @@ func NewDeleteScopeRequest(server string, workspaceID WorkspaceID, scopeID Scope
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirm", params.Confirm, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -28939,6 +31389,101 @@ func NewUpdateScopeRequestWithBody(server string, workspaceID WorkspaceID, scope
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetScopeArchiveRequest constructs an http.Request for the GetScopeArchive method
+func NewGetScopeArchiveRequest(server string, workspaceID WorkspaceID, scopeID ScopeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/archive"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewArchiveScopeRequest calls the generic ArchiveScope builder with application/json body
+func NewArchiveScopeRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, body ArchiveScopeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewArchiveScopeRequestWithBody(server, workspaceID, scopeID, "application/json", bodyReader)
+}
+
+// NewArchiveScopeRequestWithBody constructs an http.Request for the ArchiveScope method, with any body, and a specified content type
+func NewArchiveScopeRequestWithBody(server string, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/archive"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -29777,6 +32322,60 @@ func NewPreviewMoveRequest(server string, workspaceID WorkspaceID, scopeID Scope
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewRestoreScopeRequest calls the generic RestoreScope builder with application/json body
+func NewRestoreScopeRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, body RestoreScopeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRestoreScopeRequestWithBody(server, workspaceID, scopeID, "application/json", bodyReader)
+}
+
+// NewRestoreScopeRequestWithBody constructs an http.Request for the RestoreScope method, with any body, and a specified content type
+func NewRestoreScopeRequestWithBody(server string, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/restore"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -32846,6 +35445,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
 	GetAccountSecurityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccountSecurityResponse, error)
 
+	// GetContractWithResponse Read this document as the server uses it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /openapi.yaml (the `GetContract` operationId).
+	GetContractWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContractResponse, error)
+
 	// CreateSessionWithBodyWithResponse Sign in with an email address and password.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -33641,7 +36247,7 @@ type ClientWithResponsesInterface interface {
 
 	// ImportFilesWithBodyWithResponse Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33650,7 +36256,7 @@ type ClientWithResponsesInterface interface {
 
 	// ImportFilesWithResponse Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -34346,6 +36952,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
 	SetInstanceLabelsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstanceLabelsResponse, error)
 
+	// GetInstanceMetricsWithResponse Report the application's own metrics of one instance, with their recent history.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/metrics (the `GetInstanceMetrics` operationId).
+	GetInstanceMetricsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*GetInstanceMetricsResponse, error)
+
 	// GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -34370,6 +36983,74 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
 	TakeVolumeWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, body TakeVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*TakeVolumeResponse, error)
+
+	// ListLoopChangesWithResponse List live changes to managed files, latest first.
+	//
+	// Each change is one path of one instance with one content. The list covers every place where the caller has `config.read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/changes (the `ListLoopChanges` operationId).
+	ListLoopChangesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopChangesParams, reqEditors ...RequestEditorFn) (*ListLoopChangesResponse, error)
+
+	// GetLoopChangeWithResponse Read a live change with its content.
+	//
+	// The content needs `file.read` as well as `config.read`. Without it, the response has no detail.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/changes/{loopChangeId} (the `GetLoopChange` operationId).
+	GetLoopChangeWithResponse(ctx context.Context, workspaceID WorkspaceID, loopChangeID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetLoopChangeResponse, error)
+
+	// DecideLoopChangesWithBodyWithResponse Decide what happens to several live changes.
+	//
+	// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+	DecideLoopChangesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideLoopChangesResponse, error)
+
+	// DecideLoopChangesWithResponse Decide what happens to several live changes.
+	//
+	// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+	DecideLoopChangesWithResponse(ctx context.Context, workspaceID WorkspaceID, body DecideLoopChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideLoopChangesResponse, error)
+
+	// ListLoopEventsWithResponse List what Loop and people decided, latest first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/events (the `ListLoopEvents` operationId).
+	ListLoopEventsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopEventsParams, reqEditors ...RequestEditorFn) (*ListLoopEventsResponse, error)
+
+	// ReleaseLoopWithBodyWithResponse End the suspension of several applications.
+	//
+	// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+	ReleaseLoopWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReleaseLoopResponse, error)
+
+	// ReleaseLoopWithResponse End the suspension of several applications.
+	//
+	// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+	ReleaseLoopWithResponse(ctx context.Context, workspaceID WorkspaceID, body ReleaseLoopJSONRequestBody, reqEditors ...RequestEditorFn) (*ReleaseLoopResponse, error)
+
+	// ListLoopTargetsWithResponse Summarise Loop for each application and environment.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/loop/targets (the `ListLoopTargets` operationId).
+	ListLoopTargetsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopTargetsParams, reqEditors ...RequestEditorFn) (*ListLoopTargetsResponse, error)
 
 	// ListMembersWithResponse List members.
 	//
@@ -34402,6 +37083,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/members/{userId} (the `DeleteMember` operationId).
 	DeleteMemberWithResponse(ctx context.Context, workspaceID WorkspaceID, userID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteMemberResponse, error)
+
+	// ListMetricsWithResponse Summarise the applications' own metrics over the instances the caller may read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/metrics (the `ListMetrics` operationId).
+	ListMetricsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListMetricsParams, reqEditors ...RequestEditorFn) (*ListMetricsResponse, error)
+
+	// ListMetricInstancesWithResponse List what each instance reports for one metric.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/metrics/{metricName}/instances (the `ListMetricInstances` operationId).
+	ListMetricInstancesWithResponse(ctx context.Context, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams, reqEditors ...RequestEditorFn) (*ListMetricInstancesResponse, error)
 
 	// ListOperationsWithResponse List operations, newest first.
 	//
@@ -34751,6 +37446,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/revisions/{number}/entries (the `InspectRevision` operationId).
 	InspectRevisionWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, params *InspectRevisionParams, reqEditors ...RequestEditorFn) (*InspectRevisionResponse, error)
 
+	// RevertRevisionWithBodyWithResponse Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevisionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error)
+
+	// RevertRevisionWithResponse Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevisionWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error)
+
 	// ListRolesWithResponse List built-in and custom roles.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -34805,7 +37518,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListScopesWithResponse List the scope tree.
 	//
-	// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages.
+	// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages. Archived and deleted scopes are left out unless they are asked for.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -34830,14 +37543,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
 	CreateScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateScopeResponse, error)
 
-	// DeleteScopeWithResponse Delete a group that nothing uses.
+	// DeleteScopeWithResponse Delete an archived application or group, and keep its history.
 	//
-	// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+	// Needs `scope.manage` at the scope and its home. For a group in which nothing lives, `group.manage` at both is enough. Everything beneath the scope is deleted with it, and nothing can be restored afterwards. Its name, path, revisions, releases, and audit records stay readable, and its slug becomes free. Grants, policies, and inclusions that name it end. Fails with `scope_active` unless it is archived, with `confirmation_mismatch` unless `confirm` is its exact path, and with `scope_in_use` while an instance has not been removed yet.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
-	DeleteScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*DeleteScopeResponse, error)
+	DeleteScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DeleteScopeParams, reqEditors ...RequestEditorFn) (*DeleteScopeResponse, error)
 
 	// GetScopeWithResponse Read a scope.
 	//
@@ -34863,6 +37576,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId} (the `UpdateScope` operationId).
 	UpdateScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateScopeResponse, error)
+
+	// GetScopeArchiveWithResponse Read what archiving a scope would cover, or what stops its restoration.
+	//
+	// Needs `config.read` at the scope for every environment. For a scope that is in use it counts what archiving it would cover. For an archived one it counts what restoring it would bring back, and lists the violations that its configuration would have in the present tree.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `GetScopeArchive` operationId).
+	GetScopeArchiveWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*GetScopeArchiveResponse, error)
+
+	// ArchiveScopeWithBodyWithResponse Archive an application or group, with everything beneath it.
+	//
+	// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+	ArchiveScopeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ArchiveScopeResponse, error)
+
+	// ArchiveScopeWithResponse Archive an application or group, with everything beneath it.
+	//
+	// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+	ArchiveScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body ArchiveScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*ArchiveScopeResponse, error)
 
 	// GetGroupContentsWithResponse Read what a group contains, as counts, and its rule.
 	//
@@ -34966,6 +37706,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview (the `PreviewMove` operationId).
 	PreviewMoveWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveParams, reqEditors ...RequestEditorFn) (*PreviewMoveResponse, error)
+
+	// RestoreScopeWithBodyWithResponse Restore an archived application or group.
+	//
+	// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+	RestoreScopeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreScopeResponse, error)
+
+	// RestoreScopeWithResponse Restore an archived application or group.
+	//
+	// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+	RestoreScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body RestoreScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreScopeResponse, error)
 
 	// ListSecretsWithResponse List secret names.
 	//
@@ -36838,6 +39596,61 @@ func (r GetAccountSecurityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAccountSecurityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetContractResponse200Headers the declared response headers of an HTTP 200 response for GetContract
+type GetContractResponse200Headers struct {
+	ETag *string
+}
+
+type GetContractResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// YAML200 the response for an HTTP 200 `application/yaml` response
+	YAML200 *map[string]any
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetContractResponse200Headers
+}
+
+// GetYAML200 returns the response for an HTTP 200 `application/yaml` response
+func (r GetContractResponse) GetYAML200() *map[string]any {
+	return r.YAML200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetContractResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetContractResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetContractResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetContractResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetContractResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -43103,6 +45916,54 @@ func (r SetInstanceLabelsResponse) ContentType() string {
 	return ""
 }
 
+type GetInstanceMetricsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceMetricList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetInstanceMetricsResponse) GetJSON200() *InstanceMetricList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetInstanceMetricsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetInstanceMetricsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInstanceMetricsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInstanceMetricsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInstanceMetricsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInstanceUsageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -43193,6 +46054,294 @@ func (r TakeVolumeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r TakeVolumeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListLoopChangesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopChangePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListLoopChangesResponse) GetJSON200() *LoopChangePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListLoopChangesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLoopChangesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLoopChangesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLoopChangesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLoopChangesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetLoopChangeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLoopChangeResponse) GetJSON200() *LoopChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetLoopChangeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLoopChangeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLoopChangeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLoopChangeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLoopChangeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideLoopChangesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopDecisionResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DecideLoopChangesResponse) GetJSON200() *LoopDecisionResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DecideLoopChangesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideLoopChangesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideLoopChangesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideLoopChangesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideLoopChangesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListLoopEventsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopEventPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListLoopEventsResponse) GetJSON200() *LoopEventPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListLoopEventsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLoopEventsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLoopEventsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLoopEventsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLoopEventsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReleaseLoopResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopReleaseResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReleaseLoopResponse) GetJSON200() *LoopReleaseResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReleaseLoopResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReleaseLoopResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReleaseLoopResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReleaseLoopResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReleaseLoopResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListLoopTargetsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LoopTargetPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListLoopTargetsResponse) GetJSON200() *LoopTargetPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListLoopTargetsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLoopTargetsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLoopTargetsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLoopTargetsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLoopTargetsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -43330,6 +46479,102 @@ func (r DeleteMemberResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMetricsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MetricPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMetricsResponse) GetJSON200() *MetricPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListMetricsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMetricsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMetricsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMetricsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMetricsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMetricInstancesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceMetricPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMetricInstancesResponse) GetJSON200() *InstanceMetricPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListMetricInstancesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMetricInstancesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMetricInstancesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMetricInstancesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMetricInstancesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -44574,13 +47819,13 @@ type ListRetainedDataResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *RetainedDataList
+	JSON200 *RetainedDataPage
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListRetainedDataResponse) GetJSON200() *RetainedDataList {
+func (r ListRetainedDataResponse) GetJSON200() *RetainedDataPage {
 	return r.JSON200
 }
 
@@ -44948,6 +48193,54 @@ func (r InspectRevisionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r InspectRevisionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RevertRevisionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RevertResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RevertRevisionResponse) GetJSON201() *RevertResult {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RevertRevisionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RevertRevisionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevertRevisionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevertRevisionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevertRevisionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -45366,6 +48659,102 @@ func (r UpdateScopeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateScopeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetScopeArchiveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ScopeArchive
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetScopeArchiveResponse) GetJSON200() *ScopeArchive {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetScopeArchiveResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetScopeArchiveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetScopeArchiveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetScopeArchiveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetScopeArchiveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ArchiveScopeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Scope
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ArchiveScopeResponse) GetJSON200() *Scope {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ArchiveScopeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ArchiveScopeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ArchiveScopeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ArchiveScopeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ArchiveScopeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -45894,6 +49283,54 @@ func (r PreviewMoveResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PreviewMoveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreScopeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Scope
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreScopeResponse) GetJSON200() *Scope {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestoreScopeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreScopeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreScopeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreScopeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreScopeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -48679,6 +52116,19 @@ func (c *ClientWithResponses) GetAccountSecurityWithResponse(ctx context.Context
 	return ParseGetAccountSecurityResponse(rsp)
 }
 
+// GetContractWithResponse Read this document as the server uses it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /openapi.yaml (the `GetContract` operationId).
+func (c *ClientWithResponses) GetContractWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContractResponse, error) {
+	rsp, err := c.GetContract(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetContractResponse(rsp)
+}
+
 // CreateSessionWithBodyWithResponse Sign in with an email address and password.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -50044,7 +53494,7 @@ func (c *ClientWithResponses) GetDiscoveredContentWithResponse(ctx context.Conte
 
 // ImportFilesWithBodyWithResponse Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -50059,7 +53509,7 @@ func (c *ClientWithResponses) ImportFilesWithBodyWithResponse(ctx context.Contex
 
 // ImportFilesWithResponse Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -51259,6 +54709,19 @@ func (c *ClientWithResponses) SetInstanceLabelsWithResponse(ctx context.Context,
 	return ParseSetInstanceLabelsResponse(rsp)
 }
 
+// GetInstanceMetricsWithResponse Report the application's own metrics of one instance, with their recent history.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/metrics (the `GetInstanceMetrics` operationId).
+func (c *ClientWithResponses) GetInstanceMetricsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*GetInstanceMetricsResponse, error) {
+	rsp, err := c.GetInstanceMetrics(ctx, workspaceID, instanceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInstanceMetricsResponse(rsp)
+}
+
 // GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -51300,6 +54763,122 @@ func (c *ClientWithResponses) TakeVolumeWithResponse(ctx context.Context, worksp
 		return nil, err
 	}
 	return ParseTakeVolumeResponse(rsp)
+}
+
+// ListLoopChangesWithResponse List live changes to managed files, latest first.
+//
+// Each change is one path of one instance with one content. The list covers every place where the caller has `config.read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/changes (the `ListLoopChanges` operationId).
+func (c *ClientWithResponses) ListLoopChangesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopChangesParams, reqEditors ...RequestEditorFn) (*ListLoopChangesResponse, error) {
+	rsp, err := c.ListLoopChanges(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLoopChangesResponse(rsp)
+}
+
+// GetLoopChangeWithResponse Read a live change with its content.
+//
+// The content needs `file.read` as well as `config.read`. Without it, the response has no detail.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/changes/{loopChangeId} (the `GetLoopChange` operationId).
+func (c *ClientWithResponses) GetLoopChangeWithResponse(ctx context.Context, workspaceID WorkspaceID, loopChangeID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetLoopChangeResponse, error) {
+	rsp, err := c.GetLoopChange(ctx, workspaceID, loopChangeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLoopChangeResponse(rsp)
+}
+
+// DecideLoopChangesWithBodyWithResponse Decide what happens to several live changes.
+//
+// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+func (c *ClientWithResponses) DecideLoopChangesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideLoopChangesResponse, error) {
+	rsp, err := c.DecideLoopChangesWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideLoopChangesResponse(rsp)
+}
+
+// DecideLoopChangesWithResponse Decide what happens to several live changes.
+//
+// Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/decisions (the `DecideLoopChanges` operationId).
+func (c *ClientWithResponses) DecideLoopChangesWithResponse(ctx context.Context, workspaceID WorkspaceID, body DecideLoopChangesJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideLoopChangesResponse, error) {
+	rsp, err := c.DecideLoopChanges(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideLoopChangesResponse(rsp)
+}
+
+// ListLoopEventsWithResponse List what Loop and people decided, latest first.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/events (the `ListLoopEvents` operationId).
+func (c *ClientWithResponses) ListLoopEventsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopEventsParams, reqEditors ...RequestEditorFn) (*ListLoopEventsResponse, error) {
+	rsp, err := c.ListLoopEvents(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLoopEventsResponse(rsp)
+}
+
+// ReleaseLoopWithBodyWithResponse End the suspension of several applications.
+//
+// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+func (c *ClientWithResponses) ReleaseLoopWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReleaseLoopResponse, error) {
+	rsp, err := c.ReleaseLoopWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReleaseLoopResponse(rsp)
+}
+
+// ReleaseLoopWithResponse End the suspension of several applications.
+//
+// Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/loop/releases (the `ReleaseLoop` operationId).
+func (c *ClientWithResponses) ReleaseLoopWithResponse(ctx context.Context, workspaceID WorkspaceID, body ReleaseLoopJSONRequestBody, reqEditors ...RequestEditorFn) (*ReleaseLoopResponse, error) {
+	rsp, err := c.ReleaseLoop(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReleaseLoopResponse(rsp)
+}
+
+// ListLoopTargetsWithResponse Summarise Loop for each application and environment.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/loop/targets (the `ListLoopTargets` operationId).
+func (c *ClientWithResponses) ListLoopTargetsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListLoopTargetsParams, reqEditors ...RequestEditorFn) (*ListLoopTargetsResponse, error) {
+	rsp, err := c.ListLoopTargets(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLoopTargetsResponse(rsp)
 }
 
 // ListMembersWithResponse List members.
@@ -51356,6 +54935,32 @@ func (c *ClientWithResponses) DeleteMemberWithResponse(ctx context.Context, work
 		return nil, err
 	}
 	return ParseDeleteMemberResponse(rsp)
+}
+
+// ListMetricsWithResponse Summarise the applications' own metrics over the instances the caller may read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/metrics (the `ListMetrics` operationId).
+func (c *ClientWithResponses) ListMetricsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListMetricsParams, reqEditors ...RequestEditorFn) (*ListMetricsResponse, error) {
+	rsp, err := c.ListMetrics(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMetricsResponse(rsp)
+}
+
+// ListMetricInstancesWithResponse List what each instance reports for one metric.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/metrics/{metricName}/instances (the `ListMetricInstances` operationId).
+func (c *ClientWithResponses) ListMetricInstancesWithResponse(ctx context.Context, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams, reqEditors ...RequestEditorFn) (*ListMetricInstancesResponse, error) {
+	rsp, err := c.ListMetricInstances(ctx, workspaceID, metricName, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMetricInstancesResponse(rsp)
 }
 
 // ListOperationsWithResponse List operations, newest first.
@@ -51970,6 +55575,36 @@ func (c *ClientWithResponses) InspectRevisionWithResponse(ctx context.Context, w
 	return ParseInspectRevisionResponse(rsp)
 }
 
+// RevertRevisionWithBodyWithResponse Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *ClientWithResponses) RevertRevisionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error) {
+	rsp, err := c.RevertRevisionWithBody(ctx, workspaceID, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevertRevisionResponse(rsp)
+}
+
+// RevertRevisionWithResponse Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *ClientWithResponses) RevertRevisionWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error) {
+	rsp, err := c.RevertRevision(ctx, workspaceID, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevertRevisionResponse(rsp)
+}
+
 // ListRolesWithResponse List built-in and custom roles.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -52060,7 +55695,7 @@ func (c *ClientWithResponses) UpdateRoleWithResponse(ctx context.Context, worksp
 
 // ListScopesWithResponse List the scope tree.
 //
-// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages.
+// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages. Archived and deleted scopes are left out unless they are asked for.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -52103,15 +55738,15 @@ func (c *ClientWithResponses) CreateScopeWithResponse(ctx context.Context, works
 	return ParseCreateScopeResponse(rsp)
 }
 
-// DeleteScopeWithResponse Delete a group that nothing uses.
+// DeleteScopeWithResponse Delete an archived application or group, and keep its history.
 //
-// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+// Needs `scope.manage` at the scope and its home. For a group in which nothing lives, `group.manage` at both is enough. Everything beneath the scope is deleted with it, and nothing can be restored afterwards. Its name, path, revisions, releases, and audit records stay readable, and its slug becomes free. Grants, policies, and inclusions that name it end. Fails with `scope_active` unless it is archived, with `confirmation_mismatch` unless `confirm` is its exact path, and with `scope_in_use` while an instance has not been removed yet.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
-func (c *ClientWithResponses) DeleteScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*DeleteScopeResponse, error) {
-	rsp, err := c.DeleteScope(ctx, workspaceID, scopeID, reqEditors...)
+func (c *ClientWithResponses) DeleteScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DeleteScopeParams, reqEditors ...RequestEditorFn) (*DeleteScopeResponse, error) {
+	rsp, err := c.DeleteScope(ctx, workspaceID, scopeID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -52159,6 +55794,51 @@ func (c *ClientWithResponses) UpdateScopeWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseUpdateScopeResponse(rsp)
+}
+
+// GetScopeArchiveWithResponse Read what archiving a scope would cover, or what stops its restoration.
+//
+// Needs `config.read` at the scope for every environment. For a scope that is in use it counts what archiving it would cover. For an archived one it counts what restoring it would bring back, and lists the violations that its configuration would have in the present tree.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `GetScopeArchive` operationId).
+func (c *ClientWithResponses) GetScopeArchiveWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*GetScopeArchiveResponse, error) {
+	rsp, err := c.GetScopeArchive(ctx, workspaceID, scopeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetScopeArchiveResponse(rsp)
+}
+
+// ArchiveScopeWithBodyWithResponse Archive an application or group, with everything beneath it.
+//
+// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+func (c *ClientWithResponses) ArchiveScopeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ArchiveScopeResponse, error) {
+	rsp, err := c.ArchiveScopeWithBody(ctx, workspaceID, scopeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseArchiveScopeResponse(rsp)
+}
+
+// ArchiveScopeWithResponse Archive an application or group, with everything beneath it.
+//
+// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+func (c *ClientWithResponses) ArchiveScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body ArchiveScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*ArchiveScopeResponse, error) {
+	rsp, err := c.ArchiveScope(ctx, workspaceID, scopeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseArchiveScopeResponse(rsp)
 }
 
 // GetGroupContentsWithResponse Read what a group contains, as counts, and its rule.
@@ -52340,6 +56020,36 @@ func (c *ClientWithResponses) PreviewMoveWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParsePreviewMoveResponse(rsp)
+}
+
+// RestoreScopeWithBodyWithResponse Restore an archived application or group.
+//
+// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+func (c *ClientWithResponses) RestoreScopeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreScopeResponse, error) {
+	rsp, err := c.RestoreScopeWithBody(ctx, workspaceID, scopeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreScopeResponse(rsp)
+}
+
+// RestoreScopeWithResponse Restore an archived application or group.
+//
+// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+func (c *ClientWithResponses) RestoreScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body RestoreScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreScopeResponse, error) {
+	rsp, err := c.RestoreScope(ctx, workspaceID, scopeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreScopeResponse(rsp)
 }
 
 // ListSecretsWithResponse List secret names.
@@ -54144,6 +57854,55 @@ func ParseGetAccountSecurityResponse(rsp *http.Response) (*GetAccountSecurityRes
 		}
 		response.JSONDefault = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetContractResponse parses an HTTP response from a GetContractWithResponse call
+func ParseGetContractResponse(rsp *http.Response) (*GetContractResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetContractResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "yaml") && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := yaml.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.YAML200 = &dest
+
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetContractResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
@@ -58527,6 +62286,39 @@ func ParseSetInstanceLabelsResponse(rsp *http.Response) (*SetInstanceLabelsRespo
 	return response, nil
 }
 
+// ParseGetInstanceMetricsResponse parses an HTTP response from a GetInstanceMetricsWithResponse call
+func ParseGetInstanceMetricsResponse(rsp *http.Response) (*GetInstanceMetricsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInstanceMetricsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceMetricList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInstanceUsageResponse parses an HTTP response from a GetInstanceUsageWithResponse call
 func ParseGetInstanceUsageResponse(rsp *http.Response) (*GetInstanceUsageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -58580,6 +62372,204 @@ func ParseTakeVolumeResponse(rsp *http.Response) (*TakeVolumeResponse, error) {
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListLoopChangesResponse parses an HTTP response from a ListLoopChangesWithResponse call
+func ParseListLoopChangesResponse(rsp *http.Response) (*ListLoopChangesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLoopChangesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopChangePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetLoopChangeResponse parses an HTTP response from a GetLoopChangeWithResponse call
+func ParseGetLoopChangeResponse(rsp *http.Response) (*GetLoopChangeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLoopChangeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideLoopChangesResponse parses an HTTP response from a DecideLoopChangesWithResponse call
+func ParseDecideLoopChangesResponse(rsp *http.Response) (*DecideLoopChangesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideLoopChangesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopDecisionResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListLoopEventsResponse parses an HTTP response from a ListLoopEventsWithResponse call
+func ParseListLoopEventsResponse(rsp *http.Response) (*ListLoopEventsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLoopEventsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopEventPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReleaseLoopResponse parses an HTTP response from a ReleaseLoopWithResponse call
+func ParseReleaseLoopResponse(rsp *http.Response) (*ReleaseLoopResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReleaseLoopResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopReleaseResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListLoopTargetsResponse parses an HTTP response from a ListLoopTargetsWithResponse call
+func ParseListLoopTargetsResponse(rsp *http.Response) (*ListLoopTargetsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLoopTargetsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LoopTargetPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -58675,6 +62665,72 @@ func ParseDeleteMemberResponse(rsp *http.Response) (*DeleteMemberResponse, error
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMetricsResponse parses an HTTP response from a ListMetricsWithResponse call
+func ParseListMetricsResponse(rsp *http.Response) (*ListMetricsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMetricsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MetricPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMetricInstancesResponse parses an HTTP response from a ListMetricInstancesWithResponse call
+func ParseListMetricInstancesResponse(rsp *http.Response) (*ListMetricInstancesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMetricInstancesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceMetricPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -59559,7 +63615,7 @@ func ParseListRetainedDataResponse(rsp *http.Response) (*ListRetainedDataRespons
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest RetainedDataList
+		var dest RetainedDataPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -59795,6 +63851,39 @@ func ParseInspectRevisionResponse(rsp *http.Response) (*InspectRevisionResponse,
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRevertRevisionResponse parses an HTTP response from a RevertRevisionWithResponse call
+func ParseRevertRevisionResponse(rsp *http.Response) (*RevertRevisionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevertRevisionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RevertResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -60073,6 +64162,72 @@ func ParseUpdateScopeResponse(rsp *http.Response) (*UpdateScopeResponse, error) 
 	}
 
 	response := &UpdateScopeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Scope
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetScopeArchiveResponse parses an HTTP response from a GetScopeArchiveWithResponse call
+func ParseGetScopeArchiveResponse(rsp *http.Response) (*GetScopeArchiveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetScopeArchiveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ScopeArchive
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseArchiveScopeResponse parses an HTTP response from a ArchiveScopeWithResponse call
+func ParseArchiveScopeResponse(rsp *http.Response) (*ArchiveScopeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ArchiveScopeResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -60443,6 +64598,39 @@ func ParsePreviewMoveResponse(rsp *http.Response) (*PreviewMoveResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Preview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreScopeResponse parses an HTTP response from a RestoreScopeWithResponse call
+func ParseRestoreScopeResponse(rsp *http.Response) (*RestoreScopeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreScopeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Scope
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

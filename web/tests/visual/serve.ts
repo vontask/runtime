@@ -80,6 +80,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
                 return detail === "diff" ? data.diff : {...data.preview, violations: [], conflicts: []};
             case "contents":
                 return contents(data.scopes, id ?? "");
+            case "archive":
+                return {groups: 0, applications: 1, instances: 2, violations: []};
             case "groups":
             case "members":
                 return {items: [], incomplete: false};
@@ -101,6 +103,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 
         if (part === "usage") {
             return data.usage;
+        }
+
+        if (part === "metrics") {
+            return data.metrics;
         }
 
         if (part === "crashes") {
@@ -252,7 +258,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     "group-mappings": () => page(data.mappings),
     grants: () => page(data.grants),
     tokens: () => page(data.tokens),
-    roles: () => page(data.roles),
+    roles: () => ({
+        items: data.roles,
+        warnings: [{
+            permission: "config.write",
+            message: "A change to startup commands can expose credentials when deployed.",
+        }],
+    }),
     proposals: (_, [, id, part]) => {
         if (part === "decisions") {
             return page(data.decisions);

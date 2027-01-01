@@ -39,13 +39,13 @@ export function RoleField({value, onChange}: FieldProps): ReactElement {
     const {id} = useWorkspace();
     const roles = useQuery(rolesQuery(id));
     const custom: readonly Definition[] = roles.data?.items.filter(item => item.role === "custom") ?? [];
-    const definition: Definition | undefined = custom.find(item => item.id === value);
+    const definition: Definition | undefined = roles.data?.items.find(item => (item.id ?? item.role) === value);
 
     const detail: string | undefined = definition?.permissions.map(labelPermission).join(", ")
         ?? ROLES[value as Role]?.detail;
 
     return (
-        <Field label="Role" hint={detail}>
+        <Field label="Role" hint={[detail, ...definition?.warnings?.map(item => item.message) ?? []].join(" ")}>
             {links => (
                 <Select {...links} value={value} onChange={event => onChange(event.target.value)}>
                     {Object.entries(ROLES).map(([key, {label}]) => <option key={key} value={key}>{label}</option>)}

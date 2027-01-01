@@ -24,11 +24,13 @@ type Handler struct {
 	pool *pgxpool.Pool
 
 	gate access.Gate
+
+	fleet Fleet
 }
 
-// NewHandler takes the gate that moving a scope must pass.
-func NewHandler(pool *pgxpool.Pool, gate access.Gate) *Handler {
-	return &Handler{pool: pool, gate: gate}
+// NewHandler takes the gate that moving and archiving a scope must pass.
+func NewHandler(pool *pgxpool.Pool, gate access.Gate, fleet Fleet) *Handler {
+	return &Handler{pool: pool, gate: gate, fleet: fleet}
 }
 
 const workspaceColumns = "w.id, w.slug, w.name, w.root_scope_id, w.revision, w.created_at"
@@ -286,7 +288,7 @@ func scanWorkspace(row pgx.CollectableRow) (generated.Workspace, error) {
 // translateSlug turns a violated slug constraint into slug_taken and adds the action to any other error.
 func translateSlug(err error, action string) error {
 	switch database.Constraint(err) {
-	case "workspaces_slug_key", "environments_workspace_id_slug_key", "scopes_parent_id_slug_key":
+	case "workspaces_slug_key", "environments_workspace_id_slug_key", "scopes_slug":
 		return fault.Conflict("slug_taken", "This slug is already in use here.")
 	}
 

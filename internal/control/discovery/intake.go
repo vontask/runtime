@@ -145,7 +145,9 @@ func (handler *Handler) Accept(
 			return err
 		}
 
-		detector, err = handler.detect(ctx, tx, spot)
+		detectors, err := detect(ctx, tx, workspace, []place{spot})
+
+		detector = detectors[instance]
 
 		return err
 	})

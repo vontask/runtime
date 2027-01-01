@@ -22,6 +22,10 @@ requests to the control plane, so managed machines need no inbound access. The w
 
 ## Requests
 
+Agents advertise `files.protected` when they enforce the denied path roots supplied with file sessions and transfers.
+The control plane refuses access through an older agent if the caller has any such restrictions. The agent must check
+every path it discovers locally, including archive members, even after the control plane has checked the request.
+
 | Request | Purpose |
 | --- | --- |
 | `POST /agent/v1/enrol` | Exchange a single-use token for an agent ID and register the agent's credential |
@@ -37,6 +41,7 @@ requests to the control plane, so managed machines need no inbound access. The w
 | `GET /agent/v1/blobs/{digest}` | Read content referenced by a release assigned to this agent |
 | `GET /agent/v1/assets/{digest}` | Ask where to download an asset of such a release |
 | `GET /agent/v1/assets/{digest}/content` | Download it here when storage has no address of its own. Accepts `Range: bytes=N-` |
+| `POST /agent/v1/uploads` | Offer a file that the policy bundle wants [as an asset](asset-storage.md#live-files) |
 
 An inventory names the placement and release it describes. One that arrives twice or out of order changes nothing, and one
 of an earlier placement is refused with `placement_superseded`. The agent offers it three times and searches again later
@@ -55,6 +60,7 @@ The agent creates its own credential, stores it, and only then sends its SHA-256
 never sees the credential during enrolment. A token enrols one agent. The same token with the same digest returns the
 same identity again, even after the token has expired, so a lost response costs nothing. The same token with any other
 digest is refused, which makes a stolen token useless once it has been spent. Revoking the agent ends repetition too.
+The answer also holds the public key that signs policy bundles, which the agent pins.
 
 The credential is stored in the agent's data directory. On Linux only the agent's account can open that directory. On
 Windows an access list that inherits nothing admits the agent's account, the system, and administrators. The agent
@@ -89,7 +95,8 @@ Every open operation of the instance ends first.
 ## Operations
 
 - `deploy` ensures the instance exists with the release's workload definition, promotes the release, starts it if it
-  should be running, and waits for readiness.
+  should be running, and waits for readiness. With `live` it keeps the running application and changes only its files, or
+  fails with `restart_required`. `deployment-rollouts.md` defines when.
 - `start`, `stop`, and `restart` change only the process. `start` also returns traffic to a running application that a
   failed hook left without it.
 - `remove` deletes the provider's instance and moves its files to a dated retention directory. Before the move it erases
@@ -159,11 +166,20 @@ never evidence of removal. Reports carry an increasing sequence, and an older se
 own receive time for freshness, so agent clock errors cannot make stale state look current.
 
 Besides those of its providers, a report names the `capabilities` of the agent itself, such as `transfers`. The server
-gives an agent only work that it has said it can do, so an older agent keeps working without them.
+gives an agent only work that it has said it can do, so an older agent keeps working without them. An agent without
+`live` would ignore that field of an operation and restart the application, so it never receives such an operation for
+an instance that has a release. A deployment that meets one, for instance after an agent was downgraded, waits until the
+agent is updated or somebody cancels the deployment.
+
+The answer to a report names the version of the agent's policy bundle in `policy`. The same version confirms the bundle
+that the agent holds, and a higher one asks it to read `GET /agent/v1/policies`. Zero means that the agent has no bundle
+or that the server could not tell. It confirms nothing and discards nothing. `disconnected-operation.md` defines the
+bundle.
 
 A report also carries the latest measurement of the machine and of each instance, with its age instead of its time for
 the same reason. A provider that can measure its instances implements `Metered`. Anything it cannot measure is left out,
-never sent as zero. `telemetry-metrics.md` defines the values.
+never sent as zero. The optional field `metrics` holds the numbers that applications publish about themselves, with
+their age or the problem that prevented a reading. An older server ignores it. `telemetry-metrics.md` defines both.
 
 It lists what removed instances left on the machine, which replaces the previous list, and up to 10 crashes. The agent
 repeats a crash until a report that holds it is accepted, and the server recognises it by its ID. A crash that the
@@ -196,6 +212,18 @@ capabilities add an interface of their own:
 The other capabilities need no interface of their own. They are `volumes`, `volumes.files` for sessions in volumes,
 `volumes.takeover`, `stop.requests`, `readiness.console`, `settings`, and those that begin with `limits.`. `protocol.ListNeeds`
 derives them from a workload, and both the server and the agent use it.
+
+**Manifest format.** A release's manifest carries the lowest format that has everything it uses. An agent refuses a
+format it does not know before it changes anything, instead of leaving out what it does not understand:
+
+| Format | Adds |
+| --- | --- |
+| 1 | Files, variables, and the basic workload |
+| 2 | Assets |
+| 3 | Lifecycle hooks |
+| 4 | Limits, volumes, and crash policies |
+| 5 | Procedures, console stop requests and readiness, and settings |
+| 6 | Application metrics |
 
 **Refusal.** A provider checks a release before the agent downloads, creates, or stops anything. A setting it cannot
 apply fails the deployment with `invalid_release`, and is never ignored.

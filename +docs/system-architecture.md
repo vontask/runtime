@@ -64,9 +64,12 @@ internal/agent       agent process and its providers
 internal/telemetry   Prometheus registry and listener shared by server and agent
 internal/control     control-plane domains and their PostgreSQL stores. storage alone holds storage credentials
   discovery          files that agents found, and their import into drafts
+  loop               live changes from agents, their reconciliation with configuration, and people's decisions
   transfers          transfer records, claims, parts, and the relay
   replica            signed requests from one control-plane server to another
-internal/client      generated public API client
+internal/client      generated public API client of the CLI and the MCP server
+internal/contract    comparison of the API contract with the last published one, no I/O
+sdk/                 public Go client with generated types, imports nothing from internal
 web/                 dashboard
 ```
 

@@ -115,7 +115,11 @@ func (handler *Handler) CreateDraft(w http.ResponseWriter, r *http.Request, work
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
 		draft, err = startDraft(ctx, tx, workspace, body.Title)
 
-		return err
+		if err != nil {
+			return err
+		}
+
+		return recordDraft(ctx, tx, workspace, draft.ID, "draft.created", nil)
 	})
 
 	if err != nil {
@@ -127,13 +131,15 @@ func (handler *Handler) CreateDraft(w http.ResponseWriter, r *http.Request, work
 	httpapi.Respond(w, r, http.StatusCreated, draft)
 }
 
+// startDraft creates an empty draft. The caller records it with recordDraft.
 func startDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, title string) (generated.Draft, error) {
 	const statement = `
 		INSERT INTO drafts AS d (id, workspace_id, title, base_revision, author_kind, author_id, author_name)
 		SELECT $2, id, $3, revision, $4, $5, $6 FROM workspaces WHERE id = $1
 		RETURNING ` + draftColumns
 
-	if !Entrusted(ctx) {
+	// A mandate is asked about each change instead, because an empty draft has no place.
+	if _, ok := entrusted(ctx); !ok {
 		if err := access.Anywhere(ctx, tx, workspace, access.ConfigWrite); err != nil {
 			return generated.Draft{}, err
 		}
@@ -159,7 +165,7 @@ func startDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, title strin
 		return generated.Draft{}, fmt.Errorf("create draft: %w", err)
 	}
 
-	return draft, recordDraft(ctx, tx, workspace, id, "draft.created")
+	return draft, nil
 }
 
 func (handler *Handler) GetDraft(
@@ -214,7 +220,7 @@ func (handler *Handler) DiscardDraft(
 			return fmt.Errorf("discard draft: %w", err)
 		}
 
-		return recordDraft(ctx, tx, workspace, id, "draft.discarded")
+		return recordDraft(ctx, tx, workspace, id, "draft.discarded", nil)
 	})
 
 	if err != nil {
@@ -233,21 +239,20 @@ func findDraft(
 	id uuid.UUID,
 ) (generated.Draft, error) {
 	statement := `
-		SELECT ` + draftColumns + ` FROM drafts d WHERE d.workspace_id = $1 AND d.id = $2
-			AND (($5 AND d.author_kind = 'system') OR (` + ReadableDraft(3) + `))`
+		SELECT ` + draftColumns + ` FROM drafts d WHERE d.workspace_id = $1 AND d.id = $2 AND ` + ReadableDraft(3)
 
-	entrusted := Entrusted(ctx)
+	if mandate, ok := entrusted(ctx); ok {
+		return findEntrusted(ctx, source, workspace, id, mandate)
+	}
 
-	if !entrusted {
-		if err := access.Anywhere(ctx, source, workspace, access.ConfigRead); err != nil {
-			return generated.Draft{}, err
-		}
+	if err := access.Anywhere(ctx, source, workspace, access.ConfigRead); err != nil {
+		return generated.Draft{}, err
 	}
 
 	subject := access.Current(ctx).ID
 	roles := access.Roles(access.ConfigRead)
 
-	rows, err := source.Query(ctx, statement, workspace, id, subject, roles, entrusted)
+	rows, err := source.Query(ctx, statement, workspace, id, subject, roles)
 
 	if err != nil {
 		return generated.Draft{}, fmt.Errorf("read draft: %w", err)
@@ -289,10 +294,6 @@ func editDraft(
 	id uuid.UUID,
 	apply func() (record, error),
 ) error {
-	const contribute = `
-		INSERT INTO draft_contributors (workspace_id, draft_id, kind, principal_id, name)
-		VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`
-
 	const touch = "UPDATE drafts SET updated_at = clock_timestamp() WHERE id = $1"
 
 	draft, err := lockDraft(ctx, tx, workspace, id)
@@ -301,11 +302,14 @@ func editDraft(
 		return err
 	}
 
-	if !ownsDraft(ctx, draft) {
+	// Only Loop has a mandate, and it finds no draft but its own. It may extend one that is under review.
+	_, entrusted := entrusted(ctx)
+
+	if !entrusted && !ownsDraft(ctx, draft) {
 		return fault.Forbidden("Only the draft's author can edit it.")
 	}
 
-	if draft.State != generated.Open {
+	if draft.State != generated.Open && (!entrusted || draft.State != generated.Submitted) {
 		return closedDraft()
 	}
 
@@ -315,10 +319,8 @@ func editDraft(
 		return err
 	}
 
-	editor := access.Current(ctx)
-
-	if _, err := tx.Exec(ctx, contribute, workspace, id, editor.Kind, editor.ID, editor.Name); err != nil {
-		return fmt.Errorf("record contributor: %w", err)
+	if err := creditEditor(ctx, tx, workspace, id); err != nil {
+		return err
 	}
 
 	if _, err := tx.Exec(ctx, touch, id); err != nil {
@@ -336,11 +338,22 @@ func editDraft(
 	})
 }
 
-func ownsDraft(ctx context.Context, draft generated.Draft) bool {
-	if Entrusted(ctx) {
-		return string(draft.Author.Kind) == access.KindSystem
+// creditEditor keeps the caller as a contributor to the draft.
+func creditEditor(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
+	const statement = `
+		INSERT INTO draft_contributors (workspace_id, draft_id, kind, principal_id, name)
+		VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`
+
+	editor := access.Current(ctx)
+
+	if _, err := tx.Exec(ctx, statement, workspace, id, editor.Kind, editor.ID, editor.Name); err != nil {
+		return fmt.Errorf("record contributor: %w", err)
 	}
 
+	return nil
+}
+
+func ownsDraft(ctx context.Context, draft generated.Draft) bool {
 	return draft.Author.ID != nil && *draft.Author.ID == access.Current(ctx).ID
 }
 
@@ -362,6 +375,10 @@ func requireChanges(
 			WHERE c.workspace_id = $1 AND c.draft_id = $2
 				AND NOT ` + access.Clause("c.scope_id", "c.environment_id", 3) + `)`
 
+	if mandate, ok := entrusted(ctx); ok {
+		return admitEntrusted(ctx, source, workspace, id, permission, mandate)
+	}
+
 	var allowed bool
 
 	subject := access.Current(ctx).ID
@@ -380,7 +397,14 @@ func requireChanges(
 }
 
 // recordDraft limits the record and its event to readers of the root, because a draft's content is not public.
-func recordDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID, action string) error {
+func recordDraft(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	action string,
+	details map[string]any,
+) error {
 	var root uuid.UUID
 
 	err := tx.QueryRow(ctx, "SELECT root_scope_id FROM workspaces WHERE id = $1", workspace).Scan(&root)
@@ -395,6 +419,7 @@ func recordDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UU
 		Kind:      "draft",
 		Resource:  id,
 		Scope:     root,
+		Details:   details,
 	})
 }
 

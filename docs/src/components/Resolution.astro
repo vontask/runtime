@@ -1,0 +1,35 @@
+---
+import base from "../sample/base.yaml?raw";
+import patch from "../sample/patch.yaml?raw";
+import result from "../sample/result.yaml?raw";
+
+// cmd/doccheck applies the patch to the file with the product's own code and compares the result.
+const splitLines = (text: string) => text.trimEnd().split("\n");
+
+const baseLines = splitLines(base);
+const patchLines = splitLines(patch);
+const resultLines = splitLines(result).map((text) => ({ text, changed: !baseLines.includes(text) }));
+---
+
+<figure class="resolution">
+    <div class="resolution-sources">
+        <section class="pane" aria-label="File shared by the workspace">
+            <header><span>Workspace</span><code>config/service.yaml</code></header>
+            <pre tabindex="0"><code>{baseLines.map((text) => <span class="line">{text}</span>)}</code></pre>
+        </section>
+        <section class="pane" aria-label="Patch held by the application">
+            <header><span class="pane-patch">Storefront in Production</span><code>patch</code></header>
+            <pre tabindex="0"><code>{patchLines.map((text) => <span class="line">{text}</span>)}</code></pre>
+        </section>
+    </div>
+    <section class="pane pane-result" aria-label="Resolved file in the release">
+        <header><span>In the release</span><code>config/service.yaml</code></header>
+        <pre tabindex="0"><code>{resultLines.map(({ text, changed }) => (
+            <span class:list={["line", { changed }]}><span class="line-text">{text}</span>{changed && <span class="line-origin">Storefront</span>}</span>
+        ))}</code></pre>
+    </section>
+    <figcaption>
+        The patch sets one value and adds one list item. Everything else, including the comment, still comes from the
+        workspace, so a later change to the timeout there reaches Storefront as well.
+    </figcaption>
+</figure>

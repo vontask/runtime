@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -20,7 +21,7 @@ import (
 const describeDeployments = `
 	SELECT d.id, d.application_id, d.environment_id, d.release_id, d.previous_release_id, d.state, d.cancelling,
 		d.message, d.author_kind, d.author_id, d.author_name, d.created_at, d.finished_at, d.kind,
-		d.failure_threshold, d.automatic_rollback, d.rollback_of, counts.total, counts.succeeded, counts.failed
+		d.failure_threshold, d.automatic_rollback, d.rollback_of, d.live, counts.total, counts.succeeded, counts.failed
 	FROM deployments d
 	CROSS JOIN LATERAL (
 		SELECT count(*) AS total, count(*) FILTER (WHERE s.state = 'succeeded') AS succeeded,
@@ -294,13 +295,6 @@ func (handler *Handler) stopDeployment(
 
 	const read = "SELECT state FROM deployments WHERE id = $1"
 
-	const flag = "UPDATE deployments SET cancelling = true WHERE id = $1"
-
-	const end = `
-		UPDATE deployments SET cancelling = true, state = 'cancelled', finished_at = $2,
-			message = 'The deployment was cancelled while it waited for approval.'
-		WHERE id = $1`
-
 	var application, environment, target uuid.UUID
 	var kind generated.DeploymentKind
 
@@ -345,21 +339,7 @@ func (handler *Handler) stopDeployment(
 		return uuid.Nil, err
 	}
 
-	switch state {
-	case awaiting:
-		// A deployment held part of the way may still have work in progress.
-		if _, err := haltDeployment(ctx, tx, deployment, true, now); err != nil {
-			return uuid.Nil, err
-		}
-
-		err = runStatement(ctx, tx, "cancel deployment", end, deployment, now)
-	case "pending", "running":
-		err = runStatement(ctx, tx, "cancel deployment", flag, deployment)
-	default:
-		err = fault.Conflict("deployment_finished", "The deployment has already finished.")
-	}
-
-	if err != nil {
+	if err := endDeployment(ctx, tx, deployment, state, now); err != nil {
 		return uuid.Nil, err
 	}
 
@@ -371,6 +351,30 @@ func (handler *Handler) stopDeployment(
 		Scope:       application,
 		Environment: &environment,
 	})
+}
+
+// endDeployment cancels a deployment in this state. The caller holds its target.
+func endDeployment(ctx context.Context, tx pgx.Tx, id uuid.UUID, state string, now time.Time) error {
+	const flag = "UPDATE deployments SET cancelling = true WHERE id = $1"
+
+	const end = `
+		UPDATE deployments SET cancelling = true, state = 'cancelled', finished_at = $2,
+			message = 'The deployment was cancelled while it waited for approval.'
+		WHERE id = $1`
+
+	switch state {
+	case awaiting:
+		// A deployment held part of the way may still have work in progress.
+		if _, err := haltDeployment(ctx, tx, id, true, now); err != nil {
+			return err
+		}
+
+		return runStatement(ctx, tx, "cancel deployment", end, id, now)
+	case "pending", "running":
+		return runStatement(ctx, tx, "cancel deployment", flag, id)
+	default:
+		return fault.Conflict("deployment_finished", "The deployment has already finished.")
+	}
 }
 
 // readDeployment includes progress on each instance and authorises nothing.
@@ -433,6 +437,7 @@ func scanDeployment(row pgx.CollectableRow) (generated.Deployment, error) {
 		&deployment.FailureThreshold,
 		&deployment.AutomaticRollback,
 		&deployment.RollbackOf,
+		&deployment.Live,
 		&progress.Total,
 		&progress.Succeeded,
 		&progress.Failed,

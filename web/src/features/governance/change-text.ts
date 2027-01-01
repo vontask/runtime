@@ -14,6 +14,8 @@ export interface Directory {
     /** Names a scope as somewhere to move into, where the root is the workspace rather than everything in it. */
     readonly nameContainer: (scopeId: string | undefined) => string | undefined;
     readonly nameSubject: (subjectId: string | undefined) => string | undefined;
+    /** The scope, or the nearest one above it that is in use, because nobody holds access to an archived one alone. */
+    readonly findUsed: (scopeId: string | undefined) => string | undefined;
     readonly findPolicy: (policyId: string | undefined) => Schema<"Policy"> | undefined;
     readonly findGrant: (grantId: string | undefined) => Schema<"Grant"> | undefined;
     readonly findRole: (roleId: string | undefined) => Schema<"RoleDefinition"> | undefined;
@@ -80,6 +82,12 @@ export function describeChange(change: Change, directory: Directory): string {
             return "Remove the access of an identity provider's group";
         case "scope.move":
             return `Move ${nameScope(resourceId) ?? "a scope"} into ${nameContainer(parentId) ?? HIDDEN_SCOPE}`;
+        case "scope.archive":
+            return `Archive ${nameScope(resourceId) ?? HIDDEN_SCOPE}`;
+        case "scope.restore":
+            return `Restore ${nameScope(resourceId) ?? HIDDEN_SCOPE}`;
+        case "scope.delete":
+            return `Delete ${change.confirmation ?? nameScope(resourceId) ?? HIDDEN_SCOPE} for good`;
         case "retention.update":
             return describeRetention(retention?.days);
         case "content_retention.update":
@@ -126,7 +134,7 @@ function pickPlace(held: Place | undefined): Place | undefined {
 }
 
 /** What somebody needs to carry the change out. Approval never replaces it. */
-export function readDemand(change: Change, {findPolicy, findGrant}: Directory): Demand {
+export function readDemand(change: Change, {findPolicy, findGrant, findUsed}: Directory): Demand {
     const {action, resourceId, policy, grant, mapping} = change;
 
     switch (action) {
@@ -154,7 +162,14 @@ export function readDemand(change: Change, {findPolicy, findGrant}: Directory): 
             // The change names instances and requests, whose places nothing here can look up.
             return {permission: "access.manage", place: undefined};
         case "scope.move":
+        case "scope.archive":
             return {permission: "scope.manage", place: {scopeId: resourceId}};
+        case "scope.restore":
+        case "scope.delete": {
+            const used: string | undefined = findUsed(resourceId);
+
+            return {permission: "scope.manage", place: used === undefined ? undefined : {scopeId: used}};
+        }
         case "retention.update":
         case "content_retention.update":
         case "audit.restart":

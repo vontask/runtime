@@ -47,6 +47,7 @@ func (handler *Handler) ListSecrets(
 	statement := `
 		SELECT ` + secretColumns + ` FROM secrets s
 		WHERE s.workspace_id = $1 AND ($2::uuid IS NULL OR s.id > $2) AND ($3::uuid IS NULL OR s.scope_id = $3)
+			AND NOT EXISTS (SELECT 1 FROM scopes held WHERE held.id = s.scope_id AND held.deleted_at IS NOT NULL)
 			AND ` + access.Clause("s.scope_id", "s.environment_id", 4) + `
 		ORDER BY s.id LIMIT $6`
 

@@ -193,6 +193,38 @@ func createRelease(
 		return generated.Release{}, err
 	}
 
+	return recordRelease(ctx, tx, workspace, id, body, resolved)
+}
+
+// Store creates a release from a resolved revision for a caller inside Runtime, who decides whether it may exist. The
+// current principal becomes its author.
+func Store(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	application uuid.UUID,
+	environment uuid.UUID,
+	resolved configuration.Resolution,
+) (generated.Release, error) {
+	id, err := uuid.NewV7()
+
+	if err != nil {
+		return generated.Release{}, fmt.Errorf("create release ID: %w", err)
+	}
+
+	body := generated.ReleaseCreate{ApplicationID: application, EnvironmentID: environment}
+
+	return recordRelease(ctx, tx, workspace, id, body, resolved)
+}
+
+func recordRelease(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	body generated.ReleaseCreate,
+	resolved configuration.Resolution,
+) (generated.Release, error) {
 	if err := storeRelease(ctx, tx, workspace, id, body, resolved); err != nil {
 		return generated.Release{}, err
 	}
@@ -301,6 +333,33 @@ func storeRelease(
 
 	if _, err := tx.Exec(ctx, insertSecrets, workspace, id, names, secrets, versions); err != nil {
 		return fmt.Errorf("record release secrets: %w", err)
+	}
+
+	return storeMetrics(ctx, tx, id, manifest.Workload.Metrics)
+}
+
+// storeMetrics records which metrics the release declares, so that a missing one can be told apart from one that nobody
+// expects.
+func storeMetrics(ctx context.Context, tx pgx.Tx, id uuid.UUID, declared *release.Metrics) error {
+	const insert = `
+		INSERT INTO release_metrics (release_id, name, unit, kind, interval_seconds)
+		SELECT $1, metric.name, metric.unit, metric.kind, $5
+		FROM unnest($2::text[], $3::text[], $4::text[]) AS metric (name, unit, kind)`
+
+	if declared == nil {
+		return nil
+	}
+
+	var names, units, kinds []string
+
+	for name, metric := range declared.Values {
+		names = append(names, name)
+		units = append(units, metric.Unit)
+		kinds = append(kinds, metric.Variety())
+	}
+
+	if _, err := tx.Exec(ctx, insert, id, names, units, kinds, int(declared.Interval().Seconds())); err != nil {
+		return fmt.Errorf("record release metrics: %w", err)
 	}
 
 	return nil

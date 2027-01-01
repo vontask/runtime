@@ -464,8 +464,8 @@ func storeDecision(
 	return decision, nil
 }
 
-const decisionColumns = `d.id, d.action, d.actor_kind, d.actor_id, d.actor_name, d.person_id, d.comment, d.content,
-	d.impact, d.requirements, d.created_at`
+const decisionColumns = `d.id, d.action, d.actor_kind, nullif(d.actor_id, '00000000-0000-0000-0000-000000000000'),
+	d.actor_name, d.person_id, d.comment, d.content, d.impact, d.requirements, d.created_at`
 
 // listDecisions returns the history of one matter, oldest first.
 func listDecisions(

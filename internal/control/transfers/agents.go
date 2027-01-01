@@ -301,7 +301,7 @@ func (handler *Handler) assign(transfer *Transfer, end *End) *protocol.Transfer 
 			InstanceID: end.Instance.String(), Placement: end.Placement, Volume: details.Volume, Path: details.Path,
 			Reveal: details.Reveal, Managed: details.Managed, Replace: details.Replace, Expected: details.Expected,
 			Snapshot: details.Snapshot, Archive: details.Archive, Entries: handler.archives.Entries,
-			Bytes: handler.archives.Bytes,
+			Bytes: handler.archives.Bytes, Protected: details.Protected,
 		},
 	}
 }
@@ -697,8 +697,26 @@ func (handler *Handler) want(
 	answer := protocol.TransferOffsets{Offsets: []int64{}}
 
 	for {
-		if _, err := handler.lookup(ctx, caller, id, wanted.Attempt, protocol.TransferSource); err != nil {
+		transfer, err := handler.lookup(ctx, caller, id, wanted.Attempt, protocol.TransferSource)
+
+		if err != nil {
 			return answer, err
+		}
+
+		if transfer.supplied() {
+			answer.Offsets = handler.lacking(transfer, wanted.Sending)
+
+			if len(answer.Offsets) > 0 {
+				return answer, nil
+			}
+
+			again, err := handler.wait(ctx, signal, deadline)
+
+			if err != nil || !again {
+				return answer, err
+			}
+
+			continue
 		}
 
 		found, err := collect(
@@ -808,7 +826,11 @@ func (handler *Handler) servePart(
 		return missized(size)
 	}
 
-	err = handler.carry(r.Context(), w, r, found, passage{offset: offset, size: size, digest: digest, wait: 5 * time.Second})
+	if found.supplied() {
+		err = handler.accumulate(w, r, found, Part{Offset: offset, Digest: digest}, size)
+	} else {
+		err = handler.carry(r.Context(), w, r, found, passage{offset: offset, size: size, digest: digest, wait: 5 * time.Second})
+	}
 
 	if err != nil {
 		return err

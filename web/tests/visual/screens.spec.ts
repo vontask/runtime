@@ -28,6 +28,13 @@ interface Screen {
 }
 
 const EMPTY = {items: []};
+
+const ARCHIVED: Overrides = {
+    scopes: (address: URL) => ({
+        items: address.searchParams.has("deleted") ? [...data.scopes, ...data.formerScopes] : data.scopes,
+    }),
+};
+
 const north = uuid("northreach");
 const base = "/tidewater";
 
@@ -449,6 +456,8 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await expect(page.getByRole("meter", {name: "Memory in use"})).toBeVisible();
             await expect(page.getByText("player-backups")).toBeVisible();
+            await expect(page.getByText("0 to 212", {exact: true})).toBeVisible();
+            await expect(page.getByText("The application does not publish it.")).toBeVisible();
         },
     },
     {
@@ -487,6 +496,7 @@ const SCREENS: readonly Screen[] = [
                 points: [],
             },
             [`${SESSION}/crashes`]: EMPTY,
+            [`${SESSION}/metrics`]: EMPTY,
         },
         act: page => expect(page.getByText("Not measured").first()).toBeVisible(),
     },
@@ -1008,6 +1018,51 @@ const SCREENS: readonly Screen[] = [
         overrides: {audit: refuse(403, "forbidden", "Not allowed.")},
     },
     {name: "environments", path: `${base}/settings/environments`},
+    {
+        name: "archive",
+        path: `${base}/settings/archive`,
+        overrides: ARCHIVED,
+    },
+    {
+        name: "archive-scope",
+        path: ARENA,
+        act: async page => {
+            await openAction(page, "More for Arena", "Archive");
+            await page.getByLabel("Retire all instances").check();
+        },
+    },
+    {
+        name: "archive-restore",
+        path: `${base}/settings/archive`,
+        overrides: {
+            ...ARCHIVED,
+            [`scopes/${uuid("seasonal")}/archive`]: {
+                groups: 1,
+                applications: 1,
+                instances: 0,
+                violations: [{
+                    code: "variable_undefined",
+                    message: "The variable `region` is not defined.",
+                    applicationId: uuid("harvest"),
+                    introduced: true,
+                }],
+            },
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Restore Seasonal"}).click();
+            await page.getByLabel("Restore it anyway").check();
+        },
+    },
+    {
+        name: "archive-delete",
+        path: `${base}/settings/archive`,
+        overrides: ARCHIVED,
+        act: async page => {
+            await page.getByRole("button", {name: "Delete Seasonal"}).click();
+            await page.getByLabel("Confirm the path").fill("/games/seasonal");
+        },
+    },
+    {name: "archive-empty", path: `${base}/settings/archive`},
     {name: "members", path: `${base}/settings/members`},
     {name: "tokens", path: `${base}/settings/tokens`},
     {name: "workspace", path: `${base}/settings/workspace`},
@@ -1043,6 +1098,15 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {name: "roles", path: `${base}/settings/roles`},
+    {
+        name: "role-warning",
+        path: `${base}/settings/roles`,
+        act: async page => {
+            await page.getByRole("button", {name: "New role"}).click();
+            await page.getByLabel("Edit drafts").check();
+            await expect(page.getByText(/startup commands can expose/)).toBeVisible();
+        },
+    },
     {
         name: "role-edit",
         path: `${base}/settings/roles`,
@@ -1247,6 +1311,15 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {name: "policies-empty", path: `${base}/settings/policies`},
+    {
+        name: "policy-protected",
+        path: `${base}/settings/policies`,
+        act: async page => {
+            await page.getByRole("button", {name: "Add policy"}).first().click();
+            await page.getByText("Protected path", {exact: true}).click();
+            await page.getByLabel("File or folder path").fill("config/private");
+        },
+    },
     {name: "policies", path: `${base}/settings/policies`, overrides: GOVERNED},
     {
         name: "policy-new",

@@ -184,7 +184,7 @@ func (handler *Handler) DismissFiles(w http.ResponseWriter, r *http.Request, wor
 	}
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		items, err = dismiss(ctx, tx, workspace, body)
+		items, err = handler.dismiss(ctx, tx, workspace, body)
 
 		return err
 	})
@@ -198,7 +198,7 @@ func (handler *Handler) DismissFiles(w http.ResponseWriter, r *http.Request, wor
 	httpapi.Respond(w, r, http.StatusOK, generated.FileDismissalResult{Items: items})
 }
 
-func dismiss(
+func (handler *Handler) dismiss(
 	ctx context.Context,
 	tx pgx.Tx,
 	workspace uuid.UUID,
@@ -256,9 +256,39 @@ func dismiss(
 		return nil, fmt.Errorf("dismiss files: %w", err)
 	}
 
+	if err := handler.withdraw(ctx, tx, body, files); err != nil {
+		return nil, err
+	}
+
 	details := map[string]any{"dismissed": body.Dismissed, "reason": body.Reason}
 
 	return items, recordEach(ctx, tx, "discovered_file.dismissed", spots, details)
+}
+
+// withdraw ends the uploads of the files that somebody has just dismissed.
+func (handler *Handler) withdraw(
+	ctx context.Context,
+	tx pgx.Tx,
+	body generated.FileDismissal,
+	files map[uuid.UUID]*stored,
+) error {
+	if handler.uploads == nil || !body.Dismissed {
+		return nil
+	}
+
+	for _, id := range body.FileIds {
+		file := files[id]
+
+		if file == nil || !file.edits || !file.uncollected() {
+			continue
+		}
+
+		if err := handler.uploads.WithdrawContent(ctx, tx, file.spot.workspace, holder, id); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // recordEach writes one record for each application and environment, because their readers may differ. Every record

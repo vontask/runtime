@@ -259,7 +259,8 @@ func readContents(
 		WITH RECURSIVE below (id) AS (
 			SELECT $4::uuid UNION SELECT e.child_id FROM below b JOIN group_edges e ON e.parent_id = b.id
 		), living AS (
-			SELECT ` + nameable + ` AS seen FROM scopes s WHERE s.lineage @> ARRAY[$4::uuid] AND s.kind = 'application'
+			SELECT ` + nameable + ` AS seen FROM scopes s WHERE s.lineage @> ARRAY[$4::uuid]
+				AND s.kind = 'application' AND s.archived_at IS NULL
 		), visiting AS (
 			SELECT ` + nameable + ` AS seen FROM scopes s WHERE s.id IN (SELECT application_id FROM included_members($4))
 		)
@@ -437,11 +438,12 @@ func (handler *Handler) readMembers(
 	const entries = `entries AS (
 		SELECT CASE s.kind WHEN 'group' THEN 0 ELSE 1 END AS rank, 'home' AS relation, s.id, s.kind, s.name,
 			NULL::uuid AS home, NULL::uuid[] AS environments
-		FROM scopes s WHERE s.workspace_id = $1 AND s.parent_id = $4
+		FROM scopes s WHERE s.workspace_id = $1 AND s.parent_id = $4 AND s.archived_at IS NULL
 		UNION ALL
 		SELECT CASE s.kind WHEN 'group' THEN 3 ELSE 4 END, 'included', s.id, s.kind, s.name, s.parent_id,
 			nullif(n.environments, '{}')
-		FROM scope_inclusions n JOIN scopes s ON s.id = n.member_id WHERE n.workspace_id = $1 AND n.group_id = $4
+		FROM scope_inclusions n JOIN scopes s ON s.id = n.member_id AND s.archived_at IS NULL
+		WHERE n.workspace_id = $1 AND n.group_id = $4
 		UNION ALL
 		SELECT 5, 'included', i.id, 'instance', i.name, i.application_id, NULL
 		FROM included_instances m JOIN instances i ON i.id = m.instance_id
@@ -458,7 +460,7 @@ func (handler *Handler) readMembers(
 	statement := common + `
 		SELECT v.rank, v.relation, v.kind, v.id, v.name, own.path, v.environments,
 			s.id, s.kind, s.name, scope_path(s.lineage),
-			EXISTS (SELECT 1 FROM scopes c WHERE c.parent_id = v.id)
+			EXISTS (SELECT 1 FROM scopes c WHERE c.parent_id = v.id AND c.archived_at IS NULL)
 				OR EXISTS (SELECT 1 FROM scope_inclusions n WHERE n.group_id = v.id)
 				OR EXISTS (SELECT 1 FROM included_instances m WHERE m.group_id = v.id)
 		FROM visible v LEFT JOIN scopes s ON s.id = v.home AND ` + nameable + `
@@ -614,7 +616,7 @@ func (handler *Handler) ListIncludingGroups(
 
 	statement := holders + " SELECT " + referenceColumns + `, h.matched, h.environments
 		FROM holders h JOIN scopes s ON s.id = h.group_id
-		WHERE $3::text[] IS NOT NULL AND ` + nameable + `
+		WHERE $3::text[] IS NOT NULL AND s.archived_at IS NULL AND ` + nameable + `
 			AND ($5::text IS NULL OR (lower(s.name), s.id) > ($5, $6::uuid))
 		ORDER BY lower(s.name), s.id LIMIT $7`
 

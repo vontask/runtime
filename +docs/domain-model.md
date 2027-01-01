@@ -7,7 +7,9 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 - [Concepts](#concepts) - **Mandatory:** The vocabulary used in code, the API, and the dashboard.
 - [Desired and observed state](#desired-and-observed-state) - **Mandatory:** Two records that must never overwrite each other.
 - [Scopes](#scopes) - **Mandatory:** The tree that carries both inheritance and permissions.
+- [Archiving and deleting](#archiving-and-deleting) - **Mandatory:** Taking a scope out of use, restoring it, and what remains of it.
 - [Drafts and revisions](#drafts-and-revisions) - **Mandatory:** Atomic publication and optimistic conflicts.
+- [Reverting](#reverting) - **Mandatory:** Returning to a revision or undoing one, and what is left out.
 - [Permissions](#permissions) - **Mandatory:** Roles, grants, delegation, and impact-based authorisation.
 
 ## Concepts
@@ -61,6 +63,46 @@ Moving a scope changes what it inherits, so it publishes a revision and is autho
 it. A revision includes the tree as it was. Permissions and governance always use the present tree. Renaming a scope
 changes no configuration and publishes nothing, because releases contain no slugs.
 
+## Archiving and deleting
+
+An application or a group is archived together with everything in use that lives beneath it. The root cannot be. This
+needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough.
+
+An archived scope is out of use and keeps everything it holds:
+
+- Ordinary lists leave it out. A list that asks for archived scopes includes it.
+- Its settings, secrets, targets, and releases cannot be written, deployed, or scaled. Such a request fails with
+  `scope_archived`. Reading remains possible with the same permissions.
+- It takes no part in resolution for a preview or publication, so it can neither block one nor appear in its impact. A
+  draft that still changes it cannot be published until those changes are removed. Older revisions show it as before.
+- Groups that include it, and rules that would match it, receive nothing from it, and access to its instances through
+  those groups ends.
+- Its slug stays taken, so that it can return to the same path.
+
+Archiving is refused with `scope_in_use` while a target beneath it wants instances or an instance has not been removed.
+The request can ask to retire them, which also needs `target.write`. Every target is then scaled to zero, and agents
+remove the instances as after any other scaling, with their data retained. Unfinished deployments are cancelled in any
+case.
+
+**Restoring** brings back what was archived in the same step. A scope beneath it that had been archived before stays
+archived. If the group that it lives in is archived, that group comes first, and the request fails with `home_archived`.
+The configuration of every restored application is resolved in the present tree, because its groups may have changed or
+moved. A violation refuses the restoration with `configuration_invalid`, unless the request allows it so that the
+configuration can be repaired afterwards. Restoring publishes no revision and starts nothing. Targets keep zero
+replicas, and access that groups gave to its instances is assessed again.
+
+**Deleting** is possible only for an archived scope from which every instance has been removed. It needs the exact path
+as confirmation, and the same permission at its home as well. Everything beneath it is deleted with it, and nothing can
+be restored. A tombstone remains with its ID, kind, name, and path, so that revisions, releases, deployments, and audit
+records stay readable and keep their place in permissions. Grants, group mappings, inclusions, rules, and policies at
+the scope end. Its assets and templates are archived, and its secrets stay encrypted for old releases but are no longer
+listed. Its slug becomes free, so several tombstones can have the same path.
+
+These three are [administrative changes](change-governance.md#administrative-changes). Each covers a whole subtree in
+one transaction, so many scopes are archived at once by archiving the group that they live in. They are not
+[bulk operations](fleet-management.md#bulk-operations), which record a result for each instance and carry on after a
+failure. A scope is not an instance, and each archived scope is governed as one change.
+
 ## Drafts and revisions
 
 A draft records the workspace revision it began from. Publishing takes the workspace's publication lock, rejects the
@@ -81,24 +123,65 @@ Only its author can edit a draft, and only while it is `open`. A `submitted` dra
 removed a change is kept as a contributor, even after that change is replaced.
 
 The configuration at revision `N` is, for each entry, its latest version numbered `N` or lower, in the tree as revision
-`N` left it. Reverting publishes a new revision with the earlier content. It restores entries and never homes, and is
-validated against the present tree like any other draft. Revisions are never rewritten or removed.
+`N` left it. Revisions are never rewritten or removed.
 
 An entry's key is its scope, optional environment, kind, and path. At one scope and environment, a path has at
 most one of `file`, `asset`, `patch`, or `exclusion`. Those kinds share one conflict key, so replacing a file with a
 patch conflicts with a concurrent edit to the file.
 
+## Reverting
+
+Reverting creates an ordinary draft with the changes that bring earlier content back. The draft is previewed, checked
+for conflicts, proposed, and published like any other, so its publication is a new revision. It restores entries and
+never homes, and is validated against the present tree. There are two modes:
+
+- `restore` returns every entry to its content at revision `N`, including what later revisions changed. An entry that
+  did not exist at `N` is deleted.
+- `undo` takes back what revision `N` alone wrote. An entry returns to its version before `N`, or is deleted if it had
+  none. If a later revision changed the entry again, it is left out as `changed_since`, because undoing `N` would
+  discard that edit. If the later edit already returned it to the earlier content, there is nothing to do.
+
+A revert can be limited to a scope with everything beneath it, in the present tree. What the scope inherits from above
+is not touched, because those entries reach other scopes too. It can also be limited to an environment, which covers
+only the entries limited to that environment. A revision that moved a scope wrote no entries, so undoing it fails with
+`revision_moved`. Move the scope back instead.
+
+The draft starts from the latest revision, and its author is whoever asked for it. It contains only entries that the
+author can read and write. The result lists every other entry that they can read, with a reason, and says `incomplete`
+if entries that they cannot read changed as well. If no change remains, no draft is created and the request fails with
+`nothing_to_revert` and the same list.
+
+| Left out as | Because |
+| --- | --- |
+| `changed_since` | A later revision changed the entry again. Only for `undo` |
+| `forbidden` | The author lacks `config.read` or `config.write` where the entry is held |
+| `enforcement` | The entry is mandatory now, or was then, and the author lacks `config.enforce` |
+| `environment_archived` | The content belongs to an archived environment. An entry can still be deleted there |
+| `scope_archived` | The entry is held by an archived or deleted scope |
+| `invalid_selector` | The entry selected a scope that is no longer beneath it. Dropping the selector would widen its effect |
+| `secret_unavailable` | The secret, or the version the entry pins, is not available to the author at this place |
+| `asset_unavailable` | The content of the asset version was deleted, or the author may not read it |
+| `template_unavailable` | The template belongs to a scope that the entry no longer inherits from |
+
+A variable that refers to a secret without a version gets the reference back, and never the value the secret had then.
+Whoever needs an earlier value writes it as a new version.
+
 ## Permissions
+
+The server returns warnings with roles and grants for changing startup commands, publishing code, uploading programs
+and sending console commands. Show them when assigning access and when reviewing it. An instance grant carries only
+the warnings for permissions it conveys. A person who can run code as the application can read its credentials even
+without direct disclosure permission.
 
 A grant gives a user or token a role at a scope, optionally limited to one environment. It applies to that scope and
 everything beneath it. Grants only add. A grant at the root covers the workspace.
 
 | Role | Adds |
 | --- | --- |
-| `viewer` | Read configuration, releases, instances, operations, and secret names |
+| `viewer` | Read configuration, releases, instances, operations, and secret names, and use secret references |
 | `developer` | Edit, enforce, and publish configuration, create releases, and review proposals |
 | `operator` | Deploy, scale, start, stop, restart, write secret values, and use consoles, files, backups, and schedules |
-| `admin` | Reveal secrets, read the audit log, and manage roles, grants, tokens, environments, agents, scopes, and policies |
+| `admin` | Reveal and declassify secrets, read the audit log, and manage workspace access, resources, and policies |
 
 Each role includes the ones above it. The separate `auditor` role reads configuration and the audit log and changes
 nothing. Permission names, rather than role names, are checked in code. `GET /workspaces/{workspaceId}/roles` lists
@@ -107,6 +190,17 @@ every role with its permissions.
 `instance-sessions.md` defines `console.read`, `console.write`, `file.read`, and `file.write`. `backup.read`,
 `backup.create`, `backup.restore`, `backup.delete`, and `schedule.manage` are reserved for the capabilities in
 `native-execution.md`. No endpoint checks those five. `file-transfers.md` lists the permission that each transfer needs.
+
+### Secret permissions
+
+At the scope and environment that hold a secret, `secret.read` lists its metadata and `secret.use` allows a reference
+by ID. A viewer also needs permission to edit or publish configuration to put a reference to use. Creating a secret
+needs `secret.write`. Adding a version or revealing one requires metadata access and, respectively, `secret.write`
+or `secret.reveal`. Only `secret.declassify` permits making protected content ordinary under
+[Sensitive Values](sensitive-values.md). None of these permissions applies through an instance grant.
+
+When upgrading, custom roles with `secret.read` receive `secret.use` to preserve their ability to reference secrets.
+No custom role automatically receives `secret.declassify`. Review these permissions separately when editing a role.
 
 ### Custom roles
 
@@ -173,7 +267,7 @@ People can always see their own access and its reasons, but only names of groups
   to read them anywhere in the workspace sees all of them. Events without a scope reach every member who holds a grant,
   and carry an ID without details.
 - An entry may reference only a secret held at its own scope or an ancestor. A secret limited to an environment needs an
-  entry limited to the same one. Whoever adds the reference and whoever publishes it need `secret.read` where the secret
+  entry limited to the same one. Whoever adds the reference and whoever publishes it need `secret.use` where the secret
   is held. Otherwise anyone who can edit one application could read another's secrets.
 - Moving a scope requires `scope.manage` at the scope, its current parent, and the new one, and `config.publish` at the
   scope for every environment. Previewing a move requires only `config.read` at the scope and the new parent.

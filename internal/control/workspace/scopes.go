@@ -26,7 +26,7 @@ const scopeColumns = `
 		EXISTS (SELECT 1 FROM scope_inclusions n WHERE n.group_id = s.id)
 		OR EXISTS (SELECT 1 FROM included_instances n WHERE n.group_id = s.id)
 		OR EXISTS (SELECT 1 FROM group_rules n WHERE n.group_id = s.id AND n.ruled)
-	)`
+	), s.archived_at, s.archive_id, s.deleted_at`
 
 // scopeRecord adds the ancestry that the public scope leaves out.
 type scopeRecord struct {
@@ -52,6 +52,7 @@ func (handler *Handler) ListScopes(
 		SELECT ` + scopeColumns + ` FROM scopes s
 		WHERE s.workspace_id = $1 AND ` + access.Nameable("s", 2) + `
 			AND ($3::int IS NULL OR (cardinality(s.lineage), s.id) > ($3, $4::uuid))
+			AND (s.archived_at IS NULL OR $6) AND (s.deleted_at IS NULL OR $7)
 		ORDER BY cardinality(s.lineage), s.id LIMIT $5`
 
 	ctx := r.Context()
@@ -80,7 +81,12 @@ func (handler *Handler) ListScopes(
 
 	limit := httpapi.Limit(params.Limit)
 
-	rows, err := handler.pool.Query(ctx, statement, workspaceID, access.Current(ctx).ID, depth, after, limit+1)
+	deleted := params.Deleted != nil && *params.Deleted
+	archived := deleted || params.Archived != nil && *params.Archived
+
+	rows, err := handler.pool.Query(
+		ctx, statement, workspaceID, access.Current(ctx).ID, depth, after, limit+1, archived, deleted,
+	)
 
 	if err != nil {
 		httpapi.Fail(w, r, fmt.Errorf("list scopes: %w", err))
@@ -310,6 +316,10 @@ func (handler *Handler) applyUpdate(
 		return generated.Scope{}, refuseRoot()
 	}
 
+	if current.ArchivedAt != nil {
+		return generated.Scope{}, access.RefuseScope("Restore this application or group before changing it.")
+	}
+
 	eventAction := "scope.updated"
 	relocates := requestBody.ParentID != nil && *requestBody.ParentID != *current.ParentID
 
@@ -424,6 +434,10 @@ func readParent(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, parent uuid
 		return scopeRecord{}, fault.Unprocessable("invalid_parent", "An application cannot contain other scopes.")
 	}
 
+	if record.ArchivedAt != nil {
+		return scopeRecord{}, access.RefuseScope("Nothing can be placed in an archived group. Restore it first.")
+	}
+
 	return record, nil
 }
 
@@ -490,6 +504,9 @@ func scanScope(row pgx.CollectableRow) (scopeRecord, error) {
 		&record.CreatedAt,
 		&record.lineage,
 		&record.Includes,
+		&record.ArchivedAt,
+		&record.ArchivedWith,
+		&record.DeletedAt,
 	)
 
 	return record, err

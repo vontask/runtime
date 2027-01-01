@@ -30,8 +30,8 @@ its own.
 
 | Tool | Changes | Purpose |
 | --- | --- | --- |
-| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, assets, discovered files, and searches |
-| `inspect` | No | One resource, with an application's targets, a draft's changes, or what a waiting deployment needs |
+| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, assets, discovered files, and searches, or summarise application metrics |
+| `inspect` | No | One resource, with an application's targets, an instance's application metrics, a draft's changes, or what a waiting deployment needs |
 | `read_configuration` | No | Effective files, variables, and workload with their origins, or one file's content |
 | `preview_draft` | No | Changes, affected applications, violations, conflicts, readiness, and one application's diff |
 | `inspect_proposal` | No | A proposal, its digests and requirements, changes, and decisions |
@@ -40,12 +40,15 @@ its own.
 | `read_console` | No | Read or search an instance's recent console output |
 | `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
 | `read_discovered_file` | No | The collected text of a file that no release owns, with references for recognised credentials |
+| `read_live_changes` | No | Live changes that Loop recorded, or one of them with its difference |
 | `search_audit`, `verify_audit` | No | Workspace audit history and its integrity |
 | `create_draft` | Adds | Start a draft |
+| `revert_revision` | Adds | Start a draft that returns to a revision or undoes one, with what was left out |
 | `edit_draft` | Destructive | Set, delete, or remove a change, including a reference to an uploaded asset, or discard the draft |
 | `publish_draft` | Destructive | Publish a draft, where no policy requires a proposal |
 | `submit_proposal` | Adds | Submit a draft for review |
 | `decide` | Destructive | Approve, reject, or comment on a proposal, or approve or reject a waiting deployment |
+| `decide_live_changes` | Destructive | Publish, propose, restore, keep, or retry live changes |
 | `publish_proposal` | Destructive | Publish an approved proposal |
 | `deploy`, `rollback` | Destructive | Roll out a release, or return to an earlier one |
 | `control` | Destructive | Start or cancel a deployment, start, stop, or restart one or several instances, or restart an application within its limits |
@@ -54,7 +57,7 @@ Each tool declares input and output schemas and read-only and destructive annota
 client. The server's permission checks are the control.
 
 Not offered: sending console commands, changing live files, revealing or writing secret values, uploading or downloading
-assets, tokens, members, grants, policy edits, administrative proposals, cancelling proposals, emergency overrides,
+assets, ending a suspension of Loop, tokens, members, grants, policy edits, administrative proposals, cancelling proposals, emergency overrides,
 agent management, audit restarts and destinations, master keys, storage profiles, and installation-wide audit history.
 Use the command line for those, or the dashboard where it has them.
 

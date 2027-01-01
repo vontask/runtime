@@ -18,11 +18,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/credential"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/discovery"
+	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/control/secrets"
@@ -608,7 +610,7 @@ func TestImportReachesARelease(t *testing.T) {
 	result := f.take(t, f.root, object{"fileIds": ids, "template": false, "environmentId": f.live})
 	draft := f.prefix + "/drafts/" + result.DraftID.String()
 
-	if state := f.of(t, placed)["lang.yml"]; state.State != generated.DiscoveredImported || *state.DraftID != result.DraftID {
+	if state := f.of(t, placed)["lang.yml"]; state.State != generated.DiscoveredImported || *state.DraftID != *result.DraftID {
 		t.Fatalf("%+v", state)
 	}
 
@@ -719,7 +721,7 @@ func TestSharedScopesAndDifferences(t *testing.T) {
 		"fileIds": []uuid.UUID{one["same.txt"].ID}, "template": false, "draftId": result.DraftID,
 	})
 
-	if again.DraftID != result.DraftID {
+	if *again.DraftID != *result.DraftID {
 		t.Error("another draft was used")
 	}
 
@@ -820,8 +822,29 @@ func TestBinariesBecomeAssets(t *testing.T) {
 
 	body := object{"fileIds": []uuid.UUID{f.of(t, placed)["mods/a.jar"].ID}, "template": false}
 
-	if code, _ := f.deny(t, f.root, body); code != "needs_upload" {
-		t.Error(code)
+	// Nothing can go into a draft yet, so there is none, but the agent is asked for the content.
+	waiting := f.take(t, f.root, body)
+
+	if waiting.DraftID != nil || waiting.Items[0].Accepted || *waiting.Items[0].Code != "needs_upload" {
+		t.Fatalf("%+v", waiting)
+	}
+
+	// Importing it again asks for nothing twice.
+	f.take(t, f.root, body)
+
+	const wanted = `SELECT count(*) FROM asset_requests WHERE state = 'wanted' AND instance_id = $1 AND placement = 1
+		AND path = 'mods/a.jar' AND name = 'a.jar' AND scope_id = $2 AND digest = $3 AND holder = 'discovery'`
+
+	if count := f.count(t, wanted, placed.id, f.left, digest); count != 1 {
+		t.Fatalf("%d open requests", count)
+	}
+
+	if upload := f.of(t, placed)["mods/a.jar"].Upload; upload == nil || upload.State != generated.DiscoveredUploadWanted {
+		t.Fatalf("%+v", upload)
+	}
+
+	if count := f.count(t, "SELECT count(*) FROM drafts WHERE state = 'open'"); count != 0 {
+		t.Fatalf("%d drafts for nothing", count)
 	}
 
 	upload := controltest.Expect[generated.Upload](t, f.root, 201, post, f.prefix+"/uploads",
@@ -862,6 +885,157 @@ func TestBinariesBecomeAssets(t *testing.T) {
 	}
 }
 
+func TestImportsOfBinariesDependOnTheCaller(t *testing.T) {
+	f := newFixture(t)
+	placed := f.place(t, f.left, f.live)
+	digest := release.HashContent([]byte("a\x00b"))
+
+	f.send(t, f.inventory(placed, text("a.txt", "one"), bare("mods/a.jar", rules.Binary, digest),
+		bare("keys/server.pem", rules.Binary, release.HashContent([]byte("b\x00c")))))
+
+	found := f.of(t, placed)
+	body := object{"fileIds": []uuid.UUID{found["a.txt"].ID, found["mods/a.jar"].ID}, "template": false}
+
+	controltest.Refuse(t, f.member(t, "viewer", "viewer", f.left), "forbidden", post, f.prefix+"/discovery/imports", body)
+
+	// Text goes into the draft at once.
+	result := f.take(t, f.member(t, "editor", "operator", f.left), body)
+
+	if result.DraftID == nil || !result.Items[0].Accepted || *result.Items[1].Code != "needs_upload" {
+		t.Fatalf("%+v", result)
+	}
+
+	// A file of credentials is not even requested, whatever an agent calls it.
+	if code, _ := f.deny(t, f.root, object{
+		"fileIds": []uuid.UUID{found["keys/server.pem"].ID}, "template": false,
+	}); code == "needs_upload" {
+		t.Error(code)
+	}
+
+	if count := f.count(t, "SELECT count(*) FROM asset_requests"); count != 1 {
+		t.Fatalf("%d requests", count)
+	}
+
+	controltest.Expect[any](t, f.root, 200, post, f.prefix+"/discovery/dismissals", object{
+		"fileIds": []uuid.UUID{found["mods/a.jar"].ID}, "dismissed": true, "reason": "Not ours",
+	})
+
+	if count := f.count(t, "SELECT count(*) FROM asset_requests WHERE state = 'withdrawn'"); count != 1 {
+		t.Error("a dismissed file is still being uploaded")
+	}
+
+	if upload := f.of(t, placed)["mods/a.jar"].Upload; upload != nil {
+		t.Errorf("%+v", upload)
+	}
+}
+
+func (f *fixture) policy(t *testing.T, kind string, scope uuid.UUID, body object) {
+	t.Helper()
+
+	settings := object{"mandatory": false, "approvals": 0, "separateAuthors": false, "separatePublisher": false}
+	request := object{"kind": kind, "scopeId": scope, "settings": settings}
+
+	if kind == "protected" {
+		settings["mandatory"] = true
+		request["path"] = body["path"]
+	} else {
+		settings[kind] = body
+	}
+
+	controltest.Expect[any](t, f.root, 201, post, f.prefix+"/policies", request)
+}
+
+func TestProtectedPathsStayHidden(t *testing.T) {
+	f := newFixture(t)
+	placed := f.place(t, f.left, f.live)
+
+	f.send(t, f.inventory(placed, text("private/a.txt", "one"), text("b.txt", "two")))
+	f.policy(t, "protected", f.base, object{"path": "private"})
+
+	found := f.of(t, placed)
+	editor := f.member(t, "editor", "admin", f.left)
+	hidden, open := found["private/a.txt"].ID, found["b.txt"].ID
+
+	controltest.Refuse(t, editor, "secret_protected", get, f.content(hidden), nil)
+	controltest.Expect[generated.DiscoveredContent](t, editor, 200, get, f.content(open), nil)
+	controltest.Expect[generated.DiscoveredContent](t, f.root, 200, get, f.content(hidden), nil)
+
+	result := f.take(t, editor, object{"fileIds": []uuid.UUID{hidden, open}, "template": false})
+
+	if result.Items[0].Accepted || *result.Items[0].Code != "secret_protected" || !result.Items[1].Accepted {
+		t.Fatalf("%+v", result)
+	}
+}
+
+func TestDetectionPoliciesDecideWhatIsImported(t *testing.T) {
+	f := newFixture(t)
+	placed := f.place(t, f.left, f.live)
+	rule := func(treatment string, pattern string, key string) object {
+		return object{"rules": []object{{
+			"pattern": pattern, "treatment": treatment, "reason": "Because", "key": []string{key},
+		}}}
+	}
+
+	f.policy(t, "detection", f.group, rule("ordinary", "known.yml", "password"))
+	f.send(t, f.inventory(placed, text("known.yml", "password: Kx8!vQ2#mZ7p\n"), text("other.yml", "colour: blue\n"),
+		text("withheld.yml", "password: Kx8!vQ2#mZ7p\n")))
+
+	found := f.of(t, placed)
+
+	if !found["known.yml"].Content || found["withheld.yml"].Content {
+		t.Fatalf("%+v", found)
+	}
+
+	// A rule that came after the search applies to what is already stored.
+	f.policy(t, "detection", f.left, rule("secret", "other.yml", "colour"))
+	f.reject(t, "credentials_detected", found["other.yml"].ID)
+
+	if result := f.take(t, f.root, object{
+		"fileIds": []uuid.UUID{found["known.yml"].ID}, "template": false,
+	}); !result.Items[0].Accepted {
+		t.Fatalf("%+v", result)
+	}
+}
+
+func TestRequestedSearchesReachTheMandate(t *testing.T) {
+	f := newFixture(t)
+	placed := f.place(t, f.left, f.live)
+
+	f.policy(t, "loop", f.base, object{"discovery": object{"rules": []object{{"pattern": "**"}}}})
+	controltest.Expect[any](t, f.root, 202, post, f.prefix+"/discovery/searches",
+		object{"instanceIds": []uuid.UUID{placed.id}})
+
+	var payload []byte
+	var bundle protocol.PolicyBundle
+
+	err := f.control.Pool.QueryRow(t.Context(), "SELECT payload FROM policy_bundles WHERE agent_id = $1", f.agent).
+		Scan(&payload)
+
+	if err != nil || json.Unmarshal(payload, &bundle) != nil || len(bundle.Mandates) != 1 {
+		t.Fatalf("%s %v", payload, err)
+	}
+
+	if found := bundle.Mandates[0].Discovery; found == nil || found.Request != 1 || len(found.Rules) != 1 {
+		t.Fatalf("%+v", found)
+	}
+}
+
+// mandate lets Loop change one target, unless it holds an error.
+type mandate struct {
+	application, environment uuid.UUID
+	refusal                  error
+}
+
+func (mandate mandate) Target() (uuid.UUID, uuid.UUID) {
+	return mandate.application, mandate.environment
+}
+
+func (mandate mandate) AdmitPlaces(
+	context.Context, database.Source, uuid.UUID, access.Permission, []configuration.Place,
+) error {
+	return mandate.refusal
+}
+
 func TestPoliciesImportWithoutAPerson(t *testing.T) {
 	f := newFixture(t)
 	placed := f.place(t, f.left, f.live)
@@ -896,10 +1070,25 @@ func TestPoliciesImportWithoutAPerson(t *testing.T) {
 		t.Error("somebody without any permission imported a file")
 	}
 
-	result, err := take(configuration.Entrust(t.Context()))
+	target := mandate{application: f.left, environment: f.live, refusal: fault.Forbidden("The policy changed.")}
+
+	if _, err := take(configuration.Entrust(t.Context(), target)); err == nil {
+		t.Error("a file was imported against the policy")
+	}
+
+	target.refusal = nil
+
+	result, err := take(configuration.Entrust(t.Context(), target))
 
 	if err != nil || !result.Items[0].Accepted {
 		t.Fatalf("%+v %v", result, err)
+	}
+
+	// Loop finds the draft again by its target.
+	body.DraftID = result.DraftID
+
+	if again, err := take(configuration.Entrust(t.Context(), target)); err != nil || !again.Items[0].Accepted {
+		t.Fatalf("%+v %v", again, err)
 	}
 }
 

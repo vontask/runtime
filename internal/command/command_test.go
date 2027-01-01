@@ -50,7 +50,9 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"scope", "update", id, "--slug", "hub"}, {"application", "list"},
 		{"scope", "preview", id, "--parent", id}, {"scope", "diff", id, "--parent", id, "--app", id, "--env", id},
 		{"scope", "move", id, otherID}, {"scope", "move", id, otherID, "--preview"}, {"scope", "groups", id},
-		{"group", "create", "sample/asia"}, {"group", "get", id}, {"group", "delete", id},
+		{"scope", "archive", id, "--retire-instances"}, {"scope", "archive", id, "--preview"},
+		{"scope", "restore", id, "--allow-violations"}, {"scope", "delete", id, "--confirm", "sample/lobby"},
+		{"group", "create", "sample/asia"}, {"group", "get", id},
 		{"group", "members", id, "--home"}, {"group", "members", id, "--included", "--search", "lobby"},
 		{"group", "instances", id, "--included"}, {"group", "explain", id, otherID},
 		{"group", "include", id, "--scope", otherID, "--env", id, "--instance", id, "--approve-app", id},
@@ -89,6 +91,7 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"draft", "set", "variable", id, id, "password", "--secret", id, "--secret-version", "1"},
 		{"draft", "set", "workload", id, id, "-f", "-"},
 		{"revision", "list"}, {"revision", "get", "1"}, {"revision", "entries", "1"},
+		{"revision", "revert", "1", "--undo", "--scope", id, "--env", id, "--title", "Back"},
 		{"effective", "show", id, "--env", id}, {"effective", "files", id, "--env", id},
 		{"effective", "content", id, "sample", "--env", id}, {"effective", "explain", id, "workload", "--env", id},
 		{"secret", "list", "--scope", id}, {"secret", "get", id}, {"secret", "versions", id},
@@ -141,6 +144,11 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"audit", "destination", "update", id, "--enabled=false"},
 		{"audit", "destination", "update", id, "--no-credential", "--installation"},
 		{"audit", "destination", "delete", id}, {"audit", "destination", "delete", id, "--installation"},
+		{"loop", "changes", "--state", "held,conflict", "--scope", id, "--group", id, "--env", id, "--instance", id,
+			"--path", "config", "--open"},
+		{"loop", "show", id}, {"loop", "decide", id, otherID, "--action", "publish", "--reason", "Tested"},
+		{"loop", "targets", "--scope", id, "--suspended"}, {"loop", "events", "--change", id, "--app", id, "--env", id},
+		{"loop", "release", id, otherID, "--env", id, "--once", "--reason", "Checked"},
 		{"master-key", "list"}, {"master-key", "activate", "abcdef", "--reason", "Yearly", "--abandon"},
 		{"secret", "usage", id},
 		{"webhook", "list"}, {"webhook", "get", id}, {"webhook", "delete", id},
@@ -168,6 +176,8 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"data", "list", "--agent", id}, {"data", "delete", id},
 		{"data", "take", id, "world", id, "--replace", "--source-volume", "old"}, {"file", "read", id, "a.txt", "--volume", "world"}, {"instance", "crashes", id},
 		{"webhook", "retry", id, id}, {"agent", "usage", id}, {"instance", "usage", id},
+		{"instance", "metrics", id}, {"metric", "list", "--scope", id, "--env", id},
+		{"metric", "instances", "players_online", "--scope", id, "--env", id, "--state", "stale"},
 		{"audit", "retention", "set", "90"}, {"audit", "retention", "set", "forever", "--installation"},
 	}
 
@@ -638,7 +648,7 @@ func TestBatchReportsEachInstance(test *testing.T) {
 func deployment(state string) map[string]any {
 	return map[string]any{
 		"id": firstID, "applicationId": firstID, "environmentId": firstID, "releaseId": otherID, "state": state,
-		"kind": "release", "failureThreshold": 1, "automaticRollback": false, "cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
+		"kind": "release", "failureThreshold": 1, "automaticRollback": false, "live": false, "cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
 		"author":   map[string]any{"kind": "user", "name": "Ada"},
 		"progress": map[string]any{"total": 2, "succeeded": 1, "failed": 0},
 	}

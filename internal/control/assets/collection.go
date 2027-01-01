@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -53,12 +54,14 @@ const (
 		WHERE u.asset_id = v.asset_id AND u.version = v.version AND r.expired_at IS NULL`
 
 	// held is true for a version, v, that something other than a release uses. A newer version counts as the newest only
-	// once it is confirmed. The second parameter is the oldest kept revision. An entry counts when it held the version at
+	// once it is confirmed. Versions from live files are left out of that, because nobody chose to keep them. The second parameter is the oldest kept revision. An entry counts when it held the version at
 	// that revision or later.
 	held = `(
-		EXISTS (SELECT 1 FROM assets a WHERE a.id = v.asset_id AND a.archived_at IS NULL AND NOT EXISTS (
-			SELECT 1 FROM asset_versions n
-			WHERE n.asset_id = a.id AND n.version > v.version AND n.verification = 'confirmed'))
+		v.source_instance_id IS NULL AND EXISTS (
+			SELECT 1 FROM assets a WHERE a.id = v.asset_id AND a.archived_at IS NULL AND NOT EXISTS (
+				SELECT 1 FROM asset_versions n
+				WHERE n.asset_id = a.id AND n.version > v.version AND n.verification = 'confirmed'
+					AND n.source_instance_id IS NULL))
 		OR EXISTS (SELECT 1 FROM draft_changes c JOIN drafts d ON d.id = c.draft_id
 			WHERE c.asset_id = v.asset_id AND c.asset_version = v.version AND d.state IN ('open', 'submitted'))
 		OR EXISTS (SELECT 1 FROM entry_versions x
@@ -72,6 +75,12 @@ func (handler *Handler) Run(ctx context.Context) {
 	if !handler.shelf.Assigned() {
 		return
 	}
+
+	var requests sync.WaitGroup
+
+	requests.Go(func() { handler.followRequests(ctx) })
+
+	defer requests.Wait()
 
 	ticker := time.NewTicker(collectInterval)
 

@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/openapi.yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read this document as the server uses it. */
+        get: operations["getContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setup": {
         parameters: {
             query?: never;
@@ -879,7 +896,7 @@ export interface paths {
         };
         /**
          * List the scope tree.
-         * @description Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages.
+         * @description Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages. Archived and deleted scopes are left out unless they are asked for.
          */
         get: operations["listScopes"];
         put?: never;
@@ -909,8 +926,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete a group that nothing uses.
-         * @description Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+         * Delete an archived application or group, and keep its history.
+         * @description Needs `scope.manage` at the scope and its home. For a group in which nothing lives, `group.manage` at both is enough. Everything beneath the scope is deleted with it, and nothing can be restored afterwards. Its name, path, revisions, releases, and audit records stay readable, and its slug becomes free. Grants, policies, and inclusions that name it end. Fails with `scope_active` unless it is archived, with `confirmation_mismatch` unless `confirm` is its exact path, and with `scope_in_use` while an instance has not been removed yet.
          */
         delete: operations["deleteScope"];
         options?: never;
@@ -920,6 +937,56 @@ export interface paths {
          * @description Moving a scope gives it another home, which changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that the caller may not give. Renaming publishes nothing.
          */
         patch: operations["updateScope"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read what archiving a scope would cover, or what stops its restoration.
+         * @description Needs `config.read` at the scope for every environment. For a scope that is in use it counts what archiving it would cover. For an archived one it counts what restoring it would bring back, and lists the violations that its configuration would have in the present tree.
+         */
+        get: operations["getScopeArchive"];
+        put?: never;
+        /**
+         * Archive an application or group, with everything beneath it.
+         * @description Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+         */
+        post: operations["archiveScope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived application or group.
+         * @description Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+         */
+        post: operations["restoreScope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/workspaces/{workspaceId}/scopes/{scopeId}/contents": {
@@ -1451,6 +1518,29 @@ export interface paths {
         get: operations["inspectRevision"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/revisions/{number}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                number: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a draft that returns to an earlier revision, or undoes one.
+         * @description Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+         */
+        post: operations["revertRevision"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3420,6 +3510,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instances/{instanceId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /** Report the application's own metrics of one instance, with their recent history. */
+        get: operations["getInstanceMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Summarise the applications' own metrics over the instances the caller may read. */
+        get: operations["listMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/metrics/{metricName}/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                metricName: string;
+            };
+            cookie?: never;
+        };
+        /** List what each instance reports for one metric. */
+        get: operations["listMetricInstances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/instances/{instanceId}/console/stream": {
         parameters: {
             query?: never;
@@ -3756,6 +3905,133 @@ export interface paths {
          * @description Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
          */
         get: operations["getCapacity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List live changes to managed files, latest first.
+         * @description Each change is one path of one instance with one content. The list covers every place where the caller has `config.read`.
+         */
+        get: operations["listLoopChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/changes/{loopChangeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                loopChangeId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a live change with its content.
+         * @description The content needs `file.read` as well as `config.read`. Without it, the response has no detail.
+         */
+        get: operations["getLoopChange"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide what happens to several live changes.
+         * @description Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+         */
+        post: operations["decideLoopChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Summarise Loop for each application and environment. */
+        get: operations["listLoopTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the suspension of several applications.
+         * @description Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+         */
+        post: operations["releaseLoop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List what Loop and people decided, latest first. */
+        get: operations["listLoopEvents"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4499,7 +4775,7 @@ export interface paths {
         put?: never;
         /**
          * Put discovered files into a draft.
-         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
          */
         post: operations["importFiles"];
         delete?: never;
@@ -4851,7 +5127,7 @@ export interface components {
          */
         Role: "viewer" | "developer" | "operator" | "admin" | "auditor" | "custom";
         /** @enum {string} */
-        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "group.manage";
+        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "secret.use" | "secret.declassify" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "group.manage";
         Workspace: {
             /** Format: uuid */
             id: string;
@@ -4897,6 +5173,7 @@ export interface components {
             password?: components["schemas"]["NewPassword"];
         };
         Grant: {
+            warnings?: components["schemas"]["AccessWarnings"];
             /** Format: uuid */
             id: string;
             subject: components["schemas"]["Subject"];
@@ -4963,7 +5240,12 @@ export interface components {
             applicationIds?: string[];
             instanceIds?: string[];
         };
+        AccessWarnings: {
+            permission: components["schemas"]["Permission"];
+            message: string;
+        }[];
         RoleDefinition: {
+            warnings?: components["schemas"]["AccessWarnings"];
             role: components["schemas"]["Role"];
             /**
              * Format: uuid
@@ -4978,6 +5260,7 @@ export interface components {
             updatedAt?: string;
         };
         RoleList: {
+            warnings?: components["schemas"]["AccessWarnings"];
             items: components["schemas"]["RoleDefinition"][];
         };
         RolePermissions: components["schemas"]["Permission"][];
@@ -5104,6 +5387,18 @@ export interface components {
             includes: boolean;
             /** Format: date-time */
             createdAt: string;
+            /** Format: date-time */
+            archivedAt?: string;
+            /**
+             * Format: uuid
+             * @description The scope that was archived, which is this one or a group above it. Restoring that scope restores this one.
+             */
+            archivedWith?: string;
+            /**
+             * Format: date-time
+             * @description Only its history remains.
+             */
+            deletedAt?: string;
         };
         /** @enum {string} */
         ScopeKind: "root" | "group" | "application";
@@ -5124,6 +5419,30 @@ export interface components {
             parentId?: string;
             slug?: components["schemas"]["Slug"];
             name?: components["schemas"]["DisplayName"];
+        };
+        ScopeArchive: {
+            /** @description Groups that are covered, including the scope itself. */
+            groups: number;
+            /** @description Applications that are covered, including the scope itself. */
+            applications: number;
+            /** @description Instances that have not been removed. */
+            instances: number;
+            /** @description What stops the restoration. Empty for a scope that is not archived. */
+            violations: components["schemas"]["Violation"][];
+        };
+        ScopeArchival: {
+            /**
+             * @description Scale every target beneath the scope to zero.
+             * @default false
+             */
+            retireInstances?: boolean;
+        };
+        ScopeRestoration: {
+            /**
+             * @description Restore although the configuration cannot be resolved, for example to repair it.
+             * @default false
+             */
+            allowViolations?: boolean;
         };
         /** @enum {string} */
         EntryKind: "file" | "patch" | "exclusion" | "variable" | "workload" | "asset";
@@ -5436,6 +5755,11 @@ export interface components {
             verified?: number;
             /** @description Why verification failed, such as `digest_mismatch`. */
             failure?: string;
+            /**
+             * Format: uuid
+             * @description The instance whose live file became this version. Absent when a person or an import supplied the content.
+             */
+            sourceInstanceId?: string;
             author: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;
@@ -5987,6 +6311,44 @@ export interface components {
             /** Format: uuid */
             parentId?: string;
         };
+        /**
+         * @description `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+         * @enum {string}
+         */
+        RevertMode: "restore" | "undo";
+        RevertRequest: {
+            mode: components["schemas"]["RevertMode"];
+            /**
+             * Format: uuid
+             * @description Only entries held at this scope or beneath it.
+             */
+            scopeId?: string;
+            /**
+             * Format: uuid
+             * @description Only entries limited to this environment.
+             */
+            environmentId?: string;
+            title?: string;
+        };
+        RevertSkip: {
+            /** Format: uuid */
+            entryId: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            kind: components["schemas"]["EntryKind"];
+            path: string;
+            /** @example changed_since */
+            code: string;
+            message: string;
+        };
+        RevertResult: {
+            draft: components["schemas"]["Draft"];
+            skipped: components["schemas"]["RevertSkip"][];
+            /** @description Whether entries that the caller cannot read were left out as well. */
+            incomplete: boolean;
+        };
         RevisionPage: {
             items: components["schemas"]["Revision"][];
             nextCursor?: string;
@@ -6172,10 +6534,22 @@ export interface components {
             rollout?: components["schemas"]["Rollout"];
             limits?: components["schemas"]["Limits"];
             volumes?: components["schemas"]["Volume"][];
+            settings?: components["schemas"]["WorkloadSetting"][];
+            metrics?: components["schemas"]["WorkloadMetrics"];
             crash?: components["schemas"]["CrashPolicy"];
             install?: components["schemas"]["Procedure"];
             upgrade?: components["schemas"]["Procedure"];
             stop?: components["schemas"]["StopRequest"];
+        };
+        /** @description Values that Runtime changes in a live file of the application before each start. */
+        WorkloadSetting: {
+            path: string;
+            /** @description One of `yaml`, `json`, `toml`, and `properties`. The file extension decides when absent. */
+            format?: string;
+            /** @description A semantic patch without expectations. */
+            patch: {
+                [key: string]: unknown;
+            };
         };
         /** @description A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. */
         Procedure: {
@@ -6326,6 +6700,33 @@ export interface components {
             /** Format: uuid */
             activeReleaseId?: string;
             status: components["schemas"]["TargetStatus"];
+            live?: components["schemas"]["LiveApplication"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once the reason has passed. `paused` leaves a newer decision about the target alone until the next revision. `blocked` needs somebody to act.
+         * @enum {string}
+         */
+        LiveApplicationState: "current" | "applying" | "waiting" | "paused" | "blocked";
+        /** @description How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else. */
+        LiveApplication: {
+            state: components["schemas"]["LiveApplicationState"];
+            /**
+             * Format: int64
+             * @description The newest revision that was compared with the active release.
+             */
+            revision: number;
+            /**
+             * @description Why the revision is not in place. `restart_required` means that more than files changed, so only an ordinary deployment applies it.
+             * @example restart_required
+             */
+            code?: string;
+            message?: string;
+            /** @description The file that the reason is about. */
+            path?: string;
+            /** Format: uuid */
+            deploymentId?: string;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -6391,6 +6792,8 @@ export interface components {
              * @description The failed deployment that this one undoes.
              */
             rollbackOf?: string;
+            /** @description Whether the files are replaced while the application keeps running. */
+            live: boolean;
             progress: components["schemas"]["DeploymentProgress"];
             /** @description Progress on each instance. Present only when reading one deployment. */
             steps?: components["schemas"]["DeploymentStep"][];
@@ -6422,11 +6825,11 @@ export interface components {
             releaseId: string;
         };
         /**
-         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
          * @enum {string}
          */
-        PolicyKind: "publication" | "deployment" | "administration" | "loop";
-        /** @description A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out. */
+        PolicyKind: "publication" | "deployment" | "administration" | "loop" | "detection" | "protected";
+        /** @description A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out. */
         PolicySettings: {
             /** @description Keep these requirements for every more specific place as well. */
             mandatory: boolean;
@@ -6439,6 +6842,32 @@ export interface components {
             /** @description Stop anyone who approved the change from carrying it out. */
             separatePublisher: boolean;
             loop?: components["schemas"]["LoopSettings"];
+            detection?: components["schemas"]["DetectionSettings"];
+        };
+        /** @description Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others. */
+        DetectionSettings: {
+            rules?: components["schemas"]["DetectionRule"][];
+            intake?: components["schemas"]["DetectionIntake"];
+        };
+        /**
+         * @description `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found. The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default is `protect`.
+         * @enum {string}
+         */
+        DetectionIntake: "protect" | "warn";
+        /**
+         * @description `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
+         * @enum {string}
+         */
+        DetectionTreatment: "secret" | "ordinary";
+        DetectionRule: {
+            /** @description The files it applies to. `*` matches within one segment and `**` matches any number of segments. */
+            pattern: string;
+            /** @description The fields from the root of the document. `*` matches one field and `**` any number of them. Omit it for the whole file. */
+            key?: string[];
+            treatment: components["schemas"]["DetectionTreatment"];
+            /** @description The variable that a `secret` rule uses for the value. */
+            variable?: string;
+            reason: string;
         };
         /**
          * @description What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
@@ -6483,6 +6912,11 @@ export interface components {
             action: components["schemas"]["LoopResponse"];
         };
         /**
+         * @description `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
+         * @enum {string}
+         */
+        LoopCredentials: "protect" | "adopt";
+        /**
          * @description `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
          * @enum {string}
          */
@@ -6520,6 +6954,7 @@ export interface components {
             noncompliance?: components["schemas"]["LoopNoncompliance"];
             discovery?: components["schemas"]["LoopDiscovery"];
             representation?: components["schemas"]["LoopRepresentation"];
+            credentials?: components["schemas"]["LoopCredentials"];
             /** @description Upload changed binaries of managed assets and treat them like other changes. */
             assets?: boolean;
         };
@@ -6534,10 +6969,10 @@ export interface components {
             environmentId?: string;
             /**
              * Format: uuid
-             * @description Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
+             * @description Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
              */
             instanceId?: string;
-            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. */
+            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy requires a literal file or folder path and applies to the live directory and volumes. */
             path?: string;
             settings: components["schemas"]["PolicySettings"];
         };
@@ -6583,19 +7018,20 @@ export interface components {
             nextCursor?: string;
         };
         /**
-         * @description A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+         * @description A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
          * @enum {string}
          */
-        PolicyReason: "most_specific" | "mandatory" | "replaced";
+        PolicyReason: "most_specific" | "mandatory" | "replaced" | "added";
         PolicySource: {
             policy: components["schemas"]["Policy"];
             applies: boolean;
             reason: components["schemas"]["PolicyReason"];
         };
-        /** @description Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. Without an environment, it leaves out what only one environment has. */
+        /** @description Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. For the kind `detection`, `detection` holds the rules of all policies in order. Without an environment, both leave out what only one environment has. */
         EffectivePolicy: {
             sources: components["schemas"]["PolicySource"][];
             loop?: components["schemas"]["LoopSettings"];
+            detection?: components["schemas"]["DetectionSettings"];
         };
         /** @description What one policy version asks of this change when the caller carries it out. */
         Requirement: {
@@ -6647,7 +7083,7 @@ export interface components {
         /** @enum {string} */
         ProposalState: "open" | "published" | "rejected" | "cancelled";
         /** @enum {string} */
-        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete" | "instance_grant.create" | "instance_grant.delete" | "instance_access.approve" | "grant.update" | "group.update";
+        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete" | "instance_grant.create" | "instance_grant.delete" | "instance_access.approve" | "grant.update" | "group.update" | "scope.archive" | "scope.restore" | "scope.delete";
         /** @description One administrative request, with the properties its own endpoint takes. */
         ProposalChange: {
             action: components["schemas"]["ProposalAction"];
@@ -6676,6 +7112,10 @@ export interface components {
             approval?: components["schemas"]["InstanceAccessChoice"];
             grantUpdate?: components["schemas"]["GrantUpdate"];
             group?: components["schemas"]["GroupUpdate"];
+            archival?: components["schemas"]["ScopeArchival"];
+            restoration?: components["schemas"]["ScopeRestoration"];
+            /** @description The exact path of a scope to delete. */
+            confirmation?: string;
         };
         /** @description Takes either a draft or a change. */
         ProposalCreate: {
@@ -6713,6 +7153,261 @@ export interface components {
         };
         ProposalPage: {
             items: components["schemas"]["Proposal"][];
+            nextCursor?: string;
+        };
+        /** @enum {string} */
+        LoopState: "observed" | "pending" | "held" | "conflict" | "proposed" | "published" | "restored" | "rejected" | "kept" | "withheld" | "suppressed" | "superseded";
+        /**
+         * @description How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded. `withheld` content never left the machine.
+         * @enum {string}
+         */
+        LoopForm: "patch" | "content" | "asset" | "missing" | "withheld";
+        /** @description One path of one instance with one content. */
+        LoopChange: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            /**
+             * Format: uuid
+             * @description The release that the live file was compared with.
+             */
+            releaseId: string;
+            path: string;
+            form: components["schemas"]["LoopForm"];
+            /** @description The SHA-256 of the live content. A missing file has none. */
+            digest?: string;
+            /** Format: int64 */
+            size?: number;
+            state: components["schemas"]["LoopState"];
+            /**
+             * @description A stable code that explains the state.
+             * @example mandatory_configuration
+             */
+            reason?: string;
+            message?: string;
+            /** @description What stayed on the machine. */
+            withheld?: components["schemas"]["LoopWithheldPart"][];
+            /** @description Credentials that stayed on the machine. The content has a reference in place of each. */
+            findings?: components["schemas"]["LoopFinding"][];
+            action?: components["schemas"]["LoopDrift"];
+            /**
+             * Format: date-time
+             * @description When a tolerated change reaches its limit.
+             */
+            dueAt?: string;
+            /** @description How often the file changed since it last agreed with its release. */
+            count: number;
+            /** Format: date-time */
+            firstAt: string;
+            /** Format: date-time */
+            latestAt: string;
+            origin: components["schemas"]["LoopOrigin"];
+            policy: components["schemas"]["LoopPolicyReference"];
+            /** @description Other instances of the application that made the same change. */
+            instances?: string[];
+            /** Format: uuid */
+            draftId?: string;
+            /** Format: uuid */
+            proposalId?: string;
+            /** Format: int64 */
+            revision?: number;
+            decidedBy?: components["schemas"]["Actor"];
+            /** Format: date-time */
+            decidedAt?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            detail?: components["schemas"]["LoopDetail"];
+        };
+        /** @description A recognised credential. It never describes the value itself. */
+        LoopFinding: {
+            /**
+             * @description The strongest evidence.
+             * @example name
+             */
+            kind: string;
+            /** @enum {string} */
+            confidence: "certain" | "likely" | "possible";
+            /** @description The fields from the root of the document. Empty in text without structure. */
+            key: string[];
+            /** @description The variable that stands in the content in place of the value. */
+            reference?: string;
+            line?: number;
+        };
+        LoopWithheldPart: {
+            /** @example secret_changed */
+            reason: string;
+            /** @description The fields from the root of the document. Empty for the whole file. */
+            key: string[];
+        };
+        LoopOrigin: {
+            /**
+             * @description `session` is an edit through Runtime. The author of any other edit is unknown.
+             * @enum {string}
+             */
+            kind: "session" | "unknown";
+            actor?: components["schemas"]["Actor"];
+            /** Format: uuid */
+            sessionId?: string;
+        };
+        LoopPolicyReference: {
+            /** Format: uuid */
+            policyId?: string;
+            version?: number;
+            mode: components["schemas"]["LoopMode"];
+            drift: components["schemas"]["LoopDrift"];
+        };
+        /** @description Source text with its references. It never holds a substituted value. */
+        LoopDetail: {
+            /** @example yaml */
+            format?: string;
+            /** @description The semantic patch from the released source to the live content. */
+            patch?: Record<string, never>;
+            /** @description The source that the release was made from. */
+            before?: string;
+            /** @description What the source would become. */
+            after?: string;
+            destination: components["schemas"]["LoopPlace"];
+            violations: components["schemas"]["Violation"][];
+            /** @description Places that both sides changed. An empty path is the whole file. */
+            conflicts: {
+                path: string;
+            }[];
+        };
+        LoopPlace: {
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+        };
+        LoopChangePage: {
+            items: components["schemas"]["LoopChange"][];
+            nextCursor?: string;
+        };
+        LoopDecision: {
+            changeIds: string[];
+            /**
+             * @description `publish` and `propose` turn the change into configuration. `restore` replaces the live content with the released one, `keep` leaves it in place, and `retry` asks Loop to look at the change again.
+             * @enum {string}
+             */
+            action: "publish" | "propose" | "restore" | "keep" | "retry";
+            reason: string;
+        };
+        LoopDecisionResult: {
+            items: components["schemas"]["LoopVerdict"][];
+        };
+        LoopVerdict: {
+            /** Format: uuid */
+            changeId: string;
+            accepted: boolean;
+            /** @description Why the decision was refused. */
+            code?: string;
+            message?: string;
+            state?: components["schemas"]["LoopState"];
+            /** Format: uuid */
+            draftId?: string;
+            /** Format: uuid */
+            proposalId?: string;
+            /** Format: int64 */
+            revision?: number;
+        };
+        /** @description Loop in one application and environment. */
+        LoopTarget: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            mode: components["schemas"]["LoopMode"];
+            drift: components["schemas"]["LoopDrift"];
+            apply: components["schemas"]["LoopApply"];
+            /** @description Undecided and withheld changes by state. */
+            counts: {
+                [key: string]: number;
+            };
+            instances: number;
+            /** Format: date-time */
+            latestAt?: string;
+            suspension?: components["schemas"]["LoopSuspension"];
+            agents: components["schemas"]["LoopFreshness"];
+            diagnostics: components["schemas"]["LoopDiagnostic"][];
+        };
+        LoopSuspension: {
+            /** Format: date-time */
+            since: string;
+            /** @enum {string} */
+            code: "loss" | "unmarked";
+            missing: number;
+            managed: number;
+            /** Format: uuid */
+            instanceId: string;
+            message: string;
+        };
+        /** @description Placed instances by the policy their agent last used. `stale` ones reported with an earlier policy than the latest, or longer ago than policy allows. `missing` ones have not reported. */
+        LoopFreshness: {
+            current: number;
+            stale: number;
+            missing: number;
+        };
+        LoopDiagnostic: {
+            /** @example state_invalid */
+            code: string;
+            /** Format: uuid */
+            instanceId: string;
+            path?: string;
+            message: string;
+        };
+        LoopTargetPage: {
+            items: components["schemas"]["LoopTarget"][];
+            nextCursor?: string;
+        };
+        LoopRelease: {
+            targets: components["schemas"]["LoopTargetReference"][];
+            once: boolean;
+            reason: string;
+        };
+        LoopTargetReference: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+        };
+        LoopReleaseResult: {
+            items: components["schemas"]["LoopReleaseVerdict"][];
+        };
+        LoopReleaseVerdict: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            accepted: boolean;
+            code?: string;
+            message?: string;
+        };
+        /** @description One transition of a change. An event without a change concerns the whole application and environment. */
+        LoopEvent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            changeId?: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** @description The state of the change. Without one, `suspended`, `released`, `alarmed`, or `recovered`. */
+            state: string;
+            reason?: string;
+            message?: string;
+            actor: components["schemas"]["Actor"];
+            /** Format: date-time */
+            at: string;
+        };
+        LoopEventPage: {
+            items: components["schemas"]["LoopEvent"][];
             nextCursor?: string;
         };
         /** @enum {string} */
@@ -7018,6 +7713,7 @@ export interface components {
         };
         /** @description A grant on one instance. */
         InstanceGrant: {
+            warnings?: components["schemas"]["AccessWarnings"];
             /** Format: uuid */
             id: string;
             instance: components["schemas"]["InstanceSummary"];
@@ -7294,7 +7990,7 @@ export interface components {
             latestAt: string;
             state: components["schemas"]["DiscoveredState"];
             withheld?: components["schemas"]["WithheldReason"];
-            /** @description The content can be read and imported now. */
+            /** @description The text is stored now, so that it can be read and imported. */
             content: boolean;
             /**
              * Format: date-time
@@ -7306,8 +8002,19 @@ export interface components {
              * @description The draft that holds the file, if the caller can read it.
              */
             draftId?: string;
+            upload?: components["schemas"]["DiscoveredUpload"];
             /** @description How many instances of the target that the caller can read hold this path with the same content, including this one. */
             instances: number;
+        };
+        /** @description What became of the upload that an import of this content requested. It is absent when nobody asked for one, and after the upload was withdrawn or forgotten. */
+        DiscoveredUpload: {
+            /**
+             * @description A `stored` file can be imported. The import of a `failed` one requests the upload again.
+             * @enum {string}
+             */
+            state: "wanted" | "stored" | "failed";
+            /** @description Why the upload failed. */
+            code?: string;
         };
         DiscoveredFilePage: {
             items: components["schemas"]["DiscoveredFile"][];
@@ -7428,8 +8135,11 @@ export interface components {
             otherApplications?: number;
         };
         FileImportResult: {
-            /** Format: uuid */
-            draftId: string;
+            /**
+             * Format: uuid
+             * @description Absent when the request named no draft and every file it could use must be uploaded first.
+             */
+            draftId?: string;
             items: components["schemas"]["FileOutcome"][];
         };
         FileDismissal: {
@@ -7563,8 +8273,9 @@ export interface components {
              */
             replace?: boolean;
         };
-        RetainedDataList: {
+        RetainedDataPage: {
             items: components["schemas"]["RetainedData"][];
+            nextCursor?: string;
         };
         Registry: {
             host: string;
@@ -7766,6 +8477,114 @@ export interface components {
             /** @description The last measurement of every five minutes for one day, oldest first. */
             points: components["schemas"]["Usage"][];
         };
+        /**
+         * @description A gauge rises and falls. A counter only rises until the application starts again.
+         * @enum {string}
+         */
+        MetricKind: "gauge" | "counter";
+        /**
+         * @description Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never read, which never appears as zero.
+         * @enum {string}
+         */
+        MetricState: "fresh" | "stale" | "missing";
+        /** @description Numbers that the application publishes about itself in the Prometheus text format. */
+        WorkloadMetrics: {
+            /** @description The name of a TCP port of the workload. */
+            port: string;
+            /** @description Defaults to `/metrics`. */
+            path?: string;
+            /** @description How often the agent reads them, from 10 to 3600. Defaults to 30. */
+            intervalSeconds?: number;
+            /** @description At most 20 metrics by the name they are shown under. Everything else the application publishes is ignored. */
+            values: {
+                [key: string]: components["schemas"]["WorkloadMetric"];
+            };
+        };
+        WorkloadMetric: {
+            /** @description The name that the application uses. Defaults to the metric's own name. */
+            series?: string;
+            /** @description Only series with all of these values. */
+            labels?: {
+                [key: string]: string;
+            };
+            /** @description Shown beside the value and never converted. */
+            unit?: string;
+            /** @description `gauge` or `counter`. Defaults to `gauge`. */
+            kind?: string;
+            /** @description Add every selected series. Without it, several are the problem `ambiguous`. */
+            sum?: boolean;
+        };
+        MetricPoint: {
+            /** Format: date-time */
+            measuredAt: string;
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            ratePerSecond?: number;
+        };
+        InstanceMetric: {
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            name: string;
+            /** @description Empty when the workload names none. */
+            unit: string;
+            kind: components["schemas"]["MetricKind"];
+            intervalSeconds: number;
+            state: components["schemas"]["MetricState"];
+            /**
+             * Format: double
+             * @description The last value that was read. Absent when there is none.
+             */
+            value?: number;
+            /**
+             * Format: double
+             * @description The increase of a counter. Absent until one process has been read twice.
+             */
+            ratePerSecond?: number;
+            /** Format: date-time */
+            measuredAt?: string;
+            /** @description Why the last attempt failed: `unsupported`, `not_running`, `unreachable`, `timeout`, `status`, `too_large`, `malformed`, `absent`, `ambiguous`, or `out_of_range`. */
+            problem?: string;
+            /** @description The last value of every five minutes for six hours, oldest first. Only for a single instance. */
+            points?: components["schemas"]["MetricPoint"][];
+        };
+        InstanceMetricList: {
+            items: components["schemas"]["InstanceMetric"][];
+        };
+        InstanceMetricPage: {
+            items: components["schemas"]["InstanceMetric"][];
+            nextCursor?: string;
+        };
+        /** @description One metric over several instances. Metrics with the same name and another unit or kind are summarised apart. The four statistics use the values of gauges and the increase per second of counters, only from fresh instances. They are absent when `covered` is zero. */
+        MetricSummary: {
+            name: string;
+            unit: string;
+            kind: components["schemas"]["MetricKind"];
+            fresh: number;
+            stale: number;
+            missing: number;
+            /** @description How many instances the statistics include. Fewer than `fresh` only when a counter has no rate yet. */
+            covered: number;
+            /** Format: double */
+            sum?: number;
+            /** Format: double */
+            average?: number;
+            /** Format: double */
+            minimum?: number;
+            /** Format: double */
+            maximum?: number;
+        };
+        MetricPage: {
+            items: components["schemas"]["MetricSummary"][];
+            nextCursor?: string;
+            /** @description Whether the chosen scope has instances with metrics that the caller may not read. Their values are left out. */
+            incomplete: boolean;
+        };
         /** @enum {string} */
         AuditOutcome: "succeeded" | "failed" | "denied";
         /** @description Names are the ones recorded at the time. Records outlive the resources they describe. */
@@ -7925,6 +8744,8 @@ export interface components {
             drifted: boolean;
             /** @description Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets. */
             rendered: boolean;
+            /** @description A masked preview in place of contents the caller cannot reveal. Never use it as an edit. */
+            preview?: string;
         };
         FileListing: {
             path: string;
@@ -8646,6 +9467,8 @@ export interface components {
         AuditFromFilter: string;
         /** @description The first time to exclude. */
         AuditToFilter: string;
+        /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+        MetricScopeFilter: string;
         BulkPath: string;
         /** @description Return what this scope and everything beneath it holds. */
         DiscoveryScopeFilter: string;
@@ -8678,6 +9501,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Build"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The OpenAPI document of this server version */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/yaml": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description The document still has the entity tag in `If-None-Match` */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -10078,6 +10932,10 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Include archived scopes. */
+                archived?: boolean;
+                /** @description Include archived and deleted scopes. Several may have the same path. */
+                deleted?: boolean;
             };
             header?: never;
             path: {
@@ -10152,7 +11010,10 @@ export interface operations {
     };
     deleteScope: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description The exact path of the scope, such as `bukkit/practice/lobby`. */
+                confirm: string;
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -10162,7 +11023,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Group deleted */
+            /** @description Scope deleted */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -10185,6 +11046,86 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ScopeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Scope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getScopeArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archive */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeArchive"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    archiveScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeArchival"];
+            };
+        };
+        responses: {
+            /** @description Scope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeRestoration"];
             };
         };
         responses: {
@@ -10963,6 +11904,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntryPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revertRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevertRequest"];
+            };
+        };
+        responses: {
+            /** @description Draft and what was left out */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevertResult"];
                 };
             };
             default: components["responses"]["Error"];
@@ -13651,6 +14620,9 @@ export interface operations {
         parameters: {
             query?: {
                 agentId?: components["parameters"]["AgentFilter"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
             };
             header?: never;
             path: {
@@ -13666,7 +14638,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RetainedDataList"];
+                    "application/json": components["schemas"]["RetainedDataPage"];
                 };
             };
             default: components["responses"]["Error"];
@@ -14026,6 +14998,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageHistory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstanceMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMetricList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMetrics: {
+        parameters: {
+            query?: {
+                /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+                scopeId?: components["parameters"]["MetricScopeFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMetricInstances: {
+        parameters: {
+            query?: {
+                /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+                scopeId?: components["parameters"]["MetricScopeFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                state?: components["schemas"]["MetricState"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                metricName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instances */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMetricPage"];
                 };
             };
             default: components["responses"]["Error"];
@@ -14508,6 +15566,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Capacity"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listLoopChanges: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Keep changes in any of these states. */
+                state?: components["schemas"]["LoopState"][];
+                /** @description Covers everything beneath the scope. */
+                scopeId?: string;
+                /** @description Also covers the members that the group includes. */
+                groupId?: string;
+                environmentId?: string;
+                instanceId?: string;
+                /** @description Keep paths that contain this text. */
+                path?: string;
+                /** @description Keep only changes that nobody and nothing has decided yet. */
+                open?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopChangePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLoopChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                loopChangeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    decideLoopChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopDecision"];
+            };
+        };
+        responses: {
+            /** @description One result for each change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopDecisionResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listLoopTargets: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Covers everything beneath the scope. */
+                scopeId?: string;
+                /** @description Also covers the members that the group includes. */
+                groupId?: string;
+                environmentId?: string;
+                suspended?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Targets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopTargetPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    releaseLoop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopRelease"];
+            };
+        };
+        responses: {
+            /** @description One result for each target */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopReleaseResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listLoopEvents: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                changeId?: string;
+                applicationId?: string;
+                environmentId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopEventPage"];
                 };
             };
             default: components["responses"]["Error"];

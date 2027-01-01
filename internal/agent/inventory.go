@@ -23,10 +23,10 @@ import (
 )
 
 const (
-	// largest bounds a file whose digest is calculated, and reading bounds all of them in one search.
+	// largest bounds a file whose digest is calculated, and ration bounds all of them in one search.
 	largest = 256 << 20
 
-	reading = 2 << 30
+	ration = 2 << 30
 
 	// heaviest bounds the encoded inventory, below what the control plane accepts for one request.
 	heaviest = 3 << 20
@@ -261,7 +261,7 @@ func (result *findings) examine(
 	candidate.Size = info.Size()
 	candidate.Withheld = string(reason)
 
-	excessive := info.Size() > largest || result.read+info.Size() > reading
+	excessive := info.Size() > largest || result.read+info.Size() > ration
 
 	if reason == discovery.Credentials || reason == discovery.Database || excessive {
 		return nil
@@ -382,7 +382,7 @@ func (result *findings) hash(ctx context.Context, file *os.File, head []byte) (s
 		result.read += int64(count)
 
 		// The file may grow without end while it is read.
-		if result.read > reading {
+		if result.read > ration {
 			return "", nil
 		}
 

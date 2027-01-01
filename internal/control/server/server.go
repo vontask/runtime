@@ -21,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/bulk"
+	"github.com/vontask/runtime/internal/control/bundles"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/delivery"
@@ -35,6 +36,7 @@ import (
 	"github.com/vontask/runtime/internal/control/identity"
 	"github.com/vontask/runtime/internal/control/imports"
 	"github.com/vontask/runtime/internal/control/keyring"
+	"github.com/vontask/runtime/internal/control/loop"
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/metrics"
 	"github.com/vontask/runtime/internal/control/registries"
@@ -164,8 +166,20 @@ func New(
 
 	members := membership.NewHandler(pool, gate)
 
-	// It is also one of the sources of decisions for policy bundles.
-	inventories := discovery.NewHandler(pool, discovery.Options{Vault: vault, Logger: logger})
+	// The fleet's gateway hands observations over, and Loop publishes through handlers that need the fleet.
+	var live *loop.Handler
+
+	mandates := bundles.NewHandler(pool, ring)
+
+	mandates.Register(bundles.DecideUploads(content))
+
+	content.Announce(mandates)
+
+	inventories := discovery.NewHandler(pool, discovery.Options{
+		Vault: vault, Refresher: mandates, Uploads: content, Logger: logger,
+	})
+
+	mandates.Register(inventories)
 
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Settle: func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
@@ -183,23 +197,39 @@ func New(
 
 			return stored.Manifest, stored.Digest, err
 		},
-		Reader:     configuration.ReadBlob,
-		Assets:     content,
-		Vault:      vault,
-		Registries: shelves,
-		Refuse:     journal.Refuse,
-		Closing:    closing,
-		Gate:       gate,
-		Sessions:   exchange,
-		Transfers:  carrier,
-
-		Inventories: inventories,
+		Reader:        configuration.ReadBlob,
+		Assets:        content,
+		Vault:         vault,
+		Registries:    shelves,
+		Refuse:        journal.Refuse,
+		Closing:       closing,
+		Gate:          gate,
+		Subscriptions: governance.Subscriptions{},
+		Sessions:      exchange,
+		Transfers:     carrier,
+		Policies:      mandates,
+		Inventories:   inventories,
+		Observations: func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error {
+			return live.ServeObservations(w, r, agent, workspace)
+		},
 	})
 
-	scopes := workspace.NewHandler(pool, gate)
+	scopes := workspace.NewHandler(pool, gate, agents)
 	drafts := configuration.NewHandler(pool, gate)
 	collections := groups.NewHandler(pool, members)
 	batches := bulk.NewHandler(pool, agents, logger)
+
+	rulers := governance.NewHandler(pool, governance.Options{
+		Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
+		Destinations: destinations, Webhooks: listeners, Content: content, Groups: collections,
+	})
+
+	live = loop.NewHandler(pool, loop.Options{
+		Drafts: drafts, Proposals: rulers, Bundles: mandates, Vault: vault, Resolver: governance.ResolveLoop,
+		Logger: logger,
+	})
+
+	mandates.Register(live)
 
 	domains := handlers{
 		identityHandler:   identities,
@@ -211,10 +241,7 @@ func New(
 		secretsHandler:    secrets.NewHandler(pool, vault, ring),
 		releasesHandler:   releases.NewHandler(pool),
 		fleetHandler:      agents,
-		governanceHandler: governance.NewHandler(pool, governance.Options{
-			Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
-			Destinations: destinations, Webhooks: listeners, Content: content, Groups: collections,
-		}),
+		governanceHandler: rulers,
 		deliveryHandler:   destinations,
 		assetsHandler:     content,
 		webhooksHandler:   listeners,
@@ -230,6 +257,7 @@ func New(
 		groupsHandler:    collections,
 		bulkHandler:      batches,
 		discoveryHandler: inventories,
+		loopHandler:      live,
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)
@@ -278,6 +306,10 @@ func New(
 			if err := agents.PruneUsage(ctx); err != nil && ctx.Err() == nil {
 				logger.WarnContext(ctx, "Old usage measurements could not be pruned.", "error", err)
 			}
+
+			if err := agents.PruneMetrics(ctx); err != nil && ctx.Err() == nil {
+				logger.WarnContext(ctx, "Old application metrics could not be pruned.", "error", err)
+			}
 		})
 	}
 
@@ -292,8 +324,9 @@ func New(
 		registry: registry,
 		exchange: exchange,
 		loops: []func(context.Context){
-			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
-			exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run, inventories.Run,
+			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, agents.RunLive, content.Run, prune,
+			exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run,
+			live.Run, inventories.Run,
 		},
 		closing: closing,
 	}, nil

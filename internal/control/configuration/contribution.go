@@ -46,19 +46,6 @@ type Destination struct {
 	Environment uuid.UUID
 }
 
-type trustKey struct{}
-
-// Entrust lets the server change drafts of its own because a policy asks for it, without anybody's permissions. It also
-// makes the server the author, so no person's request can be widened by it. Mandatory entries stay protected.
-func Entrust(ctx context.Context) context.Context {
-	return context.WithValue(access.Attach(ctx, access.System), trustKey{}, true)
-}
-
-// Entrusted reports whether the server acts for a policy.
-func Entrusted(ctx context.Context) bool {
-	return ctx.Value(trustKey{}) != nil && access.Current(ctx).Kind == access.KindSystem
-}
-
 // OpenDraft locks a draft that the caller may edit, or starts one with the title when there is no ID.
 func OpenDraft(
 	ctx context.Context,
@@ -74,7 +61,15 @@ func OpenDraft(
 
 		draft, err := startDraft(ctx, tx, workspace, title)
 
-		return draft.ID, err
+		if err != nil {
+			return uuid.Nil, err
+		}
+
+		if err := assignTarget(ctx, tx, draft.ID); err != nil {
+			return uuid.Nil, err
+		}
+
+		return draft.ID, recordDraft(ctx, tx, workspace, draft.ID, "draft.created", nil)
 	}
 
 	draft, err := lockDraft(ctx, tx, workspace, *id)
@@ -83,7 +78,7 @@ func OpenDraft(
 		return uuid.Nil, err
 	}
 
-	if !ownsDraft(ctx, draft) {
+	if !Entrusted(ctx) && !ownsDraft(ctx, draft) {
 		return uuid.Nil, fault.Forbidden("Only the draft's author can edit it.")
 	}
 
@@ -233,8 +228,8 @@ func CountReached(
 	return counts, nil
 }
 
-// FindAssets returns the newest confirmed version that the caller can refer to for each digest that has one. The server
-// itself finds only assets of the listed scopes.
+// FindAssets returns the newest confirmed version that the caller can refer to for each digest that has one. Loop
+// finds only assets of the listed scopes.
 func FindAssets(
 	ctx context.Context,
 	source database.Source,

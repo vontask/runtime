@@ -9,6 +9,7 @@ never contain configuration, so the receiver reads the details through the API w
 - [Signatures](#signatures) - **Mandatory:** Verifying a message, and replacing the signing secret.
 - [Delivery](#delivery) - **Mandatory:** Duplicates, order, retries, and what several servers do.
 - [Failing endpoints](#failing-endpoints) - **Mandatory:** When a webhook is disabled, and how to resume it.
+- [Attention](#attention) - **Mandatory:** Problems with live changes that somebody should look at.
 - [Approvals](#approvals) - **Mandatory:** How an outside system learns of a pending decision and records one.
 - [Management](#management) - **Mandatory:** Permissions, policies, limits, and permitted addresses.
 
@@ -76,6 +77,18 @@ Enabling the webhook again continues with the messages that were still waiting. 
 disabled are not sent, so a receiver that needs a complete picture reads the current state through the API after an
 interruption. The boundary is not exact: an event that was recorded moments before a webhook was created or enabled can
 still be sent.
+
+## Attention
+
+Loop announces each state that a live change reaches as `loop_change.` with the state's name. Most of these need nobody.
+Two further events are meant for alerts:
+
+| Event | Meaning |
+| --- | --- |
+| `attention.raised` | A problem with live changes, such as a conflict or a suspension, has lasted for five minutes |
+| `attention.resolved` | A problem that was raised has ended |
+
+Each problem is announced once, however often Loop runs into it again.
 
 ## Approvals
 

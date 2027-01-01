@@ -46,8 +46,18 @@ number of them. Every edit creates an immutable policy version, and decisions re
 | `deployment` | Approvals needed before a release is rolled out |
 | `administration` | Approvals needed for [administrative changes](#administrative-changes) |
 | `loop` | How detected live changes are handled |
+| `detection` | What counts as a credential, in addition to built-in detection |
+| `protected` | Access to a live file or directory, including its descendants |
 
-Only a `loop` policy can be limited to one instance. `loop-synchronisation.md` defines its settings and how they combine.
+Only a `loop` or `protected` policy can be limited to one instance. `loop-synchronisation.md` defines loop settings and
+how they combine. `sensitive-values.md` does so for `detection`, whose policies add up instead of replacing each other.
+None of these kinds asks for approvals, and changing one is an [administrative change](#administrative-changes) like any
+other.
+
+A protected path is a literal relative path in the live directory and each volume. Matching ignores case and respects
+directory boundaries. These policies are mandatory and take zero approvals. Every matching ancestor rule applies.
+Access requires `secret.reveal` where each rule is held, alongside the usual file permissions. Removing a rule requires
+both `policy.manage` and `secret.declassify` there.
 
 | Setting | Effect |
 | --- | --- |
@@ -100,6 +110,12 @@ A tolerated change needs a follow-up of `restore` or `escalate` when it has a ti
 the same action immediately. `authoritative` always restores. The default is `observe` with `tolerate`, and one policy
 at the workspace root enables direct synchronisation everywhere. `loop-synchronisation.md` defines detection, safeguards,
 and the way from a detected change to a draft.
+
+Loop acts as `Runtime Loop`, a system principal without a role. In place of a permission it presents a mandate for one
+application and environment, which the transaction that publishes compares with current policy: every changed path must
+be `direct` for each instance it came from, and for every environment it reaches. Anything else is refused, and so is
+any change while Loop is suspended. The people who edited the files are recorded as authors, so separation of duties
+counts them. A change without a known author is recorded as `unknown`.
 
 Deployment never treats unapproved drift as approved. It follows the backup rules in `deployment-integrity.md`.
 
@@ -179,14 +195,15 @@ An `administration` policy covers these changes at its scope, beneath it, and ab
 - handing external backups over to Runtime's retention;
 - enabling, disabling, or deleting an audit destination;
 - enabling, disabling, or deleting a webhook, and changing the events that an enabled one gets;
-- moving a scope.
+- moving, archiving, restoring, or deleting a scope.
 
-Without such a policy they are made directly, except that a scope move always takes every policy of any kind above the
-scope, beneath it, and at its destination. A move could otherwise leave a requirement behind.
+Without such a policy they are made directly, except that these changes of a scope always take every policy of any kind
+above it, beneath it, and at the destination of a move. Any of them could otherwise leave a requirement behind.
 
 A move also publishes a revision, so its approvals cover an impact as those of a draft do: what each application beneath
 the scope would receive in each environment. A publication that alters this outcome invalidates them, and a violation
-that appears in the meantime blocks the proposal.
+that appears in the meantime blocks the proposal. The approvals of a restoration cover the same impact. Those of an
+archive or a deletion cover the scopes beneath it, so another application that is added there invalidates them.
 
 Renames, new members without grants, tokens, and archiving an environment are not covered. Neither are secret values and
 the access to image registries, which decide how an approved release is fetched and not what it contains. A new token has no permission

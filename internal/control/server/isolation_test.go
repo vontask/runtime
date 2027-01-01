@@ -37,7 +37,7 @@ const marker = "hidden"
 // unprotected lists the operations that need no credential. A new one must be added here on purpose.
 var unprotected = []string{
 	"answerSignInChallenge", "completeAccountReset", "completeSetup", "createSession", "finishProviderSignIn",
-	"getBuild", "getSetup", "getSignInChallenge", "getSignInMethods", "startProviderSignIn",
+	"getBuild", "getContract", "getSetup", "getSignInChallenge", "getSignInMethods", "startProviderSignIn",
 }
 
 // personal lists the operations outside a workspace that everyone may use, because they cover only the
@@ -53,7 +53,9 @@ var personal = []string{
 var shared = []string{"getAgent", "getAgentUsage", "getCapacity", "listAgents", "listMembers", "listRoles", "listTokens"}
 
 // itemised lists the operations that decide each item of the request on its own.
-var itemised = []string{"commandInstances", "dismissFiles", "importFiles", "requestSearch"}
+var itemised = []string{
+	"commandInstances", "decideLoopChanges", "dismissFiles", "importFiles", "releaseLoop", "requestSearch",
+}
 
 // passing holds tables that change with any request or on a timer. usage holds columns that record only when something
 // was used.
@@ -215,6 +217,10 @@ func (estate *estate) populate(t *testing.T, environment uuid.UUID) {
 	estate.bodies["putChange"] = []any{object{
 		"scopeId": estate.near, "kind": "file", "path": "stolen.txt", "file": object{"text": "stolen"},
 	}}
+
+	estate.bodies["revertRevision"] = []any{
+		object{"mode": "undo"}, object{"mode": "restore"}, object{"mode": "restore", "scopeId": estate.near},
+	}
 
 	secret := create[generated.Secret](t, root, prefix+"/secrets", object{
 		"scopeId": estate.near, "name": "hidden-secret", "value": "hidden-secret-value",
@@ -382,6 +388,9 @@ func (estate *estate) propose() {
 		{"action": "grant.delete", "resourceId": estate.values["grantId"]},
 		{"action": "member.delete", "resourceId": estate.values["userId"]},
 		{"action": "scope.move", "resourceId": estate.near, "parentId": estate.workspace.RootScopeID},
+		{"action": "scope.archive", "resourceId": estate.near, "archival": object{"retireInstances": true}},
+		{"action": "scope.restore", "resourceId": estate.near, "restoration": object{}},
+		{"action": "scope.delete", "resourceId": estate.near, "confirmation": "hidden-group/hidden-app"},
 		{"action": "retention.update", "retention": object{"days": 30}},
 		{"action": "content_retention.update", "contentRetention": object{"graceDays": 3}},
 		{"action": "destination.update", "resourceId": estate.values["destinationId"], "enabled": false},
@@ -457,6 +466,8 @@ func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
 	estate.hide("instanceIds", instance)
 	estate.hide("agentId", read[generated.AgentPage](t, root, prefix+"/agents").Items[0].ID)
 
+	estate.observe(t, value, built.ID, instance)
+
 	var placement int64
 
 	err := estate.control.Pool.QueryRow(t.Context(), "SELECT placement FROM instances WHERE id = $1", instance).
@@ -483,6 +494,15 @@ func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
 
 	execute(t, estate.control, `INSERT INTO instance_crashes (instance_id, id, at, exit_code, memory_exhausted, restarted,
 		output) VALUES ($1, 'hidden-crash', now(), 1, false, true, 'hidden output')`, instance)
+
+	execute(t, estate.control, `WITH declared AS (
+			INSERT INTO release_metrics (release_id, name, unit, kind, interval_seconds)
+			SELECT desired_release_id, 'hidden_metric', 'hidden-unit', 'gauge', 30 FROM instances WHERE id = $1
+		)
+		INSERT INTO instance_metrics (instance_id, name, agent_id, unit, kind, value, measured_at, checked_at)
+		SELECT id, 'hidden_metric', agent_id, 'hidden-unit', 'gauge', 1, now(), now() FROM instances WHERE id = $1`, instance)
+
+	estate.values["metricName"] = "hidden_metric"
 
 	// It stays removed, so that deleting its data is what the endpoint would do for a caller it accepts.
 	execute(t, estate.control, `WITH gone AS (
@@ -514,6 +534,36 @@ func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
 	pending := create[generated.EnrolmentCreated](t, root, prefix+"/enrolments", object{"name": "hidden-next"})
 
 	estate.hide("enrolmentId", pending.Enrolment.ID)
+}
+
+// observe reports that somebody edited a live file of the instance.
+func (estate *estate) observe(t *testing.T, token string, released uuid.UUID, instance uuid.UUID) {
+	t.Helper()
+
+	var placement int64
+
+	statement := "SELECT placement FROM instances WHERE id = $1"
+
+	if err := estate.control.Pool.QueryRow(t.Context(), statement, instance).Scan(&placement); err != nil {
+		t.Fatal(err)
+	}
+
+	content := []byte("hidden live text")
+
+	estate.report(t, token, protocol.PathObservations, protocol.ObservationBatch{
+		PolicyVersion: 1, Observations: []protocol.Observation{{
+			InstanceID: instance.String(), ReleaseID: released.String(), Placement: placement, Managed: 1, At: time.Now(),
+			Changes: []protocol.Change{{
+				Path: "hidden.txt", Digest: release.HashContent(content), Form: protocol.FormContent, Content: content,
+				Size: int64(len(content)), Count: 1, First: time.Now(), Latest: time.Now(),
+			}},
+		}},
+	})
+
+	changes := read[generated.LoopChangePage](t, estate.root, estate.prefix+"/loop/changes").Items
+
+	estate.hide("loopChangeId", changes[0].ID)
+	estate.hide("changeIds", changes[0].ID)
 }
 
 // gather includes the instance in a group within another, with a grant, somebody who waits for approval, and a command.
@@ -1058,8 +1108,9 @@ func TestEveryEndpointIsIsolated(t *testing.T) {
 				continue
 			}
 
-			// A registry's host is a name that every workspace may use for itself.
-			foreign := strings.Count(endpoint.path, "{") > 1 && !strings.HasSuffix(endpoint.path, "/{host}")
+			// A registry's host and a metric are names that every workspace may use for itself.
+			foreign := strings.Count(endpoint.path, "{") > 1 && !strings.HasSuffix(endpoint.path, "/{host}") &&
+				!strings.Contains(endpoint.path, "{metricName}")
 
 			estate.call(t, stranger, &endpoint, other.ID, func(code string, _ controltest.Response) bool {
 				return !foreign || code == "not_found"
