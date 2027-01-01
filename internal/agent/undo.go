@@ -538,6 +538,10 @@ func (agent *Agent) dispel(ctx context.Context, item *instance, provider Provide
 		return err
 	}
 
+	if err := os.RemoveAll(filepath.Join(item.directory, importsDirectory)); err != nil {
+		return err
+	}
+
 	entries, err := os.ReadDir(filepath.Join(item.directory, restoresDirectory))
 
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {

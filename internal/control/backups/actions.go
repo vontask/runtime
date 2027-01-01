@@ -795,6 +795,10 @@ func (handler *Handler) createRestore(
 			return fault.Conflict("instance_moving", "The instance is moving between machines. Try again after the move.")
 		}
 
+		if err := fleet.CheckMoving(ctx, tx, instanceID); err != nil {
+			return err
+		}
+
 		var busy bool
 
 		if err := tx.QueryRow(ctx, `

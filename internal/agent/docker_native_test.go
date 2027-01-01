@@ -65,7 +65,7 @@ func newSite(t *testing.T) *site {
 func (s *site) launch() {
 	s.t.Helper()
 	agent, err := New(Settings{
-		Address: s.plane.server.URL, Token: "token", Directory: s.directory, Providers: []Provider{s.docker}, Substitute: resolve.Substitute, fault: s.trip, Grace: s.grace,
+		Address: s.plane.server.URL, Token: "token", Directory: s.directory, Providers: []Provider{s.docker}, Substitute: resolve.Substitute, fault: s.trip, Grace: s.grace, Imports: s.imports,
 		working: func(delta int) {
 			s.working.Add(int32(delta))
 			s.signals.notify()

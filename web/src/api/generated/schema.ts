@@ -4244,6 +4244,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/data-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List imports of data that already lay on a machine. */
+        get: operations["listDataImports"];
+        put?: never;
+        /**
+         * Import a directory of the instance's machine into the instance.
+         * @description The first pass begins at once and may run while another system still uses the directory. It copies beside the instance's own data, which stays as it is until `finishDataImport` succeeds. The instance cannot start until then, or until the import is cancelled. The directory must lie beneath a root that the machine's administrator lists in the agent's configuration, and it is only ever read. The instance must be stopped, and must either never have started or be on administrative hold. Needs `instance.control` and `file.write` at the instance, and `agent.manage` at the workspace, because the directory may hold anybody's data.
+         */
+        post: operations["createDataImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/data-imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["DataImportPath"];
+            };
+            cookie?: never;
+        };
+        /** Read one import. */
+        get: operations["getDataImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/data-imports/{importId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["DataImportPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy what has changed since the last pass.
+         * @description Another pass shortens the final one. It may run while the source is in use. A failed pass is repeated the same way. Needs `instance.control` and `file.write`.
+         */
+        post: operations["copyDataImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/data-imports/{importId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["DataImportPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy the last changes, verify everything, and put the copy in place.
+         * @description Runtime cannot see whether another system has stopped using the directory, so the caller has to confirm it. The pass compares the content of every file, carries deletions, and fails with `source_changed` if anything in the directory changes before it ends. A failure leaves the instance's own data in place, and the pass can be repeated. Needs `instance.control` and `file.write`.
+         */
+        post: operations["finishDataImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/data-imports/{importId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["DataImportPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop an import and delete its copy.
+         * @description The instance keeps its own data and can start once the agent has deleted the copy. An import whose verified copy had already taken its place completes instead. Needs `instance.control` and `file.write`.
+         */
+        post: operations["cancelDataImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/retained-data": {
         parameters: {
             query?: never;
@@ -11651,7 +11763,7 @@ export interface components {
             serverUrl: string;
         };
         /** @enum {string} */
-        OperationKind: "deploy" | "start" | "stop" | "restart" | "reinstall" | "takeover" | "remove" | "erase" | "run-hooks";
+        OperationKind: "deploy" | "start" | "stop" | "restart" | "reinstall" | "takeover" | "remove" | "erase" | "run-hooks" | "import";
         Crash: {
             id: string;
             /** Format: uuid */
@@ -11853,6 +11965,91 @@ export interface components {
         };
         InstanceMigrationPage: {
             items: components["schemas"]["InstanceMigration"][];
+            nextCursor?: string;
+        };
+        /** @enum {string} */
+        DataImportState: "copying" | "waiting" | "finishing" | "completed" | "cancelling" | "cancelled";
+        DataImportCreate: {
+            /**
+             * Format: uuid
+             * @description The stopped instance that receives the data.
+             */
+            instanceId: string;
+            /** @description The absolute directory on the instance's machine, beneath a root that the agent's configuration lists. */
+            path: string;
+            /** @description The declared volume that receives the data. The default is the instance's live files. */
+            volume?: string;
+            /** @description Patterns of paths, relative to the directory, that stay behind, such as `logs/**`. */
+            exclude?: string[];
+            /** @description The numeric user, and optionally group, that the copy belongs to, such as `1000:1000`. The default is the user that the application runs as. */
+            owner?: string;
+            /**
+             * @description Whether the copy may replace data that the instance already has. That data is deleted once the copy is in place.
+             * @default false
+             */
+            replace?: boolean;
+        };
+        DataImportFinish: {
+            /** @description Confirms that nothing uses the directory any more. Anything but `true` is refused. */
+            sourceStopped: boolean;
+        };
+        DataImport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            agentId: string;
+            path: string;
+            volume?: string;
+            exclude: string[];
+            owner?: string;
+            replace: boolean;
+            state: components["schemas"]["DataImportState"];
+            /**
+             * Format: uuid
+             * @description The latest pass, whose events show its progress.
+             */
+            operationId?: string;
+            /** @description How many passes over the directory were requested. */
+            passes: number;
+            /**
+             * Format: int64
+             * @description The entries that the last successful pass listed.
+             */
+            entries?: number;
+            /**
+             * Format: int64
+             * @description The size of all listed files.
+             */
+            bytes?: number;
+            /**
+             * Format: int64
+             * @description The bytes that the last successful pass had to copy.
+             */
+            copied?: number;
+            /**
+             * Format: int64
+             * @description The entries that changed during the last pass and were left to a later one.
+             */
+            unsettled?: number;
+            /** @description The digest of the verified tree. Only a completed import has one. */
+            listDigest?: string;
+            /** @description Why the last pass failed. */
+            code?: string;
+            message?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        DataImportPage: {
+            items: components["schemas"]["DataImport"][];
             nextCursor?: string;
         };
         DatastoreEndpoint: {
@@ -15331,6 +15528,7 @@ export interface components {
         PolicyPath: string;
         ProposalPath: string;
         InstancePath: string;
+        DataImportPath: string;
         MigrationPath: string;
         /** @description The host that image references begin with, with its port if it has one, or `docker.io`. */
         RegistryHost: string;
@@ -22123,6 +22321,165 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstanceMigration"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDataImports: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                instanceId?: string;
+                state?: components["schemas"]["DataImportState"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataImportPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createDataImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataImportCreate"];
+            };
+        };
+        responses: {
+            /** @description The first pass is queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDataImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["DataImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    copyDataImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["DataImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pass is queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    finishDataImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["DataImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataImportFinish"];
+            };
+        };
+        responses: {
+            /** @description The final pass is queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelDataImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                importId: components["parameters"]["DataImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import is being cancelled */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataImport"];
                 };
             };
             default: components["responses"]["Error"];

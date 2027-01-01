@@ -96,7 +96,7 @@ func (handler *Handler) ReconcileTargets(ctx context.Context) error {
 				WHERE i.application_id = t.application_id AND i.environment_id = t.environment_id
 					AND i.removed_at IS NULL AND (i.desired_running OR EXISTS (
 						SELECT 1 FROM operations w WHERE w.instance_id = i.id AND w.state IN ` + openStates + `
-							AND w.kind NOT IN ('stop', 'remove', 'takeover', 'erase'))
+							AND w.kind NOT IN ('stop', 'remove', 'takeover', 'erase', 'import'))
 						OR (EXISTS (SELECT 1 FROM instance_observations o
 								WHERE o.instance_id = i.id AND o.state IN ('running', 'starting'))
 							AND NOT EXISTS (SELECT 1 FROM operations w
@@ -341,7 +341,8 @@ func (pass *pass) holds(ctx context.Context) error {
 				continue
 			}
 			switch errand.kind {
-			case protocol.KindStop, protocol.KindRemove, protocol.KindTakeover, protocol.KindErase:
+			case protocol.KindStop, protocol.KindRemove, protocol.KindTakeover, protocol.KindErase,
+				protocol.KindImport:
 				continue
 			}
 			cancelled = append(cancelled, errand.id)
@@ -568,7 +569,7 @@ func (item *replica) retry() time.Time {
 }
 
 // enqueue adds an operation behind any that is still open for the instance. It adds nothing while the instance moves
-// between machines, so callers must not rely on an open operation afterwards.
+// between machines or receives an import, so callers must not rely on an open operation afterwards.
 func (pass *pass) enqueue(
 	ctx context.Context,
 	item *replica,
@@ -580,6 +581,15 @@ func (pass *pass) enqueue(
 
 	if err != nil {
 		return err
+	}
+
+	// A hold and a removal still have to stop what runs, whatever becomes of an import.
+	if !moving && kind != protocol.KindStop && kind != protocol.KindRemove {
+		moving, err = openImport(ctx, pass.tx, item.id)
+
+		if err != nil {
+			return err
+		}
 	}
 
 	if moving {
@@ -857,13 +867,13 @@ func (pass *pass) converge(ctx context.Context) error {
 			continue
 		}
 
-		moving, err := movingMigration(ctx, pass.tx, item.id)
+		blocked, err := blockedData(ctx, pass.tx, item.id)
 
 		if err != nil {
 			return err
 		}
 
-		if moving {
+		if blocked {
 			continue
 		}
 

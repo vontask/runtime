@@ -946,6 +946,36 @@ func (e CredentialFindingConfidence) Valid() bool {
 	}
 }
 
+// Defines values for DataImportState.
+const (
+	DataImportStateCancelled  DataImportState = "cancelled"
+	DataImportStateCancelling DataImportState = "cancelling"
+	DataImportStateCompleted  DataImportState = "completed"
+	DataImportStateCopying    DataImportState = "copying"
+	DataImportStateFinishing  DataImportState = "finishing"
+	DataImportStateWaiting    DataImportState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DataImportState enum.
+func (e DataImportState) Valid() bool {
+	switch e {
+	case DataImportStateCancelled:
+		return true
+	case DataImportStateCancelling:
+		return true
+	case DataImportStateCompleted:
+		return true
+	case DataImportStateCopying:
+		return true
+	case DataImportStateFinishing:
+		return true
+	case DataImportStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatastoreBindingItemKind.
 const (
 	DatastoreBindingItemKindFile     DatastoreBindingItemKind = "file"
@@ -2909,6 +2939,7 @@ func (e OperationAttemptState) Valid() bool {
 const (
 	OperationKindDeploy    OperationKind = "deploy"
 	OperationKindErase     OperationKind = "erase"
+	OperationKindImport    OperationKind = "import"
 	OperationKindReinstall OperationKind = "reinstall"
 	OperationKindRemove    OperationKind = "remove"
 	OperationKindRestart   OperationKind = "restart"
@@ -2924,6 +2955,8 @@ func (e OperationKind) Valid() bool {
 	case OperationKindDeploy:
 		return true
 	case OperationKindErase:
+		return true
+	case OperationKindImport:
 		return true
 	case OperationKindReinstall:
 		return true
@@ -6843,6 +6876,87 @@ type CredentialReport struct {
 	Extracted []CredentialExtraction `json:"extracted"`
 	Warnings  []CredentialFinding    `json:"warnings"`
 }
+
+// DataImport defines model for DataImport.
+type DataImport struct {
+	AgentID openapi_types.UUID `json:"agentId"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Bytes The size of all listed files.
+	Bytes *int64 `json:"bytes,omitempty"`
+
+	// Code Why the last pass failed.
+	Code *string `json:"code,omitempty"`
+
+	// Copied The bytes that the last successful pass had to copy.
+	Copied    *int64    `json:"copied,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Entries The entries that the last successful pass listed.
+	Entries    *int64             `json:"entries,omitempty"`
+	Exclude    []string           `json:"exclude"`
+	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	ID         openapi_types.UUID `json:"id"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+
+	// ListDigest The digest of the verified tree. Only a completed import has one.
+	ListDigest *string `json:"listDigest,omitempty"`
+	Message    *string `json:"message,omitempty"`
+
+	// OperationID The latest pass, whose events show its progress.
+	OperationID *openapi_types.UUID `json:"operationId,omitempty"`
+	Owner       *string             `json:"owner,omitempty"`
+
+	// Passes How many passes over the directory were requested.
+	Passes  int             `json:"passes"`
+	Path    string          `json:"path"`
+	Replace bool            `json:"replace"`
+	State   DataImportState `json:"state"`
+
+	// Unsettled The entries that changed during the last pass and were left to a later one.
+	Unsettled   *int64             `json:"unsettled,omitempty"`
+	UpdatedAt   time.Time          `json:"updatedAt"`
+	Volume      *string            `json:"volume,omitempty"`
+	WorkspaceID openapi_types.UUID `json:"workspaceId"`
+}
+
+// DataImportCreate defines model for DataImportCreate.
+type DataImportCreate struct {
+	// Exclude Patterns of paths, relative to the directory, that stay behind, such as `logs/**`.
+	Exclude *[]string `json:"exclude,omitempty"`
+
+	// InstanceID The stopped instance that receives the data.
+	InstanceID openapi_types.UUID `json:"instanceId"`
+
+	// Owner The numeric user, and optionally group, that the copy belongs to, such as `1000:1000`. The default is the user that the application runs as.
+	Owner *string `json:"owner,omitempty"`
+
+	// Path The absolute directory on the instance's machine, beneath a root that the agent's configuration lists.
+	Path string `json:"path"`
+
+	// Replace Whether the copy may replace data that the instance already has. That data is deleted once the copy is in place.
+	Replace *bool `json:"replace,omitempty"`
+
+	// Volume The declared volume that receives the data. The default is the instance's live files.
+	Volume *string `json:"volume,omitempty"`
+}
+
+// DataImportFinish defines model for DataImportFinish.
+type DataImportFinish struct {
+	// SourceStopped Confirms that nothing uses the directory any more. Anything but `true` is refused.
+	SourceStopped bool `json:"sourceStopped"`
+}
+
+// DataImportPage defines model for DataImportPage.
+type DataImportPage struct {
+	Items      []DataImport `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// DataImportState defines model for DataImportState.
+type DataImportState string
 
 // Datastore defines model for Datastore.
 type Datastore struct {
@@ -13836,6 +13950,9 @@ type BulkPath = openapi_types.UUID
 // Cursor defines model for Cursor.
 type Cursor = string
 
+// DataImportPath defines model for DataImportPath.
+type DataImportPath = openapi_types.UUID
+
 // DatastoreBindingPath defines model for DatastoreBindingPath.
 type DatastoreBindingPath = openapi_types.UUID
 
@@ -14380,6 +14497,21 @@ type ListBulkResultsParams struct {
 
 // RetryBulkOperationParams defines parameters for RetryBulkOperation.
 type RetryBulkOperationParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListDataImportsParams defines parameters for ListDataImports.
+type ListDataImportsParams struct {
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit      *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	State      *DataImportState    `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// CreateDataImportParams defines parameters for CreateDataImport.
+type CreateDataImportParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
@@ -15589,6 +15721,12 @@ type CreateBulkOperationJSONRequestBody = BulkOperationCreate
 // PreviewBulkOperationJSONRequestBody defines body for PreviewBulkOperation for application/json ContentType.
 type PreviewBulkOperationJSONRequestBody = BulkPreviewCreate
 
+// CreateDataImportJSONRequestBody defines body for CreateDataImport for application/json ContentType.
+type CreateDataImportJSONRequestBody = DataImportCreate
+
+// FinishDataImportJSONRequestBody defines body for FinishDataImport for application/json ContentType.
+type FinishDataImportJSONRequestBody = DataImportFinish
+
 // CreateDatastoreJSONRequestBody defines body for CreateDatastore for application/json ContentType.
 type CreateDatastoreJSONRequestBody = DatastoreCreate
 
@@ -16353,6 +16491,24 @@ type ServerInterface interface {
 	// GetCapacity Report agent capacity and instances that could not be placed.
 	// (GET /workspaces/{workspaceId}/capacity)
 	GetCapacity(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListDataImports List imports of data that already lay on a machine.
+	// (GET /workspaces/{workspaceId}/data-imports)
+	ListDataImports(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListDataImportsParams)
+	// CreateDataImport Import a directory of the instance's machine into the instance.
+	// (POST /workspaces/{workspaceId}/data-imports)
+	CreateDataImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params CreateDataImportParams)
+	// GetDataImport Read one import.
+	// (GET /workspaces/{workspaceId}/data-imports/{importId})
+	GetDataImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, importID DataImportPath)
+	// CancelDataImport Stop an import and delete its copy.
+	// (POST /workspaces/{workspaceId}/data-imports/{importId}/cancel)
+	CancelDataImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, importID DataImportPath)
+	// CopyDataImport Copy what has changed since the last pass.
+	// (POST /workspaces/{workspaceId}/data-imports/{importId}/copy)
+	CopyDataImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, importID DataImportPath)
+	// FinishDataImport Copy the last changes, verify everything, and put the copy in place.
+	// (POST /workspaces/{workspaceId}/data-imports/{importId}/finish)
+	FinishDataImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, importID DataImportPath)
 	// ListDatastores List the datastores whose registry entry the caller may use.
 	// (GET /workspaces/{workspaceId}/datastores)
 	ListDatastores(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListDatastoresParams)
@@ -22927,6 +23083,277 @@ func (siw *ServerInterfaceWrapper) GetCapacity(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetCapacity(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDataImports operation middleware
+func (siw *ServerInterfaceWrapper) ListDataImports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDataImportsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDataImports(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDataImport operation middleware
+func (siw *ServerInterfaceWrapper) CreateDataImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateDataImportParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDataImport(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDataImport operation middleware
+func (siw *ServerInterfaceWrapper) GetDataImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importID DataImportPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDataImport(w, r, workspaceID, importID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelDataImport operation middleware
+func (siw *ServerInterfaceWrapper) CancelDataImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importID DataImportPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelDataImport(w, r, workspaceID, importID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CopyDataImport operation middleware
+func (siw *ServerInterfaceWrapper) CopyDataImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importID DataImportPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyDataImport(w, r, workspaceID, importID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishDataImport operation middleware
+func (siw *ServerInterfaceWrapper) FinishDataImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "importId" -------------
+	var importID DataImportPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "importId", r.PathValue("importId"), &importID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "importId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishDataImport(w, r, workspaceID, importID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37623,6 +38050,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-migrations/{migrationId}", wrapper.GetInstanceMigration)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel", wrapper.CancelInstanceMigration)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-migrations/{migrationId}/accept", wrapper.AcceptInstanceMigration)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/data-imports", wrapper.ListDataImports)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/data-imports", wrapper.CreateDataImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/data-imports/{importId}", wrapper.GetDataImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/data-imports/{importId}/copy", wrapper.CopyDataImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/data-imports/{importId}/finish", wrapper.FinishDataImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/data-imports/{importId}/cancel", wrapper.CancelDataImport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/retained-data", wrapper.ListRetainedData)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/retained-data/retention", wrapper.GetMovedDataRetention)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/retained-data/retention", wrapper.PutMovedDataRetention)

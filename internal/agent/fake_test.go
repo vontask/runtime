@@ -713,6 +713,7 @@ type rig struct {
 	commands     map[string]string
 	destinations []Destination
 	metrics      string
+	imports      []string
 	booted       func() time.Time
 	mandate      func(instance string) *protocol.Mandate
 

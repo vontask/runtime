@@ -122,6 +122,9 @@ stop confirmation for the final copy survive an agent or machine restart.
   `deployment-integrity.md` defines. The instance keeps its files if the procedure fails, and returns to the state it
   was wanted in.
 - `takeover` gives a stopped instance a volume that a removed one left on the same machine.
+- `import` carries out one pass of an import from a directory of the machine: `copy`, `final`, or `discard`. Its result
+  has an `imported` object with the entries, the bytes, and, after a final pass, the list digest.
+  [Instance migration](instance-migration.md#importing-data-of-another-system) defines the passes.
 - `erase` deletes the volumes and retained files of a removed instance. It fails with `instance_present` while the
   instance still exists on the machine. Only a person's request creates one.
 
@@ -207,6 +210,9 @@ bundle.
 
 The capability `change_hooks` says that the agent runs change hooks. Without it `run-hooks` is refused, and a release
 with change hooks has a manifest format that the agent does not accept.
+
+The capability `data_import` says that the machine's administrator has listed directories to import from. Without it only
+the `discard` pass is handed out, so that a copy can still be deleted after the directories were withdrawn.
 
 The capability `restore_undo` says that the agent asks for a permit before a restore replaces data, keeps the replaced
 data after acceptance, and can undo a restore. Without it the server refuses restores with `agent_unsupported` and keeps

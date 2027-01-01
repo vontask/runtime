@@ -566,7 +566,7 @@ func knownAction(action string) bool {
 		return slices.Contains([]protocol.Kind{
 			protocol.KindDeploy, protocol.KindStart, protocol.KindStop, protocol.KindRestart, protocol.KindRemove,
 			protocol.KindErase, protocol.KindReinstall, protocol.KindTakeover, protocol.KindRestore,
-			protocol.KindRunHooks,
+			protocol.KindRunHooks, protocol.KindImport,
 		}, protocol.Kind(kind))
 	}
 

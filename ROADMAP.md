@@ -480,6 +480,14 @@ Depends on phase A and milestones 5, 9, 10, and 11.
   unchanged content, switches once, starts the destination, never starts the source again, and restores the source
   after a failed stop, cancellation during settling, or a final-pass timeout; a clone copies without stopping the
   source. Tree transfers use the relay rather than storage or direct routes.
+- [x] Import of a directory that already lies on an instance's machine, such as another panel's server directory, into its
+  files or a volume. The machine's administrator lists the permitted roots. Copy passes run while the source is in use,
+  and a confirmed final pass carries changes and deletions, verifies the whole tree, and only then unblocks the
+  instance. **Verified:** `internal/agent/importing_test.go` with a real Docker container, injected interruptions, and,
+  on Linux as root, the mapping of owners; `internal/tree/mirror_test.go` and `mirror_linux_test.go` for links, special
+  files, and a source that changes; `internal/control/fleet/intake_test.go`; and
+  `internal/control/relocation/import_test.go` through the control plane and a real agent. Dashboard screens and imports
+  of many instances in one action remain open.
 - [x] Data at the source of a move kept by default, listed with its size, machine, and instance, and deleted on
   request. Real two-agent tests exercise fence retention, measurement, reporting, listing, and detached erasure,
   including an erasure queued while the former agent is stopped and completed after its restart.

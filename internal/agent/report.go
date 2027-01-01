@@ -112,6 +112,10 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 		},
 	}
 
+	if len(agent.settings.Imports) > 0 {
+		report.Capabilities = append(report.Capabilities, protocol.CapabilityImport)
+	}
+
 	var detected release.Resources
 
 	for _, name := range slices.Sorted(maps.Keys(agent.providers)) {

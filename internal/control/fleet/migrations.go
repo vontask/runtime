@@ -242,6 +242,10 @@ func (handler *Handler) CreateInstanceMigration(
 			return fault.Conflict("migration_active", "The instance already has an unfinished migration.")
 		}
 
+		if err := checkImport(ctx, tx, body.InstanceID); err != nil {
+			return err
+		}
+
 		var open bool
 
 		if err := tx.QueryRow(ctx, `

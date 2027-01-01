@@ -178,7 +178,7 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 		flags.Int64Var(target, name, fallback, description+" ($"+variable+")")
 	}
 
-	var labels, providers, grace, retention, exposure, idle, ports, networks string
+	var labels, providers, grace, retention, exposure, idle, ports, networks, imports string
 	var commands, destinations string
 	var chosen choice
 	var concurrency int64
@@ -206,6 +206,8 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 		"Programs that release hooks may run, such as drain=/usr/local/bin/drain")
 	text(&destinations, "hook-destinations", "RUNTIME_HOOK_DESTINATIONS", "",
 		"Loopback, link-local, or metadata addresses that HTTP hooks may reach, such as 127.0.0.1:8404")
+	text(&imports, "import-roots", "RUNTIME_IMPORT_ROOTS", "",
+		"Absolute directories, separated by commas, whose subdirectories may be imported into instances")
 	text(&settings.Metrics, "metrics", "RUNTIME_AGENT_METRICS_LISTEN", "",
 		"Address that serves Prometheus metrics without authentication, such as 127.0.0.1:9465, or empty for none")
 	text(&grace, "grace", "RUNTIME_SHUTDOWN_GRACE", "1m", "Time allowed for running operations at shutdown")
@@ -273,6 +275,12 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 
 	if settings.Destinations, err = agent.ParseDestinations(destinations); err != nil {
 		failures = append(failures, err)
+	}
+
+	for root := range strings.SplitSeq(imports, ",") {
+		if root = strings.TrimSpace(root); root != "" {
+			settings.Imports = append(settings.Imports, root)
+		}
 	}
 
 	if chosen.networks, err = splitRanges(networks); err != nil {
