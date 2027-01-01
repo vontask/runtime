@@ -45,9 +45,10 @@ A workload entry can pin a version of a template, whose content then lies beneat
 
   Resolution requires no `image`, because a group, a template, or an application without a target may leave it out. A
   target whose provider is not `files` does need one. Preview and publication report its absence as
-  `workload_incomplete`, and releasing or deploying such an application fails with that code. Publication is refused
+  `workload_incomplete`, and deploying such an application fails with that code. Publication is refused
   only when the draft removes the image, or when the application starts to declare a workload of its own without one.
   An application that already had no image is reported without blocking.
+  A release may exist without an image, because a target can be added or given another provider later.
 
 Paths are relative and slash-separated. Empty segments, `.`, `..`, backslashes, control characters, drive prefixes, and
 a leading `.runtime` segment are invalid. Resolution rejects two paths that differ only by case or where one path is

@@ -126,7 +126,8 @@ func (f *fixture) target() string {
 func (f *fixture) deploy(t *testing.T, author *person) string {
 	t.Helper()
 
-	f.publish(t, f.root, file(f.app, "a.txt", uuid.NewString()))
+	f.publish(t, f.root, file(f.app, "a.txt", uuid.NewString()),
+		object{"scopeId": f.app, "kind": "workload", "path": "workload", "workload": object{"image": "app:1"}})
 	expect[any](t, f.root, 200, put, f.target(), object{"replicas": 1, "provider": "docker"})
 	built := expect[generated.Release](t, f.root, 201, post, f.prefix+"/releases",
 		object{"applicationId": f.app, "environmentId": f.production})

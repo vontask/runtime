@@ -34,8 +34,10 @@ func TestAnApplicationWithATargetNeedsAnImage(t *testing.T) {
 	refuse(t, f.root, "workload_incomplete", post, draft+"/publish", object{})
 
 	f.publish(t, f.root, object{"scopeId": f.other, "kind": "workload", "path": "workload", "workload": command})
-	refuse(t, f.root, "workload_incomplete", post, f.prefix+"/releases",
+	built := controltest.Expect[generated.Release](t, f.root, 201, post, f.prefix+"/releases",
 		object{"applicationId": f.app, "environmentId": f.preview})
+
+	refuse(t, f.root, "workload_incomplete", post, f.prefix+"/deployments", object{"releaseId": built.ID})
 
 	// An application that already had no image does not block a publication that leaves it so.
 	f.publish(t, f.root, file(f.base, "motd.txt", "welcome"))
