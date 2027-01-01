@@ -646,6 +646,54 @@ func (e BackupRestoreState) Valid() bool {
 	}
 }
 
+// Defines values for BrandingImageContentType.
+const (
+	ImagePng    BrandingImageContentType = "image/png"
+	ImageSvgXML BrandingImageContentType = "image/svg+xml"
+	ImageWebp   BrandingImageContentType = "image/webp"
+	ImageXIcon  BrandingImageContentType = "image/x-icon"
+)
+
+// Valid indicates whether the value is a known member of the BrandingImageContentType enum.
+func (e BrandingImageContentType) Valid() bool {
+	switch e {
+	case ImagePng:
+		return true
+	case ImageSvgXML:
+		return true
+	case ImageWebp:
+		return true
+	case ImageXIcon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BrandingImageKind.
+const (
+	Favicon   BrandingImageKind = "favicon"
+	LogoDark  BrandingImageKind = "logoDark"
+	LogoLight BrandingImageKind = "logoLight"
+	Mark      BrandingImageKind = "mark"
+)
+
+// Valid indicates whether the value is a known member of the BrandingImageKind enum.
+func (e BrandingImageKind) Valid() bool {
+	switch e {
+	case Favicon:
+		return true
+	case LogoDark:
+		return true
+	case LogoLight:
+		return true
+	case Mark:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BulkAction.
 const (
 	BulkHold     BulkAction = "hold"
@@ -6202,6 +6250,55 @@ type BackupSummary struct {
 type Blocker struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+}
+
+// Branding defines model for Branding.
+type Branding struct {
+	AccentDark      *string        `json:"accentDark,omitempty"`
+	AccentLight     *string        `json:"accentLight,omitempty"`
+	ApplicationName *string        `json:"applicationName,omitempty"`
+	Favicon         *BrandingImage `json:"favicon,omitempty"`
+	LogoDark        *BrandingImage `json:"logoDark,omitempty"`
+	LogoLight       *BrandingImage `json:"logoLight,omitempty"`
+	Mark            *BrandingImage `json:"mark,omitempty"`
+	Revision        int            `json:"revision"`
+	ShortName       *string        `json:"shortName,omitempty"`
+
+	// SignInMessage Plain text shown on the sign-in page.
+	SignInMessage *string `json:"signInMessage,omitempty"`
+	SupportLabel  *string `json:"supportLabel,omitempty"`
+
+	// SupportURL An HTTP or HTTPS address for support.
+	SupportURL *string `json:"supportUrl,omitempty"`
+}
+
+// BrandingImage defines model for BrandingImage.
+type BrandingImage struct {
+	ContentType BrandingImageContentType `json:"contentType"`
+	Digest      string                   `json:"digest"`
+	Height      int                      `json:"height"`
+
+	// URL The address at which the image is served, without credentials.
+	URL   string `json:"url"`
+	Width int    `json:"width"`
+}
+
+// BrandingImageContentType defines model for BrandingImage.ContentType.
+type BrandingImageContentType string
+
+// BrandingImageKind defines model for BrandingImageKind.
+type BrandingImageKind string
+
+// BrandingPut defines model for BrandingPut.
+type BrandingPut struct {
+	AccentDark      *string `json:"accentDark"`
+	AccentLight     *string `json:"accentLight"`
+	ApplicationName *string `json:"applicationName"`
+	Revision        int     `json:"revision"`
+	ShortName       *string `json:"shortName"`
+	SignInMessage   *string `json:"signInMessage"`
+	SupportLabel    *string `json:"supportLabel"`
+	SupportURL      *string `json:"supportUrl"`
 }
 
 // Build defines model for Build.
@@ -16026,6 +16123,9 @@ type RestartInstallationAuditsJSONRequestBody = AuditRestart
 // SetInstallationRetentionJSONRequestBody defines body for SetInstallationRetention for application/json ContentType.
 type SetInstallationRetentionJSONRequestBody = AuditRetentionPut
 
+// SetBrandingJSONRequestBody defines body for SetBranding for application/json ContentType.
+type SetBrandingJSONRequestBody = BrandingPut
+
 // AddExtensionPublisherKeyJSONRequestBody defines body for AddExtensionPublisherKey for application/json ContentType.
 type AddExtensionPublisherKeyJSONRequestBody = ExtensionPublisherKeyCreate
 
@@ -16547,6 +16647,24 @@ type ServerInterface interface {
 	// VerifyInstallationAudits Recalculate the hash chain and report the first problem.
 	// (GET /audit/verification)
 	VerifyInstallationAudits(w http.ResponseWriter, r *http.Request, params VerifyInstallationAuditsParams)
+	// GetBranding Read the installation's branding.
+	// (GET /branding)
+	GetBranding(w http.ResponseWriter, r *http.Request)
+	// SetBranding Replace the installation's branding.
+	// (PUT /branding)
+	SetBranding(w http.ResponseWriter, r *http.Request)
+	// GetBrandingImage Serve a branding image by its digest.
+	// (GET /branding/image/{digest})
+	GetBrandingImage(w http.ResponseWriter, r *http.Request, digest string)
+	// RemoveBrandingImage Remove a branding image and return to the product default.
+	// (DELETE /branding/images/{kind})
+	RemoveBrandingImage(w http.ResponseWriter, r *http.Request, kind BrandingImageKind)
+	// UploadBrandingImage Upload or replace a branding image.
+	// (PUT /branding/images/{kind})
+	UploadBrandingImage(w http.ResponseWriter, r *http.Request, kind BrandingImageKind)
+	// ResetBranding Restore the product's default identity and remove every branding image.
+	// (POST /branding/reset)
+	ResetBranding(w http.ResponseWriter, r *http.Request)
 	// ListExtensionPackages List installed extension packages, newest first.
 	// (GET /extensions/packages)
 	ListExtensionPackages(w http.ResponseWriter, r *http.Request, params ListExtensionPackagesParams)
@@ -18433,6 +18551,126 @@ func (siw *ServerInterfaceWrapper) VerifyInstallationAudits(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.VerifyInstallationAudits(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBranding operation middleware
+func (siw *ServerInterfaceWrapper) GetBranding(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBranding(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetBranding operation middleware
+func (siw *ServerInterfaceWrapper) SetBranding(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBranding(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBrandingImage operation middleware
+func (siw *ServerInterfaceWrapper) GetBrandingImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "digest" -------------
+	var digest string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "digest", r.PathValue("digest"), &digest, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "digest", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBrandingImage(w, r, digest)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveBrandingImage operation middleware
+func (siw *ServerInterfaceWrapper) RemoveBrandingImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind BrandingImageKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveBrandingImage(w, r, kind)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadBrandingImage operation middleware
+func (siw *ServerInterfaceWrapper) UploadBrandingImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "kind" -------------
+	var kind BrandingImageKind
+
+	err = runtime.BindStyledParameterWithOptions("simple", "kind", r.PathValue("kind"), &kind, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadBrandingImage(w, r, kind)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetBranding operation middleware
+func (siw *ServerInterfaceWrapper) ResetBranding(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetBranding(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39231,6 +39469,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/execute", wrapper.ExecuteMirrorRecovery)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume", wrapper.ResumeMirrorRecovery)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/cancel", wrapper.CancelMirrorRecovery)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/branding", wrapper.GetBranding)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/branding", wrapper.SetBranding)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/branding/reset", wrapper.ResetBranding)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/branding/image/{digest}", wrapper.GetBrandingImage)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/branding/images/{kind}", wrapper.RemoveBrandingImage)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/branding/images/{kind}", wrapper.UploadBrandingImage)
 
 	return m
 }

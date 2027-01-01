@@ -865,11 +865,26 @@ can differ from the product without failing a check.
 
 Installations can change their branding, themes can restyle the dashboard, and packages may add bounded backends and
 dashboard parts. [+docs/extensions.md](+docs/extensions.md) owns the contract. Every extension interface is experimental
-in `v0alpha1`.
+in `v0alpha1`. Branding needs no package and stays available in safe mode.
 
-- [ ] Branding settings for installation identity, with endpoints, CLI and dashboard support
+- [x] Installation-wide branding stored in PostgreSQL: optional application and short names, light and dark accent
+  colours with derived WCAG AA tones, light and dark logos, a square mark, a favicon, an optional support link and
+  label, and a plain-text sign-in message, with a public read endpoint that exposes nothing else, an installation
+  administrator permission, optimistic version checks, a reset to defaults, and an audit action for every change.
+  **Verified:** `internal/control/branding/branding_test.go` covers the public read across two servers, updates,
+  conflicts, reset, refusal of a non-administrator, and audit records; `internal/command/branding_test.go` and
+  `internal/command/command_test.go` cover the commands
+- [x] Branding images accepted as PNG, WebP, SVG, or ICO by content up to 512 KiB and 2048 pixels a side, with SVG
+  scripts, event handlers, foreignObject, and external references refused, served from digest addresses with immutable
+  caching, `nosniff`, and a policy that blocks scripts. **Verified:** `internal/control/branding/image_test.go` and
+  the image cases of `internal/control/branding/branding_test.go`
+- [x] Branding shown in the shell, sign-in and setup pages, document title, favicon, and the issuer of new authenticator
+  enrolments, with a branding screen offering a live preview of the shell and sign-in page in both themes, colour
+  contrast feedback, and image pickers and drop targets. **Verified:** `internal/control/branding/branding_test.go`
+  checks the authenticator issuer; `web/tests/unit/branding.test.ts` checks colour derivation and contrast;
+  `web/tests/visual/branding-screens.ts` checks the screen and its accessibility
 - [ ] Theme packages with light and dark tokens, validated CSS, local assets, preview, custom CSS and export
-- [ ] Editable branding and theme management in the dashboard
+- [ ] Editable theme management in the dashboard
 - [x] Package format, manifest validation, archive limits, signatures, trusted publisher keys and deterministic dependency
   resolution
 - [x] Chunked archive storage in PostgreSQL, package management endpoints, theme activation, state and CLI
@@ -886,7 +901,8 @@ in `v0alpha1`.
 - [ ] Activation lifecycle including updates, rollback, degradation, removal and storage confirmation
 - [ ] Safe mode through the dashboard address, CLI, server command and environment variable
 - [ ] Experimental Go backend SDK, TypeScript dashboard SDK, example packages and their tests
-- [ ] Public documentation for branding, themes, extensions, package format and safe mode
+- [ ] **Partial:** Public documentation for branding, themes, extensions, package format and safe mode. Branding has a
+  page; the others are planned
 
 **Complete when** an installation administrator can install signed packages and confirm unsigned ones, a workspace
 member can activate a plugin with approved permissions, its backend and dashboard part work within every limit, updates

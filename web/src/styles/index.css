@@ -14,7 +14,8 @@
     --on-action: oklch(1 0 0);
 }
 
-:root {
+:root,
+[data-theme="light"] {
     color-scheme: light;
     --ground: oklch(0.985 0 0);
     --sheet: oklch(1 0 0);

@@ -6,6 +6,7 @@ import type {ReactElement} from "react";
 import type {Schema} from "@/api/client";
 import {entriesQuery, liveChangeQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {useBranding} from "@/features/branding/branding";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {Button} from "@/ui/button";
 import {Item, Menu} from "@/ui/menu";
@@ -29,11 +30,12 @@ export function ChangePage(): ReactElement {
     const {id} = useWorkspace();
     const {changeId = ""} = useParams({strict: false});
     const {data, error, refetch} = useQuery(liveChangeQuery(id, changeId));
+    const {applicationName} = useBranding();
 
     if (error !== null && data === undefined) {
         return (
             <div className="px-4 pt-4 sm:px-8">
-                <title>Live change · Vontask Runtime</title>
+                <title>{`Live change · ${applicationName}`}</title>
                 <Failure error={error} subject="this change" retry={refetch} />
             </div>
         );
@@ -42,7 +44,7 @@ export function ChangePage(): ReactElement {
     if (data === undefined) {
         return (
             <div className="px-4 pt-7 sm:px-8">
-                <title>Live change · Vontask Runtime</title>
+                <title>{`Live change · ${applicationName}`}</title>
                 <Pending rows={6} />
             </div>
         );

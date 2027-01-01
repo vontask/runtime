@@ -649,6 +649,54 @@ func (e BackupRestoreState) Valid() bool {
 	}
 }
 
+// Defines values for BrandingImageContentType.
+const (
+	ImagePng    BrandingImageContentType = "image/png"
+	ImageSvgXML BrandingImageContentType = "image/svg+xml"
+	ImageWebp   BrandingImageContentType = "image/webp"
+	ImageXIcon  BrandingImageContentType = "image/x-icon"
+)
+
+// Valid indicates whether the value is a known member of the BrandingImageContentType enum.
+func (e BrandingImageContentType) Valid() bool {
+	switch e {
+	case ImagePng:
+		return true
+	case ImageSvgXML:
+		return true
+	case ImageWebp:
+		return true
+	case ImageXIcon:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BrandingImageKind.
+const (
+	Favicon   BrandingImageKind = "favicon"
+	LogoDark  BrandingImageKind = "logoDark"
+	LogoLight BrandingImageKind = "logoLight"
+	Mark      BrandingImageKind = "mark"
+)
+
+// Valid indicates whether the value is a known member of the BrandingImageKind enum.
+func (e BrandingImageKind) Valid() bool {
+	switch e {
+	case Favicon:
+		return true
+	case LogoDark:
+		return true
+	case LogoLight:
+		return true
+	case Mark:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BulkAction.
 const (
 	BulkHold     BulkAction = "hold"
@@ -6205,6 +6253,55 @@ type BackupSummary struct {
 type Blocker struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+}
+
+// Branding defines model for Branding.
+type Branding struct {
+	AccentDark      *string        `json:"accentDark,omitempty"`
+	AccentLight     *string        `json:"accentLight,omitempty"`
+	ApplicationName *string        `json:"applicationName,omitempty"`
+	Favicon         *BrandingImage `json:"favicon,omitempty"`
+	LogoDark        *BrandingImage `json:"logoDark,omitempty"`
+	LogoLight       *BrandingImage `json:"logoLight,omitempty"`
+	Mark            *BrandingImage `json:"mark,omitempty"`
+	Revision        int            `json:"revision"`
+	ShortName       *string        `json:"shortName,omitempty"`
+
+	// SignInMessage Plain text shown on the sign-in page.
+	SignInMessage *string `json:"signInMessage,omitempty"`
+	SupportLabel  *string `json:"supportLabel,omitempty"`
+
+	// SupportURL An HTTP or HTTPS address for support.
+	SupportURL *string `json:"supportUrl,omitempty"`
+}
+
+// BrandingImage defines model for BrandingImage.
+type BrandingImage struct {
+	ContentType BrandingImageContentType `json:"contentType"`
+	Digest      string                   `json:"digest"`
+	Height      int                      `json:"height"`
+
+	// URL The address at which the image is served, without credentials.
+	URL   string `json:"url"`
+	Width int    `json:"width"`
+}
+
+// BrandingImageContentType defines model for BrandingImage.ContentType.
+type BrandingImageContentType string
+
+// BrandingImageKind defines model for BrandingImageKind.
+type BrandingImageKind string
+
+// BrandingPut defines model for BrandingPut.
+type BrandingPut struct {
+	AccentDark      *string `json:"accentDark"`
+	AccentLight     *string `json:"accentLight"`
+	ApplicationName *string `json:"applicationName"`
+	Revision        int     `json:"revision"`
+	ShortName       *string `json:"shortName"`
+	SignInMessage   *string `json:"signInMessage"`
+	SupportLabel    *string `json:"supportLabel"`
+	SupportURL      *string `json:"supportUrl"`
 }
 
 // Build defines model for Build.
@@ -16029,6 +16126,9 @@ type RestartInstallationAuditsJSONRequestBody = AuditRestart
 // SetInstallationRetentionJSONRequestBody defines body for SetInstallationRetention for application/json ContentType.
 type SetInstallationRetentionJSONRequestBody = AuditRetentionPut
 
+// SetBrandingJSONRequestBody defines body for SetBranding for application/json ContentType.
+type SetBrandingJSONRequestBody = BrandingPut
+
 // AddExtensionPublisherKeyJSONRequestBody defines body for AddExtensionPublisherKey for application/json ContentType.
 type AddExtensionPublisherKeyJSONRequestBody = ExtensionPublisherKeyCreate
 
@@ -16734,6 +16834,61 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /audit/verification (the `VerifyInstallationAudits` operationId).
 	VerifyInstallationAudits(ctx context.Context, params *VerifyInstallationAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBranding Read the installation's branding.
+	//
+	// Public, because the sign-in and setup pages need it. It returns the application name, optional short name, support link, sign-in message, accent colours, and image addresses, and nothing else about the installation. An absent property means that the product default applies.
+	//
+	// Corresponds with GET /branding (the `GetBranding` operationId).
+	GetBranding(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBrandingWithBody Replace the installation's branding.
+	//
+	// Requires an installation administrator. Names the `revision` that was read and fails with `branding_changed` when another change has happened since. Absent properties use the product default, while images keep their current values. Use the image operations to change images.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /branding (the `SetBranding` operationId).
+	SetBrandingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetBranding Replace the installation's branding.
+	//
+	// Requires an installation administrator. Names the `revision` that was read and fails with `branding_changed` when another change has happened since. Absent properties use the product default, while images keep their current values. Use the image operations to change images.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /branding (the `SetBranding` operationId).
+	SetBranding(ctx context.Context, body SetBrandingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBrandingImage Serve a branding image by its digest.
+	//
+	// Public. The address changes whenever the image changes, so it may be cached forever. The answer carries a content security policy that stops scripts even when the image is an SVG.
+	//
+	// Corresponds with GET /branding/image/{digest} (the `GetBrandingImage` operationId).
+	GetBrandingImage(ctx context.Context, digest string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveBrandingImage Remove a branding image and return to the product default.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with DELETE /branding/images/{kind} (the `RemoveBrandingImage` operationId).
+	RemoveBrandingImage(ctx context.Context, kind BrandingImageKind, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UploadBrandingImageWithBody Upload or replace a branding image.
+	//
+	// Requires an installation administrator. Accepts PNG, WebP, SVG, or ICO up to 512 KiB, recognised by its content rather than by a file name. Each side is limited to 2048 pixels, and SVG images with scripts, event handlers, foreign objects, or external references are refused.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /branding/images/{kind} (the `UploadBrandingImage` operationId).
+	UploadBrandingImageWithBody(ctx context.Context, kind BrandingImageKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResetBranding Restore the product's default identity and remove every branding image.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with POST /branding/reset (the `ResetBranding` operationId).
+	ResetBranding(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListExtensionPackages List installed extension packages, newest first.
 	//
@@ -21601,6 +21756,131 @@ func (c *Client) SetInstallationRetention(ctx context.Context, body SetInstallat
 // Corresponds with GET /audit/verification (the `VerifyInstallationAudits` operationId).
 func (c *Client) VerifyInstallationAudits(ctx context.Context, params *VerifyInstallationAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewVerifyInstallationAuditsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBranding Read the installation's branding.
+//
+// Public, because the sign-in and setup pages need it. It returns the application name, optional short name, support link, sign-in message, accent colours, and image addresses, and nothing else about the installation. An absent property means that the product default applies.
+//
+// Corresponds with GET /branding (the `GetBranding` operationId).
+func (c *Client) GetBranding(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBrandingRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBrandingWithBody Replace the installation's branding.
+//
+// Requires an installation administrator. Names the `revision` that was read and fails with `branding_changed` when another change has happened since. Absent properties use the product default, while images keep their current values. Use the image operations to change images.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /branding (the `SetBranding` operationId).
+func (c *Client) SetBrandingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBrandingRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetBranding Replace the installation's branding.
+//
+// Requires an installation administrator. Names the `revision` that was read and fails with `branding_changed` when another change has happened since. Absent properties use the product default, while images keep their current values. Use the image operations to change images.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /branding (the `SetBranding` operationId).
+func (c *Client) SetBranding(ctx context.Context, body SetBrandingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetBrandingRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBrandingImage Serve a branding image by its digest.
+//
+// Public. The address changes whenever the image changes, so it may be cached forever. The answer carries a content security policy that stops scripts even when the image is an SVG.
+//
+// Corresponds with GET /branding/image/{digest} (the `GetBrandingImage` operationId).
+func (c *Client) GetBrandingImage(ctx context.Context, digest string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBrandingImageRequest(c.Server, digest)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveBrandingImage Remove a branding image and return to the product default.
+//
+// Requires an installation administrator.
+//
+// Corresponds with DELETE /branding/images/{kind} (the `RemoveBrandingImage` operationId).
+func (c *Client) RemoveBrandingImage(ctx context.Context, kind BrandingImageKind, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveBrandingImageRequest(c.Server, kind)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UploadBrandingImageWithBody Upload or replace a branding image.
+//
+// Requires an installation administrator. Accepts PNG, WebP, SVG, or ICO up to 512 KiB, recognised by its content rather than by a file name. Each side is limited to 2048 pixels, and SVG images with scripts, event handlers, foreign objects, or external references are refused.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /branding/images/{kind} (the `UploadBrandingImage` operationId).
+func (c *Client) UploadBrandingImageWithBody(ctx context.Context, kind BrandingImageKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadBrandingImageRequestWithBody(c.Server, kind, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResetBranding Restore the product's default identity and remove every branding image.
+//
+// Requires an installation administrator.
+//
+// Corresponds with POST /branding/reset (the `ResetBranding` operationId).
+func (c *Client) ResetBranding(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResetBrandingRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -32979,6 +33259,204 @@ func NewVerifyInstallationAuditsRequest(server string, params *VerifyInstallatio
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBrandingRequest constructs an http.Request for the GetBranding method
+func NewGetBrandingRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/branding"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetBrandingRequest calls the generic SetBranding builder with application/json body
+func NewSetBrandingRequest(server string, body SetBrandingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetBrandingRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetBrandingRequestWithBody constructs an http.Request for the SetBranding method, with any body, and a specified content type
+func NewSetBrandingRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/branding"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetBrandingImageRequest constructs an http.Request for the GetBrandingImage method
+func NewGetBrandingImageRequest(server string, digest string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "digest", digest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/branding/image/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveBrandingImageRequest constructs an http.Request for the RemoveBrandingImage method
+func NewRemoveBrandingImageRequest(server string, kind BrandingImageKind) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/branding/images/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUploadBrandingImageRequestWithBody constructs an http.Request for the UploadBrandingImage method, with any body, and a specified content type
+func NewUploadBrandingImageRequestWithBody(server string, kind BrandingImageKind, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/branding/images/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewResetBrandingRequest constructs an http.Request for the ResetBranding method
+func NewResetBrandingRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/branding/reset"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -59577,6 +60055,69 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /audit/verification (the `VerifyInstallationAudits` operationId).
 	VerifyInstallationAuditsWithResponse(ctx context.Context, params *VerifyInstallationAuditsParams, reqEditors ...RequestEditorFn) (*VerifyInstallationAuditsResponse, error)
 
+	// GetBrandingWithResponse Read the installation's branding.
+	//
+	// Public, because the sign-in and setup pages need it. It returns the application name, optional short name, support link, sign-in message, accent colours, and image addresses, and nothing else about the installation. An absent property means that the product default applies.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /branding (the `GetBranding` operationId).
+	GetBrandingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBrandingResponse, error)
+
+	// SetBrandingWithBodyWithResponse Replace the installation's branding.
+	//
+	// Requires an installation administrator. Names the `revision` that was read and fails with `branding_changed` when another change has happened since. Absent properties use the product default, while images keep their current values. Use the image operations to change images.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /branding (the `SetBranding` operationId).
+	SetBrandingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBrandingResponse, error)
+
+	// SetBrandingWithResponse Replace the installation's branding.
+	//
+	// Requires an installation administrator. Names the `revision` that was read and fails with `branding_changed` when another change has happened since. Absent properties use the product default, while images keep their current values. Use the image operations to change images.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /branding (the `SetBranding` operationId).
+	SetBrandingWithResponse(ctx context.Context, body SetBrandingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBrandingResponse, error)
+
+	// GetBrandingImageWithResponse Serve a branding image by its digest.
+	//
+	// Public. The address changes whenever the image changes, so it may be cached forever. The answer carries a content security policy that stops scripts even when the image is an SVG.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /branding/image/{digest} (the `GetBrandingImage` operationId).
+	GetBrandingImageWithResponse(ctx context.Context, digest string, reqEditors ...RequestEditorFn) (*GetBrandingImageResponse, error)
+
+	// RemoveBrandingImageWithResponse Remove a branding image and return to the product default.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /branding/images/{kind} (the `RemoveBrandingImage` operationId).
+	RemoveBrandingImageWithResponse(ctx context.Context, kind BrandingImageKind, reqEditors ...RequestEditorFn) (*RemoveBrandingImageResponse, error)
+
+	// UploadBrandingImageWithBodyWithResponse Upload or replace a branding image.
+	//
+	// Requires an installation administrator. Accepts PNG, WebP, SVG, or ICO up to 512 KiB, recognised by its content rather than by a file name. Each side is limited to 2048 pixels, and SVG images with scripts, event handlers, foreign objects, or external references are refused.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /branding/images/{kind} (the `UploadBrandingImage` operationId).
+	UploadBrandingImageWithBodyWithResponse(ctx context.Context, kind BrandingImageKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadBrandingImageResponse, error)
+
+	// ResetBrandingWithResponse Restore the product's default identity and remove every branding image.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /branding/reset (the `ResetBranding` operationId).
+	ResetBrandingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ResetBrandingResponse, error)
+
 	// ListExtensionPackagesWithResponse List installed extension packages, newest first.
 	//
 	// Experimental. Includes removed versions as tombstones. Requires an installation administrator.
@@ -65353,6 +65894,295 @@ func (r VerifyInstallationAuditsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r VerifyInstallationAuditsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBrandingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Branding
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBrandingResponse) GetJSON200() *Branding {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBrandingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBrandingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBrandingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBrandingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBrandingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetBrandingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Branding
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetBrandingResponse) GetJSON200() *Branding {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetBrandingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetBrandingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetBrandingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetBrandingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetBrandingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetBrandingImageResponse200Headers the declared response headers of an HTTP 200 response for GetBrandingImage
+type GetBrandingImageResponse200Headers struct {
+	CacheControl          *string
+	ContentSecurityPolicy *string
+}
+
+type GetBrandingImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetBrandingImageResponse200Headers
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBrandingImageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBrandingImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBrandingImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBrandingImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBrandingImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveBrandingImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Branding
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemoveBrandingImageResponse) GetJSON200() *Branding {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveBrandingImageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveBrandingImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveBrandingImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveBrandingImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveBrandingImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UploadBrandingImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Branding
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UploadBrandingImageResponse) GetJSON200() *Branding {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UploadBrandingImageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UploadBrandingImageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UploadBrandingImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UploadBrandingImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UploadBrandingImageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ResetBrandingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Branding
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ResetBrandingResponse) GetJSON200() *Branding {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ResetBrandingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ResetBrandingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResetBrandingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResetBrandingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResetBrandingResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -86937,6 +87767,111 @@ func (c *ClientWithResponses) VerifyInstallationAuditsWithResponse(ctx context.C
 	return ParseVerifyInstallationAuditsResponse(rsp)
 }
 
+// GetBrandingWithResponse Read the installation's branding.
+//
+// Public, because the sign-in and setup pages need it. It returns the application name, optional short name, support link, sign-in message, accent colours, and image addresses, and nothing else about the installation. An absent property means that the product default applies.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /branding (the `GetBranding` operationId).
+func (c *ClientWithResponses) GetBrandingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetBrandingResponse, error) {
+	rsp, err := c.GetBranding(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBrandingResponse(rsp)
+}
+
+// SetBrandingWithBodyWithResponse Replace the installation's branding.
+//
+// Requires an installation administrator. Names the `revision` that was read and fails with `branding_changed` when another change has happened since. Absent properties use the product default, while images keep their current values. Use the image operations to change images.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /branding (the `SetBranding` operationId).
+func (c *ClientWithResponses) SetBrandingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetBrandingResponse, error) {
+	rsp, err := c.SetBrandingWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBrandingResponse(rsp)
+}
+
+// SetBrandingWithResponse Replace the installation's branding.
+//
+// Requires an installation administrator. Names the `revision` that was read and fails with `branding_changed` when another change has happened since. Absent properties use the product default, while images keep their current values. Use the image operations to change images.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /branding (the `SetBranding` operationId).
+func (c *ClientWithResponses) SetBrandingWithResponse(ctx context.Context, body SetBrandingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBrandingResponse, error) {
+	rsp, err := c.SetBranding(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetBrandingResponse(rsp)
+}
+
+// GetBrandingImageWithResponse Serve a branding image by its digest.
+//
+// Public. The address changes whenever the image changes, so it may be cached forever. The answer carries a content security policy that stops scripts even when the image is an SVG.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /branding/image/{digest} (the `GetBrandingImage` operationId).
+func (c *ClientWithResponses) GetBrandingImageWithResponse(ctx context.Context, digest string, reqEditors ...RequestEditorFn) (*GetBrandingImageResponse, error) {
+	rsp, err := c.GetBrandingImage(ctx, digest, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBrandingImageResponse(rsp)
+}
+
+// RemoveBrandingImageWithResponse Remove a branding image and return to the product default.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /branding/images/{kind} (the `RemoveBrandingImage` operationId).
+func (c *ClientWithResponses) RemoveBrandingImageWithResponse(ctx context.Context, kind BrandingImageKind, reqEditors ...RequestEditorFn) (*RemoveBrandingImageResponse, error) {
+	rsp, err := c.RemoveBrandingImage(ctx, kind, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveBrandingImageResponse(rsp)
+}
+
+// UploadBrandingImageWithBodyWithResponse Upload or replace a branding image.
+//
+// Requires an installation administrator. Accepts PNG, WebP, SVG, or ICO up to 512 KiB, recognised by its content rather than by a file name. Each side is limited to 2048 pixels, and SVG images with scripts, event handlers, foreign objects, or external references are refused.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /branding/images/{kind} (the `UploadBrandingImage` operationId).
+func (c *ClientWithResponses) UploadBrandingImageWithBodyWithResponse(ctx context.Context, kind BrandingImageKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadBrandingImageResponse, error) {
+	rsp, err := c.UploadBrandingImageWithBody(ctx, kind, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadBrandingImageResponse(rsp)
+}
+
+// ResetBrandingWithResponse Restore the product's default identity and remove every branding image.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /branding/reset (the `ResetBranding` operationId).
+func (c *ClientWithResponses) ResetBrandingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ResetBrandingResponse, error) {
+	rsp, err := c.ResetBranding(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResetBrandingResponse(rsp)
+}
+
 // ListExtensionPackagesWithResponse List installed extension packages, newest first.
 //
 // Experimental. Includes removed versions as tombstones. Requires an installation administrator.
@@ -96127,6 +97062,217 @@ func ParseVerifyInstallationAuditsResponse(rsp *http.Response) (*VerifyInstallat
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AuditVerification
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBrandingResponse parses an HTTP response from a GetBrandingWithResponse call
+func ParseGetBrandingResponse(rsp *http.Response) (*GetBrandingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBrandingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Branding
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetBrandingResponse parses an HTTP response from a SetBrandingWithResponse call
+func ParseSetBrandingResponse(rsp *http.Response) (*SetBrandingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetBrandingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Branding
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBrandingImageResponse parses an HTTP response from a GetBrandingImageWithResponse call
+func ParseGetBrandingImageResponse(rsp *http.Response) (*GetBrandingImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBrandingImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetBrandingImageResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("Content-Security-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Content-Security-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ContentSecurityPolicy = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRemoveBrandingImageResponse parses an HTTP response from a RemoveBrandingImageWithResponse call
+func ParseRemoveBrandingImageResponse(rsp *http.Response) (*RemoveBrandingImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveBrandingImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Branding
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUploadBrandingImageResponse parses an HTTP response from a UploadBrandingImageWithResponse call
+func ParseUploadBrandingImageResponse(rsp *http.Response) (*UploadBrandingImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UploadBrandingImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Branding
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResetBrandingResponse parses an HTTP response from a ResetBrandingWithResponse call
+func ParseResetBrandingResponse(rsp *http.Response) (*ResetBrandingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResetBrandingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Branding
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

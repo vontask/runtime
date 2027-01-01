@@ -4,6 +4,7 @@ import type {ReactElement} from "react";
 
 import {api, isCode, settle, unwrap, type Schema} from "@/api/client";
 import {methodsQuery, securityQuery, sshKeysQuery} from "@/api/queries";
+import {useBranding} from "@/features/branding/branding";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input, Textarea} from "@/ui/field";
@@ -61,13 +62,15 @@ function FactorSection({security}: {readonly security: Schema<"AccountSecurity">
     const {secondFactors: factors, recoveryCodes: remaining, passkeysAvailable: available, fresh, password} = security;
     const [task, setOpenTask] = useState<Task>();
     const [removed, setRemovedFactor] = useState<Factor>();
+    const {applicationName} = useBranding();
 
     return (
         <Section
             title="Second factors"
             note={factors.length === 0
-                ? "After your password, Runtime also asks for something you have. Add one to protect your account."
-                : "Runtime asks for one of these each time you sign in."}
+                ? `After your password, ${applicationName} also asks for something you have. `
+                    + "Add one to protect your account."
+                : `${applicationName} asks for one of these each time you sign in.`}
             actions={(
                 <>
                     {available && <Button disabled={!fresh} onClick={() => setOpenTask("passkey")}>Add passkey</Button>}

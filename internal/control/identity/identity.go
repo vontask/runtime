@@ -62,6 +62,13 @@ type Options struct {
 	Roots *x509.CertPool
 
 	Synchronise Synchronise
+
+	// ApplicationName returns the configured application name, or an empty string for the default. It names the
+	// issuer of new authenticator enrolments.
+	ApplicationName func(context.Context, database.Source) (string, error)
+
+	// DisplayName names this installation in browser passkey prompts. An empty value uses the product name.
+	DisplayName string
 }
 
 // Handler serves setup, sign-in, identity providers, and the caller's own account.
@@ -76,6 +83,8 @@ type Handler struct {
 
 	synchronise Synchronise
 
+	applicationName func(context.Context, database.Source) (string, error)
+
 	parties *parties
 
 	// passkeys is nil when browsers would not allow them at this address.
@@ -84,12 +93,13 @@ type Handler struct {
 
 func NewHandler(pool *pgxpool.Pool, options Options) (*Handler, error) {
 	handler := &Handler{
-		pool:        pool,
-		origin:      options.Origin,
-		setup:       options.Setup,
-		vault:       options.Vault,
-		synchronise: options.Synchronise,
-		parties:     newParties(options.Roots),
+		pool:            pool,
+		origin:          options.Origin,
+		setup:           options.Setup,
+		vault:           options.Vault,
+		synchronise:     options.Synchronise,
+		applicationName: options.ApplicationName,
+		parties:         newParties(options.Roots),
 	}
 
 	host := options.Origin.Hostname()
@@ -99,9 +109,15 @@ func NewHandler(pool *pgxpool.Pool, options Options) (*Handler, error) {
 		return handler, nil
 	}
 
+	displayName := options.DisplayName
+
+	if displayName == "" {
+		displayName = "Runtime"
+	}
+
 	passkeys, err := webauthn.New(&webauthn.Config{
 		RPID:          host,
-		RPDisplayName: "Runtime",
+		RPDisplayName: displayName,
 		RPOrigins:     []string{options.Origin.Scheme + "://" + options.Origin.Host},
 	})
 

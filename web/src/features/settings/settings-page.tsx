@@ -2,6 +2,7 @@ import {Navigate, useParams} from "@tanstack/react-router";
 import type {ReactElement} from "react";
 
 import {useWorkspace, type Workspace} from "@/app/workspace";
+import {BrandingPanel} from "@/features/branding/branding-panel";
 import {PolicyPanel} from "@/features/governance/policy-panel";
 import {MirrorPanel} from "@/features/mirror/mirror-panel";
 import {QuotaPage} from "@/features/quotas/quota-page";
@@ -48,6 +49,7 @@ const PANELS: readonly Panel[] = [
     {key: "retention", label: "Retention", view: RetentionPanel, allowed: ({can}) => can("config.read")},
     {key: "archive", label: "Archive", view: ArchivePanel, allowed: ({holds}) => holds("config.read")},
     {key: "workspace", label: "Workspace", view: GeneralPanel, allowed: ({can}) => can("workspace.manage")},
+    {key: "branding", label: "Branding", view: BrandingPanel, allowed: administers},
     {key: "providers", label: "Identity providers", view: ProviderPanel, allowed: administers},
     {key: "users", label: "User accounts", view: UserPanel, allowed: administers},
     {key: "keys", label: "Encryption keys", view: KeyPanel, allowed: administers},

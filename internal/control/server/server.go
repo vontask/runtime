@@ -26,6 +26,7 @@ import (
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/backups"
+	"github.com/vontask/runtime/internal/control/branding"
 	"github.com/vontask/runtime/internal/control/bulk"
 	"github.com/vontask/runtime/internal/control/bundles"
 	"github.com/vontask/runtime/internal/control/configuration"
@@ -120,9 +121,17 @@ func New(
 
 	vault := secrets.NewVault(ring)
 
+	brands := branding.NewHandler(pool)
+
+	displayName, err := branding.ApplicationName(ctx, pool)
+
+	if err != nil {
+		return nil, err
+	}
+
 	identities, err := identity.NewHandler(pool, identity.Options{
 		Origin: settings.Origin, Setup: settings.Setup, Vault: vault, Roots: settings.Roots,
-		Synchronise: membership.Synchronise,
+		Synchronise: membership.Synchronise, ApplicationName: branding.ApplicationName, DisplayName: displayName,
 	})
 
 	if err != nil {
@@ -385,6 +394,7 @@ func New(
 		mirrorsHandler:      copies,
 		quotasHandler:       limits,
 		protectionsHandler:  protections.NewHandler(pool),
+		brandingHandler:     brands,
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)

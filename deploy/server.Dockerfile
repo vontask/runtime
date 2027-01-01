@@ -4,6 +4,7 @@ WORKDIR /source/web
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN npm install --global "$(node -p "require('./package.json').packageManager")" && pnpm install --frozen-lockfile
 COPY web/ ./
+COPY sdk/dashboard/src/protocol.ts /source/sdk/dashboard/src/protocol.ts
 RUN pnpm build
 
 FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS binary

@@ -7922,6 +7922,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the installation's branding.
+         * @description Public, because the sign-in and setup pages need it. It returns the application name, optional short name, support link, sign-in message, accent colours, and image addresses, and nothing else about the installation. An absent property means that the product default applies.
+         */
+        get: operations["getBranding"];
+        /**
+         * Replace the installation's branding.
+         * @description Requires an installation administrator. Names the `revision` that was read and fails with `branding_changed` when another change has happened since. Absent properties use the product default, while images keep their current values. Use the image operations to change images.
+         */
+        put: operations["setBranding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branding/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore the product's default identity and remove every branding image.
+         * @description Requires an installation administrator.
+         */
+        post: operations["resetBranding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branding/image/{digest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                digest: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Serve a branding image by its digest.
+         * @description Public. The address changes whenever the image changes, so it may be cached forever. The answer carries a content security policy that stops scripts even when the image is an SVG.
+         */
+        get: operations["getBrandingImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branding/images/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["BrandingImageKind"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload or replace a branding image.
+         * @description Requires an installation administrator. Accepts PNG, WebP, SVG, or ICO up to 512 KiB, recognised by its content rather than by a file name. Each side is limited to 2048 pixels, and SVG images with scripts, event handlers, foreign objects, or external references are refused.
+         */
+        put: operations["uploadBrandingImage"];
+        post?: never;
+        /**
+         * Remove a branding image and return to the product default.
+         * @description Requires an installation administrator.
+         */
+        delete: operations["removeBrandingImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7942,6 +8034,43 @@ export interface components {
          * @example not_found
          */
         ErrorCode: string;
+        /** @enum {string} */
+        BrandingImageKind: "logoLight" | "logoDark" | "mark" | "favicon";
+        BrandingImage: {
+            digest: string;
+            /** @enum {string} */
+            contentType: "image/png" | "image/webp" | "image/svg+xml" | "image/x-icon";
+            width: number;
+            height: number;
+            /** @description The address at which the image is served, without credentials. */
+            url: string;
+        };
+        Branding: {
+            revision: number;
+            applicationName?: string;
+            shortName?: string;
+            accentLight?: string;
+            accentDark?: string;
+            /** @description An HTTP or HTTPS address for support. */
+            supportUrl?: string;
+            supportLabel?: string;
+            /** @description Plain text shown on the sign-in page. */
+            signInMessage?: string;
+            logoLight?: components["schemas"]["BrandingImage"];
+            logoDark?: components["schemas"]["BrandingImage"];
+            mark?: components["schemas"]["BrandingImage"];
+            favicon?: components["schemas"]["BrandingImage"];
+        };
+        BrandingPut: {
+            revision: number;
+            applicationName?: string | null;
+            shortName?: string | null;
+            accentLight?: string | null;
+            accentDark?: string | null;
+            supportUrl?: string | null;
+            supportLabel?: string | null;
+            signInMessage?: string | null;
+        };
         Build: {
             version: string;
             commit?: string;
@@ -28514,6 +28643,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MirrorRecovery"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Branding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandingPut"];
+            };
+        };
+        responses: {
+            /** @description Branding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    resetBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Branding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBrandingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                digest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image bytes */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadBrandingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["BrandingImageKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Branding with the new image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeBrandingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["BrandingImageKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Branding without the image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Branding"];
                 };
             };
             default: components["responses"]["Error"];

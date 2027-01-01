@@ -61,6 +61,8 @@ const ALL: Schema<"Permission">[] = [
     "secret.use", "secret.declassify",
 ];
 
+export const branding: Schema<"Branding"> = {revision: 1};
+
 export const workspace: Schema<"Workspace"> = {
     id: uuid("workspace"),
     slug: "tidewater",

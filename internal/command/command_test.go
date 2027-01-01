@@ -294,6 +294,11 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"backup", "policies", "exemptions", "remove", id, id},
 		{"backup", "batch", "backup", id}, {"backup", "batch", "restore", id, id},
 		{"backup", "batch", "list"}, {"backup", "batch", "show", id}, {"backup", "batch", "retry", id},
+		{"branding", "get"},
+		{"branding", "set", "--application-name", "Acme Cloud", "--accent-light", "#0055cc", "--sign-in-message",
+			"Use your work account."},
+		{"branding", "upload", "mark", "command_test.go"}, {"branding", "remove", "mark"}, {"branding", "reset"},
+		{"branding", "download", strings.Repeat("0", 64)},
 	}
 
 	for _, format := range []string{"table", "json", "yaml", "name"} {
@@ -340,7 +345,8 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 
 	for path, item := range document.Paths.Map() {
 		for method, operation := range item.Operations() {
-			if slices.Contains(operation.Tags, "updates") && !used[operation.OperationID] {
+			if (slices.Contains(operation.Tags, "updates") || slices.Contains(operation.Tags, "branding")) &&
+				!used[operation.OperationID] {
 				test.Errorf("no command uses %s %s", method, path)
 			}
 		}

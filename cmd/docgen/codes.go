@@ -39,6 +39,10 @@ var explanations = map[string]string{
 	"credential_required": "The Git mirror was redirected and has no credential for its new address. Enter one.",
 	"mirror_changed":      "The mirror has another address than the recovery. Create a new recovery.",
 
+	"branding_changed":         "Somebody changed the branding since you read it. Read it again before saving.",
+	"branding_image_refused":   "The image is not an accepted PNG, WebP, SVG, or ICO, or it fails a size or safety check.",
+	"branding_image_too_large": "The image is larger than the 512 KiB limit for branding images.",
+
 	"archive_invalid":    "The archive cannot be read, or contains a path that leaves the folder.",
 	"fetch_failed":       "The source of the file refused the request, answered with an error, or could not be reached.",
 	"fetch_timeout":      "The source of the file did not answer, or stopped sending, within its time limit.",

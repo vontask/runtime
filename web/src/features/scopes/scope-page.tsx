@@ -7,6 +7,7 @@ import {listApplications, reachesIncluded, traceLineage, type ScopeNode} from "@
 import {ApiError} from "@/api/client";
 import {groupQuery, policiesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {useBranding} from "@/features/branding/branding";
 import {ConfigurationView} from "@/features/configuration/configuration-view";
 import {PolicyView} from "@/features/governance/policy-view";
 import {AlsoLine} from "@/features/groups/also-line";
@@ -110,6 +111,7 @@ function GroupSummary({node}: {readonly node: ScopeNode}): ReactElement {
 export function ScopePage(): ReactElement {
     const {id, slug, name, environment, findScope, can, holds} = useWorkspace();
     const {scopeId = "", view: segment} = useParams({strict: false});
+    const {applicationName} = useBranding();
     const [deploying, setDeployOpen] = useState(false);
     const [intent, setScopeIntent] = useState<ScopeAction>();
     const policies = useQuery({...policiesQuery(id), enabled: holds("config.read")});
@@ -175,7 +177,7 @@ export function ScopePage(): ReactElement {
 
     return (
         <div className="pb-24">
-            <title>{`${title} · Vontask Runtime`}</title>
+            <title>{`${title} · ${applicationName}`}</title>
             <header className="px-4 pt-5 sm:px-8 sm:pt-6">
                 <div className="flex min-h-5.5 flex-wrap items-center gap-x-4 text-ink-mute">
                     {node.parent === undefined ? "Workspace" : <ScopeTrail node={node} />}

@@ -50,6 +50,7 @@ tags:
   - name: extensions
     description: Experimental extension packages, themes, and installation state. The interface has no compatibility guarantee in v0alpha1.
     x-experimental: true
+  - name: branding
 
 paths:
   /version:
@@ -7306,6 +7307,98 @@ paths:
         '200': {description: Recovery, content: {application/json: {schema: {$ref: '#/components/schemas/MirrorRecovery'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /branding:
+    get:
+      operationId: getBranding
+      tags: [branding]
+      summary: Read the installation's branding.
+      description: >-
+        Public, because the sign-in and setup pages need it. It returns the application name, optional short name,
+        support link, sign-in message, accent colours, and image addresses, and nothing else about the installation.
+        An absent property means that the product default applies.
+      security: []
+      responses:
+        '200': {description: Branding, content: {application/json: {schema: {$ref: '#/components/schemas/Branding'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setBranding
+      x-audit: branding.updated
+      tags: [branding]
+      summary: Replace the installation's branding.
+      description: >-
+        Requires an installation administrator. Names the `revision` that was read and fails with `branding_changed`
+        when another change has happened since. Absent properties use the product default, while images keep their
+        current values. Use the image operations to change images.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BrandingPut'}}}
+      responses:
+        '200': {description: Branding, content: {application/json: {schema: {$ref: '#/components/schemas/Branding'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /branding/reset:
+    post:
+      operationId: resetBranding
+      x-audit: branding.reset
+      tags: [branding]
+      summary: Restore the product's default identity and remove every branding image.
+      description: Requires an installation administrator.
+      responses:
+        '200': {description: Branding, content: {application/json: {schema: {$ref: '#/components/schemas/Branding'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /branding/image/{digest}:
+    parameters:
+      - {name: digest, in: path, required: true, schema: {type: string, pattern: '^[0-9a-f]{64}$'}}
+    get:
+      operationId: getBrandingImage
+      tags: [branding]
+      summary: Serve a branding image by its digest.
+      description: >-
+        Public. The address changes whenever the image changes, so it may be cached forever. The answer carries a
+        content security policy that stops scripts even when the image is an SVG.
+      security: []
+      responses:
+        '200':
+          description: Image bytes
+          headers:
+            Cache-Control: {schema: {type: string}}
+            Content-Security-Policy: {schema: {type: string}}
+          content: {application/octet-stream: {schema: {type: string, format: binary}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /branding/images/{kind}:
+    parameters:
+      - {name: kind, in: path, required: true, schema: {$ref: '#/components/schemas/BrandingImageKind'}}
+    put:
+      operationId: uploadBrandingImage
+      x-audit: branding.image_uploaded
+      tags: [branding]
+      summary: Upload or replace a branding image.
+      description: >-
+        Requires an installation administrator. Accepts PNG, WebP, SVG, or ICO up to 512 KiB, recognised by its
+        content rather than by a file name. Each side is limited to 2048 pixels, and SVG images with scripts, event
+        handlers, foreign objects, or external references are refused.
+      requestBody:
+        required: true
+        content: {application/octet-stream: {schema: {type: string, format: binary}}}
+      responses:
+        '200':
+          description: Branding with the new image
+          content: {application/json: {schema: {$ref: '#/components/schemas/Branding'}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: removeBrandingImage
+      x-audit: branding.image_removed
+      tags: [branding]
+      summary: Remove a branding image and return to the product default.
+      description: Requires an installation administrator.
+      responses:
+        '200':
+          description: Branding without the image
+          content: {application/json: {schema: {$ref: '#/components/schemas/Branding'}}}
+        default: {$ref: '#/components/responses/Error'}
+
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer}
@@ -7447,6 +7540,46 @@ components:
         Stable identifier for the failure. New codes may be added, so clients must accept values they do not recognise.
       example: not_found
 
+    BrandingImageKind:
+      type: string
+      enum: [logoLight, logoDark, mark, favicon]
+    BrandingImage:
+      type: object
+      required: [digest, contentType, width, height, url]
+      properties:
+        digest: {type: string, pattern: '^[0-9a-f]{64}$'}
+        contentType: {type: string, enum: [image/png, image/webp, image/svg+xml, image/x-icon]}
+        width: {type: integer, minimum: 1, maximum: 2048}
+        height: {type: integer, minimum: 1, maximum: 2048}
+        url: {type: string, description: 'The address at which the image is served, without credentials.'}
+    Branding:
+      type: object
+      required: [revision]
+      properties:
+        revision: {type: integer, minimum: 1}
+        applicationName: {type: string, minLength: 1, maxLength: 80}
+        shortName: {type: string, minLength: 1, maxLength: 40}
+        accentLight: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
+        accentDark: {type: string, pattern: '^#[0-9a-fA-F]{6}$'}
+        supportUrl: {type: string, maxLength: 2048, description: An HTTP or HTTPS address for support.}
+        supportLabel: {type: string, minLength: 1, maxLength: 80}
+        signInMessage: {type: string, minLength: 1, maxLength: 500, description: Plain text shown on the sign-in page.}
+        logoLight: {$ref: '#/components/schemas/BrandingImage'}
+        logoDark: {$ref: '#/components/schemas/BrandingImage'}
+        mark: {$ref: '#/components/schemas/BrandingImage'}
+        favicon: {$ref: '#/components/schemas/BrandingImage'}
+    BrandingPut:
+      type: object
+      required: [revision]
+      properties:
+        revision: {type: integer, minimum: 1}
+        applicationName: {type: string, maxLength: 80, nullable: true}
+        shortName: {type: string, maxLength: 40, nullable: true}
+        accentLight: {type: string, maxLength: 7, nullable: true, pattern: '^#[0-9a-fA-F]{6}$'}
+        accentDark: {type: string, maxLength: 7, nullable: true, pattern: '^#[0-9a-fA-F]{6}$'}
+        supportUrl: {type: string, maxLength: 2048, nullable: true}
+        supportLabel: {type: string, maxLength: 80, nullable: true}
+        signInMessage: {type: string, maxLength: 500, nullable: true}
     Build:
       type: object
       required: [version]

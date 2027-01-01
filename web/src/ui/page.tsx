@@ -1,5 +1,7 @@
 import type {ReactElement, ReactNode} from "react";
 
+import {useBranding} from "@/features/branding/branding";
+
 interface PageProps {
     readonly title: string;
     /** Sits above the title, usually the ancestors of what is being viewed. */
@@ -13,9 +15,11 @@ interface PageProps {
 }
 
 export function Page({title, trail, summary, actions, tabs, fill = false, children}: PageProps): ReactElement {
+    const {applicationName} = useBranding();
+
     return (
         <div className={`px-4 pt-5 sm:px-8 sm:pt-7 ${fill ? "flex h-full min-h-120 flex-col pb-4" : "pb-24"}`}>
-            <title>{`${title} · Vontask Runtime`}</title>
+            <title>{`${title} · ${applicationName}`}</title>
             <header>
                 {trail !== undefined && <div className="mb-1 text-ink-mute">{trail}</div>}
                 <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
