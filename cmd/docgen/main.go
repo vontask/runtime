@@ -1,5 +1,5 @@
 // Command docgen renders the reference pages whose content has a source in the code: the command line from the cobra
-// command definitions, and permissions from the roles that the server uses.
+// command definitions, permissions from the roles that the server uses, and error codes from the places that create them.
 package main
 
 import (
@@ -54,6 +54,10 @@ func main() {
 	}
 
 	if err := writePermissions(*reference); err != nil {
+		fail(err)
+	}
+
+	if err := writeCodes(*reference); err != nil {
 		fail(err)
 	}
 

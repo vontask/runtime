@@ -22,5 +22,6 @@ node_modules/
 /docs/.generated/
 /docs/src/content/docs/reference/cli/
 /docs/src/content/docs/reference/permissions.md
+/docs/src/content/docs/reference/error-codes.md
 /docs/test-results/
 /docs/playwright-report/

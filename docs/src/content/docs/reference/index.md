@@ -1,46 +1,54 @@
 ---
 title: Reference
-description: Commands, API operations, schemas, compatibility, limits, and troubleshooting.
+description: Commands, API operations, permissions, error codes, compatibility, and troubleshooting.
 status: available
 ---
 
-The reference describes what you can call and what it accepts. It is the place to look up a command or option, an API
-operation and its request and response shapes, the fields of a configuration document, and the limits and error codes
-that apply.
+The reference is the place to look something up when you already know what you want to do. The other sections explain
+how things work and why.
 
-## Command-line and API reference
+| Page | Content |
+| --- | --- |
+| [Troubleshooting](/docs/runtime/reference/troubleshooting) | The cause of a problem, found by its symptom |
+| [Command-line client](/docs/runtime/reference/cli) | Every command with its options and defaults, and the exit codes |
+| [API](/docs/runtime/reference/api) | Every operation of the HTTP API with its parameters, answers, and required permissions, and the fields of all documents |
+| [Compatibility](/docs/runtime/reference/compatibility) | Which versions work together, and how to write programs that survive an update |
+| [Permissions](/docs/runtime/reference/permissions) | Every permission, and which of the built-in roles include it |
+| [Error codes](/docs/runtime/reference/error-codes) | Every code with which Runtime can refuse something |
 
-The [command-line reference](/docs/runtime/reference/cli) lists every command, its usage, its flags and their defaults,
-and its subcommands. It is generated from the command definitions that the `runtime` program itself uses, so the
-reference cannot describe a flag that the program does not accept.
+The pages about commands, the API, permissions, and error codes are generated from the source of Runtime during each
+build. They therefore always match the program.
 
-The [API reference](/docs/runtime/reference/api) lists every operation of the HTTP API, grouped by tag, with its
-parameters, request body, responses, and authorisation requirements. It is generated from `api/openapi.yaml`, the same
-document that generates the server and client code.
+## Conventions of the client
 
-Both are produced during each build of these pages and are never edited by hand. A missing explanation belongs in the
-source definition, so that help output and the dashboard benefit from it too.
-
-For example, reading the server version needs no credentials:
-
-```api
-GET /api/v1/version
-```
-
-A request that changes configuration uses the same conventions. For example, this command lists the workspaces you can
-see as JSON:
+Every command has a structured output for scripts. The fields are those of the API:
 
 ```cli
 runtime workspace list --output json
 ```
 
-## What the reference contains
+Applications and groups are named by their path, such as `storefront/web`, and environments by their short name.
+Wherever a command expects `<deployment-id>` or a similar value, the corresponding `list` command shows it.
 
-- **Commands and API operations**, generated as described above.
-- **Configuration documents**, whose schemas come from the same definitions the server validates.
-- **Permissions, events, metrics, limits, and error codes**, generated from their sources where a source exists.
-- **Compatibility**, describing what Runtime promises between versions.
-- **Troubleshooting**, organised by symptom.
+## Conventions of the API
 
-Tables of permissions, events, metrics, limits, and error codes are being added as their sources are documented. The
-compatibility rules are [planned](/docs/runtime/reference/compatibility).
+All addresses begin with `/api/v1`. Send a token as `Authorization: Bearer <token>`. Only a few operations need none,
+such as the one for the version of the server:
+
+```api
+GET /api/v1/version
+```
+
+An error always has the same form. `details` is present only if there is something to add:
+
+```json
+{
+  "error": {
+    "code": "forbidden",
+    "message": "You need the operation.read permission here.",
+    "requestId": "568355f2-19c0-484c-8030-43966fac0a50"
+  }
+}
+```
+
+Lists are divided into pages. If an answer contains `nextCursor`, pass its value as `cursor` to receive the next page.
