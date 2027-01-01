@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
       - id: paths
-        name: Classify changed paths
+        name: Classify changed paths from verified bases
         env:
           EVENT_NAME: ${{ github.event_name }}
           FULL: ${{ inputs.full }}
@@ -53,97 +53,7 @@ jobs:
               github.event.pull_request.base.sha ||
               github.event.before
             }}
-        run: |
-          set -euo pipefail
-
-          code=true
-          docs=true
-          windows=true
-
-          if [[ "$FULL" != "true" && "$EVENT_NAME" != "workflow_call" ]]; then
-            case "$EVENT_NAME" in
-              push|pull_request)
-                if [[ -n "$BASE_SHA" && ! "$BASE_SHA" =~ ^0+$ ]]; then
-                  if git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
-                    if changed="$(git diff --name-only "$BASE_SHA" HEAD)" && [[ -n "$changed" ]]; then
-                      next_code=false
-                      next_docs=false
-                      next_windows=false
-
-                      while IFS= read -r path; do
-                        if [[ -z "$path" ]]; then
-                          continue
-                        fi
-
-                        case "$path" in
-                          docs/*|+docs/*|*.md|*.mdx)
-                            next_docs=true
-                            ;;
-                          web/*|sdk/dashboard/*)
-                            next_code=true
-                            ;;
-                          *)
-                            next_code=true
-                            next_windows=true
-                            ;;
-                        esac
-                      done <<< "$changed"
-
-                      if [[ "$EVENT_NAME" == "push" && "$next_code" == "true" ]]; then
-                        next_windows=true
-                      fi
-
-                      code=$next_code
-                      docs=$next_docs
-                      windows=$next_windows
-                    fi
-                  fi
-                fi
-                ;;
-            esac
-          fi
-
-          verified=false
-          if [[ "$FULL" != "true" && "$EVENT_NAME" == "push" && "$REF" == "refs/heads/main" ]]; then
-            required=("changes")
-            if [[ "$code" == "true" ]]; then
-              required+=(lint examples integration e2e web "containers (server)" "containers (agent)")
-            fi
-            if [[ "$docs" == "true" ]]; then
-              required+=(docs)
-            fi
-            if [[ "$windows" == "true" ]]; then
-              required+=("unit (windows-2025)")
-            fi
-
-            if runs="$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$SHA&status=success&per_page=20" --jq '.workflow_runs[] | select(.conclusion == "success" and .path == ".github/workflows/ci.yml") | .id' 2>/dev/null)"; then
-              for run in $runs; do
-                if jobs="$(gh api "repos/$REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | [.name, .conclusion] | @tsv' 2>/dev/null)"; then
-                  complete=true
-                  for needed in "${required[@]}"; do
-                    if ! printf '%s\n' "$jobs" | awk -F '\t' -v name="$needed" '$1 == name && $2 == "success" { found=1 } END { exit !found }'; then
-                      complete=false
-                      break
-                    fi
-                  done
-                  if [[ "$complete" == "true" ]]; then
-                    verified=true
-                    break
-                  fi
-                else
-                  echo "::warning::Could not read pull request checks for $SHA; running full verification."
-                  break
-                fi
-              done
-            else
-              echo "::warning::Could not check whether pull request CI passed for $SHA; running full verification."
-            fi
-          fi
-
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "docs=$docs" >> "$GITHUB_OUTPUT"
-          echo "windows=$windows" >> "$GITHUB_OUTPUT"
-          echo "verified=$verified" >> "$GITHUB_OUTPUT"
+        run: node .github/scripts/classify.mjs
 
   lint:
     needs: changes

@@ -53,6 +53,7 @@ tasks:
       - go test -short {{.CLI_ARGS | default "./..."}}
       - '{{if not .CLI_ARGS}}pnpm -C web test{{end}}'
       - '{{if not .CLI_ARGS}}pnpm -C sdk/dashboard test{{end}}'
+      - '{{if not .CLI_ARGS}}node --test .github/scripts/classify.test.mjs{{end}}'
 
   test:changed:
     desc: Run tests affected by working tree changes. Preview with -- --dry-run

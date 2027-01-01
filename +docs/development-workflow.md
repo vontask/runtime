@@ -2,7 +2,7 @@
 
 Every development action is a task in `Taskfile.yml`, and continuous integration runs the same tasks.
 
-Continuous integration classifies changed paths. On a pull request, documentation-only changes run only the `docs` job, code-only changes skip it, and mixed changes run both. Documentation-only changes on a push to `main` run only the `docs` job and skip the other jobs. Unknown paths, failed diffs, `workflow_call`, and release verification run every job. The Windows unit job runs on pull requests that change anything other than documentation or the dashboard frontend, and on code changes pushed to `main` and release verification. When a push to `main` has the exact commit that already completed every applicable verification job successfully in pull request continuous integration, the verification jobs skip; release verification still runs the full suite. There is no separate CI `build` job because the end-to-end and dashboard jobs build the binaries and dashboard.
+Continuous integration classifies changed paths in `.github/scripts/classify.mjs`. On a pull request, documentation-only changes run only the `docs` job, code-only changes skip it, and mixed changes run both. On a push to `main`, the base for code, Windows, and documentation verification is the last commit on `main` verified for that category, found within a bounded search of successful main runs, rather than the previous push. A green run on `main` therefore means that every commit up to it was verified, even when an earlier run was cancelled or failed. A skipped category job counts as verified only when the run that skipped it was itself classified from a verified base; a main run created before this rule counts only the categories whose jobs actually succeeded. When no verified commit can be established within the bounded search, the history was rewritten, an API call fails, or the diff is unavailable, every job runs. Superseded runs are cancelled. Documentation-only changes verified on `main` run only the `docs` job and skip the other jobs. `workflow_call` and release verification run every job. The Windows unit job runs on pull requests that change anything other than documentation or the dashboard frontend, and on code changes pushed to `main` and release verification. When a push to `main` has the exact commit that already completed every applicable verification job successfully in pull request continuous integration, the verification jobs skip; release verification still runs the full suite. There is no separate CI `build` job because the end-to-end and dashboard jobs build the binaries and dashboard.
 
 ## Annotated Contents
 
@@ -38,7 +38,7 @@ pnpm -C web exec playwright install --only-shell chromium
 | `setup` | Downloads Go and dashboard dependencies |
 | `dev` | Runs the development environment |
 | `build` | Builds the dashboard and the three binaries into `bin/` |
-| `test` | Runs fast Go and dashboard tests without Docker |
+| `test` | Runs fast Go, dashboard, and CI classification tests without Docker |
 | `test:changed` | Maps working tree changes to affected tests and runs them sequentially |
 | `test:integration` | Runs all untagged Go tests, including those that need Docker |
 | `test:e2e` | Runs end-to-end tests, including the dashboard in a browser |
