@@ -3,8 +3,11 @@ package server_test
 import (
 	"archive/zip"
 	"bytes"
+	"context"
+	"crypto/ed25519"
 	cryptorand "crypto/rand"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -13,6 +16,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
@@ -939,6 +944,444 @@ func TestExtensionRemovalSerialisesWithDependentInstall(t *testing.T) {
 		 WHERE d.dependency_id = 'acme/base' AND v.package_id = 'acme/consumer' AND v.state = 'installed'`); count != 1 {
 		t.Fatalf("dependent installation count = %d", count)
 	}
+}
+
+func extensionNotifyListener(t *testing.T, control *controltest.Control, channels ...string) *pgx.Conn {
+	t.Helper()
+
+	acquired, err := control.Pool.Acquire(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	raw := acquired.Hijack()
+
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_ = raw.Close(cleanup)
+	})
+
+	for _, channel := range channels {
+		if _, err := raw.Exec(t.Context(), "LISTEN "+channel); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	return raw
+}
+
+func extensionAwaitNotification(t *testing.T, listener *pgx.Conn, channel string, timeout time.Duration) bool {
+	t.Helper()
+
+	limited, cancel := context.WithTimeout(t.Context(), timeout)
+	defer cancel()
+
+	for {
+		notification, err := listener.WaitForNotification(limited)
+
+		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) || limited.Err() != nil {
+				return false
+			}
+
+			t.Fatalf("wait for %s: %v", channel, err)
+		}
+
+		if notification.Channel == channel {
+			return true
+		}
+	}
+}
+
+func extensionAwaitAdvisoryWaiter(t *testing.T, control *controltest.Control, timeout time.Duration) bool {
+	t.Helper()
+
+	limited, cancel := context.WithTimeout(t.Context(), timeout)
+	defer cancel()
+
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		var waiting int
+
+		err := control.Pool.QueryRow(limited,
+			"SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted").Scan(&waiting)
+
+		if err != nil {
+			if limited.Err() != nil {
+				return false
+			}
+
+			t.Fatal(err)
+		}
+
+		if waiting > 0 {
+			return true
+		}
+
+		select {
+		case <-limited.Done():
+			return false
+		case <-ticker.C:
+		}
+	}
+}
+
+func extensionAwaitResponse(
+	t *testing.T, results <-chan controltest.Response, subject string,
+) controltest.Response {
+	t.Helper()
+
+	select {
+	case response := <-results:
+		return response
+	case <-time.After(30 * time.Second):
+		t.Fatalf("timed out waiting for %s", subject)
+
+		return controltest.Response{}
+	}
+}
+
+func extensionSessionLock(t *testing.T, control *controltest.Control, key int64) func() {
+	t.Helper()
+
+	holder, err := control.Pool.Acquire(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := holder.Exec(t.Context(), "SELECT pg_advisory_lock($1)", key); err != nil {
+		holder.Release()
+		t.Fatal(err)
+	}
+
+	released := false
+	release := func() {
+		if released {
+			return
+		}
+
+		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_, _ = holder.Exec(cleanup, "SELECT pg_advisory_unlock($1)", key)
+		holder.Release()
+		released = true
+	}
+
+	t.Cleanup(release)
+
+	return release
+}
+
+func extensionTrustedKey(
+	t *testing.T, caller *controltest.Caller, publisher string, public ed25519.PublicKey,
+) generated.ExtensionPublisherKey {
+	t.Helper()
+
+	encoded, err := extension.EncodePublicKey(public)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return create[generated.ExtensionPublisherKey](t, caller, "/extensions/publisher-keys", object{
+		"publisher": publisher, "publicKey": string(encoded), "label": "Release key",
+	})
+}
+
+func extensionSignedArchive(
+	t *testing.T, manifest *extension.Manifest, files map[string][]byte, private ed25519.PrivateKey,
+) []byte {
+	t.Helper()
+
+	raw := buildExtensionArchive(t, manifest, files)
+	signed, err := extension.SignArchive(raw, private)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return signed
+}
+
+func TestExtensionPublisherKeyRevocationWaitsForInstallation(t *testing.T) {
+	control := extensionTestStart(t)
+	root := control.Setup(t)
+	origin, _ := url.Parse(root.Origin)
+	replica := controltest.Join(t, control, func(configured *settings.Settings) {
+		configured.Updates.Version = "1.5.0"
+		configured.Origin = origin
+	})
+	twin := *root
+	twin.URL = replica.URL
+
+	const lockKey = 424301
+
+	const setup = `
+		CREATE OR REPLACE FUNCTION test_hold_extension_install() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF NEW.package_id = 'acme/revoked-install' THEN
+				PERFORM pg_advisory_xact_lock(424301);
+			END IF;
+			RETURN NEW;
+		END $$;
+		CREATE TRIGGER test_hold_extension_install BEFORE INSERT ON extension_package_versions
+		FOR EACH ROW EXECUTE FUNCTION test_hold_extension_install();
+		CREATE OR REPLACE FUNCTION test_notify_extension_revoke() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			PERFORM pg_notify('extension_key_revoked', NEW.id::text);
+			RETURN NEW;
+		END $$;
+		CREATE TRIGGER test_notify_extension_revoke AFTER UPDATE ON extension_publisher_keys
+		FOR EACH ROW WHEN (OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL)
+		EXECUTE FUNCTION test_notify_extension_revoke();`
+
+	if _, err := control.Pool.Exec(t.Context(), setup); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_, _ = control.Pool.Exec(cleanup, `
+			DROP TRIGGER IF EXISTS test_hold_extension_install ON extension_package_versions;
+			DROP TRIGGER IF EXISTS test_notify_extension_revoke ON extension_publisher_keys;
+			DROP FUNCTION IF EXISTS test_hold_extension_install();
+			DROP FUNCTION IF EXISTS test_notify_extension_revoke();`)
+	})
+
+	listener := extensionNotifyListener(t, control, "extension_key_revoked")
+	release := extensionSessionLock(t, control, lockKey)
+	public, private, err := extension.GenerateKeyPair()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	key := extensionTrustedKey(t, root, "acme", public)
+	signed := extensionSignedArchive(t, pluginManifest("acme/revoked-install", "1.0.0"), map[string][]byte{
+		"dashboard/index.html": []byte("<!doctype html>revoked-install"),
+	}, private)
+	digest := extension.ArchiveDigest(signed)
+	installResult := make(chan controltest.Response, 1)
+
+	go func() {
+		installResult <- extensionInstall(t, root, signed, digest, false)
+	}()
+
+	if !extensionAwaitAdvisoryWaiter(t, control, 10*time.Second) {
+		t.Fatal("the installation did not reach the signature check")
+	}
+
+	revokeResult := make(chan controltest.Response, 1)
+
+	go func() {
+		revokeResult <- twin.Send(t, http.MethodDelete, "/extensions/publisher-keys/"+key.ID.String(), nil)
+	}()
+
+	revokedEarly := extensionAwaitNotification(t, listener, "extension_key_revoked", 2*time.Second)
+
+	release()
+	installed := extensionAwaitResponse(t, installResult, "installation")
+	revoked := extensionAwaitResponse(t, revokeResult, "key revocation")
+
+	if revokedEarly {
+		t.Fatal("revocation committed while an installation held the package lock")
+	}
+
+	if installed.Status != http.StatusCreated {
+		t.Fatalf("installation that committed first: %d %s", installed.Status, installed.Body)
+	}
+
+	if revoked.Status != http.StatusNoContent {
+		t.Fatalf("revocation that waited for the installation: %d %s", revoked.Status, revoked.Body)
+	}
+
+	if count := extensionCount(t, control,
+		`SELECT count(*) FROM extension_package_versions v
+		 JOIN extension_publisher_keys k ON k.id = v.publisher_key_id
+		 WHERE v.package_id = 'acme/revoked-install' AND k.id = $1 AND k.revoked_at IS NOT NULL`, key.ID); count != 1 {
+		t.Fatalf("installed version recorded with key = %d, want 1", count)
+	}
+}
+
+func TestExtensionPublisherKeyRevocationRefusesLaterInstallAndUpdate(t *testing.T) {
+	control := extensionTestStart(t)
+	root := control.Setup(t)
+	workspace, prefix := controltest.Tenant(t, root, "main")
+	_ = workspace
+	public, private, err := extension.GenerateKeyPair()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	key := extensionTrustedKey(t, root, "acme", public)
+	files := map[string][]byte{"dashboard/index.html": []byte("<!doctype html>revoked-update")}
+	first := extensionSignedArchive(t, pluginManifest("acme/revoked-update", "1.0.0"), files, private)
+	second := extensionSignedArchive(t, pluginManifest("acme/revoked-update", "1.1.0"), files, private)
+	extensionInstallOK(t, root, first, false)
+	extensionInstallOK(t, root, second, false)
+
+	activation := createActivation(t, root, prefix, "acme/revoked-update", "1.0.0")
+	activation = approvePendingApprovals(t, root, prefix, activation.ID)
+	activationPath := prefix + "/extensions/activations/" + activation.ID.String()
+	succeed(t, root, http.StatusOK, http.MethodPost, activationPath+"/update", object{
+		"revision": activation.Revision, "version": "1.1.0",
+	})
+	activation = read[generated.ExtensionActivation](t, root, activationPath)
+
+	if activation.Version != "1.1.0" {
+		t.Fatalf("activation version before revocation = %s", activation.Version)
+	}
+
+	succeed(t, root, http.StatusNoContent, http.MethodDelete, "/extensions/publisher-keys/"+key.ID.String(), nil)
+
+	thirdManifest := pluginManifest("acme/revoked-update", "1.2.0")
+	third := extensionSignedArchive(t, thirdManifest, files, private)
+	inspection := extensionInspect(t, root, third, false)
+
+	if inspection.Signature.Trusted || !inspection.RequiresConfirmation {
+		t.Fatalf("inspection after revocation: %+v", inspection)
+	}
+
+	refused := extensionInstall(t, root, third, extension.ArchiveDigest(third), false)
+
+	if refused.Status != http.StatusConflict ||
+		!strings.Contains(string(refused.Body), `"code":"package_blocked"`) ||
+		!strings.Contains(string(refused.Body), `"code":"unsigned_confirmation_required"`) {
+		t.Fatalf("package update after revocation: %d %s", refused.Status, refused.Body)
+	}
+
+	// Versions installed while the key was trusted keep working for updates and rollback after its revocation.
+	succeed(t, root, http.StatusOK, http.MethodPost, activationPath+"/rollback", object{
+		"revision": activation.Revision,
+	})
+	activation = read[generated.ExtensionActivation](t, root, activationPath)
+
+	if activation.Version != "1.0.0" {
+		t.Fatalf("rollback after revocation = %s", activation.Version)
+	}
+
+	succeed(t, root, http.StatusOK, http.MethodPost, activationPath+"/update", object{
+		"revision": activation.Revision, "version": "1.1.0",
+	})
+	activation = read[generated.ExtensionActivation](t, root, activationPath)
+
+	if activation.Version != "1.1.0" {
+		t.Fatalf("update of installed versions after revocation = %s", activation.Version)
+	}
+
+	confirmed := extensionInstallOK(t, root, third, true)
+
+	if confirmed.Signature.Trusted {
+		t.Fatalf("confirmed unsigned install retained revoked trust: %+v", confirmed.Signature)
+	}
+
+	if count := extensionCount(t, control,
+		"SELECT count(*) FROM extension_package_versions WHERE package_id = 'acme/revoked-update' AND version = '1.2.0' AND publisher_key_id IS NULL"); count != 1 {
+		t.Fatalf("confirmed unsigned version count = %d", count)
+	}
+}
+
+func TestExtensionCompatibleServerLiftsOnlyIncompatibleDegradation(t *testing.T) {
+	control := extensionTestStart(t)
+	root := control.Setup(t)
+	workspace, prefix := controltest.Tenant(t, root, "main")
+	_ = workspace
+
+	for _, id := range []string{"acme/lift-api", "acme/lift-circuit", "acme/lift-disabled"} {
+		installActivationPlugin(t, root, pluginManifest(id, "1.0.0"))
+		activation := createActivation(t, root, prefix, id, "1.0.0")
+		approvePendingApprovals(t, root, prefix, activation.ID)
+	}
+
+	if _, err := control.Pool.Exec(t.Context(), `
+		UPDATE extension_activations
+		SET state = 'degraded', degraded_reason = 'api_incompatible: the plugin requires extension API v0alpha2',
+			failure_count = 2
+		WHERE package_id = 'acme/lift-api';
+		UPDATE extension_activations
+		SET state = 'degraded', degraded_reason = 'backend_failed: trap', failure_count = 5,
+			circuit_until = now() + interval '1 hour'
+		WHERE package_id = 'acme/lift-circuit';
+		UPDATE extension_activations
+		SET state = 'disabled', degraded_reason = NULL
+		WHERE package_id = 'acme/lift-disabled'`); err != nil {
+		t.Fatal(err)
+	}
+
+	origin, _ := url.Parse(root.Origin)
+	controltest.Join(t, control, func(configured *settings.Settings) {
+		configured.Updates.Version = "1.5.0"
+		configured.Origin = origin
+	})
+
+	deadline, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		var state string
+
+		if err := control.Pool.QueryRow(t.Context(),
+			"SELECT state FROM extension_activations WHERE package_id = 'acme/lift-api'").Scan(&state); err != nil {
+			t.Fatal(err)
+		}
+
+		if state == "active" {
+			break
+		}
+
+		select {
+		case <-deadline.Done():
+			t.Fatal("the compatible server did not lift the api_incompatible degradation")
+		case <-ticker.C:
+		}
+	}
+
+	checkState := func(packageID, wanted string) {
+		t.Helper()
+
+		var state string
+		var reason *string
+		var failures int
+		var circuit *time.Time
+
+		if err := control.Pool.QueryRow(t.Context(), `
+			SELECT state, degraded_reason, failure_count, circuit_until
+			FROM extension_activations WHERE package_id = $1`, packageID).
+			Scan(&state, &reason, &failures, &circuit); err != nil {
+			t.Fatal(err)
+		}
+
+		if state != wanted {
+			t.Fatalf("%s state = %s, want %s (reason %v)", packageID, state, wanted, reason)
+		}
+
+		if packageID == "acme/lift-api" && (reason != nil || failures != 0 || circuit != nil) {
+			t.Fatalf("lifted activation retains failure state: reason %v, failures %d, circuit %v",
+				reason, failures, circuit)
+		}
+
+		if packageID == "acme/lift-circuit" && (reason == nil || *reason != "backend_failed: trap" ||
+			failures != 5 || circuit == nil) {
+			t.Fatalf("circuit degradation changed: reason %v, failures %d, circuit %v", reason, failures, circuit)
+		}
+	}
+
+	checkState("acme/lift-api", "active")
+	checkState("acme/lift-circuit", "degraded")
+	checkState("acme/lift-disabled", "disabled")
 }
 
 func TestExtensionThemesActivationExportAndCustom(t *testing.T) {

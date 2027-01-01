@@ -203,6 +203,10 @@ func (handler *Handler) AddExtensionPublisherKey(w http.ResponseWriter, r *http.
 	var added generated.ExtensionPublisherKey
 
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := lockPackageGraph(ctx, tx); err != nil {
+			return err
+		}
+
 		const existingQuery = `SELECT id, revoked_at FROM extension_publisher_keys
 			WHERE publisher = $1 AND fingerprint = $2 FOR UPDATE`
 
@@ -294,6 +298,10 @@ func (handler *Handler) RemoveExtensionPublisherKey(
 	}
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := lockPackageGraph(ctx, tx); err != nil {
+			return err
+		}
+
 		const revoke = `UPDATE extension_publisher_keys SET revoked_at = now()
 			WHERE id = $1 AND revoked_at IS NULL RETURNING publisher, fingerprint`
 

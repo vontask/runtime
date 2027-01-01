@@ -148,6 +148,8 @@ func (service *Service) apiHandler() http.Handler {
 
 // Run performs background collection, delivery, scheduling, pruning and state watching until the context ends.
 func (service *Service) Run(ctx context.Context) {
+	service.reconcileAPICompatibility(ctx)
+
 	var tasks sync.WaitGroup
 
 	tasks.Go(func() { service.watch(ctx) })

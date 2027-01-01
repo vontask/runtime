@@ -168,8 +168,19 @@ func runtimeCompatible(serverVersion string, manifest *extension.Manifest) bool 
 	return err == nil && versionRange.Matches(server)
 }
 
+func apiCompatible(manifest *extension.Manifest) bool {
+	return manifest.API == extension.APIVersion
+}
+
 func (handler *Handler) compatibleVersion(manifest *extension.Manifest) bool {
-	return runtimeCompatible(handler.options.Version, manifest)
+	return apiCompatible(manifest) && runtimeCompatible(handler.options.Version, manifest)
+}
+
+func apiIncompatibleError(manifest *extension.Manifest) error {
+	return fault.Conflict(
+		"api_incompatible",
+		"The package requires extension API "+manifest.API+", but this server supports "+extension.APIVersion+".",
+	)
 }
 
 func (handler *Handler) resolveVersion(
@@ -208,6 +219,10 @@ func (handler *Handler) resolveVersion(
 			return versionRecord{}, fault.Conflict(
 				"not_a_plugin", packageID+" is not a plugin package.",
 			)
+		}
+
+		if !apiCompatible(&record.Manifest) {
+			return versionRecord{}, apiIncompatibleError(&record.Manifest)
 		}
 
 		if !handler.compatibleVersion(&record.Manifest) {
