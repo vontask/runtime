@@ -150,6 +150,12 @@ API responses from the full test suite finds no secret values.
 - [x] Rollback to the last known good release after failed readiness
 - [x] Applications continue while the control plane is unavailable
 - [x] Disconnected agents, stale state, and protocol mismatch reported distinctly
+- [x] Events when an agent stops reporting and when it returns, announced once by several servers. **Verified:**
+  `internal/control/fleet/presence_test.go`
+- [x] A workload without the image that its provider needs is reported in the preview and refused at deployment.
+  **Verified:** `internal/control/configuration/complete_test.go`
+- [x] A release and its deployment created in one transaction, so that a refusal leaves neither behind. **Verified:**
+  `internal/control/fleet/together_test.go`
 - [x] Operations authorised for one agent, instance, attempt, and release digest, with replay refused
 - [x] Reissued operations proven free of duplicate destructive effects
 - [x] Retired instance data and rendered secrets erased on a defined schedule
