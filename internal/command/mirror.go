@@ -31,7 +31,7 @@ var mirrors = view[client.Mirror]{
 
 		return []string{
 			item.URL, item.Branch, string(item.State), number(item.MirroredRevision), number(item.PublishedRevision),
-			number(item.WithheldEntries), optional(item.Commit), elapsed(item.CheckedAt), optional(item.NextAttemptAt),
+			number(item.WithheldEntries), optional(item.Commit), elapsed(item.CheckedAt), elapsed(item.NextAttemptAt),
 			problem, key,
 		}
 	},

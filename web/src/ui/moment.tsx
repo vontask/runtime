@@ -23,7 +23,8 @@ export function formatExact(instant: string): string {
 export function formatRelative(instant: string, now: number): string {
     const seconds: number = Math.round((now - Date.parse(instant)) / 1000);
 
-    if (seconds < 0) {
+    // The clock that renders this is up to ten seconds old, so what has just happened can seem to lie ahead.
+    if (seconds <= -10) {
         const ahead: number = -seconds;
 
         if (ahead < HOUR) {

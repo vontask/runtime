@@ -1810,6 +1810,16 @@ export function panelImportItemsQuery(workspaceId: string, importId: string) {
     });
 }
 
+/**
+ * Failed attempts are announced only from the third, and a recovery that waits for something is not announced at all,
+ * so both have to be read again while they work.
+ */
+const MIRROR_PERIOD = 5_000;
+
+function isWorking(state: Schema<"MirrorRecovery">["state"] | undefined): boolean {
+    return state === "queued" || state === "running";
+}
+
 /** Null while the workspace has no mirror, which the API answers with `not_found`. */
 export function mirrorQuery(workspaceId: string) {
     return queryOptions({
@@ -1827,6 +1837,9 @@ export function mirrorQuery(workspaceId: string) {
                 throw exception;
             }
         },
+        refetchInterval: ({state: {data}}) => data?.state === "pending" || data?.state === "failing"
+            ? MIRROR_PERIOD
+            : false,
     });
 }
 
@@ -1846,6 +1859,9 @@ export function mirrorRecoveriesQuery(workspaceId: string) {
         queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/mirror-recoveries", {
             signal, params: {path: {workspaceId}, query: {limit: HISTORY_SIZE}},
         })),
+        refetchInterval: ({state: {data}}) => data?.items.some(({state}) => isWorking(state)) === true
+            ? MIRROR_PERIOD
+            : false,
     });
 }
 
@@ -1855,6 +1871,7 @@ export function mirrorRecoveryQuery(workspaceId: string, recoveryId: string) {
         queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}", {
             signal, params: {path: {workspaceId, recoveryId}},
         })),
+        refetchInterval: ({state: {data}}) => isWorking(data?.state) ? MIRROR_PERIOD : false,
     });
 }
 

@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vitest";
 
 import type {Schema} from "../../src/api/client";
+import {mirrorQuery, mirrorRecoveryQuery} from "../../src/api/queries";
 import {
     keepsCredential,
     needsKeys,
@@ -66,5 +67,29 @@ describe("recovery actions", () => {
 
         expect(recoveryActions({state: "succeeded", dryRun: false}))
             .toEqual({execute: false, resume: false, cancel: false});
+    });
+});
+
+describe("mirror refresh", () => {
+    it("reads a mirror again while it is still trying, which no event announces", () => {
+        const {refetchInterval} = mirrorQuery("workspace");
+
+        const period = (state: Schema<"Mirror">["state"]) => typeof refetchInterval === "function"
+            && refetchInterval({state: {data: {...https, state}}} as Parameters<typeof refetchInterval>[0]);
+
+        expect([period("pending"), period("failing")]).toEqual([5_000, 5_000]);
+        expect([period("current"), period("disabled"), period("diverged")]).toEqual([false, false, false]);
+    });
+});
+
+describe("recovery refresh", () => {
+    it("reads a recovery again while it works, because waiting is never announced", () => {
+        const {refetchInterval} = mirrorRecoveryQuery("workspace", "recovery");
+
+        const period = (state: Schema<"MirrorRecovery">["state"]) => typeof refetchInterval === "function"
+            && refetchInterval({state: {data: {state}}} as Parameters<typeof refetchInterval>[0]);
+
+        expect([period("queued"), period("running")]).toEqual([5_000, 5_000]);
+        expect([period("waiting"), period("succeeded"), period("failed")]).toEqual([false, false, false]);
     });
 });

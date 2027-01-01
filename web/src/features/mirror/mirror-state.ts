@@ -92,25 +92,6 @@ export function stateLabel(state: Mirror["state"]): string {
     }
 }
 
-const CODES: Readonly<Record<string, string>> = {
-    address_forbidden: "Runtime is not permitted to connect to this address.",
-    unreachable: "The host could not be reached.",
-    timed_out: "The host did not answer in time.",
-    tls_failed: "The certificate of the host could not be verified.",
-    redirected: "The host redirected the request. Use the final address of the repository.",
-    host_key_mismatch: "The host identified itself with a key that is not stored with the mirror.",
-    access_denied: "The host refused the credential, or the credential may not write.",
-    repository_missing: "The host knows no such repository, or hides it from this credential.",
-    push_refused: "The host refused the commits. Check branch protection and size limits.",
-    protocol_failed: "The answer of the host could not be understood.",
-    credential_required: "The mirror has no credential for its address. Enter one.",
-    credential_unreadable: "The stored credential cannot be decrypted. Enter it again.",
-};
-
-export function explainCode(code: string, message?: string): string {
-    return CODES[code] ?? message ?? "The attempt failed.";
-}
-
 export function explainDivergence(code: Schema<"MirrorDivergenceCode">): string {
     switch (code) {
         case "foreign_commits":
