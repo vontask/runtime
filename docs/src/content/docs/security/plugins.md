@@ -287,7 +287,11 @@ active theme, activations with their approvals and settings, plugin storage, eve
 across a successful update and a failed update that restores the previous version. A schedule occurrence recorded
 before an update is neither lost nor run a second time. An installed plugin whose extension API version is not
 supported by the running server is shown as degraded with an `api_incompatible` reason and its calls are refused with
-`extension_degraded`; the server still starts and the dashboard and other plugins keep working.
+`extension_degraded`; the server still starts and the dashboard and other plugins keep working. A server with the
+supported API lifts that `api_incompatible` degradation by itself on start or when the plugin next runs, without
+reactivation; it does not lift a circuit-breaker degradation or a plugin a person deactivated. During a rolling
+update, an incompatible server's refusals stay local and do not overwrite the active state restored by a compatible
+server.
 
 ### Update to a new version
 

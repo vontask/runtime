@@ -1291,6 +1291,99 @@ func TestExtensionPublisherKeyRevocationRefusesLaterInstallAndUpdate(t *testing.
 	}
 }
 
+func TestExtensionCompatibleServerLiftsOnlyIncompatibleDegradation(t *testing.T) {
+	control := extensionTestStart(t)
+	root := control.Setup(t)
+	workspace, prefix := controltest.Tenant(t, root, "main")
+	_ = workspace
+
+	for _, id := range []string{"acme/lift-api", "acme/lift-circuit", "acme/lift-disabled"} {
+		installActivationPlugin(t, root, pluginManifest(id, "1.0.0"))
+		activation := createActivation(t, root, prefix, id, "1.0.0")
+		approvePendingApprovals(t, root, prefix, activation.ID)
+	}
+
+	if _, err := control.Pool.Exec(t.Context(), `
+		UPDATE extension_activations
+		SET state = 'degraded', degraded_reason = 'api_incompatible: the plugin requires extension API v0alpha2',
+			failure_count = 2
+		WHERE package_id = 'acme/lift-api';
+		UPDATE extension_activations
+		SET state = 'degraded', degraded_reason = 'backend_failed: trap', failure_count = 5,
+			circuit_until = now() + interval '1 hour'
+		WHERE package_id = 'acme/lift-circuit';
+		UPDATE extension_activations
+		SET state = 'disabled', degraded_reason = NULL
+		WHERE package_id = 'acme/lift-disabled'`); err != nil {
+		t.Fatal(err)
+	}
+
+	origin, _ := url.Parse(root.Origin)
+	controltest.Join(t, control, func(configured *settings.Settings) {
+		configured.Updates.Version = "1.5.0"
+		configured.Origin = origin
+	})
+
+	deadline, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		var state string
+
+		if err := control.Pool.QueryRow(t.Context(),
+			"SELECT state FROM extension_activations WHERE package_id = 'acme/lift-api'").Scan(&state); err != nil {
+			t.Fatal(err)
+		}
+
+		if state == "active" {
+			break
+		}
+
+		select {
+		case <-deadline.Done():
+			t.Fatal("the compatible server did not lift the api_incompatible degradation")
+		case <-ticker.C:
+		}
+	}
+
+	checkState := func(packageID, wanted string) {
+		t.Helper()
+
+		var state string
+		var reason *string
+		var failures int
+		var circuit *time.Time
+
+		if err := control.Pool.QueryRow(t.Context(), `
+			SELECT state, degraded_reason, failure_count, circuit_until
+			FROM extension_activations WHERE package_id = $1`, packageID).
+			Scan(&state, &reason, &failures, &circuit); err != nil {
+			t.Fatal(err)
+		}
+
+		if state != wanted {
+			t.Fatalf("%s state = %s, want %s (reason %v)", packageID, state, wanted, reason)
+		}
+
+		if packageID == "acme/lift-api" && (reason != nil || failures != 0 || circuit != nil) {
+			t.Fatalf("lifted activation retains failure state: reason %v, failures %d, circuit %v",
+				reason, failures, circuit)
+		}
+
+		if packageID == "acme/lift-circuit" && (reason == nil || *reason != "backend_failed: trap" ||
+			failures != 5 || circuit == nil) {
+			t.Fatalf("circuit degradation changed: reason %v, failures %d, circuit %v", reason, failures, circuit)
+		}
+	}
+
+	checkState("acme/lift-api", "active")
+	checkState("acme/lift-circuit", "degraded")
+	checkState("acme/lift-disabled", "disabled")
+}
+
 func TestExtensionThemesActivationExportAndCustom(t *testing.T) {
 	control := extensionTestStart(t)
 	root := control.Setup(t)

@@ -228,8 +228,11 @@ lose them. Runtime never does so by itself. A person can restore the copy or a b
 their approvals and settings, plugin storage, event deliveries and schedules are all in PostgreSQL, so a database
 copy, a restored update and a committed update keep them. A schedule occurrence recorded before the copy remains a
 single occurrence and is neither repeated nor lost when the previous version runs again. A server whose extension API
-version does not match an installed plugin's manifest still starts: it degrades that plugin's activations with an
-`api_incompatible` reason and refuses their calls with `extension_degraded` instead of failing to start.
+version does not match an installed plugin's manifest still starts: it marks that plugin's activations degraded with
+an `api_incompatible` reason and refuses their calls locally with `extension_degraded` instead of failing to start.
+A later server with the supported API lifts exactly that `api_incompatible` degradation automatically, including
+alongside an incompatible server during a rolling update, without lifting circuit-breaker degradations or a
+deactivation by a person.
 
 **An old server never starts on a newer schema.** Every server compares the migrations recorded in the database with
 those it contains before it does anything else. If the database has one it does not know, it exits with

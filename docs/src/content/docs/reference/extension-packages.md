@@ -9,8 +9,9 @@ sidebar:
 Extension packages are experimental. Every interface, package format, and SDK uses the API version `v0alpha1`, which
 carries no compatibility guarantee, and a package may stop working after a Runtime update. A server whose extension
 API version differs from an installed plugin's manifest still starts and degrades that plugin's activations with an
-`api_incompatible` reason instead of failing. Published packages and their files are not secret: anyone can read them,
-so never put a credential in a package.
+`api_incompatible` reason instead of failing, and a later server with the supported API lifts that degradation by
+itself. Published packages and their files are not secret: anyone can read them, so never put a credential in a
+package.
 
 A package is one ZIP archive with the extension `.vrpkg` and a `manifest.json` at its root. Its `kind` is `theme` or
 `plugin`. A theme supplies design tokens, optional CSS, and local assets. A plugin may supply a WebAssembly backend, a

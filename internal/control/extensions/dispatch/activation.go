@@ -236,33 +236,35 @@ func incompatibleAPIReason(manifest *extension.Manifest) string {
 		", but this server supports " + extension.APIVersion
 }
 
-func (service *Service) degradeIncompatibleAPI(
-	ctx context.Context, source database.Source, act activation,
-) (activation, error) {
-	reason := incompatibleAPIReason(&act.Manifest)
+func incompatibleAPIFailure(manifest *extension.Manifest) error {
+	failure := fault.New(
+		http.StatusServiceUnavailable, "extension_degraded",
+		"The plugin requires an extension API that this server does not support.",
+	)
+	failure.Details = map[string]any{"reason": incompatibleAPIReason(manifest)}
 
-	if act.State != "degraded" || act.DegradedReason == nil || *act.DegradedReason != reason {
-		tag, err := source.Exec(ctx, `
-			UPDATE extension_activations
-			SET state = 'degraded', circuit_until = NULL, degraded_reason = $2, revision = revision + 1,
-				updated_at = now()
-			WHERE id = $1 AND state IN ('active', 'update_pending', 'degraded')`, act.ID, reason)
-		if err != nil {
-			return act, fmt.Errorf("degrade incompatible activation: %w", err)
-		}
-
-		if tag.RowsAffected() > 0 {
-			act.State = "degraded"
-			act.DegradedReason = &reason
-			act.CircuitUntil = nil
-		}
-	}
-
-	return act, degradedError(act)
+	return failure
 }
 
-func (service *Service) reconcileIncompatibleAPI(ctx context.Context) {
-	_, err := service.pool.Exec(ctx, `
+func (service *Service) reconcileAPICompatibility(ctx context.Context) {
+	lifted, err := service.pool.Exec(ctx, `
+		UPDATE extension_activations a
+		SET state = CASE WHEN a.pending_version_id IS NOT NULL THEN 'update_pending' ELSE 'active' END,
+			failure_count = 0, failure_window_at = NULL, circuit_until = NULL, degraded_reason = NULL,
+			revision = revision + 1, updated_at = now()
+		FROM extension_package_versions v
+		WHERE a.version_id = v.id AND a.state = 'degraded'
+			AND a.degraded_reason LIKE 'api_incompatible%'
+			AND coalesce(v.manifest->>'api', '') = $1`, extension.APIVersion)
+
+	if err != nil && ctx.Err() == nil {
+		service.logger.WarnContext(ctx, "Incompatible extension degradations could not be lifted.", "error", err)
+	} else if lifted.RowsAffected() > 0 {
+		service.logger.InfoContext(ctx, "Lifted extension activations degraded by an incompatible API version.",
+			"count", lifted.RowsAffected())
+	}
+
+	degraded, err := service.pool.Exec(ctx, `
 		UPDATE extension_activations a
 		SET state = 'degraded', circuit_until = NULL,
 			degraded_reason = 'api_incompatible: the plugin requires extension API ' || (v.manifest->>'api') ||
@@ -274,6 +276,9 @@ func (service *Service) reconcileIncompatibleAPI(ctx context.Context) {
 
 	if err != nil && ctx.Err() == nil {
 		service.logger.WarnContext(ctx, "Incompatible extension activations could not be degraded.", "error", err)
+	} else if degraded.RowsAffected() > 0 {
+		service.logger.InfoContext(ctx, "Degraded extension activations for an incompatible API version.",
+			"count", degraded.RowsAffected())
 	}
 }
 
@@ -371,7 +376,7 @@ func (service *Service) ensureRunnableState(
 	act activation,
 ) (activation, error) {
 	if !manifestAPICompatible(&act.Manifest) {
-		return service.degradeIncompatibleAPI(ctx, source, act)
+		return act, incompatibleAPIFailure(&act.Manifest)
 	}
 
 	switch act.State {

@@ -924,9 +924,13 @@ in `v0alpha1`. Branding needs no package and stays available in safe mode.
 - [x] Runtime updates through the updater and automatic restore preserve installed packages, the active theme,
   activations with approvals and settings, plugin storage, schedules and events without losing or repeating a recorded
   schedule occurrence, and a server built for another extension API version degrades plugins with `api_incompatible`
-  instead of failing to start. **Verified:** `TestServerReplacesItsDatabaseSafely` in `internal/updater` replaces a real
-  server through its updater with installed theme and plugin packages, a failing migration restored from the automatic
-  copy, a successful migration, and a later release built with an incompatible extension API version.
+  instead of failing to start, after which a compatible server lifts exactly that degradation by itself and mixed API
+  versions do not overwrite each other's state. **Verified:** `TestServerReplacesItsDatabaseSafely` in `internal/updater`
+  replaces a real server through its updater with installed theme and plugin packages, a failing migration restored
+  from the automatic copy, a successful migration, a release built with an incompatible extension API version, a
+  return to a compatible release, and a mixed pair of servers with different extension APIs;
+  `TestExtensionCompatibleServerLiftsOnlyIncompatibleDegradation` proves circuit-breaker and person-deactivated states
+  are left alone.
 - [x] Chunked archive storage in PostgreSQL, package management endpoints, theme activation, state and CLI
 - [x] Dashboard screens for installed packages, publisher keys, themes and safe mode. **Verified:** the extension
   screens in `web/tests/visual/screens.spec.ts` cover installed packages, install review, unsigned confirmation,

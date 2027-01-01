@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -243,6 +244,93 @@ func buildExtensionUpdateGuest(t *testing.T) []byte {
 	}
 
 	return wasm
+}
+
+func startUpdateCompanion(
+	t *testing.T, binary string, environment []string,
+) (string, func()) {
+	t.Helper()
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	address := listener.Addr().String()
+
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	entries := make([]string, 0, len(environment)+2)
+
+	for _, entry := range environment {
+		if strings.HasPrefix(entry, "RUNTIME_LISTEN=") || strings.HasPrefix(entry, "RUNTIME_PUBLIC_URL=") {
+			continue
+		}
+
+		entries = append(entries, entry)
+	}
+
+	entries = append(entries, "RUNTIME_LISTEN="+address, "RUNTIME_PUBLIC_URL=http://"+address)
+
+	limited, cancel := context.WithCancel(t.Context())
+	command := exec.CommandContext(limited, binary)
+	command.Env = entries
+	output := &transcript{}
+	command.Stdout = output
+	command.Stderr = output
+
+	if err := command.Start(); err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+
+	stopped := false
+	stop := func() {
+		if stopped {
+			return
+		}
+
+		stopped = true
+		cancel()
+
+		done := make(chan error, 1)
+
+		go func() { done <- command.Wait() }()
+
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			_ = command.Process.Kill()
+			<-done
+		}
+	}
+
+	t.Cleanup(func() {
+		stop()
+
+		if t.Failed() {
+			t.Log(output.String())
+		}
+	})
+
+	base := "http://" + address
+
+	until(t, "the companion server to be ready", func() bool {
+		response, err := http.Get(base + "/readyz")
+
+		if err != nil {
+			return false
+		}
+
+		_ = response.Body.Close()
+
+		return response.StatusCode == http.StatusNoContent
+	})
+
+	return base, stop
 }
 
 func extensionUpdateArchive(

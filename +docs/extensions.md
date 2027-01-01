@@ -436,11 +436,19 @@ approved rows and checks them against the current version.
 
 A version is compatible only when its manifest `api` is the extension API version that the server supports and its
 `runtime` range matches the server version. A server starts even when an installed version names another extension
-API version: it marks each active or update-pending activation of that version `degraded` with a reason beginning
-`api_incompatible`, serves the dashboard and management screens normally, and refuses requests to that activation with
-`extension_degraded`. Creating an activation, updating to that version, or rolling back to it is refused with
-`api_incompatible`, and the available-plugin list marks it incompatible. A later server that supports the API can run
-the same installation again without changing the package.
+API version: on start it marks each active or update-pending activation of that version `degraded` with a reason
+beginning `api_incompatible`, serves the dashboard and management screens normally, and refuses requests, event
+deliveries and schedule occurrences for that activation with `extension_degraded`. Those refusals on an incompatible
+server are local and do not change the shared activation state again. Creating an activation, updating to that
+version, or rolling back to it is refused with `api_incompatible`, and the available-plugin list marks it incompatible.
+
+A server that supports the API lifts exactly an `api_incompatible` degradation by itself, both on start and when it
+next runs the activation: a degraded activation becomes `active`, or `update_pending` when it has a pending version,
+and its failure count, circuit and reason are cleared. It never lifts a degradation for a circuit breaker or any
+other reason, and never changes a `disabled` activation that a person deactivated. With servers of different API
+versions running against one database during a rolling update, an incompatible server starting can mark an
+activation `api_incompatible`; a compatible server restores it, and later refusals from the incompatible server stay
+local and do not overwrite that active state. No reactivation or package change is needed.
 
 ## Public interface
 

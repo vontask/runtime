@@ -33,6 +33,7 @@ const (
 	newer        = "1.1.0"
 	wrong        = "1.2.0"
 	incompatible = "1.3.0"
+	recovered    = "1.4.0"
 
 	// The first migration exists only in new versions, and the second one fails after it.
 	trialMigration = "internal/control/database/migrations/90001_trial.sql"
@@ -206,12 +207,16 @@ func TestServerReplacesItsDatabaseSafely(t *testing.T) {
 		t.Fatal("the extension API version constant was not found")
 	}
 
+	programs := map[string]string{}
+
 	for version, replacements := range map[string]map[string]string{
 		newer:        {trialMigration: addition},
 		wrong:        {trialMigration: addition, faultMigration: failure},
 		incompatible: {trialMigration: addition, "internal/extension/manifest.go": shiftedAPI},
+		recovered:    {trialMigration: addition},
 	} {
 		path := filepath.Join(t.TempDir(), program)
+		programs[version] = path
 
 		build(t, path, runtime.GOOS, "runtime-server", version, replacements)
 
@@ -355,6 +360,61 @@ func TestServerReplacesItsDatabaseSafely(t *testing.T) {
 
 	until(t, "the incompatible API version is ready", ready)
 	verifyUpdateExtensionsDegraded(t, client, location, fixture)
+
+	if restored := replace(t, mailbox, recovered); restored.State != update.StateSucceeded {
+		t.Fatalf("the compatible API replacement ended with %+v", restored)
+	}
+
+	until(t, "the recovered compatible version is ready", ready)
+	verifyUpdateExtensions(t, client, location, fixture, 3, 3)
+
+	companionBase, stopCompanion := startUpdateCompanion(t, programs[incompatible], environment)
+	until(t, "the incompatible companion to mark the activation", func() bool {
+		return extensionUpdateCount(t, location, `
+			SELECT count(*) FROM extension_activations
+			WHERE id = $1 AND state = 'degraded' AND degraded_reason LIKE 'api_incompatible%'`,
+			fixture.activation) == 1
+	})
+
+	status, hello := callUpdateBackend(t, client, fixture, "GET /hello", nil)
+
+	if status != http.StatusOK || hello["package"] != updatePluginID {
+		t.Fatalf("compatible server did not lift the degradation: status %d, body %v", status, hello)
+	}
+
+	if extensionUpdateCount(t, location, `
+		SELECT count(*) FROM extension_activations WHERE id = $1 AND state = 'active'`,
+		fixture.activation) != 1 {
+		t.Fatal("the compatible server did not restore the activation to active")
+	}
+
+	companion := newExtensionUpdateClient(t, companionBase)
+	companion.cookie = client.cookie
+	refusalStatus, refusalContent, _ := companion.send(
+		http.MethodPost,
+		"/api/v1/workspaces/"+fixture.workspace+"/extensions/activations/"+fixture.activation+"/requests",
+		map[string]any{"method": "GET /hello"},
+		"",
+	)
+
+	if refusalStatus != http.StatusServiceUnavailable ||
+		!strings.Contains(string(refusalContent), `"extension_degraded"`) {
+		t.Fatalf("companion on another API: status %d: %s", refusalStatus, refusalContent)
+	}
+
+	if extensionUpdateCount(t, location, `
+		SELECT count(*) FROM extension_activations WHERE id = $1 AND state = 'active'`,
+		fixture.activation) != 1 {
+		t.Fatal("the incompatible companion rewrote the shared activation state")
+	}
+
+	status, hello = callUpdateBackend(t, client, fixture, "GET /hello", nil)
+
+	if status != http.StatusOK || hello["package"] != updatePluginID {
+		t.Fatalf("compatible server after companion request: status %d, body %v", status, hello)
+	}
+
+	stopCompanion()
 
 	// Whatever starts the previous version by hand must not damage the newer schema.
 	command := exec.CommandContext(t.Context(), filepath.Join(seed, program))
