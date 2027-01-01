@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Maintenance notes</title>
+        <link rel="stylesheet" href="./runtime-extension.css">
+        <link rel="stylesheet" href="./notes.css">
+    </head>
+    <body>
+        <main id="app">
+            <div class="notes-header">
+                <h2>Maintenance notes</h2>
+                <p id="scope-label"></p>
+            </div>
+            <dl id="stats" class="stats"></dl>
+            <p id="latest" class="overview-latest"></p>
+            <div class="notes-actions">
+                <button id="refresh" type="button">Refresh</button>
+                <button id="open" type="button">Open instances</button>
+                <p id="status" class="notes-status" role="status" aria-live="polite"></p>
+            </div>
+        </main>
+        <script type="module" src="./overview.js"></script>
+    </body>
+</html>

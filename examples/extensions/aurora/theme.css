@@ -1,0 +1,60 @@
+/*
+ * Aurora theme polish. Colours come from the tokens in manifest.json, so the
+ * rules follow light and dark mode without a media query. Only local package
+ * files and data URLs are permitted here.
+ */
+
+::selection {
+    background: var(--here-wash);
+    color: var(--ink);
+}
+
+:focus-visible {
+    outline: 2px solid var(--here);
+    outline-offset: 2px;
+}
+
+a {
+    color: var(--here);
+    text-decoration-color: color-mix(in oklch, var(--here) 45%, transparent);
+    text-underline-offset: 0.18em;
+}
+
+a:hover {
+    text-decoration-color: currentColor;
+}
+
+button,
+[role="button"],
+input,
+select,
+textarea {
+    border-radius: 0.5rem;
+}
+
+button,
+[role="button"] {
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+code,
+kbd,
+pre,
+samp {
+    border-radius: 0.375rem;
+}
+
+pre {
+    border: 1px solid var(--rule);
+    background: var(--sunk);
+}
+
+table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+th {
+    color: var(--ink-soft);
+    letter-spacing: 0.01em;
+}

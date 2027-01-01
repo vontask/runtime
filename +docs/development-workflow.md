@@ -44,6 +44,7 @@ pnpm -C web exec playwright install --only-shell chromium
 | `test:e2e` | Runs end-to-end tests, including the dashboard in a browser |
 | `test:visual` | Builds the dashboard and runs its visual and accessibility tests against fixtures |
 | `test:panel` | Runs the panel providers against disposable Pterodactyl and Pelican installations |
+| `examples:build`, `examples:test` | Build the example extension archives and run their backend, archive and scaffolding checks |
 | `test:all` | Runs `test:integration`, `test:e2e`, and the dashboard unit tests |
 | `test:coverage` | Writes `coverage/go.out` and prints a summary |
 | `lint` | Runs golangci-lint, ESLint, the TypeScript compiler, and `contract:check` |
@@ -64,11 +65,11 @@ they select `server`, `agent`, `dashboard`, `build`, or `postgres`.
 
 Targeted verification is the default. Run tests for the changed package and its direct consumers while iterating. Run full integration, end-to-end, visual, or migration suites only for shared contracts, migrations, `go.mod` or `go.sum`, `api/openapi.yaml`, shared test infrastructure, or before landing and integration.
 
-`task test:changed` derives changed files from the working tree, including staged, unstaged, and untracked files. `-- --base <ref>` also includes commits since the merge base with `<ref>`. It maps Go files to their package and direct consumers, dashboard feature sources to the unit tests that import them plus the full visual suite, a changed visual spec to that spec, and end-to-end or live browser tests to the full end-to-end suite.
+`task test:changed` derives changed files from the working tree, including staged, unstaged, and untracked files. `-- --base <ref>` also includes commits since the merge base with `<ref>`. It maps Go files to their package and direct consumers, dashboard feature sources to the unit tests that import them plus the full visual suite, a changed visual spec to that spec, end-to-end or live browser tests to the full end-to-end suite, extension example files to the example backend tests and archive checks, and extension scaffolding templates to the command package tests.
 
 Shared files widen the plan. `Taskfile.yml`, CI workflows, and the API contract select the full integration, dashboard unit, visual, and end-to-end checks. Module files, migrations, and shared test infrastructure select full integration and end-to-end. Shared dashboard build and package configuration selects all dashboard unit, visual, and end-to-end checks, the visual browser configuration selects the visual suite, and shared dashboard source selects all dashboard unit and visual checks. The panel suite is selected only for `test/panel` or `internal/agent/realpanel_test.go` changes. Unrecognised paths fall back to all fast Go and dashboard unit checks. Documentation-only changes select nothing. Every selected check prints why it was chosen.
 
-`task test:changed -- --dry-run` prints the plan without running it. `--only go,web` restricts checks to the named kinds (`go`, `web`, `visual`, `e2e`, and `panel`). Go test flags after `--` are passed to selected Go commands, for example `task test:changed -- -run TestMergeDocuments`.
+`task test:changed -- --dry-run` prints the plan without running it. `--only go,web` restricts checks to the named kinds (`go`, `web`, `visual`, `e2e`, `panel`, and `examples`). Go test flags after `--` are passed to selected Go commands, for example `task test:changed -- -run TestMergeDocuments`.
 
 `task test:integration` runs every other package first with `TestLargeGroupGraphsResolveQuickly` skipped, then runs that timing-sensitive test alone in `internal/control/server`, so competing package workloads cannot distort its thresholds. Explicit package or test arguments run directly instead.
 

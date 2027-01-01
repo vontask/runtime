@@ -1,0 +1,12 @@
+/* Styles for the __TITLE__ dashboard part. Colours come from the dashboard theme tokens. */
+
+main {
+    display: grid;
+    gap: 0.75rem;
+}
+
+#scope,
+#summary {
+    margin: 0;
+    color: var(--ink-soft);
+}

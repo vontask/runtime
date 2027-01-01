@@ -1,0 +1,32 @@
+{
+  "api": "v0alpha1",
+  "id": "__ID__",
+  "name": "__TITLE__",
+  "version": "0.1.0",
+  "kind": "theme",
+  "runtime": ">=0.1.0 <0.2.0",
+  "publisher": {"name": "__TITLE__"},
+  "description": "__DESCRIPTION__",
+  "license": "MIT",
+  "theme": {
+    "tokens": {
+      "light": {
+        "--azure": "#0066cc",
+        "--ground": "#f7f7f5",
+        "--sheet": "#ffffff",
+        "--ink": "#171717",
+        "--ink-soft": "#404040",
+        "--ink-mute": "#666666"
+      },
+      "dark": {
+        "--azure": "#66b3ff",
+        "--ground": "#141413",
+        "--sheet": "#1c1c1b",
+        "--ink": "#f2f2f0",
+        "--ink-soft": "#c7c7c4",
+        "--ink-mute": "#9a9a96"
+      }
+    },
+    "css": "theme.css"
+  }
+}
