@@ -102,7 +102,9 @@ func accessPermitted(ctx context.Context) string {
 			AND plugin_activation.state IN ('active', 'update_pending')
 			AND plugin_approval.kind = 'permission' AND plugin_approval.state = 'approved'
 			AND plugin_approval.value = ANY ($13::text[])
-			AND plugin_activation.scope_id = ANY (coalesce(s.lineage, a.lineage)))`, activation)
+			AND plugin_approval.value NOT IN ('viewer', 'developer', 'operator', 'admin', 'auditor')
+			AND plugin_activation.scope_id = ANY (coalesce(s.lineage, a.lineage))
+			AND ($12::uuid IS NULL OR true))`, activation)
 
 	if principal.Caller == nil {
 		return approval

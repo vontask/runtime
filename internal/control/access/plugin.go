@@ -113,6 +113,7 @@ func PluginClause(ctx context.Context, scope string, environment string, first i
 			AND plugin_approval.kind = 'permission' AND plugin_approval.state = 'approved'
 			AND plugin_approval.value = ANY (` + roles + `::text[])
 			AND plugin_approval.value NOT IN (` + pluginBlockedText() + `)
+			AND plugin_approval.value NOT IN ('viewer', 'developer', 'operator', 'admin', 'auditor')
 			AND plugin_activation.scope_id = ANY (plugin_covered.lineage))
 		AND (` + subject + `::uuid IS NULL OR true)
 		AND (` + environment + ` IS NULL OR true))`
@@ -168,6 +169,7 @@ func ScopedSharedClause(ctx context.Context, instance string, first int) string 
 			AND plugin_approval.kind = 'permission' AND plugin_approval.state = 'approved'
 			AND plugin_approval.value = ANY (` + roles + `::text[])
 			AND plugin_approval.value NOT IN (` + pluginBlockedText() + `)
+			AND plugin_approval.value NOT IN ('viewer', 'developer', 'operator', 'admin', 'auditor')
 			AND plugin_activation.scope_id = ANY (plugin_app.lineage))
 		AND (` + subject + `::uuid IS NULL OR true))`
 
@@ -213,6 +215,7 @@ func ScopedVisible(ctx context.Context, scope string, position int) string {
 			AND plugin_activation.workspace_id = ` + quote(principal.Workspace.String()) + `::uuid
 			AND plugin_activation.state IN ('active', 'update_pending')
 			AND plugin_approval.value NOT IN (` + pluginBlockedText() + `)
+			AND plugin_approval.value NOT IN ('viewer', 'developer', 'operator', 'admin', 'auditor')
 			AND (plugin_activation.scope_id = ANY (` + scope + `.lineage)
 				OR ` + scope + `.id = ANY (plugin_scope.lineage))
 			AND ($` + strconv.Itoa(position) + `::uuid IS NULL OR true))`
