@@ -121,18 +121,6 @@ func callPluginBackend(
 	return decoded
 }
 
-func backendJSON(t *testing.T, body any) string {
-	t.Helper()
-
-	encoded, err := json.Marshal(body)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	return string(encoded)
-}
-
 func TestExtensionDispatchRightsHostCallsAndAudit(t *testing.T) {
 	control := extensionTestStart(t)
 	root := control.Setup(t)
