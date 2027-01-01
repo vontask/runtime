@@ -79,7 +79,7 @@ jobs:
                           docs/*|+docs/*|*.md|*.mdx)
                             next_docs=true
                             ;;
-                          web/*)
+                          web/*|sdk/dashboard/*)
                             next_code=true
                             ;;
                           *)
@@ -246,9 +246,15 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          cache-dependency-path: |
+            web/pnpm-lock.yaml
+            sdk/dashboard/pnpm-lock.yaml
       - run: pnpm -C web install --frozen-lockfile
+      - run: pnpm -C sdk/dashboard install --frozen-lockfile
       - run: pnpm -C web test
+      - run: pnpm -C sdk/dashboard typecheck
+      - run: pnpm -C sdk/dashboard lint
+      - run: pnpm -C sdk/dashboard test
       - run: pnpm -C web build
 
   docs:
