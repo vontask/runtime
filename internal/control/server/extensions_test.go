@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
@@ -811,6 +812,132 @@ func TestExtensionConcurrentInstallAcrossServers(t *testing.T) {
 
 	if !state.Enabled || !state.EffectiveEnabled || state.EnvironmentDisabled {
 		t.Fatalf("state on normal server: %+v", state)
+	}
+}
+
+func TestExtensionRemovalSerialisesWithDependentInstall(t *testing.T) {
+	control := extensionTestStart(t)
+	root := control.Setup(t)
+
+	baseContent := buildExtensionArchive(t, pluginManifest("acme/base", "1.0.0"), map[string][]byte{
+		"dashboard/index.html": []byte("<!doctype html>base"),
+	})
+	extensionInstallOK(t, root, baseContent, true)
+
+	dependent := pluginManifest("acme/consumer", "1.0.0")
+	dependent.Dependencies = map[string]string{"acme/base": "^1.0.0"}
+	consumerContent := buildExtensionArchive(t, dependent, map[string][]byte{
+		"dashboard/index.html": []byte("<!doctype html>consumer"),
+	})
+
+	const blockKey = 424242
+	const setup = `
+		CREATE OR REPLACE FUNCTION test_block_extension_dependency() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF NEW.dependency_id = 'acme/base' THEN
+				PERFORM pg_advisory_xact_lock(424242);
+			END IF;
+			RETURN NEW;
+		END $$;
+		CREATE TRIGGER test_block_extension_dependency BEFORE INSERT ON extension_package_dependencies
+		FOR EACH ROW EXECUTE FUNCTION test_block_extension_dependency();`
+
+	if _, err := control.Pool.Exec(t.Context(), setup); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		_, _ = control.Pool.Exec(t.Context(),
+			"DROP TRIGGER IF EXISTS test_block_extension_dependency ON extension_package_dependencies")
+		_, _ = control.Pool.Exec(t.Context(), "DROP FUNCTION IF EXISTS test_block_extension_dependency()")
+	})
+
+	holder, err := control.Pool.Acquire(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := holder.Exec(t.Context(), "SELECT pg_advisory_lock($1)", blockKey); err != nil {
+		holder.Release()
+		t.Fatal(err)
+	}
+
+	released := false
+	release := func() {
+		if !released {
+			_, _ = holder.Exec(t.Context(), "SELECT pg_advisory_unlock($1)", blockKey)
+			holder.Release()
+			released = true
+		}
+	}
+
+	defer release()
+
+	installResult := make(chan controltest.Response, 1)
+	digest := extension.ArchiveDigest(consumerContent)
+
+	go func() {
+		installResult <- extensionInstall(t, root, consumerContent, digest, true)
+	}()
+
+	deadline := time.Now().Add(10 * time.Second)
+
+	for {
+		var waiting int
+
+		if err := control.Pool.QueryRow(t.Context(),
+			"SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted").Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+
+		if waiting > 0 {
+			break
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatal("install did not reach the dependency insert")
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	removeResult := make(chan controltest.Response, 1)
+
+	go func() {
+		removeResult <- root.Send(t, http.MethodDelete, "/extensions/packages/acme%2Fbase/versions/1.0.0", nil)
+	}()
+
+	var removed *controltest.Response
+
+	select {
+	case response := <-removeResult:
+		removed = &response
+	case <-time.After(500 * time.Millisecond):
+	}
+
+	release()
+
+	installed := <-installResult
+
+	if installed.Status != http.StatusCreated {
+		t.Fatalf("install: %d %s", installed.Status, installed.Body)
+	}
+
+	if removed == nil {
+		response := <-removeResult
+		removed = &response
+	}
+
+	if removed.Status != http.StatusConflict {
+		t.Fatalf("remove of a dependency during installation: %d %s", removed.Status, removed.Body)
+	}
+
+	if count := extensionCount(t, control,
+		`SELECT count(*) FROM extension_package_versions v
+		 JOIN extension_package_dependencies d ON d.version_id = v.id
+		 WHERE d.dependency_id = 'acme/base' AND v.package_id = 'acme/consumer' AND v.state = 'installed'`); count != 1 {
+		t.Fatalf("dependent installation count = %d", count)
 	}
 }
 
