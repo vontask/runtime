@@ -15805,14 +15805,15 @@ components:
       type: object
       description: >-
         Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional
-        `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the
-        other fields of `params` as query parameters, headers and body.
+        `params` for the plugin backend. For a backend call, `method` names the HTTP method and path, such as
+        `POST /notes`, and `params` is sent whole as the JSON body, or URL-encoded as the query for GET and DELETE.
+        Backend parameters are never interpreted as request controls.
       properties:
         operationId: {type: string, minLength: 1, maxLength: 200}
         parameters: {type: object, additionalProperties: true}
-        body: {description: The JSON body of the dispatched operation or backend call.}
+        body: {description: The JSON body of the dispatched API operation.}
         method: {type: string, minLength: 1, maxLength: 200}
-        params: {description: Backend method parameters.}
+        params: {description: 'Backend parameters, sent whole as the JSON body or query.'}
     ExtensionRequestReply:
       type: object
       required: [result]

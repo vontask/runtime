@@ -650,6 +650,14 @@ func (cli *console) pluginCall() *cobra.Command {
 
 			request := client.ExtensionRequest{}
 
+			if method != "" && rawBody != "" {
+				return usage("--body belongs to a public API operation; use --params for a backend call.")
+			}
+
+			if operation != "" && rawParams != "" {
+				return usage("--params belongs to a backend call; use --parameters for a public API operation.")
+			}
+
 			switch {
 			case method != "" && operation != "":
 				return usage("Use either --method or --operation, not both.")
@@ -716,11 +724,11 @@ func (cli *console) pluginCall() *cobra.Command {
 			return presentPluginCall(cli, api, ctx, space, activationID, request)
 		})
 
-	cmd.Flags().StringVar(&method, "method", "", "backend HTTP method, or a plugin method name")
-	cmd.Flags().StringVar(&rawParams, "params", "", "JSON parameters for the backend call")
+	cmd.Flags().StringVar(&method, "method", "", "backend HTTP method and path, such as \"POST /notes\", or a plugin method name")
+	cmd.Flags().StringVar(&rawParams, "params", "", "JSON params sent whole as the backend body, or query for GET and DELETE")
 	cmd.Flags().StringVar(&operation, "operation", "", "operationId of a public API operation to dispatch")
 	cmd.Flags().StringVar(&rawArguments, "parameters", "", "JSON object of parameters for the API operation")
-	cmd.Flags().StringVar(&rawBody, "body", "", "JSON body for the backend or API operation")
+	cmd.Flags().StringVar(&rawBody, "body", "", "JSON body for a public API operation")
 	cmd.Flags().StringVar(&key, "idempotency-key", "", "idempotency key for a dispatched operation")
 
 	return cmd

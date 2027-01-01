@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -410,43 +412,112 @@ func backendRequest(method string, rawParams json.RawMessage) (abi.HTTPRequest, 
 		return abi.HTTPRequest{}, errors.New("method is required")
 	}
 
-	var params any
-	hasParams := len(rawParams) > 0
-	if hasParams {
-		decoded, err := decodeAny(rawParams)
-		if err != nil {
-			return abi.HTTPRequest{}, errors.New("params is not valid JSON")
-		}
-
-		params = decoded
+	httpMethod, requestPath, query, err := parseBackendMethod(method)
+	if err != nil {
+		return abi.HTTPRequest{}, err
 	}
 
-	httpMethod := strings.ToUpper(method)
+	request := abi.HTTPRequest{Method: httpMethod, Path: requestPath, Query: query}
+	if len(rawParams) == 0 {
+		return request, nil
+	}
+
+	params, err := decodeAny(rawParams)
+	if err != nil {
+		return abi.HTTPRequest{}, errors.New("params is not valid JSON")
+	}
+
+	if httpMethod == http.MethodGet || httpMethod == http.MethodDelete {
+		encoded, err := queryFromParams(params)
+		if err != nil {
+			return abi.HTTPRequest{}, err
+		}
+
+		if encoded != "" {
+			if request.Query == "" {
+				request.Query = encoded
+			} else {
+				request.Query += "&" + encoded
+			}
+		}
+
+		return request, nil
+	}
+
+	request.Body = append([]byte(nil), rawParams...)
+
+	return request, nil
+}
+
+func parseBackendMethod(method string) (string, string, string, error) {
 	if space := strings.IndexByte(method, ' '); space > 0 && isHTTPMethod(strings.ToUpper(method[:space])) {
-		httpMethod = strings.ToUpper(method[:space])
+		httpMethod := strings.ToUpper(method[:space])
 		rest := strings.TrimSpace(method[space+1:])
-		if rest != "" && !strings.HasPrefix(rest, "/") {
+		if rest == "" {
+			rest = "/"
+		}
+
+		if !strings.HasPrefix(rest, "/") {
 			rest = "/" + rest
 		}
 
-		return backendFromObject(httpMethod, rest, params, rawParams), nil
+		requestPath, query, _ := strings.Cut(rest, "?")
+
+		return httpMethod, requestPath, query, nil
 	}
 
-	if isHTTPMethod(httpMethod) {
-		return backendFromObject(httpMethod, "", params, rawParams), nil
+	upper := strings.ToUpper(method)
+	if isHTTPMethod(upper) {
+		return upper, "/", "", nil
 	}
 
 	if strings.HasPrefix(method, "/") {
-		return backendFromObject(http.MethodGet, method, params, rawParams), nil
+		requestPath, query, _ := strings.Cut(method, "?")
+
+		return http.MethodGet, requestPath, query, nil
 	}
 
-	path := "/" + method
-	body := []byte(nil)
-	if hasParams {
-		body = append([]byte(nil), rawParams...)
-	}
+	requestPath, query, _ := strings.Cut("/"+method, "?")
 
-	return abi.HTTPRequest{Method: http.MethodPost, Path: path, Body: body}, nil
+	return http.MethodPost, requestPath, query, nil
+}
+
+func queryFromParams(params any) (string, error) {
+	switch typed := params.(type) {
+	case nil:
+		return "", nil
+	case map[string]any:
+		values := url.Values{}
+		for key, value := range typed {
+			appendQueryValue(values, key, value)
+		}
+
+		return values.Encode(), nil
+	case string:
+		return strings.TrimPrefix(typed, "?"), nil
+	default:
+		return "", errors.New("params for GET and DELETE must be an object or query string")
+	}
+}
+
+func appendQueryValue(values url.Values, key string, value any) {
+	switch typed := value.(type) {
+	case nil:
+		values.Add(key, "")
+	case string:
+		values.Add(key, typed)
+	case json.Number:
+		values.Add(key, typed.String())
+	case bool:
+		values.Add(key, strconv.FormatBool(typed))
+	case []any:
+		for _, item := range typed {
+			appendQueryValue(values, key, item)
+		}
+	default:
+		encoded, _ := json.Marshal(typed)
+		values.Add(key, string(encoded))
+	}
 }
 
 func isHTTPMethod(value string) bool {
@@ -456,95 +527,5 @@ func isHTTPMethod(value string) bool {
 		return true
 	default:
 		return false
-	}
-}
-
-func backendFromObject(httpMethod, explicitPath string, params any, rawParams json.RawMessage) abi.HTTPRequest {
-	request := abi.HTTPRequest{Method: httpMethod, Path: explicitPath}
-
-	if request.Path == "" {
-		request.Path = "/"
-	}
-
-	object, isObject := params.(map[string]any)
-	if !isObject {
-		if len(rawParams) > 0 && string(rawParams) != "null" {
-			switch typed := params.(type) {
-			case string:
-				request.Body = []byte(typed)
-			default:
-				request.Body = append([]byte(nil), rawParams...)
-			}
-		}
-
-		return request
-	}
-
-	control := false
-	if value, ok := object["path"].(string); ok && value != "" {
-		control = true
-		if request.Path == "/" || explicitPath == "" {
-			request.Path = value
-			if !strings.HasPrefix(request.Path, "/") {
-				request.Path = "/" + request.Path
-			}
-		}
-	}
-
-	if value, ok := object["query"].(string); ok {
-		control = true
-		request.Query = value
-	}
-
-	if headers, ok := object["headers"]; ok {
-		control = true
-		request.Headers = headerMap(headers)
-	}
-
-	if body, ok := object["body"]; ok {
-		control = true
-		request.Body = bodyValue(body)
-	}
-
-	if !control && len(rawParams) > 0 {
-		request.Body = append([]byte(nil), rawParams...)
-	}
-
-	return request
-}
-
-func headerMap(value any) map[string][]string {
-	result := map[string][]string{}
-	object, ok := value.(map[string]any)
-	if !ok {
-		return result
-	}
-
-	for name, raw := range object {
-		switch typed := raw.(type) {
-		case string:
-			result[name] = []string{typed}
-		case []any:
-			for _, item := range typed {
-				if text, ok := item.(string); ok {
-					result[name] = append(result[name], text)
-				}
-			}
-		}
-	}
-
-	return result
-}
-
-func bodyValue(value any) []byte {
-	switch typed := value.(type) {
-	case nil:
-		return nil
-	case string:
-		return []byte(typed)
-	default:
-		encoded, _ := json.Marshal(typed)
-
-		return encoded
 	}
 }

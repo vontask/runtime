@@ -182,9 +182,11 @@ both modes; calling it is optional. The returned client offers:
 | `backend(method, options?)` | Calls the plugin's own backend through the activation request endpoint, with optional `params`, `idempotencyKey`, `signal`, and `timeoutMs`. |
 | `request(input, options?)`, `close()`, `connected` | Send either request shape directly, close the port and reject pending requests with `closed`, and report whether the bridge is open. |
 
-A backend method may be `"GET /health"`, a bare path such as `"/notes"` (treated as GET), a bare HTTP method, or a
-plain name (treated as a POST to that path). A `params` object may supply `path`, `query`, `headers`, and `body`
-controls; when it has none of those keys, the whole object is sent as the JSON request body. The backend returns its
+A backend method carries the HTTP method and path, such as `"GET /health"` or `"POST /notes"`. A bare path such as
+`"/notes"` is treated as GET, a bare HTTP method uses the root path, and a plain name is treated as a POST to that path.
+A query may be written in the method string, as in `"GET /notes?severity=warn"`. `params` is never interpreted as
+controls: it is sent whole as the JSON request body, or URL-encoded as the query string for GET and DELETE. `headers`
+cannot be set by a backend call. Public API operations keep explicit `parameters` and `body`. The backend returns its
 HTTP response, whose body is a base64 string in JSON; decode it before parsing JSON.
 
 Every SDK failure is an `ExtensionError` with a stable `code`, such as `handshake_timeout`, `invalid_message`,
