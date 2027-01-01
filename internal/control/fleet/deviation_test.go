@@ -1,6 +1,7 @@
 package fleet_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -34,6 +35,57 @@ func (world *world) sever(t *testing.T) {
 	t.Helper()
 	world.clock.advance(protocol.LeaseDuration + time.Second)
 	world.expire(t)
+}
+
+// A batch that names one attempt twice updates its row twice, and the second update also locks the operation. A result
+// that holds the operation and waits for the attempt must therefore not meet a batch that began with the attempt.
+func TestEvidenceWaitsForAResultOfTheSameAttempt(t *testing.T) {
+	const waiting = `
+		SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`
+
+	world := newWorld(t)
+	main := world.main
+	agent := main.enrol(t, "one", 100*mebibyte)
+	world.expire(t)
+	main.scale(t, 1, 1)
+	main.deploy(t, main.release(t, main.application, "first", mebibyte))
+	first := agent.must(t)
+	diary := newDiary(world)
+	announced := outcome(first, "", "")
+	announced.Phase = protocol.PhaseAnnounced
+
+	result, err := world.pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = result.Rollback(context.Background()) }()
+	if _, err := result.Exec(t.Context(), "SELECT 1 FROM operations WHERE id = $1 FOR UPDATE", first.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	batch := protocol.Batch{Journal: diary.id, Records: []protocol.Record{
+		diary.add(t, announced), diary.add(t, outcome(first, protocol.StatusSucceeded, "")),
+	}}
+	delivered := make(chan struct{})
+	go func() {
+		defer close(delivered)
+		agent.deliver(t, batch)
+	}()
+	for query[int](t, world, waiting) == 0 {
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if _, err := result.Exec(t.Context(), "UPDATE operation_attempts SET message = 'x' WHERE operation_id = $1", first.ID); err != nil {
+		t.Fatalf("the result could not reach the attempt: %v", err)
+	}
+	if err := result.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	<-delivered
+	const status = "SELECT coalesce(evidence_status, '') FROM operation_attempts WHERE operation_id = $1"
+	if found := query[string](t, world, status, first.ID); found != "succeeded" {
+		t.Fatalf("unexpected evidence %q", found)
+	}
 }
 
 func TestExpiredAttemptShowsWhatItsAgentDid(t *testing.T) { // RC-GOV-02

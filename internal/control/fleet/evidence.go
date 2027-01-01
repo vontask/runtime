@@ -236,13 +236,11 @@ func (intake *intake) load(ctx context.Context, records []protocol.Record) error
 		FROM operations o JOIN instances i ON i.id = o.instance_id
 		WHERE o.workspace_id = $1 AND o.agent_id = $2 AND o.id = ANY ($3)`
 
-	// An operation that ends at the same time then sees the evidence, or is seen to have ended. Operations are locked
-	// in the same order everywhere.
-	const overdue = `
-		SELECT o.id FROM operations o
-		WHERE o.workspace_id = $1 AND o.agent_id = $2 AND o.id = ANY ($3) AND EXISTS (
-			SELECT 1 FROM operation_attempts a WHERE a.operation_id = o.id AND a.state = 'expired')
-		ORDER BY o.id FOR NO KEY UPDATE OF o`
+	// An operation that ends at the same time then sees the evidence, or is seen to have ended. Whoever changes an
+	// attempt locks its operation first, and operations are locked in the same order everywhere.
+	const serial = `
+		SELECT id FROM operations WHERE workspace_id = $1 AND agent_id = $2 AND id = ANY ($3)
+		ORDER BY id FOR NO KEY UPDATE`
 
 	const releases = `
 		SELECT DISTINCT release_id FROM operations WHERE workspace_id = $1 AND agent_id = $2 AND release_id = ANY ($3)`
@@ -296,7 +294,7 @@ func (intake *intake) load(ctx context.Context, records []protocol.Record) error
 	}
 
 	_, err = collectRows(
-		ctx, intake.tx, pgx.RowTo[uuid.UUID], "lock overdue operations", overdue,
+		ctx, intake.tx, pgx.RowTo[uuid.UUID], "lock operations of evidence", serial,
 		intake.caller.workspace, intake.caller.id, named["operation"],
 	)
 

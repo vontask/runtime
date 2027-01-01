@@ -5843,6 +5843,9 @@ paths:
       operationId: listInstanceBackups
       tags: [backups]
       summary: List one instance's backups.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200': {description: Backups, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPage'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -6650,6 +6653,7 @@ components:
           description: When the key stops working. Must be in the future.
     SshKeyList:
       type: object
+      x-bounded: At most 20 keys for each user.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/SshKey'}}
@@ -9876,6 +9880,7 @@ components:
         limit: {type: integer, format: int64, minimum: 0}
     QuotaPreview:
       type: object
+      x-bounded: One entry for each kind of resource.
       required: [scopeId, scopePath, principalKind, resources]
       properties:
         scopeId: {type: string, format: uuid, description: The scope whose limits and use were previewed.}
@@ -10790,6 +10795,7 @@ components:
         days: {type: integer, minimum: 1, maximum: 3650, nullable: true, description: Null removes the rule.}
     MovedDataRetentionPreview:
       type: object
+      x-bounded: The moved data of the workspace that the rule would delete.
       required: [days, count, bytes, items]
       properties:
         days: {type: integer}
@@ -10860,6 +10866,7 @@ components:
         options: {type: object, additionalProperties: {type: string}}
     Datastore:
       type: object
+      x-bounded: At most 100 scopes.
       required: [id, scopeId, ownerName, name, description, engine, endpoint, driver, scopeIds, createdAt, updatedAt]
       properties:
         id: {type: string, format: uuid}
@@ -10914,6 +10921,7 @@ components:
         updatedAt: {type: string, format: date-time}
     DatastoreOutputList:
       type: object
+      x-bounded: The outputs of one datastore.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/DatastoreOutput'}}
@@ -10954,6 +10962,7 @@ components:
         path: {type: string, minLength: 1, maxLength: 1024}
     DatastoreBinding:
       type: object
+      x-bounded: At most 100 items.
       required: [id, datastoreId, scopeId, items, createdAt, updatedAt]
       properties:
         id: {type: string, format: uuid}
@@ -10983,6 +10992,7 @@ components:
         items: {type: array, minItems: 1, items: {$ref: '#/components/schemas/DatastoreBindingItemPut'}}
     DatastoreUsage:
       type: object
+      x-bounded: At most 100000 bindings.
       required: [datastoreId, bindings, total]
       properties:
         datastoreId: {type: string, format: uuid}
@@ -11685,6 +11695,7 @@ components:
         lines: {type: array, items: {$ref: '#/components/schemas/FileLine'}, description: Lines that matched a content filter.}
     FileSearchResult:
       type: object
+      x-bounded: At most 200 matches.
       required: [path, matches, truncated, skipped, scanned]
       properties:
         path: {type: string, description: The folder that was searched. Empty for the root of the live directory or volume.}
@@ -12320,6 +12331,7 @@ components:
         failureLimit: {type: integer, minimum: 0, maximum: 100000, default: 1}
     Workflow:
       type: object
+      x-bounded: At most 50 steps and 100 targets.
       required: [id, scopeId, name, enabled, steps, targets, batchSize, failureLimit, author, createdAt, updatedAt]
       properties:
         id: {type: string, format: uuid}
@@ -12397,6 +12409,7 @@ components:
         finishedAt: {type: string, format: date-time}
     WorkflowRun:
       type: object
+      x-bounded: At most 50 steps and 100 targets, with one result for each step and instance.
       required: [id, workflowId, trigger, state, cancelling, author, total, batchSize, failureLimit, createdAt]
       properties:
         id: {type: string, format: uuid}
@@ -12471,11 +12484,13 @@ components:
         overlap: {$ref: '#/components/schemas/WorkflowOverlap'}
     WorkflowSchedulePage:
       type: object
+      x-bounded: The schedules of one workflow.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/WorkflowSchedule'}}
     WorkflowNextRuns:
       type: object
+      x-bounded: At most 20 runs.
       required: [items]
       properties:
         items:
@@ -12519,6 +12534,7 @@ components:
         instanceId: {type: string, format: uuid}
     BackupPolicy:
       type: object
+      x-bounded: The exclusion patterns of one policy.
       required: [id, name, enabled, retentionDays, retentionCount, exclude, protect, author, createdAt, updatedAt]
       properties:
         id: {type: string, format: uuid}
@@ -12568,6 +12584,7 @@ components:
         updatedAt: {type: string, format: date-time}
     BackupNextRuns:
       type: object
+      x-bounded: At most 20 runs.
       required: [items]
       properties:
         items:
@@ -12575,6 +12592,7 @@ components:
           items: {type: string, format: date-time}
     BackupPolicyList:
       type: object
+      x-bounded: The backup policies of one workspace.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/BackupPolicy'}}
@@ -12588,6 +12606,7 @@ components:
         name: {type: string}
     BackupPolicyPreview:
       type: object
+      x-bounded: The instances of one workspace.
       required: [gained, lost]
       properties:
         gained: {type: array, items: {$ref: '#/components/schemas/BackupInstanceRef'}}
@@ -12613,6 +12632,7 @@ components:
         createdAt: {type: string, format: date-time}
     BackupExemptionList:
       type: object
+      x-bounded: At most one exemption for each instance that the policy covers.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/BackupExemption'}}
@@ -12636,6 +12656,7 @@ components:
             instanceId: {type: string, format: uuid}
     Backup:
       type: object
+      x-bounded: The volumes of one instance, and the patterns that the panel recorded for one archive.
       required: [id, workspaceId, instanceId, applicationId, environmentId, source, owner, protected, state, running, author, createdAt, updatedAt]
       properties:
         id: {type: string, format: uuid}
@@ -12768,6 +12789,7 @@ components:
         reason: {type: string, minLength: 1, maxLength: 500, description: Why the restore is undone. It is recorded in the audit log.}
     BackupRestorePage:
       type: object
+      x-bounded: The newest 200 restores.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/BackupRestore'}}
@@ -12795,6 +12817,7 @@ components:
         restoreId: {type: string, format: uuid}
     BackupBatch:
       type: object
+      x-bounded: At most 5000 instances.
       required: [id, action, state, allOrNothing, author, createdAt, items]
       properties:
         id: {type: string, format: uuid}
@@ -12808,6 +12831,7 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/BackupBatchItem'}}
     BackupBatchPage:
       type: object
+      x-bounded: The newest 100 batches.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/BackupBatch'}}
@@ -12825,6 +12849,7 @@ components:
         protect: {type: boolean}
     EffectiveBackupPolicies:
       type: object
+      x-bounded: The backup policies of one workspace.
       required: [items, exempt]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/EffectiveBackupPolicy'}}
@@ -12898,6 +12923,7 @@ components:
         name: {type: string}
     AccessSummary:
       type: object
+      x-bounded: The roles of one workspace.
       required: [peopleWithoutAccess, unusedRoles, futureMemberGrants, waitingRequests, incomplete]
       properties:
         peopleWithoutAccess: {type: integer, description: Members with no direct or mapped grant.}
@@ -12915,6 +12941,7 @@ components:
         summary: {$ref: '#/components/schemas/AccessSummary'}
     AccessExport:
       type: object
+      x-bounded: The access of one workspace, because an export is complete.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/AccessFinding'}}
@@ -12994,6 +13021,7 @@ components:
         remove: {type: integer}
     AccessBulkPreview:
       type: object
+      x-bounded: The people whom at most 500 changes affect.
       required: [digest, approvalsRequired, changes, people]
       properties:
         digest: {type: string}
@@ -13002,6 +13030,7 @@ components:
         people: {type: array, items: {$ref: '#/components/schemas/AccessBulkPerson'}}
     AccessBulkResult:
       type: object
+      x-bounded: At most 500 changes, and the people whom they affect.
       required: [digest, changes, createdGrantIds, updatedGrantIds, removedGrantIds, people]
       properties:
         digest: {type: string}
@@ -13078,6 +13107,7 @@ components:
         secretAccessKey: {type: string, minLength: 1, maxLength: 1024, writeOnly: true, x-secret: true}
     ImportProfileTest:
       type: object
+      x-bounded: One entry for each step of the test.
       required: [passed, steps]
       properties:
         passed: {type: boolean}
@@ -13101,6 +13131,7 @@ components:
         updatedAt: {type: string, format: date-time}
     PanelConnectionPage:
       type: object
+      x-bounded: At most 50 connections.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/PanelConnection'}}

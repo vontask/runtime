@@ -12791,6 +12791,14 @@ type CommandInstancesParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ListInstanceBackupsParams defines parameters for ListInstanceBackups.
+type ListInstanceBackupsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // CommandInstanceParams defines parameters for CommandInstance.
 type CommandInstanceParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
@@ -16213,7 +16221,7 @@ type ClientInterface interface {
 	// ListInstanceBackups List one instance's backups.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backups (the `ListInstanceBackups` operationId).
-	ListInstanceBackups(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListInstanceBackups(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ListInstanceBackupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateInstanceBackupWithBody Back up one instance.
 	//
@@ -23232,8 +23240,8 @@ func (c *Client) GetInstanceBackupPolicies(ctx context.Context, workspaceID Work
 // ListInstanceBackups List one instance's backups.
 //
 // Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backups (the `ListInstanceBackups` operationId).
-func (c *Client) ListInstanceBackups(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListInstanceBackupsRequest(c.Server, workspaceID, instanceID)
+func (c *Client) ListInstanceBackups(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ListInstanceBackupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInstanceBackupsRequest(c.Server, workspaceID, instanceID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -39831,7 +39839,7 @@ func NewGetInstanceBackupPoliciesRequest(server string, workspaceID WorkspaceID,
 }
 
 // NewListInstanceBackupsRequest constructs an http.Request for the ListInstanceBackups method
-func NewListInstanceBackupsRequest(server string, workspaceID WorkspaceID, instanceID InstancePath) (*http.Request, error) {
+func NewListInstanceBackupsRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *ListInstanceBackupsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -39861,6 +39869,45 @@ func NewListInstanceBackupsRequest(server string, workspaceID WorkspaceID, insta
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -54417,7 +54464,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backups (the `ListInstanceBackups` operationId).
-	ListInstanceBackupsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*ListInstanceBackupsResponse, error)
+	ListInstanceBackupsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ListInstanceBackupsParams, reqEditors ...RequestEditorFn) (*ListInstanceBackupsResponse, error)
 
 	// CreateInstanceBackupWithBodyWithResponse Back up one instance.
 	//
@@ -80027,8 +80074,8 @@ func (c *ClientWithResponses) GetInstanceBackupPoliciesWithResponse(ctx context.
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backups (the `ListInstanceBackups` operationId).
-func (c *ClientWithResponses) ListInstanceBackupsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*ListInstanceBackupsResponse, error) {
-	rsp, err := c.ListInstanceBackups(ctx, workspaceID, instanceID, reqEditors...)
+func (c *ClientWithResponses) ListInstanceBackupsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ListInstanceBackupsParams, reqEditors ...RequestEditorFn) (*ListInstanceBackupsResponse, error) {
+	rsp, err := c.ListInstanceBackups(ctx, workspaceID, instanceID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

@@ -470,6 +470,10 @@ func (handler *Handler) ListBackups(
 		return
 	}
 
+	respondBackups(w, r, found, next)
+}
+
+func respondBackups(w http.ResponseWriter, r *http.Request, found []*backupRow, next *uuid.UUID) {
 	items := make([]generated.Backup, len(found))
 
 	for index, backup := range found {
@@ -497,6 +501,7 @@ func (handler *Handler) ListInstanceBackups(
 	r *http.Request,
 	workspace generated.WorkspaceID,
 	instanceID generated.InstancePath,
+	params generated.ListInstanceBackupsParams,
 ) {
 	ctx := r.Context()
 	instance := uuid.UUID(instanceID)
@@ -514,7 +519,7 @@ func (handler *Handler) ListInstanceBackups(
 		return
 	}
 
-	found, _, err := handler.listBackups(ctx, workspace, BackupFilter{InstanceID: &instance, Limit: 200})
+	before, err := httpapi.Position[uuid.UUID](params.Cursor)
 
 	if err != nil {
 		httpapi.Fail(w, r, err)
@@ -522,13 +527,17 @@ func (handler *Handler) ListInstanceBackups(
 		return
 	}
 
-	items := make([]generated.Backup, len(found))
+	found, next, err := handler.listBackups(ctx, workspace, BackupFilter{
+		InstanceID: &instance, Before: before, Limit: httpapi.Limit(params.Limit),
+	})
 
-	for index, backup := range found {
-		items[index] = backup.present()
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
 	}
 
-	httpapi.Respond(w, r, http.StatusOK, generated.BackupPage{Items: items})
+	respondBackups(w, r, found, next)
 }
 
 func (handler *Handler) CreateBackup(

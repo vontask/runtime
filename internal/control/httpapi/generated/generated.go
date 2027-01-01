@@ -12788,6 +12788,14 @@ type CommandInstancesParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ListInstanceBackupsParams defines parameters for ListInstanceBackups.
+type ListInstanceBackupsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // CommandInstanceParams defines parameters for CommandInstance.
 type CommandInstanceParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
@@ -14621,7 +14629,7 @@ type ServerInterface interface {
 	GetInstanceBackupPolicies(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
 	// ListInstanceBackups List one instance's backups.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/backups)
-	ListInstanceBackups(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
+	ListInstanceBackups(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params ListInstanceBackupsParams)
 	// CreateInstanceBackup Back up one instance.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/backups)
 	CreateInstanceBackup(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
@@ -24377,8 +24385,37 @@ func (siw *ServerInterfaceWrapper) ListInstanceBackups(w http.ResponseWriter, r 
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInstanceBackupsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListInstanceBackups(w, r, workspaceID, instanceID)
+		siw.Handler.ListInstanceBackups(w, r, workspaceID, instanceID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

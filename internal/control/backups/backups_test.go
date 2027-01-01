@@ -680,6 +680,19 @@ func TestRetentionKeepsNewestAndProtected(t *testing.T) {
 	expired := create()
 	newest := create()
 
+	listing := s.prefix + "/instances/" + s.instance.String() + "/backups?limit=2"
+	page := controltest.Expect[generated.BackupPage](t, s.root, 200, "GET", listing, nil)
+
+	if len(page.Items) != 2 || page.Items[0].ID != newest.ID || page.NextCursor == nil {
+		t.Fatalf("first page of backups: %+v", page)
+	}
+
+	page = controltest.Expect[generated.BackupPage](t, s.root, 200, "GET", listing+"&cursor="+*page.NextCursor, nil)
+
+	if len(page.Items) != 1 || page.Items[0].ID != old.ID || page.NextCursor != nil {
+		t.Fatalf("last page of backups: %+v", page)
+	}
+
 	if _, err := s.Pool.Exec(s.Context(),
 		"UPDATE backups SET created_at = now() - interval '3 days' WHERE id = ANY ($1)",
 		[]uuid.UUID{old.ID, expired.ID},
