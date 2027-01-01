@@ -134,7 +134,7 @@ func (service *Service) visibleScope(ctx context.Context, act activation) error 
 
 	var visible bool
 	err := service.pool.QueryRow(
-		ctx, query, act.Workspace, act.Scope, access.Subject(ctx), access.Allowed(ctx, access.ConfigRead),
+		ctx, query, act.Workspace, act.Scope, access.Subject(ctx),
 	).Scan(&visible)
 	if err != nil {
 		return err

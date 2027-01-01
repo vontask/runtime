@@ -15,6 +15,7 @@
     ]
   },
   "requests": {
+    "permissions": ["config.read", "operation.read", "agent.read"],
     "outboundHosts": ["status.example.com"],
     "events": [
       "deployment.finished",
