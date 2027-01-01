@@ -315,13 +315,13 @@ func (evaluator *evaluator) readUses(
 	owned *configuration.OwnedVariable,
 ) ([]use, error) {
 	statement := `
-		SELECT e.id, e.scope_id, e.environment_id, e.path, ` + access.Clause("e.scope_id", "e.environment_id", 3) + `
+		SELECT e.id, e.scope_id, e.environment_id, e.path, ` + access.ScopedClause(ctx, "e.scope_id", "e.environment_id", 3) + `
 		FROM entries e JOIN entry_versions v ON v.entry_id = e.id AND v.revision = e.revision
 		WHERE e.workspace_id = $1 AND v.secret_id = $2 AND v.secret_version IS NULL AND NOT v.deleted ORDER BY e.id`
 
 	rows, err := evaluator.source.Query(
-		ctx, statement, evaluator.target.workspace, *owned.Secret, access.Current(ctx).ID,
-		access.Roles(access.ConfigRead),
+		ctx, statement, evaluator.target.workspace, *owned.Secret, access.Subject(ctx),
+		access.Allowed(ctx, access.ConfigRead),
 	)
 
 	if err != nil {
@@ -350,10 +350,9 @@ func (handler *Handler) ListLoopCredentials(
 	workspace generated.WorkspaceID,
 	id uuid.UUID,
 ) {
-	statement := selectChanges(true) + `
-		WHERE c.workspace_id = $1 AND c.id = $2 AND ` + access.Clause("c.application_id", "c.environment_id", 3)
-
 	ctx := r.Context()
+	statement := selectChanges(true) + `
+		WHERE c.workspace_id = $1 AND c.id = $2 AND ` + access.ScopedClause(ctx, "c.application_id", "c.environment_id", 3)
 
 	var list generated.LoopCredentialList
 
@@ -362,8 +361,8 @@ func (handler *Handler) ListLoopCredentials(
 			return err
 		}
 
-		subject := access.Current(ctx).ID
-		changes, err := readChanges(ctx, tx, statement, workspace, id, subject, access.Roles(access.ConfigRead))
+		subject := access.Subject(ctx)
+		changes, err := readChanges(ctx, tx, statement, workspace, id, subject, access.Allowed(ctx, access.ConfigRead))
 
 		if err != nil {
 			return err
@@ -514,12 +513,12 @@ func nameSecret(
 ) (*generated.LoopCredentialSecret, error) {
 	statement := `
 		SELECT s.id, s.name, s.scope_id, s.environment_id FROM secrets s
-		WHERE s.workspace_id = $1 AND s.id = $2 AND ` + access.Clause("s.scope_id", "s.environment_id", 3)
+		WHERE s.workspace_id = $1 AND s.id = $2 AND ` + access.ScopedClause(ctx, "s.scope_id", "s.environment_id", 3)
 
 	found := &generated.LoopCredentialSecret{Variable: finding.variable}
 
 	rows, err := source.Query(
-		ctx, statement, workspace, *finding.owned.Secret, access.Current(ctx).ID, access.Roles(access.SecretRead),
+		ctx, statement, workspace, *finding.owned.Secret, access.Subject(ctx), access.Allowed(ctx, access.SecretRead),
 	)
 
 	if err != nil {

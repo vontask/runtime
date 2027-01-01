@@ -140,6 +140,7 @@ func (e AccessTargetKind) Valid() bool {
 const (
 	ActorKindAgent       ActorKind = "agent"
 	ActorKindIntegration ActorKind = "integration"
+	ActorKindPlugin      ActorKind = "plugin"
 	ActorKindSystem      ActorKind = "system"
 	ActorKindToken       ActorKind = "token"
 	ActorKindUnknown     ActorKind = "unknown"
@@ -152,6 +153,8 @@ func (e ActorKind) Valid() bool {
 	case ActorKindAgent:
 		return true
 	case ActorKindIntegration:
+		return true
+	case ActorKindPlugin:
 		return true
 	case ActorKindSystem:
 		return true
@@ -1614,16 +1617,16 @@ func (e EntryKind) Valid() bool {
 
 // Defines values for ExtensionKind.
 const (
-	Plugin ExtensionKind = "plugin"
-	Theme  ExtensionKind = "theme"
+	ExtensionKindPlugin ExtensionKind = "plugin"
+	ExtensionKindTheme  ExtensionKind = "theme"
 )
 
 // Valid indicates whether the value is a known member of the ExtensionKind enum.
 func (e ExtensionKind) Valid() bool {
 	switch e {
-	case Plugin:
+	case ExtensionKindPlugin:
 		return true
-	case Theme:
+	case ExtensionKindTheme:
 		return true
 	default:
 		return false

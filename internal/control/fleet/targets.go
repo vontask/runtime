@@ -44,14 +44,13 @@ func (handler *Handler) ListTargets(
 	workspaceID generated.WorkspaceID,
 	params generated.ListTargetsParams,
 ) {
+	ctx := r.Context()
 	statement := describeTargets() + `
 		WHERE t.workspace_id = $2 AND ($3::uuid IS NULL OR t.id > $3)
 			AND ($4::uuid IS NULL OR t.application_id = $4) AND ($5::uuid IS NULL OR t.environment_id = $5)
 			AND ($4 IS NOT NULL OR EXISTS (SELECT 1 FROM scopes s WHERE s.id = t.application_id AND s.archived_at IS NULL))
-			AND ` + access.Clause("t.application_id", "t.environment_id", 6) + `
+			AND ` + access.ScopedClause(ctx, "t.application_id", "t.environment_id", 6) + `
 		ORDER BY t.id LIMIT $8`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.InstanceRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -76,8 +75,8 @@ func (handler *Handler) ListTargets(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.InstanceRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.InstanceRead)
 
 	targets, err := collectRows(
 		ctx, handler.pool, scanTarget, "list targets", statement,

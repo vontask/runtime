@@ -48,7 +48,7 @@ func (handler *Handler) ListTransfers(
 
 	limit := httpapi.Limit(params.Limit)
 	finished := value(params.Finished) || params.State != nil
-	caller := access.Current(ctx).ID
+	caller := access.Subject(ctx)
 
 	found, err := collect(
 		ctx, handler.pool, scanTransfer, statement, caller, holders[0], holders[1], workspace, before, finished,

@@ -205,11 +205,11 @@ func (job *job) permit(ctx context.Context, source database.Source) error {
 				SELECT 1 FROM tokens WHERE id = $3 AND revoked_at IS NULL
 					AND (expires_at IS NULL OR expires_at > now())))
 			AND NOT EXISTS (SELECT 1 FROM unnest($2::uuid[]) AS place (id)
-				WHERE NOT ` + access.Clause("place.id", "NULL::uuid", 3) + `)`
+				WHERE NOT ` + access.ScopedClause(ctx, "place.id", "NULL::uuid", 3) + `)`
 
 	var allowed bool
 
-	roles := access.Roles(access.ConfigWrite)
+	roles := access.Allowed(ctx, access.ConfigWrite)
 	err := source.QueryRow(ctx, statement, job.author.Kind, job.scopes, job.author.ID, roles).Scan(&allowed)
 
 	if err != nil {

@@ -82,7 +82,7 @@ func (handler *Handler) GetTemplateVersion(
 		WHERE v.workspace_id = $1 AND v.template_id = $2 AND v.version = $3 AND ` + configuration.ReadableTemplate(4)
 
 	ctx := r.Context()
-	subject, roles := access.Current(ctx).ID, access.Roles(access.ConfigRead)
+	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.ConfigRead)
 
 	scan := func(row pgx.CollectableRow) (generated.TemplateVersion, error) {
 		var found generated.TemplateVersion

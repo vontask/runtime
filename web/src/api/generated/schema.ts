@@ -8329,7 +8329,7 @@ export interface components {
             name: string;
         };
         /** @enum {string} */
-        ActorKind: "user" | "token" | "agent" | "integration" | "system" | "unknown";
+        ActorKind: "user" | "token" | "agent" | "integration" | "plugin" | "system" | "unknown";
         Principal: {
             kind: components["schemas"]["SubjectKind"];
             /** Format: uuid */

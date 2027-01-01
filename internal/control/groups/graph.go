@@ -446,7 +446,7 @@ func AdmitMove(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, scope uuid.U
 // refuseCircle names the circle that a change would close. The path starts and ends with the same scope. A step that
 // the caller cannot see has no name.
 func refuseCircle(ctx context.Context, tx pgx.Tx, circle []uuid.UUID) error {
-	statement := "SELECT s.id, s.name FROM scopes s WHERE s.id = ANY ($1) AND " + access.Nameable("s", 2)
+	statement := "SELECT s.id, s.name FROM scopes s WHERE s.id = ANY ($1) AND " + access.ScopedNameable(ctx, "s", 2)
 
 	// A message with every step of a deep circle would be unreadable. The details have all of them.
 	const most = 8
@@ -457,7 +457,7 @@ func refuseCircle(ctx context.Context, tx pgx.Tx, circle []uuid.UUID) error {
 		Name string `json:"name"`
 	}
 
-	found, err := collectRows(ctx, tx, pgx.RowToStructByPos[step], statement, circle, access.Current(ctx).ID)
+	found, err := collectRows(ctx, tx, pgx.RowToStructByPos[step], statement, circle, access.Subject(ctx))
 
 	if err != nil {
 		return err

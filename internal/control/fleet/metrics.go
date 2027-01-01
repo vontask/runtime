@@ -196,8 +196,9 @@ func (handler *Handler) ListMetrics(
 	workspaceID generated.WorkspaceID,
 	params generated.ListMetricsParams,
 ) {
+	ctx := r.Context()
 	statement := metricMembers + `, readings AS (` + describeMetrics(4) + `
-			WHERE ` + metricFilter + ` AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 6) + `
+			WHERE ` + metricFilter + ` AND ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 6) + `
 		), numbers AS (
 			SELECT *, CASE WHEN state = 'fresh' THEN CASE kind WHEN 'counter' THEN rate ELSE value END END AS number
 			FROM readings
@@ -206,8 +207,6 @@ func (handler *Handler) ListMetrics(
 			count(*) FILTER (WHERE state = 'missing'), count(number), sum(number), avg(number), min(number), max(number)
 		FROM numbers WHERE $8::text IS NULL OR (name, unit, kind) > ($8, $9::text, $10::text)
 		GROUP BY name, unit, kind ORDER BY name, unit, kind LIMIT $11`
-
-	ctx := r.Context()
 
 	if err := handler.requireMembers(ctx, workspaceID, params.ScopeID); err != nil {
 		httpapi.Fail(w, r, err)
@@ -240,8 +239,8 @@ func (handler *Handler) ListMetrics(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.InstanceRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.InstanceRead)
 
 	scan := func(row pgx.CollectableRow) (summary generated.MetricSummary, err error) {
 		err = row.Scan(
@@ -289,13 +288,12 @@ func (handler *Handler) ListMetricInstances(
 	name string,
 	params generated.ListMetricInstancesParams,
 ) {
+	ctx := r.Context()
 	statement := metricMembers + `, readings AS (` + describeMetrics(4) + `
-			WHERE ` + metricFilter + ` AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 6) + `
+			WHERE ` + metricFilter + ` AND ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 6) + `
 				AND d.name = $8 AND ($9::uuid IS NULL OR i.id > $9)
 		)
 		SELECT * FROM readings WHERE $10::text IS NULL OR state = $10 ORDER BY instance_id LIMIT $11`
-
-	ctx := r.Context()
 
 	if err := handler.requireMembers(ctx, workspaceID, params.ScopeID); err != nil {
 		httpapi.Fail(w, r, err)
@@ -326,8 +324,8 @@ func (handler *Handler) ListMetricInstances(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.InstanceRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.InstanceRead)
 
 	metrics, err := collectRows(
 		ctx, handler.pool, scanMetric, "list metrics", statement, workspaceID, params.ScopeID,
@@ -359,10 +357,10 @@ func (handler *Handler) requireMembers(ctx context.Context, workspace uuid.UUID,
 		return err
 	}
 
-	statement := "SELECT s.id FROM scopes s WHERE s.workspace_id = $1 AND s.id = $3 AND " + access.Nameable("s", 2)
+	statement := "SELECT s.id FROM scopes s WHERE s.workspace_id = $1 AND s.id = $3 AND " + access.ScopedNameable(ctx, "s", 2)
 
 	_, err := collectOne(
-		ctx, handler.pool, pgx.RowTo[uuid.UUID], "scope", statement, workspace, access.Current(ctx).ID, *scope,
+		ctx, handler.pool, pgx.RowTo[uuid.UUID], "scope", statement, workspace, access.Subject(ctx), *scope,
 	)
 
 	return err
@@ -379,12 +377,12 @@ func (handler *Handler) hidesMetrics(
 		SELECT EXISTS (
 			SELECT 1 FROM instances i JOIN release_metrics d ON d.release_id = i.desired_release_id
 			WHERE ` + metricFilter + `
-				AND NOT ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 4) + `)`
+				AND NOT ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 4) + `)`
 
 	var hidden bool
 
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.InstanceRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.InstanceRead)
 	row := handler.pool.QueryRow(ctx, statement, workspace, scope, environment, principal, roles)
 
 	if err := row.Scan(&hidden); err != nil {

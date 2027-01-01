@@ -146,6 +146,10 @@ func (filter accessFilter) inquiry(subject *uuid.UUID, after *access.Pair, limit
 
 // readerAccess requires permission to read other people's access. self skips it.
 func readerAccess(ctx context.Context, source database.Source, workspace uuid.UUID) error {
+	if access.Current(ctx).Kind == access.KindPlugin {
+		return fault.Forbidden("Only a person can read the access of others.")
+	}
+
 	if err := access.Anywhere(ctx, source, workspace, access.AccessManage); err == nil {
 		return nil
 	}
@@ -154,7 +158,7 @@ func readerAccess(ctx context.Context, source database.Source, workspace uuid.UU
 	query := `SELECT count(*) > 0, coalesce(bool_or(role = 'auditor'), false)
 		FROM grants WHERE workspace_id = $1 AND subject_id = $2`
 
-	if err := source.QueryRow(ctx, query, workspace, access.Current(ctx).ID).Scan(&granted, &auditor); err != nil {
+	if err := source.QueryRow(ctx, query, workspace, access.Subject(ctx)).Scan(&granted, &auditor); err != nil {
 		return fmt.Errorf("read overview grants: %w", err)
 	}
 
@@ -180,7 +184,7 @@ func readerFull(ctx context.Context, source database.Source, workspace uuid.UUID
 	var full bool
 
 	err := source.QueryRow(
-		ctx, query, workspace, access.Current(ctx).ID, access.Roles(access.AccessManage),
+		ctx, query, workspace, access.Subject(ctx), access.Allowed(ctx, access.AccessManage),
 	).Scan(&full)
 
 	if err != nil {
@@ -206,7 +210,7 @@ func (handler *Handler) GetAccessOverview(
 
 	filter := readFilter(params)
 	filter.Reader = new(uuid.UUID)
-	*filter.Reader = access.Current(ctx).ID
+	*filter.Reader = access.Subject(ctx)
 
 	page, err := handler.readAccessPage(ctx, handler.pool, workspace, filter, params.Cursor, params.Limit, true)
 
@@ -657,10 +661,10 @@ func scopePath(info scopeInfo) string {
 
 func readScopeInfo(ctx context.Context, source database.Source, workspace uuid.UUID) (map[uuid.UUID]scopeInfo, error) {
 	statement := `
-		SELECT s.id, s.kind, s.name, scope_path(s.lineage), s.lineage, ` + access.Nameable("s", 2) + `
+		SELECT s.id, s.kind, s.name, scope_path(s.lineage), s.lineage, ` + access.ScopedNameable(ctx, "s", 2) + `
 		FROM scopes s WHERE s.workspace_id = $1`
 
-	rows, err := source.Query(ctx, statement, workspace, access.Current(ctx).ID)
+	rows, err := source.Query(ctx, statement, workspace, access.Subject(ctx))
 
 	if err != nil {
 		return nil, fmt.Errorf("read scopes for access: %w", err)
@@ -1116,8 +1120,8 @@ func readAccessSummary(
 		UnusedRoles: []generated.AccessRoleUse{}, Incomplete: !full,
 	}
 
-	reader := access.Current(ctx).ID
-	manage := access.Roles(access.AccessManage)
+	reader := access.Subject(ctx)
+	manage := access.Allowed(ctx, access.AccessManage)
 
 	if err := source.QueryRow(ctx, `
 		SELECT count(*) FROM members m
@@ -1288,7 +1292,7 @@ func (handler *Handler) ExportAccess(
 		filter.Origin = *params.Origin
 	}
 
-	reader := access.Current(ctx).ID
+	reader := access.Subject(ctx)
 	filter.Reader = &reader
 
 	var items []generated.AccessFinding

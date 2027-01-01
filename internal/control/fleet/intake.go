@@ -112,14 +112,13 @@ func (handler *Handler) ListDataImports(
 	workspaceID generated.WorkspaceID,
 	params generated.ListDataImportsParams,
 ) {
+	ctx := r.Context()
 	statement := "SELECT " + importColumns + `
 		FROM data_imports m JOIN instances i ON i.id = m.instance_id
 		WHERE m.workspace_id = $1 AND ($2::uuid IS NULL OR m.id < $2)
 			AND ($3::uuid IS NULL OR m.instance_id = $3) AND ($4::text IS NULL OR m.state = $4)
-			AND ` + access.Clause("i.application_id", "i.environment_id", 5) + `
+			AND ` + access.ScopedClause(ctx, "i.application_id", "i.environment_id", 5) + `
 		ORDER BY m.id DESC LIMIT $7`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.InstanceRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -136,8 +135,8 @@ func (handler *Handler) ListDataImports(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.InstanceRead)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.InstanceRead)
 
 	items, err := collectRows(
 		ctx, handler.pool, scanImport, "list imports", statement, workspaceID, before, params.InstanceID, params.State,

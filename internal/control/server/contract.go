@@ -151,7 +151,13 @@ func (contract *contract) limit(r *http.Request, operation *openapi3.Operation) 
 		return nil
 	}
 
-	key := "operation\n" + operation.OperationID + "\n" + access.Current(r.Context()).ID.String()
+	subject := access.Current(r.Context()).ID
+
+	if current := access.Current(r.Context()); current.Kind == access.KindPlugin && current.Caller != nil {
+		subject = current.Caller.ID
+	}
+
+	key := "operation\n" + operation.OperationID + "\n" + subject.String()
 
 	return identity.Spend(
 		r.Context(), contract.pool, identity.Budget{Key: key, Uses: expensiveUses, Span: expensiveSpan},

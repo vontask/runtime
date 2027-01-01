@@ -36,16 +36,15 @@ func (handler *Handler) ListWorkflows(
 	workspaceID uuid.UUID,
 	params generated.ListWorkflowsParams,
 ) {
+	ctx := r.Context()
 	statement := `
 		SELECT ` + workflowColumns + ` FROM workflows w
 		WHERE w.workspace_id = $1 AND ($2::uuid IS NULL OR w.id < $2)
 			AND ($3::uuid IS NULL OR EXISTS (
 				SELECT 1 FROM scopes s WHERE s.workspace_id = $1 AND s.id = w.scope_id AND $3 = ANY (s.lineage)))
 			AND ($4::bool IS NULL OR w.enabled = $4)
-			AND ` + access.Clause("w.scope_id", "NULL::uuid", 5) + `
+			AND ` + access.ScopedClause(ctx, "w.scope_id", "NULL::uuid", 5) + `
 		ORDER BY w.id DESC LIMIT $7`
-
-	ctx := r.Context()
 
 	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.ScheduleManage); err != nil {
 		httpapi.Fail(w, r, err)
@@ -62,8 +61,8 @@ func (handler *Handler) ListWorkflows(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	principal := access.Current(ctx).ID
-	roles := access.Roles(access.ScheduleManage)
+	principal := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.ScheduleManage)
 
 	rows, err := handler.pool.Query(
 		ctx, statement, workspaceID, before, params.ScopeID, params.Enabled, principal, roles, limit+1,

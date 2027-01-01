@@ -144,11 +144,11 @@ func (handler *Handler) ListQuotas(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.PolicyManage)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.PolicyManage)
 
 	statement := "SELECT " + quotaColumns + quotaFrom + `
-		WHERE q.workspace_id = $1 AND ` + access.Clause("q.scope_id", "NULL::uuid", 2) + `
+		WHERE q.workspace_id = $1 AND ` + access.ScopedClause(ctx, "q.scope_id", "NULL::uuid", 2) + `
 			AND ($4::uuid IS NULL OR q.id < $4::uuid)
 			AND ($5::uuid IS NULL OR q.scope_id = $5::uuid)
 			AND ($6::text IS NULL OR q.principal_kind = $6::text)
@@ -555,8 +555,8 @@ func (handler *Handler) PreviewQuotas(
 		return
 	}
 
-	subject := access.Current(ctx).ID
-	roles := access.Roles(access.PolicyManage)
+	subject := access.Subject(ctx)
+	roles := access.Allowed(ctx, access.PolicyManage)
 
 	var token *uuid.UUID
 	if kind == string(generated.QuotaPrincipalKindToken) {
@@ -580,7 +580,7 @@ func (handler *Handler) PreviewQuotas(
 				OR (q.principal_kind = 'user' AND $3::uuid IS NOT NULL AND q.principal_id = $3::uuid)
 				OR (q.principal_kind = 'token' AND $4::uuid IS NOT NULL AND q.principal_id = $4::uuid)
 			)
-			AND ` + access.Clause("q.scope_id", "NULL::uuid", 5) + `
+			AND ` + access.ScopedClause(ctx, "q.scope_id", "NULL::uuid", 5) + `
 		ORDER BY q.id`
 
 	rows, err := handler.pool.Query(ctx, statement, workspaceID, scopeID, owner, token, subject, roles)

@@ -25,25 +25,29 @@ import (
 )
 
 // beneath finds the instances of a group and of the groups beneath it. A group that the caller cannot see has none.
-var beneath = `
+func beneath(ctx context.Context) string {
+	return `
 	WITH RECURSIVE below (id) AS (
-		SELECT s.id FROM scopes s WHERE s.workspace_id = $1 AND s.id = $6::uuid AND ` + access.Nameable("s", 2) + `
+		SELECT s.id FROM scopes s WHERE s.workspace_id = $1 AND s.id = $6::uuid AND ` + access.ScopedNameable(ctx, "s", 2) + `
 		UNION SELECT e.child_id FROM below b JOIN group_edges e ON e.parent_id = b.id
 	), members AS MATERIALIZED (
 		SELECT DISTINCT m.instance_id FROM below b JOIN group_matches m ON m.group_id = b.id
 	)`
+}
 
 // selected keeps the instances, i, that the caller can read and that pass the filters. The parameters are the
 // workspace, the caller, their roles, the position, the scope, the group, the environment, and the instance.
-var selected = `
+func selected(ctx context.Context) string {
+	return `
 	i.workspace_id = $1 AND i.removed_at IS NULL
-	AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 2) + `
+	AND ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 2) + `
 	AND ($5::uuid IS NULL OR EXISTS (
 		SELECT 1 FROM scopes s WHERE s.id = i.application_id AND $5 = ANY (s.lineage)
 	))
 	AND ($6::uuid IS NULL OR i.id IN (SELECT instance_id FROM members))
 	AND ($7::uuid IS NULL OR i.environment_id = $7)
 	AND ($8::uuid IS NULL OR i.id = $8)`
+}
 
 func (handler *Handler) ListDiscoveredFiles(
 	w http.ResponseWriter,
@@ -51,11 +55,12 @@ func (handler *Handler) ListDiscoveredFiles(
 	workspace generated.WorkspaceID,
 	params generated.ListDiscoveredFilesParams,
 ) {
+	ctx := r.Context()
 	// The page is chosen first, so that instances with the same content are counted for its rows alone.
-	statement := beneath + `, page AS MATERIALIZED (
+	statement := beneath(ctx) + `, page AS MATERIALIZED (
 			SELECT f.*, i.application_id, i.environment_id, i.name FROM discovery_files f
 			JOIN instances i ON i.id = f.instance_id
-			WHERE f.workspace_id = $1 AND ($4::uuid IS NULL OR f.id < $4) AND ` + selected + `
+			WHERE f.workspace_id = $1 AND ($4::uuid IS NULL OR f.id < $4) AND ` + selected(ctx) + `
 				AND ($9::text IS NULL OR strpos(lower(f.path), lower($9)) > 0)
 				AND ($10::text[] IS NULL OR f.state = ANY ($10))
 				AND ($14::text[] IS NULL OR f.adoption = ANY ($14))
@@ -64,12 +69,12 @@ func (handler *Handler) ListDiscoveredFiles(
 		SELECT f.id, f.application_id, f.environment_id, f.instance_id, f.name, f.path, f.size, f.digest, f.modified_at,
 			f.first_at, f.latest_at, f.state, f.withheld, coalesce(f.expires_at > now(), false),
 			CASE WHEN f.expires_at > now() THEN f.expires_at END,
-			(SELECT d.id FROM drafts d WHERE d.id = f.draft_id AND ` + configuration.ReadableDraft(12) + `),
+			(SELECT d.id FROM drafts d WHERE d.id = f.draft_id AND ` + configuration.ReadableDraft(ctx, 12) + `),
 			(SELECT count(*) FROM instances i JOIN discovery_files o ON o.instance_id = i.id AND o.path = f.path
 				WHERE i.application_id = f.application_id AND i.environment_id = f.environment_id
 					AND i.removed_at IS NULL
 					AND (o.id = f.id OR (o.digest = f.digest AND NOT o.managed AND NOT o.gone))
-					AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 2) + `),
+					AND ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 2) + `),
 			u.state, u.code, f.adoption, f.adoption_code, f.adoption_message
 		FROM page f LEFT JOIN LATERAL (
 			SELECT nullif(r.state, 'withdrawn') AS state, r.code FROM asset_requests r
@@ -77,8 +82,6 @@ func (handler *Handler) ListDiscoveredFiles(
 				AND r.digest = f.digest
 			ORDER BY r.id DESC LIMIT 1
 		) u ON true ORDER BY f.id DESC`
-
-	ctx := r.Context()
 
 	if err := access.Reachable(ctx, handler.pool, workspace, access.InstanceRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -95,12 +98,12 @@ func (handler *Handler) ListDiscoveredFiles(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	caller := access.Current(ctx).ID
+	caller := access.Subject(ctx)
 
 	found, err := collect(
-		ctx, handler.pool, scanFile, statement, workspace, caller, access.Roles(access.InstanceRead), before,
+		ctx, handler.pool, scanFile, statement, workspace, caller, access.Allowed(ctx, access.InstanceRead), before,
 		params.ScopeID, params.GroupID, params.EnvironmentID, params.InstanceID, params.Path, params.State, limit+1,
-		caller, access.Roles(access.ConfigRead), params.Adoption,
+		caller, access.Allowed(ctx, access.ConfigRead), params.Adoption,
 	)
 
 	if err != nil {
@@ -152,14 +155,14 @@ func (handler *Handler) ListInventories(
 	workspace generated.WorkspaceID,
 	params generated.ListInventoriesParams,
 ) {
-	statement := beneath + `
+	ctx := r.Context()
+
+	statement := beneath(ctx) + `
 		SELECT v.instance_id, i.name, i.application_id, i.environment_id, v.searched_at, v.complete, v.limited, v.files,
 			v.folders, v.requested_at
 		FROM discovery_inventories v JOIN instances i ON i.id = v.instance_id
-		WHERE v.workspace_id = $1 AND ($4::uuid IS NULL OR v.instance_id > $4) AND ` + selected + `
+		WHERE v.workspace_id = $1 AND ($4::uuid IS NULL OR v.instance_id > $4) AND ` + selected(ctx) + `
 		ORDER BY v.instance_id LIMIT $9`
-
-	ctx := r.Context()
 
 	if err := access.Reachable(ctx, handler.pool, workspace, access.InstanceRead); err != nil {
 		httpapi.Fail(w, r, err)
@@ -178,8 +181,8 @@ func (handler *Handler) ListInventories(
 	limit := httpapi.Limit(params.Limit)
 
 	found, err := collect(
-		ctx, handler.pool, scanInventory, statement, workspace, access.Current(ctx).ID,
-		access.Roles(access.InstanceRead), after, params.ScopeID, params.GroupID, params.EnvironmentID,
+		ctx, handler.pool, scanInventory, statement, workspace, access.Subject(ctx),
+		access.Allowed(ctx, access.InstanceRead), after, params.ScopeID, params.GroupID, params.EnvironmentID,
 		params.InstanceID, limit+1,
 	)
 
@@ -395,20 +398,20 @@ func findFiles(
 		SELECT f.id, i.id, i.application_id, i.environment_id, f.path, f.digest, f.size, i.placement, f.state, f.withheld, f.version,
 			f.ciphertext, f.nonce, f.wrapped_key, f.key_nonce, f.key_id, f.expires_at,
 			coalesce(f.expires_at > now(), false), s.lineage,
-			$11 OR (` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 5) + `
-				AND ` + access.Clause("i.application_id", "i.environment_id", 7) + `),
-			$11 OR ` + access.Clause("i.application_id", "i.environment_id", 9) + `
+			$11 OR (` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 5) + `
+				AND ` + access.ScopedClause(ctx, "i.application_id", "i.environment_id", 7) + `),
+			$11 OR ` + access.ScopedClause(ctx, "i.application_id", "i.environment_id", 9) + `
 		FROM discovery_files f JOIN instances i ON i.id = f.instance_id JOIN scopes s ON s.id = i.application_id
 		WHERE f.workspace_id = $1 AND f.id = ANY ($2) AND i.removed_at IS NULL
-			AND ($11 OR ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 3) + `)
+			AND ($11 OR ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 3) + `)
 		ORDER BY f.id ` + locking
 
-	caller := access.Current(ctx).ID
+	caller := access.Subject(ctx)
 
 	rows, err := source.Query(
-		ctx, statement, workspace, ids, caller, access.Roles(access.InstanceRead), caller,
-		access.Roles(access.FileRead), caller, access.Roles(access.ConfigRead), caller,
-		access.Roles(access.ConfigWrite), configuration.Entrusted(ctx),
+		ctx, statement, workspace, ids, caller, access.Allowed(ctx, access.InstanceRead), caller,
+		access.Allowed(ctx, access.FileRead), caller, access.Allowed(ctx, access.ConfigRead), caller,
+		access.Allowed(ctx, access.ConfigWrite), configuration.Entrusted(ctx),
 	)
 
 	if err != nil {

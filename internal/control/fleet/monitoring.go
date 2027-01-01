@@ -30,7 +30,7 @@ type monitorPosition struct {
 
 // monitoringRows holds the CTEs shared by the overview queries. Parameters $1 to $12 are the target, filters, viewer,
 // and time limits; page queries add the cursor and limit after them.
-func monitoringRows() string {
+func monitoringRows(ctx context.Context) string {
 	return `
 		WITH RECURSIVE below (id) AS (
 			SELECT $4::uuid
@@ -83,7 +83,7 @@ func monitoringRows() string {
 			) u ON true
 		), visible AS (
 			SELECT a.* FROM assessed a JOIN instances i ON i.id = a.id
-			WHERE ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 2) + `
+			WHERE ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 2) + `
 		), ranked AS (
 			SELECT v.*,
 				CASE
@@ -120,7 +120,7 @@ func (handler *Handler) GetMonitoringOverview(
 		return
 	}
 
-	principal := access.Current(ctx).ID
+	principal := access.Subject(ctx)
 
 	scope, err := handler.monitoringScope(ctx, workspaceID, principal, params.ScopeID)
 
@@ -147,7 +147,7 @@ func (handler *Handler) GetMonitoringOverview(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	roles := access.Roles(access.InstanceRead)
+	roles := access.Allowed(ctx, access.InstanceRead)
 
 	arguments := []any{
 		workspaceID, principal, roles, scope.ID, params.ApplicationID, params.EnvironmentID, params.Provider,
@@ -240,7 +240,7 @@ func (handler *Handler) monitoringScope(
 	}
 
 	statement := `SELECT s.id, s.kind, s.name, scope_path(s.lineage) FROM scopes s
-		WHERE s.workspace_id = $1 AND s.id = $2 AND ` + access.Nameable("s", 3)
+		WHERE s.workspace_id = $1 AND s.id = $2 AND ` + access.ScopedNameable(ctx, "s", 3)
 
 	var scope generated.ScopeReference
 
@@ -290,7 +290,7 @@ func (handler *Handler) monitoringSummary(
 	arguments []any,
 	overview *generated.MonitoringOverview,
 ) error {
-	statement := monitoringRows() + `
+	statement := monitoringRows(ctx) + `
 		SELECT (SELECT count(*) FROM filtered),
 			count(*),
 			count(*) FILTER (WHERE health = 'running'),
@@ -393,7 +393,7 @@ func (handler *Handler) monitoringMembers(
 	arguments []any,
 	where string,
 ) ([]monitoringRow, error) {
-	statement := monitoringRows() + `
+	statement := monitoringRows(ctx) + `
 		SELECT r.id, r.name, r.application_id, r.environment_id, r.agent_id, r.provider, r.labels, r.state, r.health,
 			r.trusted, r.source, r.measured_at, r.cpu_millis, r.memory_bytes, r.memory_total, r.disk_bytes,
 			r.disk_total, r.received_rate, r.sent_rate, r.rank
