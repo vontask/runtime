@@ -821,12 +821,16 @@ func (r *rig) until(what string, condition func() bool) {
 
 			continue
 		}
-		delay, waiting := r.clock.nextWait()
-		if !waiting {
-			if r.waitQuiet(r.signals.watch(), condition, quietWait) {
-				return
+		delay := step
+		if r.step == 0 {
+			var waiting bool
+			delay, waiting = r.clock.nextWait()
+			if !waiting {
+				if r.waitQuiet(r.signals.watch(), condition, quietWait) {
+					return
+				}
+				delay = step
 			}
-			delay = step
 		}
 		watch := r.signals.watch()
 		fired := r.clock.advance(delay)

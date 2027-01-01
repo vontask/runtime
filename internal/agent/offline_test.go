@@ -39,33 +39,36 @@ func (r *rig) down(down bool) {
 func (r *rig) pass(duration time.Duration) {
 	r.t.Helper()
 	limit := r.clock.Elapsed() + duration
-	step, patience := r.step, r.patience
-
-	defer func() { r.step, r.patience = step, patience }()
+	step := r.step
+	patience := r.patience
 
 	if step == 0 && duration > 2*time.Minute {
-		r.step, r.patience = time.Second, 2*time.Minute
+		patience = 2 * time.Minute
 	}
-	deadline := time.Now().Add(cmp.Or(r.patience, 30*time.Second))
+	deadline := time.Now().Add(cmp.Or(patience, 30*time.Second))
 	passed := func() bool { return r.clock.Elapsed() >= limit }
 walk:
 	for !passed() {
 		if time.Now().After(deadline) {
 			r.t.Fatalf("timed out waiting until time passes\n%s", r.logs)
 		}
-		delay, waiting := r.clock.nextWait()
 		remaining := limit - r.clock.Elapsed()
-		if !waiting {
-			if r.waitQuiet(r.signals.watch(), passed, quietWait) {
-				break walk
-			}
+		delay := min(step, remaining)
+		if step == 0 {
+			var waiting bool
 			delay, waiting = r.clock.nextWait()
 			if !waiting {
-				delay = min(cmp.Or(r.step, 250*time.Millisecond), remaining)
+				if r.waitQuiet(r.signals.watch(), passed, quietWait) {
+					break walk
+				}
+				delay, waiting = r.clock.nextWait()
+				if !waiting {
+					delay = min(250*time.Millisecond, remaining)
+				}
 			}
-		}
-		if waiting && delay > remaining {
-			delay = remaining
+			if waiting && delay > remaining {
+				delay = remaining
+			}
 		}
 		watch := r.signals.watch()
 		fired := r.clock.advance(delay)
