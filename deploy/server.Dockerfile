@@ -14,6 +14,7 @@ RUN go mod download
 COPY api/ api/
 COPY cmd/ cmd/
 COPY internal/ internal/
+COPY sdk/plugin/abi/ sdk/plugin/abi/
 ARG TARGETOS TARGETARCH VERSION COMMIT
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w \
     -X github.com/vontask/runtime/internal/build.version=$VERSION \
