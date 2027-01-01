@@ -14,8 +14,8 @@ import (
 // actionName is the form of every action.
 var actionName = regexp.MustCompile(`^[a-z_]+\.[a-z_]+$`)
 
-// matching narrows records a, joined to their current scope s, to the filter in parameters 2 to 11 and 14 to 19. Parameter
-// 1 is the chain.
+// matching narrows records a, joined to their current scope s, to the filter in parameters 2 to 11 and 14 to 20.
+// Parameter 1 is the chain.
 const matching = `
 	($2::uuid IS NULL OR a.actor_id = $2 OR a.owner_id = $2)
 	AND ($3::text IS NULL OR a.actor_kind = $3)
@@ -69,17 +69,19 @@ type filter struct {
 
 	instance *uuid.UUID
 
-	// reach is what the group or instance covers. Call resolve to read it.
+	// reach is what the group covers. Call resolve to read it.
 	reach *reach
 }
 
-// arguments returns parameters 1 to 19 of a statement made from the clauses above.
+// arguments returns parameters 1 to 20 of a statement made from the clauses above.
 func (filter filter) arguments(ctx context.Context, chain uuid.UUID) []any {
-	return append([]any{
+	arguments := append([]any{
 		chain, filter.principal, filter.kind, filter.resource, filter.action, filter.outcome, filter.scope,
 		filter.environment, filter.request, filter.from, filter.to, access.Current(ctx).ID,
 		access.Roles(access.AuditRead),
 	}, filter.reach.arguments()...)
+
+	return append(arguments, filter.instance)
 }
 
 // describe names what was selected. Free text that has the form of no real value is not repeated, because it may be a

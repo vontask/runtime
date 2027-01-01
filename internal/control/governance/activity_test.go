@@ -97,7 +97,16 @@ func TestGroupActivityFollowsMembership(t *testing.T) {
 	refuse(t, outside, "not_found", get, f.prefix+"/audit?"+group, nil)
 	refuse(t, outside, "not_found", post, f.prefix+"/audit/export?"+group, nil)
 	refuse(t, f.member(t, "vic", "viewer", f.base, nil), "forbidden", get, f.prefix+"/audit?"+group, nil)
-	refuse(t, f.root, "invalid_request", get, f.prefix+"/audit?"+group+"&instanceId="+far.String(), nil)
+
+	// Both filters together select what concerns the instance as a member.
+	if both := read(f.root, group+"&instanceId="+far.String()); len(both) == 0 || both[0].about != far {
+		t.Fatalf("the member's activity is %v", both)
+	}
+
+	if both := read(f.root, group+"&instanceId="+near.String()); len(both) != 0 {
+		t.Fatalf("an instance outside the group has %v", both)
+	}
+
 	refuse(t, f.root, "invalid_request", get, f.prefix+"/audit?groupId="+f.app.String(), nil)
 
 	// An export selects the same records and says that it is a part.

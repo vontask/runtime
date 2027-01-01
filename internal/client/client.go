@@ -6770,7 +6770,7 @@ type ListAuditsParams struct {
 	// GroupID Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned.
 	GroupID *AuditGroupFilter `form:"groupId,omitempty" json:"groupId,omitempty"`
 
-	// InstanceID Return records about this instance and its operations. It cannot be combined with `groupId`.
+	// InstanceID Return records about this instance and its operations.
 	InstanceID    *AuditInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
 	EnvironmentID *EnvironmentFilter   `form:"environmentId,omitempty" json:"environmentId,omitempty"`
 	RequestID     *AuditRequestFilter  `form:"requestId,omitempty" json:"requestId,omitempty"`
@@ -6802,7 +6802,7 @@ type ExportAuditsParams struct {
 	// GroupID Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned.
 	GroupID *AuditGroupFilter `form:"groupId,omitempty" json:"groupId,omitempty"`
 
-	// InstanceID Return records about this instance and its operations. It cannot be combined with `groupId`.
+	// InstanceID Return records about this instance and its operations.
 	InstanceID    *AuditInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
 	EnvironmentID *EnvironmentFilter   `form:"environmentId,omitempty" json:"environmentId,omitempty"`
 	RequestID     *AuditRequestFilter  `form:"requestId,omitempty" json:"requestId,omitempty"`

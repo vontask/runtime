@@ -4072,7 +4072,7 @@ components:
     AuditInstanceFilter:
       name: instanceId
       in: query
-      description: Return records about this instance and its operations. It cannot be combined with `groupId`.
+      description: Return records about this instance and its operations.
       schema: {type: string, format: uuid}
     AuditRequestFilter: {name: requestId, in: query, schema: {type: string, maxLength: 100}}
     AuditFromFilter: {name: from, in: query, description: The earliest time to include., schema: {type: string, format: date-time}}
