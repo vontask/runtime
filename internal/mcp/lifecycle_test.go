@@ -192,6 +192,55 @@ func TestRolloutRollbackAndInstanceCommands(t *testing.T) {
 	admin.refuse("usage", "control", object{"kind": "application", "action": "stop", "id": "app", "environment": "live"})
 }
 
+func TestChangeHooksThroughMcp(t *testing.T) {
+	h := newHarness(t)
+
+	h.enrol()
+
+	admin := h.connect(h.token(h.root, "agent", "admin"))
+	rule := object{"kind": "http", "method": "POST", "url": "http://127.0.0.1:1/reload", "paths": []string{"a.txt"}}
+
+	admin.call("publish_draft", object{"draft": admin.draft("one",
+		object{"path": "a.txt", "content": "one"},
+		object{"kind": "workload", "document": object{
+			"image": "busybox:1.37.0", "command": []string{"sleep", "600"},
+			"hooks": object{"changes": object{"rules": object{"tide": rule}}},
+		}},
+	)})
+
+	target := object{"application": "app", "environment": "live"}
+	admin.settle("deployment", field(admin.call("deploy", target), "record", "id"))
+	admin.call("publish_draft", object{"draft": admin.draft("two", object{"path": "a.txt", "content": "two"})})
+
+	target["live"], target["changeHooks"] = true, "sometimes"
+	admin.refuse("usage", "deploy", target)
+
+	target["changeHooks"] = "deferred"
+	deployed := admin.call("deploy", target)
+
+	if field(deployed, "record", "changeHooks") != "deferred" {
+		t.Fatalf("deployment: %v", deployed)
+	}
+
+	admin.settle("deployment", field(deployed, "record", "id"))
+
+	instance := field(admin.call("find", object{"kind": "instance"})["items"].([]any)[0].(object), "id")
+	command := object{"kind": "instance", "action": "restart", "id": instance, "hooks": "pending"}
+	admin.refuse("usage", "control", command)
+
+	command["action"], command["hooks"] = "run-hooks", "named"
+	admin.refuse("invalid_request", "control", command)
+
+	command["hookNames"] = []string{"tide"}
+	started := admin.call("control", command)
+
+	if field(started, "record", "kind") != "run-hooks" {
+		t.Fatalf("operation: %v", started)
+	}
+
+	admin.settle("operation", field(started, "record", "id"))
+}
+
 func TestDeploymentApprovalThroughTheSession(t *testing.T) {
 	h := newHarness(t)
 

@@ -132,6 +132,7 @@ func (agent *machine) transmit(ctx context.Context, usages []protocol.Usage) {
 	agent.send(ctx, protocol.PathReports, protocol.Report{
 		Sequence: agent.sequence, Build: "test", Platform: "linux/amd64", Labels: map[string]string{},
 		Capacity: release.Resources{MemoryBytes: 8 << 30, CPUMillis: 8000},
+		Capabilities: []protocol.Capability{protocol.CapabilityLive, protocol.CapabilityChangeHooks},
 		Providers: []protocol.Provider{{
 			Name: "docker", Available: true,
 			Capabilities: []protocol.Capability{
