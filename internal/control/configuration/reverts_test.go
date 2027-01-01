@@ -188,7 +188,7 @@ func TestARevertHoldsOnlyWhatTheCallerMayChange(t *testing.T) {
 	for _, text := range []string{"old", "new"} {
 		f.publish(t, f.root,
 			file(f.base, "shared.txt", text), file(f.app, "own.txt", text),
-			file(f.app, "limit.txt", text, object{"mandatory": true}), file(f.far, "secret-plan.txt", text),
+			file(f.app, "limit.txt", text, object{"mandatory": true}), file(f.far, "secret-plan.txt", text, object{"credentials": object{"all": "allow"}}),
 		)
 	}
 

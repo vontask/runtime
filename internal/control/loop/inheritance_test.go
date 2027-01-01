@@ -302,7 +302,7 @@ func TestAllowedCredentials(t *testing.T) {
 
 	files = f.build(t)
 	replaced := f.edit(t, 0, "config.yml", replace(files["config.yml"], "correct-horse-battery-9", "other-Staple-clock-77"))
-	f.reach(t, replaced.ID, generated.LoopHeld, "credentials_detected")
+	f.reach(t, replaced.ID, generated.LoopHeld, "credential")
 
 	if files := f.build(t); strings.Contains(files["config.yml"], "other-Staple-clock-77") {
 		t.Error("Loop published a credential in plain text")

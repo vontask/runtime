@@ -312,12 +312,13 @@ func confirmMoves(ctx context.Context, tx pgx.Tx, moves []move) ([]move, error) 
 	return slices.DeleteFunc(moves, func(move move) bool { return !present[move.change.ID] }), err
 }
 
-// confirmChanges returns which of the changes are still as they were read. The target must be locked.
+// confirmChanges returns which of the changes are still as they were read. The target must be locked. A change whose draft
+// was published in the meantime is left to absorbDrafts, which records where it was published.
 func confirmChanges(ctx context.Context, tx pgx.Tx, changes []change) (map[uuid.UUID]bool, error) {
 	const statement = `
 		SELECT c.id FROM loop_changes c JOIN unnest($1::uuid[], $2::text[], $3::text[]) AS seen (id, state, payload)
 			ON seen.id = c.id AND seen.state = c.state AND seen.payload = c.payload
-		WHERE c.current`
+		WHERE c.current AND NOT EXISTS (SELECT 1 FROM drafts d WHERE d.id = c.draft_id AND d.state = 'published')`
 
 	ids := make([]uuid.UUID, len(changes))
 	states := make([]string, len(changes))
