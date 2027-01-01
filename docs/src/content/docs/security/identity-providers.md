@@ -36,7 +36,11 @@ some should have an account.
 ## Giving roles to groups
 
 A mapping gives everybody in one group of the provider a role in a workspace. Add it under **Settings** and **Identity
-providers**. You can only map a role whose permissions you hold yourself.
+providers**, or with the client. You can only map a role whose permissions you hold yourself.
+
+```cli
+runtime group-mapping create --provider "Company sign-in" --group web-team --role developer --scope storefront
+```
 
 Runtime compares the groups with the mappings at every sign-in through the provider. It adds roles for new groups, and
 removes those of groups that the person has left. Three consequences follow:

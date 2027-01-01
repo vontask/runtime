@@ -98,9 +98,13 @@ An instance that leaves the group loses this access at once. To find out why an 
 ## Access to one instance
 
 A role can also be granted on a single instance, for example to let somebody look after one game server. It conveys the
-same part of the role as for included members, and stays valid when the instance moves to another machine. Grant it in
-the dashboard under **Instances**, with **Give access** in the menu of the instance. The client has no command for it
-yet.
+same part of the role as for included members, and stays valid when the instance moves to another machine:
+
+```cli
+runtime instance-grant create --role operator --instance survival-production-0 --member bo@example.com
+```
+
+In the dashboard, open **Instances** and choose **Give access** in the menu of the instance.
 
 ## API tokens
 
