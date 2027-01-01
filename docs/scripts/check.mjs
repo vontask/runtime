@@ -15,14 +15,19 @@ const statuses = new Set(["available", "experimental", "planned"]);
 
 const failures = [];
 let checks = 0;
+let reported = 0;
 
 function fail(message) {
     failures.push(message);
 }
 
+// pass reports a check as failed when anything failed since the previous report.
 function pass(label, detail) {
+    const outcome = failures.length > reported ? "not ok" : "ok";
+
     checks++;
-    console.log(`ok ${checks} - ${label}${detail ? ` (${detail})` : ""}`);
+    reported = failures.length;
+    console.log(`${outcome} ${checks} - ${label}${detail ? ` (${detail})` : ""}`);
 }
 
 function walk(directory, filter) {

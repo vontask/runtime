@@ -30,11 +30,19 @@ whether the content is right, and whether this is the time to run it. Most teams
 production, and add `deployment` where the moment matters.
 
 Under an `administration` policy, creating, changing, or deleting a quota is proposed like any other administrative
-change. The dashboard offers to request approval when you try it. In the CLI, describe the change as a request:
+change. The dashboard offers to request approval when you try it. In the CLI, describe the change in a file, such as
+`quota.yaml`:
+
+```yaml
+action: quota.update
+resourceId: <quota-id>
+quotaUpdate: {limit: 20}
+```
+
+Then ask for approval:
 
 ```cli
-echo '{action: quota.update, resourceId: <quota-id>, quotaUpdate: {limit: 20}}' |
-  runtime proposal request -f - --reason "The release needs more instances"
+runtime proposal request -f quota.yaml --reason "The release needs more instances"
 ```
 
 Further options decide who counts:
