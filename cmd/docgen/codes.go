@@ -59,6 +59,7 @@ var explanations = map[string]string{
 	"secret_protected":   "The file contains secrets, which you may not reveal.",
 	"session_ended":      "The connection to the instance has ended. Open it again.",
 	"session_limit":      "Too many consoles or file views are open.",
+	"transfer_ended":     "The transfer has already finished, failed, expired, or been cancelled.",
 	"unsupported":        "The provider of the instance cannot do this.",
 	"url_credentials":    "The address contains a user or a password. Remove them.",
 	"url_invalid":        "The address is malformed.",
