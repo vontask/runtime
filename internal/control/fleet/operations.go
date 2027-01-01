@@ -17,7 +17,7 @@ const (
 	describeOperations = `
 		SELECT o.id, o.kind, o.state, o.instance_id, i.application_id, i.environment_id, o.agent_id, o.deployment_id,
 			o.release_id, o.attempt, o.max_attempts, o.cancelling, o.code, o.message, o.rolled_back, o.author_kind,
-			o.author_id, o.author_name, o.created_at, o.started_at, o.finished_at
+			o.author_id, o.author_name, o.created_at, o.started_at, o.finished_at, o.change_hooks
 		FROM operations o JOIN instances i ON i.id = o.instance_id`
 
 	recentEvents = 200
@@ -163,6 +163,8 @@ func scanOperation(row pgx.CollectableRow) (generated.Operation, error) {
 
 	author := &operation.Author
 
+	var outcomes []generated.ChangeHookOutcome
+
 	err := row.Scan(
 		&operation.ID,
 		&operation.Kind,
@@ -185,7 +187,12 @@ func scanOperation(row pgx.CollectableRow) (generated.Operation, error) {
 		&operation.CreatedAt,
 		&operation.StartedAt,
 		&operation.FinishedAt,
+		&outcomes,
 	)
+
+	if len(outcomes) > 0 {
+		operation.ChangeHooks = &outcomes
+	}
 
 	return operation, err
 }

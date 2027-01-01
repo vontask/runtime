@@ -258,15 +258,18 @@ func (e AuditOutcome) Valid() bool {
 
 // Defines values for BulkAction.
 const (
-	BulkRestart BulkAction = "restart"
-	BulkStart   BulkAction = "start"
-	BulkStop    BulkAction = "stop"
+	BulkRestart  BulkAction = "restart"
+	BulkRunHooks BulkAction = "run-hooks"
+	BulkStart    BulkAction = "start"
+	BulkStop     BulkAction = "stop"
 )
 
 // Valid indicates whether the value is a known member of the BulkAction enum.
 func (e BulkAction) Valid() bool {
 	switch e {
 	case BulkRestart:
+		return true
+	case BulkRunHooks:
 		return true
 	case BulkStart:
 		return true
@@ -403,6 +406,69 @@ func (e CapacityReasonCode) Valid() bool {
 	case CapacityReasonCodeProviderUnavailable:
 		return true
 	case CapacityReasonCodeStale:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangeHookOnFailure.
+const (
+	Rollback ChangeHookOnFailure = "rollback"
+)
+
+// Valid indicates whether the value is a known member of the ChangeHookOnFailure enum.
+func (e ChangeHookOnFailure) Valid() bool {
+	switch e {
+	case Rollback:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangeHookMode.
+const (
+	ModeAutomatic ChangeHookMode = "automatic"
+	ModeDeferred  ChangeHookMode = "deferred"
+	ModeSkip      ChangeHookMode = "skip"
+)
+
+// Valid indicates whether the value is a known member of the ChangeHookMode enum.
+func (e ChangeHookMode) Valid() bool {
+	switch e {
+	case ModeAutomatic:
+		return true
+	case ModeDeferred:
+		return true
+	case ModeSkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangeHookOutcomeState.
+const (
+	OutcomeDeferred    ChangeHookOutcomeState = "deferred"
+	OutcomeFailed      ChangeHookOutcomeState = "failed"
+	OutcomeInterrupted ChangeHookOutcomeState = "interrupted"
+	OutcomeSkipped     ChangeHookOutcomeState = "skipped"
+	OutcomeSucceeded   ChangeHookOutcomeState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ChangeHookOutcomeState enum.
+func (e ChangeHookOutcomeState) Valid() bool {
+	switch e {
+	case OutcomeDeferred:
+		return true
+	case OutcomeFailed:
+		return true
+	case OutcomeInterrupted:
+		return true
+	case OutcomeSkipped:
+		return true
+	case OutcomeSucceeded:
 		return true
 	default:
 		return false
@@ -1053,19 +1119,43 @@ func (e HookPassageState) Valid() bool {
 
 // Defines values for HookPhase.
 const (
-	Drain    HookPhase = "drain"
-	Restore  HookPhase = "restore"
-	Validate HookPhase = "validate"
+	HookPhaseChange   HookPhase = "change"
+	HookPhaseDrain    HookPhase = "drain"
+	HookPhaseRestore  HookPhase = "restore"
+	HookPhaseValidate HookPhase = "validate"
 )
 
 // Valid indicates whether the value is a known member of the HookPhase enum.
 func (e HookPhase) Valid() bool {
 	switch e {
-	case Drain:
+	case HookPhaseChange:
 		return true
-	case Restore:
+	case HookPhaseDrain:
 		return true
-	case Validate:
+	case HookPhaseRestore:
+		return true
+	case HookPhaseValidate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HookSelectionSelect.
+const (
+	SelectMatched HookSelectionSelect = "matched"
+	SelectNamed   HookSelectionSelect = "named"
+	SelectPending HookSelectionSelect = "pending"
+)
+
+// Valid indicates whether the value is a known member of the HookSelectionSelect enum.
+func (e HookSelectionSelect) Valid() bool {
+	switch e {
+	case SelectMatched:
+		return true
+	case SelectNamed:
+		return true
+	case SelectPending:
 		return true
 	default:
 		return false
@@ -1097,6 +1187,7 @@ func (e IncludedAccess) Valid() bool {
 const (
 	InstanceBatchActionReinstall InstanceBatchAction = "reinstall"
 	InstanceBatchActionRestart   InstanceBatchAction = "restart"
+	InstanceBatchActionRunHooks  InstanceBatchAction = "run-hooks"
 	InstanceBatchActionStart     InstanceBatchAction = "start"
 	InstanceBatchActionStop      InstanceBatchAction = "stop"
 )
@@ -1107,6 +1198,8 @@ func (e InstanceBatchAction) Valid() bool {
 	case InstanceBatchActionReinstall:
 		return true
 	case InstanceBatchActionRestart:
+		return true
+	case InstanceBatchActionRunHooks:
 		return true
 	case InstanceBatchActionStart:
 		return true
@@ -1121,6 +1214,7 @@ func (e InstanceBatchAction) Valid() bool {
 const (
 	InstanceCommandActionReinstall InstanceCommandAction = "reinstall"
 	InstanceCommandActionRestart   InstanceCommandAction = "restart"
+	InstanceCommandActionRunHooks  InstanceCommandAction = "run-hooks"
 	InstanceCommandActionStart     InstanceCommandAction = "start"
 	InstanceCommandActionStop      InstanceCommandAction = "stop"
 )
@@ -1131,6 +1225,8 @@ func (e InstanceCommandAction) Valid() bool {
 	case InstanceCommandActionReinstall:
 		return true
 	case InstanceCommandActionRestart:
+		return true
+	case InstanceCommandActionRunHooks:
 		return true
 	case InstanceCommandActionStart:
 		return true
@@ -1709,6 +1805,7 @@ const (
 	OperationKindReinstall OperationKind = "reinstall"
 	OperationKindRemove    OperationKind = "remove"
 	OperationKindRestart   OperationKind = "restart"
+	OperationKindRunHooks  OperationKind = "run-hooks"
 	OperationKindStart     OperationKind = "start"
 	OperationKindStop      OperationKind = "stop"
 	OperationKindTakeover  OperationKind = "takeover"
@@ -1726,6 +1823,8 @@ func (e OperationKind) Valid() bool {
 	case OperationKindRemove:
 		return true
 	case OperationKindRestart:
+		return true
+	case OperationKindRunHooks:
 		return true
 	case OperationKindStart:
 		return true
@@ -1759,6 +1858,27 @@ func (e OperationState) Valid() bool {
 	case OperationStateQueued:
 		return true
 	case OperationStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PendingHookReason.
+const (
+	PendingDeferred    PendingHookReason = "deferred"
+	PendingFailed      PendingHookReason = "failed"
+	PendingInterrupted PendingHookReason = "interrupted"
+)
+
+// Valid indicates whether the value is a known member of the PendingHookReason enum.
+func (e PendingHookReason) Valid() bool {
+	switch e {
+	case PendingDeferred:
+		return true
+	case PendingFailed:
+		return true
+	case PendingInterrupted:
 		return true
 	default:
 		return false
@@ -3247,8 +3367,11 @@ type BulkOperation struct {
 	FailureLimit int        `json:"failureLimit"`
 
 	// FinishedAt Absent until every instance has a result.
-	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
-	ID         openapi_types.UUID `json:"id"`
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+
+	// Hooks The change hooks that `run-hooks` runs.
+	Hooks *HookSelection     `json:"hooks,omitempty"`
+	ID    openapi_types.UUID `json:"id"`
 
 	// Incomplete Whether the selection had instances that the author could not read.
 	Incomplete bool `json:"incomplete"`
@@ -3272,6 +3395,9 @@ type BulkOperationCreate struct {
 
 	// FailureLimit The operation pauses when more instances than this have failed.
 	FailureLimit *int `json:"failureLimit,omitempty"`
+
+	// Hooks The change hooks that `run-hooks` runs.
+	Hooks *HookSelection `json:"hooks,omitempty"`
 
 	// Parallel Instances that are worked on at the same time.
 	Parallel *int `json:"parallel,omitempty"`
@@ -3493,6 +3619,59 @@ type Change struct {
 
 	// Workload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 	Workload *WorkloadDocument `json:"workload,omitempty"`
+}
+
+// ChangeHook defines model for ChangeHook.
+type ChangeHook struct {
+	Body *string `json:"body,omitempty"`
+
+	// Command The name of a program that the agent's own configuration allows, followed by its arguments.
+	Command *[]string          `json:"command,omitempty"`
+	Exclude *[]string          `json:"exclude,omitempty"`
+	Headers *map[string]string `json:"headers,omitempty"`
+
+	// Input One console line.
+	Input     *string              `json:"input,omitempty"`
+	Kind      HookKind             `json:"kind"`
+	Method    *string              `json:"method,omitempty"`
+	Mode      *ChangeHookMode      `json:"mode,omitempty"`
+	OnFailure *ChangeHookOnFailure `json:"onFailure,omitempty"`
+
+	// Order Which hook runs first. Hooks of the same order run by name.
+	Order *int     `json:"order,omitempty"`
+	Paths []string `json:"paths"`
+
+	// Repeatable Whether running the hook again does no harm.
+	Repeatable     *bool   `json:"repeatable,omitempty"`
+	Retries        *int    `json:"retries,omitempty"`
+	TimeoutSeconds *int    `json:"timeoutSeconds,omitempty"`
+	URL            *string `json:"url,omitempty"`
+
+	// WaitSeconds How long to wait after a success.
+	WaitSeconds *int `json:"waitSeconds,omitempty"`
+}
+
+// ChangeHookOnFailure defines model for ChangeHook.OnFailure.
+type ChangeHookOnFailure string
+
+// ChangeHookMode defines model for ChangeHookMode.
+type ChangeHookMode string
+
+// ChangeHookOutcome defines model for ChangeHookOutcome.
+type ChangeHookOutcome struct {
+	// Files How many files matched. Zero for a hook that a command selected.
+	Files int                    `json:"files"`
+	Name  string                 `json:"name"`
+	State ChangeHookOutcomeState `json:"state"`
+}
+
+// ChangeHookOutcomeState defines model for ChangeHookOutcome.State.
+type ChangeHookOutcomeState string
+
+// ChangeHooks Hooks that run when the files of a running application change.
+type ChangeHooks struct {
+	Mode  *ChangeHookMode        `json:"mode,omitempty"`
+	Rules *map[string]ChangeHook `json:"rules,omitempty"`
 }
 
 // ChangeList defines model for ChangeList.
@@ -3880,6 +4059,7 @@ type Deployment struct {
 	// AutomaticRollback Whether a failure returns the previous release by itself.
 	AutomaticRollback bool               `json:"automaticRollback"`
 	Cancelling        bool               `json:"cancelling"`
+	ChangeHooks       *ChangeHookMode    `json:"changeHooks,omitempty"`
 	CreatedAt         time.Time          `json:"createdAt"`
 	EnvironmentID     openapi_types.UUID `json:"environmentId"`
 
@@ -3924,6 +4104,10 @@ type DeploymentApproval struct {
 
 // DeploymentCreate defines model for DeploymentCreate.
 type DeploymentCreate struct {
+	ChangeHooks *ChangeHookMode `json:"changeHooks,omitempty"`
+
+	// Live Replace the files while the application keeps running. It is refused with `restart_required` when more than files changed.
+	Live      *bool              `json:"live,omitempty"`
 	ReleaseID openapi_types.UUID `json:"releaseId"`
 }
 
@@ -5071,12 +5255,15 @@ type HookKind string
 
 // HookPassage What one run of a lifecycle hook did. The event's message holds its output.
 type HookPassage struct {
-	Code         *string          `json:"code,omitempty"`
-	Kind         HookKind         `json:"kind"`
-	Milliseconds int64            `json:"milliseconds"`
-	Phase        HookPhase        `json:"phase"`
-	State        HookPassageState `json:"state"`
-	Try          int              `json:"try"`
+	Code         *string   `json:"code,omitempty"`
+	Kind         HookKind  `json:"kind"`
+	Milliseconds int64     `json:"milliseconds"`
+	Phase        HookPhase `json:"phase"`
+
+	// Rule The name of the change hook. Present with the phase `change`.
+	Rule  *string          `json:"rule,omitempty"`
+	State HookPassageState `json:"state"`
+	Try   int              `json:"try"`
 }
 
 // HookPassageState defines model for HookPassage.State.
@@ -5085,11 +5272,25 @@ type HookPassageState string
 // HookPhase defines model for HookPhase.
 type HookPhase string
 
+// HookSelection The change hooks that `run-hooks` runs.
+type HookSelection struct {
+	// Names Only with `named`.
+	Names *[]string `json:"names,omitempty"`
+
+	// Select `pending` hooks wait on the instance, and `matched` ones matched the most recent application of files.
+	Select HookSelectionSelect `json:"select"`
+}
+
+// HookSelectionSelect `pending` hooks wait on the instance, and `matched` ones matched the most recent application of files.
+type HookSelectionSelect string
+
 // Hooks Steps around an application's stop and start.
 type Hooks struct {
-	Drain    *Hook `json:"drain,omitempty"`
-	Restore  *Hook `json:"restore,omitempty"`
-	Validate *Hook `json:"validate,omitempty"`
+	// Changes Hooks that run when the files of a running application change.
+	Changes  *ChangeHooks `json:"changes,omitempty"`
+	Drain    *Hook        `json:"drain,omitempty"`
+	Restore  *Hook        `json:"restore,omitempty"`
+	Validate *Hook        `json:"validate,omitempty"`
 }
 
 // IdentityProvider defines model for IdentityProvider.
@@ -5286,7 +5487,10 @@ type InstanceAccessResult struct {
 
 // InstanceBatch defines model for InstanceBatch.
 type InstanceBatch struct {
-	Action      InstanceBatchAction  `json:"action"`
+	Action InstanceBatchAction `json:"action"`
+
+	// Hooks The change hooks that `run-hooks` runs.
+	Hooks       *HookSelection       `json:"hooks,omitempty"`
 	InstanceIds []openapi_types.UUID `json:"instanceIds"`
 }
 
@@ -5301,6 +5505,9 @@ type InstanceBatchResult struct {
 // InstanceCommand defines model for InstanceCommand.
 type InstanceCommand struct {
 	Action InstanceCommandAction `json:"action"`
+
+	// Hooks The change hooks that `run-hooks` runs.
+	Hooks *HookSelection `json:"hooks,omitempty"`
 }
 
 // InstanceCommandAction defines model for InstanceCommand.Action.
@@ -5410,13 +5617,16 @@ type InstanceMetricPage struct {
 
 // InstanceObserved defines model for InstanceObserved.
 type InstanceObserved struct {
-	Drifted    []string            `json:"drifted"`
-	Message    *string             `json:"message,omitempty"`
-	Ports      []Port              `json:"ports"`
-	Ready      bool                `json:"ready"`
-	ReleaseID  *openapi_types.UUID `json:"releaseId,omitempty"`
-	ReportedAt *time.Time          `json:"reportedAt,omitempty"`
-	StartedAt  *time.Time          `json:"startedAt,omitempty"`
+	Drifted []string `json:"drifted"`
+	Message *string  `json:"message,omitempty"`
+
+	// PendingHooks Change hooks that wait for somebody to run them.
+	PendingHooks *[]PendingHook      `json:"pendingHooks,omitempty"`
+	Ports        []Port              `json:"ports"`
+	Ready        bool                `json:"ready"`
+	ReleaseID    *openapi_types.UUID `json:"releaseId,omitempty"`
+	ReportedAt   *time.Time          `json:"reportedAt,omitempty"`
+	StartedAt    *time.Time          `json:"startedAt,omitempty"`
 
 	// State `pending` has no agent, `unknown` has no recent report, and every other value came from the agent.
 	State InstanceState `json:"state"`
@@ -6244,6 +6454,9 @@ type Operation struct {
 	Author     Actor `json:"author"`
 	Cancelling bool  `json:"cancelling"`
 
+	// ChangeHooks What became of each change hook that matched the files or that a command selected.
+	ChangeHooks *[]ChangeHookOutcome `json:"changeHooks,omitempty"`
+
 	// Code The stable failure code.
 	Code          *string             `json:"code,omitempty"`
 	CreatedAt     time.Time           `json:"createdAt"`
@@ -6325,6 +6538,15 @@ type PatchMatch = json.RawMessage
 
 // PatchOperation defines model for PatchOperation.
 type PatchOperation = json.RawMessage
+
+// PendingHook defines model for PendingHook.
+type PendingHook struct {
+	Name   string            `json:"name"`
+	Reason PendingHookReason `json:"reason"`
+}
+
+// PendingHookReason defines model for PendingHook.Reason.
+type PendingHookReason string
 
 // Permission defines model for Permission.
 type Permission string

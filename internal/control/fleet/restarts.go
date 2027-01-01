@@ -216,8 +216,14 @@ func (handler *Handler) CommandInstances(
 	items := make([]generated.InstanceOutcome, 0, len(body.InstanceIds))
 	action := generated.InstanceCommandAction(body.Action)
 
+	if _, err := CheckSelection(action, body.Hooks); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
 	for _, instance := range body.InstanceIds {
-		item, err := handler.CommandMember(ctx, workspaceID, instance, action, params.IdempotencyKey)
+		item, err := handler.CommandMember(ctx, workspaceID, instance, action, body.Hooks, params.IdempotencyKey)
 
 		if err != nil {
 			httpapi.Fail(w, r, err)
@@ -238,6 +244,7 @@ func (handler *Handler) CommandMember(
 	workspace uuid.UUID,
 	instance uuid.UUID,
 	action generated.InstanceCommandAction,
+	hooks *generated.HookSelection,
 	key *string,
 ) (generated.InstanceOutcome, error) {
 	if key != nil {
@@ -248,7 +255,7 @@ func (handler *Handler) CommandMember(
 	var operation generated.Operation
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		operation, err = handler.queueCommand(ctx, tx, workspace, instance, action, key)
+		operation, err = handler.queueCommand(ctx, tx, workspace, instance, action, hooks, key)
 
 		return err
 	})

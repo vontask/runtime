@@ -624,7 +624,10 @@ func (review *review) contrast(
 	after release.Manifest,
 	content map[string][]byte,
 ) (difference, error) {
-	workload, err := json.Marshal(after.Workload)
+	applied := after.Workload
+	applied.Hooks.Changes = nil
+
+	workload, err := json.Marshal(applied)
 
 	if err != nil {
 		return difference{}, fmt.Errorf("encode workload: %w", err)
@@ -632,9 +635,13 @@ func (review *review) contrast(
 
 	altered := compareVariables(before.Variables, after.Variables)
 
+	// Change hooks of the new release apply, and a difference in them alone changes nothing that runs.
+	running, wanted := before.Workload, after.Workload
+	running.Hooks.Changes, wanted.Hooks.Changes = nil, nil
+
 	// An upgrade runs before every release that defines one starts, which needs a stopped application.
 	change := difference{
-		restarts: !reflect.DeepEqual(before.Workload, after.Workload) || after.Workload.Upgrade != nil ||
+		restarts: !reflect.DeepEqual(running, wanted) || after.Workload.Upgrade != nil ||
 			mentions(workload, altered),
 	}
 

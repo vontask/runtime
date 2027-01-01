@@ -6985,6 +6985,64 @@ export interface components {
             drain?: components["schemas"]["Hook"];
             validate?: components["schemas"]["Hook"];
             restore?: components["schemas"]["Hook"];
+            changes?: components["schemas"]["ChangeHooks"];
+        };
+        /** @description Hooks that run when the files of a running application change. */
+        ChangeHooks: {
+            mode?: components["schemas"]["ChangeHookMode"];
+            rules?: {
+                [key: string]: components["schemas"]["ChangeHook"];
+            };
+        };
+        ChangeHook: {
+            kind: components["schemas"]["HookKind"];
+            /** @description The name of a program that the agent's own configuration allows, followed by its arguments. */
+            command?: string[];
+            url?: string;
+            method?: string;
+            headers?: {
+                [key: string]: string;
+            };
+            body?: string;
+            /** @description One console line. */
+            input?: string;
+            timeoutSeconds?: number;
+            /** @description How long to wait after a success. */
+            waitSeconds?: number;
+            /** @description Whether running the hook again does no harm. */
+            repeatable?: boolean;
+            retries?: number;
+            /** @enum {string} */
+            onFailure?: "rollback";
+            mode?: components["schemas"]["ChangeHookMode"];
+            /** @description Which hook runs first. Hooks of the same order run by name. */
+            order?: number;
+            paths: string[];
+            exclude?: string[];
+        };
+        /** @enum {string} */
+        ChangeHookMode: "skip" | "automatic" | "deferred";
+        /** @description The change hooks that `run-hooks` runs. */
+        HookSelection: {
+            /**
+             * @description `pending` hooks wait on the instance, and `matched` ones matched the most recent application of files.
+             * @enum {string}
+             */
+            select: "pending" | "matched" | "named";
+            /** @description Only with `named`. */
+            names?: string[];
+        };
+        ChangeHookOutcome: {
+            name: string;
+            /** @enum {string} */
+            state: "succeeded" | "failed" | "interrupted" | "skipped" | "deferred";
+            /** @description How many files matched. Zero for a hook that a command selected. */
+            files: number;
+        };
+        PendingHook: {
+            name: string;
+            /** @enum {string} */
+            reason: "deferred" | "failed" | "interrupted";
         };
         Hook: {
             kind: components["schemas"]["HookKind"];
@@ -7010,7 +7068,7 @@ export interface components {
         /** @enum {string} */
         HookKind: "command" | "http" | "console";
         /** @enum {string} */
-        HookPhase: "drain" | "validate" | "restore";
+        HookPhase: "drain" | "validate" | "restore" | "change";
         Rollout: {
             /** @description How many failed instances stop a deployment. The default is 1. */
             failureThreshold?: number;
@@ -7146,6 +7204,7 @@ export interface components {
             rollbackOf?: string;
             /** @description Whether the files are replaced while the application keeps running. */
             live: boolean;
+            changeHooks?: components["schemas"]["ChangeHookMode"];
             progress: components["schemas"]["DeploymentProgress"];
             /** @description Progress on each instance. Present only when reading one deployment. */
             steps?: components["schemas"]["DeploymentStep"][];
@@ -7175,6 +7234,12 @@ export interface components {
         DeploymentCreate: {
             /** Format: uuid */
             releaseId: string;
+            /**
+             * @description Replace the files while the application keeps running. It is refused with `restart_required` when more than files changed.
+             * @default false
+             */
+            live?: boolean;
+            changeHooks?: components["schemas"]["ChangeHookMode"];
         };
         /**
          * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
@@ -7986,6 +8051,8 @@ export interface components {
             reportedAt?: string;
             ports: components["schemas"]["Port"][];
             drifted: string[];
+            /** @description Change hooks that wait for somebody to run them. */
+            pendingHooks?: components["schemas"]["PendingHook"][];
         };
         InstancePage: {
             items: components["schemas"]["Instance"][];
@@ -7993,11 +8060,13 @@ export interface components {
         };
         InstanceCommand: {
             /** @enum {string} */
-            action: "start" | "stop" | "restart" | "reinstall";
+            action: "start" | "stop" | "restart" | "reinstall" | "run-hooks";
+            hooks?: components["schemas"]["HookSelection"];
         };
         InstanceBatch: {
             /** @enum {string} */
-            action: "start" | "stop" | "restart" | "reinstall";
+            action: "start" | "stop" | "restart" | "reinstall" | "run-hooks";
+            hooks?: components["schemas"]["HookSelection"];
             instanceIds: string[];
         };
         InstanceBatchResult: {
@@ -8287,7 +8356,7 @@ export interface components {
             changed: number;
         };
         /** @enum {string} */
-        BulkAction: "start" | "stop" | "restart";
+        BulkAction: "start" | "stop" | "restart" | "run-hooks";
         /** @description An instance matches when it meets every criterion present. */
         BulkFilter: {
             applicationIds?: string[];
@@ -8342,6 +8411,7 @@ export interface components {
         };
         BulkOperationCreate: {
             action: components["schemas"]["BulkAction"];
+            hooks?: components["schemas"]["HookSelection"];
             selection: components["schemas"]["BulkSelection"];
             digest: string;
             /**
@@ -8369,6 +8439,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             action: components["schemas"]["BulkAction"];
+            hooks?: components["schemas"]["HookSelection"];
             state: components["schemas"]["BulkState"];
             /** @description Why it paused although nobody asked for that. Either `failure_limit` or `author_refused`. */
             code?: string;
@@ -8700,7 +8771,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        OperationKind: "deploy" | "start" | "stop" | "restart" | "reinstall" | "takeover" | "remove" | "erase";
+        OperationKind: "deploy" | "start" | "stop" | "restart" | "reinstall" | "takeover" | "remove" | "erase" | "run-hooks";
         Crash: {
             id: string;
             /** Format: uuid */
@@ -8805,6 +8876,8 @@ export interface components {
             code?: string;
             message?: string;
             rolledBack: boolean;
+            /** @description What became of each change hook that matched the files or that a command selected. */
+            changeHooks?: components["schemas"]["ChangeHookOutcome"][];
             author: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;
@@ -8882,6 +8955,8 @@ export interface components {
         /** @description What one run of a lifecycle hook did. The event's message holds its output. */
         HookPassage: {
             phase: components["schemas"]["HookPhase"];
+            /** @description The name of the change hook. Present with the phase `change`. */
+            rule?: string;
             kind: components["schemas"]["HookKind"];
             /** @enum {string} */
             state: "started" | "succeeded" | "failed";

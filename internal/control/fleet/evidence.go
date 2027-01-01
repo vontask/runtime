@@ -441,12 +441,12 @@ func knownAction(action string) bool {
 	if kind, found := strings.CutPrefix(action, protocol.ActionOperation); found {
 		return slices.Contains([]protocol.Kind{
 			protocol.KindDeploy, protocol.KindStart, protocol.KindStop, protocol.KindRestart, protocol.KindRemove,
-			protocol.KindErase, protocol.KindReinstall, protocol.KindTakeover,
+			protocol.KindErase, protocol.KindReinstall, protocol.KindTakeover, protocol.KindRunHooks,
 		}, protocol.Kind(kind))
 	}
 
 	if phase, found := strings.CutPrefix(action, protocol.ActionHook); found {
-		return slices.Contains(release.ListPhases(), phase)
+		return phase == release.PhaseChange || slices.Contains(release.ListPhases(), phase)
 	}
 
 	if name, found := strings.CutPrefix(action, protocol.ActionProcedure); found {

@@ -77,6 +77,9 @@ type rollout struct {
 	// live is whether the application keeps running while its files are replaced.
 	live bool
 
+	// hooks is the mode chosen for change hooks, or nil.
+	hooks *generated.ChangeHookMode
+
 	// revision is the newest one when the deployment was requested.
 	revision int64
 }
@@ -193,7 +196,7 @@ func loadRollout(ctx context.Context, tx pgx.Tx, owner *target) (*rollout, error
 	const statement = `
 		SELECT id, release_id, state, cancelling, message, (settings ->> 'maxUnavailable')::int, author_kind,
 			coalesce(author_id, '00000000-0000-0000-0000-000000000000'), author_name, kind, failure_threshold,
-			automatic_rollback, previous_release_id, rollback_of, live, head_revision
+			automatic_rollback, previous_release_id, rollback_of, live, head_revision, change_hooks
 		FROM deployments
 		WHERE workspace_id = $1 AND application_id = $2 AND environment_id = $3 AND state IN ('pending', 'running')`
 
@@ -216,6 +219,7 @@ func loadRollout(ctx context.Context, tx pgx.Tx, owner *target) (*rollout, error
 		&current.origin,
 		&current.live,
 		&current.revision,
+		&current.hooks,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
