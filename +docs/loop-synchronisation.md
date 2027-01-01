@@ -231,6 +231,27 @@ origins as further authors. The revision records the origin `loop`, the instance
 Where a policy asks for an approval, Loop proposes that draft. While the proposal is open, its changes and files stay
 attached to the proposed draft, including after a direct publication of them was refused for the approval.
 
+### Interrupted work
+
+Writing a draft, publishing or proposing it, and recording the result are separate transactions. A server can stop, or
+fail temporarily, between any two of them. What was committed by then is enough for any server to finish the work:
+
+- **Trying to publish proposed content** moves it from the draft under review to an open draft. The content stays
+  `proposed`, so the next reconciliation first returns it to the draft of its proposal and then applies whatever was
+  decided about that proposal in the meantime. Only an open draft that was published keeps it.
+- **A draft names only what it contains.** Before Loop writes a draft again, everything else leaves it. Publishing the
+  draft therefore never marks a change or file as published that was not in it.
+- **A proposal that already holds exactly the current content** is attached to that content without being written again,
+  so its approvals still count.
+- **A claim that expired** belonged to a server that stopped, and makes its target due. This also completes a person's
+  decision whose draft was written, published, or proposed before the server stopped.
+- **When a server starts, and every hour,** targets become due that hold `pending` changes or waiting files although
+  nothing would look at them again. Earlier versions could leave such rows behind.
+
+A reconciliation that fails for a reason unrelated to the changes is repeated after a minute, then after twice as long
+each time, up to an hour. Each step confirms the claim in its own transaction, so several servers can recover the same
+target without publishing or proposing anything twice.
+
 ## Amending patches
 
 A live edit says something about the keys that changed and nothing about the rest of the file. Loop therefore stores

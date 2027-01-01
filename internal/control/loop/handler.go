@@ -158,6 +158,8 @@ func (handler *Handler) Run(ctx context.Context) {
 
 	defer review.Stop()
 
+	handler.resumeStranded(ctx)
+
 	for {
 		for ctx.Err() == nil {
 			worked, err := handler.ReconcileNext(ctx)
@@ -184,7 +186,15 @@ func (handler *Handler) Run(ctx context.Context) {
 			if err := handler.PruneChanges(ctx); err != nil && ctx.Err() == nil {
 				handler.logger.WarnContext(ctx, "Old live changes could not be pruned.", "error", err)
 			}
+
+			handler.resumeStranded(ctx)
 		}
+	}
+}
+
+func (handler *Handler) resumeStranded(ctx context.Context) {
+	if err := handler.ResumeChanges(ctx); err != nil && ctx.Err() == nil {
+		handler.logger.WarnContext(ctx, "Stranded live changes could not be resumed.", "error", err)
 	}
 }
 
