@@ -216,7 +216,7 @@ function BrandingEditor({saved}: {readonly saved: Schema<"Branding">}): ReactEle
 
     return (
         <>
-            <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(26rem,33rem)] xl:items-start">
+            <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:items-start 2xl:grid-cols-[minmax(0,40rem)_minmax(0,1fr)]">
                 <form
                     className="min-w-0"
                     onSubmit={event => {
@@ -416,7 +416,7 @@ function BrandingEditor({saved}: {readonly saved: Schema<"Branding">}): ReactEle
                     </div>
                 </form>
 
-                <div className="min-w-0 xl:sticky xl:top-5">
+                <div className="min-w-0 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto xl:pr-1">
                     <Section
                         title="Live preview"
                         note="Both themes update as you type, before anything is saved."

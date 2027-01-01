@@ -44,7 +44,8 @@ function logoFor(
     light: Schema<"BrandingImage"> | undefined,
     dark: Schema<"BrandingImage"> | undefined,
 ): Schema<"BrandingImage"> | undefined {
-    return scheme === "dark" ? (dark ?? light) : (light ?? dark);
+    // A logo drawn for one background can be invisible on the other, so only the matching one is used.
+    return scheme === "dark" ? dark : light;
 }
 
 /**
@@ -60,16 +61,7 @@ export function BrandLogo({size = "frame", className = ""}: BrandLogoProps): Rea
     if (size === "rail") {
         return (
             <span className={`flex flex-col items-center gap-1 ${className}`}>
-                {logo !== undefined && failedURL !== logo.url ? (
-                    <img
-                        src={logo.url}
-                        alt=""
-                        onError={() => setFailedURL(logo.url)}
-                        className="max-h-10 max-w-[64px] object-contain"
-                    />
-                ) : (
-                    <BrandMark />
-                )}
+                <BrandMark />
                 <span className="max-w-full truncate text-[10px] leading-3 text-rail-mute">
                     {branding.shortName}
                 </span>
