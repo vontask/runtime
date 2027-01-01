@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {Query, QueryClient, QueryObserver} from "@tanstack/react-query";
 import {afterEach, beforeEach, describe, expect, it, vi, type MockInstance} from "vitest";
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {describe, expect, it} from "vitest";
 
 import {buildTree, checkAccess, holdsAnywhere, indexAccess, reachesIncluded, type ScopeNode} from "@/api/access";

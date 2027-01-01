@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {describe, expect, it, vi} from "vitest";
 
 import {ApiError, collect, createKey, settle, unwrap} from "@/api/client";

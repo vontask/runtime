@@ -2470,8 +2470,25 @@ async function open(page: Page, screen: Screen, size: keyof typeof SIZES): Promi
     }
 
     await screen.act?.(page, size);
-    await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(350);
+    await settle(page);
+}
+
+/** Waits for fonts and finite animations to finish before a screen is measured or captured. */
+async function settle(page: Page): Promise<void> {
+    await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+        const finite = (): Animation[] => document.getAnimations().filter(animation => {
+            const timing = animation.effect?.getComputedTiming();
+
+            return timing?.iterations !== Infinity && animation.playState === "running";
+        });
+
+        await Promise.all(finite().map(animation => animation.finished.catch(() => undefined)));
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        await Promise.all(finite().map(animation => animation.finished.catch(() => undefined)));
+    });
 }
 
 for (const [size, viewport] of Object.entries(SIZES) as [keyof typeof SIZES, typeof SIZES.desktop][]) {
@@ -2487,7 +2504,11 @@ for (const [size, viewport] of Object.entries(SIZES) as [keyof typeof SIZES, typ
 
                     await open(page, screen, size);
 
-                    await page.screenshot({path: `${OUTPUT}/${size}-${theme}/${screen.name}.png`});
+                    // Infinite animations, such as spinners, have no final frame, so freeze them for the capture.
+                    await page.screenshot({
+                        animations: "disabled",
+                        path: `${OUTPUT}/${size}-${theme}/${screen.name}.png`,
+                    });
 
                     const overflow = await page.evaluate(() =>
                         document.documentElement.scrollWidth - document.documentElement.clientWidth);

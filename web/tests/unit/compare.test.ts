@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {expect, it} from "vitest";
 
 import {compareContents, type Contents} from "@/features/releases/compare";

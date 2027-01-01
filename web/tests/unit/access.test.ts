@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {describe, expect, it} from "vitest";
 
 import {buildTree, checkAccess, listApplications, traceLineage, type Grants} from "@/api/access";

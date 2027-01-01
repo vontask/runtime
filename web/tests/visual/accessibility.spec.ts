@@ -38,6 +38,27 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
     throw new Error("Tab never reached the target.");
 }
 
+/** Waits for a scroll from the given place to begin and then stop changing for three frames. */
+async function settleScroll(target: Locator, start: number): Promise<void> {
+    await target.evaluate(async (element, began) => {
+        let previous = began;
+        let still = 0;
+
+        for (let count = 0; count < 180; count++) {
+            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+            const current = element.scrollTop;
+
+            still = current !== began && current === previous ? still + 1 : 0;
+            previous = current;
+
+            if (still >= 3) {
+                return;
+            }
+        }
+    }, start);
+}
+
 /** Whether the focused element is drawn differently enough to be found. */
 async function expectOutline(page: Page): Promise<void> {
     const width: number = await page.evaluate(() => {
@@ -259,7 +280,7 @@ test.describe("with forced colours", () => {
 
         await expect(page.getByRole("button", {name: /DATABASE_PASSWORD/})).toHaveCSS("outline-style", "solid");
 
-        await page.screenshot({path: "../.data/screenshots/forced-colours.png"});
+        await page.screenshot({animations: "disabled", path: "../.data/screenshots/forced-colours.png"});
     });
 
     test("keeps borders around fields and dialogs", async ({page}) => {
@@ -273,7 +294,7 @@ test.describe("with forced colours", () => {
         await expect(dialog.getByLabel("Name")).toHaveCSS("border-top-width", "1px");
         await expect(dialog.getByLabel("Name")).toHaveCSS("outline-style", "solid");
 
-        await page.screenshot({path: "../.data/screenshots/forced-colours-dialog.png"});
+        await page.screenshot({animations: "disabled", path: "../.data/screenshots/forced-colours-dialog.png"});
     });
 });
 
@@ -299,11 +320,14 @@ test("holds the output still for a reader, and returns to the newest from the ke
     await expect(page.getByText("Autosave finished")).toBeInViewport();
     await tabTo(page, log);
     await expectOutline(page);
+
+    const start = await log.evaluate(element => element.scrollTop);
+
     await page.keyboard.press("PageUp");
     await expect(page.getByText("Paused")).toBeVisible();
 
     // The browser scrolls smoothly for a key, so the place is known only once that has ended.
-    await page.waitForTimeout(500);
+    await settleScroll(log, start);
 
     const top = await log.evaluate(element => element.scrollTop);
 
