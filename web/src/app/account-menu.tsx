@@ -3,6 +3,8 @@ import {useNavigate} from "@tanstack/react-router";
 import type {ReactElement} from "react";
 
 import {signOut} from "@/api/client";
+import {safeModeUrl} from "@/features/extensions/safe-mode";
+import {useThemePreview} from "@/features/extensions/theme/theme-provider";
 import {Button} from "@/ui/button";
 import {Divider, Heading, Item, Menu} from "@/ui/menu";
 import {useToast} from "@/ui/toast";
@@ -13,6 +15,7 @@ import {useWorkspace} from "./workspace";
 export function AccountMenu(): ReactElement {
     const {slug, principal} = useWorkspace();
     const [theme, setThemeChoice] = useTheme();
+    const {endPreview} = useThemePreview();
     const client = useQueryClient();
     const navigate = useNavigate();
     const announce = useToast();
@@ -20,6 +23,8 @@ export function AccountMenu(): ReactElement {
     const departure = useMutation({
         mutationFn: signOut,
         onSuccess: async address => {
+            endPreview();
+
             if (address !== undefined) {
                 location.assign(address);
 
@@ -56,6 +61,9 @@ export function AccountMenu(): ReactElement {
                     Account and password
                 </Item>
             )}
+            <Item icon="warning" onSelect={() => window.location.assign(safeModeUrl(window.location.href))}>
+                Open safe mode
+            </Item>
             <Item icon="leave" onSelect={() => departure.mutate()}>Sign out</Item>
         </Menu>
     );

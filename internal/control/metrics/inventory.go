@@ -138,6 +138,21 @@ var gauges = []counted{
 		name: "runtime_audit_records_unsealed", help: "Audit records that wait to be sealed.",
 		query: "SELECT '', count(*) FROM audit_queue",
 	},
+	{
+		name: "runtime_extension_activations", help: "Plugin activations by state.", label: "state",
+		values: []string{"pending_approval", "active", "update_pending", "degraded", "disabled"},
+		query:  "SELECT state, count(*) FROM extension_activations GROUP BY 1",
+	},
+	{
+		name: "runtime_extension_event_deliveries", help: "Plugin event deliveries by state.", label: "state",
+		values: []string{"pending", "delivered", "failed"},
+		query:  "SELECT state, count(*) FROM extension_event_deliveries GROUP BY 1",
+	},
+	{
+		name: "runtime_extension_schedule_occurrences", help: "Plugin schedule occurrences by state.", label: "state",
+		values: []string{"pending", "running", "succeeded", "failed", "skipped", "cancelled"},
+		query:  "SELECT state, count(*) FROM extension_schedule_occurrences GROUP BY 1",
+	},
 }
 
 // Inventory reports the state of the whole installation. Every replica reports the same numbers.
