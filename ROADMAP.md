@@ -167,7 +167,10 @@ API responses from the full test suite finds no secret values.
 - [x] Filesystem permissions, container identities, and isolation between instances on one machine
 - [x] Enrolment that can be repeated safely after a lost response
 - [x] Agent credentials protected with each platform's own facilities
-- [ ] Signed agent updates with an independent recovery path
+- [ ] **Implemented:** Signed agent updates with an independent recovery path, as
+  [runtime-updates.md](+docs/runtime-updates.md) defines. Tests with their own signatures replace a real agent in its
+  container while an application keeps running, interrupt the updater at every stage, and refuse altered releases. Not
+  yet run with a release that GitHub attested, because none has been published
 
 **Complete when** injected failures at every promotion step and control-plane, agent, and network interruptions during
 each operation end in a complete release with unmanaged files unchanged.
@@ -348,7 +351,10 @@ recorded as intentionally different, and simulated concurrent edits converge wit
 - [ ] Incremental operation beside the reference implementation
 - [ ] Runtime deploys Vontask services and Oceanias Discord bots
 - [ ] Runtime deploys Oceanias game servers through Pterodactyl
-- [ ] Runtime updates its own components with an independent recovery path
+- [ ] **Partial:** Runtime updates its own components with an independent recovery path. The server and agents are
+  updated by channel, pin, policy, and maintenance window, from the dashboard, API, and CLI. The real server was replaced
+  on PostgreSQL and returned to its database after a failed migration. Missing are a run with a published release, and
+  updates of the updater and CLI themselves, which are done by hand
 
 **Complete when** the selected production workloads have run on Runtime through deployment, rollback, machine failure,
 and Loop use, and the reference implementation is no longer needed for them.
@@ -366,7 +372,8 @@ and Loop use, and the reference implementation is no longer needed for them.
 **Beta**
 
 - [ ] Milestones 9 to 13 complete
-- [ ] Compatibility range between servers and agents enforced and tested
+- [ ] **Partial:** Compatibility range between servers and agents enforced and tested. The range is enforced, and an
+  agent outside of it can still be updated. It contains one protocol so far, so no two different ones have been tested
 - [ ] Security review with consequential findings resolved
 - [ ] Signed Windows binaries, checked against Microsoft Defender before publication
 - [ ] Load and soak results published with their workload

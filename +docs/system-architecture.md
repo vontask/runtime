@@ -48,7 +48,7 @@ while servers run.
 
 ```text
 api/                 OpenAPI document, the source of the public contract
-cmd/                 runtime, runtime-agent, and runtime-server entry points
+cmd/                 runtime, runtime-agent, runtime-server, and runtime-updater entry points
 internal/release     manifest format shared by server and agent
 internal/protocol    agent wire format, and the channel that carries sessions
 internal/ledger      audit chain, signatures, and export format, no I/O beyond streams
@@ -59,6 +59,8 @@ internal/capture     live changes in terms of their template, without secrets, n
 internal/sensitive   recognition of credentials, and templates that hold references instead, no I/O
 internal/discovery   rules, limits, and kinds of files that no release owns, no I/O
 internal/deploy      crash-safe release promotion on a filesystem
+internal/update      release manifest, its verification, and the files shared with an updater
+internal/updater     journalled replacement of one component, and the drivers for containers and programs
 internal/agent       agent process and its providers
   transfer           transfers on an agent, with their journal and the ends that each purpose supplies
 internal/telemetry   Prometheus registry and listener shared by server and agent

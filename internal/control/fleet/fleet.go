@@ -109,6 +109,9 @@ type Options struct {
 	// Deliveries stores credentials that policy bundles asked for. Without it, none are accepted.
 	Deliveries Observations
 
+	// Updates exchanges updates with agents. Without it, agents are updated by hand.
+	Updates Observations
+
 	// Policies supplies policy bundles. Without it, agents have none.
 	Policies Policies
 
@@ -168,6 +171,8 @@ type Handler struct {
 
 	deliveries Observations
 
+	updates Observations
+
 	policies Policies
 
 	obligations Obligations
@@ -214,6 +219,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		transfers:     options.Transfers,
 		inventories:   options.Inventories,
 		observations:  options.Observations,
+		updates:       options.Updates,
 		deliveries:    options.Deliveries,
 		policies:      options.Policies,
 		obligations:   options.Obligations,

@@ -92,6 +92,7 @@ func New(api *client.Client, options Options) *sdk.Server {
 	link.monitoring()
 	link.quotas()
 	link.exploring()
+	link.updates()
 
 	return server
 }

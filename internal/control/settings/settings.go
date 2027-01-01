@@ -16,6 +16,8 @@ import (
 	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/control/sftp"
 	"github.com/vontask/runtime/internal/control/transfers"
+	"github.com/vontask/runtime/internal/update"
+	"github.com/vontask/runtime/internal/update/trust"
 )
 
 const masterLength = 32
@@ -93,7 +95,26 @@ type Settings struct {
 	// Metrics is the TCP address that serves Prometheus metrics to anybody who can reach it, or empty to serve none.
 	Metrics string
 
+	// Mailbox is shared with the updater, or nil when there is none.
+	Mailbox *update.Mailbox
+
+	// Updates is where releases are looked for and how they are verified. Load sets the official repository.
+	Updates Updates
+
 	Level slog.Level
+}
+
+// Updates is how the control plane learns about releases.
+type Updates struct {
+	Source update.Source
+
+	Verifier *trust.Verifier
+
+	// Version takes the place of the version of this build in tests.
+	Version string
+
+	// Interval is the time between two looks at the state of a run. Zero keeps the default.
+	Interval time.Duration
 }
 
 // Load reads variables through lookup, normally os.Getenv, and reports every problem at once.
@@ -137,7 +158,7 @@ func Load(lookup func(string) string) (Settings, error) {
 		problems = append(problems, err)
 	}
 
-	if settings.Proxies, err = trust(lookup("RUNTIME_TRUSTED_PROXIES")); err != nil {
+	if settings.Proxies, err = readRoots(lookup("RUNTIME_TRUSTED_PROXIES")); err != nil {
 		problems = append(problems, err)
 	}
 
@@ -210,6 +231,16 @@ func Load(lookup func(string) string) (Settings, error) {
 		}
 	}
 
+	settings.Mailbox = update.NewMailbox(lookup(update.DirectoryVariable))
+	settings.Updates.Source = update.NewRemote()
+
+	// Renewals of the root of trust stay in memory, because the server owns no directory for them.
+	settings.Updates.Verifier, err = trust.NewVerifier("")
+
+	if err != nil {
+		problems = append(problems, err)
+	}
+
 	settings.Assets = assets
 	settings.Storage = storage
 	settings.Origin = origin
@@ -231,9 +262,9 @@ func locate(address string) (*url.URL, error) {
 	return origin, nil
 }
 
-// trust refuses a network that contains every address, because then any caller could choose the address they appear to
+// readRoots refuses a network that contains every address, because then any caller could choose the address they appear to
 // have.
-func trust(list string) ([]netip.Prefix, error) {
+func readRoots(list string) ([]netip.Prefix, error) {
 	networks, err := allow("RUNTIME_TRUSTED_PROXIES", list)
 
 	for _, network := range networks {

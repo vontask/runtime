@@ -79,7 +79,7 @@ you are changing.
 - [`+docs/public-documentation.md`](+docs/public-documentation.md): the documentation for users in `docs/`, its checks, and publication.
 - [`+docs/mcp-server.md`](+docs/mcp-server.md): the MCP server's boundary, tools, results, and client setup.
 - [`+docs/release-management.md`](+docs/release-management.md): versions, tags, and published artifacts.
-- [`+docs/updates.md`](+docs/updates.md): updates of the control plane and agents, their verification, and recovery.
+- [`+docs/runtime-updates.md`](+docs/runtime-updates.md): updates of the control plane and agents, their verification, and recovery.
 - [`+docs/regression-catalogue.md`](+docs/regression-catalogue.md): failures from the reference implementation that must not return.
 - [`+docs/migration-considerations.md`](+docs/migration-considerations.md): mapping from the reference implementation.
 

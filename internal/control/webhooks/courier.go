@@ -300,7 +300,7 @@ func (courier *Courier) collect(ctx context.Context, claimed job) error {
 				WHEN 'agent' THEN (
 					SELECT CASE WHEN a.revoked_at IS NOT NULL THEN 'revoked'
 						WHEN a.reported_at IS NULL OR a.reported_at <= now() - make_interval(secs => $5) THEN 'offline'
-						WHEN a.protocol IS DISTINCT FROM $6 THEN 'incompatible' ELSE 'online' END
+						WHEN NOT coalesce(a.protocol = ANY ($6), false) THEN 'incompatible' ELSE 'online' END
 					FROM agents a WHERE a.id = e.resource_id
 				)
 			END
@@ -333,7 +333,7 @@ func (courier *Courier) collect(ctx context.Context, claimed job) error {
 
 		rows, err := tx.Query(
 			ctx, read, claimed.workspace, transaction, number, collectLimit, protocol.ReportDeadline.Seconds(),
-			protocol.Version,
+			protocol.Supported(),
 		)
 
 		if err != nil {

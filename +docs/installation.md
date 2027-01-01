@@ -182,8 +182,44 @@ keep the old agent's credentials revoked.
 
 ## Upgrade
 
-Before upgrading, take a control-plane backup and confirm the master key and asset store are recoverable. Change
-`RUNTIME_VERSION` to the next published pre-release and recreate the server and agents:
+Before upgrading, take a control-plane backup and confirm the master key and asset store are recoverable.
+
+### With an updater
+
+An updater verifies a release, replaces one component, and returns to the previous version when the new one does not
+work. [runtime-updates.md](runtime-updates.md) defines what it guarantees. Start it beside the server and the agent:
+
+```sh
+docker compose -f deploy/compose.yaml --profile updates up --detach
+docker compose -f deploy/compose.yaml --profile agent --profile agent-updates up --detach
+```
+
+Each updater holds the Docker socket, which is equivalent to root access on the machine. It has no network listener and
+changes only the container whose label names it. It writes the installed image to `.env` beside the Compose file, so a
+later `docker compose up` keeps the version. An administrator of the installation then updates from the dashboard or
+with the client:
+
+```sh
+runtime update check
+runtime update preview
+runtime update start
+```
+
+For standalone programs, run `runtime-updater server` or `runtime-updater agent` as the service instead of the program
+itself. `RUNTIME_UPDATER_DIRECTORY` names a directory that only the updater can write to. At its first start the updater
+installs the program that lies beside it. It passes its environment to that program and stops it when it is stopped
+itself. `runtime-updater -help` lists the settings.
+
+If PostgreSQL runs on another machine, read [what the copy of the database needs](runtime-updates.md#database) first.
+Create its role with `CREATEDB` and make it the owner of the database, or choose an `external` backup for each update.
+
+The updater and the command-line client are updated by hand, as
+[runtime-updates.md](runtime-updates.md#installations) explains.
+
+### By hand
+
+Without an updater, change `RUNTIME_VERSION` to the next published release and recreate the server and agents. Remove
+`RUNTIME_SERVER_IMAGE` and `RUNTIME_AGENT_IMAGE` from `.env` if an updater wrote them, because they take precedence:
 
 ```sh
 docker compose -f deploy/compose.yaml pull
@@ -192,7 +228,8 @@ docker compose -f deploy/compose.yaml up --detach
 
 The server runs forward migrations at startup. Rolling upgrades across several control-plane replicas are not yet
 supported; keep one server during an upgrade. Never edit an applied migration or move a published tag. If an upgrade
-fails, restore the prior version and its matching database backup; do not run an older server against a newer schema.
+fails, restore the prior version and its matching database backup. An older server refuses to start against a newer
+schema and exits with `schema_newer`.
 
 ## Operator checklist
 

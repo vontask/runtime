@@ -41,7 +41,8 @@ var gauges = []counted{
 	{
 		name: "runtime_agents", help: "Agents that have not been revoked, by state.", label: "state",
 		values: []string{"online", "offline", "incompatible"},
-		query: `SELECT CASE WHEN protocol IS NOT NULL AND protocol <> ` + strconv.Itoa(protocol.Version) + ` THEN 'incompatible'
+		query: `SELECT CASE WHEN protocol IS NOT NULL AND protocol NOT BETWEEN ` +
+			strconv.Itoa(protocol.Minimum) + ` AND ` + strconv.Itoa(protocol.Version) + ` THEN 'incompatible'
 				WHEN reported_at > now() - interval '` + strconv.Itoa(int(protocol.ReportDeadline.Seconds())) + ` seconds'
 				THEN 'online' ELSE 'offline' END, count(*)
 			FROM agents WHERE revoked_at IS NULL GROUP BY 1`,

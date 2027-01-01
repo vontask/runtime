@@ -15,7 +15,6 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
-	"github.com/vontask/runtime/internal/protocol"
 )
 
 const monitoringAttentionLimit = 10
@@ -32,8 +31,6 @@ type monitorPosition struct {
 // monitoringRows holds the CTEs shared by the overview queries. Parameters $1 to $12 are the target, filters, viewer,
 // and time limits; page queries add the cursor and limit after them.
 func monitoringRows() string {
-	version := fmt.Sprintf("%d", protocol.Version)
-
 	return `
 		WITH RECURSIVE below (id) AS (
 			SELECT $4::uuid
@@ -67,10 +64,10 @@ func monitoringRows() string {
 					WHEN o.state = 'managed' THEN 'managed'
 					WHEN o.state = 'pending' THEN 'pending'
 					ELSE 'unknown' END AS health,
-				coalesce(a.revoked_at IS NULL AND a.protocol = ` + version + ` AND a.reported_at > $11, false) AS reporting,
-				coalesce(a.revoked_at IS NULL AND a.protocol = ` + version + ` AND a.reported_at > $11
+				coalesce(a.revoked_at IS NULL AND ` + protocolCondition() + ` AND a.reported_at > $11, false) AS reporting,
+				coalesce(a.revoked_at IS NULL AND ` + protocolCondition() + ` AND a.reported_at > $11
 					AND u.agent_id IS NOT DISTINCT FROM f.agent_id, false) AS trusted,
-				coalesce(a.revoked_at IS NULL AND a.protocol = ` + version + ` AND a.reported_at > $11
+				coalesce(a.revoked_at IS NULL AND ` + protocolCondition() + ` AND a.reported_at > $11
 					AND u.measured_at > $12 AND u.agent_id IS NOT DISTINCT FROM f.agent_id, false) AS measure_fresh,
 				coalesce(u.source, '') AS source, coalesce(u.measured_at, 'epoch') AS measured_at,
 				u.cpu_millis, u.memory_bytes, u.memory_total, u.disk_bytes, u.disk_total, u.received_rate, u.sent_rate

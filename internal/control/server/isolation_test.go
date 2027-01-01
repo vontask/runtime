@@ -66,9 +66,9 @@ var itemised = []string{
 // was used.
 var (
 	passing = []string{
-		"agent_channels", "audits", "audit_chains", "audit_checkpoints", "audit_positions", "audit_queue",
+		"agent_channels", "agent_updaters", "audits", "audit_chains", "audit_checkpoints", "audit_positions", "audit_queue",
 		"audit_repeats", "audit_seals", "event_horizon", "events", "goose_db_version", "known_browsers",
-		"server_replicas", "sessions", "sign_in_flows", "usage_points", "usage_windows",
+		"server_replicas", "sessions", "sign_in_flows", "update_checks", "usage_points", "usage_windows",
 	}
 
 	usage = []string{"last_used_at", "last_seen_at"}

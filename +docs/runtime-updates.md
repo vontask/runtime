@@ -1,4 +1,4 @@
-# Updates
+# Runtime Updates
 
 Runtime updates its control plane, which contains the dashboard, and its agents through one system. Administrators of
 the installation choose what it follows, and a separate program on each machine, the updater, replaces the component
@@ -33,8 +33,9 @@ Every component has an updater of its own beside it. It knows one component and 
 finish or undo a replacement. A component without an updater continues to work. Runtime then shows what is available and
 how to update by hand.
 
-The command-line client is distributed with every release too. It has no service to keep alive, so it verifies and
-replaces its own file when a person asks for it. The SDK is a Go module and is updated by the module system.
+The updater does not replace itself, and the command-line client does not either. Both are distributed with every
+release and are updated by hand, as [Installations](#installations) explains. The SDK is a Go module and is updated by
+the module system.
 
 ## Channels and versions
 
@@ -93,7 +94,7 @@ A release contains `release.json`, which describes everything that an update nee
 
 `numbers` exists because branches number migrations in separate ranges. A database can lack a migration below its
 highest one, which the level alone would hide. The release workflow derives the protocol and migrations from the built
-source, never from a file that somebody has to remember.
+source, never from a file that somebody has to remember. `cmd/manifest` writes the file.
 
 ## Verification
 
@@ -119,6 +120,8 @@ Each updater verifies it again with its own code and download, so a compromised 
 genuine, newer release is installed.
 
 The Sigstore root of trust is compiled in and renewed through Sigstore's own update protocol when that can be reached.
+Tests sign their releases with an authority of their own. Only code that runs as a Go test can create a verifier that
+trusts it, and no setting selects another root.
 
 **What this does not prove.** It proves which workflow built a release from which commit, and not that the code is free
 of faults. Whoever can push a tag to the repository can build a release. An attacker who controls the network can withhold
@@ -141,8 +144,10 @@ A request that has any other member, an invalid version, or an older one is refu
 reads an address, image, digest, path, or command from it. Repeating an ID does nothing. Requests are limited in size
 and are read without following links.
 
-The component passes the journal on: a server stores it, and an agent delivers it with its reports. While the component
-is down, the journal stays in the directory and arrives later.
+The component passes the journal on: a server stores it, and an agent delivers it with `POST /agent/v1/updates`. While
+the component is down, the journal stays in the directory and arrives later. The journal contains no output of a
+program, which goes only to the log of the updater. Commands that an agent suggests for a recovery are not shown to
+anybody, because a compromised machine could use them against an administrator.
 
 The updater controls the container engine or starts programs, so it is as powerful as whoever owns the component on that
 machine. It holds no database password. Work on the database is done by the release's own server program, which has
@@ -183,16 +188,36 @@ elsewhere, and the result says so.
 Migrations only go forwards. When a release has any that the database lacks, a run needs a recovery point:
 
 - **`automatic`** copies the database on the same PostgreSQL server after the previous server has stopped. The copy is
-  complete only after its migrations and the rows of its tables have been compared with the original. It needs the right
-  to create databases, no other connection, and as much free space as the database occupies. The preview checks the
-  right and shows the size. If the copy cannot be made, the update fails before any migration.
+  complete only after its migrations and the number of rows in each table have been compared with the original. If the
+  copy cannot be made, the update fails before any migration.
 - **`external`** relies on a backup that an administrator vouches for, for example at a provider without the right to
-  create databases. If a migration or the trial fails, Runtime leaves the server stopped and gives the instructions for
-  a restoration. Only a person can choose it.
+  create databases. If a migration or the trial fails, Runtime puts the previous version in place, which refuses to
+  start with `schema_newer` until somebody has restored that backup, and then starts by itself. Only a person can choose
+  it.
 
 The copy protects against a failed update. It is no backup, because it shares the disk of the original. Take one of the
-database, assets, and master key as [installation.md](installation.md#backups) describes. The copy is deleted after the
-configured number of days or when the next one is taken.
+database, assets, and master key as [installation.md](installation.md#backups) describes.
+
+**The database can be on another machine.** The copy is a second database named `<database>_update_<time>`, which
+PostgreSQL creates from the first one with `CREATE DATABASE ... TEMPLATE`. Runtime sends only SQL statements through
+`RUNTIME_DATABASE_URL`. It needs no client tools, no access to the files of PostgreSQL, and no space for the copy on the
+machine of the server or updater. The machine of the database has to provide the following:
+
+| Requirement | Reason | Checked |
+| --- | --- | --- |
+| `CREATEDB`, and ownership of the database | To create, rename, and remove the copy | By the preview, which is blocked with `snapshot_unavailable` and names the `external` choice |
+| A connection to the database `postgres` or `template1` | A database cannot be copied or renamed from inside | When the copy is made |
+| A direct connection, or a pool that keeps one session for each client | The statements cannot run through a pool for transactions | When the copy is made |
+| No other connection to the database, such as that of a monitoring tool | PostgreSQL copies only an unused database. Runtime waits up to 30 seconds | When the copy is made |
+| Free space for the size of the database, and as much again for its write-ahead log | The copy is complete, and PostgreSQL logs it | **No.** PostgreSQL does not report its free space, so the preview shows the size for a person to compare |
+
+If one of the later checks fails, the previous version continues with the unchanged database. PostgreSQL removes what it
+had copied when the disk is full.
+
+**At most one copy exists.** Before an update makes its copy, it removes that of an earlier update, which has been
+committed by then. After a failed update no copy remains: it either became the database again or is removed. Otherwise
+the server deletes the copy after `snapshotDays`, 7 by default. Copies in other storage are outside of this, and belong
+to the `external` choice.
 
 **The commit is the point of no return.** From then on the new server accepts changes, and returning to the copy would
 lose them. Runtime never does so by itself. A person can restore the copy or a backup and accepts that loss.
@@ -220,8 +245,10 @@ Before the control plane is replaced, the protocol of every agent that is not re
 release. Otherwise the run is blocked with `agents_incompatible`: update those agents first, or go through an
 intermediate release. An agent that is offline counts as well. An administrator who no longer needs one revokes it.
 
-An agent whose protocol the server refuses nevertheless learns which version to install. The request for this has a
-fixed format that no protocol version changes, so a machine that returns after a long absence is not stranded.
+An agent whose protocol the server refuses nevertheless learns which version to install. `POST /agent/v1/updates` has a
+fixed format that no protocol version changes, so a machine that returns after a long absence is not stranded. The agent
+sends its version and the status of its updater, with `silent` when the updater has stopped writing, and receives the
+version to install or nothing.
 
 **Batches.** A run replaces at most `batchSize` agents at once. The next batch begins when all of them have succeeded
 and stayed healthy for the settling time. After `failureLimit` failures the run stops, and a restored agent counts as a
@@ -251,11 +278,12 @@ delays the replacement up to the drain limit, after which the agent's update fai
 The updater for containers changes only containers that carry the label naming it, and only to the two official image
 repositories. In `.env` it writes only the variable for the image of its component and preserves everything else.
 
-**The updater itself** is updated last, in a step of its own after the component has been committed, so that one fault
-cannot take both. The new updater first proves that it can read the journal and settings. In containers the new version
-replaces the old one from a temporary container, which puts the old one back if the new one does not report. A
-standalone updater keeps the previous program beside it. If the service manager cannot start the new one, the component
-is down and a person has to put the previous program back.
+**The updater itself is updated by hand**, while no replacement runs. One program that replaced itself could take the
+component and its recovery with it. An older updater installs newer releases as long as it knows the format of their
+manifest, and refuses one that it does not know without changing anything. The overview shows the version of each
+updater. In containers, set `RUNTIME_VERSION` and start the updater's service again. For standalone programs, replace
+the file `runtime-updater` and restart its service. The component stops and starts with it. The command-line client is
+replaced in the same way, and has no service.
 
 ## Failures
 
@@ -264,9 +292,9 @@ is down and a person has to put the previous program back.
 | A release cannot be obtained or verified | Yes, nothing was changed | Reads the reason. Never installs it by hand |
 | The new version does not start or is not healthy, without migrations | Yes, the previous version runs | Reports the fault, and resumes with a later release |
 | The same with migrations and the `automatic` copy | Yes, the database returns to the copy | The same |
-| The same with an `external` backup | **No** | Restores that backup, then starts the previous version |
+| The same with migrations and an `external` backup | **No** | Restores that backup. The previous version then starts by itself |
 | The machine or updater stops at any stage | Yes, when the updater starts again | Nothing |
-| The disk of the database is full while it is copied | Yes, the previous version runs | Frees space |
+| The database cannot be copied, for example because its disk is full | Yes, the previous version runs | Removes the cause, or chooses an `external` backup |
 | A fault appears after the commit | **No** | Installs a later release, or restores and loses later changes |
 | The master key, database, or storage is lost | **No** | Follows [installation.md](installation.md#restore-and-recovery) |
 | The updater is damaged | **No** | Starts the component by hand, and installs the updater again |
@@ -288,13 +316,13 @@ ones. There is no exemption for an agent, since one that stays behind would soon
 - **Overrides.** There are none. A blocker is resolved and never ignored.
 - **Audit.** The installation's log records changes of settings, checks, and the start, pause, resumption, cancellation,
   and end of a run, as `update.*`. A run that the policy started has the actor `system`. The update of an agent is
-  recorded as `agent.updated` in the log of its workspace.
+  recorded as `agent.update_finished` in the log of its workspace.
 - **Events.** Each workspace receives `runtime.update_changed` with the ID of the run when the state of the run or of
   the control plane changes, and `agent.update_changed` for its own agents. Changed settings and a newly available release
   are announced as `runtime.update_settings_changed` and `runtime.update_available`. None of them carries details.
 - **Interfaces.** The API has the operations below `/updates`, and the CLI the group `runtime update`. The MCP server
-  has a tool that reads the state, and reaches everything else through `call_api`. An `external` backup can be chosen
-  only by a person.
+  has the tool `read_updates`, and reaches everything else through `call_api`. An API token never administers the
+  installation, so these operations need the session of a user. An `external` backup can be chosen only by a person.
 
 While the control plane is replaced, its API does not answer or returns `updating`. A client that follows a run treats
 both as progress and asks again until the run has ended.

@@ -6,14 +6,16 @@ A release is made only by pushing a `v*` tag. Commits on `main` and passing buil
 
 - [Versions](#versions) - **Mandatory:** Accepted tags and how binaries identify themselves.
 - [Publishing](#publishing) - **Mandatory:** What a tag produces and what stays manual.
-- [Updates](#updates) - **Reference:** Where the use of releases by installations is defined.
+- [Runtime updates](#runtime-updates) - **Reference:** Where the use of releases by installations is defined.
 - [Failed releases](#failed-releases) - **Mandatory:** Recovery without reusing a published version.
 - [Self-hosted installation](#self-hosted-installation) - **Reference:** The Compose example and its operator duties.
 
 ## Versions
 
-Tags are semantic versions with a `v` prefix and no build metadata. Only pre-releases such as `v0.1.0-alpha.1` are
-accepted. The workflow rejects any other tag before it builds anything.
+Tags are semantic versions with a `v` prefix and no build metadata. A tag is either a plain version such as `v1.2.3` or
+ends in `-alpha.N`, `-beta.N`, or `-rc.N`, where `N` starts at 1. The workflow rejects any other tag before it builds
+anything. The version alone decides the channel, as [runtime-updates.md](runtime-updates.md#channels-and-versions)
+defines.
 
 A release binary reports the tag without the `v`. A build from a checkout reports `0.0.0-dev+<commit>`, followed by
 `.dirty` when the working tree had changes.
@@ -22,29 +24,32 @@ A release binary reports the tag without the `v`. A build from a checkout report
 
 The tag runs the whole of continuous integration first. It then produces:
 
-- Archives of `runtime`, `runtime-agent`, and `runtime-server` for Linux, Windows, and macOS on amd64 and arm64.
+- Archives of `runtime`, `runtime-agent`, `runtime-server`, and `runtime-updater` with the dashboard, for Linux, Windows,
+  and macOS on amd64 and arm64.
 - `checksums.txt` and an SPDX software bill of materials.
 - Build provenance and SBOM attestations, verifiable with `gh attestation verify <file> --repo vontask/runtime`.
-- `ghcr.io/vontask/runtime-server` and `ghcr.io/vontask/runtime-agent` for linux/amd64 and linux/arm64, tagged with the
-  version only. No `latest` tag moves.
-- A **draft** GitHub pre-release holding the files.
+- `ghcr.io/vontask/runtime-server`, `ghcr.io/vontask/runtime-agent`, and `ghcr.io/vontask/runtime-updater` for
+  linux/amd64 and linux/arm64, tagged with the version only. No `latest` tag moves.
+- `release.json`, which describes the release to updaters, and its attestation `release.json.sigstore.json`.
+- A **draft** GitHub release holding the files, marked as a pre-release unless the version is stable.
 
 Images are pushed before anyone reviews the draft. Publishing the draft is a manual step after its contents and
 [roadmap](../ROADMAP.md) claims have been checked for that exact commit. The release notes repeat the breaking changes
-from `api/breaking.yaml` and name what is deprecated.
+from `api/breaking.yaml` and name what is deprecated. Installations see nothing before that, and an automatic policy can
+install the release as soon as it is published. No release has been made with this workflow yet, so its manifest and
+attestation have been verified only with releases that tests sign themselves.
 
 After publishing, run `task contract:accept` on `main` and commit the result, so that later changes to the API are
 compared with this version. `api-compatibility.md` explains the check. Changes that reached `main` after the tag have to
 be left out: run the task on the tagged commit, copy the two files, and acknowledge again what later commits break.
 
-## Updates
+## Runtime Updates
 
-[updates.md](updates.md) defines the release manifest, how an installation verifies a release, and how it is installed.
+[runtime-updates.md](runtime-updates.md) defines the release manifest, how an installation verifies a release, and how it is installed.
 
 ## Failed releases
 
-Rerun failed jobs for a transient failure. If the source must change, delete the draft and use the next pre-release
-number. Never move or reuse a tag: images and attestations may already identify it.
+Rerun failed jobs for a transient failure. If the source must change, delete the draft and use the next number. Never move or reuse a tag: images and attestations may already identify it.
 
 ## Self-hosted installation
 

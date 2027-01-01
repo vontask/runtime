@@ -236,6 +236,10 @@ func sample(reference *openapi3.SchemaRef) any {
 	case schema.Type.Is("array"):
 		return []any{sample(schema.Items)}
 	case schema.Type.Is("integer"):
+		if schema.Min != nil {
+			return max(1, int(*schema.Min))
+		}
+
 		return 1
 	case schema.Type.Is("boolean"):
 		return false

@@ -11,6 +11,7 @@ never contain configuration, so the receiver reads the details through the API w
 - [Failing endpoints](#failing-endpoints) - **Mandatory:** When a webhook is disabled, and how to resume it.
 - [Attention](#attention) - **Mandatory:** Problems with live changes that somebody should look at.
 - [Agents](#agents) - **Mandatory:** When an agent is announced as offline or online.
+- [Runtime updates](#runtime-updates) - **Reference:** Updates of the control plane and agents.
 - [Approvals](#approvals) - **Mandatory:** How an outside system learns of a pending decision and records one.
 - [Management](#management) - **Mandatory:** Permissions, policies, limits, and permitted addresses.
 
@@ -103,6 +104,18 @@ nothing. The announced state is stored with the agent and changes in the transac
 also an audit record by `system`. Several servers therefore announce each change once. A server judges silence only after
 it has run, and reached the database without a pause, for 90 seconds. Revoked agents and agents that never reported are
 not announced. There is one event for an agent and none for its instances.
+
+## Runtime updates
+
+| Event | Meaning |
+| --- | --- |
+| `runtime.update_available` | A newer release was verified and can be installed |
+| `runtime.update_changed` | A run, or the replacement of the control plane, changed its state |
+| `runtime.update_settings_changed` | An administrator changed the channel, pin, policy, or windows |
+| `agent.update_changed` | The replacement of an agent in this workspace changed its state |
+
+The first three concern the installation and are therefore sent to every workspace. None of them carries details, since
+only an administrator of the installation may read them. `runtime-updates.md` defines the runs.
 
 ## Approvals
 

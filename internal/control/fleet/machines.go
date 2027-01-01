@@ -404,7 +404,7 @@ func loadMachines(
 			&host.bound,
 		)
 
-		host.compatible = version != nil && *version == protocol.Version
+		host.compatible = version != nil && protocol.Accepts(*version)
 		host.fresh = host.compatible && host.reported != nil && host.reported.After(freshAfter(now))
 
 		return host, err
@@ -432,10 +432,15 @@ const (
 		LEFT JOIN instance_observations o ON o.instance_id = i.id AND o.agent_id = i.agent_id`
 )
 
+// protocolCondition is true while this server understands agent a.
+func protocolCondition() string {
+	return fmt.Sprintf("a.protocol BETWEEN %d AND %d", protocol.Minimum, protocol.Version)
+}
+
 // reachCondition is true while an instance's agent reports and its provider answers. The parameter holds the result of
 // freshAfter.
 func reachCondition(position int) string {
-	return "coalesce(a.revoked_at IS NULL AND a.protocol = " + strconv.Itoa(protocol.Version) +
+	return "coalesce(a.revoked_at IS NULL AND " + protocolCondition() +
 		" AND a.reported_at > $" + strconv.Itoa(position) + " AND p.available, false)"
 }
 

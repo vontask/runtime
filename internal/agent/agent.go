@@ -21,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/outbound"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/update"
 )
 
 const (
@@ -106,6 +107,9 @@ type Settings struct {
 
 	Substitute deploy.Substitute
 
+	// Mailbox is shared with the updater of this agent, or nil when there is none.
+	Mailbox *update.Mailbox
+
 	Clock Clock
 
 	Transport http.RoundTripper
@@ -163,6 +167,7 @@ type Agent struct {
 	admission admission
 	audience  audience
 	supplies  *supplies
+	valve     valve
 
 	// testifying allows one evidence request at a time.
 	testifying sync.Mutex
@@ -373,6 +378,10 @@ func (agent *Agent) Run(ctx context.Context) error {
 
 	agent.pledge()
 
+	if err := agent.prove(ctx); err != nil {
+		return nil //nolint:nilerr // Only the end of ctx interrupts a trial.
+	}
+
 	// Shutdown must not cancel renewals and results of operations that are still finishing.
 	work, abandon := context.WithCancel(context.WithoutCancel(ctx))
 
@@ -396,6 +405,7 @@ func (agent *Agent) Run(ctx context.Context) error {
 	background.Go(func() { agent.glance(work) })
 	background.Go(func() { agent.relay(work) })
 	background.Go(func() { agent.oblige(work) })
+	background.Go(func() { agent.mediate(work) })
 
 	// An unfinished transfer continues after the next start, so shutdown does not wait for one.
 	background.Go(func() { agent.exchange(ctx) })
@@ -590,7 +600,7 @@ func (agent *Agent) claim(ctx, work context.Context, operations *sync.WaitGroup)
 		case slots <- struct{}{}:
 		}
 
-		if !agent.admit(ctx) {
+		if !agent.admit(ctx) || !agent.valve.enter(ctx) {
 			return
 		}
 
@@ -601,7 +611,10 @@ func (agent *Agent) claim(ctx, work context.Context, operations *sync.WaitGroup)
 			delay.reset()
 
 			operations.Go(func() {
-				defer func() { <-slots }()
+				defer func() {
+					agent.valve.leave()
+					<-slots
+				}()
 
 				agent.execute(ctx, work, *operation, began)
 			})
@@ -609,6 +622,7 @@ func (agent *Agent) claim(ctx, work context.Context, operations *sync.WaitGroup)
 			continue
 		}
 
+		agent.valve.leave()
 		<-slots
 
 		if ctx.Err() != nil {

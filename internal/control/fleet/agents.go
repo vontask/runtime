@@ -284,7 +284,7 @@ func scanAgent(now time.Time) pgx.RowToFunc[generated.Agent] {
 		switch {
 		case agent.RevokedAt != nil:
 			agent.State = generated.AgentStateRevoked
-		case agent.Protocol != nil && *agent.Protocol != protocol.Version:
+		case agent.Protocol != nil && !protocol.Accepts(*agent.Protocol):
 			agent.State = generated.AgentStateIncompatible
 		case agent.ReportedAt != nil && agent.ReportedAt.After(freshAfter(now)):
 			agent.State = generated.AgentStateOnline
