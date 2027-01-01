@@ -279,6 +279,6 @@ test("copies a folder in the background, finds the job after a reload, and cance
     await ada.getByRole("button", {name: "Actions for crates.tar.gz"}).click();
     await ada.getByRole("menuitem", {name: "Delete"}).click();
     await ada.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
-    await expect(ada.getByText("crates.tar.gz deleted")).toBeVisible();
+    await expect(ada.getByText("crates.tar.gz deleted", {exact: true})).toBeVisible();
     await expect(ada.getByRole("link", {name: "crates.tar.gz"})).toBeHidden();
 });
