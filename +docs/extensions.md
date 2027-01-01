@@ -260,26 +260,26 @@ served from a bounded reader, and no writable server directory is used. Migratio
 
 | Migration | Tables and columns |
 | --- | --- |
-| 00235 | `extension_packages(id, publisher, name, kind, created_at)` and `extension_package_versions(id, package_id, version, digest, manifest, size_bytes, expanded_bytes, file_count, signature, publisher_key_id, state, author_kind, author_id, author_name, created_at)`. |
-| 00236 | `extension_package_chunks(version_id, index, content)`, `extension_package_files(version_id, path, digest, size_bytes, media_type)`, `extension_package_dependencies(version_id, dependency_id, version_range)` and `extension_package_requests(version_id, kind, value)`. |
+| 00235 | `extension_packages(id, publisher, name, kind, created_at)` with the text ID `publisher/name`, and `extension_package_versions(id, package_id, version, digest, manifest, size_bytes, expanded_bytes, file_count, signature, publisher_key_id, state, author_kind, author_id, author_name, created_at)`. |
+| 00236 | `extension_package_chunks(version_id, position, content)`, `extension_package_files(version_id, path, digest, size_bytes, media_type)`, `extension_package_dependencies(version_id, dependency_id, version_range)` and `extension_package_requests(version_id, kind, value)`. |
 | 00237 | `extension_publisher_keys(id, publisher, public_key, fingerprint, label, created_at, author_kind, author_id, author_name, revoked_at)`. |
 | 00238 | `extension_theme_versions(version_id, tokens_light, tokens_dark, css, source_css, asset_count)`, holding validated tokens and rewritten CSS for a theme version. |
 | 00239 | `extension_settings(singleton, enabled, signatures_required, active_theme_version_id, revision, changed_at, author_kind, author_id, author_name)` with one row. |
-| 00240 | `extension_activations(id, workspace_id, scope_id, package_id, version_id, previous_version_id, pending_version_id, state, settings, failure_count, circuit_until, degraded_reason, created_by_kind, created_by_id, created_by_name, created_at, updated_at)` and `extension_activation_versions(activation_id, version_id, approved_at, retired_at)`. |
-| 00241 | `extension_approvals(id, activation_id, kind, value, state, requested_version_id, requested_at, decided_by_kind, decided_by_id, decided_by_name, decided_at, reason)` with `kind` in `permission`, `outbound_host`, `event`, `schedule` or `storage` and one row per activation, kind and value. |
-| 00242 | `extension_storage(activation_id, key, value, size_bytes, updated_at)` keyed by activation and key, with the sum counted against the activation limit. |
-| 00243 | `extension_activation_settings(id, workspace_id, activation_id, key, value, secret, ciphertext, nonce, wrapped_key, key_nonce, key_id, updated_at)` with a unique activation and key. |
+| 00240 | `extension_activations(id, workspace_id, scope_id, package_id, version_id, previous_version_id, pending_version_id, state, settings, failure_count, circuit_until, degraded_reason, created_by_kind, created_by_id, created_by_name, created_at, updated_at)` and `extension_activation_versions(workspace_id, activation_id, version_id, approved_at, retired_at)`, unique for package and scope. |
+| 00241 | `extension_approvals(id, workspace_id, activation_id, kind, value, state, requested_version_id, requested_at, decided_by_kind, decided_by_id, decided_by_name, decided_at, reason)` with `kind` in `permission`, `outbound_host`, `event`, `schedule` or `storage`, `state` in `pending`, `approved`, `rejected` or `withdrawn`, and one row per activation, kind and value. |
+| 00242 | `extension_storage(workspace_id, package_id, scope_id, key, value, size_bytes, activation_id, updated_at)` keyed by package, scope and key so storage survives removal without deletion. The sum is counted against the activation limit. |
+| 00243 | `extension_activation_settings(id, workspace_id, activation_id, key, value, secret, ciphertext, nonce, wrapped_key, key_nonce, key_id, updated_at)` with a unique activation and key; non-secret values are JSON. |
 | 00244 | `extension_event_deliveries(id, workspace_id, activation_id, event_transaction, event_id, type, resource_id, scope_id, environment_id, state, attempts, next_at, lease_id, leased_until, last_error, created_at)`. |
 | 00245 | `extension_schedules(id, workspace_id, activation_id, name, cron, time_zone, missed, overlap, enabled, next_run_at, created_at, updated_at)`. |
-| 00246 | `extension_schedule_occurrences(id, schedule_id, scheduled_for, state, attempts, lease_id, leased_until, started_at, finished_at, error_code)`. |
+| 00246 | `extension_schedule_occurrences(id, workspace_id, schedule_id, scheduled_for, state, attempts, lease_id, leased_until, started_at, finished_at, error_code)`. |
 | 00247 | `extension_logs(id, workspace_id, activation_id, invocation_id, at, level, message)` bounded per line and pruned after 7 days with events. |
-| 00248-00249 | 00248 alters `audits.actor_kind` to include `plugin` and adds query indexes for approvals and activations. 00249 adds claim indexes for deliveries and schedule occurrences, log pruning and cascade constraints for removed activations. |
+| 00248-00249 | 00248 alters `audits.actor_kind` to include `plugin`, relaxes the owner rule for plugin records and adds query indexes for approvals and activations. 00249 adds claim indexes for deliveries and schedule occurrences, log pruning and cascade constraints for removed activations. |
 
 Secret activation settings use `secrets.Vault.Seal` and `Unseal` with a `secrets.Shelf` named `extensionSettings`, table
 `extension_activation_settings`, kind `extension:`, identity `workspace_id, activation_id, id`, present
 `ciphertext IS NOT NULL`. Register `vault.Holding` with the key ring in `server.New` so master key rotation rewrites
-their data keys. Plugin storage is private to one activation and survives updates and deactivation until removal
-confirms deletion.
+their data keys. Plugin storage is private to its package and activation scope, survives updates and deactivation, and
+is deleted only when removal confirms deletion.
 
 Every server does background work through the database, never process memory. Event delivery follows the webhook
 courier: `events` rows below `database.Settled` become deliveries for enabled activations with an approved subscription,
