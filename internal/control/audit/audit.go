@@ -3,6 +3,7 @@ package audit
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -204,7 +205,7 @@ func describe(ctx context.Context, tx pgx.Tx, record Record, principal access.Pr
 
 		err := tx.QueryRow(ctx, read, activation).Scan(&version)
 
-		if err != nil && err != pgx.ErrNoRows {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("read activation version: %w", err)
 		}
 	}
