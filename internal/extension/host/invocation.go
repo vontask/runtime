@@ -282,6 +282,29 @@ func (inv *invocation) callStoragePut(params json.RawMessage) (json.RawMessage, 
 		return nil, failure
 	}
 
+	conditional := request.IfAbsent || request.IfMatch != nil
+
+	if conditional {
+		storage, ok := inv.caller.(ConditionalStorage)
+		if !ok {
+			return nil, &hostFailure{Code: abi.CodeInvalidRequest, Message: "conditional storage writes are not supported"}
+		}
+
+		condition := StorageCondition{IfAbsent: request.IfAbsent}
+		if request.IfMatch != nil {
+			condition.HasMatch = true
+			condition.IfMatch = *request.IfMatch
+		}
+
+		if err := storage.StoragePutConditional(inv.ctx, request.Key, request.Value, condition); err != nil {
+			inv.noteHostError(err)
+
+			return nil, callerFailure(err)
+		}
+
+		return json.RawMessage("null"), nil
+	}
+
 	if err := inv.caller.StoragePut(inv.ctx, request.Key, request.Value); err != nil {
 		inv.noteHostError(err)
 
@@ -312,7 +335,18 @@ func (inv *invocation) callStorageList(params json.RawMessage) (json.RawMessage,
 		return nil, failure
 	}
 
-	keys, err := inv.caller.StorageList(inv.ctx, request.Prefix, request.Limit)
+	var (
+		keys []string
+		next string
+		err  error
+	)
+
+	if pager, ok := inv.caller.(PagedStorage); ok {
+		keys, next, err = pager.StorageListPage(inv.ctx, request.Prefix, request.After, request.Limit)
+	} else {
+		keys, err = inv.caller.StorageList(inv.ctx, request.Prefix, request.Limit)
+	}
+
 	if err != nil {
 		inv.noteHostError(err)
 
@@ -323,7 +357,7 @@ func (inv *invocation) callStorageList(params json.RawMessage) (json.RawMessage,
 		keys = []string{}
 	}
 
-	return encodeResult(abi.StorageListResult{Keys: keys})
+	return encodeResult(abi.StorageListResult{Keys: keys, Next: next})
 }
 
 func (inv *invocation) callSecretsGet(params json.RawMessage) (json.RawMessage, *hostFailure) {

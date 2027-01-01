@@ -8280,7 +8280,10 @@ type ExtensionActivationVersionUpdate struct {
 
 // ExtensionActiveTheme defines model for ExtensionActiveTheme.
 type ExtensionActiveTheme struct {
-	CSS        *string            `json:"css,omitempty"`
+	CSS *string `json:"css,omitempty"`
+
+	// CSSURL The validated stylesheet at the package's immutable address, when it has one.
+	CSSURL     *string            `json:"cssUrl,omitempty"`
 	Dark       map[string]string  `json:"dark"`
 	Digest     string             `json:"digest"`
 	Light      map[string]string  `json:"light"`
@@ -8356,6 +8359,12 @@ type ExtensionBlocker struct {
 	Field      *string                `json:"field,omitempty"`
 	Message    string                 `json:"message"`
 	Uses       *[]ExtensionVersionUse `json:"uses,omitempty"`
+}
+
+// ExtensionCSSProblem defines model for ExtensionCSSProblem.
+type ExtensionCSSProblem struct {
+	Line    int    `json:"line"`
+	Message string `json:"message"`
 }
 
 // ExtensionCompatibility defines model for ExtensionCompatibility.
@@ -8488,7 +8497,9 @@ type ExtensionPackagePage struct {
 
 // ExtensionPackageVersion defines model for ExtensionPackageVersion.
 type ExtensionPackageVersion struct {
-	CreatedAt time.Time `json:"createdAt"`
+	// Compatibility Whether this server accepts the version's runtime range.
+	Compatibility *ExtensionCompatibility `json:"compatibility,omitempty"`
+	CreatedAt     time.Time               `json:"createdAt"`
 
 	// CreatedBy Who performed an action. The name is the one recorded at the time.
 	CreatedBy     *Actor                       `json:"createdBy,omitempty"`
@@ -8544,6 +8555,24 @@ type ExtensionPublisherKeyCreate struct {
 type ExtensionPublisherKeyPage struct {
 	Items      []ExtensionPublisherKey `json:"items"`
 	NextCursor *string                 `json:"nextCursor,omitempty"`
+}
+
+// ExtensionRequest Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body.
+type ExtensionRequest struct {
+	// Body The JSON body of the dispatched operation or backend call.
+	Body        any             `json:"body,omitempty"`
+	Method      *string         `json:"method,omitempty"`
+	OperationID *string         `json:"operationId,omitempty"`
+	Parameters  *map[string]any `json:"parameters,omitempty"`
+
+	// Params Backend method parameters.
+	Params any `json:"params,omitempty"`
+}
+
+// ExtensionRequestReply defines model for ExtensionRequestReply.
+type ExtensionRequestReply struct {
+	// Result The JSON result returned by the plugin backend or dispatched operation.
+	Result any `json:"result"`
 }
 
 // ExtensionRequestSummary defines model for ExtensionRequestSummary.
@@ -8655,6 +8684,9 @@ type ExtensionTheme struct {
 	// CSS Validated CSS with package references rewritten to the package path.
 	CSS *string `json:"css,omitempty"`
 
+	// CSSURL The validated stylesheet at the package's immutable address, when it has one.
+	CSSURL *string `json:"cssUrl,omitempty"`
+
 	// Custom Whether this version belongs to local/custom-theme.
 	Custom      bool              `json:"custom"`
 	Dark        map[string]string `json:"dark"`
@@ -8696,6 +8728,14 @@ type ExtensionThemeTokens struct {
 	Light map[string]string `json:"light"`
 }
 
+// ExtensionThemeValidation defines model for ExtensionThemeValidation.
+type ExtensionThemeValidation struct {
+	// CSS Rewritten CSS that a preview may use, present when the CSS is valid.
+	CSS      *string               `json:"css,omitempty"`
+	Problems []ExtensionCSSProblem `json:"problems"`
+	Valid    bool                  `json:"valid"`
+}
+
 // ExtensionVersionUse defines model for ExtensionVersionUse.
 type ExtensionVersionUse struct {
 	Detail *string             `json:"detail,omitempty"`
@@ -8704,6 +8744,9 @@ type ExtensionVersionUse struct {
 	// Kind Such as `activation`, `dependency`, or `active_theme`.
 	Kind string `json:"kind"`
 	Name string `json:"name"`
+
+	// Version The package version this use refers to, when known.
+	Version *string `json:"version,omitempty"`
 }
 
 // FileChange The result of a change to live files. Every change needs `file.write` and is audited with its paths before the agent receives it. A change to a file that the active release owns fails with `path_managed` unless the request sets `managed`. That also needs `config.write`, fails with `approval_required` where a policy demands an approval, and is reported as drift until a deployment replaces it. A change waits up to 5 seconds for a running deployment and then fails with `instance_busy`.
@@ -16499,6 +16542,9 @@ type SetExtensionStateJSONRequestBody = ExtensionStatePut
 // CreateCustomThemeJSONRequestBody defines body for CreateCustomTheme for application/json ContentType.
 type CreateCustomThemeJSONRequestBody = ExtensionCustomTheme
 
+// ValidateCustomThemeJSONRequestBody defines body for ValidateCustomTheme for application/json ContentType.
+type ValidateCustomThemeJSONRequestBody = ExtensionCustomTheme
+
 // ActivateExtensionThemeJSONRequestBody defines body for ActivateExtensionTheme for application/json ContentType.
 type ActivateExtensionThemeJSONRequestBody = ExtensionThemeActivate
 
@@ -16714,6 +16760,9 @@ type UpdateExtensionActivationJSONRequestBody = ExtensionActivationUpdate
 
 // DecideExtensionApprovalJSONRequestBody defines body for DecideExtensionApproval for application/json ContentType.
 type DecideExtensionApprovalJSONRequestBody = ExtensionApprovalDecision
+
+// CreateExtensionActivationRequestJSONRequestBody defines body for CreateExtensionActivationRequest for application/json ContentType.
+type CreateExtensionActivationRequestJSONRequestBody = ExtensionRequest
 
 // RetryExtensionActivationJSONRequestBody defines body for RetryExtensionActivation for application/json ContentType.
 type RetryExtensionActivationJSONRequestBody = ExtensionActivationRetry
@@ -17406,6 +17455,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
 	CreateCustomTheme(ctx context.Context, body CreateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ValidateCustomThemeWithBody Validate custom theme CSS without saving it.
+	//
+	// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+	ValidateCustomThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ValidateCustomTheme Validate custom theme CSS without saving it.
+	//
+	// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+	ValidateCustomTheme(ctx context.Context, body ValidateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ActivateExtensionThemeWithBody Make one installed theme version active for the installation.
 	//
@@ -19431,6 +19498,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs (the `ListExtensionLogs` operationId).
 	ListExtensionLogs(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *ListExtensionLogsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateExtensionActivationRequestWithBody Call a plugin backend or a public API operation for an activation.
+	//
+	// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+	CreateExtensionActivationRequestWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateExtensionActivationRequest Call a plugin backend or a public API operation for an activation.
+	//
+	// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+	CreateExtensionActivationRequest(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RetryExtensionActivationWithBody Close a degraded activation's circuit and let it run again.
 	//
@@ -22743,6 +22828,44 @@ func (c *Client) CreateCustomThemeWithBody(ctx context.Context, contentType stri
 // Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
 func (c *Client) CreateCustomTheme(ctx context.Context, body CreateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateCustomThemeRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ValidateCustomThemeWithBody Validate custom theme CSS without saving it.
+//
+// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+func (c *Client) ValidateCustomThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewValidateCustomThemeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ValidateCustomTheme Validate custom theme CSS without saving it.
+//
+// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+func (c *Client) ValidateCustomTheme(ctx context.Context, body ValidateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewValidateCustomThemeRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -27518,6 +27641,44 @@ func (c *Client) DecideExtensionApproval(ctx context.Context, workspaceID Worksp
 // Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs (the `ListExtensionLogs` operationId).
 func (c *Client) ListExtensionLogs(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *ListExtensionLogsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListExtensionLogsRequest(c.Server, workspaceID, activationID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateExtensionActivationRequestWithBody Call a plugin backend or a public API operation for an activation.
+//
+// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+func (c *Client) CreateExtensionActivationRequestWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateExtensionActivationRequestRequestWithBody(c.Server, workspaceID, activationID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateExtensionActivationRequest Call a plugin backend or a public API operation for an activation.
+//
+// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+func (c *Client) CreateExtensionActivationRequest(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateExtensionActivationRequestRequest(c.Server, workspaceID, activationID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -35065,6 +35226,46 @@ func NewCreateCustomThemeRequestWithBody(server string, contentType string, body
 	}
 
 	operationPath := "/extensions/themes/custom"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewValidateCustomThemeRequest calls the generic ValidateCustomTheme builder with application/json body
+func NewValidateCustomThemeRequest(server string, body ValidateCustomThemeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewValidateCustomThemeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewValidateCustomThemeRequestWithBody constructs an http.Request for the ValidateCustomTheme method, with any body, and a specified content type
+func NewValidateCustomThemeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/themes/validate"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -46322,6 +46523,60 @@ func NewListExtensionLogsRequest(server string, workspaceID WorkspaceID, activat
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewCreateExtensionActivationRequestRequest calls the generic CreateExtensionActivationRequest builder with application/json body
+func NewCreateExtensionActivationRequestRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateExtensionActivationRequestRequestWithBody(server, workspaceID, activationID, "application/json", bodyReader)
+}
+
+// NewCreateExtensionActivationRequestRequestWithBody constructs an http.Request for the CreateExtensionActivationRequest method, with any body, and a specified content type
+func NewCreateExtensionActivationRequestRequestWithBody(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1 + "/requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -62001,6 +62256,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
 	CreateCustomThemeWithResponse(ctx context.Context, body CreateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCustomThemeResponse, error)
 
+	// ValidateCustomThemeWithBodyWithResponse Validate custom theme CSS without saving it.
+	//
+	// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+	ValidateCustomThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ValidateCustomThemeResponse, error)
+
+	// ValidateCustomThemeWithResponse Validate custom theme CSS without saving it.
+	//
+	// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+	ValidateCustomThemeWithResponse(ctx context.Context, body ValidateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*ValidateCustomThemeResponse, error)
+
 	// ActivateExtensionThemeWithBodyWithResponse Make one installed theme version active for the installation.
 	//
 	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
@@ -64287,6 +64560,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs (the `ListExtensionLogs` operationId).
 	ListExtensionLogsWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *ListExtensionLogsParams, reqEditors ...RequestEditorFn) (*ListExtensionLogsResponse, error)
+
+	// CreateExtensionActivationRequestWithBodyWithResponse Call a plugin backend or a public API operation for an activation.
+	//
+	// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+	CreateExtensionActivationRequestWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateExtensionActivationRequestResponse, error)
+
+	// CreateExtensionActivationRequestWithResponse Call a plugin backend or a public API operation for an activation.
+	//
+	// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+	CreateExtensionActivationRequestWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateExtensionActivationRequestResponse, error)
 
 	// RetryExtensionActivationWithBodyWithResponse Close a degraded activation's circuit and let it run again.
 	//
@@ -68767,6 +69058,54 @@ func (r CreateCustomThemeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateCustomThemeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ValidateCustomThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionThemeValidation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ValidateCustomThemeResponse) GetJSON200() *ExtensionThemeValidation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ValidateCustomThemeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ValidateCustomThemeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ValidateCustomThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ValidateCustomThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ValidateCustomThemeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -78400,6 +78739,54 @@ func (r ListExtensionLogsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListExtensionLogsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateExtensionActivationRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionRequestReply
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateExtensionActivationRequestResponse) GetJSON200() *ExtensionRequestReply {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateExtensionActivationRequestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateExtensionActivationRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateExtensionActivationRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateExtensionActivationRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateExtensionActivationRequestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -90704,6 +91091,36 @@ func (c *ClientWithResponses) CreateCustomThemeWithResponse(ctx context.Context,
 	return ParseCreateCustomThemeResponse(rsp)
 }
 
+// ValidateCustomThemeWithBodyWithResponse Validate custom theme CSS without saving it.
+//
+// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+func (c *ClientWithResponses) ValidateCustomThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ValidateCustomThemeResponse, error) {
+	rsp, err := c.ValidateCustomThemeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseValidateCustomThemeResponse(rsp)
+}
+
+// ValidateCustomThemeWithResponse Validate custom theme CSS without saving it.
+//
+// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+func (c *ClientWithResponses) ValidateCustomThemeWithResponse(ctx context.Context, body ValidateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*ValidateCustomThemeResponse, error) {
+	rsp, err := c.ValidateCustomTheme(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseValidateCustomThemeResponse(rsp)
+}
+
 // ActivateExtensionThemeWithBodyWithResponse Make one installed theme version active for the installation.
 //
 // Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
@@ -94639,6 +95056,36 @@ func (c *ClientWithResponses) ListExtensionLogsWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseListExtensionLogsResponse(rsp)
+}
+
+// CreateExtensionActivationRequestWithBodyWithResponse Call a plugin backend or a public API operation for an activation.
+//
+// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+func (c *ClientWithResponses) CreateExtensionActivationRequestWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateExtensionActivationRequestResponse, error) {
+	rsp, err := c.CreateExtensionActivationRequestWithBody(ctx, workspaceID, activationID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateExtensionActivationRequestResponse(rsp)
+}
+
+// CreateExtensionActivationRequestWithResponse Call a plugin backend or a public API operation for an activation.
+//
+// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+func (c *ClientWithResponses) CreateExtensionActivationRequestWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateExtensionActivationRequestResponse, error) {
+	rsp, err := c.CreateExtensionActivationRequest(ctx, workspaceID, activationID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateExtensionActivationRequestResponse(rsp)
 }
 
 // RetryExtensionActivationWithBodyWithResponse Close a degraded activation's circuit and let it run again.
@@ -100639,6 +101086,39 @@ func ParseCreateCustomThemeResponse(rsp *http.Response) (*CreateCustomThemeRespo
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseValidateCustomThemeResponse parses an HTTP response from a ValidateCustomThemeWithResponse call
+func ParseValidateCustomThemeResponse(rsp *http.Response) (*ValidateCustomThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ValidateCustomThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionThemeValidation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -107379,6 +107859,39 @@ func ParseListExtensionLogsResponse(rsp *http.Response) (*ListExtensionLogsRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ExtensionLogPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateExtensionActivationRequestResponse parses an HTTP response from a CreateExtensionActivationRequestWithResponse call
+func ParseCreateExtensionActivationRequestResponse(rsp *http.Response) (*CreateExtensionActivationRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateExtensionActivationRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionRequestReply
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

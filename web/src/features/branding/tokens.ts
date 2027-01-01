@@ -1,5 +1,20 @@
 import type {CSSProperties} from "react";
 
+import {
+    contrast,
+    contrastRatio,
+    convertToPolar,
+    luminance,
+    parseHex,
+    polarChannels,
+    toHex,
+    type Channels,
+    type Oklch,
+} from "@/ui/colour";
+
+export {contrast, contrastRatio, luminance, parseHex};
+export type {Channels, Oklch};
+
 export type ColourScheme = "light" | "dark";
 
 type OutputBlue = `--an${"si-blue"}`;
@@ -45,14 +60,6 @@ const TOKEN_NAMES: readonly TokenName[] = [
 // A little above 4.5 leaves room for rounding each channel to eight bits without dropping below AA.
 const MINIMUM_CONTRAST = 4.6;
 
-type Channels = readonly [number, number, number];
-
-interface Oklch {
-    readonly lightness: number;
-    readonly chroma: number;
-    readonly hue: number;
-}
-
 /**
  * Surface and foreground tones mirrored from `styles/index.css`. They are channel triples rather than colour
  * literals so that this module stays free of palette values and every colour still lives in the style sheet.
@@ -70,124 +77,8 @@ const DEFAULT_ACCENT_CHANNELS: Channels = [0, 127, 255];
 const LIGHT_SHEET_POLAR: Oklch = convertToPolar(LIGHT_SHEET);
 const DARK_SHEET_POLAR: Oklch = convertToPolar(DARK_SHEET);
 
-function clamp(value: number): number {
-    return Math.min(255, Math.max(0, value));
-}
-
-function toHex([red, green, blue]: Channels): string {
-    return "#" + [red, green, blue].map(channel => Math.round(clamp(channel)).toString(16).padStart(2, "0")).join("");
-}
-
 /** The product's default accent, built from its channels. */
 export const DEFAULT_ACCENT: string = toHex(DEFAULT_ACCENT_CHANNELS);
-
-export function parseHex(value: string | undefined): Channels | undefined {
-    if (value === undefined) {
-        return undefined;
-    }
-
-    const found: RegExpExecArray | null = /^#([0-9a-f]{6})$/i.exec(value.trim());
-
-    if (found === null) {
-        return undefined;
-    }
-
-    const digits: string = found[1] ?? "";
-    const red: number = Number.parseInt(digits.slice(0, 2), 16);
-    const green: number = Number.parseInt(digits.slice(2, 4), 16);
-    const blue: number = Number.parseInt(digits.slice(4, 6), 16);
-
-    return [red, green, blue];
-}
-
-function linear(channel: number): number {
-    const unit: number = channel / 255;
-
-    return unit <= 0.04045 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
-}
-
-function gamma(value: number): number {
-    const clamped: number = Math.min(1, Math.max(0, value));
-
-    return clamped <= 0.0031308 ? clamped * 12.92 : 1.055 * clamped ** (1 / 2.4) - 0.055;
-}
-
-function toLinear([red, green, blue]: Channels): readonly [number, number, number] {
-    return [linear(red), linear(green), linear(blue)];
-}
-
-function fromLinear([red, green, blue]: readonly [number, number, number]): Channels {
-    return [
-        Math.round(clamp(gamma(red) * 255)),
-        Math.round(clamp(gamma(green) * 255)),
-        Math.round(clamp(gamma(blue) * 255)),
-    ];
-}
-
-function convertToPolar(channels: Channels): Oklch {
-    const [red, green, blue] = toLinear(channels);
-    const long: number = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue);
-    const medium: number = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue);
-    const short: number = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue);
-    const lightness: number = 0.2104542553 * long + 0.7936177850 * medium - 0.0040720468 * short;
-    const along: number = 1.9779984951 * long - 2.4285922050 * medium + 0.4505937099 * short;
-    const across: number = 0.0259040371 * long + 0.7827717662 * medium - 0.8086757660 * short;
-    const hue: number = Math.atan2(across, along) * 180 / Math.PI;
-
-    return {
-        lightness,
-        chroma: Math.hypot(along, across),
-        hue: hue < 0 ? hue + 360 : hue,
-    };
-}
-
-function polarToLinear(oklch: Oklch): readonly [number, number, number] {
-    const angle: number = oklch.hue * Math.PI / 180;
-    const along: number = oklch.chroma * Math.cos(angle);
-    const across: number = oklch.chroma * Math.sin(angle);
-    const long: number = (oklch.lightness + 0.3963377774 * along + 0.2158037573 * across) ** 3;
-    const medium: number = (oklch.lightness - 0.1055613458 * along - 0.0638541728 * across) ** 3;
-    const short: number = (oklch.lightness - 0.0894841775 * along - 1.2914855480 * across) ** 3;
-
-    return [
-        4.0767416621 * long - 3.3077115913 * medium + 0.2309699292 * short,
-        -1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short,
-        -0.0041960863 * long - 0.7034186147 * medium + 1.7076147010 * short,
-    ];
-}
-
-function inGamut([red, green, blue]: readonly [number, number, number]): boolean {
-    const epsilon = 1e-4;
-
-    return red >= -epsilon && red <= 1 + epsilon && green >= -epsilon && green <= 1 + epsilon
-        && blue >= -epsilon && blue <= 1 + epsilon;
-}
-
-/** The largest chroma that the sRGB gamut holds at this lightness and hue. */
-function gamutChroma(lightness: number, hue: number): number {
-    let low = 0;
-    let high = 0.4;
-
-    for (let step = 0; step < 18; step++) {
-        const middle: number = (low + high) / 2;
-
-        if (inGamut(polarToLinear({lightness, chroma: middle, hue}))) {
-            low = middle;
-        } else {
-            high = middle;
-        }
-    }
-
-    return low;
-}
-
-/** Converts OKLCH to eight-bit channels, keeping the hue and as much chroma as the gamut allows. */
-function polarChannels(oklch: Oklch): Channels {
-    const lightness: number = Math.min(1, Math.max(0, oklch.lightness));
-    const chroma: number = Math.min(oklch.chroma, gamutChroma(lightness, oklch.hue));
-
-    return fromLinear(polarToLinear({lightness, chroma, hue: oklch.hue}));
-}
 
 function polarHex(oklch: Oklch): string {
     return toHex(polarChannels(oklch));
@@ -203,29 +94,6 @@ function mixPolar(from: Oklch, to: Oklch, amount: number): Oklch {
         chroma: from.chroma + (to.chroma - from.chroma) * weight,
         hue: hue < 0 ? hue + 360 : hue % 360,
     };
-}
-
-export function luminance([red, green, blue]: Channels): number {
-    return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
-}
-
-export function contrast(left: Channels, right: Channels): number {
-    const [low, high] = [luminance(left), luminance(right)].toSorted((one, two) => one - two);
-    const lighter: number = high ?? 0;
-    const darker: number = low ?? 0;
-
-    return (lighter + 0.05) / (darker + 0.05);
-}
-
-export function contrastRatio(left: string, right: string): number {
-    const one: Channels | undefined = parseHex(left);
-    const two: Channels | undefined = parseHex(right);
-
-    if (one === undefined || two === undefined) {
-        return 1;
-    }
-
-    return contrast(one, two);
 }
 
 function passes(base: Oklch, backgrounds: readonly Channels[], minimum: number): boolean {

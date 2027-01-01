@@ -8277,7 +8277,10 @@ type ExtensionActivationVersionUpdate struct {
 
 // ExtensionActiveTheme defines model for ExtensionActiveTheme.
 type ExtensionActiveTheme struct {
-	CSS        *string            `json:"css,omitempty"`
+	CSS *string `json:"css,omitempty"`
+
+	// CSSURL The validated stylesheet at the package's immutable address, when it has one.
+	CSSURL     *string            `json:"cssUrl,omitempty"`
 	Dark       map[string]string  `json:"dark"`
 	Digest     string             `json:"digest"`
 	Light      map[string]string  `json:"light"`
@@ -8353,6 +8356,12 @@ type ExtensionBlocker struct {
 	Field      *string                `json:"field,omitempty"`
 	Message    string                 `json:"message"`
 	Uses       *[]ExtensionVersionUse `json:"uses,omitempty"`
+}
+
+// ExtensionCSSProblem defines model for ExtensionCSSProblem.
+type ExtensionCSSProblem struct {
+	Line    int    `json:"line"`
+	Message string `json:"message"`
 }
 
 // ExtensionCompatibility defines model for ExtensionCompatibility.
@@ -8485,7 +8494,9 @@ type ExtensionPackagePage struct {
 
 // ExtensionPackageVersion defines model for ExtensionPackageVersion.
 type ExtensionPackageVersion struct {
-	CreatedAt time.Time `json:"createdAt"`
+	// Compatibility Whether this server accepts the version's runtime range.
+	Compatibility *ExtensionCompatibility `json:"compatibility,omitempty"`
+	CreatedAt     time.Time               `json:"createdAt"`
 
 	// CreatedBy Who performed an action. The name is the one recorded at the time.
 	CreatedBy     *Actor                       `json:"createdBy,omitempty"`
@@ -8541,6 +8552,24 @@ type ExtensionPublisherKeyCreate struct {
 type ExtensionPublisherKeyPage struct {
 	Items      []ExtensionPublisherKey `json:"items"`
 	NextCursor *string                 `json:"nextCursor,omitempty"`
+}
+
+// ExtensionRequest Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body.
+type ExtensionRequest struct {
+	// Body The JSON body of the dispatched operation or backend call.
+	Body        any             `json:"body,omitempty"`
+	Method      *string         `json:"method,omitempty"`
+	OperationID *string         `json:"operationId,omitempty"`
+	Parameters  *map[string]any `json:"parameters,omitempty"`
+
+	// Params Backend method parameters.
+	Params any `json:"params,omitempty"`
+}
+
+// ExtensionRequestReply defines model for ExtensionRequestReply.
+type ExtensionRequestReply struct {
+	// Result The JSON result returned by the plugin backend or dispatched operation.
+	Result any `json:"result"`
 }
 
 // ExtensionRequestSummary defines model for ExtensionRequestSummary.
@@ -8652,6 +8681,9 @@ type ExtensionTheme struct {
 	// CSS Validated CSS with package references rewritten to the package path.
 	CSS *string `json:"css,omitempty"`
 
+	// CSSURL The validated stylesheet at the package's immutable address, when it has one.
+	CSSURL *string `json:"cssUrl,omitempty"`
+
 	// Custom Whether this version belongs to local/custom-theme.
 	Custom      bool              `json:"custom"`
 	Dark        map[string]string `json:"dark"`
@@ -8693,6 +8725,14 @@ type ExtensionThemeTokens struct {
 	Light map[string]string `json:"light"`
 }
 
+// ExtensionThemeValidation defines model for ExtensionThemeValidation.
+type ExtensionThemeValidation struct {
+	// CSS Rewritten CSS that a preview may use, present when the CSS is valid.
+	CSS      *string               `json:"css,omitempty"`
+	Problems []ExtensionCSSProblem `json:"problems"`
+	Valid    bool                  `json:"valid"`
+}
+
 // ExtensionVersionUse defines model for ExtensionVersionUse.
 type ExtensionVersionUse struct {
 	Detail *string             `json:"detail,omitempty"`
@@ -8701,6 +8741,9 @@ type ExtensionVersionUse struct {
 	// Kind Such as `activation`, `dependency`, or `active_theme`.
 	Kind string `json:"kind"`
 	Name string `json:"name"`
+
+	// Version The package version this use refers to, when known.
+	Version *string `json:"version,omitempty"`
 }
 
 // FileChange The result of a change to live files. Every change needs `file.write` and is audited with its paths before the agent receives it. A change to a file that the active release owns fails with `path_managed` unless the request sets `managed`. That also needs `config.write`, fails with `approval_required` where a policy demands an approval, and is reported as drift until a deployment replaces it. A change waits up to 5 seconds for a running deployment and then fails with `instance_busy`.
@@ -16496,6 +16539,9 @@ type SetExtensionStateJSONRequestBody = ExtensionStatePut
 // CreateCustomThemeJSONRequestBody defines body for CreateCustomTheme for application/json ContentType.
 type CreateCustomThemeJSONRequestBody = ExtensionCustomTheme
 
+// ValidateCustomThemeJSONRequestBody defines body for ValidateCustomTheme for application/json ContentType.
+type ValidateCustomThemeJSONRequestBody = ExtensionCustomTheme
+
 // ActivateExtensionThemeJSONRequestBody defines body for ActivateExtensionTheme for application/json ContentType.
 type ActivateExtensionThemeJSONRequestBody = ExtensionThemeActivate
 
@@ -16711,6 +16757,9 @@ type UpdateExtensionActivationJSONRequestBody = ExtensionActivationUpdate
 
 // DecideExtensionApprovalJSONRequestBody defines body for DecideExtensionApproval for application/json ContentType.
 type DecideExtensionApprovalJSONRequestBody = ExtensionApprovalDecision
+
+// CreateExtensionActivationRequestJSONRequestBody defines body for CreateExtensionActivationRequest for application/json ContentType.
+type CreateExtensionActivationRequestJSONRequestBody = ExtensionRequest
 
 // RetryExtensionActivationJSONRequestBody defines body for RetryExtensionActivation for application/json ContentType.
 type RetryExtensionActivationJSONRequestBody = ExtensionActivationRetry
@@ -17089,6 +17138,9 @@ type ServerInterface interface {
 	// CreateCustomTheme Create an immutable version of the local custom theme.
 	// (POST /extensions/themes/custom)
 	CreateCustomTheme(w http.ResponseWriter, r *http.Request)
+	// ValidateCustomTheme Validate custom theme CSS without saving it.
+	// (POST /extensions/themes/validate)
+	ValidateCustomTheme(w http.ResponseWriter, r *http.Request)
 	// ActivateExtensionTheme Make one installed theme version active for the installation.
 	// (POST /extensions/themes/{versionId}/activate)
 	ActivateExtensionTheme(w http.ResponseWriter, r *http.Request, versionID openapi_types.UUID)
@@ -17698,6 +17750,9 @@ type ServerInterface interface {
 	// ListExtensionLogs Read an activation's recent log lines, newest first.
 	// (GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs)
 	ListExtensionLogs(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID, params ListExtensionLogsParams)
+	// CreateExtensionActivationRequest Call a plugin backend or a public API operation for an activation.
+	// (POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests)
+	CreateExtensionActivationRequest(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
 	// RetryExtensionActivation Close a degraded activation's circuit and let it run again.
 	// (POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry)
 	RetryExtensionActivation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
@@ -19518,6 +19573,20 @@ func (siw *ServerInterfaceWrapper) CreateCustomTheme(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateCustomTheme(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ValidateCustomTheme operation middleware
+func (siw *ServerInterfaceWrapper) ValidateCustomTheme(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ValidateCustomTheme(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27977,6 +28046,41 @@ func (siw *ServerInterfaceWrapper) ListExtensionLogs(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListExtensionLogs(w, r, workspaceID, activationID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateExtensionActivationRequest operation middleware
+func (siw *ServerInterfaceWrapper) CreateExtensionActivationRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateExtensionActivationRequest(w, r, workspaceID, activationID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40391,6 +40495,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/extensions/publisher-keys/{keyId}", wrapper.RemoveExtensionPublisherKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/themes", wrapper.ListExtensionThemes)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/extensions/themes/active", wrapper.DeactivateExtensionTheme)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/themes/validate", wrapper.ValidateCustomTheme)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/themes/{versionId}/activate", wrapper.ActivateExtensionTheme)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/themes/custom", wrapper.CreateCustomTheme)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/themes/{versionId}/export", wrapper.ExportExtensionTheme)
@@ -40411,6 +40516,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/settings", wrapper.GetExtensionActivationSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/settings", wrapper.PutExtensionActivationSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/logs", wrapper.ListExtensionLogs)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/requests", wrapper.CreateExtensionActivationRequest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files", wrapper.ListDiscoveredFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files/{fileId}/content", wrapper.GetDiscoveredContent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/inventories", wrapper.ListInventories)

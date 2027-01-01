@@ -184,7 +184,9 @@ Host calls are `{"method", "params"}`:
 A module is refused before compilation when its source exceeds 16 MiB or its declared shape exceeds the bounds in
 [Limits and recovery](#limits-and-recovery). Each table's maximum is lowered to 65,536 entries, so `table.grow` cannot
 reserve host memory outside the guest memory budget. Compilation runs with more than one wazero worker so that it
-observes cancellation, under a 10-second compile deadline. The guest memory limits of all running calls together,
+observes cancellation, under a 10-second compile deadline. At most two modules compile at once for a server, calls
+that arrive together for the same digest share one compilation, and a refused or timed-out compilation counts as a
+backend failure. The guest memory limits of all running calls together,
 including 512 KiB for each module with a table, may not exceed 1 GiB by default and 4 GiB at most; a further call waits
 in the global queue and is refused with `busy` when the queue is full or when one call needs more than the whole budget.
 
@@ -312,7 +314,14 @@ installation administrator. A preview applies only in the previewing person's br
 unless they activate it. Editing custom CSS in the dashboard creates an immutable version of the generated package
 `local/custom-theme` from the previous styles and tokens, and any installed theme can be exported as a `.vrpkg`. The
 dashboard reads the public `GET /api/v1/extensions/theme/active` response and applies the theme without server-side
-page templates.
+page templates. The active theme and every listed theme carry `cssUrl`, the immutable `/extensions/<digest>/<path>`
+address of the theme's validated stylesheet, which the dashboard loads as a link after the product stylesheet; theme
+tokens are applied in a root style sheet so a configured branding accent, which is inline on the root, still wins.
+
+`POST /extensions/themes/validate` runs the same CSS checks as creation on unsaved editor CSS and returns the rewritten
+CSS for a preview or line-numbered problems. It changes nothing. Because a non-GET operation must name an audit action,
+it records `theme.validation_requested` with only the validity, problem count and input size, never the stylesheet
+text; a preview that keeps failing validation is still only an administrator reading their own draft.
 
 Safe mode works through every entry point without depending on a theme to render recovery controls:
 
@@ -389,8 +398,10 @@ through these states:
 Activation stores the running version and history in `extension_activation_versions`. An update whose requests are
 already approved switches versions in one transaction and keeps the previous version as the rollback target. Rollback
 switches back to a previously approved version without new approval and records the exchange; it is refused when the
-target is removed or no longer compatible with the server or dependencies. Removal needs `deleteStorage=true` to
-discard storage; otherwise storage stays for a future activation of the same package and scope. Reactivation reuses
+target is removed or no longer compatible with the server or dependencies. Starting or replacing the running version
+calls the backend `activate` lifecycle handler, and disabling calls `deactivate`; a failed handler is logged and never
+fails the change. Removal needs `deleteStorage=true` to discard storage; otherwise storage stays for a future activation
+of the same package and scope. Reactivation reuses
 approved rows and checks them against the current version.
 
 ## Public interface
@@ -415,6 +426,7 @@ administration requires `access.Principal.Administrator`; its audit records have
 | `POST /extensions/themes/{versionId}/activate` | Administrator | `theme.activated` | installation |
 | `DELETE /extensions/themes/active` | Administrator | `theme.deactivated` | installation |
 | `POST /extensions/themes/custom` | Administrator | `theme.customised` | installation |
+| `POST /extensions/themes/validate` | Administrator | `theme.validation_requested` | installation |
 | `GET /extensions/themes/{versionId}/export` | Administrator | none | installation |
 | `GET /extensions/theme/active` | public | none | installation |
 | `GET /extensions/state` | Administrator | none | installation |

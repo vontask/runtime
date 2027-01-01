@@ -6475,6 +6475,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/extensions/themes/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate custom theme CSS without saving it.
+         * @description Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+         */
+        post: operations["validateCustomTheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/extensions/themes/{versionId}/activate": {
         parameters: {
             query?: never;
@@ -6822,6 +6842,29 @@ export interface paths {
         get: operations["listExtensionLogs"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/extensions/activations/{activationId}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call a plugin backend or a public API operation for an activation.
+         * @description Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+         */
+        post: operations["createExtensionActivationRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16262,6 +16305,8 @@ export interface components {
             state: components["schemas"]["ExtensionPackageVersionState"];
             signature: components["schemas"]["ExtensionSignatureInfo"];
             manifest?: components["schemas"]["ExtensionManifest"];
+            /** @description Whether this server accepts the version's runtime range. */
+            compatibility?: components["schemas"]["ExtensionCompatibility"];
             createdBy?: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;
@@ -16272,6 +16317,8 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name: string;
+            /** @description The package version this use refers to, when known. */
+            version?: string;
             detail?: string;
         };
         ExtensionPackage: {
@@ -16402,6 +16449,8 @@ export interface components {
             };
             /** @description Validated CSS with package references rewritten to the package path. */
             css?: string;
+            /** @description The validated stylesheet at the package's immutable address, when it has one. */
+            cssUrl?: string;
             /** @description The CSS as it was packaged or written. */
             sourceCss?: string;
             previewUrl?: string;
@@ -16447,7 +16496,19 @@ export interface components {
                 [key: string]: string;
             };
             css?: string;
+            /** @description The validated stylesheet at the package's immutable address, when it has one. */
+            cssUrl?: string;
             previewUrl?: string;
+        };
+        ExtensionCSSProblem: {
+            line: number;
+            message: string;
+        };
+        ExtensionThemeValidation: {
+            valid: boolean;
+            /** @description Rewritten CSS that a preview may use, present when the CSS is valid. */
+            css?: string;
+            problems: components["schemas"]["ExtensionCSSProblem"][];
         };
         ExtensionState: {
             /** @description The stored installation setting. */
@@ -16464,6 +16525,22 @@ export interface components {
             /** Format: date-time */
             changedAt?: string;
             changedBy?: components["schemas"]["Actor"];
+        };
+        /** @description Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body. */
+        ExtensionRequest: {
+            operationId?: string;
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /** @description The JSON body of the dispatched operation or backend call. */
+            body?: unknown;
+            method?: string;
+            /** @description Backend method parameters. */
+            params?: unknown;
+        };
+        ExtensionRequestReply: {
+            /** @description The JSON result returned by the plugin backend or dispatched operation. */
+            result: unknown;
         };
         ExtensionStatePut: {
             /** Format: int64 */
@@ -26779,6 +26856,31 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    validateCustomTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionCustomTheme"];
+            };
+        };
+        responses: {
+            /** @description Validation result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionThemeValidation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     activateExtensionTheme: {
         parameters: {
             query?: never;
@@ -27299,6 +27401,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtensionLogPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createExtensionActivationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionRequest"];
+            };
+        };
+        responses: {
+            /** @description Result of the backend or the dispatched operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionRequestReply"];
                 };
             };
             default: components["responses"]["Error"];

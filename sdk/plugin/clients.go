@@ -89,6 +89,43 @@ func (s *StorageClient) Put(key string, value []byte) error {
 	return err
 }
 
+// PutIfAbsent stores a value only when the key does not exist. It returns
+// false without an error when the key already exists.
+func (s *StorageClient) PutIfAbsent(key string, value []byte) (bool, error) {
+	_, err := callHost[struct{}](s.ctx, s.host, abi.MethodStoragePut, abi.StoragePutParams{
+		Key: key, Value: value, IfAbsent: true,
+	})
+	if err != nil {
+		var coded *Error
+		if errors.As(err, &coded) && coded.Code == abi.CodeConflict {
+			return false, nil
+		}
+
+		return false, err
+	}
+
+	return true, nil
+}
+
+// CompareAndSwap stores a value only when the key currently holds expected. It
+// returns false without an error when the current value differs or the key is
+// absent.
+func (s *StorageClient) CompareAndSwap(key string, expected, value []byte) (bool, error) {
+	_, err := callHost[struct{}](s.ctx, s.host, abi.MethodStoragePut, abi.StoragePutParams{
+		Key: key, Value: value, IfMatch: &expected,
+	})
+	if err != nil {
+		var coded *Error
+		if errors.As(err, &coded) && coded.Code == abi.CodeConflict {
+			return false, nil
+		}
+
+		return false, err
+	}
+
+	return true, nil
+}
+
 // Delete removes a key.
 func (s *StorageClient) Delete(key string) error {
 	_, err := callHost[struct{}](s.ctx, s.host, abi.MethodStorageDelete, abi.StorageDeleteParams{Key: key})
@@ -98,12 +135,22 @@ func (s *StorageClient) Delete(key string) error {
 
 // List returns keys with a prefix, up to the host's limit for this call.
 func (s *StorageClient) List(prefix string, limit int) ([]string, error) {
-	result, err := callHost[abi.StorageListResult](s.ctx, s.host, abi.MethodStorageList, abi.StorageListParams{Prefix: prefix, Limit: limit})
+	keys, _, err := s.ListPage(prefix, "", limit)
+
+	return keys, err
+}
+
+// ListPage returns key names with a prefix after the given cursor. The next
+// cursor is empty when there are no more keys.
+func (s *StorageClient) ListPage(prefix, after string, limit int) ([]string, string, error) {
+	result, err := callHost[abi.StorageListResult](s.ctx, s.host, abi.MethodStorageList, abi.StorageListParams{
+		Prefix: prefix, After: after, Limit: limit,
+	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
-	return result.Keys, nil
+	return result.Keys, result.Next, nil
 }
 
 // SecretsClient reads secret settings entered for this activation.

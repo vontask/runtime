@@ -108,6 +108,8 @@ func (handler *Handler) DecideExtensionApproval(
 		return
 	}
 
+	lifecycleEvent := ""
+
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		record, err := lockActivation(ctx, tx, workspaceID, activationID)
 
@@ -164,6 +166,10 @@ func (handler *Handler) DecideExtensionApproval(
 
 			if err != nil {
 				return err
+			}
+
+			if state == "active" {
+				lifecycleEvent = "activate"
 			}
 
 			updated, err := loadActivation(ctx, tx, workspaceID, activationID)
@@ -268,6 +274,7 @@ func (handler *Handler) DecideExtensionApproval(
 		return
 	}
 
+	handler.notifyLifecycle(ctx, workspaceID, activationID, lifecycleEvent)
 	w.WriteHeader(http.StatusNoContent)
 }
 
