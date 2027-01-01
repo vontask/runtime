@@ -455,8 +455,8 @@ administration requires `access.Principal.Administrator`; its audit records have
 In paths whose parameter is a package identity, the slash between publisher and name is percent-encoded as `%2F`.
 `GET /extensions/state` reports the stored `enabled` setting, `effectiveEnabled`, and `environmentDisabled`, so a server
 started with `RUNTIME_EXTENSIONS=off` shows why it behaves as disabled without changing the database. The public active
-theme answer is cached and revalidated with an entity tag; it returns `not_found` while extensions are disabled or no
-theme is active. Package files are served only while extensions are enabled.
+theme answer is cached and revalidated with an entity tag while a theme is active; it returns `204 No Content` while
+extensions are disabled or no theme is active. Package files are served only while extensions are enabled.
 
 Workspace extension paths use the activation scope, which is the workspace root or a chosen scope inside it. Reads need
 `config.read` at that scope; management needs `scope.manage` at that scope; approving also requires the approver to

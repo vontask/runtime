@@ -6568,7 +6568,7 @@ export interface paths {
         };
         /**
          * Read the active theme for the dashboard.
-         * @description Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+         * @description Experimental and public. Answers with the active theme's tokens and rewritten CSS, or an empty `204` when no theme is active or extensions are disabled. An active theme revalidates with an entity tag.
          */
         get: operations["getActiveTheme"];
         put?: never;
@@ -26976,6 +26976,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ExtensionActiveTheme"];
                 };
+            };
+            /** @description No theme is active or extensions are disabled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The theme still has the entity tag in `If-None-Match` */
             304: {

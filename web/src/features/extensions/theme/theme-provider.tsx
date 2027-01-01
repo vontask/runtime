@@ -104,7 +104,8 @@ async function unwrapActiveTheme(request: Promise<ThemeOutcome>): Promise<Schema
     try {
         const outcome = await request;
 
-        if (!outcome.response.ok || outcome.data === undefined || outcome.data === null) {
+        if (!outcome.response.ok || outcome.response.status === 204 || outcome.data === undefined
+            || outcome.data === null) {
             return undefined;
         }
 

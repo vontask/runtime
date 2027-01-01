@@ -126,7 +126,7 @@ described under [Recovering extensions](/docs/runtime/security/plugins#recoverin
 ## Command line and API
 
 The same theme endpoints are available to installation administrators. Reading the active theme is public because the
-dashboard needs it before the first paint:
+dashboard needs it before the first paint; it answers `204 No Content` when no theme is active or extensions are off:
 
 ```api
 GET /api/v1/extensions/theme/active

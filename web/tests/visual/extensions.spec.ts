@@ -5,6 +5,52 @@ import {serve} from "./serve";
 
 const CUSTOM_BRANDING = {revision: 2, accentLight: "#0055cc", accentDark: "#66aaff"};
 
+test("loads without an active theme and without console errors", async ({page}) => {
+    const errors: string[] = [];
+    const failures: string[] = [];
+
+    page.on("console", message => {
+        if (message.type() === "error") {
+            errors.push(message.text());
+        }
+    });
+
+    page.on("pageerror", error => errors.push(error.message));
+
+    page.on("response", response => {
+        if (response.status() >= 400) {
+            failures.push(`${String(response.status())} ${response.url()}`);
+        }
+    });
+
+    await serve(page, {"extensions/activations": {items: []}});
+
+    const activeResponse = page.waitForResponse(response => response.url().includes("/api/v1/extensions/theme/active"));
+
+    await page.goto("/tidewater");
+    expect((await activeResponse).status()).toBe(204);
+    await expect(page.getByRole("heading", {level: 1})).toBeVisible();
+    await expect(page.locator("#runtime-theme-tokens")).toHaveCount(0);
+    await expect(page.locator("#runtime-theme-stylesheet")).toHaveCount(0);
+
+    const dashboardGround: string = await page.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue("--ground").trim());
+
+    expect(dashboardGround).not.toBe("");
+    expect(dashboardGround).not.toBe("#f6f7f9");
+
+    const signInResponse = page.waitForResponse(response => response.url().includes("/api/v1/extensions/theme/active"));
+
+    await page.goto("/sign-in");
+    expect((await signInResponse).status()).toBe(204);
+    await expect(page.getByRole("heading", {level: 1})).toBeVisible();
+    await expect(page.locator("#runtime-theme-tokens")).toHaveCount(0);
+    await expect(page.locator("#runtime-theme-stylesheet")).toHaveCount(0);
+
+    expect(failures).toEqual([]);
+    expect(errors).toEqual([]);
+});
+
 test("safe mode skips the active theme and survives navigation", async ({page}) => {
     const extensionRequests: string[] = [];
 
