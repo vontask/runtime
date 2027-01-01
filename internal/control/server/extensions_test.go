@@ -551,6 +551,71 @@ func TestExtensionPackagesFilesTombstonesAndDependencies(t *testing.T) {
 	}
 }
 
+// TestExtensionPackageFilesUseConfiguredPublicOrigin covers a TLS proxy forwarding plain HTTP: the injected script
+// address is root-relative, while the policy and allowlist use the configured public origin, never the request host.
+func TestExtensionPackageFilesUseConfiguredPublicOrigin(t *testing.T) {
+	public, err := url.Parse("https://runtime.example")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	control := extensionTestStart(t)
+	root := control.Setup(t)
+	proxied := controltest.Join(t, control, func(configured *settings.Settings) {
+		configured.Origin = public
+	})
+	original := "<!doctype html><p>proxy frame</p>"
+	content := buildExtensionArchive(t, pluginManifest("acme/proxy", "1.0.0"), map[string][]byte{
+		"dashboard/index.html": []byte(original),
+	})
+	version := extensionInstallOK(t, root, content, true)
+	address := "/extensions/" + version.Digest + "/dashboard/index.html"
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, proxied.URL+address, nil)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	request.Host = "forged.example"
+	response, err := http.DefaultClient.Do(request)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer response.Body.Close()
+
+	body, err := io.ReadAll(response.Body)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expected := "<!doctype html>" + `<script src="/extensions/` + version.Digest +
+		`/__runtime_bootstrap.js"></script><p>proxy frame</p>`
+
+	if response.StatusCode != http.StatusOK || string(body) != expected {
+		t.Fatalf("proxied frame %s: %d %q, want %q", address, response.StatusCode, body, expected)
+	}
+
+	if strings.Contains(string(body), proxied.URL) || strings.Contains(string(body), "forged.example") ||
+		strings.Contains(string(body), "http://") {
+		t.Errorf("injected address leaked the plain HTTP or request host: %s", body)
+	}
+
+	base := "https://runtime.example/extensions/" + version.Digest + "/"
+	policy := response.Header.Get("Content-Security-Policy")
+
+	if !strings.Contains(policy, "script-src "+base) || !strings.Contains(policy, "frame-ancestors https://runtime.example") {
+		t.Errorf("policy does not use the configured public origin: %q", policy)
+	}
+
+	if allowlist := response.Header.Get("Connection-Allowlist"); !strings.Contains(allowlist, `("`+base+`*")`) {
+		t.Errorf("allowlist does not use the configured public origin: %q", allowlist)
+	}
+}
+
 func TestExtensionPublisherKeysSignaturesAndState(t *testing.T) {
 	control := extensionTestStart(t)
 	root := control.Setup(t)

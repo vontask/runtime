@@ -140,8 +140,8 @@ const frameBootstrapScript = `(function () {
     post({v: 1, id: randomUUID(), type: "start", startId: startId}, "*");
 })();`
 
-func bootstrapURL(origin, digest string) string {
-	return strings.TrimSuffix(origin, "/") + "/extensions/" + digest + "/" + frameBootstrapPath
+func bootstrapURL(digest string) string {
+	return "/extensions/" + digest + "/" + frameBootstrapPath
 }
 
 func contentSecurity(origin, digest string) string {
@@ -171,8 +171,8 @@ func packageHeaders(header http.Header, origin, digest string) {
 	header.Set("X-DNS-Prefetch-Control", "off")
 }
 
-func injectBootstrap(content []byte, origin, digest string) []byte {
-	tag := []byte(`<script src="` + bootstrapURL(origin, digest) + `"></script>`)
+func injectBootstrap(content []byte, digest string) []byte {
+	tag := []byte(`<script src="` + bootstrapURL(digest) + `"></script>`)
 	offset := 0
 
 	if bytes.HasPrefix(content, []byte{0xef, 0xbb, 0xbf}) {
@@ -390,7 +390,7 @@ func (handler *Handler) ServePackageFile(w http.ResponseWriter, r *http.Request)
 	etag := `"` + fileDigest + `"`
 
 	if documentType(mediaType) && strings.HasPrefix(strings.ToLower(strings.TrimSpace(mediaType)), "text/html") {
-		content = injectBootstrap(content, handler.options.Origin, digest)
+		content = injectBootstrap(content, digest)
 	}
 
 	packageHeaders(header, handler.options.Origin, digest)

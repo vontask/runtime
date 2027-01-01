@@ -6,14 +6,12 @@ import (
 )
 
 func TestFrameBootstrapInjectionFollowsDoctype(t *testing.T) {
-	origin := "https://runtime.example"
 	digest := strings.Repeat("a", 64)
 	injected := string(injectBootstrap(
 		[]byte("\xef\xbb\xbf  <!DOCTYPE html><html><body><script src=\"app.js\"></script></body></html>"),
-		origin,
 		digest,
 	))
-	wanted := `<!DOCTYPE html><script src="https://runtime.example/extensions/` + digest +
+	wanted := `<!DOCTYPE html><script src="/extensions/` + digest +
 		`/__runtime_bootstrap.js"></script>`
 
 	if !strings.Contains(injected, wanted) {
@@ -24,9 +22,9 @@ func TestFrameBootstrapInjectionFollowsDoctype(t *testing.T) {
 		t.Fatalf("doctype or BOM moved: %q", injected)
 	}
 
-	withoutDoctype := string(injectBootstrap([]byte("<html><body>plain</body></html>"), origin, digest))
+	withoutDoctype := string(injectBootstrap([]byte("<html><body>plain</body></html>"), digest))
 
-	if !strings.HasPrefix(withoutDoctype, `<script src="https://runtime.example/extensions/`+digest+
+	if !strings.HasPrefix(withoutDoctype, `<script src="/extensions/`+digest+
 		`/__runtime_bootstrap.js"></script><html>`) {
 		t.Fatalf("bootstrap not first in document without doctype: %s", withoutDoctype)
 	}

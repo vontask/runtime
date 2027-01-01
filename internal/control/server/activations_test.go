@@ -859,9 +859,12 @@ func TestActivationFrameAddressAndPlacementState(t *testing.T) {
 		address := "/extensions/" + item.Digest + "/" + point.Entry
 
 		served, body := extensionFile(t, control, address, nil)
+		doctype := "<!doctype html>"
+		bootstrap := `<script src="/extensions/` + item.Digest + `/__runtime_bootstrap.js"></script>`
+		expected := doctype + bootstrap + strings.TrimPrefix(string(content), doctype)
 
-		if served.Status != http.StatusOK || !bytes.Equal(body, content) {
-			t.Fatalf("frame file %s: %d %q", address, served.Status, body)
+		if served.Status != http.StatusOK || !bytes.Equal(body, []byte(expected)) {
+			t.Fatalf("frame file %s: %d %q, want %q", address, served.Status, body, expected)
 		}
 
 		for name, wanted := range map[string]string{
