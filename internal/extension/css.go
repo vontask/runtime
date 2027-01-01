@@ -3,6 +3,7 @@ package extension
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"io"
 	"net/url"
 	"sort"
@@ -55,7 +56,7 @@ func ValidateCSS(source []byte, files []string, prefix string) ([]byte, []CSSPro
 		tokenType, raw := lexer.Next()
 
 		if tokenType == css.ErrorToken {
-			if lexer.Err() == io.EOF {
+			if errors.Is(lexer.Err(), io.EOF) {
 				break
 			}
 

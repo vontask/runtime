@@ -25,10 +25,9 @@ type PackageRelease struct {
 
 // Requirement asks for a package within a version range.
 type Requirement struct {
-	ID      string `json:"id"`
-	Range   string `json:"range"`
-	Source  string `json:"source,omitempty"`
-	payload bool
+	ID     string `json:"id"`
+	Range  string `json:"range"`
+	Source string `json:"source,omitempty"`
 }
 
 // ResolvedPackage is one package version chosen by dependency resolution.

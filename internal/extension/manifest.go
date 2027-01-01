@@ -1058,8 +1058,10 @@ func validateHost(host string) error {
 		}
 
 		for _, symbol := range label {
-			if !(symbol >= 'a' && symbol <= 'z') && !(symbol >= 'A' && symbol <= 'Z') &&
-				!(symbol >= '0' && symbol <= '9') && symbol != '-' {
+			letter := (symbol >= 'a' && symbol <= 'z') || (symbol >= 'A' && symbol <= 'Z')
+			digit := symbol >= '0' && symbol <= '9'
+
+			if !letter && !digit && symbol != '-' {
 				return fmt.Errorf("host name is invalid")
 			}
 		}

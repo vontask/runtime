@@ -3,6 +3,7 @@ package extension_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -281,13 +282,7 @@ func TestDecodeManifestReportsProblemsWithPaths(t *testing.T) {
 }
 
 func asValidation(err error, target **extension.ValidationError) bool {
-	validation, ok := err.(*extension.ValidationError)
-
-	if ok {
-		*target = validation
-	}
-
-	return ok
+	return errors.As(err, target)
 }
 
 func mutate(t *testing.T, text string, change func(map[string]any)) string {
@@ -308,9 +303,9 @@ func TestManifestReportsEveryProblem(t *testing.T) {
 	document["license"] = "fine"
 
 	_, err := extension.DecodeManifest(encodeJSON(t, document))
-	validation, ok := err.(*extension.ValidationError)
+	var validation *extension.ValidationError
 
-	if !ok {
+	if !errors.As(err, &validation) {
 		t.Fatalf("error type %T: %v", err, err)
 	}
 
