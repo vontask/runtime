@@ -15,7 +15,7 @@ This page is organised by what you see. If you have a code such as `port_conflic
 | --- | --- |
 | Did the deployment succeed? | `runtime deployment list --app storefront/web --env production` |
 | Why did it fail? | `runtime operation list --deployment <deployment-id>` shows a code and a message for each instance |
-| What does the application say? | `runtime console history web-production-0 --app storefront/web --env production` |
+| What does the application say? | `runtime console history <instance-id>` prints its latest output |
 | Is the machine connected? | `runtime agent list` |
 | Who changed something? | `runtime audit list`, or the page **Activity** in the dashboard |
 

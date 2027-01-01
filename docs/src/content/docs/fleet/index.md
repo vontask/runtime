@@ -21,7 +21,7 @@ explains both forms, and [Permissions](/docs/runtime/security/permissions) how a
 | Restart, stop, or start many instances at once | [Many instances at once](/docs/runtime/fleet/bulk-operations) |
 | Add machines, describe them with labels, and remove them | [Add a machine](/docs/runtime/getting-started/add-a-machine) |
 | Understand how Runtime chooses a machine | [Applications and instances](/docs/runtime/concepts/applications-and-instances#how-a-machine-is-chosen) |
-| See what is free, and why an instance is not placed | [Limits and resources](/docs/runtime/applications/limits#when-an-instance-is-not-placed) |
+| See what is free, and why an instance is not placed | [Resources and limits](/docs/runtime/applications/limits#when-an-instance-is-not-placed) |
 | Watch machines, instances, and your own numbers | [Monitoring](/docs/runtime/integrations/monitoring) |
 | Find out what happened in a group | [Audit log](/docs/runtime/security/audit-log) |
 
