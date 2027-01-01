@@ -290,7 +290,9 @@ func followEdits(t *testing.T, fleet *fleet) {
 	app.becomes(0, "index.txt", "two\n")
 
 	app.wait("the newest revision to be in place", func() (bool, error) {
-		target := app.must("", "target", "get", app.path, "--env", environment)
+		target := app.get(
+			app.workspace + "/applications/" + app.application + "/targets/" + app.environment,
+		)
 
 		return target.object("live").text("state") == "current" && target.object("status").number("ready") == 2, nil
 	})

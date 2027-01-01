@@ -134,7 +134,7 @@ func (app *journey) credential(key ...string) string {
 
 	app.wait("the agent to report the credential", func() (bool, error) {
 		for _, change := range app.get(app.workspace + "/loop/changes?open=true").list("items") {
-			list := app.must("", "loop", "credentials", change.text("id"))
+			list := app.get(app.workspace + "/loop/changes/" + change.text("id") + "/credentials")
 
 			for _, item := range list.list("items") {
 				found, _ := item["key"].([]any)

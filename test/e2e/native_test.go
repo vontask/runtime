@@ -100,6 +100,7 @@ func (app *journey) collapse() {
 	t.Helper()
 
 	trigger := filepath.Join(app.stack.directory, "agent", "volumes", app.instance, "world", "crash")
+	container := app.container(app.instance)
 
 	kill(app.agent)
 
@@ -108,14 +109,14 @@ func (app *journey) collapse() {
 	}
 
 	app.wait("the application to exit", func() (bool, error) {
-		return app.docker("inspect", "--format", "{{.State.Running}}", app.container(app.instance)) == "false", nil
+		return app.docker("inspect", "--format", "{{.State.Running}}", container) == "false", nil
 	})
 	app.connect("")
 
 	var crashes []document
 
 	app.wait("three crashes", func() (bool, error) {
-		crashes = app.must("", "instance", "crashes", app.instance).list("items")
+		crashes = app.get(app.workspace + "/instances/" + app.instance + "/crashes").list("items")
 
 		return len(crashes) >= 3, nil
 	})
@@ -143,7 +144,7 @@ func (app *journey) dismantle(volume string) {
 	app.must("", "target", "scale", application, "0", "--env", environment)
 
 	app.wait("the instance's data to be listed", func() (bool, error) {
-		kept := app.must("", "data", "list").list("items")
+		kept := app.get(app.workspace + "/retained-data").list("items")
 
 		return len(kept) == 1 && kept[0].text("instanceId") == app.instance &&
 			kept[0].list("volumes")[0].text("name") == "world", nil

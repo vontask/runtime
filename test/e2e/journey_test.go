@@ -580,7 +580,7 @@ func (app *journey) verify(stream *journal) {
 	err := eventually(app.ctx, patience, func() (bool, error) {
 		var recorded []string
 
-		for _, record := range app.must("", "audit", "list", "--limit", "200").list("items") {
+		for _, record := range app.get(app.workspace + "/audit?limit=200").list("items") {
 			recorded = append(recorded, record.text("action")+" "+record.text("outcome"))
 		}
 
@@ -654,7 +654,9 @@ func (stack *stack) examine(planted map[string]string) {
 	t.Helper()
 
 	// The database holds audit records, events, and logs of operations, all of which must be free of plain values.
-	_, dump, err := stack.database.Exec(stack.ctx, []string{"pg_dump", "--username", "runtime", "runtime"})
+	_, dump, err := stack.database.Exec(
+		stack.ctx, []string{"pg_dump", "--username", "runtime", stack.databaseName},
+	)
 
 	if err != nil {
 		t.Fatal(err)

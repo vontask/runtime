@@ -1,4 +1,4 @@
-import {expect, test as base, type Browser, type Page} from "@playwright/test";
+import {expect, test as base, type Browser, type BrowserContext, type Page} from "@playwright/test";
 
 export function readSetting(name: string): string {
     const value: string | undefined = process.env[name];
@@ -54,20 +54,34 @@ export async function signIn(page: Page, email: string, password: string): Promi
     await page.waitForURL("**/tidewater**");
 }
 
+type Persona = "LIVE" | "LIVE_REVIEWER";
+type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+
+const signedIn = new Map<Persona, StorageState>();
+
 /** Gives one person a browser of their own, so that two can work at the same time. */
 async function admit(
     browser: Browser,
-    prefix: "LIVE" | "LIVE_REVIEWER",
+    prefix: Persona,
     run: (page: Page) => Promise<void>,
 ): Promise<void> {
-    const context = await browser.newContext();
+    const known = signedIn.get(prefix);
+    const context = await browser.newContext(known === undefined ? {} : {storageState: known});
 
-    await watch(await context.newPage(), async page => {
-        await signIn(page, readSetting(`${prefix}_EMAIL`), readSetting(`${prefix}_PASSWORD`));
-        await run(page);
-    });
+    try {
+        await watch(await context.newPage(), async page => {
+            if (known === undefined) {
+                await signIn(page, readSetting(`${prefix}_EMAIL`), readSetting(`${prefix}_PASSWORD`));
+                signedIn.set(prefix, await context.storageState());
+            } else {
+                await page.goto("/tidewater");
+            }
 
-    await context.close();
+            await run(page);
+        });
+    } finally {
+        await context.close();
+    }
 }
 
 interface People {

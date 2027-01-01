@@ -15,6 +15,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,6 +48,24 @@ const (
 
 	// patience bounds one wait. Reissuing a lost lease takes up to a minute.
 	patience = 2 * time.Minute
+
+	// preparation bounds building the shared programs and starting the shared database.
+	preparation = 10 * time.Minute
+)
+
+var (
+	buildOnce       sync.Once
+	buildOutput     []byte
+	buildError      error
+	dashboardOnce   sync.Once
+	dashboardOutput []byte
+	dashboardError  error
+	postgresOnce    sync.Once
+	postgresServer  *postgres.PostgresContainer
+	postgresError   error
+	sharedOnce      sync.Once
+	sharedDirectory string
+	sharedError     error
 )
 
 // journal collects everything a component made visible, so that it can be searched for secrets at the end.
@@ -73,15 +92,16 @@ func (journal *journal) text() string {
 
 // stack is one installation with its own database, processes, ports, and directory.
 type stack struct {
-	t         *testing.T
-	ctx       context.Context
-	root      string
-	directory string
-	address   string
-	token     string
-	database  *postgres.PostgresContainer
-	server    *exec.Cmd
-	agent     *exec.Cmd
+	t            *testing.T
+	ctx          context.Context
+	root         string
+	directory    string
+	address      string
+	token        string
+	database     *postgres.PostgresContainer
+	databaseName string
+	server       *exec.Cmd
+	agent        *exec.Cmd
 
 	// serving is the server's environment, which a restart uses again.
 	serving []string
@@ -101,6 +121,65 @@ type outcome struct {
 	code   int
 	output string
 	errors string
+}
+
+func TestMain(main *testing.M) {
+	code := main.Run()
+
+	if postgresServer != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), patience)
+		err := testcontainers.TerminateContainer(postgresServer, testcontainers.StopContext(ctx))
+
+		cancel()
+
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "stop PostgreSQL: %v\n", err)
+
+			if code == 0 {
+				code = 1
+			}
+		}
+	}
+
+	if sharedDirectory != "" {
+		err := eventually(context.Background(), 20*time.Second, func() (bool, error) {
+			return os.RemoveAll(sharedDirectory) == nil, nil
+		})
+
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "remove shared build directory: %v\n", err)
+
+			if code == 0 {
+				code = 1
+			}
+		}
+	}
+
+	os.Exit(code)
+}
+
+func prepareShared(root string) (string, error) {
+	sharedOnce.Do(func() {
+		parent := filepath.Join(root, ".data", "e2e")
+
+		if err := os.MkdirAll(parent, 0o700); err != nil {
+			sharedError = err
+
+			return
+		}
+
+		directory, err := os.MkdirTemp(parent, "shared-")
+
+		if err != nil {
+			sharedError = err
+
+			return
+		}
+
+		sharedDirectory = directory
+	})
+
+	return sharedDirectory, sharedError
 }
 
 func newStack(t *testing.T, browser bool) *stack {
@@ -170,10 +249,8 @@ func newStack(t *testing.T, browser bool) *stack {
 	var dashboard string
 
 	if browser {
-		dashboard = filepath.Join(directory, "dashboard")
 		stack.journals["browser"] = &journal{}
-
-		stack.web("vite", "build", "--logLevel", "warn", "--emptyOutDir", "--outDir", dashboard)
+		dashboard = stack.dashboard()
 	}
 
 	stack.start(dashboard)
@@ -191,16 +268,78 @@ func (stack *stack) components() []string {
 func (stack *stack) build() {
 	stack.t.Helper()
 
-	command := exec.CommandContext(
-		stack.ctx, "go", "build", "-o", stack.directory+string(filepath.Separator),
-		"./cmd/runtime-server", "./cmd/runtime-agent", "./cmd/runtime",
-	)
+	buildOnce.Do(func() {
+		shared, err := prepareShared(stack.root)
 
-	command.Dir = stack.root
+		if err != nil {
+			buildError = err
 
-	if output, err := command.CombinedOutput(); err != nil {
-		stack.t.Fatalf("build: %v\n%s", err, output)
+			return
+		}
+
+		directory := filepath.Join(shared, "bin")
+
+		if err := os.MkdirAll(directory, 0o700); err != nil {
+			buildError = err
+
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), preparation)
+		defer cancel()
+
+		command := exec.CommandContext(
+			ctx, "go", "build", "-o", directory+string(filepath.Separator),
+			"./cmd/runtime-server", "./cmd/runtime-agent", "./cmd/runtime",
+		)
+
+		command.Dir = stack.root
+
+		buildOutput, buildError = command.CombinedOutput()
+	})
+
+	if buildError != nil {
+		stack.t.Fatalf("build: %v\n%s", buildError, buildOutput)
 	}
+}
+
+// dashboard builds the dashboard once and returns the shared bundle directory.
+func (stack *stack) dashboard() string {
+	stack.t.Helper()
+
+	dashboardOnce.Do(func() {
+		shared, err := prepareShared(stack.root)
+
+		if err != nil {
+			dashboardError = err
+
+			return
+		}
+
+		directory := filepath.Join(shared, "dashboard")
+
+		ctx, cancel := context.WithTimeout(context.Background(), preparation)
+		defer cancel()
+
+		command := exec.CommandContext(
+			ctx, "pnpm", "exec", "vite", "build", "--logLevel", "warn", "--emptyOutDir", "--outDir", directory,
+		)
+
+		command.Dir = filepath.Join(stack.root, "web")
+		command.Env = clean()
+		dashboardOutput, dashboardError = command.CombinedOutput()
+
+		if dashboardError == nil && len(dashboardOutput) > 0 {
+			_, _ = os.Stderr.Write(dashboardOutput)
+			_, _ = stack.journals["browser"].Write(dashboardOutput)
+		}
+	})
+
+	if dashboardError != nil {
+		stack.t.Fatalf("build dashboard: %v\n%s", dashboardError, dashboardOutput)
+	}
+
+	return filepath.Join(sharedDirectory, "dashboard")
 }
 
 // web runs a tool of the dashboard's workspace.
@@ -233,7 +372,7 @@ func (stack *stack) program(name string) string {
 		name += ".exe"
 	}
 
-	return filepath.Join(stack.directory, name)
+	return filepath.Join(sharedDirectory, "bin", name)
 }
 
 // start gives the server an empty database, so that it applies every migration itself.
@@ -242,25 +381,76 @@ func (stack *stack) start(dashboard string) {
 
 	t.Helper()
 
-	database, err := postgres.Run(
-		stack.ctx, "postgres:18-alpine", postgres.WithDatabase("runtime"), postgres.WithUsername("runtime"),
-		postgres.WithPassword("test-only"), postgres.BasicWaitStrategies(),
-		testcontainers.WithLabels(map[string]string{label: "true"}),
-	)
+	postgresOnce.Do(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), preparation)
 
-	testcontainers.CleanupContainer(t, database)
+		defer cancel()
 
-	if err != nil {
-		t.Fatalf("start PostgreSQL: %v", err)
+		postgresServer, postgresError = postgres.Run(
+			ctx, "postgres:18-alpine", postgres.WithDatabase("runtime"), postgres.WithUsername("runtime"),
+			postgres.WithPassword("test-only"), postgres.BasicWaitStrategies(),
+			testcontainers.WithLabels(map[string]string{label: "true"}),
+		)
+	})
+
+	if postgresError != nil {
+		t.Fatalf("start PostgreSQL: %v", postgresError)
+	}
+
+	database := postgresServer
+	suffix := make([]byte, 8)
+
+	if _, err := rand.Read(suffix); err != nil {
+		t.Fatal(err)
 	}
 
 	stack.database = database
+	stack.databaseName = fmt.Sprintf("runtime_%x", suffix)
+
+	if code, output, err := database.Exec(
+		stack.ctx, []string{"createdb", "--username", "runtime", stack.databaseName},
+	); err != nil {
+		var content []byte
+
+		if output != nil {
+			content, _ = io.ReadAll(output)
+		}
+
+		t.Fatalf("create database %s: %v (exit %d)\n%s", stack.databaseName, err, code, content)
+	}
+
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), patience)
+
+		defer cancel()
+
+		if code, output, err := database.Exec(
+			ctx, []string{"dropdb", "--username", "runtime", "--force", "--if-exists", stack.databaseName},
+		); err != nil {
+			var content []byte
+
+			if output != nil {
+				content, _ = io.ReadAll(output)
+			}
+
+			t.Errorf("drop database %s: %v (exit %d)\n%s", stack.databaseName, err, code, content)
+		}
+	})
 
 	location, err := database.ConnectionString(stack.ctx, "sslmode=disable")
 
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	parsed, err := url.Parse(location)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	parsed.Path = "/" + stack.databaseName
+	location = parsed.String()
 
 	master := make([]byte, 32)
 

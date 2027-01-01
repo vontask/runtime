@@ -37,8 +37,9 @@ func TestDashboard(t *testing.T) {
 	stack.web("playwright", "test", "--config", "playwright.live.config.ts", "sessions")
 	app.edited()
 
-	stack.web("playwright", "test", "--config", "playwright.live.config.ts", "operations")
-	stack.web("playwright", "test", "--config", "playwright.live.config.ts", "templates")
+	stack.web(
+		"playwright", "test", "--config", "playwright.live.config.ts", "--workers=1", "operations", "templates",
+	)
 	stack.web("playwright", "test", "--config", "playwright.live.config.ts", "revocation")
 	app.survived()
 
