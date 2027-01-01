@@ -3,6 +3,7 @@ package loop_test
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -182,7 +183,9 @@ func TestCandidatesSayWhyTheyStay(t *testing.T) {
 	expect[any](t, f.root, 200, post, f.prefix+"/discovery/dismissals", object{
 		"fileIds": []uuid.UUID{f.found(t, 0, "refused.yml").ID}, "dismissed": true, "reason": "Not ours",
 	})
-	f.policy(t, generated.LoopDirect, adopting(), slowSettle)
+	// Nothing is adopted until every instance has reported. Otherwise the first report alone could be published.
+	f.policy(t, generated.LoopObserve, adopting(), slowSettle)
+	base := f.policies[0]
 	f.except(t, generated.LoopObserve, func(added *policy) { added.pattern, added.preview = "watched/**", true }, slowSettle)
 
 	f.discover(t, 0,
@@ -198,6 +201,10 @@ func TestCandidatesSayWhyTheyStay(t *testing.T) {
 		fresh("good.yml", "a: 1\n"),
 	)
 	f.discover(t, 1, fresh("differs.yml", "a: 2\n"), fresh("refused.yml", "a: 1\n"))
+
+	// Only the base policy is replaced, so that the watched files are observed throughout.
+	expect[any](t, f.root, 204, http.MethodDelete, f.prefix+"/policies/"+base.String(), nil)
+	f.except(t, generated.LoopDirect, adopting(), slowSettle)
 
 	for path, code := range map[string]string{
 		"secret.yml": "credentials_detected", "id_ed25519": "credentials_detected", "data.db": "content_withheld",
