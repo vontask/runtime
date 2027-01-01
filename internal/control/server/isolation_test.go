@@ -233,6 +233,7 @@ func newEstate(t *testing.T) *estate {
 	estate.migrations(t, environment)
 	estate.panels(t, environment)
 	estate.sources(t)
+	estate.intakes(t)
 	estate.propose()
 
 	return estate
@@ -424,6 +425,17 @@ func (estate *estate) migrations(t *testing.T, environment uuid.UUID) {
 	estate.bodies["createInstanceMigration"] = []any{object{
 		"kind": "clone", "instanceId": instance, "targetAgentId": uuid.New(),
 	}}
+}
+
+// intakes adds a cancelled import of data from the machine of the first application's instance. Its path parameter has the
+// name that asset imports use, so both records share one ID.
+func (estate *estate) intakes(t *testing.T) {
+	t.Helper()
+
+	execute(t, estate.control, `INSERT INTO data_imports (id, workspace_id, instance_id, agent_id, placement, path, state,
+		author_kind, author_name, created_at, updated_at, finished_at)
+		VALUES ($1, $2, $3, $4, 1, '/hidden/source', 'cancelled', 'system', 'Runtime', now(), now(), now())`,
+		estate.values["importId"], estate.workspace.ID, estate.values["instanceId"], estate.values["agentId"])
 }
 
 // panels adds a panel connection and a completed dry-run import for the import endpoints.

@@ -108,6 +108,7 @@ succeeded.
 | `data_occupied` | The instance has data of its own, and `--replace` is missing |
 | `source_refused` | The directory is not beneath an allowed one, or it holds a link that leads outside it or a special file. Exclude such an entry |
 | `source_changed` | Something wrote to the directory during the final pass |
+| `owner_unassignable` | The agent does not run as root, so it cannot give the files to the user of the application |
 | `owner_unknown` | The user of the application is not known as a number |
 | `instance_importing` | An import is unfinished, so the instance cannot start or change. Finish or cancel the import |
 | `insufficient_space` | The machine has too little room for the copy |

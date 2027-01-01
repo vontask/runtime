@@ -328,7 +328,9 @@ A source that has a folder where the release has a file, or the reverse, fails w
 Modes are kept. Every entry is given to the user that the application runs as: `owner` of the request, or `user` of the
 workload, or the numeric user that the image names. An image that names its user by name needs `owner`, and the pass
 fails with `owner_unknown` without it. An agent that does not run as root cannot assign owners and leaves the copy to
-itself.
+itself. It therefore accepts only an application that runs as root in its container or as the agent's own user. Any other
+pass, including one whose `owner` is not the agent's own user, fails with `owner_unassignable` before anything is copied
+or blocked. An agent on Windows records no owners and checks nothing.
 
 ### Which instances can receive data
 

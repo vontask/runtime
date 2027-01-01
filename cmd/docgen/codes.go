@@ -130,6 +130,7 @@ var operations = map[string]string{
 	"not_deployed":         "Nothing has been deployed to this instance yet.",
 	"not_running":          "Change hooks tell a running application about its files, and this one is not running.",
 	"outcome_unknown":      "An interrupted attempt may have taken effect. Check the instance before you repeat it.",
+	"owner_unassignable":   "The agent does not run as root, so it cannot give the files to the user of the application.",
 	"owner_unknown":        "The user of the application is known only by name. Name an owner by number.",
 	"path_invalid":         "The path is not valid.",
 	"path_obstructed":      "A folder, a link, or something else that Runtime may not replace is at the path of a file.",
