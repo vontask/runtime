@@ -1,6 +1,6 @@
-import {randomBytes} from "node:crypto";
+import {randomUUID} from "node:crypto";
 import {readFile} from "node:fs/promises";
-import {gunzipSync} from "node:zlib";
+import {gunzipSync, gzipSync} from "node:zlib";
 
 import {expect, type Page} from "@playwright/test";
 
@@ -10,6 +10,35 @@ async function openInstance(page: Page, view: "Console" | "Files"): Promise<void
     await page.goto("/tidewater/instances");
     await page.getByRole("table", {name: "Instances"}).getByRole("link", {name: /^web-/}).first().click();
     await page.getByRole("navigation", {name: "Instance", exact: true}).getByRole("link", {name: view}).click();
+}
+
+/** Packs many small files, because the agent waits for the disk after each one that it writes. */
+function packFiles(count: number): Buffer {
+    const blocks: Buffer[] = [];
+
+    for (let number = 0; number < count; number++) {
+        const header = Buffer.alloc(512);
+
+        header.write(`crate-${number}.txt`, 0);
+        header.write("0000644\0", 100);
+        header.write("0000000\0", 108);
+        header.write("0000000\0", 116);
+        header.write("00000000007\0", 124);
+        header.write("00000000000\0", 136);
+        header.write("        0", 148);
+        header.write("ustar\u000000", 257);
+
+        const sum: number = header.reduce((total, value) => total + value, 0);
+
+        header.write(`${sum.toString(8).padStart(6, "0")}\0 `, 148);
+
+        const content = Buffer.alloc(512);
+
+        content.write("ballast");
+        blocks.push(header, content);
+    }
+
+    return gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
 }
 
 async function writeText(page: Page, text: string): Promise<void> {
@@ -172,76 +201,84 @@ test("continues an upload after the page was closed, and downloads a folder", as
     await capture(ada, "transfers");
 });
 
-test("compresses a folder in the background, finds the job after a reload, and cancels it", async ({ada}) => {
-    // Content that cannot be compressed keeps the agent busy for long enough to look at the job.
-    const cargo = {name: "ballast.bin", mimeType: "application/octet-stream", buffer: randomBytes(40 * 1024 * 1024)};
+test("copies a folder in the background, finds the job after a reload, and cancels it", async ({ada}) => {
     const jobs = ada.getByRole("region", {name: "File jobs"});
+    const crates = 300;
 
     await openInstance(ada, "Files");
 
-    await ada.getByRole("button", {name: "New folder"}).click();
-    await ada.getByRole("dialog").getByLabel("Name").fill("hold");
-    await ada.getByRole("dialog").getByRole("button", {name: "Create"}).click();
-    await ada.getByRole("link", {name: "hold", exact: true}).click();
+    await ada.getByLabel("Choose files to upload").setInputFiles({
+        name: "crates.tar.gz",
+        mimeType: "application/gzip",
+        buffer: packFiles(crates),
+    });
 
-    await ada.getByLabel("Choose files to upload").setInputFiles(cargo);
-    await expect(ada.getByText("Uploads finished")).toBeVisible({timeout: 30_000});
+    await expect(ada.getByText("Uploads finished")).toBeVisible();
 
-    const [, workspace, , instance] = new URL(ada.url()).pathname.split("/");
     const listed = ada.waitForResponse(/\/file-jobs\?/);
 
     await ada.reload();
 
-    const api: string = new URL((await listed).url()).pathname.replace(/\/file-jobs$/, "");
+    const address = new URL((await listed).url());
+    const root: string = address.href.replace(/\/file-jobs\?.*$/, "");
+    const start: string = `${root}/instances/${address.searchParams.get("instanceId")}/files/jobs`;
 
-    expect(workspace).toBe("tidewater");
+    /** Runs a job that only prepares the test, and returns how many milliseconds it took. */
+    async function prepare(body: Readonly<Record<string, string>>): Promise<number> {
+        const begun = Date.now();
 
-    // The dialog copies one entry at a time, and the page is not what this prepares.
-    const copies: string[] = await ada.evaluate(async ({root, count}) => {
-        return Promise.all(Array.from({length: count}, async (_, number) => {
-            const answer = await fetch(`${root}/files/jobs`, {
-                method: "POST",
-                headers: {"Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID()},
-                body: JSON.stringify({
-                    action: "copy",
-                    path: "hold/ballast.bin",
-                    target: `hold/ballast-${number}.bin`,
-                }),
-            });
+        const answer = await ada.request.post(start, {
+            data: body,
+            headers: {"Idempotency-Key": randomUUID(), "Origin": address.origin},
+        });
 
-            return answer.ok ? (await answer.json() as {id: string}).id : `refused-${answer.status}`;
-        }));
-    }, {root: `${api}/instances/${instance}`, count: 15});
+        expect(answer.status(), await answer.text()).toBe(202);
 
-    for (const copy of copies) {
+        const {id} = await answer.json() as {id: string};
+
         await expect.poll(async () => {
-            const answer = await ada.request.get(`${api}/file-jobs/${copy}`);
+            const current = await ada.request.get(`${root}/file-jobs/${id}`);
 
-            return (await answer.json() as {state: string}).state;
-        }, {timeout: 30_000}).toBe("succeeded");
+            return (await current.json() as {state: string}).state;
+        }, {timeout: 60_000, intervals: [100]}).toBe("succeeded");
+
+        return Date.now() - begun;
     }
 
-    await ada.getByRole("navigation", {name: "Instance", exact: true}).getByRole("link", {name: "Files"}).click();
+    await prepare({action: "extract", path: "crates.tar.gz", target: "hold/0"});
 
-    await ada.getByRole("button", {name: "Actions for hold"}).click();
-    await ada.getByRole("menuitem", {name: "Compress"}).click();
-    await ada.getByRole("dialog").getByLabel("Archive").fill("hold.tar.gz");
-    await ada.getByRole("dialog").getByRole("button", {name: "Compress"}).click();
+    // A disk decides how long a copy takes, so the folder grows until copying it takes long enough to look at the job.
+    let parts = 1;
+
+    while (parts < 64 && await prepare({action: "copy", path: "hold", target: `spare-${parts}`}) < 10_000) {
+        await prepare({action: "copy", path: `spare-${parts}`, target: `hold/${parts}`});
+
+        parts *= 2;
+    }
+
+    await ada.reload();
+
+    await ada.getByRole("button", {name: "Actions for hold", exact: true}).click();
+    await ada.getByRole("menuitem", {name: "Copy"}).click();
+    await ada.getByRole("dialog").getByLabel("Name").fill("lighter");
+    await ada.getByRole("dialog").getByRole("button", {name: "Copy"}).click();
 
     // The dialog closes while the job goes on, and the page knows it again after a reload.
     await expect(ada.getByRole("dialog")).toBeHidden();
     await ada.reload();
     await expect(jobs.getByText("1 file job is running. It goes on when you leave this page.")).toBeVisible();
-    await expect(jobs.getByRole("progressbar", {name: "Progress: Compress hold into hold.tar.gz"})).toBeVisible();
-    await expect(jobs.getByText(/ of 17 entries, /)).toBeVisible();
-    await capture(ada, "file-job");
+    await expect(jobs.getByRole("progressbar", {name: "Progress: Copy hold to lighter"})).toBeVisible();
+    await expect(jobs.getByText(/^[\d,]+ (of [\d,]+ )?entries, /).first()).toBeVisible();
 
-    await jobs.getByRole("button", {name: "Cancel: Compress hold into hold.tar.gz"}).click();
+    await jobs.getByRole("button", {name: "Cancel: Copy hold to lighter"}).click();
     await expect(jobs.getByText("Cancelled", {exact: true})).toBeVisible();
-    await expect(ada.getByRole("link", {name: "hold.tar.gz"})).toBeHidden();
+    await capture(ada, "file-job");
+    await expect(ada.getByRole("link", {name: "lighter/"})).toBeHidden();
 
-    await ada.getByRole("button", {name: "Actions for hold"}).click();
+    // A short job answers in its dialog, and the listing follows.
+    await ada.getByRole("button", {name: "Actions for crates.tar.gz"}).click();
     await ada.getByRole("menuitem", {name: "Delete"}).click();
     await ada.getByRole("dialog").getByRole("button", {name: "Delete"}).click();
-    await expect(ada.getByRole("link", {name: "hold", exact: true})).toBeHidden();
+    await expect(ada.getByText("crates.tar.gz deleted")).toBeVisible();
+    await expect(ada.getByRole("link", {name: "crates.tar.gz"})).toBeHidden();
 });
