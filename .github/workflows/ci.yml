@@ -25,8 +25,14 @@ env:
 jobs:
   changes:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     outputs:
       code: ${{ steps.paths.outputs.code }}
+      docs: ${{ steps.paths.outputs.docs }}
+      windows: ${{ steps.paths.outputs.windows }}
+      verified: ${{ steps.paths.outputs.verified }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,6 +43,10 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           FULL: ${{ inputs.full }}
+          REF: ${{ github.ref }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BASE_SHA: >-
             ${{
               github.event_name == 'pull_request' &&
@@ -47,13 +57,18 @@ jobs:
           set -euo pipefail
 
           code=true
+          docs=true
+          windows=true
+
           if [[ "$FULL" != "true" && "$EVENT_NAME" != "workflow_call" ]]; then
             case "$EVENT_NAME" in
               push|pull_request)
                 if [[ -n "$BASE_SHA" && ! "$BASE_SHA" =~ ^0+$ ]]; then
                   if git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
-                    if changed="$(git diff --name-only "$BASE_SHA" HEAD)"; then
-                      code=false
+                    if changed="$(git diff --name-only "$BASE_SHA" HEAD)" && [[ -n "$changed" ]]; then
+                      next_code=false
+                      next_docs=false
+                      next_windows=false
 
                       while IFS= read -r path; do
                         if [[ -z "$path" ]]; then
@@ -61,13 +76,26 @@ jobs:
                         fi
 
                         case "$path" in
-                          docs/*|+docs/*|*.md|*.mdx) ;;
+                          docs/*|+docs/*|*.md|*.mdx)
+                            next_docs=true
+                            ;;
+                          web/*)
+                            next_code=true
+                            ;;
                           *)
-                            code=true
-                            break
+                            next_code=true
+                            next_windows=true
                             ;;
                         esac
                       done <<< "$changed"
+
+                      if [[ "$EVENT_NAME" == "push" && "$next_code" == "true" ]]; then
+                        next_windows=true
+                      fi
+
+                      code=$next_code
+                      docs=$next_docs
+                      windows=$next_windows
                     fi
                   fi
                 fi
@@ -75,11 +103,51 @@ jobs:
             esac
           fi
 
+          verified=false
+          if [[ "$FULL" != "true" && "$EVENT_NAME" == "push" && "$REF" == "refs/heads/main" ]]; then
+            required=("changes")
+            if [[ "$code" == "true" ]]; then
+              required+=(lint integration e2e web "containers (server)" "containers (agent)")
+            fi
+            if [[ "$docs" == "true" ]]; then
+              required+=(docs)
+            fi
+            if [[ "$windows" == "true" ]]; then
+              required+=("unit (windows-2025)")
+            fi
+
+            if runs="$(gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$SHA&status=success&per_page=20" --jq '.workflow_runs[] | select(.conclusion == "success" and .path == ".github/workflows/ci.yml") | .id' 2>/dev/null)"; then
+              for run in $runs; do
+                if jobs="$(gh api "repos/$REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | [.name, .conclusion] | @tsv' 2>/dev/null)"; then
+                  complete=true
+                  for needed in "${required[@]}"; do
+                    if ! printf '%s\n' "$jobs" | awk -F '\t' -v name="$needed" '$1 == name && $2 == "success" { found=1 } END { exit !found }'; then
+                      complete=false
+                      break
+                    fi
+                  done
+                  if [[ "$complete" == "true" ]]; then
+                    verified=true
+                    break
+                  fi
+                else
+                  echo "::warning::Could not read pull request checks for $SHA; running full verification."
+                  break
+                fi
+              done
+            else
+              echo "::warning::Could not check whether pull request CI passed for $SHA; running full verification."
+            fi
+          fi
+
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "docs=$docs" >> "$GITHUB_OUTPUT"
+          echo "windows=$windows" >> "$GITHUB_OUTPUT"
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
 
   lint:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.verified != 'true' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,7 +172,7 @@ jobs:
   unit:
     name: unit (windows-2025)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.verified != 'true' && needs.changes.outputs.windows != 'false' }}
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -118,7 +186,7 @@ jobs:
 
   integration:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.verified != 'true' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,7 +209,7 @@ jobs:
 
   e2e:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.verified != 'true' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -165,7 +233,7 @@ jobs:
 
   web:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.verified != 'true' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -184,6 +252,8 @@ jobs:
       - run: pnpm -C web build
 
   docs:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.verified != 'true' && needs.changes.outputs.docs != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -206,32 +276,9 @@ jobs:
       - run: pnpm -C docs build
       - run: pnpm -C docs check
 
-  build:
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: "**/go.sum"
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - run: $TASK setup
-      - run: $TASK build
-
   containers:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.verified != 'true' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     strategy:
       matrix:
