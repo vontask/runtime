@@ -229,7 +229,8 @@ docker compose -f deploy/compose.yaml up --detach
 The server runs forward migrations at startup. Rolling upgrades across several control-plane replicas are not yet
 supported; keep one server during an upgrade. Never edit an applied migration or move a published tag. If an upgrade
 fails, restore the prior version and its matching database backup. An older server refuses to start against a newer
-schema and exits with `schema_newer`.
+schema and exits with `schema_newer`. A server that exits with `schema_busy` could not migrate because another program
+kept a table locked. Stop other servers, and wait for a running backup of the database, before starting it again.
 
 ## Operator checklist
 
