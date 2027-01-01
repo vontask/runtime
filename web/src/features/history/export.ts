@@ -36,7 +36,7 @@ const EDGE = 65_536;
 
 export async function fetchExport(chain: Chain, filter: AuditFilter, after: number | undefined): Promise<AuditExport> {
     const position = after === undefined ? {} : {after};
-    const {scopeId: _scope, environmentId: _environment, ...general} = filter;
+    const {scopeId: _scope, groupId: _group, instanceId: _instance, environmentId: _environment, ...general} = filter;
 
     const file: Blob = chain === undefined
         ? await unwrap(api.POST("/audit/export", {params: {query: {...general, ...position}}, parseAs: "blob"}))

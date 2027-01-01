@@ -99,6 +99,12 @@ func (detector *Detector) Inspect(path string, content []byte) Report {
 		return Report{Findings: []Finding{whole}, Whole: true}
 	}
 
+	return detector.Read(path, content)
+}
+
+// Read examines a file like Inspect but does not judge it by its name. Use it for a template whose name suggests
+// credentials, because references may already have taken their place.
+func (detector *Detector) Read(path string, content []byte) Report {
 	inspection := inspection{detector: detector, path: path, content: content}
 
 	inspection.examine()

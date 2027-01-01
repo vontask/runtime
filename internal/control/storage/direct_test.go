@@ -97,11 +97,12 @@ func (gate *gate) shut() func() {
 	})
 }
 
-func (gate *gate) last() string {
+// saw reports whether somebody read from the given byte to the end.
+func (gate *gate) saw(start int64) bool {
 	gate.mutex.Lock()
 	defer gate.mutex.Unlock()
 
-	return gate.ranges[len(gate.ranges)-1]
+	return slices.Contains(gate.ranges, "bytes="+strconv.FormatInt(start, 10)+"-")
 }
 
 // stores runs a test against each real server.
@@ -305,7 +306,10 @@ func (site *site) verdict(t *testing.T, version generated.AssetVersion) generate
 			}
 		}
 
-		return *version.Verification != generated.AssetVerificationDeclared
+		examining := version.Examination != nil && *version.Examination == generated.AssetExaminationPending
+
+		return *version.Verification == generated.AssetVerificationFailed ||
+			*version.Verification == generated.AssetVerificationConfirmed && !examining
 	})
 
 	return version
@@ -600,8 +604,8 @@ func TestAnotherServerFinishesTheVerification(t *testing.T) {
 		t.Fatalf("version = %+v", version)
 	}
 
-	if last := barrier.last(); last != "bytes="+strconv.FormatInt(verified, 10)+"-" {
-		t.Errorf("the second server read %q instead of continuing at %d", last, verified)
+	if !barrier.saw(verified) {
+		t.Errorf("the second server did not continue at %d", verified)
 	}
 
 	other.reads(t, version, string(content))

@@ -124,6 +124,102 @@ func listEntries(
 	return pageEntries(ctx, tx, records, limit, revision)
 }
 
+// ListSecretVariables starts from the secret, so its cost does not grow with the entries of the workspace.
+func (handler *Handler) ListSecretVariables(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	id generated.SecretID,
+	params generated.ListSecretVariablesParams,
+) {
+	var page generated.EntryPage
+
+	ctx := r.Context()
+
+	err := ReadSnapshot(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		page, err = listReferences(ctx, tx, workspace, id, params)
+
+		return err
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, page)
+}
+
+func listReferences(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	params generated.ListSecretVariablesParams,
+) (generated.EntryPage, error) {
+	known := `
+		SELECT EXISTS (
+			SELECT 1 FROM secrets n
+			WHERE n.workspace_id = $1 AND n.id = $2 AND ` + access.Clause("n.scope_id", "n.environment_id", 3) + `)`
+
+	statement := `
+		SELECT ` + entryColumns + ` FROM` + entrySources(3) + `
+		WHERE e.workspace_id = $1 AND e.id IN (SELECT entry_id FROM entry_versions WHERE secret_id = $2)
+			AND x.secret_id = $2 AND NOT x.deleted AND ($4::text IS NULL OR (e.path, e.id) > ($4, $5::uuid))
+			AND ` + readableEntry(6) + `
+		ORDER BY e.path, e.id LIMIT $8`
+
+	if err := access.Anywhere(ctx, tx, workspace, access.SecretRead); err != nil {
+		return generated.EntryPage{}, err
+	}
+
+	var visible bool
+
+	subject := access.Current(ctx).ID
+	row := tx.QueryRow(ctx, known, workspace, id, subject, access.Roles(access.SecretRead))
+
+	if err := row.Scan(&visible); err != nil {
+		return generated.EntryPage{}, fmt.Errorf("read secret: %w", err)
+	}
+
+	if !visible {
+		return generated.EntryPage{}, fault.Missing("secret")
+	}
+
+	position, err := httpapi.Position[entryPosition](params.Cursor)
+
+	if err != nil {
+		return generated.EntryPage{}, err
+	}
+
+	var requested *int64
+	var path *string
+	var after *uuid.UUID
+
+	if position != nil {
+		requested = &position.Revision
+		path = &position.Path
+		after = &position.ID
+	}
+
+	revision, err := chooseRevision(ctx, tx, workspace, requested)
+
+	if err != nil {
+		return generated.EntryPage{}, err
+	}
+
+	limit := httpapi.Limit(params.Limit)
+	roles := access.Roles(access.ConfigRead)
+	records, err := queryRecords(ctx, tx, statement, workspace, id, revision, path, after, subject, roles, limit+1)
+
+	if err != nil {
+		return generated.EntryPage{}, err
+	}
+
+	return pageEntries(ctx, tx, records, limit, revision)
+}
+
 func (handler *Handler) GetEntry(
 	w http.ResponseWriter,
 	r *http.Request,

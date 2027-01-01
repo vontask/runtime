@@ -92,10 +92,9 @@ Revisions cannot be changed, so everybody who can read the configuration can als
 Moving it into a secret protects the next value and not this one. Replace the credential in the system that issued it,
 and store the new one as a secret.
 
-**Runtime does not warn you at present if you type a password into a file or an ordinary variable.** Recognising
-credentials in configuration is planned. It will judge names and formats, which finds many credentials and misses
-others, so it will not replace your attention. Of the ways to add configuration, only the
-[import of an Egg](/docs/runtime/configuration/importing-eggs) recognises secrets today, and only by their names.
+Runtime looks for credentials in files, patches, ordinary variables, workloads, and templates before it stores them, and
+asks you [what should happen to each one](/docs/runtime/configuration#credentials-in-ordinary-configuration). It judges
+names and formats, which finds many credentials and misses others, so it does not replace your attention.
 
 ## Permissions
 

@@ -24,7 +24,10 @@ that an instance takes over is recorded with both instances, and the versions an
 digest. A transfer is recorded when it begins, is paused or resumed, and ends, as `file-transfers.md` defines, and an
 import from DVC when it begins and ends. Archiving, restoring, and deleting a scope are each one record with its path
 and the number of scopes covered. Requesting a search for unmanaged files, and importing, dismissing, or reading one of
-them, is recorded for each application and environment. Ordinary reads are not.
+them, is recorded for each application and environment. A preview of a conversion between plaintext and secrets is
+recorded, and its publication once for each variable, as `sensitive-values.md` defines. A credential that somebody keeps
+in configuration is recorded as `credential.allowed`, and one in an asset as `asset.credentials_allowed`, with the path
+and key. Ordinary reads are not.
 
 A record contains the time, actor, action, resource, scope, environment, outcome and code, request correlation ID,
 relevant revision, release, or operation, and the policy versions that decided it. It names secrets and versions, never
@@ -43,10 +46,11 @@ values. Error text from applications and providers is not copied into a record b
 
 A rejected sign-in or credential has an `unknown` actor and the caller's network address, because the claimed identity
 was not proven. A token used from outside its networks is named, because it did prove itself, and the refusal is in its
-workspace's log. Access given or taken by a provider's groups is recorded as `system` with the mapping. A live edit
-found by an agent is recorded with an `unknown` actor and the agent as its reporter. Runtime never guesses an author
-from file ownership, timing, or whoever last signed in. Names are copied when the record is written so later renames do
-not rewrite history.
+workspace's log. A contradiction between an operation and the evidence of its agent is recorded as
+`operation.contradicted` by `system`, with the agent as the reporter. Access given or taken by a provider's groups is
+recorded as `system` with the mapping. A live edit found by an agent is recorded with an `unknown` actor and the agent
+as its reporter. Runtime never guesses an author from file ownership, timing, or whoever last signed in. Names are
+copied when the record is written so later renames do not rewrite history.
 
 ## Reliability
 
@@ -188,6 +192,12 @@ not accepted. Changing the limit, pruning, and exporting are recorded.
 | Verify, or read the checkpoint or retention limit | `audit.read` for the whole workspace, because they cover every record |
 | Change a workspace's retention limit, restart its log, or manage its destinations | `policy.manage` for the whole workspace, and approval where an administration policy asks for it |
 | Any of these for the installation, and audit health | Installation administrator |
+
+A reader can narrow the listing and the export to one group or instance. A group covers what its scope holds, what lives
+below it, what it includes at the time of the request, and the operations on those instances. The filter only selects
+among records that the reader may read in any case, so the records of an included member need `audit.read` where that
+member lives. Current membership decides: records of a member that has left are no longer listed. A group that the
+reader cannot see is reported as missing.
 
 The `auditor` role grants `audit.read` without any permission to change resources. Administering the installation gives
 no access to a workspace's records.

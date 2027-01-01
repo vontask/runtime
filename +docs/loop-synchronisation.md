@@ -56,6 +56,8 @@ policy without a path wherever one applies, and every mandatory policy limits th
 A policy stores complete settings. What the author left out takes the default, not the value of a policy above. Only
 [discovery](#discovery) rules add up, so a policy limited to a path cannot have any. `quarantine` and `shutdown` are
 refused with `noncompliance_unsupported` if the provider of an instance that the policy covers cannot carry them out.
+Placement respects them too, and an instance whose provider lost the capability is flagged, as
+`disconnected-operation.md` describes.
 
 | Setting | Meaning | Default |
 | --- | --- | --- |

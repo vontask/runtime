@@ -10,6 +10,7 @@ import {useDirectory} from "@/features/governance/directory";
 import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {RequirementList} from "@/features/governance/requirement-list";
 import {listUnmet} from "@/features/governance/standing";
+import {CredentialReview} from "@/features/secrets/credential-review";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Textarea} from "@/ui/field";
@@ -169,7 +170,16 @@ export function DraftPage(): ReactElement {
             {open && conflicts.length > 0 && <Conflicts conflicts={conflicts} />}
             {open && pending.length > 0 && <PendingAssets assets={pending} />}
             {open && introduced.length > 0 && (
-                <Violations title="This draft cannot be published yet" violations={introduced} />
+                <Violations
+                    title="This draft cannot be published yet"
+                    violations={introduced}
+                    renderAction={({code, changeId}) => {
+                        const change: Change | undefined = items.find(item => item.id === changeId);
+
+                        return code === "credentials_detected" && change !== undefined
+                            && <CredentialReview draftId={draftId} change={change} />;
+                    }}
+                />
             )}
             {open && existing.length > 0 && (
                 <Violations title="Already broken without this draft" violations={existing} />

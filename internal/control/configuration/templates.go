@@ -17,6 +17,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/intake"
 	"github.com/vontask/runtime/internal/resolve"
 	"github.com/vontask/runtime/internal/template"
 )
@@ -232,6 +233,8 @@ func (handler *Handler) ApplyTemplate(
 			return err
 		}
 
+		var undecided []generated.CredentialFinding
+
 		changes := []generated.ChangePut{pin}
 
 		if body.Variables != nil {
@@ -247,7 +250,16 @@ func (handler *Handler) ApplyTemplate(
 		}
 
 		for _, change := range changes {
-			saved, err := putChange(ctx, tx, workspace, draft, change)
+			change.Credentials = body.Credentials
+
+			saved, err := handler.putChange(ctx, tx, workspace, draft, change)
+
+			// One refusal names everything that needs a decision.
+			if found, detected := intake.Detected(err); detected {
+				undecided = append(undecided, found...)
+
+				continue
+			}
 
 			if err != nil {
 				return err
@@ -256,7 +268,7 @@ func (handler *Handler) ApplyTemplate(
 			written.Items = append(written.Items, saved.publicChange())
 		}
 
-		return nil
+		return intake.Refuse(undecided)
 	})
 
 	if err != nil {

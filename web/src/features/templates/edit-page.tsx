@@ -7,6 +7,7 @@ import {api, ApiError, isCode, unwrap, type Schema} from "@/api/client";
 import {templateQuery, templateVersionQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {ViolationList} from "@/features/configuration/violation-list";
+import {useCredentialGate} from "@/features/secrets/credential-gate";
 import {Button, buttonClass} from "@/ui/button";
 import {CodeView} from "@/ui/code";
 import {Choice, Field, Input, Textarea} from "@/ui/field";
@@ -70,6 +71,7 @@ function DefinitionForm({template, initial}: FormProps): ReactElement {
     const client = useQueryClient();
     const navigate = useNavigate();
     const announce = useToast();
+    const gate = useCredentialGate();
     const parsed: Definition | string = parseDefinition(text);
     const mistake: string | undefined = typeof parsed === "string" ? parsed : undefined;
     const unchanged: boolean = template !== undefined && text === JSON.stringify(initial, null, 2);
@@ -80,18 +82,23 @@ function DefinitionForm({template, initial}: FormProps): ReactElement {
             const remark = note.trim() === "" ? {} : {note: note.trim()};
 
             if (template === undefined) {
-                const created: Template = await unwrap(api.POST("/workspaces/{workspaceId}/templates", {
-                    params: {path: {workspaceId: id}},
-                    body: {scopeId, name: name.trim(), description: description.trim(), definition, ...remark},
-                }));
+                const body = {scopeId, name: name.trim(), description: description.trim(), definition, ...remark};
+
+                const created: Template = await gate(body, decided => unwrap(api.POST(
+                    "/workspaces/{workspaceId}/templates",
+                    {params: {path: {workspaceId: id}}, body: {...body, ...decided}},
+                )));
 
                 return created.id;
             }
 
-            await unwrap(api.POST("/workspaces/{workspaceId}/templates/{templateId}/versions", {
-                params: {path: {workspaceId: id, templateId: template.id}},
-                body: {definition, ...remark},
-            }));
+            await gate(template, decided => unwrap(api.POST(
+                "/workspaces/{workspaceId}/templates/{templateId}/versions",
+                {
+                    params: {path: {workspaceId: id, templateId: template.id}},
+                    body: {definition, ...remark, ...decided},
+                },
+            )));
 
             return template.id;
         },

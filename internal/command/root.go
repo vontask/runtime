@@ -157,7 +157,7 @@ func (cli *console) root() *cobra.Command {
 		cli.users(), cli.providers(),
 		cli.workspaces(), cli.members(), cli.roles(), cli.grants(), cli.mappings(), cli.tokens(), cli.environments(), cli.scopes(),
 		cli.groups(), cli.instanceGrants(), cli.accessRequests(), cli.bulks(),
-		cli.applications(), cli.entries(), cli.drafts(), cli.apply(), cli.revisions(), cli.effective(),
+		cli.applications(), cli.entries(), cli.variables(), cli.drafts(), cli.apply(), cli.revisions(), cli.effective(),
 		cli.templates(), cli.assets(), cli.uploads(), cli.imports(), cli.transfers(),
 		cli.retention(), cli.storage(),
 		cli.secrets(), cli.releases(), cli.targets(), cli.deploy(), cli.deployments(), cli.rollback(), cli.restart(),

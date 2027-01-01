@@ -92,7 +92,7 @@ func OpenDraft(
 // Contribute adds a file to a draft with every check that applies to a change made by hand. It never replaces another
 // change of the draft, or an entry that is already published in the same place. A transaction
 // that contributes several files must do so in the order of their digests.
-func Contribute(
+func (handler *Handler) Contribute(
 	ctx context.Context,
 	tx pgx.Tx,
 	workspace uuid.UUID,
@@ -161,7 +161,7 @@ func Contribute(
 		return fault.Conflict("draft_conflict", "The draft already changes this path in another way.")
 	}
 
-	_, err = putChange(ctx, tx, workspace, draft, body)
+	_, err = handler.putChange(ctx, tx, workspace, draft, body)
 
 	return err
 }

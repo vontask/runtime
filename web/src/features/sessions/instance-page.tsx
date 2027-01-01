@@ -9,6 +9,7 @@ import {useWorkspace} from "@/app/workspace";
 import {assessInstance} from "@/features/fleet/condition";
 import {AgentLink, InstanceMenu} from "@/features/fleet/instance-table";
 import {ScopeLink} from "@/features/fleet/scope-link";
+import {RecordList} from "@/features/history/record-list";
 import {InstanceLive} from "@/features/loop/live-status";
 import {InstanceDeviation} from "@/features/loop/loop-summary";
 import {useConcerned} from "@/features/loop/loop-use";
@@ -31,6 +32,7 @@ const LABELS: Readonly<Record<SessionView, string>> = {
     console: "Console",
     files: "Files",
     loop: "Loop",
+    activity: "Activity",
 };
 
 export function InstancePage(): ReactElement {
@@ -67,7 +69,10 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
         instanceId: instance.id,
     });
 
-    const view: SessionView = requested === "files" || requested === "console" || requested === "loop"
+    const view: SessionView = requested === "files"
+        || requested === "console"
+        || requested === "loop"
+        || requested === "activity"
         ? requested
         : "overview";
 
@@ -152,6 +157,7 @@ interface ContentProps {
 
 /** Shows a view, or says why this instance or this reader has none. */
 function SessionContent({instance, access, view, commands, onCommand}: ContentProps): ReactElement {
+    const {id} = useWorkspace();
     const provider = useProvider(instance);
     const {applicationId, environmentId, desired, agentId, observed} = instance;
 
@@ -161,6 +167,17 @@ function SessionContent({instance, access, view, commands, onCommand}: ContentPr
 
     if (view === "loop") {
         return <LoopView subject="instance" place={{scopeId: applicationId, environmentId, instanceId: instance.id}} />;
+    }
+
+    if (view === "activity") {
+        return access.views.includes(view)
+            ? <RecordList chain={id} place={{instanceId: instance.id}} />
+            : (
+                <Empty title="You cannot read this activity">
+                    The audit log shows who did what, so reading it needs its own permission. A workspace administrator
+                    can grant it for this application and environment.
+                </Empty>
+            );
     }
 
     if (!access.views.includes(view)) {

@@ -278,3 +278,33 @@ func TestWholeFiles(t *testing.T) {
 		t.Errorf("entry %s of %s", f.entry(t, "config.yml", &f.preview), files["config.yml"])
 	}
 }
+
+// Loop may repeat a credential that somebody allowed in a published file, but never adds one in plain text.
+func TestAllowedCredentials(t *testing.T) {
+	f := newFixture(t)
+
+	allowed := inherited + "mail:\n  password: correct-horse-battery-9\n"
+	change := file(f.app, "config.yml", allowed)
+	change["credentials"] = object{"all": "allow"}
+
+	f.publish(t, f.root, change)
+	f.policy(t, generated.LoopDirect, func(added *policy) {
+		added.settings.Representation = new(generated.RepresentationFile)
+	})
+
+	files := f.build(t)
+	edited := f.edit(t, 0, "config.yml", replace(files["config.yml"], "motd: hi", "motd: live"))
+	f.reach(t, edited.ID, generated.LoopPublished, "")
+
+	if entry := f.entry(t, "config.yml", &f.preview); entry != "file" {
+		t.Errorf("entry %s", entry)
+	}
+
+	files = f.build(t)
+	replaced := f.edit(t, 0, "config.yml", replace(files["config.yml"], "correct-horse-battery-9", "other-Staple-clock-77"))
+	f.reach(t, replaced.ID, generated.LoopHeld, "credentials_detected")
+
+	if files := f.build(t); strings.Contains(files["config.yml"], "other-Staple-clock-77") {
+		t.Error("Loop published a credential in plain text")
+	}
+}

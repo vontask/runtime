@@ -31,6 +31,9 @@ type impact struct {
 	violations []generated.Violation
 
 	outcomes []Outcome
+
+	// uses lists where each conversion has effect, by the ID of the change.
+	uses map[uuid.UUID][]generated.ConversionApplication
 }
 
 // PreviewPosition is where a page of a preview ends.
@@ -84,6 +87,20 @@ func (handler *Handler) PreviewDraft(
 		preview.Items = measured.items
 		preview.PendingAssets = &pending
 		preview.Violations = append(failed, measured.violations...)
+
+		obstacles, err := traceConversions(ctx, tx, measured.snapshot, changes)
+
+		if err != nil {
+			return err
+		}
+
+		undecided, err := handler.traceCredentials(ctx, tx, workspace, changes)
+
+		if err != nil {
+			return err
+		}
+
+		preview.Violations = slices.Concat(preview.Violations, obstacles, undecided)
 
 		moved, err := traceMoves(ctx, tx, workspace, draft, changes, measured)
 
@@ -292,10 +309,12 @@ func measureImpact(
 
 	targets := measured.snapshot.affectedTargets(changes, measured.environments)
 	compared := make([][]Outcome, len(targets))
+	traced := make([][]usage, len(targets))
 
 	items, violations, err := measured.snapshot.measureTargets(
 		ctx, source, targets, func(index int, before resolution, after resolution) {
 			compared[index] = measured.snapshot.compareOutcomes(targets[index], before.result, after.result)
+			traced[index] = measured.snapshot.traceUses(targets[index], after.result)
 		},
 	)
 
@@ -306,6 +325,11 @@ func measureImpact(
 	measured.items = items
 	measured.violations = violations
 	measured.outcomes = slices.Concat(compared...)
+	measured.uses = map[uuid.UUID][]generated.ConversionApplication{}
+
+	for _, found := range slices.Concat(traced...) {
+		measured.uses[found.change] = append(measured.uses[found.change], found.application)
+	}
 
 	return measured, nil
 }

@@ -84,7 +84,7 @@ func (handler *Handler) list(
 	limit := httpapi.Limit(bound)
 	arguments := append(filter.arguments(ctx, chain), before, limit+1)
 
-	statement += " AND ($14::uuid IS NULL OR a.id < $14) ORDER BY a.id DESC LIMIT $15"
+	statement += " AND ($21::uuid IS NULL OR a.id < $21) ORDER BY a.id DESC LIMIT $22"
 
 	rows, err := handler.pool.Query(ctx, statement, arguments...)
 

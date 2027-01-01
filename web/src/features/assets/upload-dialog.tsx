@@ -20,6 +20,22 @@ interface DialogProps {
     readonly onClose: () => void;
 }
 
+function describeUpload(name: string, {version, verification, examination}: Schema<"AssetVersion">): string {
+    const uploaded = `${name} v${version} uploaded`;
+
+    if (verification === "declared") {
+        return `${uploaded}. It can be published once the server has verified it.`;
+    }
+
+    if (examination === "held") {
+        return `${uploaded}. It seems to hold credentials, which somebody has to allow before it can be published.`;
+    }
+
+    return examination === "pending"
+        ? `${uploaded}. It can be published once the server has checked it for credentials.`
+        : uploaded;
+}
+
 export function UploadDialog({asset, scopeId, onDone, onClose}: DialogProps): ReactElement {
     const {id, name: root, tree, can} = useWorkspace();
     const initial: string = asset?.scopeId ?? scopeId ?? tree.root?.scope.id ?? "";
@@ -54,9 +70,7 @@ export function UploadDialog({asset, scopeId, onDone, onClose}: DialogProps): Re
         onSuccess: async version => {
             await client.invalidateQueries({queryKey: [id, "asset"]});
 
-            announce(version.verification === "declared"
-                ? `${name} v${version.version} uploaded. It can be published once the server has verified it.`
-                : `${name} v${version.version} uploaded`);
+            announce(describeUpload(name, version));
 
             onDone?.(version);
             onClose();

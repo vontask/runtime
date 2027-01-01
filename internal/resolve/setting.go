@@ -102,7 +102,7 @@ func (resolver *resolver) adjust(paths []string, workload release.Workload, refe
 			for _, reference := range Scan([]byte(text)) {
 				references[reference.Name] = append(references[reference.Name], place)
 
-				if resolver.variables[reference.Name].Secret == nil {
+				if used := resolver.variables[reference.Name]; used.Secret == nil || used.Exposed {
 					continue
 				}
 

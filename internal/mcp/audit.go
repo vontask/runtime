@@ -17,6 +17,8 @@ type searchInput struct {
 	Principal string `json:"principal,omitempty" jsonschema:"ID of who acted"`
 	Resource  string `json:"resource,omitempty" jsonschema:"ID of what was acted on"`
 	Scope     string `json:"scope,omitempty" jsonschema:"scope path or ID"`
+	Group     string `json:"group,omitempty" jsonschema:"group path or ID, for everything that concerns it or a member"`
+	Instance  string `json:"instance,omitempty" jsonschema:"instance ID, for it and its operations"`
 	From      string `json:"from,omitempty" jsonschema:"earliest time, RFC 3339"`
 	Until     string `json:"to,omitempty" jsonschema:"latest time, RFC 3339"`
 	Cursor    string `json:"cursor,omitempty" jsonschema:"nextCursor of the previous page"`
@@ -59,12 +61,12 @@ func (link *bridge) search(ctx context.Context, input searchInput) (listing, err
 	for _, selection := range []struct {
 		reference string
 		field     **uuid.UUID
-	}{{input.Principal, &filter.PrincipalID}, {input.Resource, &filter.ResourceID}} {
+	}{{input.Principal, &filter.PrincipalID}, {input.Resource, &filter.ResourceID}, {input.Instance, &filter.InstanceID}} {
 		if selection.reference == "" {
 			continue
 		}
 
-		found, err := identifier("principal or resource", selection.reference)
+		found, err := identifier("principal, resource, or instance", selection.reference)
 
 		if err != nil {
 			return empty, err
@@ -81,6 +83,16 @@ func (link *bridge) search(ctx context.Context, input searchInput) (listing, err
 		}
 
 		filter.ScopeID = &found
+	}
+
+	if input.Group != "" {
+		found, err := link.scope(ctx, space, input.Group)
+
+		if err != nil {
+			return empty, err
+		}
+
+		filter.GroupID = &found
 	}
 
 	for _, selection := range []struct {

@@ -29,6 +29,30 @@ Each kind of entry answers a different need. Most applications use three or four
 
 The **workload** is the remaining kind. It says which image runs, with which command, ports, and limits.
 
+## Credentials in ordinary configuration
+
+Published revisions never change, so a password that reaches one stays readable in the history. Runtime therefore looks
+for credentials when you save a file, patch, variable, workload, or template, and asks what should happen to each one:
+
+- **Store as a secret** encrypts the value and leaves a reference in its place. You need permission to create secrets
+  there.
+- **Keep readable** saves the value as ordinary configuration. By default only workspace administrators may decide this,
+  and the decision is recorded in the audit log.
+
+The dashboard asks when you save. On the command line the request fails with a list of what was found, and you repeat it
+with `--credentials extract` or `--credentials allow`, or decide about one finding with `--credential <id>=extract`. An
+assistant that is connected through MCP can store values as secrets, but cannot choose to keep them readable.
+
+A value that is part of a longer text sometimes cannot be replaced by a reference. Remove it from the content, or keep it
+readable. Runtime examines a draft again when you publish it, because the rules for its place may have changed since.
+
+Uploaded assets are examined too. Since an asset is delivered exactly as you uploaded it, its credentials can only be
+allowed. Until then the version cannot be published. `runtime asset findings` lists what was found, and
+`runtime asset allow` allows it.
+
+Detection recognises common names, formats, and addresses. It cannot find every credential, so content without findings
+may still contain one.
+
 ## Reading order
 
 1. [Files and layers](/docs/runtime/configuration/files-and-layers): adding files, sharing them, limiting who receives

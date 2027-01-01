@@ -80,9 +80,11 @@ sets it decides, and a mandatory `protect` cannot be weakened.
 
 ## Content that people enter
 
-Files, patches, literal variables, imported Eggs, templates, and text files in uploaded archives are examined before
-they are stored. A `likely` or `certain` finding refuses the request with `credentials_detected` and lists the findings.
-The caller sends it again with one of these decisions for each finding or for all:
+Files, patches, literal variables, workloads, imported Eggs, and templates are examined before they are stored, and
+uploaded assets before they can be published. A `likely` or `certain` finding refuses the request with
+`credentials_detected`. The error lists the first 100 findings that still need a decision, and the ID of each stays the
+same when the request is repeated. The caller sends it again with `credentials`, which holds one of these decisions for
+each finding or, as `all`, for every finding that has none of its own:
 
 - `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its place.
   It needs `secret.write` there.
@@ -90,8 +92,29 @@ The caller sends it again with one of these decisions for each finding or for al
   the path, the key, and the person.
 
 `possible` findings are returned as warnings and never refuse anything. An unchanged value that an earlier decision
-allowed is not asked about again. Publishing examines the draft once more, since rules may have changed. An asset is
-examined during verification and stays unusable until somebody decides about its findings. Only `allow` exists for it.
+allowed is not asked about again. Publishing examines the draft once more, since rules may have changed, and names each
+change that needs a decision. `PUT /drafts/{draftId}/changes/{changeId}/credentials` records it without sending the
+content again. Findings in a variable or workload have the path `variable` or `workload`, because neither is a file.
+
+**What `extract` writes.** The secret and the variable that refers to it are named after the file and key. If another
+definition already has that name, a suffix is added. An existing secret is used again only when it has that name, holds
+the same value, and the caller has `secret.reveal`, since the reuse would otherwise confirm a guess. The file becomes a
+template, in which text that already looked like a reference is escaped. Where the value cannot be separated, `extract`
+covers a text file as a whole or, if `extractable` is false, is refused with `credential_inseparable`. That is the case
+for a patch with other text that looks like a reference, unless the patch is declared to be a `template`, because its
+meaning would change. An `expect` that contains an extracted value is removed from the patch.
+
+**Templates and Eggs.** An extracted value becomes a secret at the scope of the template, and the definition receives a
+required variable of the type `secret` in its place. A default that holds a credential turns its own variable into one
+of that type. The preview of an import reports findings as warnings and stores nothing.
+
+**Assets.** An asset is delivered exactly as it was uploaded, so only `allow` exists for it. After verification the
+server examines text files of up to 4 MiB, including those in ZIP and TAR archives, but does not open an archive inside
+another one. `examination` is `pending` until then and `held` while a finding needs a decision. Drafts can refer to
+such a version, but publication fails with `asset_unverified` or `credentials_detected`. `partial` says that something
+was too large, damaged, or slow to be examined. In `.jar`, `.war`, and `.ear` files only `certain` findings need a
+decision, because their settings are defaults that everybody receives with the program. Later changes to the rules do
+not cause another examination.
 
 ## Adopting credentials
 
@@ -160,22 +183,31 @@ policies, proposals, and audit apply as for any other change.
 
 `POST …/variables/conversions/preview` lists names, scopes, environments, affected applications, files, and blockers,
 never values. For `plaintext` it returns a `confirmation` that covers exactly this selection, the secret versions, and
-the base revision, for this caller and for ten minutes. A conversion without it fails with `confirmation_required`. If
-anything it covers has changed, it fails with `confirmation_stale`. One confirmation covers the whole selection. No
-setting, flag, or token skips it. `--yes` in the CLI confirms one invocation.
+the base revision, for this caller and for ten minutes. One confirmation covers the whole selection and works once. A
+conversion fails with `confirmation_required` if it has none, or if the one it has was used, has expired, or belongs to
+somebody else, without saying which. If anything it covers has changed, it fails with `confirmation_stale`. No setting,
+flag, or token skips it. `--yes` in the CLI confirms one invocation, for which the CLI still requests a preview.
+
+A direct conversion also needs `config.publish`. The permissions above apply again to whoever publishes a draft or
+proposal that converts variables, not only to whoever added the conversion.
 
 - The entry keeps its name, scope, environment, selectors, and mandatory flag. References and the resolved files stay
   the same, so a conversion alone changes no byte of an application's configuration.
 - A new secret is named after the variable and held at the entry's scope and environment. If a secret with that name was
-  left there by an earlier conversion, it receives a new version. A name held by an unrelated secret is a blocker.
+  left there by an earlier conversion, and no published variable or open draft uses it, it receives a new version. A
+  name held by any other secret is the blocker `secret_exists`.
 - An inherited variable is converted where it is defined. The preview says which applications inherit it. Overrides are
   entries of their own and stay as they are unless they are selected too.
-- Everything succeeds in one transaction or nothing does. A failure names each entry that caused it.
+- Everything succeeds in one transaction or nothing does. A failure names each entry that caused it in
+  `details.entries`, with a code of its own.
 - A secret used by a setting, or anywhere else that cannot take one, blocks conversion with the existing violation.
 - From a secret, conversion covers the variables that refer to it. The secret itself remains, because releases need its
   versions, and is marked as unused. Only the version in use becomes plaintext.
 - While a draft or proposal waits, it records the intention with the exact secret version. The value is read when the
-  revision is published, so a rejected proposal discloses nothing.
+  revision is published, so a rejected proposal discloses nothing. If the secret is rotated in the meantime, publication
+  fails with `conversion_stale`, because nobody agreed to expose the newer value.
+- A conversion in a draft cannot be combined with another change to the same variable. Editing the variable in the draft
+  replaces the conversion.
 
 **History.** Conversion protects a value from now on. Earlier revisions, drafts, and releases still contain the
 plaintext, and everyone with `config.read` can read them. The result counts these places and recommends a new value.

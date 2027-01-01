@@ -7,6 +7,7 @@ import {api, unwrap, type Schema} from "@/api/client";
 import {templateQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {isFields} from "@/features/configuration/workload-layers";
+import {useCredentialGate} from "@/features/secrets/credential-gate";
 import {Button, buttonClass} from "@/ui/button";
 import {CodeView} from "@/ui/code";
 import {Field, Input, Textarea} from "@/ui/field";
@@ -63,6 +64,7 @@ function ImportFlow({template}: {readonly template: Template | undefined}): Reac
     const client = useQueryClient();
     const navigate = useNavigate();
     const announce = useToast();
+    const gate = useCredentialGate();
 
     const inspection = useMutation({
         mutationFn: async (request: Schema<"TemplateImport">): Promise<Reading> => ({
@@ -81,10 +83,10 @@ function ImportFlow({template}: {readonly template: Template | undefined}): Reac
     });
 
     const storage = useMutation({
-        mutationFn: (request: Schema<"TemplateImport">) => unwrap(api.POST(
+        mutationFn: (request: Schema<"TemplateImport">) => gate(request, decided => unwrap(api.POST(
             "/workspaces/{workspaceId}/templates/import",
-            {params: {path: {workspaceId: id}}, body: request},
-        )),
+            {params: {path: {workspaceId: id}}, body: {...request, ...decided}},
+        ))),
         onSuccess: async ({template: stored}) => {
             await client.invalidateQueries({queryKey: [id, "template"]});
 
@@ -276,7 +278,8 @@ interface ReviewProps {
 
 function Review(props: ReviewProps): ReactElement {
     const {template, conversion, name, busy, error, onRename, onSave, onReturn} = props;
-    const {description, origin, definition, report} = conversion;
+    const {description, origin, definition, report, credentials} = conversion;
+    const count: number = credentials?.warnings.length ?? 0;
     const heading = useRef<HTMLHeadingElement>(null);
     const install: unknown = definition.workload?.["install"];
     const script: unknown = isFields(install) ? install["script"] : undefined;
@@ -296,6 +299,15 @@ function Review(props: ReviewProps): ReactElement {
                 </h2>
                 <FindingList report={report} />
                 <p className="mt-2 text-note text-ink-mute">Export version {origin}</p>
+                {count > 0 && (
+                    <div className="mt-3 max-w-3xl">
+                        <Callout tone="warning">
+                            {count === 1
+                                ? "One value looks like a credential. You decide about it when you save."
+                                : `${count} values look like credentials. You decide about each when you save.`}
+                        </Callout>
+                    </div>
+                )}
             </section>
             {typeof script === "string" && (
                 <Section

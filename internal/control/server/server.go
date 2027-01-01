@@ -153,7 +153,7 @@ func New(
 
 	// Each domain gets only the shelf of its own purpose.
 	content := assets.NewHandler(
-		pool, depot.Shelf(asset.PurposeAssets), settings.Assets.Limit, gate, carrier, logger,
+		pool, depot.Shelf(asset.PurposeAssets), settings.Assets.Limit, gate, carrier, governance.Intake{}, logger,
 	)
 
 	intake := imports.NewHandler(pool, imports.Options{
@@ -176,8 +176,10 @@ func New(
 
 	content.Announce(mandates)
 
+	drafts := configuration.NewHandler(pool, gate, vault, governance.Intake{})
+
 	inventories := discovery.NewHandler(pool, discovery.Options{
-		Vault: vault, Refresher: mandates, Uploads: content, Logger: logger,
+		Vault: vault, Refresher: mandates, Uploads: content, Drafts: drafts, Logger: logger,
 	})
 
 	mandates.Register(inventories)
@@ -216,13 +218,11 @@ func New(
 		Deliveries: func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error {
 			return live.ServeSecrets(w, r, agent, workspace)
 		},
+
+		Obligations: governance.ResolveObligations,
 	})
 
 	scopes := workspace.NewHandler(pool, gate, agents)
-	drafts := configuration.NewHandler(pool, gate)
-
-	drafts.KeepStages(vault)
-
 	collections := groups.NewHandler(pool, members)
 	batches := bulk.NewHandler(pool, agents, logger)
 
@@ -253,7 +253,7 @@ func New(
 		assetsHandler:     content,
 		webhooksHandler:   listeners,
 		registriesHandler: shelves,
-		templatesHandler:  templates.NewHandler(pool),
+		templatesHandler:  templates.NewHandler(pool, vault, governance.Intake{}),
 		storageHandler:    storage.NewHandler(depot),
 		sessionsHandler: sessions.NewHandler(pool, exchange, sessions.Options{
 			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Limit: settings.Transfers.Size,

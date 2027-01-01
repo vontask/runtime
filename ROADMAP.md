@@ -131,10 +131,11 @@ history or changing permissions unexpectedly.
 - [x] Encrypted secrets with immutable versions and audited reveal
 - [x] Secret rotation that identifies affected applications and creates their releases
 - [x] Master key rotation without downtime
-- [ ] **Partial:** Shared detection of credentials, with inherited rules, mappings, and exceptions. The inherited rules
-  can be managed through the API and CLI, but the shared detector does not exist yet
-- [ ] Credentials caught in files, patches, variables, imports, and uploads before they are stored
-- [ ] Conversion of variables into secrets and back, one at a time and in bulk
+- [ ] **Partial:** Shared detection of credentials, with inherited rules, mappings, and exceptions. The
+  control plane applies them to everything people enter, but agents do not use the detector yet
+- [x] Credentials caught in files, patches, variables, and imports before they are stored, and in uploads before they
+  can be published
+- [x] Conversion of variables into secrets and back, one at a time and in bulk
 - [ ] External secret stores
 
 **Complete when** property and fuzz tests hold for every format, and a scan of logs, errors, events, audit records, and
@@ -192,7 +193,8 @@ with the CLI, without either using an undocumented endpoint.
 - [x] Audit sealing that continues after a database restore or master key change
 - [x] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
 - [x] Signed policy bundles retained by agents, with freshness limits
-- [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
+- [x] Expired leases and withdrawn approvals prevent new work after a disconnection, and work that an agent finished
+  meanwhile is shown with its evidence instead of being taken for a success
 - [x] Optional escalation, quarantine, or shutdown after prolonged noncompliance. Quarantine needs the Docker provider
 - [x] Audit delivery to HTTPS endpoints, and to a file or standard output for log collectors
 - [x] Audit delivery to S3-compatible buckets, to Splunk HTTP Event Collectors, and as ECS documents. Verified against an
@@ -553,6 +555,9 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] Changes that would widen somebody's access refused, or held for approval, unless their author may grant it
 - [x] Moves that publish a revision, with a preview of changed settings, so that old revisions stay reproducible
 - [x] A permission to organise groups without changing configuration
+- [x] Activity of a group or an instance from the audit log, within what the reader may see, in the dashboard, CLI, API,
+  and MCP
+- [x] MCP tools that inspect a group, preview a change to its members, and apply it at the previewed version
 - [ ] A page for each group with its state, members, access, and activity, and with every capability as it arrives
 - [x] Bulk operations that cover everything in a group and act on each instance once
 - [ ] Workflows that cover everything in a group and act on each instance once

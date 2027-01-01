@@ -25,7 +25,7 @@ export function pickWorst(left: StatusTone | undefined, right: StatusTone): Stat
     return left === undefined || SEVERITY[right] > SEVERITY[left] ? right : left;
 }
 
-function assessProcess({desired, observed, operationId}: Schema<"Instance">): Condition {
+function assessProcess({desired, observed, operationId, deviation, unenforced}: Schema<"Instance">): Condition {
     const busy: boolean = operationId !== undefined;
 
     if (desired.running && observed.state === "stopped") {
@@ -37,11 +37,22 @@ function assessProcess({desired, observed, operationId}: Schema<"Instance">): Co
     }
 
     if (desired.releaseId !== undefined && desired.releaseId !== observed.releaseId) {
-        return {tone: busy ? "moving" : "warning", label: busy ? "Changing release" : "On another release"};
+        if (busy) {
+            return {tone: "moving", label: "Changing release"};
+        }
+
+        return {
+            tone: "warning",
+            label: deviation === undefined ? "On another release" : "Changed without contact",
+        };
     }
 
     if (observed.drifted.length > 0) {
         return {tone: "warning", label: "Files edited on the machine"};
+    }
+
+    if (unenforced !== undefined && observed.state !== "stopped") {
+        return {tone: "warning", label: "Policy cannot be enforced"};
     }
 
     if (observed.state === "managed") {

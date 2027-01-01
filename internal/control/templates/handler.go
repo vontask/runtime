@@ -22,6 +22,8 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/intake"
+	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
 	"github.com/vontask/runtime/internal/template"
@@ -38,10 +40,15 @@ const (
 // Handler serves templates and their versions.
 type Handler struct {
 	pool *pgxpool.Pool
+
+	vault *secrets.Vault
+
+	policies intake.Policies
 }
 
-func NewHandler(pool *pgxpool.Pool) *Handler {
-	return &Handler{pool: pool}
+// NewHandler takes the vault that receives extracted credentials, and the policies for examining definitions.
+func NewHandler(pool *pgxpool.Pool, vault *secrets.Vault, policies intake.Policies) *Handler {
+	return &Handler{pool: pool, vault: vault, policies: policies}
 }
 
 func (handler *Handler) ListTemplates(
@@ -146,13 +153,19 @@ func (handler *Handler) CreateTemplate(w http.ResponseWriter, r *http.Request, w
 			return err
 		}
 
-		if _, err := add(ctx, tx, workspace, created, fresh); err != nil {
+		examined, err := handler.examine(ctx, tx, workspace, created, fresh, body.Credentials)
+
+		if err != nil {
 			return err
 		}
 
-		created.LatestVersion = 1
+		if _, err := add(ctx, tx, workspace, created, examined); err != nil {
+			return err
+		}
 
-		return record(ctx, tx, workspace, created, "template.created", map[string]any{"digest": fresh.digest})
+		created.LatestVersion, created.Credentials = 1, examined.credentials
+
+		return record(ctx, tx, workspace, created, "template.created", map[string]any{"digest": examined.digest})
 	})
 
 	if err != nil {
@@ -504,6 +517,11 @@ type version struct {
 	origin *string
 
 	report []generated.TemplateFinding
+
+	// allowed names the places that may hold what looks like a credential.
+	allowed []string
+
+	credentials *generated.CredentialReport
 }
 
 // prepare checks a definition as a whole. The stored form is the one the digest covers.

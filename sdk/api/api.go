@@ -91,6 +91,30 @@ func (e AgentState) Valid() bool {
 	}
 }
 
+// Defines values for AssetExamination.
+const (
+	AssetExaminationAllowed AssetExamination = "allowed"
+	AssetExaminationClear   AssetExamination = "clear"
+	AssetExaminationHeld    AssetExamination = "held"
+	AssetExaminationPending AssetExamination = "pending"
+)
+
+// Valid indicates whether the value is a known member of the AssetExamination enum.
+func (e AssetExamination) Valid() bool {
+	switch e {
+	case AssetExaminationAllowed:
+		return true
+	case AssetExaminationClear:
+		return true
+	case AssetExaminationHeld:
+		return true
+	case AssetExaminationPending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssetImportEntryState.
 const (
 	EntryBlocked   AssetImportEntryState = "blocked"
@@ -169,6 +193,45 @@ func (e AssetVerification) Valid() bool {
 	case AssetVerificationDeclared:
 		return true
 	case AssetVerificationFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AttemptEvidencePhase.
+const (
+	EvidenceAnnounced AttemptEvidencePhase = "announced"
+	EvidenceEnded     AttemptEvidencePhase = "ended"
+)
+
+// Valid indicates whether the value is a known member of the AttemptEvidencePhase enum.
+func (e AttemptEvidencePhase) Valid() bool {
+	switch e {
+	case EvidenceAnnounced:
+		return true
+	case EvidenceEnded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AttemptEvidenceStatus.
+const (
+	EvidenceCancelled AttemptEvidenceStatus = "cancelled"
+	EvidenceFailed    AttemptEvidenceStatus = "failed"
+	EvidenceSucceeded AttemptEvidenceStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the AttemptEvidenceStatus enum.
+func (e AttemptEvidenceStatus) Valid() bool {
+	switch e {
+	case EvidenceCancelled:
+		return true
+	case EvidenceFailed:
+		return true
+	case EvidenceSucceeded:
 		return true
 	default:
 		return false
@@ -303,17 +366,18 @@ func (e CapacityCause) Valid() bool {
 
 // Defines values for CapacityReasonCode.
 const (
-	CapacityReasonCodeCapabilityMissing   CapacityReasonCode = "capability_missing"
-	CapacityReasonCodeCordoned            CapacityReasonCode = "cordoned"
-	CapacityReasonCodeIncompatible        CapacityReasonCode = "incompatible"
-	CapacityReasonCodeInstanceLimit       CapacityReasonCode = "instance_limit"
-	CapacityReasonCodeInsufficientCPU     CapacityReasonCode = "insufficient_cpu"
-	CapacityReasonCodeInsufficientMemory  CapacityReasonCode = "insufficient_memory"
-	CapacityReasonCodeLabelMismatch       CapacityReasonCode = "label_mismatch"
-	CapacityReasonCodePortConflict        CapacityReasonCode = "port_conflict"
-	CapacityReasonCodeProviderMissing     CapacityReasonCode = "provider_missing"
-	CapacityReasonCodeProviderUnavailable CapacityReasonCode = "provider_unavailable"
-	CapacityReasonCodeStale               CapacityReasonCode = "stale"
+	CapacityReasonCodeCapabilityMissing        CapacityReasonCode = "capability_missing"
+	CapacityReasonCodeCordoned                 CapacityReasonCode = "cordoned"
+	CapacityReasonCodeIncompatible             CapacityReasonCode = "incompatible"
+	CapacityReasonCodeInstanceLimit            CapacityReasonCode = "instance_limit"
+	CapacityReasonCodeInsufficientCPU          CapacityReasonCode = "insufficient_cpu"
+	CapacityReasonCodeInsufficientMemory       CapacityReasonCode = "insufficient_memory"
+	CapacityReasonCodeLabelMismatch            CapacityReasonCode = "label_mismatch"
+	CapacityReasonCodeNoncomplianceUnsupported CapacityReasonCode = "noncompliance_unsupported"
+	CapacityReasonCodePortConflict             CapacityReasonCode = "port_conflict"
+	CapacityReasonCodeProviderMissing          CapacityReasonCode = "provider_missing"
+	CapacityReasonCodeProviderUnavailable      CapacityReasonCode = "provider_unavailable"
+	CapacityReasonCodeStale                    CapacityReasonCode = "stale"
 )
 
 // Valid indicates whether the value is a known member of the CapacityReasonCode enum.
@@ -332,6 +396,8 @@ func (e CapacityReasonCode) Valid() bool {
 	case CapacityReasonCodeInsufficientMemory:
 		return true
 	case CapacityReasonCodeLabelMismatch:
+		return true
+	case CapacityReasonCodeNoncomplianceUnsupported:
 		return true
 	case CapacityReasonCodePortConflict:
 		return true
@@ -358,6 +424,63 @@ func (e ConsoleLineStream) Valid() bool {
 	case ConsoleStderr:
 		return true
 	case ConsoleStdout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConversionTarget.
+const (
+	ConversionPlaintext ConversionTarget = "plaintext"
+	ConversionSecret    ConversionTarget = "secret"
+)
+
+// Valid indicates whether the value is a known member of the ConversionTarget enum.
+func (e ConversionTarget) Valid() bool {
+	switch e {
+	case ConversionPlaintext:
+		return true
+	case ConversionSecret:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CredentialAction.
+const (
+	CredentialAllow   CredentialAction = "allow"
+	CredentialExtract CredentialAction = "extract"
+)
+
+// Valid indicates whether the value is a known member of the CredentialAction enum.
+func (e CredentialAction) Valid() bool {
+	switch e {
+	case CredentialAllow:
+		return true
+	case CredentialExtract:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CredentialFindingConfidence.
+const (
+	ConfidenceCertain  CredentialFindingConfidence = "certain"
+	ConfidenceLikely   CredentialFindingConfidence = "likely"
+	ConfidencePossible CredentialFindingConfidence = "possible"
+)
+
+// Valid indicates whether the value is a known member of the CredentialFindingConfidence enum.
+func (e CredentialFindingConfidence) Valid() bool {
+	switch e {
+	case ConfidenceCertain:
+		return true
+	case ConfidenceLikely:
+		return true
+	case ConfidencePossible:
 		return true
 	default:
 		return false
@@ -2671,6 +2794,9 @@ type Asset struct {
 	UpdatedAt  time.Time          `json:"updatedAt"`
 }
 
+// AssetExamination Whether text in the content was examined for credentials. `pending` and `held` prevent publication: the first until the server has examined it, the second until somebody has decided about the findings. Versions from before examinations existed have none.
+type AssetExamination string
+
 // AssetImport defines model for AssetImport.
 type AssetImport struct {
 	// Author Who performed an action. The name is the one recorded at the time.
@@ -2778,11 +2904,14 @@ type AssetPage struct {
 
 // AssetReference One exact version of an asset. The caller must be able to read that version.
 type AssetReference struct {
-	Digest     *string            `json:"digest,omitempty"`
-	Executable *bool              `json:"executable,omitempty"`
-	ID         openapi_types.UUID `json:"id"`
-	Name       *string            `json:"name,omitempty"`
-	Size       *int64             `json:"size,omitempty"`
+	Digest *string `json:"digest,omitempty"`
+
+	// Examination Whether text in the content was examined for credentials. `pending` and `held` prevent publication: the first until the server has examined it, the second until somebody has decided about the findings. Versions from before examinations existed have none.
+	Examination *AssetExamination  `json:"examination,omitempty"`
+	Executable  *bool              `json:"executable,omitempty"`
+	ID          openapi_types.UUID `json:"id"`
+	Name        *string            `json:"name,omitempty"`
+	Size        *int64             `json:"size,omitempty"`
 
 	// Verification `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
 	Verification *AssetVerification `json:"verification,omitempty"`
@@ -2806,10 +2935,19 @@ type AssetVersion struct {
 	CreatedAt time.Time `json:"createdAt"`
 	Digest    string    `json:"digest"`
 
+	// Examination Whether text in the content was examined for credentials. `pending` and `held` prevent publication: the first until the server has examined it, the second until somebody has decided about the findings. Versions from before examinations existed have none.
+	Examination *AssetExamination `json:"examination,omitempty"`
+
 	// Failure Why verification failed, such as `digest_mismatch`.
 	Failure *string `json:"failure,omitempty"`
-	Label   *string `json:"label,omitempty"`
-	Size    int64   `json:"size"`
+
+	// Findings Credentials that the examination found. The version stays `held` until each one that needs it is allowed.
+	Findings *[]CredentialFinding `json:"findings,omitempty"`
+	Label    *string              `json:"label,omitempty"`
+
+	// Partial Whether the content was too large or damaged to be examined completely.
+	Partial *bool `json:"partial,omitempty"`
+	Size    int64 `json:"size"`
 
 	// SourceInstanceID The instance whose live file became this version. Absent when a person or an import supplied the content.
 	SourceInstanceID *openapi_types.UUID `json:"sourceInstanceId,omitempty"`
@@ -2827,6 +2965,25 @@ type AssetVersionPage struct {
 	Items      []AssetVersion `json:"items"`
 	NextCursor *string        `json:"nextCursor,omitempty"`
 }
+
+// AttemptEvidence What the agent recorded about an attempt whose lease expired. It shows what happened, and changes neither the attempt nor the operation. Absent until the agent has delivered it.
+type AttemptEvidence struct {
+	// Code `lease_expired` or `lease_lost` with `cancelled` means that the agent gave up before it changed the instance.
+	Code *string `json:"code,omitempty"`
+
+	// Phase `announced` when the agent began and no outcome has arrived, which means that it is still working or was interrupted. `ended` once it reported how the attempt ended.
+	Phase      AttemptEvidencePhase `json:"phase"`
+	ReceivedAt time.Time            `json:"receivedAt"`
+
+	// Status Present with `ended`.
+	Status *AttemptEvidenceStatus `json:"status,omitempty"`
+}
+
+// AttemptEvidencePhase `announced` when the agent began and no outcome has arrived, which means that it is still working or was interrupted. `ended` once it reported how the attempt ended.
+type AttemptEvidencePhase string
+
+// AttemptEvidenceStatus Present with `ended`.
+type AttemptEvidenceStatus string
 
 // Audit Names are the ones recorded at the time. Records outlive the resources they describe.
 type Audit struct {
@@ -3308,8 +3465,14 @@ type CapacityReasonCode string
 // Change defines model for Change.
 type Change struct {
 	// Asset One exact version of an asset. The caller must be able to read that version.
-	Asset  *AssetReference `json:"asset,omitempty"`
-	Delete bool            `json:"delete"`
+	Asset *AssetReference `json:"asset,omitempty"`
+
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+
+	// Credentials What an examination found that needs no decision, and what was extracted. Present only on writes.
+	Credentials *CredentialReport `json:"credentials,omitempty"`
+	Delete      bool              `json:"delete"`
 
 	// EntryID The published entry this change replaces or deletes.
 	EntryID       *openapi_types.UUID  `json:"entryId,omitempty"`
@@ -3324,7 +3487,7 @@ type Change struct {
 	Path          string               `json:"path"`
 	ScopeID       openapi_types.UUID   `json:"scopeId"`
 
-	// Template For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.
+	// Template Present for a patch whose values refer to variables. The file becomes a template.
 	Template  *bool     `json:"template,omitempty"`
 	UpdatedAt time.Time `json:"updatedAt"`
 
@@ -3349,8 +3512,11 @@ type ChangePage struct {
 // ChangePut Unless `delete` is true, the property named by `kind` is required. An exclusion has no payload. `include` and `exclude` cannot be combined.
 type ChangePut struct {
 	// Asset One exact version of an asset. The caller must be able to read that version.
-	Asset  *AssetReference `json:"asset,omitempty"`
-	Delete *bool           `json:"delete,omitempty"`
+	Asset *AssetReference `json:"asset,omitempty"`
+
+	// Credentials What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+	Credentials *CredentialDecisions `json:"credentials,omitempty"`
+	Delete      *bool                `json:"delete,omitempty"`
 
 	// EnvironmentID Omit to apply to every environment.
 	EnvironmentID *openapi_types.UUID   `json:"environmentId,omitempty"`
@@ -3365,7 +3531,7 @@ type ChangePut struct {
 	Path      string                `json:"path"`
 	ScopeID   openapi_types.UUID    `json:"scopeId"`
 
-	// Template For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.
+	// Template Only for a patch. Its values refer to variables, and a file that was no template becomes one with its other text unchanged. When this is absent, a patch that replaces another keeps the setting.
 	Template *bool `json:"template,omitempty"`
 
 	// Variable Exactly one of `literal` and `secret` is set.
@@ -3454,6 +3620,124 @@ type ContentRetention struct {
 	RevisionDays  *int `json:"revisionDays,omitempty"`
 }
 
+// Conversion Either `revision` or `draftId` is set.
+type Conversion struct {
+	DraftID  *openapi_types.UUID `json:"draftId,omitempty"`
+	Items    []ConvertedVariable `json:"items"`
+	Revision *Revision           `json:"revision,omitempty"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionApplication defines model for ConversionApplication.
+type ConversionApplication struct {
+	ApplicationID   openapi_types.UUID `json:"applicationId"`
+	ApplicationPath string             `json:"applicationPath"`
+	EnvironmentID   openapi_types.UUID `json:"environmentId"`
+
+	// Files Template files that refer to the variable.
+	Files []string `json:"files"`
+
+	// Inherited Whether the variable is defined above the application.
+	Inherited bool `json:"inherited"`
+
+	// Workload Whether the workload refers to the variable.
+	Workload bool `json:"workload"`
+}
+
+// ConversionBlocker defines model for ConversionBlocker.
+type ConversionBlocker struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// ConversionCreate defines model for ConversionCreate.
+type ConversionCreate struct {
+	// Confirmation Required for `plaintext`.
+	Confirmation *string `json:"confirmation,omitempty"`
+
+	// DraftID Add the conversions to this draft instead of publishing them.
+	DraftID  *openapi_types.UUID  `json:"draftId,omitempty"`
+	EntryIds []openapi_types.UUID `json:"entryIds"`
+
+	// Message The message of the revision.
+	Message *string `json:"message,omitempty"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionHistory Places that keep the plaintext of a protected variable and cannot be changed.
+type ConversionHistory struct {
+	DraftCount    int `json:"draftCount"`
+	ReleaseCount  int `json:"releaseCount"`
+	RevisionCount int `json:"revisionCount"`
+
+	// RevisionNumbers The latest 100 revisions that published the value, newest first.
+	RevisionNumbers []int64 `json:"revisionNumbers"`
+}
+
+// ConversionItem defines model for ConversionItem.
+type ConversionItem struct {
+	// ApplicationCount Applications and environments in which this definition has effect.
+	ApplicationCount int `json:"applicationCount"`
+
+	// Applications The first 100 of them.
+	Applications  []ConversionApplication `json:"applications"`
+	Blockers      []ConversionBlocker     `json:"blockers"`
+	EntryID       openapi_types.UUID      `json:"entryId"`
+	EnvironmentID *openapi_types.UUID     `json:"environmentId,omitempty"`
+
+	// History Places that keep the plaintext of a protected variable and cannot be changed.
+	History   *ConversionHistory `json:"history,omitempty"`
+	Mandatory bool               `json:"mandatory"`
+	Name      string             `json:"name"`
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	Secret    *SecretReference   `json:"secret,omitempty"`
+}
+
+// ConversionPreview defines model for ConversionPreview.
+type ConversionPreview struct {
+	BaseRevision int64 `json:"baseRevision"`
+
+	// Confirmation Absent for `secret` and while something blocks the conversion.
+	Confirmation          *string          `json:"confirmation,omitempty"`
+	ConfirmationExpiresAt *time.Time       `json:"confirmationExpiresAt,omitempty"`
+	Items                 []ConversionItem `json:"items"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+
+	// Violations Reasons why the configuration could not be resolved afterwards. An introduced one blocks the conversion.
+	Violations []Violation `json:"violations"`
+}
+
+// ConversionPreviewCreate defines model for ConversionPreviewCreate.
+type ConversionPreviewCreate struct {
+	// DraftID Add the conversions to this draft instead of publishing them.
+	DraftID  *openapi_types.UUID  `json:"draftId,omitempty"`
+	EntryIds []openapi_types.UUID `json:"entryIds"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionTarget What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+type ConversionTarget string
+
+// ConvertedVariable defines model for ConvertedVariable.
+type ConvertedVariable struct {
+	EntryID       openapi_types.UUID  `json:"entryId"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// History Places that keep the plaintext of a protected variable and cannot be changed.
+	History *ConversionHistory `json:"history,omitempty"`
+	Name    string             `json:"name"`
+	ScopeID openapi_types.UUID `json:"scopeId"`
+	Secret  *SecretReference   `json:"secret,omitempty"`
+}
+
 // Crash defines model for Crash.
 type Crash struct {
 	At       time.Time `json:"at"`
@@ -3487,6 +3771,78 @@ type CrashPolicy struct {
 
 	// Restarts Restarts allowed within the period. The next crash leaves the application stopped.
 	Restarts int `json:"restarts"`
+}
+
+// CredentialAction `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its place, which needs `secret.write` there. `allow` keeps the value as ordinary content that everybody who reads the configuration can see. The audit log records who allowed it.
+type CredentialAction string
+
+// CredentialDecision defines model for CredentialDecision.
+type CredentialDecision struct {
+	// Action `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its place, which needs `secret.write` there. `allow` keeps the value as ordinary content that everybody who reads the configuration can see. The audit log records who allowed it.
+	Action CredentialAction `json:"action"`
+
+	// ID The `id` of a finding.
+	ID string `json:"id"`
+}
+
+// CredentialDecisions What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+type CredentialDecisions struct {
+	// All `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its place, which needs `secret.write` there. `allow` keeps the value as ordinary content that everybody who reads the configuration can see. The audit log records who allowed it.
+	All      *CredentialAction     `json:"all,omitempty"`
+	Findings *[]CredentialDecision `json:"findings,omitempty"`
+}
+
+// CredentialExtraction defines model for CredentialExtraction.
+type CredentialExtraction struct {
+	// ChangeID The change that defines the variable.
+	ChangeID *openapi_types.UUID `json:"changeId,omitempty"`
+
+	// ID The finding whose value the secret now holds.
+	ID string `json:"id"`
+
+	// Name The name of both the secret and the variable that refers to it.
+	Name     string             `json:"name"`
+	SecretID openapi_types.UUID `json:"secretId"`
+}
+
+// CredentialFinding A place that seems to hold a credential. It never contains the value or anything that is derived from it.
+type CredentialFinding struct {
+	// ChangeID The change of a draft that holds the place.
+	ChangeID *openapi_types.UUID `json:"changeId,omitempty"`
+
+	// Confidence A `certain` or `likely` finding needs a decision. A `possible` one is only a hint.
+	Confidence CredentialFindingConfidence `json:"confidence"`
+
+	// Extractable Whether `extract` is possible.
+	Extractable bool `json:"extractable"`
+
+	// ID Identifies the place, so the same request finds it again.
+	ID string `json:"id"`
+
+	// Key Absent in text without structure and for a whole file.
+	Key *[]string `json:"key,omitempty"`
+
+	// Kind The strongest evidence: name, section, address, format, file, random, or rule.
+	Kind string `json:"kind"`
+	Line *int   `json:"line,omitempty"`
+
+	// Path A file, or `variable` or `workload` for entries of that kind.
+	Path string `json:"path"`
+
+	// Reference The proposed name of the variable.
+	Reference *string `json:"reference,omitempty"`
+
+	// Whole Whether `extract` turns the entire file into one secret.
+	Whole bool `json:"whole"`
+}
+
+// CredentialFindingConfidence A `certain` or `likely` finding needs a decision. A `possible` one is only a hint.
+type CredentialFindingConfidence string
+
+// CredentialReport What an examination found that needs no decision, and what was extracted. Present only on writes.
+type CredentialReport struct {
+	Extracted []CredentialExtraction `json:"extracted"`
+	Warnings  []CredentialFinding    `json:"warnings"`
 }
 
 // Decision defines model for Decision.
@@ -3772,8 +4128,11 @@ type DiffVariable struct {
 
 	// Before Exactly one of `literal` and `secret` is set.
 	Before *VariableSource `json:"before,omitempty"`
-	Name   string          `json:"name"`
-	Status DiffStatus      `json:"status"`
+
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+	Name       string            `json:"name"`
+	Status     DiffStatus        `json:"status"`
 }
 
 // DiscoveredContent defines model for DiscoveredContent.
@@ -4003,8 +4362,10 @@ type EffectivePolicy struct {
 
 // EffectiveVariable defines model for EffectiveVariable.
 type EffectiveVariable struct {
-	Name       string     `json:"name"`
-	Provenance Provenance `json:"provenance"`
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+	Name       string            `json:"name"`
+	Provenance Provenance        `json:"provenance"`
 
 	// Source Exactly one of `literal` and `secret` is set.
 	Source VariableSource `json:"source"`
@@ -4062,7 +4423,7 @@ type Entry struct {
 	Revision int64              `json:"revision"`
 	ScopeID  openapi_types.UUID `json:"scopeId"`
 
-	// Template For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.
+	// Template Present for a patch whose values refer to variables. The file becomes a template.
 	Template *bool `json:"template,omitempty"`
 
 	// Variable Exactly one of `literal` and `secret` is set.
@@ -4858,17 +5219,23 @@ type Instance struct {
 	ApplicationID openapi_types.UUID  `json:"applicationId"`
 	CreatedAt     time.Time           `json:"createdAt"`
 	Desired       InstanceDesired     `json:"desired"`
-	EnvironmentID openapi_types.UUID  `json:"environmentId"`
-	ID            openapi_types.UUID  `json:"id"`
-	Labels        Labels              `json:"labels"`
-	Name          string              `json:"name"`
-	Observed      InstanceObserved    `json:"observed"`
+
+	// Deviation Why an instance runs a release that Runtime does not want on it. Its agent finished an operation after the lease had expired, and the operation has ended otherwise in the meantime, for example because its approval no longer counted. Runtime leaves the instance as it is. Deploying a release to the application settles it.
+	Deviation     *InstanceDeviation `json:"deviation,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	ID            openapi_types.UUID `json:"id"`
+	Labels        Labels             `json:"labels"`
+	Name          string             `json:"name"`
+	Observed      InstanceObserved   `json:"observed"`
 
 	// OperationID The queued or leased operation, if any.
 	OperationID *openapi_types.UUID `json:"operationId,omitempty"`
 
 	// Permissions What the caller may do with this instance, including through a group. Only reading a single instance returns it.
 	Permissions *[]Permission `json:"permissions,omitempty"`
+
+	// Unenforced The action for prolonged noncompliance that the instance's `loop` policy asks for and its provider cannot carry out. Saving such a policy and placing such an instance are refused, so this appears only after something else changed, such as the home of the application or the capabilities of the agent.
+	Unenforced *UnenforcedAction `json:"unenforced,omitempty"`
 }
 
 // InstanceAccessChoice Takes either items or a filter.
@@ -4947,6 +5314,18 @@ type InstanceDesired struct {
 	ReleaseID *openapi_types.UUID `json:"releaseId,omitempty"`
 	Removed   bool                `json:"removed"`
 	Running   bool                `json:"running"`
+}
+
+// InstanceDeviation Why an instance runs a release that Runtime does not want on it. Its agent finished an operation after the lease had expired, and the operation has ended otherwise in the meantime, for example because its approval no longer counted. Runtime leaves the instance as it is. Deploying a release to the application settles it.
+type InstanceDeviation struct {
+	// Code Why the operation ended, such as `approval_required`.
+	Code         *string             `json:"code,omitempty"`
+	DeploymentID *openapi_types.UUID `json:"deploymentId,omitempty"`
+	OperationID  openapi_types.UUID  `json:"operationId"`
+
+	// ReleaseID The release that the instance runs.
+	ReleaseID openapi_types.UUID `json:"releaseId"`
+	State     OperationState     `json:"state"`
 }
 
 // InstanceGrant A grant on one instance.
@@ -5890,9 +6269,12 @@ type Operation struct {
 
 // OperationAttempt defines model for OperationAttempt.
 type OperationAttempt struct {
-	AgentID    openapi_types.UUID    `json:"agentId"`
-	Attempt    int                   `json:"attempt"`
-	Code       *string               `json:"code,omitempty"`
+	AgentID openapi_types.UUID `json:"agentId"`
+	Attempt int                `json:"attempt"`
+	Code    *string            `json:"code,omitempty"`
+
+	// Evidence What the agent recorded about an attempt whose lease expired. It shows what happened, and changes neither the attempt nor the operation. Absent until the agent has delivered it.
+	Evidence   *AttemptEvidence      `json:"evidence,omitempty"`
 	FinishedAt *time.Time            `json:"finishedAt,omitempty"`
 	Message    *string               `json:"message,omitempty"`
 	StartedAt  time.Time             `json:"startedAt"`
@@ -6077,7 +6459,7 @@ type Preview struct {
 	Items      []PreviewItem `json:"items"`
 	NextCursor *string       `json:"nextCursor,omitempty"`
 
-	// PendingAssets Assets of the draft that are still being verified. Publication fails with `asset_unverified` until then.
+	// PendingAssets Assets of the draft that are still being verified or examined for credentials. Publication fails with `asset_unverified` until then.
 	PendingAssets *[]AssetReference `json:"pendingAssets,omitempty"`
 	Violations    []Violation       `json:"violations"`
 }
@@ -6717,7 +7099,10 @@ type Secret struct {
 	LatestVersion int                 `json:"latestVersion"`
 	Name          string              `json:"name"`
 	ScopeID       openapi_types.UUID  `json:"scopeId"`
-	UpdatedAt     time.Time           `json:"updatedAt"`
+
+	// Unused Whether no published variable refers to it. Releases may still use its versions.
+	Unused    *bool     `json:"unused,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // SecretCreate defines model for SecretCreate.
@@ -7051,8 +7436,11 @@ type TargetStatus struct {
 
 // Template defines model for Template.
 type Template struct {
-	ArchivedAt    *time.Time         `json:"archivedAt,omitempty"`
-	CreatedAt     time.Time          `json:"createdAt"`
+	ArchivedAt *time.Time `json:"archivedAt,omitempty"`
+	CreatedAt  time.Time  `json:"createdAt"`
+
+	// Credentials What an examination found that needs no decision, and what was extracted. Present only on writes.
+	Credentials   *CredentialReport  `json:"credentials,omitempty"`
 	Description   string             `json:"description"`
 	ID            openapi_types.UUID `json:"id"`
 	LatestVersion int                `json:"latestVersion"`
@@ -7063,6 +7451,9 @@ type Template struct {
 
 // TemplateApply defines model for TemplateApply.
 type TemplateApply struct {
+	// Credentials What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+	Credentials *CredentialDecisions `json:"credentials,omitempty"`
+
 	// EnvironmentID Omit to apply to every environment.
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
@@ -7077,6 +7468,9 @@ type TemplateApply struct {
 
 // TemplateConversion defines model for TemplateConversion.
 type TemplateConversion struct {
+	// Credentials What an examination found that needs no decision, and what was extracted. Present only on writes.
+	Credentials *CredentialReport `json:"credentials,omitempty"`
+
 	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
 	Definition  TemplateDefinition `json:"definition"`
 	Description string             `json:"description"`
@@ -7088,6 +7482,9 @@ type TemplateConversion struct {
 
 // TemplateCreate defines model for TemplateCreate.
 type TemplateCreate struct {
+	// Credentials What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+	Credentials *CredentialDecisions `json:"credentials,omitempty"`
+
 	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
 	Definition  TemplateDefinition `json:"definition"`
 	Description *string            `json:"description,omitempty"`
@@ -7120,6 +7517,9 @@ type TemplateFindingOutcome string
 type TemplateImport struct {
 	// Content The exported Egg.
 	Content string `json:"content"`
+
+	// Credentials What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+	Credentials *CredentialDecisions `json:"credentials,omitempty"`
 
 	// Name Defaults to the Egg's name.
 	Name *string `json:"name,omitempty"`
@@ -7203,6 +7603,9 @@ type TemplateVersion struct {
 	Author    Actor     `json:"author"`
 	CreatedAt time.Time `json:"createdAt"`
 
+	// Credentials What an examination found that needs no decision, and what was extracted. Present only on writes.
+	Credentials *CredentialReport `json:"credentials,omitempty"`
+
 	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
 	Definition *TemplateDefinition `json:"definition,omitempty"`
 
@@ -7219,6 +7622,9 @@ type TemplateVersion struct {
 
 // TemplateVersionCreate defines model for TemplateVersionCreate.
 type TemplateVersionCreate struct {
+	// Credentials What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed.
+	Credentials *CredentialDecisions `json:"credentials,omitempty"`
+
 	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
 	Definition TemplateDefinition `json:"definition"`
 
@@ -7392,6 +7798,15 @@ type TransferSpan struct {
 
 // TransferState defines model for TransferState.
 type TransferState string
+
+// UnenforcedAction The action for prolonged noncompliance that the instance's `loop` policy asks for and its provider cannot carry out. Saving such a policy and placing such an instance are refused, so this appears only after something else changed, such as the home of the application or the capabilities of the agent.
+type UnenforcedAction struct {
+	Action LoopResponse `json:"action"`
+
+	// Missing The capabilities that the provider lacks.
+	Missing  []string `json:"missing"`
+	Provider string   `json:"provider"`
+}
 
 // Upload defines model for Upload.
 type Upload struct {
@@ -7827,6 +8242,12 @@ type AuditActorFilter = ActorKind
 // AuditFromFilter defines model for AuditFromFilter.
 type AuditFromFilter = time.Time
 
+// AuditGroupFilter defines model for AuditGroupFilter.
+type AuditGroupFilter = openapi_types.UUID
+
+// AuditInstanceFilter defines model for AuditInstanceFilter.
+type AuditInstanceFilter = openapi_types.UUID
+
 // AuditOutcomeFilter defines model for AuditOutcomeFilter.
 type AuditOutcomeFilter = AuditOutcome
 
@@ -8123,9 +8544,15 @@ type ListAuditsParams struct {
 	Outcome *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
 
 	// ScopeID Return records for this scope and everything beneath it.
-	ScopeID       *AuditScopeFilter   `form:"scopeId,omitempty" json:"scopeId,omitempty"`
-	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
-	RequestID     *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+	ScopeID *AuditScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned.
+	GroupID *AuditGroupFilter `form:"groupId,omitempty" json:"groupId,omitempty"`
+
+	// InstanceID Return records about this instance and its operations.
+	InstanceID    *AuditInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	EnvironmentID *EnvironmentFilter   `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	RequestID     *AuditRequestFilter  `form:"requestId,omitempty" json:"requestId,omitempty"`
 
 	// From The earliest time to include.
 	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
@@ -8149,9 +8576,15 @@ type ExportAuditsParams struct {
 	Outcome *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
 
 	// ScopeID Return records for this scope and everything beneath it.
-	ScopeID       *AuditScopeFilter   `form:"scopeId,omitempty" json:"scopeId,omitempty"`
-	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
-	RequestID     *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+	ScopeID *AuditScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned.
+	GroupID *AuditGroupFilter `form:"groupId,omitempty" json:"groupId,omitempty"`
+
+	// InstanceID Return records about this instance and its operations.
+	InstanceID    *AuditInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	EnvironmentID *EnvironmentFilter   `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	RequestID     *AuditRequestFilter  `form:"requestId,omitempty" json:"requestId,omitempty"`
 
 	// From The earliest time to include.
 	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
@@ -8817,6 +9250,14 @@ type ListSecretUsageParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListSecretVariablesParams defines parameters for ListSecretVariables.
+type ListSecretVariablesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListVersionsParams defines parameters for ListVersions.
 type ListVersionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8996,6 +9437,9 @@ type PutTargetJSONRequestBody = TargetPut
 // CreateAssetImportJSONRequestBody defines body for CreateAssetImport for application/json ContentType.
 type CreateAssetImportJSONRequestBody = AssetImportCreate
 
+// AllowAssetCredentialsJSONRequestBody defines body for AllowAssetCredentials for application/json ContentType.
+type AllowAssetCredentialsJSONRequestBody = CredentialDecisions
+
 // CreateDestinationJSONRequestBody defines body for CreateDestination for application/json ContentType.
 type CreateDestinationJSONRequestBody = DestinationCreate
 
@@ -9040,6 +9484,9 @@ type CreateDraftJSONRequestBody = DraftCreate
 
 // PutChangeJSONRequestBody defines body for PutChange for application/json ContentType.
 type PutChangeJSONRequestBody = ChangePut
+
+// DecideChangeCredentialsJSONRequestBody defines body for DecideChangeCredentials for application/json ContentType.
+type DecideChangeCredentialsJSONRequestBody = CredentialDecisions
 
 // PublishDraftJSONRequestBody defines body for PublishDraft for application/json ContentType.
 type PublishDraftJSONRequestBody = DraftPublish
@@ -9208,6 +9655,12 @@ type CompleteTransferJSONRequestBody = TransferComplete
 
 // CreateUploadJSONRequestBody defines body for CreateUpload for application/json ContentType.
 type CreateUploadJSONRequestBody = UploadCreate
+
+// ConvertVariablesJSONRequestBody defines body for ConvertVariables for application/json ContentType.
+type ConvertVariablesJSONRequestBody = ConversionCreate
+
+// PreviewVariableConversionJSONRequestBody defines body for PreviewVariableConversion for application/json ContentType.
+type PreviewVariableConversionJSONRequestBody = ConversionPreviewCreate
 
 // CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
 type CreateWebhookJSONRequestBody = WebhookCreate
@@ -9979,6 +10432,24 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/content (the `ReadAsset` operationId).
 	ReadAsset(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AllowAssetCredentialsWithBody Allow credentials that were found in an asset version.
+	//
+	// Needs `config.write` at the asset's scope. An asset is delivered as it was uploaded, so `extract` is refused. The version can be used once nothing remains undecided.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials (the `AllowAssetCredentials` operationId).
+	AllowAssetCredentialsWithBody(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AllowAssetCredentials Allow credentials that were found in an asset version.
+	//
+	// Needs `config.write` at the asset's scope. An asset is delivered as it was uploaded, so `extract` is refused. The version can be used once nothing remains undecided.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials (the `AllowAssetCredentials` operationId).
+	AllowAssetCredentials(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, body AllowAssetCredentialsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListAudits List audit records, newest first.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/audit (the `ListAudits` operationId).
@@ -10424,6 +10895,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/content (the `ReadChange` operationId).
 	ReadChange(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideChangeCredentialsWithBody Decide about credentials in a change that a draft already has.
+	//
+	// Publication refuses a draft with `credentials_detected` when rules have changed since something was entered. This examines the stored content again, so nobody has to send it once more. Without decisions it only lists what it found, as the same error.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials (the `DecideChangeCredentials` operationId).
+	DecideChangeCredentialsWithBody(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideChangeCredentials Decide about credentials in a change that a draft already has.
+	//
+	// Publication refuses a draft with `credentials_detected` when rules have changed since something was entered. This examines the stored content again, so nobody has to send it once more. Without decisions it only lists what it found, as the same error.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials (the `DecideChangeCredentials` operationId).
+	DecideChangeCredentials(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, body DecideChangeCredentialsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DiffDraft Compare one application's effective configuration with and without a draft.
 	//
@@ -11701,6 +12190,13 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/usage (the `ListSecretUsage` operationId).
 	ListSecretUsage(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListSecretVariables List the published variables that refer to a secret.
+	//
+	// Lists only the variables that the caller can read.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/variables (the `ListSecretVariables` operationId).
+	ListSecretVariables(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretVariablesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListVersions List a secret's versions, newest first.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/versions (the `ListVersions` operationId).
@@ -11996,6 +12492,42 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
 	WriteUploadWithBody(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConvertVariablesWithBody Turn published variables into secrets, or variables that refer to secrets into plaintext.
+	//
+	// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.declassify` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+	ConvertVariablesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConvertVariables Turn published variables into secrets, or variables that refer to secrets into plaintext.
+	//
+	// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.declassify` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+	ConvertVariables(ctx context.Context, workspaceID WorkspaceID, body ConvertVariablesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewVariableConversionWithBody Show what a conversion of variables would do.
+	//
+	// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+	PreviewVariableConversionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewVariableConversion Show what a conversion of variables would do.
+	//
+	// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+	PreviewVariableConversion(ctx context.Context, workspaceID WorkspaceID, body PreviewVariableConversionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListWebhooks List the endpoints that are told about events, and whether they accept them.
 	//
@@ -13704,6 +14236,44 @@ func (c *Client) ReadAsset(ctx context.Context, workspaceID WorkspaceID, assetID
 	return c.Client.Do(req)
 }
 
+// AllowAssetCredentialsWithBody Allow credentials that were found in an asset version.
+//
+// Needs `config.write` at the asset's scope. An asset is delivered as it was uploaded, so `extract` is refused. The version can be used once nothing remains undecided.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials (the `AllowAssetCredentials` operationId).
+func (c *Client) AllowAssetCredentialsWithBody(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAllowAssetCredentialsRequestWithBody(c.Server, workspaceID, assetID, version, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AllowAssetCredentials Allow credentials that were found in an asset version.
+//
+// Needs `config.write` at the asset's scope. An asset is delivered as it was uploaded, so `extract` is refused. The version can be used once nothing remains undecided.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials (the `AllowAssetCredentials` operationId).
+func (c *Client) AllowAssetCredentials(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, body AllowAssetCredentialsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAllowAssetCredentialsRequest(c.Server, workspaceID, assetID, version, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListAudits List audit records, newest first.
 //
 // Corresponds with GET /workspaces/{workspaceId}/audit (the `ListAudits` operationId).
@@ -14740,6 +15310,44 @@ func (c *Client) RemoveChange(ctx context.Context, workspaceID WorkspaceID, draf
 // Corresponds with GET /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/content (the `ReadChange` operationId).
 func (c *Client) ReadChange(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewReadChangeRequest(c.Server, workspaceID, draftID, changeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideChangeCredentialsWithBody Decide about credentials in a change that a draft already has.
+//
+// Publication refuses a draft with `credentials_detected` when rules have changed since something was entered. This examines the stored content again, so nobody has to send it once more. Without decisions it only lists what it found, as the same error.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials (the `DecideChangeCredentials` operationId).
+func (c *Client) DecideChangeCredentialsWithBody(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideChangeCredentialsRequestWithBody(c.Server, workspaceID, draftID, changeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideChangeCredentials Decide about credentials in a change that a draft already has.
+//
+// Publication refuses a draft with `credentials_detected` when rules have changed since something was entered. This examines the stored content again, so nobody has to send it once more. Without decisions it only lists what it found, as the same error.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials (the `DecideChangeCredentials` operationId).
+func (c *Client) DecideChangeCredentials(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, body DecideChangeCredentialsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideChangeCredentialsRequest(c.Server, workspaceID, draftID, changeID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17766,6 +18374,23 @@ func (c *Client) ListSecretUsage(ctx context.Context, workspaceID WorkspaceID, s
 	return c.Client.Do(req)
 }
 
+// ListSecretVariables List the published variables that refer to a secret.
+//
+// Lists only the variables that the caller can read.
+//
+// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/variables (the `ListSecretVariables` operationId).
+func (c *Client) ListSecretVariables(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretVariablesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSecretVariablesRequest(c.Server, workspaceID, secretID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListVersions List a secret's versions, newest first.
 //
 // Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/versions (the `ListVersions` operationId).
@@ -18472,6 +19097,82 @@ func (c *Client) CompleteUpload(ctx context.Context, workspaceID WorkspaceID, up
 // Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
 func (c *Client) WriteUploadWithBody(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewWriteUploadRequestWithBody(c.Server, workspaceID, uploadID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConvertVariablesWithBody Turn published variables into secrets, or variables that refer to secrets into plaintext.
+//
+// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.declassify` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+func (c *Client) ConvertVariablesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConvertVariablesRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConvertVariables Turn published variables into secrets, or variables that refer to secrets into plaintext.
+//
+// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.declassify` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+func (c *Client) ConvertVariables(ctx context.Context, workspaceID WorkspaceID, body ConvertVariablesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConvertVariablesRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewVariableConversionWithBody Show what a conversion of variables would do.
+//
+// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+func (c *Client) PreviewVariableConversionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewVariableConversionRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewVariableConversion Show what a conversion of variables would do.
+//
+// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+func (c *Client) PreviewVariableConversion(ctx context.Context, workspaceID WorkspaceID, body PreviewVariableConversionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewVariableConversionRequest(c.Server, workspaceID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22051,6 +22752,67 @@ func NewReadAssetRequest(server string, workspaceID WorkspaceID, assetID AssetPa
 	return req, nil
 }
 
+// NewAllowAssetCredentialsRequest calls the generic AllowAssetCredentials builder with application/json body
+func NewAllowAssetCredentialsRequest(server string, workspaceID WorkspaceID, assetID AssetPath, version int, body AllowAssetCredentialsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAllowAssetCredentialsRequestWithBody(server, workspaceID, assetID, version, "application/json", bodyReader)
+}
+
+// NewAllowAssetCredentialsRequestWithBody constructs an http.Request for the AllowAssetCredentials method, with any body, and a specified content type
+func NewAllowAssetCredentialsRequestWithBody(server string, workspaceID WorkspaceID, assetID AssetPath, version int, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "assetId", assetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/assets/" + pathParam1 + "/versions/" + pathParam2 + "/credentials"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListAuditsRequest constructs an http.Request for the ListAudits method
 func NewListAuditsRequest(server string, workspaceID WorkspaceID, params *ListAuditsParams) (*http.Request, error) {
 	var err error
@@ -22173,6 +22935,30 @@ func NewListAuditsRequest(server string, workspaceID WorkspaceID, params *ListAu
 		if params.ScopeID != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22605,6 +23391,30 @@ func NewExportAuditsRequest(server string, workspaceID WorkspaceID, params *Expo
 		if params.ScopeID != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -24802,6 +25612,67 @@ func NewReadChangeRequest(server string, workspaceID WorkspaceID, draftID DraftP
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewDecideChangeCredentialsRequest calls the generic DecideChangeCredentials builder with application/json body
+func NewDecideChangeCredentialsRequest(server string, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, body DecideChangeCredentialsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideChangeCredentialsRequestWithBody(server, workspaceID, draftID, changeID, "application/json", bodyReader)
+}
+
+// NewDecideChangeCredentialsRequestWithBody constructs an http.Request for the DecideChangeCredentials method, with any body, and a specified content type
+func NewDecideChangeCredentialsRequestWithBody(server string, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "draftId", draftID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "changeId", changeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/drafts/" + pathParam1 + "/changes/" + pathParam2 + "/credentials"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -33121,6 +33992,86 @@ func NewListSecretUsageRequest(server string, workspaceID WorkspaceID, secretID 
 	return req, nil
 }
 
+// NewListSecretVariablesRequest constructs an http.Request for the ListSecretVariables method
+func NewListSecretVariablesRequest(server string, workspaceID WorkspaceID, secretID SecretID, params *ListSecretVariablesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "secretId", secretID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/secrets/" + pathParam1 + "/variables"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListVersionsRequest constructs an http.Request for the ListVersions method
 func NewListVersionsRequest(server string, workspaceID WorkspaceID, secretID SecretID, params *ListVersionsParams) (*http.Request, error) {
 	var err error
@@ -35042,6 +35993,100 @@ func NewWriteUploadRequestWithBody(server string, workspaceID WorkspaceID, uploa
 	return req, nil
 }
 
+// NewConvertVariablesRequest calls the generic ConvertVariables builder with application/json body
+func NewConvertVariablesRequest(server string, workspaceID WorkspaceID, body ConvertVariablesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewConvertVariablesRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewConvertVariablesRequestWithBody constructs an http.Request for the ConvertVariables method, with any body, and a specified content type
+func NewConvertVariablesRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/variables/conversions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewVariableConversionRequest calls the generic PreviewVariableConversion builder with application/json body
+func NewPreviewVariableConversionRequest(server string, workspaceID WorkspaceID, body PreviewVariableConversionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewVariableConversionRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewPreviewVariableConversionRequestWithBody constructs an http.Request for the PreviewVariableConversion method, with any body, and a specified content type
+func NewPreviewVariableConversionRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/variables/conversions/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListWebhooksRequest constructs an http.Request for the ListWebhooks method
 func NewListWebhooksRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
 	var err error
@@ -36278,6 +37323,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/content (the `ReadAsset` operationId).
 	ReadAssetWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, reqEditors ...RequestEditorFn) (*ReadAssetResponse, error)
 
+	// AllowAssetCredentialsWithBodyWithResponse Allow credentials that were found in an asset version.
+	//
+	// Needs `config.write` at the asset's scope. An asset is delivered as it was uploaded, so `extract` is refused. The version can be used once nothing remains undecided.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials (the `AllowAssetCredentials` operationId).
+	AllowAssetCredentialsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AllowAssetCredentialsResponse, error)
+
+	// AllowAssetCredentialsWithResponse Allow credentials that were found in an asset version.
+	//
+	// Needs `config.write` at the asset's scope. An asset is delivered as it was uploaded, so `extract` is refused. The version can be used once nothing remains undecided.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials (the `AllowAssetCredentials` operationId).
+	AllowAssetCredentialsWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, body AllowAssetCredentialsJSONRequestBody, reqEditors ...RequestEditorFn) (*AllowAssetCredentialsResponse, error)
+
 	// ListAuditsWithResponse List audit records, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -36783,6 +37846,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/content (the `ReadChange` operationId).
 	ReadChangeWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ReadChangeResponse, error)
+
+	// DecideChangeCredentialsWithBodyWithResponse Decide about credentials in a change that a draft already has.
+	//
+	// Publication refuses a draft with `credentials_detected` when rules have changed since something was entered. This examines the stored content again, so nobody has to send it once more. Without decisions it only lists what it found, as the same error.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials (the `DecideChangeCredentials` operationId).
+	DecideChangeCredentialsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideChangeCredentialsResponse, error)
+
+	// DecideChangeCredentialsWithResponse Decide about credentials in a change that a draft already has.
+	//
+	// Publication refuses a draft with `credentials_detected` when rules have changed since something was entered. This examines the stored content again, so nobody has to send it once more. Without decisions it only lists what it found, as the same error.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials (the `DecideChangeCredentials` operationId).
+	DecideChangeCredentialsWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, body DecideChangeCredentialsJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideChangeCredentialsResponse, error)
 
 	// DiffDraftWithResponse Compare one application's effective configuration with and without a draft.
 	//
@@ -38218,6 +39299,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/usage (the `ListSecretUsage` operationId).
 	ListSecretUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretUsageParams, reqEditors ...RequestEditorFn) (*ListSecretUsageResponse, error)
 
+	// ListSecretVariablesWithResponse List the published variables that refer to a secret.
+	//
+	// Lists only the variables that the caller can read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/variables (the `ListSecretVariables` operationId).
+	ListSecretVariablesWithResponse(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretVariablesParams, reqEditors ...RequestEditorFn) (*ListSecretVariablesResponse, error)
+
 	// ListVersionsWithResponse List a secret's versions, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -38557,6 +39647,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
 	WriteUploadWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteUploadResponse, error)
+
+	// ConvertVariablesWithBodyWithResponse Turn published variables into secrets, or variables that refer to secrets into plaintext.
+	//
+	// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.declassify` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+	ConvertVariablesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConvertVariablesResponse, error)
+
+	// ConvertVariablesWithResponse Turn published variables into secrets, or variables that refer to secrets into plaintext.
+	//
+	// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.declassify` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+	ConvertVariablesWithResponse(ctx context.Context, workspaceID WorkspaceID, body ConvertVariablesJSONRequestBody, reqEditors ...RequestEditorFn) (*ConvertVariablesResponse, error)
+
+	// PreviewVariableConversionWithBodyWithResponse Show what a conversion of variables would do.
+	//
+	// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+	PreviewVariableConversionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewVariableConversionResponse, error)
+
+	// PreviewVariableConversionWithResponse Show what a conversion of variables would do.
+	//
+	// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+	PreviewVariableConversionWithResponse(ctx context.Context, workspaceID WorkspaceID, body PreviewVariableConversionJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewVariableConversionResponse, error)
 
 	// ListWebhooksWithResponse List the endpoints that are told about events, and whether they accept them.
 	//
@@ -41983,6 +43109,54 @@ func (r ReadAssetResponse) ContentType() string {
 	return ""
 }
 
+type AllowAssetCredentialsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AssetVersion
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AllowAssetCredentialsResponse) GetJSON200() *AssetVersion {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AllowAssetCredentialsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AllowAssetCredentialsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AllowAssetCredentialsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AllowAssetCredentialsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AllowAssetCredentialsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListAuditsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -44102,6 +45276,54 @@ func (r ReadChangeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ReadChangeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideChangeCredentialsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DecideChangeCredentialsResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DecideChangeCredentialsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideChangeCredentialsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideChangeCredentialsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideChangeCredentialsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideChangeCredentialsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -50120,6 +51342,54 @@ func (r ListSecretUsageResponse) ContentType() string {
 	return ""
 }
 
+type ListSecretVariablesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EntryPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSecretVariablesResponse) GetJSON200() *EntryPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListSecretVariablesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSecretVariablesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSecretVariablesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSecretVariablesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSecretVariablesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListVersionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -51663,6 +52933,102 @@ func (r WriteUploadResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r WriteUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ConvertVariablesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Conversion
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ConvertVariablesResponse) GetJSON201() *Conversion {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ConvertVariablesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ConvertVariablesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ConvertVariablesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ConvertVariablesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ConvertVariablesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewVariableConversionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConversionPreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewVariableConversionResponse) GetJSON200() *ConversionPreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewVariableConversionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewVariableConversionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewVariableConversionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewVariableConversionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewVariableConversionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -53378,6 +54744,36 @@ func (c *ClientWithResponses) ReadAssetWithResponse(ctx context.Context, workspa
 	return ParseReadAssetResponse(rsp)
 }
 
+// AllowAssetCredentialsWithBodyWithResponse Allow credentials that were found in an asset version.
+//
+// Needs `config.write` at the asset's scope. An asset is delivered as it was uploaded, so `extract` is refused. The version can be used once nothing remains undecided.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials (the `AllowAssetCredentials` operationId).
+func (c *ClientWithResponses) AllowAssetCredentialsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AllowAssetCredentialsResponse, error) {
+	rsp, err := c.AllowAssetCredentialsWithBody(ctx, workspaceID, assetID, version, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAllowAssetCredentialsResponse(rsp)
+}
+
+// AllowAssetCredentialsWithResponse Allow credentials that were found in an asset version.
+//
+// Needs `config.write` at the asset's scope. An asset is delivered as it was uploaded, so `extract` is refused. The version can be used once nothing remains undecided.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials (the `AllowAssetCredentials` operationId).
+func (c *ClientWithResponses) AllowAssetCredentialsWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, body AllowAssetCredentialsJSONRequestBody, reqEditors ...RequestEditorFn) (*AllowAssetCredentialsResponse, error) {
+	rsp, err := c.AllowAssetCredentials(ctx, workspaceID, assetID, version, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAllowAssetCredentialsResponse(rsp)
+}
+
 // ListAuditsWithResponse List audit records, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -54242,6 +55638,36 @@ func (c *ClientWithResponses) ReadChangeWithResponse(ctx context.Context, worksp
 		return nil, err
 	}
 	return ParseReadChangeResponse(rsp)
+}
+
+// DecideChangeCredentialsWithBodyWithResponse Decide about credentials in a change that a draft already has.
+//
+// Publication refuses a draft with `credentials_detected` when rules have changed since something was entered. This examines the stored content again, so nobody has to send it once more. Without decisions it only lists what it found, as the same error.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials (the `DecideChangeCredentials` operationId).
+func (c *ClientWithResponses) DecideChangeCredentialsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideChangeCredentialsResponse, error) {
+	rsp, err := c.DecideChangeCredentialsWithBody(ctx, workspaceID, draftID, changeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideChangeCredentialsResponse(rsp)
+}
+
+// DecideChangeCredentialsWithResponse Decide about credentials in a change that a draft already has.
+//
+// Publication refuses a draft with `credentials_detected` when rules have changed since something was entered. This examines the stored content again, so nobody has to send it once more. Without decisions it only lists what it found, as the same error.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials (the `DecideChangeCredentials` operationId).
+func (c *ClientWithResponses) DecideChangeCredentialsWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, changeID openapi_types.UUID, body DecideChangeCredentialsJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideChangeCredentialsResponse, error) {
+	rsp, err := c.DecideChangeCredentials(ctx, workspaceID, draftID, changeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideChangeCredentialsResponse(rsp)
 }
 
 // DiffDraftWithResponse Compare one application's effective configuration with and without a draft.
@@ -56722,6 +58148,21 @@ func (c *ClientWithResponses) ListSecretUsageWithResponse(ctx context.Context, w
 	return ParseListSecretUsageResponse(rsp)
 }
 
+// ListSecretVariablesWithResponse List the published variables that refer to a secret.
+//
+// Lists only the variables that the caller can read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/variables (the `ListSecretVariables` operationId).
+func (c *ClientWithResponses) ListSecretVariablesWithResponse(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretVariablesParams, reqEditors ...RequestEditorFn) (*ListSecretVariablesResponse, error) {
+	rsp, err := c.ListSecretVariables(ctx, workspaceID, secretID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSecretVariablesResponse(rsp)
+}
+
 // ListVersionsWithResponse List a secret's versions, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -57312,6 +58753,66 @@ func (c *ClientWithResponses) WriteUploadWithBodyWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseWriteUploadResponse(rsp)
+}
+
+// ConvertVariablesWithBodyWithResponse Turn published variables into secrets, or variables that refer to secrets into plaintext.
+//
+// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.declassify` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+func (c *ClientWithResponses) ConvertVariablesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConvertVariablesResponse, error) {
+	rsp, err := c.ConvertVariablesWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConvertVariablesResponse(rsp)
+}
+
+// ConvertVariablesWithResponse Turn published variables into secrets, or variables that refer to secrets into plaintext.
+//
+// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.declassify` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+func (c *ClientWithResponses) ConvertVariablesWithResponse(ctx context.Context, workspaceID WorkspaceID, body ConvertVariablesJSONRequestBody, reqEditors ...RequestEditorFn) (*ConvertVariablesResponse, error) {
+	rsp, err := c.ConvertVariables(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConvertVariablesResponse(rsp)
+}
+
+// PreviewVariableConversionWithBodyWithResponse Show what a conversion of variables would do.
+//
+// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+func (c *ClientWithResponses) PreviewVariableConversionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewVariableConversionResponse, error) {
+	rsp, err := c.PreviewVariableConversionWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewVariableConversionResponse(rsp)
+}
+
+// PreviewVariableConversionWithResponse Show what a conversion of variables would do.
+//
+// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+func (c *ClientWithResponses) PreviewVariableConversionWithResponse(ctx context.Context, workspaceID WorkspaceID, body PreviewVariableConversionJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewVariableConversionResponse, error) {
+	rsp, err := c.PreviewVariableConversion(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewVariableConversionResponse(rsp)
 }
 
 // ListWebhooksWithResponse List the endpoints that are told about events, and whether they accept them.
@@ -59850,6 +61351,39 @@ func ParseReadAssetResponse(rsp *http.Response) (*ReadAssetResponse, error) {
 	return response, nil
 }
 
+// ParseAllowAssetCredentialsResponse parses an HTTP response from a AllowAssetCredentialsWithResponse call
+func ParseAllowAssetCredentialsResponse(rsp *http.Response) (*AllowAssetCredentialsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AllowAssetCredentialsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AssetVersion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListAuditsResponse parses an HTTP response from a ListAuditsWithResponse call
 func ParseListAuditsResponse(rsp *http.Response) (*ListAuditsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -61313,6 +62847,39 @@ func ParseReadChangeResponse(rsp *http.Response) (*ReadChangeResponse, error) {
 			headers.ETag = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDecideChangeCredentialsResponse parses an HTTP response from a DecideChangeCredentialsWithResponse call
+func ParseDecideChangeCredentialsResponse(rsp *http.Response) (*DecideChangeCredentialsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideChangeCredentialsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
 	}
 
 	return response, nil
@@ -65467,6 +67034,39 @@ func ParseListSecretUsageResponse(rsp *http.Response) (*ListSecretUsageResponse,
 	return response, nil
 }
 
+// ParseListSecretVariablesResponse parses an HTTP response from a ListSecretVariablesWithResponse call
+func ParseListSecretVariablesResponse(rsp *http.Response) (*ListSecretVariablesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSecretVariablesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EntryPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListVersionsResponse parses an HTTP response from a ListVersionsWithResponse call
 func ParseListVersionsResponse(rsp *http.Response) (*ListVersionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -66516,6 +68116,72 @@ func ParseWriteUploadResponse(rsp *http.Response) (*WriteUploadResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Upload
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseConvertVariablesResponse parses an HTTP response from a ConvertVariablesWithResponse call
+func ParseConvertVariablesResponse(rsp *http.Response) (*ConvertVariablesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ConvertVariablesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Conversion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewVariableConversionResponse parses an HTTP response from a PreviewVariableConversionWithResponse call
+func ParsePreviewVariableConversionResponse(rsp *http.Response) (*PreviewVariableConversionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewVariableConversionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConversionPreview
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
