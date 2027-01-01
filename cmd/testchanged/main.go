@@ -187,7 +187,7 @@ func parse(arguments []string) (options, error) {
 
 func valid(kind string) bool {
 	switch kind {
-	case "go", "web", "visual", "e2e", "panel":
+	case "go", "web", "visual", "e2e", "panel", "examples":
 		return true
 	}
 
@@ -372,6 +372,10 @@ func plan(root string, files []string) (selection, error) {
 		case strings.HasPrefix(file, "sdk/dashboard/"):
 			record(sel.entries, "web", file+" changes the experimental dashboard SDK")
 			record(sel.entries, "visual", file+" changes the experimental dashboard SDK")
+		case strings.HasPrefix(file, "examples/extensions/"):
+			record(sel.entries, "examples", file+" changes extension example packages")
+		case strings.HasPrefix(file, "internal/command/extensiontemplates/"):
+			record(sel.entries, "go:./internal/command", file+" changes the extension scaffolding templates")
 		case file == "go.mod" || file == "go.sum" || file == "tools/go.mod" || file == "tools/go.sum":
 			record(sel.entries, "integration", file+" changes the module graph")
 			record(sel.entries, "e2e", file+" changes the module graph")
@@ -855,6 +859,19 @@ func commands(sel selection, opts options) ([]check, error) {
 		args := []string{"test", "-count=1", "-timeout=40m", "-tags=panel", "./test/panel"}
 		args = append(args, opts.passed...)
 		add("panel", "go", args, reasons)
+	}
+
+	if reasons := sel.entries["examples"]; len(reasons) > 0 {
+		add("examples", "go", []string{
+			"-C", "examples/extensions/maintenance-notes/backend", "test", "-count=1", "-timeout=2m", "./...",
+		}, reasons)
+		add("examples", "go", []string{
+			"-C", "examples/extensions/operations/backend", "test", "-count=1", "-timeout=2m", "./...",
+		}, reasons)
+		add("examples", "go", []string{
+			"test", "-count=1", "-timeout=3m", "./internal/command", "-run",
+			"TestExamplePackagesPackAndInspect|TestCommittedDashboardSDKCopiesMatchBuild",
+		}, reasons)
 	}
 
 	if len(opts.passed) > 0 {
