@@ -136,21 +136,6 @@ func (docker *Docker) find(ctx context.Context, version string) (next, previous 
 	return next, previous, nil
 }
 
-// current returns the only container outside an update.
-func (docker *Docker) current(ctx context.Context) (*container.InspectResponse, error) {
-	_, found, err := docker.find(ctx, "")
-
-	if err != nil {
-		return nil, err
-	}
-
-	if found == nil {
-		return nil, fmt.Errorf("no container has the label %s=%s", LabelUpdater, docker.options.Name)
-	}
-
-	return found, nil
-}
-
 // Installed asks the image, because a tag says nothing about what was built. During an update the container of the
 // previous version decides.
 func (docker *Docker) Installed(ctx context.Context) (string, error) {

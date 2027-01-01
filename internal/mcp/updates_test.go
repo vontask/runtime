@@ -24,7 +24,7 @@ func TestUpdatesAreReadWithTheirAgents(t *testing.T) {
 		t.Fatalf("overview: %v", content)
 	}
 
-	content, failed = ask(t, "read_updates", object{"run": someInstance}, answer)
+	content, failed = ask(t, "read_updates", object{"run": someInstance, "limit": 1}, answer)
 
 	if failed {
 		t.Fatalf("run: %v", content)

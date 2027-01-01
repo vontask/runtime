@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"time"
 
@@ -114,14 +115,22 @@ func (trial *trial) confirm(ctx context.Context) error {
 
 	status, err := trial.mailbox.Status()
 
-	if err != nil || status.Replacement == nil {
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("read the status of the updater: %w", err)
 	}
 
 	last := status.Replacement
 
-	if last.Ended() || last.Stage != update.StageRestoring || last.From != trial.version || trial.examine(ctx) != nil {
+	if last == nil || last.Ended() || last.Stage != update.StageRestoring || last.From != trial.version {
 		return nil
+	}
+
+	if err := trial.examine(ctx); err != nil {
+		return err
 	}
 
 	return trial.mailbox.Respond(update.Answer{ID: last.ID, Version: trial.version, Healthy: true})

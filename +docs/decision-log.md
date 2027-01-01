@@ -324,7 +324,7 @@ alone do not show.
 
 **A separate updater replaces each component.** A program that replaces itself cannot undo a version that does not start.
 The updater is a small program of its own that outlives the component, starts either version, and decides from one
-journal which of them is complete. The cost is a second program on each machine, which is updated by itself and last.
+journal which of them is complete. The cost is a second program on each machine, which a person has to update.
 
 **The control plane names a version and nothing else.** An address, image, or digest in the request would let whoever
 controls the server run any program on every machine. The updater knows one repository and verifies each release itself,

@@ -59,6 +59,10 @@ These events are the most useful ones:
 | `agent.offline` | A machine has been silent for 90 seconds. Its applications continue, but cannot be changed |
 | `agent.online` | A machine that was announced as offline reports again |
 | `agent.updated` | A machine reports again after an interruption, or its settings changed |
+| `agent.update_changed` | The update of a machine's agent began, ended, or failed |
+| `runtime.update_available` | A newer release of Runtime can be installed |
+| `runtime.update_changed` | An update of Runtime, or the replacement of its server, changed its state |
+| `runtime.update_settings_changed` | The settings for updates of Runtime changed |
 | `attention.raised`, `attention.resolved` | A problem with [live changes](/docs/runtime/loop) has lasted for five minutes, and has ended |
 
 To find the names of other events, run `runtime events` and carry out the action that interests you.

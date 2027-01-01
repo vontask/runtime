@@ -3,6 +3,7 @@ package updater_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -36,13 +37,13 @@ func docker(t *testing.T, arguments ...string) string {
 	output, err := exec.CommandContext(t.Context(), "docker", arguments...).Output()
 
 	if err != nil {
-		var diagnostics []byte
+		var exit *exec.ExitError
 
-		if exit, failed := err.(*exec.ExitError); failed {
-			diagnostics = exit.Stderr
+		if errors.As(err, &exit) {
+			t.Fatalf("docker %v: %v\n%s", arguments, err, exit.Stderr)
 		}
 
-		t.Fatalf("docker %v: %v\n%s", arguments, err, diagnostics)
+		t.Fatalf("docker %v: %v", arguments, err)
 	}
 
 	return strings.TrimSpace(string(output))
@@ -185,15 +186,22 @@ func TestAgentUpdateLeavesApplicationsRunning(t *testing.T) {
 
 	application := launch(t, control)
 
-	t.Cleanup(func() { discard("rm", "--force", "--volumes", application) })
+	bridge := docker(t, "inspect", "--format", "{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}", application)
+
+	t.Cleanup(func() {
+		discard("rm", "--force", "--volumes", application)
+		discard("network", "rm", bridge)
+	})
 
 	const state = "{{.Id}} {{.State.StartedAt}} {{.State.Pid}} {{.RestartCount}}"
 
 	before := docker(t, "inspect", "--format", state, application)
 	former := docker(t, "inspect", "--format", "{{.Id}}", name)
 
+	current := controltest.Expect[generated.UpdateSettings](t, admin, 200, http.MethodGet, "/updates/settings", nil)
+
 	controltest.Expect[generated.UpdateSettings](t, admin, 200, http.MethodPut, "/updates/settings", map[string]any{
-		"revision": 1, "channel": "stable", "automatic": "off", "timeZone": "UTC", "windows": []any{}, "settleSeconds": 0,
+		"revision": current.Revision, "channel": "stable", "automatic": "off", "timeZone": "UTC", "windows": []any{}, "settleSeconds": 0,
 	})
 
 	controltest.Expect[generated.UpdateOverview](t, admin, 200, http.MethodPost, "/updates/checks", nil)

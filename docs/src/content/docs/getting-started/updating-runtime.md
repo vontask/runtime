@@ -10,14 +10,30 @@ Runtime updates its own server, which includes the dashboard, and its agents. Ap
 because only Runtime's own containers or programs are replaced. Consoles, file access, and deployments wait while the
 component that serves them is replaced.
 
-**No release of Runtime exists yet, so there is nothing to update to.** This page describes how updates are designed to
-work. Until the first release, build and install a newer version as
+**No release of Runtime exists yet, so there is nothing to update to.** Updates have been tested with releases signed for
+the tests, and not yet with a published one. Until the first release, build and install a newer version as
 [Back up and upgrade](/docs/runtime/getting-started/backup-and-upgrade#upgrade) describes.
 
 Only administrators of the installation can see or change updates. In the dashboard they are under **Settings**, then
 **Updates**. A separate program on each machine, the **updater**, replaces the component beside it and puts the previous
 version back if the new one does not work. A component without an updater keeps working, and Runtime shows that you have
-to update it by hand.
+to update it by hand. The updater itself and the command-line client are always updated by hand.
+
+## Start the updaters
+
+The image of the updater is published with each release. Once you run a published release with the `compose.yaml` from
+the installation, start the updater of the server:
+
+```sh
+cd /opt/runtime
+docker compose --profile updates up --detach
+```
+
+On a machine whose agent runs from the same file, add `--profile agent --profile agent-updates`. The updater controls
+Docker on its machine, which is equivalent to root access, and has no network listener. After an update it writes the
+installed image to `.env`, so that a later `docker compose up` keeps the new version.
+
+To update an updater, raise `RUNTIME_VERSION` in `.env` and run the same command again.
 
 ## Channels, policies, and pins
 
@@ -66,12 +82,19 @@ is free of faults.
 When a release changes the database, choose how it can be recovered:
 
 - **Automatic** (the default). Runtime copies the database on the same PostgreSQL server before migrating it, and goes
-  back to the copy if the update fails. This needs permission to create databases and as much free space as the database
-  occupies.
+  back to the copy if the update fails.
 - **External.** You vouch for a backup of your own, for example where Runtime may not create databases. If the migration
-  fails, the server stays stopped until you restore that backup.
+  fails, the server refuses to start until you restore that backup, and then starts by itself.
 
-The automatic copy is not a backup, because it is on the same disk. Keep
+The copy is a second database on the machine of PostgreSQL, which can be another one than that of the server. Runtime
+needs nothing but the connection that it has already. The role in `RUNTIME_DATABASE_URL` must own the database and have
+the `CREATEDB` privilege, no other program may be connected to the database, and a pool for transactions cannot be used.
+The machine of PostgreSQL needs free space for about twice the size of the database, because it also logs the copy.
+PostgreSQL does not report its free space, so the preview shows the size for you to compare. If the privileges are
+missing, the preview names them and you can choose the external backup instead. Runtime keeps one copy at most, and
+removes it after 7 days unless you change that setting.
+
+The automatic copy is not a backup, because it is on the same disk as the database. Keep
 [real backups](/docs/runtime/getting-started/backup-and-upgrade#make-a-backup) of the database, the stored files, and the
 master key.
 
