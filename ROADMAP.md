@@ -894,12 +894,34 @@ in `v0alpha1`. Branding needs no package and stays available in safe mode.
   contrast feedback, and image pickers and drop targets. **Verified:** `internal/control/branding/branding_test.go`
   checks the authenticator issuer; `web/tests/unit/branding.test.ts` checks colour derivation and contrast;
   `web/tests/visual/branding-screens.ts` checks the screen and its accessibility
-- [ ] Theme packages with light and dark tokens, validated CSS, local assets, preview, custom CSS and export
-- [ ] Editable theme management in the dashboard
-- [x] Package format, manifest validation, archive limits, signatures, trusted publisher keys and deterministic dependency
-  resolution
+- [x] Theme packages with light and dark tokens, validated CSS, local assets, preview, custom CSS and export.
+  **Verified:** `TestExtensionThemesActivationExportAndCustom` in `internal/control/server` covers installing a packaged
+  theme, rewriting local asset URLs, light and dark tokens, activation with revision checks and ETag revalidation,
+  deactivation, refusal to remove the active theme, exact archive export, custom theme versions that inherit tokens,
+  custom export and theme audit actions; `TestExtensions` in `test/e2e` installs and activates Aurora on the real server
+  and serves its theme file under the package headers; `web/tests/visual/extensions.spec.ts` and the theme screens of
+  `web/tests/visual/screens.spec.ts` cover browser theme preview and the theme editor; the observed run of the real
+  server image under `--read-only` with Aurora activated served the theme without a writable root.
+- [x] Editable theme management in the dashboard: theme gallery, browser preview with keep or end, theme editor with
+  token controls and contrast feedback, server-validated stylesheet and save as new version. **Verified:**
+  `web/tests/visual/extensions.spec.ts` covers starting and ending a browser preview and restoring the installation
+  theme; the extension screens in `web/tests/visual/screens.spec.ts` cover the themes gallery, preview bar, theme editor
+  defaults and invalid stylesheet feedback; `TestExtensionThemesActivationExportAndCustom` covers validated custom
+  versions and export.
+- [x] Package format, manifest validation, archive limits, signatures, trusting publisher keys and deterministic
+  dependency resolution. **Verified:** `TestExtensionPackagesFilesTombstonesAndDependencies`,
+  `TestExtensionPublisherKeysSignaturesAndState`, `TestExtensionHostileAndOversizedArchives`,
+  `TestExtensionConcurrentInstallAcrossServers` and `TestExtensionRemovalSerialisesWithDependentInstall` in
+  `internal/control/server`, with the package rules tested in `internal/extension`.
+- [ ] **Partial:** Revoking a trusted publisher key is not serialised with a running installation; tests cover that a
+  revoked key stops being trusted for later inspection, but not concurrent use by a running server.
 - [x] Chunked archive storage in PostgreSQL, package management endpoints, theme activation, state and CLI
-- [ ] Dashboard screens for installed packages, publisher keys, themes and safe mode
+- [x] Dashboard screens for installed packages, publisher keys, themes and safe mode. **Verified:** the extension
+  screens in `web/tests/visual/screens.spec.ts` cover installed packages, install review, unsigned confirmation,
+  blocked packages, removal with dependants, themes, theme preview, theme editor defaults and invalid CSS, publisher
+  keys, adding a key, extension settings, disabled extensions and safe mode on sign-in and overview;
+  `TestExtensionsDisabledStopsRuntimeButAllowsManagement` and `TestExtensions` exercise the extension management API
+  while disabled.
 - [x] Workspace plugin management and placement: a Plugins area lists activations with their state, scope and degradation
   reason and the installed plugins a workspace manager may activate at a chosen scope; one activation page reviews and
   decides permissions, outbound hosts, events, schedules and storage with plain explanations, edits settings with
@@ -913,26 +935,64 @@ in `v0alpha1`. Branding needs no package and stays available in safe mode.
   and retry, write-only secret settings, update, rollback, deactivation, reactivation, removal with storage
   confirmation, a placed widget and plugin page with instance panel and frame request, a failed frame's error card,
   safe mode, disabled extensions, and an unchanged page without plugins)
-- [ ] Workspace activations at chosen scopes, approvals that refuse permissions the approver lacks, and audit records
-  naming both plugin and person
-- [ ] Plugin principals in the access model, with intersection against the calling person's permissions
-- [ ] wazero backend runtime with the `v0alpha1` ABI, host calls, limits, compiled-module cache and degraded circuit
-  behaviour
-- [ ] Sandboxed dashboard frames, validated message bridge, extension points, error cards and frame content security
-  policy
-- [ ] Activation storage, encrypted secret settings registered with the master key ring, event deliveries and schedules
-  with durable claims across several servers
-- [ ] Activation lifecycle including updates, rollback, degradation, removal and storage confirmation
-- [ ] Safe mode through the dashboard address, CLI, server command and environment variable
+- [x] Workspace activations at chosen scopes, approvals that refuse permissions the approver lacks, and audit records
+  naming both plugin and person. **Verified:** `TestActivationApprovalNeedsOwnPermissionAndScope`,
+  `TestActivationIsolationBetweenWorkspaces`, `TestActivationApprovalAndDispatchRequireDependencies` and
+  `TestExtensionDispatchRightsHostCallsAndAudit` in `internal/control/server`; `web/tests/visual/plugin-screens.spec.ts`
+  also covers activation at a chosen scope with approval.
+- [x] Plugin principals in the access model, with intersection against the calling person's permissions. **Verified:**
+  `TestActivationApprovalNeedsOwnPermissionAndScope` and `TestExtensionDispatchRightsHostCallsAndAudit` prove held
+  permission checks, refusal for a limited caller where the plugin alone could read, background calls using only
+  plugin approval and audit attribution naming both plugin and person; `TestActivationIsolationBetweenWorkspaces` covers
+  workspace isolation.
+- [x] wazero backend runtime with the `v0alpha1` ABI, host calls, real example backends and degraded circuit behaviour.
+  **Verified:** `TestExtensionDispatchRightsHostCallsAndAudit` covers host calls, refusal of automation-only operations,
+  outbound host checks, per-activation secrets and audit; `TestMaintenanceNotesDashboardPayloadReachesRealBackend` runs
+  the real maintenance-notes backend with its payload; `TestExtensions` runs the real example packages on wazero across
+  two servers; `TestActivationCircuitOpensAndRetryCloses` covers degradation and retry.
+- [ ] **Partial:** Backend memory, call time, queue and log limits and the compiled-module cache bound remain to be
+  verified; unit tests for them exist in `internal/extension/host`.
+- [x] Sandboxed dashboard frames, validated message bridge, extension points, error cards and package content security
+  policy for scripts, styles, images, fonts, connections, forms and framing. **Verified:**
+  `TestActivationFrameAddressAndPlacementState` covers digest-addressed frames, approved permissions and placement
+  state; `TestExtensions` checks package file headers and policy; `TestExtensionsDashboard` proves the maintenance-notes
+  page opens in a sandboxed frame on the real server and saves and lists a note through the bridge;
+  `web/tests/visual/plugin-screens.spec.ts` covers placed widget, navigation page and instance panel, frame requests,
+  the failed-frame error card, safe mode and disabled extensions.
+- [ ] **Partial:** Frame hardening and browser coverage remain open: WebRTC and DNS prefetch from a hostile frame are
+  not blocked by the content security policy; frame navigation before first load is not tested in a browser; and
+  opening SVG or XML package files directly is not tested in a browser.
+- [x] Activation storage, encrypted secret settings registered with the master key ring, event deliveries and schedules
+  with durable claims across several servers. **Verified:** `TestActivationSecretSettingIsNotDisclosed` proves sealed
+  rows with wrapped keys and no plaintext in responses, audits or logs; `TestExtensionDispatchRightsHostCallsAndAudit`
+  proves each activation reads only its own secret; `TestActivationRemovalKeepsOrDeletesStorage` covers retention and
+  explicit deletion; `TestExtensions` proves storage survives update, rollback, deactivation and database restore, an
+  event reaches the plugin through the database courier, and a due schedule runs once across two servers.
+- [x] Activation lifecycle including updates, rollback, degradation, removal and storage confirmation. **Verified:**
+  `TestActivationUpdateRequestsExtraRightsBeforeSwitch`, `TestActivationRollbackKeepsWithdrawnRights`,
+  `TestActivationCircuitOpensAndRetryCloses` and `TestActivationRemovalKeepsOrDeletesStorage` in
+  `internal/control/server`; `TestExtensions` covers update, rollback, deactivation, reactivation, removal and storage
+  deletion on the real server; `web/tests/visual/plugin-screens.spec.ts` covers the corresponding dashboard actions and
+  confirmations.
+- [x] Safe mode through the dashboard address, CLI, server command and environment variable. **Verified:**
+  `web/tests/visual/extensions.spec.ts` covers `?safe-mode=1`, keyboard entry and survival across navigation;
+  `web/tests/visual/plugin-screens.spec.ts` covers safe mode and disabled extensions without plugin frames;
+  `TestExtensionsDisabledStopsRuntimeButAllowsManagement` and `TestExtensionThemesActivationExportAndCustom` prove
+  disabled extensions stop calls, files and theme while management continues; `TestExtensions` covers
+  `runtime-server extensions disable` and `enable`, and `RUNTIME_EXTENSIONS=off`;
+  `TestExtensionServerCommandsReachTheContract` in `internal/command` covers the CLI commands and
+  `TestExtensionsCommandChangesStateWithSystemAudit` in `cmd/runtime-server` covers the server command.
 - [x] Experimental Go backend SDK, TypeScript dashboard SDK, example packages and their tests, a reproducible example
   build and pack task, and `runtime extension new <publisher/name>` scaffolding for theme, backend, dashboard and full
   plugin packages. **Verified:** `go test -count=1 -timeout=180s ./internal/command -run
   'TestExtensionNew|TestExamplePackages|TestCommittedDashboardSDK|TestExtensionPackInspect'`; example backend tests in
   `examples/extensions/maintenance-notes/backend` and `examples/extensions/operations/backend` with `plugin.FakeHost`;
-  `task examples:build` packs all three archives. End-to-end installation, activation and dashboard rendering of the
-  examples still await the activation and frame workstreams.
-- [ ] **Partial:** Public documentation for branding, themes, extensions, package format and safe mode. Branding has a
-  page; the others are planned
+  `task examples:build` packs all three archives; `TestExtensions` installs, activates and runs the example packages on
+  the real server, and `TestExtensionsDashboard` proves the maintenance-notes page renders in a frame and saves a note.
+- [x] Public documentation for branding, themes, plugins and packages, extension authoring, safe mode and recovery,
+  including CLI and API examples. **Verified:** `pnpm -C docs build` and `pnpm -C docs check` pass, covering the pages
+  under `docs/src/content/docs/security/` and `docs/src/content/docs/reference/`, CLI and API examples, links and
+  browser checks
 
 **Complete when** an installation administrator can install signed packages and confirm unsigned ones, a workspace
 member can activate a plugin with approved permissions, its backend and dashboard part work within every limit, updates
