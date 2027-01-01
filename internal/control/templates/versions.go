@@ -76,12 +76,12 @@ func (handler *Handler) GetTemplateVersion(
 	id generated.TemplatePath,
 	number int,
 ) {
+	ctx := r.Context()
 	statement := `
 		SELECT ` + versionColumns + `, v.definition, v.report
 		FROM template_versions v JOIN templates t ON t.id = v.template_id
-		WHERE v.workspace_id = $1 AND v.template_id = $2 AND v.version = $3 AND ` + configuration.ReadableTemplate(4)
+		WHERE v.workspace_id = $1 AND v.template_id = $2 AND v.version = $3 AND ` + configuration.ReadableTemplate(ctx, 4)
 
-	ctx := r.Context()
 	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.ConfigRead)
 
 	scan := func(row pgx.CollectableRow) (generated.TemplateVersion, error) {

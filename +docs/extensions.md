@@ -186,12 +186,13 @@ Representation extends the existing access model:
   For a person-triggered call the effective set is the intersection of that set with what `Caller` holds at the same
   scope and environment. With nil `Caller`, the plugin's approved set alone applies. Other principals behave as before.
 - Add `access.Subject(ctx)`, returning `Current(ctx).Caller.ID` for a plugin and `Current(ctx).ID` otherwise, and
-  `access.Allowed(ctx, permission)`, keeping `Roles(permission)` for a person and requiring both the caller's roles and
-  an approved plugin row for a plugin. Replace direct `Current(ctx).ID` and `Roles(permission)` arguments at call sites
-  of `Clause`, `InstanceClause`, `SharedClause`, `Visible` and `Nameable` with these values, and add
-  `access.PluginClause` for the approval condition, so list filters and direct checks agree. Handlers use the
-  context-aware `access.ScopedClause`, `ScopedInstanceClause`, `ScopedSharedClause`, `ScopedVisible` and `ScopedNameable`,
-  which compose the person condition with `PluginClause` or use the approval alone for background work.
+  `access.Allowed(ctx, permission)`, returning `Roles(permission)` for every principal. Replace direct
+  `Current(ctx).ID` and `Roles(permission)` arguments at call sites of `Clause`, `InstanceClause`, `SharedClause`,
+  `Visible` and `Nameable` with these values, and add `access.PluginClause` for the approval condition, so list filters
+  and direct checks agree. Handlers use the context-aware `access.ScopedClause`, `ScopedInstanceClause`,
+  `ScopedSharedClause`, `ScopedVisible` and `ScopedNameable`, which compose the person condition with `PluginClause` or
+  use the approval alone for background work. Custom read conditions that check grants directly must also include
+  `PluginClause` for a plugin; `ReadableTemplate`, `readableEntry` and `readableProposal` do so.
 - An `api.request` host call or dashboard request executes the public API operation through the same server handlers
   with the plugin principal attached, never by calling a store directly. Operations that the contract or
   `internal/explorer` refuses for generic clients (`x-secret`, `x-manual`, non-JSON or stream content) are refused with
