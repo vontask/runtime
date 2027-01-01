@@ -1,14 +1,27 @@
 ---
 title: Safeguards
-description: Protection against churn, oscillation, destructive changes, and publishing a protected value.
-status: planned
+description: Protection against frequent, conflicting, and destructive changes, and against publishing a secret.
+status: experimental
 sidebar:
     order: 30
 ---
 
-Loop is planned to stop conflict, churn, oscillation, and destructive changes before they spread, and to restore
-protected substitutions such as secrets before anything is published. It is also meant to record why a change was
-applied or deferred. These safeguards do not exist yet.
+Loop can publish without a person, so it stops when a change looks wrong. Each of these decisions is shown with its
+reason in the dashboard, the CLI, and the API.
 
-The planned behaviour is described under
-[milestone 13](https://github.com/vontask/runtime/blob/main/ROADMAP.md#13-loop-and-discovery) of the roadmap.
+| Situation | What Loop does |
+| --- | --- |
+| A file changes very often | Publishes only the latest content now and then, and names the keys that change most |
+| A file keeps returning to earlier content | Stops using its changes until it has been quiet. Two writers are probably fighting over it |
+| A change removes more than half of a file | Holds the change until somebody decides |
+| Many managed files disappear from an instance | Suspends Loop for the application in that environment until somebody ends the suspension or a deployment succeeds |
+| An application overwrites a restored file again | The agent waits longer before each further restoration |
+
+## Secrets
+
+The agent knows where a secret was inserted into a file. If such a value changes, or a secret appears anywhere else in a
+changed file, the change is withheld. It is listed with the path and the reason, and the value stays on the machine.
+Content that looks like a credential is withheld in the same way. The server examines everything it receives once more.
+
+Detection recognises known formats and suspicious keys, so it can miss a credential that looks like ordinary text. Keep
+credentials in [secrets](/docs/runtime/configuration) from the start.
