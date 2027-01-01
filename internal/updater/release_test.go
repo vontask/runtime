@@ -29,9 +29,10 @@ import (
 )
 
 const (
-	older = "1.0.0"
-	newer = "1.1.0"
-	wrong = "1.2.0"
+	older        = "1.0.0"
+	newer        = "1.1.0"
+	wrong        = "1.2.0"
+	incompatible = "1.3.0"
 
 	// The first migration exists only in new versions, and the second one fails after it.
 	trialMigration = "internal/control/database/migrations/90001_trial.sql"
@@ -191,13 +192,28 @@ func TestServerReplacesItsDatabaseSafely(t *testing.T) {
 
 	build(t, filepath.Join(seed, program), runtime.GOOS, "runtime-server", older, nil)
 
-	for version, migrations := range map[string]map[string]string{
-		newer: {trialMigration: addition},
-		wrong: {trialMigration: addition, faultMigration: failure},
+	manifestSource, err := os.ReadFile(filepath.Join(source(t), "internal", "extension", "manifest.go"))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	shiftedAPI := strings.Replace(
+		string(manifestSource), `APIVersion = "v0alpha1"`, `APIVersion = "v0alpha2"`, 1,
+	)
+
+	if shiftedAPI == string(manifestSource) {
+		t.Fatal("the extension API version constant was not found")
+	}
+
+	for version, replacements := range map[string]map[string]string{
+		newer:        {trialMigration: addition},
+		wrong:        {trialMigration: addition, faultMigration: failure},
+		incompatible: {trialMigration: addition, "internal/extension/manifest.go": shiftedAPI},
 	} {
 		path := filepath.Join(t.TempDir(), program)
 
-		build(t, path, runtime.GOOS, "runtime-server", version, migrations)
+		build(t, path, runtime.GOOS, "runtime-server", version, replacements)
 
 		content, err := os.ReadFile(path)
 
@@ -235,6 +251,7 @@ func TestServerReplacesItsDatabaseSafely(t *testing.T) {
 		return strings.HasPrefix(entry, "RUNTIME_")
 	}),
 		"RUNTIME_DATABASE_URL="+location, "RUNTIME_LISTEN="+listen, "RUNTIME_PUBLIC_URL=http://"+listen,
+		"RUNTIME_SETUP_TOKEN="+updateSetupToken,
 		"RUNTIME_MASTER_KEY_FILE="+key, "RUNTIME_ASSET_DIRECTORY="+t.TempDir(), "HTTPS_PROXY=http://127.0.0.1:1",
 	)
 
@@ -278,6 +295,9 @@ func TestServerReplacesItsDatabaseSafely(t *testing.T) {
 
 	until(t, "the first version is ready", ready)
 
+	base := "http://" + listen
+	fixture, client := setupUpdateExtensions(t, base, location)
+
 	failed := replace(t, mailbox, wrong)
 
 	if failed.State != update.StateRestored || failed.Code != "migration_failed" || !failed.Remedy.Automatic {
@@ -285,6 +305,10 @@ func TestServerReplacesItsDatabaseSafely(t *testing.T) {
 	}
 
 	until(t, "the previous version is ready again", ready)
+	verifyUpdateExtensions(t, client, location, fixture, 1, 1)
+	triggerUpdateSchedule(t, location, fixture, 2)
+	triggerUpdateEvent(t, location, fixture, 2)
+	verifyUpdateExtensions(t, client, location, fixture, 2, 2)
 
 	// The connection is closed again, because PostgreSQL copies only a database that nobody else uses.
 	trial := func() bool {
@@ -316,10 +340,21 @@ func TestServerReplacesItsDatabaseSafely(t *testing.T) {
 	}
 
 	until(t, "the new version is ready", ready)
+	verifyUpdateExtensions(t, client, location, fixture, 2, 2)
+	triggerUpdateSchedule(t, location, fixture, 3)
+	triggerUpdateEvent(t, location, fixture, 3)
+	verifyUpdateExtensions(t, client, location, fixture, 3, 3)
 
 	if !trial() {
 		t.Fatal("the new version did not migrate the database")
 	}
+
+	if changed := replace(t, mailbox, incompatible); changed.State != update.StateSucceeded {
+		t.Fatalf("the incompatible API replacement ended with %+v", changed)
+	}
+
+	until(t, "the incompatible API version is ready", ready)
+	verifyUpdateExtensionsDegraded(t, client, location, fixture)
 
 	// Whatever starts the previous version by hand must not damage the newer schema.
 	command := exec.CommandContext(t.Context(), filepath.Join(seed, program))

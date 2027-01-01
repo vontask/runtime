@@ -76,7 +76,12 @@ runtime extension publisher-keys remove <key-id>
 ```
 
 Revoking a key does not uninstall anything that was already installed. Future packages signed with that key are
-treated as untrusted and need the explicit confirmation described below.
+treated as untrusted and need the explicit confirmation described below. Revocation and installation share one
+installation-wide transaction lock, so whichever commits first wins: an installation or package update that commits
+after the revocation is refused with `package_blocked` and the unsigned-confirmation blocker unless signatures are
+required, when the blocker is `signature_required`. Versions installed while the key was trusted keep working,
+including updates between those installed versions and rollbacks to them. With explicit confirmation, a new package
+signed by the revoked key can still be installed as unsigned.
 
 An unsigned package, or one signed by a key that is not trusted for its publisher, needs an explicit confirmation for
 each installation. The dashboard asks you to acknowledge the signature status before installing. On the command line,
@@ -276,6 +281,13 @@ secret settings only through the host call for the named setting of its own acti
 change list the keys that changed and never their values.
 
 ## Updates, rollback, and recovery
+
+Runtime updates and their automatic restore keep the extensions installation in PostgreSQL. Installed packages, the
+active theme, activations with their approvals and settings, plugin storage, event deliveries and schedules carry
+across a successful update and a failed update that restores the previous version. A schedule occurrence recorded
+before an update is neither lost nor run a second time. An installed plugin whose extension API version is not
+supported by the running server is shown as degraded with an `api_incompatible` reason and its calls are refused with
+`extension_degraded`; the server still starts and the dashboard and other plugins keep working.
 
 ### Update to a new version
 

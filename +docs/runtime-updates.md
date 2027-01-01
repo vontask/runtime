@@ -224,6 +224,13 @@ to the `external` choice.
 **The commit is the point of no return.** From then on the new server accepts changes, and returning to the copy would
 lose them. Runtime never does so by itself. A person can restore the copy or a backup and accepts that loss.
 
+**Extensions travel with the database.** Installed packages, publisher keys, the active theme, activations with
+their approvals and settings, plugin storage, event deliveries and schedules are all in PostgreSQL, so a database
+copy, a restored update and a committed update keep them. A schedule occurrence recorded before the copy remains a
+single occurrence and is neither repeated nor lost when the previous version runs again. A server whose extension API
+version does not match an installed plugin's manifest still starts: it degrades that plugin's activations with an
+`api_incompatible` reason and refuses their calls with `extension_degraded` instead of failing to start.
+
 **An old server never starts on a newer schema.** Every server compares the migrations recorded in the database with
 those it contains before it does anything else. If the database has one it does not know, it exits with
 `schema_newer` and changes nothing. This holds however it was started, including by an old Compose file.

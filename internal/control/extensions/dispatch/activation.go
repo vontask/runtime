@@ -227,11 +227,63 @@ func scalarText(encoded []byte) string {
 	return trimmed
 }
 
+func manifestAPICompatible(manifest *extension.Manifest) bool {
+	return manifest.API == extension.APIVersion
+}
+
+func incompatibleAPIReason(manifest *extension.Manifest) string {
+	return "api_incompatible: the plugin requires extension API " + manifest.API +
+		", but this server supports " + extension.APIVersion
+}
+
+func (service *Service) degradeIncompatibleAPI(
+	ctx context.Context, source database.Source, act activation,
+) (activation, error) {
+	reason := incompatibleAPIReason(&act.Manifest)
+
+	if act.State != "degraded" || act.DegradedReason == nil || *act.DegradedReason != reason {
+		tag, err := source.Exec(ctx, `
+			UPDATE extension_activations
+			SET state = 'degraded', circuit_until = NULL, degraded_reason = $2, revision = revision + 1,
+				updated_at = now()
+			WHERE id = $1 AND state IN ('active', 'update_pending', 'degraded')`, act.ID, reason)
+		if err != nil {
+			return act, fmt.Errorf("degrade incompatible activation: %w", err)
+		}
+
+		if tag.RowsAffected() > 0 {
+			act.State = "degraded"
+			act.DegradedReason = &reason
+			act.CircuitUntil = nil
+		}
+	}
+
+	return act, degradedError(act)
+}
+
+func (service *Service) reconcileIncompatibleAPI(ctx context.Context) {
+	_, err := service.pool.Exec(ctx, `
+		UPDATE extension_activations a
+		SET state = 'degraded', circuit_until = NULL,
+			degraded_reason = 'api_incompatible: the plugin requires extension API ' || (v.manifest->>'api') ||
+				', but this server supports ' || $1,
+			revision = revision + 1, updated_at = now()
+		FROM extension_package_versions v
+		WHERE a.version_id = v.id AND a.state IN ('active', 'update_pending')
+			AND coalesce(v.manifest->>'api', '') <> $1`, extension.APIVersion)
+
+	if err != nil && ctx.Err() == nil {
+		service.logger.WarnContext(ctx, "Incompatible extension activations could not be degraded.", "error", err)
+	}
+}
+
 func degradedError(act activation) error {
 	retry := time.Second
 	reason := "The plugin backend is unavailable."
 
-	if act.CircuitUntil != nil {
+	if act.DegradedReason != nil && strings.HasPrefix(*act.DegradedReason, "api_incompatible") {
+		reason = "The plugin requires an extension API that this server does not support."
+	} else if act.CircuitUntil != nil {
 		wait := time.Until(*act.CircuitUntil)
 		if wait > time.Second {
 			retry = wait
@@ -318,6 +370,10 @@ func (service *Service) ensureRunnableState(
 	source database.Source,
 	act activation,
 ) (activation, error) {
+	if !manifestAPICompatible(&act.Manifest) {
+		return service.degradeIncompatibleAPI(ctx, source, act)
+	}
+
 	switch act.State {
 	case "active", "update_pending":
 		return act, nil

@@ -913,8 +913,20 @@ in `v0alpha1`. Branding needs no package and stays available in safe mode.
   `TestExtensionPublisherKeysSignaturesAndState`, `TestExtensionHostileAndOversizedArchives`,
   `TestExtensionConcurrentInstallAcrossServers` and `TestExtensionRemovalSerialisesWithDependentInstall` in
   `internal/control/server`, with the package rules tested in `internal/extension`.
-- [ ] **Partial:** Revoking a trusted publisher key is not serialised with a running installation; tests cover that a
-  revoked key stops being trusted for later inspection, but not concurrent use by a running server.
+- [x] Publisher key revocation serialised with installation and package updates across servers, so whichever commits
+  first wins, a package signed by a revoked key is refused with a stable blocker code, and versions installed while
+  the key was trusted still update and roll back. **Verified:**
+  `TestExtensionPublisherKeyRevocationWaitsForInstallation` holds an installation at the signature check with a
+  PostgreSQL lock and proves a second server's revocation waits for its commit;
+  `TestExtensionPublisherKeyRevocationRefusesLaterInstallAndUpdate` proves a later package update is refused with
+  `package_blocked` and `unsigned_confirmation_required`, explicit confirmation still installs as unsigned, and
+  installed versions keep serving updates and rollback.
+- [x] Runtime updates through the updater and automatic restore preserve installed packages, the active theme,
+  activations with approvals and settings, plugin storage, schedules and events without losing or repeating a recorded
+  schedule occurrence, and a server built for another extension API version degrades plugins with `api_incompatible`
+  instead of failing to start. **Verified:** `TestServerReplacesItsDatabaseSafely` in `internal/updater` replaces a real
+  server through its updater with installed theme and plugin packages, a failing migration restored from the automatic
+  copy, a successful migration, and a later release built with an incompatible extension API version.
 - [x] Chunked archive storage in PostgreSQL, package management endpoints, theme activation, state and CLI
 - [x] Dashboard screens for installed packages, publisher keys, themes and safe mode. **Verified:** the extension
   screens in `web/tests/visual/screens.spec.ts` cover installed packages, install review, unsigned confirmation,

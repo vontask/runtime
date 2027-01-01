@@ -99,6 +99,11 @@ The automatic copy is not a backup, because it is on the same disk as the databa
 [real backups](/docs/runtime/getting-started/backup-and-upgrade#make-a-backup) of the database, the stored files, and the
 master key.
 
+Extension packages, themes, activations, plugin storage, schedules and event deliveries are kept in PostgreSQL, so
+they survive an update and an update that restores the previous version. A recorded schedule occurrence is not run a
+second time. If a server does not support the extension API version of an installed plugin, it still starts and
+degrades that plugin with `api_incompatible`; see [Plugins](/docs/runtime/security/plugins) for recovery.
+
 **Once a new version has been committed, you cannot downgrade.** The new server has begun accepting changes by then, and
 older servers refuse to start on the newer database. If a fault appears later, install a newer release, or restore a
 backup and lose everything changed since it was made.

@@ -691,6 +691,10 @@ func (handler *Handler) UpdateExtensionActivation(
 					)
 				}
 
+				if !apiCompatible(&version.Manifest) {
+					return apiIncompatibleError(&version.Manifest)
+				}
+
 				if err := handler.checkDependencies(ctx, tx, workspaceID, record.ScopeID, &version.Manifest); err != nil {
 					return err
 				}
@@ -1297,6 +1301,10 @@ func (handler *Handler) RollbackExtensionActivation(
 			return fault.Conflict(
 				"version_not_approved", "This activation never ran that version, or it is no longer installed.",
 			)
+		}
+
+		if !apiCompatible(&target.Manifest) {
+			return apiIncompatibleError(&target.Manifest)
 		}
 
 		if !handler.compatibleVersion(&target.Manifest) {

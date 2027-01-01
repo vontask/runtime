@@ -405,11 +405,17 @@ crash after a call only leaves an occurrence to its retry rule.
 A package identity holds immutable versions. Installing creates a version in `installed`; updates install another
 version. Removal marks a version `removed` only when no activation, dependency, active theme or other user references
 it, and otherwise lists the dependants and activations that refuse it. The row remains as a tombstone so the version can
-never return with another digest, while its archive is deleted. Installation, removal, and theme activation and
-deactivation share an installation-wide transaction lock, so dependency and use checks cannot race a concurrent
-mutation. `deleteStorage` deletes storage whose activation has
-already been removed; storage of a remaining activation stays. Audit records are never deleted. An activation moves
-through these states:
+never return with another digest, while its archive is deleted. Installation, removal, publisher key changes, and
+theme activation and deactivation share an installation-wide transaction lock, so signatures, dependency and use
+checks cannot race a concurrent mutation. Because an installation and a publisher key change hold that lock until
+commit, whichever commits first wins: an installation or package update that commits after the revocation of its
+signing key is refused with `package_blocked` and the `unsigned_confirmation_required` or `signature_required`
+blocker, while an installation that commits first completes before the revocation. Versions already installed with a
+key that is later revoked keep working, including activation updates between installed versions and rollback to a
+previously approved version, because those operations do not check the signature again. Explicit confirmation still
+installs a package signed by a revoked key as unsigned, as [Package format](#package-format) describes.
+`deleteStorage` deletes storage whose activation has already been removed; storage of a remaining activation stays.
+Audit records are never deleted. An activation moves through these states:
 
 | State | Meaning | Allowed transitions |
 | --- | --- | --- |
@@ -427,6 +433,14 @@ calls the backend `activate` lifecycle handler, and disabling calls `deactivate`
 fails the change. Removal needs `deleteStorage=true` to discard storage; otherwise storage stays for a future activation
 of the same package and scope. Reactivation reuses
 approved rows and checks them against the current version.
+
+A version is compatible only when its manifest `api` is the extension API version that the server supports and its
+`runtime` range matches the server version. A server starts even when an installed version names another extension
+API version: it marks each active or update-pending activation of that version `degraded` with a reason beginning
+`api_incompatible`, serves the dashboard and management screens normally, and refuses requests to that activation with
+`extension_degraded`. Creating an activation, updating to that version, or rolling back to it is refused with
+`api_incompatible`, and the available-plugin list marks it incompatible. A later server that supports the API can run
+the same installation again without changing the package.
 
 ## Public interface
 
