@@ -1,0 +1,89 @@
+---
+---
+
+<figure class="diagram scope-tree not-content">
+    <ul>
+        <li>
+            <p><code>tidewater</code><span>workspace</span></p>
+            <ul>
+                <li>
+                    <p><code>storefront</code><span>group</span></p>
+                    <ul>
+                        <li><p class="application"><code>web</code><span>application</span></p></li>
+                        <li><p class="application"><code>worker</code><span>application</span></p></li>
+                    </ul>
+                </li>
+                <li>
+                    <p><code>community</code><span>group</span></p>
+                    <ul>
+                        <li><p class="application"><code>discord-bot</code><span>application</span></p></li>
+                    </ul>
+                </li>
+                <li>
+                    <p><code>sydney</code><span>group</span></p>
+                    <ul>
+                        <li><p class="included"><code>storefront/web</code><span>included, lives in storefront</span></p></li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+    </ul>
+    <figcaption>
+        The application <code>web</code> lives in <code>storefront</code> and takes its settings from there and from the
+        workspace. It is also included in <code>sydney</code>, where somebody can operate it, but no setting of
+        <code>sydney</code> reaches it.
+    </figcaption>
+</figure>
+
+<style>
+    ul {
+        display: grid;
+        gap: 0.5rem;
+        list-style: none;
+    }
+
+    ul ul {
+        margin-top: 0.5rem;
+        margin-left: 0.9rem;
+        padding-left: 1.3rem;
+        border-left: 1px solid var(--edge);
+    }
+
+    li {
+        position: relative;
+    }
+
+    ul ul > li::before {
+        content: "";
+        position: absolute;
+        top: 1.25rem;
+        left: -1.3rem;
+        width: 1.3rem;
+        border-top: 1px solid var(--edge);
+    }
+
+    p {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        width: fit-content;
+        column-gap: 0.75rem;
+        padding: 0.45rem 0.8rem;
+        border: 1px solid var(--rule);
+        background: var(--paper);
+    }
+
+    p span {
+        color: var(--muted);
+        font-size: 0.875rem;
+    }
+
+    .application {
+        background: var(--azure-tint);
+        box-shadow: inset 3px 0 0 var(--accent-strong);
+    }
+
+    .included {
+        border: 1px dashed var(--edge);
+    }
+</style>

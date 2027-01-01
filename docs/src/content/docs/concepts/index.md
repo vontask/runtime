@@ -1,50 +1,46 @@
 ---
 title: Concepts
-description: The vocabulary and model that every other page relies on, from workspaces and groups to revisions, releases, and agents.
-status: experimental
+description: The ideas that the rest of the documentation relies on, and the order in which to read about them.
+status: available
 ---
 
-Runtime describes what should run and then makes it so. Every page in these documents uses the same small set of ideas
-to explain both halves. This section introduces each idea before the tasks and reference pages rely on it.
+Runtime uses a small vocabulary with exact meanings, and most of its behaviour follows from how these terms fit
+together. An instance runs a release, a release comes from a revision, and a revision contains what was set on an
+application and on the groups above it. This section explains each of these ideas and the reason it exists.
 
-## The model in brief
+## Terms at a glance
 
-A **workspace** is the outermost container. Everything you configure and everyone you grant access belongs to one
-workspace, and one workspace cannot see another.
+| Term | Meaning |
+| --- | --- |
+| Workspace | The outermost boundary. Configuration, secrets, machines, and access in one workspace are invisible to another |
+| Group | A place for applications and other groups, which share its settings |
+| Application | Something that can run, such as a web service, a bot, or a game server |
+| Environment | A variant of the whole workspace, such as `production` or `staging` |
+| Target | How many instances an application has in one environment, and which machines may run them |
+| Instance | One running copy of an application, on one machine |
+| Agent | The service on a machine that runs instances and reports on them |
+| Draft | Changes that have not been published |
+| Revision | A published draft with a number, which never changes |
+| Release | The exact files and values of one application in one environment at one revision |
+| Deployment | The act of bringing a release to the instances of a target |
 
-A **group** organises applications and instances inside a workspace. Groups can contain other groups, applications, and
-instances, and they can also include members by rule. Access granted on a group reaches what it includes.
+A **scope** is any place that can hold configuration: the workspace itself, a group, or an application. Its **path**
+names it, as in `storefront/web`, and a full stop stands for the workspace.
 
-An **application** is the software you want to run and describe, independent of where it runs. A **target** binds an
-application to a provider, a placement, a replica count, and the release that is active there.
+## Reading order
 
-An **environment** names a variant of a workspace, such as production or staging. Configuration layers for one
-environment apply after the general layers, which is how a staging value can differ from a production value without
-duplicating the rest.
+These pages build on each other. If you read only one, read the page on inheritance, because it is what most
+distinguishes Runtime from tools that treat every application by itself.
 
-**Inheritance** lets a value set at a workspace, group, or parent scope flow down to the applications below it.
-**Revisions** are immutable snapshots of configuration. A **release** is built from a revision for a target and carries
-a digest, so that rebuilding from the same inputs gives the same result.
+1. [Workspaces and environments](/docs/runtime/concepts/workspaces-and-environments): the two outermost divisions, and
+   when to use which.
+2. [Groups](/docs/runtime/concepts/groups): sharing settings, and operating applications together that do not share any.
+3. [Applications and instances](/docs/runtime/concepts/applications-and-instances): what is described and what runs, how
+   a machine is chosen, and why Runtime shows a wanted state and an observed one.
+4. [Inheritance](/docs/runtime/concepts/inheritance): how the value of a setting is determined, and how to find out
+   where it came from.
+5. [Revisions and releases](/docs/runtime/concepts/revisions-and-releases): what is recorded, what can be undone, and
+   what a rollback does not do.
+6. [Agents](/docs/runtime/concepts/agents): what a machine is trusted with, and what continues without the server.
 
-An **instance** is one copy of an application placed on a machine. Runtime keeps its desired state apart from its
-observed state, so it can report that an instance should be running while it is still starting or has failed.
-
-An **agent** is the small service on each machine that turns a release into running instances. Agents connect out to the
-server, enrol once with a single-use token, and keep applications running while the control plane is unavailable.
-
-## Documents in this section
-
-The concept pages explain these ideas in the order in which a new reader needs them:
-
-- **Workspaces and environments**, including how the two divide a fleet.
-- **Groups**, including nesting, rule-based membership, and access that follows included members.
-- **Applications and targets**, and how an application moves between scopes without losing its history.
-- **Instances**, and the difference between what is desired and what is observed.
-- **Inheritance and provenance**, and how to tell which scope set a value.
-- **Revisions and releases**, and why a release can be rebuilt to the same digest.
-- **Agents**, and how a machine becomes trusted to run releases.
-
-Some related behaviour is still planned. Archival and deletion with retained history, configurable promotion paths between
-environments, and reverting to an earlier revision are listed under
-[milestones 3 and 4](https://github.com/vontask/runtime/blob/main/ROADMAP.md#3-core-application-management) of the
-roadmap.
+[How Runtime works](/docs/runtime/getting-started/how-runtime-works) gives the same picture in less detail.

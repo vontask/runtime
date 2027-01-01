@@ -1,0 +1,71 @@
+---
+title: How Runtime works
+description: The server, the agents, and the path that a change takes from a draft to a running application.
+status: available
+sidebar:
+    order: 1
+---
+
+import Journey from "../../../components/diagrams/Journey.astro";
+import Topology from "../../../components/diagrams/Topology.astro";
+
+Runtime separates deciding what should run from running it. The server decides, and an agent on each machine carries the
+decision out. Almost everything else on this page follows from that separation, including what happens when one of the
+two is unavailable.
+
+## The parts
+
+<Topology />
+
+**The server** holds everything you configure: applications, their files and variables, encrypted secrets, revisions,
+releases, and permissions. It stores them in PostgreSQL, and large files such as plugins or archives in a directory or in
+S3-compatible storage. It also serves the dashboard.
+
+**An agent** runs on every machine that should run applications. It asks the server for work over HTTPS, so the machine
+needs no open port for Runtime. It downloads releases, puts files in place, starts and stops applications, and reports
+what it observes. An agent joins with a token that works once and from then on uses a credential that it created itself.
+
+**A provider** is the agent's way of running an application. The Docker provider runs containers. The file provider only
+maintains files for software that something else starts. Agents can also work through an existing Pterodactyl or Pelican
+panel.
+
+The dashboard, the command-line client, and your own programs all use the same HTTP API and the same permissions. There
+is nothing that only the dashboard can do.
+
+## The path of a change
+
+<Journey />
+
+Suppose that a web service and a worker share a group, and you want both to log more. You set the variable `log-level` on
+the group in a **draft**. The preview lists both applications, because both inherit from the group. Publishing the draft
+creates a **revision**, which records who changed what and when.
+
+Nothing on a machine has changed yet. For each application you now create a **release**, which contains the exact files,
+values, and secret versions that the application should have at that revision, and roll it out in a **deployment**. The
+command `runtime deploy` and the dashboard's **Deploy** button do both at once. Deploying the worker leaves the web
+service on its present release until you deploy that as well.
+
+On the machine, the agent downloads the release and writes it to a separate directory. Only when it is complete and
+verified does the agent stop the application, put the new files in place, and start it again. It then waits until the
+application is ready, for example until it answers an HTTP request.
+
+[Revisions and releases](/docs/runtime/concepts/revisions-and-releases) explains why these are separate steps and what
+they let you undo.
+
+## When something fails
+
+- **The new release does not become ready.** The agent restores the release that ran before, and the deployment stops
+  before it reaches further instances.
+- **The server is unavailable.** Applications keep running. Agents restart them after a crash or a reboot, but accept no
+  new work until the server returns, so nobody can deploy or change anything in the meantime.
+- **A machine is unavailable.** The server reports its instances as `unknown` instead of stopped, because they may well
+  be running. It does not start replacements elsewhere by itself.
+- **An agent is interrupted while it replaces files.** When it starts again, it finishes the replacement or returns to
+  the previous release before it does anything else.
+
+## What Runtime leaves to you
+
+Runtime runs one container for each instance. It has no private network between applications yet, no load balancer, and
+no certificates for the applications you run: put your own proxy in front of those that need one. It does not back up
+the data of applications or of the server, and a volume stays on the machine where its instance runs. The
+[roadmap](https://github.com/vontask/runtime/blob/main/ROADMAP.md) shows which of these are planned.
