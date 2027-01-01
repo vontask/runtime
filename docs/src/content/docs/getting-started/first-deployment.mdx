@@ -1,0 +1,351 @@
+---
+title: Deploy a web service
+description: Take a small web service from an empty workspace to a page you can open, then change it and go back.
+status: experimental
+sidebar:
+    order: 4
+---
+
+import { TabItem, Tabs } from "@astrojs/starlight/components";
+import { Image } from "astro:assets";
+import reviewDark from "../../../assets/draft-review-dark.png";
+import reviewLight from "../../../assets/draft-review-light.png";
+
+This page deploys nginx with one page of its own. The application is small on purpose. The steps are the same for a chat
+bot, a worker, or a game server, which differ only in the image, the files, and whether they publish a port.
+
+You describe the application, publish that description, choose where it runs, and deploy it. Afterwards you change one
+value and return to the previous release.
+
+## Requirements
+
+- A workspace with the environment `production`, as [Install the server](/docs/runtime/getting-started/installation)
+  creates.
+- One agent that is `online`, as [Add a machine](/docs/runtime/getting-started/add-a-machine) describes.
+- Port 8081 unused on that machine.
+- For the command-line steps, a client that is signed in. `runtime workspace list` then prints your workspace.
+
+## 1. Create a group and an application
+
+Applications live in [groups](/docs/runtime/concepts/groups), which hold what several of them share. A single
+application could also live directly in the workspace, but moving it later changes what it inherits, so a group is a good
+start.
+
+<Tabs syncKey="interface">
+<TabItem label="Dashboard">
+
+1. Choose the plus sign above the list of applications, and create the group `storefront`.
+2. Open the group and choose **New application**. Give it the name `Website` and the slug `web`.
+
+The slug becomes part of the path, `storefront/web`, which identifies the application in the client.
+
+</TabItem>
+<TabItem label="Command line">
+
+```cli
+runtime group create storefront
+```
+
+```cli
+runtime application create storefront/web --name Website
+```
+
+</TabItem>
+</Tabs>
+
+## 2. Describe the application in a draft
+
+An application needs a **workload**, which says how it runs, and usually some files and variables. All changes go into a
+draft first. Nobody else's view of the configuration changes until you publish it.
+
+This workload runs nginx, shows Runtime's files at the place where nginx looks for them, and publishes port 80 of the
+container as port 8081 of the machine:
+
+```yaml
+image: nginx:1.29-alpine
+mount: /usr/share/nginx/html
+ports:
+  - name: web
+    container: 80
+    host: 8081
+readiness:
+  kind: http
+  port: web
+  path: /
+  timeoutSeconds: 60
+stopSeconds: 10
+```
+
+`mount` is the directory inside the container in which Runtime's files appear. Every container needs one, even if the
+application has no files yet, because the deployment fails without it.
+
+`readiness` tells Runtime how to recognise that the application works. Here the page has to answer within 60 seconds. If
+it does not, the deployment counts as failed. Without a readiness check, a container that merely started would count as
+ready.
+
+The page itself is a file with a placeholder, which Runtime replaces with the value of a variable:
+
+```html
+<!doctype html>
+<title>Storefront</title>
+<h1>${greeting}</h1>
+```
+
+<Tabs syncKey="interface">
+<TabItem label="Dashboard">
+
+1. Open the application's **Configuration**. Choose **Add**, then **How it runs**. Select **JSON**, enter the workload
+   below, and choose **Add to draft**.
+2. Choose **Add**, then **File**, and enter the path `index.html`. Paste the page, select **Fill in variables**, and add
+   it to the draft.
+3. Choose **Add**, then **Variable**, and enter the name `greeting`. Give it the value `Hello from Tidewater`, and add it
+   to the draft.
+
+```json
+{
+  "image": "nginx:1.29-alpine",
+  "mount": "/usr/share/nginx/html",
+  "ports": [{"name": "web", "container": 80, "host": 8081}],
+  "readiness": {"kind": "http", "port": "web", "path": "/", "timeoutSeconds": 60},
+  "stopSeconds": 10
+}
+```
+
+</TabItem>
+<TabItem label="Command line">
+
+Save the workload as `workload.yaml` and the page as `index.html`, and add both to a draft:
+
+```cli
+runtime draft create "First version"
+```
+
+```cli
+runtime draft set workload "First version" storefront/web -f workload.yaml
+```
+
+```cli
+runtime draft set file "First version" storefront/web index.html -f index.html --template
+```
+
+```cli
+runtime draft set variable "First version" storefront/web greeting --value "Hello from Tidewater"
+```
+
+`--template` allows placeholders in the file. Without it, Runtime would deliver the text `${greeting}` as it stands.
+
+</TabItem>
+</Tabs>
+
+## 3. Review and publish
+
+A draft shows what it would change before it changes anything.
+
+<Tabs syncKey="interface">
+<TabItem label="Dashboard">
+
+Choose **Review** in the bar at the bottom. The page lists your three changes and, below them, each application that
+would be affected, with the exact difference. Choose **Publish**, and say what changed and why.
+
+</TabItem>
+<TabItem label="Command line">
+
+```cli
+runtime draft preview "First version"
+```
+
+```text
+APPLICATION     ENVIRONMENT ID                        ADDED  CHANGED  REMOVED  VARIABLES  WORKLOAD
+storefront/web  01a2ce6b-b45e-76aa-976f-f9c64c5e4666  1      0        0        1          true
+```
+
+One file is new, one variable changes, and so does the workload. To see the content of the changes, run
+`runtime draft diff` with `--app` and `--env`. Then publish:
+
+```cli
+runtime draft publish "First version"
+```
+
+</TabItem>
+</Tabs>
+
+<Image
+    class="screenshot light:sl-hidden"
+    src={reviewDark}
+    alt="The review of a draft in the dashboard, with three changes and the resulting difference for one application"
+/>
+<Image
+    class="screenshot dark:sl-hidden"
+    src={reviewLight}
+    alt="The review of a draft in the dashboard, with three changes and the resulting difference for one application"
+/>
+
+This creates the first revision. Nothing runs yet, because Runtime does not know where.
+
+## 4. Choose where it runs
+
+A **target** sets how many instances an application has in one environment, and which machines may run them.
+
+<Tabs syncKey="interface">
+<TabItem label="Dashboard">
+
+Open the application, choose the environment **production** at the top, and choose **Set up production**. Keep one
+instance and the provider `docker`, and choose **Set up**.
+
+</TabItem>
+<TabItem label="Command line">
+
+```cli
+runtime target set storefront/web --env production --provider docker --replicas 1
+```
+
+</TabItem>
+</Tabs>
+
+Runtime places the instance on a machine at once, but has nothing to start there before the first deployment.
+
+## 5. Deploy
+
+<Tabs syncKey="interface">
+<TabItem label="Dashboard">
+
+Choose **Deploy to production**, and select the latest configuration as the release. The deployment's page follows each
+instance until it is **Deployed**.
+
+</TabItem>
+<TabItem label="Command line">
+
+```cli
+runtime deploy storefront/web --env production --wait
+```
+
+```text
+Release 01a2ce6d-aa79-7b63-83ca-6a2f13e83846 holds revision 1.
+Deployment 01a2ce6d-ab15-70f9-8e36-b22d4d22cfe9 created.
+Deployment running: 0 of 1 succeeded, 0 failed.
+Deployment succeeded: 1 of 1 succeeded, 0 failed.
+```
+
+With `--wait`, the command ends with exit code 7 if the deployment fails, so a script can react to it.
+
+</TabItem>
+</Tabs>
+
+The first deployment also downloads the image, which can take longer than the later ones.
+
+## Check the result
+
+Open port 8081 of the machine in a browser, or run this on it:
+
+```sh
+curl http://127.0.0.1:8081/
+```
+
+```html
+<!doctype html>
+<title>Storefront</title>
+<h1>Hello from Tidewater</h1>
+```
+
+`runtime instance list` shows the instance as `running` and `ready`. Docker publishes the port on every address of the
+machine and opens it past most host firewalls. If the port should not be public, block it in front of the machine.
+
+## 6. Change a value and go back
+
+For a single change there is a shorter way than a draft. `runtime apply` previews it and publishes it in one step, and
+with `--dry-run` it stops after the preview:
+
+```cli
+runtime apply storefront/web greeting --kind variable --value "Open until late" -m "Announce the opening hours"
+```
+
+In the dashboard, select the variable under **Configuration**, change it, and publish the draft as before.
+
+The page still shows the old text, because nothing has been deployed since. Deploy again in the same way as the first
+time:
+
+```cli
+runtime deploy storefront/web --env production --wait
+```
+
+The release from before still exists. Going back means deploying it again:
+
+```cli
+runtime rollback storefront/web --env production --wait
+```
+
+In the dashboard, choose **Deploy to production** and select the earlier release. The page shows the first text again.
+
+**A rollback changes what runs, not the configuration.** The published value is still "Open until late", and the next
+deployment brings it back. If the change was wrong, publish the old value as well.
+
+## If the deployment fails
+
+The deployment's message names the instance and the reason. These are common in a first deployment:
+
+| Message | What to do |
+| --- | --- |
+| `the application was not ready after 1m0s` | The container started, but the check did not succeed. Compare the port and path in `readiness` with what the application serves, and read its output with `runtime console` |
+| The instance stays `pending` | No machine fits. `runtime capacity` gives the reason for each agent, such as a missing label or a port in use |
+| An image cannot be pulled | Check the name of the image. A private registry needs access, which you add under **Settings** |
+
+A first deployment has no earlier release to return to, so a failed instance is left stopped. Correct the configuration,
+publish it, and deploy again.
+
+## The same through the API
+
+Pipelines usually deploy through the API with a token of their own. Create one, and allow it to operate only this group:
+
+```cli
+runtime token create pipeline --expires-in 2160h
+```
+
+```cli
+runtime grant create --role operator --scope storefront --api-token pipeline
+```
+
+The token is printed once. Send it as `Authorization: Bearer <token>`. Two requests replace the command
+`runtime deploy`. The first resolves the latest revision into a release:
+
+```api
+POST /api/v1/workspaces/{workspaceId}/releases
+Idempotency-Key: build-1842-release
+
+{
+  "applicationId": "01a2ce6c-0821-7b18-abdb-0d73ba8579bb",
+  "environmentId": "01a2ce6b-b45e-76aa-976f-f9c64c5e4666"
+}
+```
+
+The second deploys the release whose `id` the first one returned:
+
+```api
+POST /api/v1/workspaces/{workspaceId}/deployments
+Idempotency-Key: build-1842-deployment
+
+{
+  "releaseId": "01a2ce6d-aa79-7b63-83ca-6a2f13e83846"
+}
+```
+
+Read `/api/v1/workspaces/{workspaceId}/deployments/{deploymentId}` until its `state` is `succeeded` or `failed`. The
+idempotency key makes it safe to repeat a request whose answer was lost: the same key returns the first result instead
+of deploying twice. `runtime application get storefront/web -o json` and `runtime environment list -o json` print the
+IDs.
+
+## Clean up
+
+Set the number of instances to zero to stop the application and remove its container:
+
+```cli
+runtime target scale storefront/web 0 --env production
+```
+
+The application, its configuration, and its releases remain, and scaling back to one starts it again. **The new
+instance begins empty**, so do not use this to pause an application that keeps data: `runtime instance stop` leaves
+everything in place. Applications cannot be deleted yet.
+
+## Next steps
+
+[Configuration](/docs/runtime/configuration) explains how files, variables, and patches are shared between applications.
+[Concepts](/docs/runtime/concepts) defines the terms used here one by one.

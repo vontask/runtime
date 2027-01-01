@@ -650,9 +650,10 @@ capabilities they describe, so this milestone advances with every other one.
 
 **Content**
 
-- [ ] Getting started: introduction, installation, first deployment, and coming from Pterodactyl or Pelican
-- [ ] Concepts: workspaces, groups, applications, instances, environments, inheritance, revisions, and releases
-- [ ] Configuration: files, patches, variables, secrets, assets, templates, resolution, and provenance
+- [x] Getting started: introduction, installation, first deployment, backup and upgrade, and coming from other
+  platforms
+- [x] Concepts: workspaces, groups, applications, instances, environments, inheritance, revisions, and releases
+- [x] Configuration: files, patches, variables, secrets, assets, templates, resolution, and provenance
 - [ ] Explain protected paths, masked previews, role warnings and the limits of redaction in the public access guide
 - [ ] Deployment: releases, rollouts, readiness, hooks, rollback, recovery, and each provider
 - [ ] Applications: limits, networking, console, files, and native hosting
@@ -662,14 +663,18 @@ capabilities they describe, so this milestone advances with every other one.
 - [ ] Secret permissions, migration of custom roles, and the limits of redaction when applications run arbitrary code
 - [ ] Integrations: continuous integration, webhooks, object storage, panels, and MCP
 - [ ] Troubleshooting by symptom, with every error code that people can meet
-- [ ] Complete examples for a web service, a worker, a chat bot, a scheduled job, and a game server
+- [ ] **Partial:** Complete examples for a web service, a worker, a chat bot, a scheduled job, and a game server. The
+  web service, scheduled job, and game server have pages
 
 **Developer experience**
 
 - [ ] Client library for Go with examples, and guidance for generating others from the specification
 - [ ] Guides for external datastore drivers, webhook receivers, and approval integrations
 - [ ] Contributor introduction that leads from a clean checkout to a merged change
-- [ ] Installation and upgrade tested from the published pages alone
+- [ ] **Partial:** Installation and upgrade tested from the published pages alone. The commands of the pages were run on
+  an empty Linux machine up to a reachable web service, with a certificate from Caddy's own authority instead of a public
+  one. Backup, restoration, and an upgrade across two migrations were run as well. The pages have not been followed by
+  somebody who did not write them
 
 **Complete when** somebody who has never seen Runtime can install it, deploy an application, recover from a failed
 deployment, and update Runtime using only the site, every available capability has a page, and no example or reference

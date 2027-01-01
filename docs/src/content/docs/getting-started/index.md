@@ -1,38 +1,51 @@
 ---
 title: Getting started
-description: What Vontask Runtime is, how to install it from source, and how to make a first deployment.
+description: What Vontask Runtime is for, which parts of it work today, and where to begin.
 status: experimental
 ---
 
-Vontask Runtime is a self-hosted platform for deploying applications to machines that you control. A server keeps the
-desired configuration, the history of every change, and the releases built from it. A small agent runs on each machine,
-receives releases from the server, and keeps the applications on that machine running. You reach both through a
-dashboard, a command-line client, and an HTTP API.
+Vontask Runtime deploys applications to machines that you control and keeps their configuration in one place. It suits
+people who run more than a few services, bots, workers, or game servers, and who have noticed that most of the work lies
+in their configuration: the same file copied into twenty directories, a value that differs in one of them for a reason
+nobody remembers, and a change that has to be made on every machine by hand.
 
-This section takes you from a checkout to an application that is running and reachable. Runtime has no release yet, so
-installation means building the server, the agent, and the dashboard from source, or building their container images
-locally. There is no package, installer, or download to fetch.
+A server holds the configuration, its complete history, and the releases built from it. A small service, the agent, runs
+on each machine, receives releases from the server, and runs the applications there. You work with both through a
+dashboard, a command-line client, or an HTTP API.
 
-## What this section covers
+## What Runtime does for you
 
-- **Introduction.** What problem Runtime solves, which parts exist, and what it deliberately leaves to other tools.
-- **How Runtime works.** The server, the agent, the database, and the way a change travels from a draft to a running
-  application.
-- **Installation.** PostgreSQL, the server, the first administrator, TLS behind a reverse proxy, and enrolling an agent.
-- **First deployment.** A single web service from an empty workspace to a reachable address, with the dashboard, the
-  command-line client, and the API.
-- **Coming from another platform.** What transfers from Pterodactyl, Pelican, Compose, or Ansible, and what does not.
+- **Shared configuration with visible exceptions.** You set a file or value once for a group of applications, and an
+  application overrides only what differs. For every value, Runtime can tell you where it comes from.
+- **Changes you can review.** A change is prepared as a draft, and a preview shows its effect on each application before
+  anything is published. Published revisions are never altered.
+- **Deployments that fail safely.** An agent prepares and verifies the whole release before it stops the application. If
+  the new release does not become ready, the previous one is put back.
+- **Machines that work without the server.** Applications keep running, and are restarted after a crash or reboot, while
+  the server cannot be reached.
 
-[Coming from Pterodactyl or Pelican](/docs/runtime/getting-started/coming-from-pterodactyl-or-pelican) describes the
-migration path that is still planned. The pages about installation and the first deployment are being written as the
-installation steps are verified.
+Runtime does not create machines, configure their operating system, or build your software. It begins where a machine has
+Docker and your application exists as an image or as files.
 
-## Before you begin
+## Before you decide
 
-You need a machine for the server and a machine for each agent, with Docker available on the agents. The server needs
-PostgreSQL. The development environment in the runtime repository uses the same components and is the quickest way to
-see a complete installation work.
+Runtime is in development and has no release. You install it by building it from source, and a later version may change
+its interface or stored data in ways that need work from you. It is a good time to try it and too early to depend on it.
+Every page states whether what it describes is available, experimental, or only planned, and the
+[roadmap](https://github.com/vontask/runtime/blob/main/ROADMAP.md) lists what is missing.
 
-The capabilities described here are marked **experimental** until installation has been tested from the published
-pages alone. That test is one of the completion criteria of the documentation milestone in the
-[roadmap](https://github.com/vontask/runtime/blob/main/ROADMAP.md#18-documentation-and-developer-experience).
+## Where to begin
+
+1. [How Runtime works](/docs/runtime/getting-started/how-runtime-works) explains the parts and the path of a change. It
+   takes a few minutes and makes the rest easier to follow.
+2. [Install the server](/docs/runtime/getting-started/installation) builds the images and starts the server with
+   PostgreSQL, behind a proxy with TLS.
+3. [Add a machine](/docs/runtime/getting-started/add-a-machine) enrols an agent, on the same machine or on another.
+4. [Deploy a web service](/docs/runtime/getting-started/first-deployment) leads from an empty workspace to a page that
+   you can open, and then changes it and goes back.
+
+Once you depend on an installation, read
+[Back up and upgrade](/docs/runtime/getting-started/backup-and-upgrade). If you already run your applications with
+Docker Compose, Ansible, Pterodactyl, or Pelican,
+[Coming from another platform](/docs/runtime/getting-started/coming-from-another-platform) compares the two and says
+what you would give up.

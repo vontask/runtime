@@ -2,22 +2,22 @@
 
 export const steps = [
     {
-        title: "See what Runtime does",
-        text: "What the server and the agents are for, which parts work today, and what you need before you begin.",
-        link: "getting-started",
-        label: "Getting started",
+        title: "Install the server",
+        text: "Build Runtime from source, start it with PostgreSQL behind a proxy, and enrol the first machine.",
+        link: "getting-started/installation",
+        label: "Installation",
     },
     {
-        title: "Learn the model",
-        text: "How workspaces, groups, applications, and environments decide which configuration an instance receives.",
-        link: "concepts",
-        label: "Concepts",
+        title: "Deploy a web service",
+        text: "Go from an empty workspace to a page that you can open, then change it and return to the old one.",
+        link: "getting-started/first-deployment",
+        label: "First deployment",
     },
     {
-        title: "Configure an application",
-        text: "Share files between applications, change single values with patches, and keep secrets out of both.",
-        link: "configuration",
-        label: "Configuration",
+        title: "Understand inheritance",
+        text: "See how workspaces, groups, and environments decide which configuration an instance receives.",
+        link: "concepts/inheritance",
+        label: "Inheritance",
     },
 ];
 

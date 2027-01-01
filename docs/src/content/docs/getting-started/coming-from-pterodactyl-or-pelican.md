@@ -1,9 +1,9 @@
 ---
-title: Coming from Pterodactyl or Pelican
+title: Migrating from Pterodactyl or Pelican
 description: Moving an existing Pterodactyl or Pelican installation and its data to Runtime.
 status: planned
 sidebar:
-    order: 10
+    order: 7
 ---
 
 Runtime can already manage Docker and file-only applications, and it can work with existing Pterodactyl 2.x and Pelican
