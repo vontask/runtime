@@ -438,8 +438,16 @@ func TestCloneCopiesWithoutStoppingAndAddsOneReplica(t *testing.T) {
 		t.Fatalf("failed clone ran at the destination: %+v", op)
 	}
 
-	// A second clone succeeds and is verified by its destination deployment.
+	// A second clone succeeds and is verified by its destination deployment. Until the copy is complete, no other work
+	// for the target may reach the destination, because the files have to be placed in an empty directory.
 	second := main.migrate(t, 201, object{"kind": "clone", "instanceId": source, "targetAgentId": two.id})
+	call[generated.Operation](t, main, http.StatusAccepted, http.MethodPost,
+		"/instances/"+source.String()+"/commands", object{"action": "restart"})
+	one.succeed(t, one.must(t))
+	world.reconcile(t)
+	if op := two.claim(t); op != nil {
+		t.Fatalf("the clone was deployed before its files arrived: %+v", op)
+	}
 	world.transfers.complete(*second.TransferID, "succeeded", "")
 	world.advance(t)
 	found := main.migration(t, second.ID)

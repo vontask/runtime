@@ -248,11 +248,14 @@ func (handler *Handler) queueCommand(
 	return readOperation(ctx, tx, workspace, id)
 }
 
-// movingMigration reports whether a relocation is between stopping the source and switching machines.
+// movingMigration reports whether a relocation is between stopping the source and switching machines, or a clone still
+// waits for its copied files. Anything that ran for such a clone would fill the directory the files are placed in.
 func movingMigration(ctx context.Context, source database.Source, instance uuid.UUID) (bool, error) {
 	const statement = `
 		SELECT EXISTS (SELECT 1 FROM instance_migrations
-			WHERE instance_id = $1 AND kind = 'relocate' AND state IN ('stopping', 'settling', 'switching'))`
+				WHERE instance_id = $1 AND kind = 'relocate' AND state IN ('stopping', 'settling', 'switching'))
+			OR EXISTS (SELECT 1 FROM instance_migrations
+				WHERE target_instance_id = $1 AND kind = 'clone' AND state IN ('reserving', 'copying'))`
 
 	var moving bool
 
@@ -263,7 +266,7 @@ func movingMigration(ctx context.Context, source database.Source, instance uuid.
 	return moving, nil
 }
 
-// CheckMoving refuses an action while a relocation holds an instance between machines.
+// CheckMoving refuses an action while an instance is between machines or its files are still being copied to it.
 func CheckMoving(ctx context.Context, source database.Source, instance uuid.UUID) error {
 	moving, err := movingMigration(ctx, source, instance)
 
