@@ -751,6 +751,33 @@ func (e DiffStatus) Valid() bool {
 	}
 }
 
+// Defines values for DiscoveredAdoptionState.
+const (
+	AdoptionHeld      DiscoveredAdoptionState = "held"
+	AdoptionProposed  DiscoveredAdoptionState = "proposed"
+	AdoptionPublished DiscoveredAdoptionState = "published"
+	AdoptionRejected  DiscoveredAdoptionState = "rejected"
+	AdoptionWaiting   DiscoveredAdoptionState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DiscoveredAdoptionState enum.
+func (e DiscoveredAdoptionState) Valid() bool {
+	switch e {
+	case AdoptionHeld:
+		return true
+	case AdoptionProposed:
+		return true
+	case AdoptionPublished:
+		return true
+	case AdoptionRejected:
+		return true
+	case AdoptionWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiscoveredState.
 const (
 	DiscoveredCandidate DiscoveredState = "candidate"
@@ -4075,6 +4102,19 @@ type DiffVariable struct {
 	Status     DiffStatus        `json:"status"`
 }
 
+// DiscoveredAdoption What became of the automatic adoption of this content. It is absent when no policy asks for one, when somebody dismissed the path, and when a person's draft holds the file.
+type DiscoveredAdoption struct {
+	// Code Why the file waits or is held, for example `settling`, `upload_pending`, `credentials_detected`, `managed_before`, `content_differs`, `too_many_files`, or `policy_mode`. New codes may be added.
+	Code    *string `json:"code,omitempty"`
+	Message *string `json:"message,omitempty"`
+
+	// State `waiting` files are adopted without a person once nothing more is missing. `held` files stay candidates until a person imports or dismisses them, or until the reason no longer applies. `proposed` files are in Loop's proposal, and `published` ones in a revision. A `rejected` file is considered again when its content changes.
+	State DiscoveredAdoptionState `json:"state"`
+}
+
+// DiscoveredAdoptionState `waiting` files are adopted without a person once nothing more is missing. `held` files stay candidates until a person imports or dismisses them, or until the reason no longer applies. `proposed` files are in Loop's proposal, and `published` ones in a revision. A `rejected` file is considered again when its content changes.
+type DiscoveredAdoptionState string
+
 // DiscoveredContent defines model for DiscoveredContent.
 type DiscoveredContent struct {
 	// Content The text as it was found. With findings it is a template instead, in which `${name}` stands for each credential, and other text of that form is escaped as `$${name}`.
@@ -4086,7 +4126,9 @@ type DiscoveredContent struct {
 
 // DiscoveredFile defines model for DiscoveredFile.
 type DiscoveredFile struct {
-	ApplicationID openapi_types.UUID `json:"applicationId"`
+	// Adoption What became of the automatic adoption of this content. It is absent when no policy asks for one, when somebody dismissed the path, and when a person's draft holds the file.
+	Adoption      *DiscoveredAdoption `json:"adoption,omitempty"`
+	ApplicationID openapi_types.UUID  `json:"applicationId"`
 
 	// Content The text is stored now, so that it can be read and imported.
 	Content bool `json:"content"`
@@ -8488,6 +8530,9 @@ type ListDiscoveredFilesParams struct {
 
 	// State Repeat it for several states. Without it, every state is returned.
 	State *[]DiscoveredState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Adoption Return files that policy asks to adopt and that have one of these states. Repeat it for several.
+	Adoption *[]DiscoveredAdoptionState `form:"adoption,omitempty" json:"adoption,omitempty"`
 }
 
 // ListInventoriesParams defines parameters for ListInventories.
@@ -14404,6 +14449,19 @@ func (siw *ServerInterfaceWrapper) ListDiscoveredFiles(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "adoption" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "adoption", r.URL.Query(), &params.Adoption, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "adoption"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "adoption", Err: err})
 		}
 		return
 	}

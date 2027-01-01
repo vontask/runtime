@@ -53,6 +53,12 @@ A plugin update often arrives under a new name, such as `maps-1.1.jar` in place 
 file, Loop recognises the new one and proposes to replace one with the other. It never publishes this by itself, not even
 in direct mode.
 
+## New files
+
+Loop handles only files that Runtime already manages, unless the policy also has rules for finding others. Such a rule
+lists files for you to decide about, or
+[imports new ones automatically](/docs/runtime/loop/discovery-and-adoption#importing-new-files-automatically).
+
 ## Applying published changes without a restart
 
 With `apply` set to `live`, a new revision reaches running instances within seconds, if it changes nothing but files. The

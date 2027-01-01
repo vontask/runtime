@@ -33,8 +33,7 @@ environment.
 
 ## What does not work yet
 
-- Changed plugins and other binaries have not yet been tested from a running agent to a deployment.
-- New files are never adopted automatically. Somebody has to import them.
+- A new file that contains a credential is never imported automatically. Somebody has to create the secret first.
 - A person cannot yet turn a single withheld credential into a secret from Loop. Only a policy can.
 
 The remaining work is listed under

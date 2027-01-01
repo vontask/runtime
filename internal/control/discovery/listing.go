@@ -58,6 +58,7 @@ func (handler *Handler) ListDiscoveredFiles(
 			WHERE f.workspace_id = $1 AND ($4::uuid IS NULL OR f.id < $4) AND ` + selected + `
 				AND ($9::text IS NULL OR strpos(lower(f.path), lower($9)) > 0)
 				AND ($10::text[] IS NULL OR f.state = ANY ($10))
+				AND ($14::text[] IS NULL OR f.adoption = ANY ($14))
 			ORDER BY f.id DESC LIMIT $11
 		)
 		SELECT f.id, f.application_id, f.environment_id, f.instance_id, f.name, f.path, f.size, f.digest, f.modified_at,
@@ -69,10 +70,10 @@ func (handler *Handler) ListDiscoveredFiles(
 					AND i.removed_at IS NULL
 					AND (o.id = f.id OR (o.digest = f.digest AND NOT o.managed AND NOT o.gone))
 					AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 2) + `),
-			u.state, u.code
+			u.state, u.code, f.adoption, f.adoption_code, f.adoption_message
 		FROM page f LEFT JOIN LATERAL (
 			SELECT nullif(r.state, 'withdrawn') AS state, r.code FROM asset_requests r
-			WHERE r.workspace_id = f.workspace_id AND r.holder = '` + holder + `' AND r.reference = f.id
+			WHERE r.workspace_id = f.workspace_id AND r.holder = '` + Holder + `' AND r.reference = f.id
 				AND r.digest = f.digest
 			ORDER BY r.id DESC LIMIT 1
 		) u ON true ORDER BY f.id DESC`
@@ -99,7 +100,7 @@ func (handler *Handler) ListDiscoveredFiles(
 	found, err := collect(
 		ctx, handler.pool, scanFile, statement, workspace, caller, access.Roles(access.InstanceRead), before,
 		params.ScopeID, params.GroupID, params.EnvironmentID, params.InstanceID, params.Path, params.State, limit+1,
-		caller, access.Roles(access.ConfigRead),
+		caller, access.Roles(access.ConfigRead), params.Adoption,
 	)
 
 	if err != nil {
@@ -124,17 +125,22 @@ func (handler *Handler) ListDiscoveredFiles(
 func scanFile(row pgx.CollectableRow) (generated.DiscoveredFile, error) {
 	var file generated.DiscoveredFile
 	var state *generated.DiscoveredUploadState
-	var code *string
+	var adoption *generated.DiscoveredAdoptionState
+	var code, reason, message *string
 
 	err := row.Scan(
 		&file.ID, &file.ApplicationID, &file.EnvironmentID, &file.InstanceID, &file.InstanceName, &file.Path,
 		&file.Size, &file.Digest, &file.ModifiedAt, &file.FirstAt, &file.LatestAt, &file.State, &file.Withheld,
 		&file.Content, &file.ExpiresAt, &file.DraftID, &file.Instances,
-		&state, &code,
+		&state, &code, &adoption, &reason, &message,
 	)
 
 	if state != nil {
 		file.Upload = &generated.DiscoveredUpload{State: *state, Code: code}
+	}
+
+	if adoption != nil {
+		file.Adoption = &generated.DiscoveredAdoption{State: *adoption, Code: reason, Message: message}
 	}
 
 	return file, err
@@ -380,7 +386,7 @@ type stored struct {
 // itself reads all of them when it acts for a policy. Locking is a clause for f, or empty.
 func findFiles(
 	ctx context.Context,
-	tx pgx.Tx,
+	source database.Source,
 	workspace uuid.UUID,
 	ids []uuid.UUID,
 	locking string,
@@ -399,7 +405,7 @@ func findFiles(
 
 	caller := access.Current(ctx).ID
 
-	rows, err := tx.Query(
+	rows, err := source.Query(
 		ctx, statement, workspace, ids, caller, access.Roles(access.InstanceRead), caller,
 		access.Roles(access.FileRead), caller, access.Roles(access.ConfigRead), caller,
 		access.Roles(access.ConfigWrite), configuration.Entrusted(ctx),
@@ -462,7 +468,7 @@ func findFiles(
 		instances = append(instances, file.spot.instance)
 	}
 
-	protected, err := sessions.ProtectedPaths(ctx, tx, workspace, instances)
+	protected, err := sessions.ProtectedPaths(ctx, source, workspace, instances)
 
 	if err != nil {
 		return nil, err

@@ -60,6 +60,9 @@ type policy struct {
 	pattern  string
 	instance uuid.UUID
 	settings generated.LoopSettings
+
+	// preview limits the policy to the preview environment.
+	preview bool
 }
 
 const inherited = "motd: hi\nport: 1\nlimits:\n  cpu: 1\n  memory: 2\nservers:\n  - id: a\n    port: 1\n  - id: b\n    port: 2\n"
@@ -154,6 +157,10 @@ func (f *fixture) except(t *testing.T, mode generated.LoopMode, change ...func(*
 
 	if added.instance != uuid.Nil {
 		body["instanceId"] = added.instance
+	}
+
+	if added.preview {
+		body["environmentId"] = f.preview
 	}
 
 	f.policies = append(f.policies, expect[generated.Policy](t, f.root, 201, post, f.prefix+"/policies", body).ID)

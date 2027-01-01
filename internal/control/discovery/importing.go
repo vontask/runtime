@@ -31,8 +31,8 @@ const (
 
 	codeUpload = "needs_upload"
 
-	// holder marks the uploads that discovery asked for.
-	holder = "discovery"
+	// Holder marks the uploads that discovery asked for. Each refers to the file that needs the content.
+	Holder = "discovery"
 )
 
 var errUnused = errors.New("no file belongs into the draft")
@@ -445,6 +445,11 @@ func (handler *Handler) pack(
 		return handler.summon(ctx, tx, work, file, scope)
 	}
 
+	return handler.unwrap(ctx, file)
+}
+
+// unwrap returns the collected text of a file, or why it cannot be imported.
+func (handler *Handler) unwrap(ctx context.Context, file *stored) (*parcel, *fault.Error, error) {
 	held, err := handler.open(ctx, file)
 
 	if err != nil {
@@ -494,7 +499,7 @@ func (handler *Handler) summon(
 	// What a refused request has written is undone.
 	err := pgx.BeginFunc(ctx, tx, func(step pgx.Tx) (err error) {
 		errand, err = handler.uploads.RequestContent(ctx, step, assets.Wish{
-			Workspace: work.workspace, Holder: holder, Reference: file.id, Instance: file.spot.instance,
+			Workspace: work.workspace, Holder: Holder, Reference: file.id, Instance: file.spot.instance,
 			Placement: file.placement, Path: file.path, Digest: *file.digest, Size: file.size, Scope: scope,
 			Name: assets.DeriveName(file.path),
 		})

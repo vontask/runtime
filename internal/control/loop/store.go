@@ -484,10 +484,10 @@ func touchTarget(ctx context.Context, tx pgx.Tx, target target, delay time.Durat
 	return nil
 }
 
-func provenance(changes []change, digest string) map[string]any {
+func provenance(items []item) map[string]any {
 	instances, releases, paths := []uuid.UUID{}, []uuid.UUID{}, []string{}
 
-	for _, change := range changes {
+	for _, change := range listChanges(items) {
 		instances = appendNew(instances, change.Instance)
 		releases = appendNew(releases, change.Release)
 
@@ -496,16 +496,28 @@ func provenance(changes []change, digest string) map[string]any {
 		}
 	}
 
+	for _, offer := range listOffers(items) {
+		instances = appendNew(instances, offer.Instance)
+		paths = appendNew(paths, offer.Path)
+	}
+
 	slices.Sort(paths)
 
-	return map[string]any{"instances": instances, "releases": releases, "paths": paths, "digest": digest}
+	return map[string]any{
+		"instances": instances, "releases": releases, "paths": paths, "digest": digestItems(items),
+	}
 }
 
-func authors(changes []change) []access.Principal {
+func authors(items []item) []access.Principal {
 	found := []access.Principal{}
 
-	for _, change := range changes {
+	for _, change := range listChanges(items) {
 		found = appendNew(found, change.author())
+	}
+
+	// A search does not tell who put a file there.
+	if len(listOffers(items)) > 0 {
+		found = appendNew(found, access.Unknown)
 	}
 
 	return found

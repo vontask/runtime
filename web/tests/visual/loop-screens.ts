@@ -194,6 +194,14 @@ export const LOOP_SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "discovery-preview-held",
+        path: `${base}/loop/files?state=held`,
+        overrides: LOOPED,
+        act: async (page: Page): Promise<void> => {
+            await page.getByRole("button", {name: loop.heldFile.path, exact: true}).click();
+        },
+    },
+    {
         name: "discovery-import",
         path: `${base}/loop/files`,
         overrides: LOOPED,
@@ -263,6 +271,17 @@ export const LOOP_SCREENS: readonly Screen[] = [
         act: async (page: Page): Promise<void> => {
             await page.getByLabel("Test a path").fill("plugins/bridge/config.yaml");
             await page.getByLabel("Test a path").scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "policy-loop-adoption",
+        path: `${base}/policies/${uuid("policy/loop")}`,
+        overrides: LOOPED,
+        act: async (page: Page): Promise<void> => {
+            const effect = page.getByLabel("What happens to matching files").first();
+
+            await effect.selectOption("adopt");
+            await effect.scrollIntoViewIfNeeded();
         },
     },
     {name: "policy-loop-direct", path: `${base}/policies/${uuid("policy/loop/north")}`, overrides: LOOPED},

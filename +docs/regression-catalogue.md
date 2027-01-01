@@ -345,6 +345,8 @@ it.
 **Evidence:** `+docs/hot-sync/asset-tracking.md`,
 `tests/test_hot_bidirectional.py::test_matching_extension_alone_is_not_enough`
 
+**Covered by:** `TestNewFilesAreAdopted` and `TestCandidatesSayWhyTheyStay` in `internal/control/loop`
+
 ### RC-AST-03
 
 **Disposition:** preserve. Copying a shared artefact into a child scope created two copies that drifted and shadowed
@@ -807,6 +809,20 @@ its own file. A renamed version replaces the old one in a single change, which i
 
 **Covered by:** `TestBinaryBecomesAnAssetOnceItHasArrived`, `TestFailedUploadHoldsBackOnlyItsOwnFile`,
 `TestDivergentBinariesAreNotUploaded`, and `TestRenamedVersionIsOneProposal` in `internal/control/loop`
+
+### RC-LOOP-17
+
+**Disposition:** introduce. A new installation floods the configuration with files, a file that somebody removed or
+dismissed returns from a live machine, or a new file carries a credential into a revision.
+
+**Required:** Policy must ask for adoption in a named environment or instance. Large batches, formerly managed and
+dismissed paths, differing content, and files with credentials wait for a person, with the reason shown.
+
+**Contract:** [Automatic adoption](loop-synchronisation.md#automatic-adoption)
+
+**Covered by:** `TestNewFilesAreAdopted`, `TestCandidatesSayWhyTheyStay`, `TestManyNewFilesNeedAPerson`,
+`TestPersonKeepsTheirFile`, and `TestAdoptionNeverNamesASecret` in `internal/control/loop`, and `TestLoopAdoptsFiles` in
+`test/e2e`
 
 ## Publication And Conflicts
 

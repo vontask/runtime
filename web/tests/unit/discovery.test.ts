@@ -4,6 +4,7 @@ import {buildTree, type ScopeNode} from "@/api/access";
 import {
     canPreview,
     countOthers,
+    explainAdoption,
     explainWithheld,
     findShared,
     isImportable,
@@ -74,6 +75,17 @@ describe("a discovered file", () => {
     it("ignores an unknown filter in the address", () => {
         expect(readFileView("dismissed")).toBe("dismissed");
         expect(readFileView("constructor")).toBe("candidate");
+    });
+});
+
+describe("an automatic import", () => {
+    it("says why a file is held back, and nothing where no policy asks for it", () => {
+        expect(explainAdoption(file())).toBeUndefined();
+
+        expect(explainAdoption(file({adoption: {state: "held", message: "Somebody has to choose one."}})))
+            .toMatch(/held back\. Somebody has to choose one\.$/u);
+
+        expect(explainAdoption(file({adoption: {state: "published"}}))).toMatch(/automatically\.$/u);
     });
 });
 

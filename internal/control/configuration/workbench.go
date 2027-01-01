@@ -137,6 +137,19 @@ func (trial Trial) ReadFile(path string) (SourceFile, bool) {
 	return trial.snapshot.readFile(trial.after.result, path)
 }
 
+// ListAssets returns the paths of the published files that are assets.
+func (bench *Workbench) ListAssets() []string {
+	paths := []string{}
+
+	for _, file := range bench.before.result.Manifest.Files {
+		if file.Asset {
+			paths = append(paths, file.Path)
+		}
+	}
+
+	return paths
+}
+
 func (snapshot *snapshot) readFile(result resolve.Result, path string) (SourceFile, bool) {
 	for _, file := range result.Manifest.Files {
 		if file.Path != path {

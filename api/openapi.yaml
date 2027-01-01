@@ -4370,6 +4370,7 @@ paths:
         - $ref: '#/components/parameters/DiscoveryInstanceFilter'
         - {name: path, in: query, description: 'Return paths that contain this text, regardless of letter case.', schema: {type: string, minLength: 1, maxLength: 1024}}
         - {name: state, in: query, description: 'Repeat it for several states. Without it, every state is returned.', schema: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/DiscoveredState'}}}
+        - {name: adoption, in: query, description: 'Return files that policy asks to adopt and that have one of these states. Repeat it for several.', schema: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/DiscoveredAdoptionState'}}}
       responses:
         '200': {description: Files, content: {application/json: {schema: {$ref: '#/components/schemas/DiscoveredFilePage'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -8095,6 +8096,7 @@ components:
         expiresAt: {type: string, format: date-time, description: When the collected content is deleted.}
         draftId: {type: string, format: uuid, description: 'The draft that holds the file, if the caller can read it.'}
         upload: {$ref: '#/components/schemas/DiscoveredUpload'}
+        adoption: {$ref: '#/components/schemas/DiscoveredAdoption'}
         instances:
           type: integer
           description: >-
@@ -8113,6 +8115,28 @@ components:
           enum: [wanted, stored, failed]
           x-enum-varnames: [DiscoveredUploadWanted, DiscoveredUploadStored, DiscoveredUploadFailed]
         code: {type: string, description: Why the upload failed.}
+    DiscoveredAdoptionState:
+      type: string
+      description: >-
+        `waiting` files are adopted without a person once nothing more is missing. `held` files stay candidates until a
+        person imports or dismisses them, or until the reason no longer applies. `proposed` files are in Loop's proposal,
+        and `published` ones in a revision. A `rejected` file is considered again when its content changes.
+      enum: [waiting, held, proposed, published, rejected]
+      x-enum-varnames: [AdoptionWaiting, AdoptionHeld, AdoptionProposed, AdoptionPublished, AdoptionRejected]
+    DiscoveredAdoption:
+      type: object
+      description: >-
+        What became of the automatic adoption of this content. It is absent when no policy asks for one, when somebody
+        dismissed the path, and when a person's draft holds the file.
+      required: [state]
+      properties:
+        state: {$ref: '#/components/schemas/DiscoveredAdoptionState'}
+        code:
+          type: string
+          description: >-
+            Why the file waits or is held, for example `settling`, `upload_pending`, `credentials_detected`,
+            `managed_before`, `content_differs`, `too_many_files`, or `policy_mode`. New codes may be added.
+        message: {type: string}
     DiscoveredFilePage:
       type: object
       required: [items]

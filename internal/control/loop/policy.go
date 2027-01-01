@@ -14,6 +14,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/governance"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/discovery"
 )
 
 // Actions of a ruling.
@@ -173,6 +174,9 @@ type mandate struct {
 
 	// variables holds the path whose credential each variable gives to a secret.
 	variables map[string]string
+
+	// files holds the paths of discovered files, which need a rule that adopts them as well.
+	files map[string]bool
 }
 
 func (mandate mandate) Target() (uuid.UUID, uuid.UUID) {
@@ -220,7 +224,7 @@ func (mandate mandate) AdmitPlaces(
 		}
 
 		requests = append(requests, reach{
-			path: path, instances: contributors, everywhere: place.Environment == nil,
+			path: path, instances: contributors, everywhere: place.Environment == nil, adopts: mandate.files[path],
 		})
 	}
 
@@ -250,6 +254,9 @@ type reach struct {
 
 	// everywhere is true when the change is written for every environment.
 	everywhere bool
+
+	// adopts is true for a file that only a discovery rule lets Loop use.
+	adopts bool
 }
 
 // weighModes returns the strictest mode that covers each request.
@@ -315,6 +322,12 @@ func (handler *Handler) weighModes(
 
 		for _, place := range covered[index] {
 			modes[index] = stricterMode(modes[index], chooseRule(policies[place], request.path).mode)
+
+			// The other environments do not hold the file, so only their mode counts.
+			if request.adopts && place.Instance != uuid.Nil &&
+				!discovery.ParseRules(policies[place].Discovery).Decide(request.path).Adopt {
+				modes[index] = generated.LoopDisabled
+			}
 		}
 	}
 

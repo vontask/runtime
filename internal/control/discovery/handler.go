@@ -75,6 +75,9 @@ type Handler struct {
 
 	drafts *configuration.Handler
 
+	// adopter is nil when nothing adopts files without a person.
+	adopter Adopter
+
 	logger *slog.Logger
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
+	inventories "github.com/vontask/runtime/internal/control/discovery"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/releases"
@@ -24,9 +25,12 @@ import (
 	"github.com/vontask/runtime/internal/resolve"
 )
 
-// item is one change of configuration that some live changes of a path lead to.
+// item is one change of configuration that some live changes of a path lead to, or some new files.
 type item struct {
 	changes []change
+
+	// offers are discovered files that the item adopts, in place of changes.
+	offers []offer
 
 	path string
 
@@ -884,6 +888,9 @@ type plan struct {
 	wishes []assets.Wish
 
 	awaited []uuid.UUID
+
+	// rulings say what becomes of discovered files that lead to no item.
+	rulings []inventories.Ruling
 }
 
 func (plan *plan) wait(until time.Time) {
@@ -927,8 +934,10 @@ func (handler *Handler) planTarget(
 		groups[change.Path] = append(groups[change.Path], change)
 	}
 
-	if len(groups) == 0 {
-		return planned, nil
+	offers, err := handler.gatherOffers(ctx, source, target, &planned)
+
+	if err != nil || len(groups)+len(offers) == 0 {
+		return planned, err
 	}
 
 	evaluator, err := openEvaluator(ctx, source, target, false)
@@ -961,10 +970,16 @@ func (handler *Handler) planTarget(
 		}
 	}
 
+	files, err := handler.planFiles(ctx, evaluator, &planned, offers, now)
+
+	if err != nil {
+		return planned, err
+	}
+
 	planned.wishes = evaluator.wishes
 	planned.awaited = evaluator.awaited
 
-	items, err = evaluator.assessTogether(ctx, &planned, items)
+	items, err = evaluator.assessTogether(ctx, &planned, append(items, files...))
 
 	if err != nil {
 		return planned, err
@@ -1182,8 +1197,11 @@ func (evaluator *evaluator) assessTogether(ctx context.Context, planned *plan, i
 			continue
 		}
 
+		outcome := inspection{}.violate(violations).verdict
+
+		planned.adopt(candidate.offers, detain(outcome.reason, outcome.message))
+
 		for _, change := range candidate.changes {
-			outcome := inspection{}.violate(violations).verdict
 			planned.moves = append(planned.moves, move{change: change, verdict: outcome})
 		}
 	}
@@ -1257,6 +1275,10 @@ func digestItems(items []item) string {
 
 		for _, change := range item.changes {
 			parts = append(parts, change.ID.String())
+		}
+
+		for _, offer := range item.offers {
+			parts = append(parts, offer.ID.String(), offer.Digest)
 		}
 	}
 

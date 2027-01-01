@@ -465,13 +465,44 @@ or to one instance, so a rule for a whole workspace can never adopt files in pro
 changes it needs `config.publish` there, as for a `direct` policy.
 
 An adopted file goes to the destination of the `loop` policy that covers its path. `direct` publishes it and `proposal`
-proposes it, through the same draft as other changes. Every other mode leaves it as a candidate. A file is adopted only
-after it has settled, and it stays a candidate, with the reason, if any of these applies:
+proposes it, through the same draft as other changes. Every other mode leaves it as a candidate, and so does any other
+mode in a further environment that the file would reach through the destination `application`.
 
-- It holds credentials that `sensitive-values.md` does not allow Loop to adopt, or a secret value of the release.
-- It is the storage file of a database, a log, session data, or part of a game world.
-- It was managed before. Somebody removed it from the configuration, and it must not return.
-- Somebody dismissed it.
-- Instances of the application hold different content for it.
-- A single search finds more than 50 new files for one application. A new installation or a mistaken pattern then needs
-  a person.
+A binary, or a file too large to collect as text, is uploaded first, as for an import, and then placed as an asset. The
+rule itself asks for that content, so the policy does not need `assets`. The examination of the stored version applies
+before the file is published.
+
+The adoption of a discovered file has a state of its own, beside the state of the file:
+
+| State | Meaning |
+| --- | --- |
+| `waiting` | The file has not settled (`settling`), or its content is on its way to storage (`upload_pending`) |
+| `held` | The file stays a candidate for the reason given, until a person decides or the reason no longer applies |
+| `proposed` | The file is in Loop's proposal |
+| `published` | The file is in a revision |
+| `rejected` | A reviewer rejected the proposal. The same content is not proposed again |
+
+A file that changed just before the search counts as settled when no other report has contradicted it for 90 seconds,
+because the search looks at each file only once. A file is held if any of these applies:
+
+| Code | Reason |
+| --- | --- |
+| `credentials_detected` | It holds a credential or a secret value of the release. `credentials: adopt` covers changes to managed files only, so a person imports such a file after creating its secrets |
+| `content_withheld` | It is the storage file of a database, a log, session data, or part of a game world |
+| `content_unavailable` | The machine could not read it, or its collected text has expired |
+| `managed_before` | Somebody removed the path from the configuration, and it must not return |
+| `path_managed` | The newest configuration has other content for the path, although no deployment has written it yet |
+| `other_version` | It seems to be another version of an asset that the configuration holds under a different file name |
+| `content_differs` | Instances of the application hold different content for the path |
+| `too_many_files` | One search found more than 50 new files for the instance that policy would adopt, as after a new installation or with a mistaken pattern |
+| `policy_mode` | The mode neither publishes nor proposes |
+| `suspended` | Publication is suspended for the application after files went missing |
+
+An upload or an examination that fails, and a publication that validation or the approval gate refuses, hold the file
+with their own codes. A file with `too_many_files` stays held while its content is the same, even if later searches find
+fewer, so that a large batch cannot arrive in portions.
+
+Dismissing a path ends its adoption on every instance, and takes the file out of a proposal that is still open. Once
+somebody returns it to the candidates, policy can adopt it again. A file that somebody imports into a draft of their own
+belongs to that draft. Before publishing, Loop checks that each file is still the one from which the draft was made, and
+prepares the draft again if it is not.

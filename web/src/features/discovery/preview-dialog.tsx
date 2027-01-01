@@ -13,7 +13,7 @@ import {Dialog} from "@/ui/dialog";
 import {Moment} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
 
-import {explainFile, type FileAction, type FoundFile} from "./file-text";
+import {explainAdoption, explainFile, type FileAction, type FoundFile} from "./file-text";
 
 interface DialogProps {
     readonly file: FoundFile;
@@ -29,6 +29,7 @@ export function PreviewDialog({file, readable, actions, onAct, onClose}: DialogP
     const {path, size, instanceId, instanceName, instances, modifiedAt, firstAt, latestAt, expiresAt} = file;
     const {applicationId, environmentId, withheld} = file;
     const reason: string | undefined = explainFile(file);
+    const adoption: string | undefined = explainAdoption(file);
 
     return (
         <Dialog
@@ -58,7 +59,8 @@ export function PreviewDialog({file, readable, actions, onAct, onClose}: DialogP
                     <dt className="text-ink-mute">Discovered</dt>
                     <dd><Moment at={firstAt} />, last seen <Moment at={latestAt} /></dd>
                 </dl>
-                {reason !== undefined && <Callout>{reason}</Callout>}
+                {adoption !== undefined && <Callout>{adoption}</Callout>}
+                {reason !== undefined && reason !== adoption && <Callout>{reason}</Callout>}
                 {withheld === "credentials" && (
                     <div className="text-ink-soft">
                         <p className="mb-3">Detection judges by names, formats, and random text, so it can be wrong.</p>

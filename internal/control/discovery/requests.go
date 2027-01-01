@@ -189,6 +189,10 @@ func (handler *Handler) DismissFiles(w http.ResponseWriter, r *http.Request, wor
 		return err
 	})
 
+	if err == nil {
+		err = handler.reconsider(ctx, workspace, items)
+	}
+
 	if err != nil {
 		httpapi.Fail(w, r, err)
 
@@ -213,7 +217,9 @@ func (handler *Handler) dismiss(
 			JOIN discovery_files o ON o.instance_id = n.id AND o.path = f.path
 			WHERE f.id = ANY ($1) ORDER BY o.id FOR UPDATE OF o
 		)
-		UPDATE discovery_files SET dismissed = $2 WHERE id IN (SELECT id FROM decided) AND dismissed <> $2`
+		UPDATE discovery_files SET dismissed = $2, adoption = NULL, adoption_code = NULL, adoption_message = NULL,
+			adoption_draft_id = NULL
+		WHERE id IN (SELECT id FROM decided) AND dismissed <> $2`
 
 	if err := access.Anywhere(ctx, tx, workspace, access.ConfigWrite); err != nil {
 		return nil, err
@@ -265,6 +271,45 @@ func (handler *Handler) dismiss(
 	return items, recordEach(ctx, tx, "discovered_file.dismissed", spots, details)
 }
 
+// reconsider lets the adopter look at the files that somebody has decided about. It runs after the decision, because
+// whoever adopts files locks their target first.
+func (handler *Handler) reconsider(ctx context.Context, workspace uuid.UUID, items []generated.FileOutcome) error {
+	const find = `
+		SELECT DISTINCT ON (i.application_id, i.environment_id) i.id FROM discovery_files f
+		JOIN instances i ON i.id = f.instance_id WHERE f.workspace_id = $1 AND f.id = ANY ($2)
+		ORDER BY i.application_id, i.environment_id`
+
+	if handler.adopter == nil {
+		return nil
+	}
+
+	var accepted []uuid.UUID
+
+	for _, item := range items {
+		if item.Accepted {
+			accepted = append(accepted, item.FileID)
+		}
+	}
+
+	instances, err := collect(ctx, handler.pool, pgx.RowTo[uuid.UUID], find, workspace, accepted)
+
+	if err != nil {
+		return err
+	}
+
+	for _, instance := range instances {
+		err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+			return handler.adopter.ExpectFiles(ctx, tx, workspace, instance)
+		})
+
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // withdraw ends the uploads of the files that somebody has just dismissed.
 func (handler *Handler) withdraw(
 	ctx context.Context,
@@ -283,7 +328,7 @@ func (handler *Handler) withdraw(
 			continue
 		}
 
-		if err := handler.uploads.WithdrawContent(ctx, tx, file.spot.workspace, holder, id); err != nil {
+		if err := handler.uploads.WithdrawContent(ctx, tx, file.spot.workspace, Holder, id); err != nil {
 			return err
 		}
 	}

@@ -482,6 +482,14 @@ export const keyFile = found("northreach", 1, "plugins/bridge/id_ed25519", {
     withheld: "credentials",
 });
 
+export const heldFile = found("arena", 1, "plugins/kits/seasonal.yaml", {
+    adoption: {
+        state: "held",
+        code: "content_differs",
+        message: "Instances hold different content for this path. Somebody has to choose one.",
+    },
+});
+
 export const foundFiles: readonly FoundFile[] = [
     bridgeFile,
     plainFile,
@@ -493,11 +501,26 @@ export const foundFiles: readonly FoundFile[] = [
         withheld: "binary",
         upload: {state: "wanted"},
     }),
+    found("arena", 1, "plugins/kits/rookie.yaml", {
+        adoption: {
+            state: "waiting",
+            code: "settling",
+            message: "The file changed just before the search. Loop waits until it stays the same.",
+        },
+    }),
+    heldFile,
+    found("arena", 2, "plugins/kits/legacy.yaml", {
+        adoption: {state: "rejected", code: "proposal_rejected", message: "The proposal with this file was rejected."},
+    }),
     found("lobby", 1, "worlds/lobby", {size: 812_400_128, content: false, withheld: "world"}),
     found("southmere", 1, "plugins/claims/claims.db", {size: 4_194_304, content: false, withheld: "database"}),
     found("website", 1, "nginx/redirects.conf", {content: false}),
     found("website", 2, "nginx/old.conf", {state: "dismissed"}),
-    found("arena", 2, "plugins/kits/veteran.yaml", {state: "imported", draftId: uuid("draft")}),
+    found("arena", 2, "plugins/kits/veteran.yaml", {
+        state: "imported",
+        draftId: uuid("draft"),
+        adoption: {state: "proposed"},
+    }),
 ];
 
 export const bridgeContent: Schema<"DiscoveredContent"> = {
@@ -600,6 +623,7 @@ export const LOOPED: Overrides = {
     "discovery/inventories": {items: inventories},
     [`discovery/files/${bridgeFile.id}/content`]: bridgeContent,
     [`discovery/files/${plainFile.id}/content`]: plainContent,
+    [`discovery/files/${heldFile.id}/content`]: plainContent,
 };
 
 const FAILURE = refuse(500, "internal", "The server could not answer.");

@@ -13,6 +13,7 @@ import (
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
+	inventories "github.com/vontask/runtime/internal/control/discovery"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/discovery"
@@ -306,7 +307,7 @@ func (evaluator *evaluator) chooseUpload(
 	place generated.ChangePut,
 	own *configuration.OwnedEntry,
 ) (*assets.Published, error) {
-	changes := found.item.changes
+	changes, holder := found.item.claimants(evaluator.target)
 	missing := []change{}
 	failure := ""
 	waiting := false
@@ -352,7 +353,7 @@ func (evaluator *evaluator) chooseUpload(
 			return nil, err
 		}
 
-		evaluator.demand(changes, missing, name)
+		evaluator.demand(holder, changes, missing, name)
 	}
 
 	return nil, nil
@@ -378,7 +379,7 @@ func describeFailure(code string) string {
 }
 
 // demand notes that changes wait for content, and which of them have no request for it yet.
-func (evaluator *evaluator) demand(changes []change, missing []change, name string) {
+func (evaluator *evaluator) demand(holder string, changes []change, missing []change, name string) {
 	evaluator.awaited = append(evaluator.awaited, listIDs(changes)...)
 
 	for _, change := range missing {
@@ -427,30 +428,48 @@ func (evaluator *evaluator) nameUpload(
 // settles an upload locks that last. A request that cannot be made keeps nothing else from going on.
 func (handler *Handler) requestUploads(ctx context.Context, target target, planned plan) error {
 	const unwanted = `
-		SELECT c.id FROM loop_changes c JOIN asset_requests r ON r.workspace_id = c.workspace_id AND r.holder = $4
-			AND r.reference = c.id AND r.state = 'wanted' AND r.author_kind = 'system'
-		WHERE c.application_id = $1 AND c.environment_id = $2 AND NOT c.id = ANY (coalesce($3::uuid[], '{}'))
-		ORDER BY c.id`
+		SELECT r.holder, r.reference FROM asset_requests r
+		WHERE r.workspace_id = $1 AND r.state = 'wanted' AND r.author_kind = 'system'
+			AND NOT r.reference = ANY (coalesce($4::uuid[], '{}')) AND (
+				(r.holder = $5 AND EXISTS (
+					SELECT 1 FROM loop_changes c
+					WHERE c.id = r.reference AND c.application_id = $2 AND c.environment_id = $3
+				)) OR (r.holder = $6 AND EXISTS (
+					SELECT 1 FROM discovery_files f JOIN instances i ON i.id = f.instance_id
+					WHERE f.id = r.reference AND i.application_id = $2 AND i.environment_id = $3
+				))
+			)
+		ORDER BY r.reference`
+
+	// A surplus request is one that nothing in the plan needs any more.
+	type surplus struct {
+		Holder string
+
+		Reference uuid.UUID
+	}
 
 	if handler.uploads == nil {
 		return nil
 	}
 
-	rows, err := handler.pool.Query(ctx, unwanted, target.application, target.environment, planned.awaited, holder)
+	rows, err := handler.pool.Query(
+		ctx, unwanted, target.workspace, target.application, target.environment, planned.awaited, holder,
+		inventories.Holder,
+	)
 
 	if err != nil {
 		return fmt.Errorf("read requested uploads: %w", err)
 	}
 
-	surplus, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	requests, err := pgx.CollectRows(rows, pgx.RowToStructByPos[surplus])
 
 	if err != nil {
 		return fmt.Errorf("read requested uploads: %w", err)
 	}
 
-	for _, id := range surplus {
+	for _, request := range requests {
 		err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-			return handler.uploads.WithdrawContent(ctx, tx, target.workspace, holder, id)
+			return handler.uploads.WithdrawContent(ctx, tx, target.workspace, request.Holder, request.Reference)
 		})
 
 		if err != nil {
@@ -465,7 +484,7 @@ func (handler *Handler) requestUploads(ctx context.Context, target target, plann
 
 		if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
 			handler.logger.WarnContext(
-				ctx, "The upload of a live file could not be requested.", "change", wish.Reference, "code", refused.Code,
+				ctx, "The upload of a live file could not be requested.", "path", wish.Path, "code", refused.Code,
 			)
 
 			continue
@@ -525,6 +544,10 @@ func (item item) contribute(contributors map[string][]uuid.UUID) {
 			contributors[path] = append(contributors[path], change.Instance)
 		}
 	}
+
+	for _, offer := range item.offers {
+		contributors[offer.Path] = append(contributors[offer.Path], offer.Instance)
+	}
 }
 
 // spread returns everything that publishing an item concerns.
@@ -535,7 +558,9 @@ func (item item) spread() []reach {
 	item.contribute(contributors)
 
 	for _, path := range sortedKeys(contributors) {
-		reached = append(reached, reach{path: path, instances: contributors[path], everywhere: item.everywhere()})
+		reached = append(reached, reach{
+			path: path, instances: contributors[path], everywhere: item.everywhere(), adopts: len(item.offers) > 0,
+		})
 	}
 
 	return reached

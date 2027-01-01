@@ -170,6 +170,12 @@ func (handler *Handler) Accept(
 			return err
 		}
 
+		if handler.adopter != nil {
+			if err := handler.adopter.ExpectFiles(ctx, tx, workspace, instance); err != nil {
+				return err
+			}
+		}
+
 		return handler.store(ctx, tx, spot, source, inventory, findings)
 	})
 }
@@ -694,6 +700,7 @@ func retire(ctx context.Context, tx pgx.Tx, managed []uuid.UUID, gone []uuid.UUI
 	const statement = `
 		UPDATE discovery_files SET managed = id = ANY ($1::uuid[]), gone = NOT id = ANY ($1::uuid[]), ciphertext = NULL,
 			nonce = NULL, wrapped_key = NULL, key_nonce = NULL, key_id = NULL, expires_at = NULL,
+			adoption = NULL, adoption_code = NULL, adoption_message = NULL, adoption_draft_id = NULL,
 			draft_id = CASE WHEN id = ANY ($1::uuid[]) THEN draft_id END
 		WHERE id = ANY ($1::uuid[] || $2::uuid[])`
 
@@ -708,9 +715,10 @@ func retire(ctx context.Context, tx pgx.Tx, managed []uuid.UUID, gone []uuid.UUI
 	return nil
 }
 
-// save writes every reported file with one statement. A file that a release owned and gave up is a candidate again.
+// save writes every reported file with one statement. A file that a release owned and gave up is a candidate again. Other
+// content has to be adopted anew.
 func save(ctx context.Context, tx pgx.Tx, spot place, at time.Time, findings []finding) error {
-	const statement = `
+	statement := `
 		INSERT INTO discovery_files AS f (id, workspace_id, instance_id, path, digest, size, modified_at, first_at,
 			latest_at, withheld, version, ciphertext, nonce, wrapped_key, key_nonce, key_id, expires_at, dismissed)
 		SELECT n.id, $1, $2, n.path, n.digest, n.size, n.modified, $3, $3, n.withheld, n.version, n.ciphertext, n.nonce,
@@ -725,6 +733,7 @@ func save(ctx context.Context, tx pgx.Tx, spot place, at time.Time, findings []f
 			modified_at = excluded.modified_at, latest_at = excluded.latest_at, withheld = excluded.withheld,
 			version = excluded.version, managed = false, gone = false,
 			draft_id = CASE WHEN f.managed THEN NULL ELSE f.draft_id END,
+			` + retainAdoption("adoption", "adoption_code", "adoption_message", "adoption_draft_id") + `,
 			ciphertext = CASE WHEN f.id = ANY ($17::uuid[]) THEN f.ciphertext ELSE excluded.ciphertext END,
 			nonce = CASE WHEN f.id = ANY ($17) THEN f.nonce ELSE excluded.nonce END,
 			wrapped_key = CASE WHEN f.id = ANY ($17) THEN f.wrapped_key ELSE excluded.wrapped_key END,
@@ -778,6 +787,19 @@ func save(ctx context.Context, tx pgx.Tx, spot place, at time.Time, findings []f
 	}
 
 	return nil
+}
+
+// retainAdoption returns assignments that keep columns of a file while the reason for what they say remains.
+func retainAdoption(columns ...string) string {
+	assignments := make([]string, len(columns))
+
+	for index, column := range columns {
+		assignments[index] = column + ` = CASE WHEN f.adoption_code = '` + CodeMany + `'
+				OR (f.digest IS NOT DISTINCT FROM excluded.digest AND f.withheld IS NOT DISTINCT FROM excluded.withheld)
+				THEN f.` + column + ` END`
+	}
+
+	return strings.Join(assignments, ", ")
 }
 
 func equal(first *string, second *string) bool {

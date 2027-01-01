@@ -1124,17 +1124,24 @@ export function loopEventsQuery(workspaceId: string, filter: EventFilter) {
 
 export interface DiscoveryFilter extends LoopPlace {
     readonly state?: readonly Schema<"DiscoveredState">[] | undefined;
+    readonly adoption?: readonly Schema<"DiscoveredAdoptionState">[] | undefined;
     readonly path?: string | undefined;
 }
 
-export function discoveredFilesQuery(workspaceId: string, {state, ...filter}: DiscoveryFilter) {
+export function discoveredFilesQuery(workspaceId: string, {state, adoption, ...filter}: DiscoveryFilter) {
     return infiniteQueryOptions({
-        queryKey: [workspaceId, "discovery", "files", filter, state],
+        queryKey: [workspaceId, "discovery", "files", filter, state, adoption],
         queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/discovery/files", {
             signal,
             params: {
                 path: {workspaceId},
-                query: {limit: HISTORY_SIZE, cursor: pageParam, ...filter, ...spreadStates(state)},
+                query: {
+                    limit: HISTORY_SIZE,
+                    cursor: pageParam,
+                    ...filter,
+                    ...spreadStates(state),
+                    ...(adoption !== undefined && {adoption: [...adoption]}),
+                },
             },
         })),
         ...paging,
