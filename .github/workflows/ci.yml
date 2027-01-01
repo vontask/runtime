@@ -165,6 +165,15 @@ jobs:
       - run: $TASK setup
       - run: pnpm -C web exec playwright install --with-deps --only-shell chromium
       - run: $TASK test:e2e
+      # Live browser tests use disposable stacks, and no traces are recorded. Keep failure snapshots briefly.
+      - name: Upload Playwright failure evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-live-${{ github.run_attempt }}
+          path: .data/playwright-live
+          retention-days: 3
+          if-no-files-found: ignore
 
   web:
     needs: changes

@@ -416,7 +416,43 @@ func (stack *stack) web(arguments ...string) {
 	command.Stderr = output
 
 	if err := command.Run(); err != nil {
+		printSnapshots(t, results)
 		t.Fatalf("%v: %v", arguments, err)
+	}
+}
+
+// printSnapshots writes the page snapshot of every failed live browser test to the test output.
+func printSnapshots(t *testing.T, directory string) {
+	t.Helper()
+
+	err := filepath.WalkDir(directory, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if entry.IsDir() || entry.Name() != "error-context.md" {
+			return nil
+		}
+
+		content, err := os.ReadFile(path)
+
+		if err != nil {
+			return err
+		}
+
+		relative, err := filepath.Rel(directory, path)
+
+		if err != nil {
+			return err
+		}
+
+		t.Logf("Playwright page snapshot %s:\n%s", relative, content)
+
+		return nil
+	})
+
+	if err != nil {
+		t.Logf("could not read Playwright page snapshots: %v", err)
 	}
 }
 
