@@ -4,16 +4,19 @@ This package is the experimental TypeScript SDK for Runtime dashboard parts, pro
 Runtime repository, is not published, and carries no compatibility guarantee. Version `0.0.0` marks it as pre-release.
 
 A dashboard part runs inside `<iframe sandbox="allow-scripts">` with an opaque origin, so it cannot read or change the
-dashboard directly. The SDK performs the message-port handshake, receives the activation context and the dashboard's
-theme tokens, keeps the frame's height in step with its content, and carries validated requests to the plugin's own
-backend or to a Runtime API operation. Package files are not secret; never put credentials or secrets in a dashboard
-part.
+dashboard directly. Runtime injects its bootstrap script before plugin code; the bootstrap announces the document and
+answers the dashboard's challenge, and the SDK then completes the message-port handshake, receives the activation
+context and the dashboard's theme tokens, keeps the frame's height in step with its content, and carries validated
+requests to the plugin's own backend or to a Runtime API operation. Package files are not secret; never put
+credentials or secrets in a dashboard part.
 
 ## Install into a package
 
 Copy `dist/runtime-extension.js` and, optionally, `dist/runtime-extension.css` into the dashboard files of the package.
 The files are served from `/extensions/<digest>/<path>` with a policy that permits scripts, styles, images and fonts
-from that path only. The built SDK is one ES module file and uses no runtime dependency.
+from that path only, a `Connection-Allowlist` for that path that blocks WebRTC and outside DNS or speculative
+connections in Chromium 152 and later, and the other package hardening headers. The built SDK is one ES module file and
+uses no runtime dependency.
 
 ```html
 <!doctype html>

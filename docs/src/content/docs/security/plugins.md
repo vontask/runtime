@@ -178,6 +178,27 @@ Because a dashboard part runs in a frame that allows scripts only, the browser b
 Plugin authors should use a `type="button"` control with a click handler, or the equivalent keyboard action, and send
 the request through the dashboard bridge instead of a `<form>` submit handler.
 
+### What a plugin frame can reach
+
+A plugin's dashboard files run in a frame with an opaque origin. The frame cannot read the dashboard's session, cookies,
+storage or page content, and it reaches Runtime only through the bridge. Package responses also restrict where the
+frame can send data. In Chromium 152 and later, the `Connection-Allowlist` response header allows only the package's own
+files and blocks WebRTC peer connections, including STUN and TURN traffic, and DNS prefetch, preconnect, link prefetch
+and speculation-rule prefetches to other origins. The server also injects a bootstrap script that removes WebRTC
+constructors before plugin scripts run, and the response sets `X-DNS-Prefetch-Control: off`. A frame that navigates
+itself before its first load, between load and the
+handshake, or afterwards cannot carry the bridge port to the replacement document.
+
+Firefox and Safari do not implement `Connection-Allowlist`. In those browsers the WebRTC constructors are still
+removed before plugin scripts run and the DNS header is still sent, but WebRTC and explicit DNS prefetch or preconnect
+links are not fully closed; Runtime does not claim that they are.
+
+Opening a package's HTML, SVG, XML or XHTML file directly in a window, object or embed never runs scripts in the
+dashboard's origin. Those responses carry a sandboxing content security policy, `nosniff`, and a cross-origin opener
+policy, and direct document, object and embed requests are sent as attachments rather than rendered in place. SVG,
+XML and XHTML files still work as images and styles inside a page. Package files remain public and are not secret;
+never put credentials or other sensitive values in them.
+
 ### Review permissions and outbound hosts
 
 An activation asks for each item separately, and a person approves each one:

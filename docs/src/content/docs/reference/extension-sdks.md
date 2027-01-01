@@ -139,7 +139,14 @@ Dashboard parts are static HTML, JavaScript, CSS, images, and fonts inside the p
 in `<iframe sandbox="allow-scripts">` without `allow-same-origin`. The frame therefore has an opaque origin and cannot
 read or change the dashboard's session, cookies, storage, or DOM, and the dashboard's own policy keeps `frame-src 'self'`
 so the frame cannot navigate itself to another origin. Its navigation is also limited to paths inside the dashboard.
-The frame receives only validated bridge messages and one server endpoint for its activation.
+The frame receives only validated bridge messages and one server endpoint for its activation. Package responses carry
+a content security policy with `sandbox allow-scripts`, `nosniff`, `Connection-Allowlist` for the package path with
+`webrtc=block` and `redirects=block` on Chromium 152 and later, `X-DNS-Prefetch-Control: off`,
+`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Resource-Policy: cross-origin`. The server injects a
+reserved `__runtime_bootstrap.js` script before plugin code in HTML documents; it removes WebRTC constructors, announces
+the document and answers the dashboard's challenge. Package HTML files do not include it themselves. Direct HTML,
+SVG, XML and XHTML openings are sent as attachments or run only in an opaque sandbox, so they cannot run scripts in
+the dashboard's origin or reach its session and API.
 
 Because the frame is sandboxed with `allow-scripts` alone, the browser blocks native form submission. Do not use a
 `<form>` submit button or submit handler in a dashboard part. Use a `type="button"` control and handle its click event,
@@ -171,10 +178,11 @@ const client = await connect();
 applyDefaultStyles();
 ```
 
-`connect(options?)` posts `ready` to the parent and resolves after the dashboard transfers a `MessageChannel` port and
-sends the context and initial theme. `options.timeoutMs` defaults to 5,000 ms and `options.autoResize` defaults to
-true. `applyDefaultStyles()` adds the optional stylesheet that styles plain HTML elements with the theme tokens in
-both modes; calling it is optional. The returned client offers:
+`connect(options?)` resolves after the server-injected bootstrap completes the handshake and the dashboard transfers
+a `MessageChannel` port and sends the context and initial theme. The SDK does not post its own `ready`; the dashboard
+accepts only a proof from the current document after its first load. `options.timeoutMs` defaults to 5,000 ms and
+`options.autoResize` defaults to true. `applyDefaultStyles()` adds the optional stylesheet that styles plain HTML
+elements with the theme tokens in both modes; calling it is optional. The returned client offers:
 
 | Member | Purpose |
 | --- | --- |
@@ -289,6 +297,11 @@ prevents installation administration, secret disclosure, and borrowing a person'
 call. The dashboard sandbox prevents a frame from reading or changing the dashboard's session, cookies, storage, or
 DOM, and the content security policy prevents remote scripts, styles, images, fonts, and connections. A theme cannot
 run scripts or load remote resources, and safe mode never loads an extension's styles or frames.
+
+In Chromium 152 and later the package `Connection-Allowlist` also stops WebRTC and explicit DNS or speculative
+connections outside the package. Firefox and Safari do not implement that header: they still lose the WebRTC
+constructors in the main realm and receive the DNS header, but WebRTC and explicit DNS prefetch or preconnect links are
+not fully closed there. Runtime does not claim otherwise.
 
 The sandbox does not judge what a plugin does with the authority it is granted. A plugin approved to read instances or
 to call approved hosts can use that data within those permissions, and a dashboard part approved to show a page can

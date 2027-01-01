@@ -64,6 +64,7 @@ const SCOPE_KIND_SET = new Set(SCOPE_KINDS);
 export const TOAST_LEVELS = ["info", "success", "warning", "error"];
 const TOAST_LEVEL_SET = new Set(TOAST_LEVELS);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PROOF_PATTERN = /^[0-9a-f]{32}$/;
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9._:-]{1,200}$/;
 const BACKEND_METHOD_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{0,199}$/;
 const BACKEND_HTTP_METHOD_PATTERN = /^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/i;
@@ -91,6 +92,23 @@ export function hasControlCharacters(value) {
         }
     }
     return false;
+}
+/**
+ * Proves that a handshake belongs to a document whose bootstrap holds the given random start identifier. The
+ * algorithm is duplicated in the server-served bootstrap script.
+ */
+export function frameProof(startId, challenge) {
+    const data = ENCODER.encode(`${startId}:${challenge}`);
+    const mask = 0xffffffffffffffffn;
+    const prime = 0x100000001b3n;
+    let first = 0xcbf29ce484222325n;
+    let second = 0x84222325cbf29ce4n;
+    for (let index = 0; index < data.length; index++) {
+        const value = data[index] ?? 0;
+        first = ((first ^ BigInt(value)) * prime) & mask;
+        second = ((second ^ BigInt((value + 0x9e) & 0xff)) * prime) & mask;
+    }
+    return first.toString(16).padStart(16, "0") + second.toString(16).padStart(16, "0");
 }
 /** Builds a fresh message identifier. */
 export function createMessageId() {
@@ -430,11 +448,23 @@ function parseFrameMessageUnchecked(data) {
     const { record, id, type } = envelope;
     const base = { v: PROTOCOL_VERSION, id };
     switch (type) {
-        case "ready": {
-            if (!hasOnlyKeys(record, ["v", "id", "type"])) {
+        case "start": {
+            if (!hasOnlyKeys(record, ["v", "id", "type", "startId"]) || !validIdentifier(record["startId"])) {
                 return undefined;
             }
-            return { ...base, type };
+            return { ...base, type, startId: record["startId"] };
+        }
+        case "ready": {
+            if (!hasOnlyKeys(record, ["v", "id", "type", "challenge", "proof"])) {
+                return undefined;
+            }
+            if (!validText(record["challenge"], 200)) {
+                return undefined;
+            }
+            if (typeof record["proof"] !== "string" || !PROOF_PATTERN.test(record["proof"])) {
+                return undefined;
+            }
+            return { ...base, type, challenge: record["challenge"], proof: record["proof"] };
         }
         case "resize": {
             if (!hasOnlyKeys(record, ["v", "id", "type", "height"])) {
@@ -637,12 +667,10 @@ export function applyDefaultStyles(href = DEFAULT_STYLESHEET_URL) {
     document.head.append(link);
     return link;
 }
-function sendReady() {
-    window.parent.postMessage({ v: PROTOCOL_VERSION, id: createMessageId(), type: "ready" }, "*");
-}
 /**
- * Performs the bridge handshake with the parent dashboard. The returned promise resolves once the dashboard has
- * handed over the port and sent the activation context and initial theme.
+ * Performs the bridge handshake with the parent dashboard. The server-served bootstrap announces each document and
+ * answers the dashboard's challenge; this function resolves once the dashboard has handed over the port and sent
+ * the activation context and initial theme.
  */
 export function connect(options = {}) {
     const timeoutMs = options.timeoutMs ?? READY_TIMEOUT_MS;
@@ -1003,6 +1031,6 @@ export function connect(options = {}) {
             finish(new ExtensionError("handshake_timeout", "The Runtime dashboard did not hand over the bridge in time."));
         }, timeoutMs);
         window.addEventListener("message", onWindowMessage);
-        sendReady();
+        window.dispatchEvent(new Event("runtime-extension-connect"));
     });
 }
