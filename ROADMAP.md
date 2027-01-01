@@ -308,8 +308,11 @@ placed using only public interfaces.
 - [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works, agents offer the files that their
   policy bundle asks for, and the import of a discovered file requests an upload. No Loop change does
 - [ ] **Partial:** Adoption of detected credentials as secrets, with references left in the configuration. Policies with
-  `credentials: adopt` do it for structured and dedicated files, from a running agent to the published revision. People
-  cannot yet adopt, map, or except a single withheld credential
+  `credentials: adopt` do it for structured and dedicated files, from a running agent to the published revision.
+  Discovered files with credentials cannot be adopted yet
+- [x] Decisions about a single withheld credential in the API, CLI, and dashboard: store it as a secret, refer to an
+  existing secret, rotate the secret in use, or declare that it is no credential. MCP offers the first two. Run with a
+  real agent
 
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or
 recorded as intentionally different, and simulated concurrent edits converge without publishing a secret.

@@ -42,7 +42,7 @@ its own.
 | `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
 | `inspect_group` | No | What a group contains and why, its members or instances, the groups that include something, and members that wait for access |
 | `read_discovered_file` | No | The collected text of a file that no release owns, with references for recognised credentials |
-| `read_live_changes` | No | Live changes that Loop recorded, or one of them with its difference |
+| `read_live_changes` | No | Live changes that Loop recorded, one of them with its difference, or its credentials with the decisions that are open |
 | `search_audit`, `verify_audit` | No | Audit history of a workspace, a group, or an instance, and the integrity of the workspace's log |
 | `preview_group` | No | What a change to a group's members or rule would add, remove, and refuse |
 | `create_draft` | Adds | Start a draft |
@@ -53,6 +53,7 @@ its own.
 | `submit_proposal` | Adds | Submit a draft for review |
 | `decide` | Destructive | Approve, reject, or comment on a proposal, or approve or reject a waiting deployment |
 | `decide_live_changes` | Destructive | Publish, propose, restore, keep, or retry live changes |
+| `decide_live_credential` | Destructive | Store a withheld credential as a secret, or refer to an existing secret instead |
 | `publish_proposal` | Destructive | Publish an approved proposal |
 | `deploy`, `rollback` | Destructive | Roll out a release, or return to an earlier one |
 | `change_group` | Destructive | Include or remove members, or change the rule, at the version of the group that was previewed |
@@ -60,6 +61,10 @@ its own.
 
 Each tool declares input and output schemas and read-only and destructive annotations. Annotations are hints for the
 client. The server's permission checks are the control.
+
+`decide_live_credential` names a credential by its key and the digest of the change. It neither takes nor returns a value
+and cannot say whether a secret equals the live value. Rotating a secret and declaring that something is no credential
+affect more than the file at hand, so a person does both elsewhere.
 
 Not offered: sending console commands, changing live files, revealing or writing secret values, uploading or downloading
 assets, ending a suspension of Loop, tokens, members, grants, creating, moving, or deleting groups, policy edits,

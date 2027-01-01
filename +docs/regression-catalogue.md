@@ -1096,6 +1096,42 @@ and a secret both in use.
 
 **Contract:** [Conversion](sensitive-values.md#conversion)
 
+### RC-SEN-10
+
+**Disposition:** introduce. Somebody maps a live credential to a secret that they may use but not read, and the answer
+tells them whether their guess was right.
+
+**Required:** Never fetch the live value for a mapping, never open the secret, and say only that the values may differ.
+
+**Contract:** [Decisions about one credential](sensitive-values.md#decisions-about-one-credential)
+
+### RC-SEN-11
+
+**Disposition:** introduce. A decision about a credential applies to another value than the one that was looked at, or
+takes effect after its author lost the permission.
+
+**Required:** Bind each decision to the digest of the change, and repeat every check when the value has arrived.
+
+**Contract:** [Decisions about one credential](sensitive-values.md#decisions-about-one-credential)
+
+### RC-SEN-12
+
+**Disposition:** introduce. Adopting one changed value replaces a secret that other applications use as well, and nobody
+was told.
+
+**Required:** Name the other uses, require a confirmation that depends on them, and refuse it once they have changed.
+
+**Contract:** [Decisions about one credential](sensitive-values.md#decisions-about-one-credential)
+
+### RC-SEN-13
+
+**Disposition:** introduce. After one credential of a file became a secret, the file counts as a conflict, so that the
+next credential cannot be decided before a deployment.
+
+**Required:** Compare the versions of the file as templates once a decision has made it one.
+
+**Contract:** [Decisions about one credential](sensitive-values.md#decisions-about-one-credential)
+
 ## Providers And Inventory
 
 ### RC-PRV-01

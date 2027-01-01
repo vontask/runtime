@@ -19,8 +19,8 @@ export const CHOICES: Readonly<Record<CredentialChoice, ChoiceText>> = {
     adopt: {
         label: "Store as secret",
         title: "Store as secret?",
-        effect: "The agent sends the value encrypted, and Runtime stores it as a new secret that the configuration "
-            + "refers to. The running file stays as it is.",
+        effect: "The agent sends the value to Runtime, which stores it encrypted as a new secret. The configuration "
+            + "refers to that secret, and the running file stays as it is.",
     },
     map: {
         label: "Use existing secret",
@@ -31,7 +31,7 @@ export const CHOICES: Readonly<Record<CredentialChoice, ChoiceText>> = {
     rotate: {
         label: "Update the secret",
         title: "Update the secret?",
-        effect: "The agent sends the value encrypted, and it becomes the next version of the secret that the "
+        effect: "The agent sends the value to Runtime, where it becomes the next version of the secret that the "
             + "configuration already refers to here.",
     },
     except: {

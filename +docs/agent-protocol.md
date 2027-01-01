@@ -186,6 +186,8 @@ The capability `loop` says that the agent acts on `loop` policies. It sends the 
   reads the file again after a minute and never stores the value. A refusal by the server ends the request. The server
   answers 204, also when an answer is repeated, 404 when nothing current matches it, and 422 for a value that is empty,
   longer than 64 KiB, or not text.
+- A request with `decided` stands for a person's decision about one credential. It replaces the permission of the rule
+  (`credentials`) and nothing else: path, digest, reference, placement, and the freshness of the bundle must still match.
 
 A report also carries the latest measurement of the machine and of each instance, with its age instead of its time for
 the same reason. A provider that can measure its instances implements `Metered`. Anything it cannot measure is left out,
