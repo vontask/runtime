@@ -30,18 +30,20 @@ function manifestWith(points: readonly Schema<"ExtensionExtensionPoint">[]): Sch
     };
 }
 
-function activation(change: Partial<Schema<"ExtensionActivation">> & {digest?: string}): Schema<"ExtensionActivation"> {
+function activation(change: Partial<Schema<"ExtensionActivation">>): Schema<"ExtensionActivation"> {
     return {
         id: "activation-1",
         scopeId: "scope-1",
         packageId: "acme/status",
         version: "1.0.0",
         versionId: "version-1",
+        digest: DIGEST,
         state: "active",
         settings: {},
         revision: 1,
         failureCount: 0,
         manifest: manifestWith([]),
+        approvedPermissions: ["instance.read"],
         pendingApprovals: 0,
         createdAt: "2026-11-30T00:00:00Z",
         updatedAt: "2026-11-30T00:00:00Z",
@@ -56,19 +58,22 @@ describe("plugin placements", () => {
             {id: "page", type: "workspace.page", title: "Page", entry: "dashboard/page.html", navigation: "Status"},
         ];
 
-        const active = activation({digest: DIGEST, manifest: manifestWith(points)});
+        const active = activation({manifest: manifestWith(points)});
 
         const degraded = activation({
-            id: "activation-2", state: "degraded", digest: DIGEST, manifest: manifestWith(points),
+            id: "activation-2", state: "degraded", manifest: manifestWith(points),
         });
 
         const pending = activation({
-            id: "activation-3", state: "pending_approval", digest: DIGEST, manifest: manifestWith(points),
+            id: "activation-3", state: "pending_approval", manifest: manifestWith(points),
         });
 
-        const withoutDigest = activation({id: "activation-4", manifest: manifestWith(points)});
+        const invalidDigest = activation({id: "activation-4", digest: "not-a-digest", manifest: manifestWith(points)});
 
-        const widgets = buildPlacements([active, degraded, pending, withoutDigest], "workspace.overview.widget");
+        const widgets = buildPlacements(
+            [active, degraded, pending, invalidDigest],
+            "workspace.overview.widget",
+        );
 
         expect(widgets).toHaveLength(1);
         expect(widgets[0]?.activation.id).toBe("activation-1");
@@ -84,14 +89,14 @@ describe("plugin placements", () => {
         ];
 
         const placements = buildPlacements(
-            [activation({digest: DIGEST, manifest: manifestWith(bad)})],
+            [activation({manifest: manifestWith(bad)})],
             "workspace.page",
         );
 
         expect(placements).toEqual([]);
     });
 
-    it("builds an extension context without any session or token", () => {
+    it("builds an extension context from approved permissions without any session or token", () => {
         const point: Schema<"ExtensionExtensionPoint"> = {
             id: "widget",
             type: "workspace.overview.widget",
@@ -99,8 +104,14 @@ describe("plugin placements", () => {
             entry: "dashboard/widget.html",
         };
 
-        const placement = buildPlacements([activation({digest: DIGEST, manifest: manifestWith([point])})],
-            "workspace.overview.widget")[0]!;
+        const manifest = manifestWith([point]);
+        const placement = buildPlacements([activation({
+            manifest: {
+                ...manifest,
+                requests: {permissions: ["instance.read", "instance.control"]},
+            },
+            approvedPermissions: ["instance.read"],
+        })], "workspace.overview.widget")[0]!;
 
         const context = frameContext("workspace-1", placement, {
             scope: {kind: "application", id: "app-1", name: "Website"},

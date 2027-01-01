@@ -460,7 +460,10 @@ theme is active. Package files are served only while extensions are enabled.
 
 Workspace extension paths use the activation scope, which is the workspace root or a chosen scope inside it. Reads need
 `config.read` at that scope; management needs `scope.manage` at that scope; approving also requires the approver to
-hold every requested Runtime permission there.
+hold every requested Runtime permission there. Each activation response carries the running version's `digest`, which
+addresses its files, and `approvedPermissions`, the permissions approved for the running version rather than the
+manifest's requested list. The activation list also carries `extensionsEnabled` for every workspace member so plugin
+frames are not loaded while extensions are switched off.
 
 | Method and path | Permission | Audit action | Scope |
 | --- | --- | --- | --- |

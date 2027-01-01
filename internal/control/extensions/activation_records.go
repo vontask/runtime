@@ -381,6 +381,16 @@ func describeApproval(
 	return result, nil
 }
 
+func (handler *Handler) extensionsEnabledAt(ctx context.Context, source database.Source) (bool, error) {
+	state, err := loadState(ctx, source, "")
+
+	if err != nil {
+		return false, err
+	}
+
+	return state.Enabled && !handler.options.Disabled, nil
+}
+
 func (handler *Handler) describeActivation(
 	ctx context.Context, source database.Source, record activationRecord,
 ) (generated.ExtensionActivation, error) {
@@ -411,13 +421,34 @@ func (handler *Handler) describeActivation(
 		return generated.ExtensionActivation{}, fmt.Errorf("count pending approvals: %w", err)
 	}
 
+	const permissionQuery = `SELECT value FROM extension_approvals
+		WHERE workspace_id = $1 AND activation_id = $2 AND kind = 'permission' AND state = 'approved'
+			AND requested_version_id = $3 ORDER BY value`
+
+	permissionRows, err := source.Query(ctx, permissionQuery, record.WorkspaceID, record.ID, record.VersionID)
+
+	if err != nil {
+		return generated.ExtensionActivation{}, fmt.Errorf("read approved permissions: %w", err)
+	}
+
+	approvedPermissions, err := pgx.CollectRows(permissionRows, pgx.RowTo[string])
+
+	if err != nil {
+		return generated.ExtensionActivation{}, fmt.Errorf("read approved permissions: %w", err)
+	}
+
+	if approvedPermissions == nil {
+		approvedPermissions = []string{}
+	}
+
 	manifest := managedManifest(&version.Manifest)
 	result := generated.ExtensionActivation{
 		ID: record.ID, ScopeID: record.ScopeID, PackageID: record.PackageID, Version: version.Version,
-		VersionID: record.VersionID, State: generated.ExtensionActivationState(record.State),
+		VersionID: record.VersionID, Digest: version.Digest, State: generated.ExtensionActivationState(record.State),
 		Settings: nonSecret, Revision: record.Revision, FailureCount: record.FailureCount,
 		CircuitUntil: record.CircuitUntil, DegradedReason: record.DegradedReason, Manifest: manifest,
-		PendingApprovals: pending, CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt,
+		ApprovedPermissions: approvedPermissions, PendingApprovals: pending, CreatedAt: record.CreatedAt,
+		UpdatedAt: record.UpdatedAt,
 	}
 
 	if record.PreviousVersionID != nil {

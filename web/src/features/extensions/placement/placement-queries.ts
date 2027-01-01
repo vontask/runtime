@@ -2,7 +2,7 @@
 import {queryOptions} from "@tanstack/react-query";
 
 import type {Schema} from "@/api/client";
-import {api, collect, PAGE_SIZE, unwrap} from "@/api/client";
+import {api, ApiError, PAGE_SIZE, unwrap} from "@/api/client";
 import type {ExtensionContext, ExtensionInstance, ExtensionScope} from "../../../../../sdk/dashboard/src/protocol";
 import {workspaceExtensionsKey} from "../activations/activation-queries";
 
@@ -21,36 +21,58 @@ export interface PlacementLocation {
     readonly instance?: ExtensionInstance;
 }
 
+export interface EffectiveActivations {
+    readonly items: readonly Schema<"ExtensionActivation">[];
+    readonly extensionsEnabled: boolean;
+}
+
 export function effectiveActivationsQuery(workspaceId: string, filter: PlacementFilter) {
     const filterKey: string = "scopeId" in filter ? `scope:${filter.scopeId}` : `instance:${filter.instanceId}`;
 
     return queryOptions({
         queryKey: [...workspaceExtensionsKey(workspaceId), "effective", filterKey],
-        queryFn: ({signal}) => collect(cursor => unwrap(api.GET(
-            "/workspaces/{workspaceId}/extensions/activations",
-            {
-                signal,
-                params: {
-                    path: {workspaceId},
-                    query: "scopeId" in filter
-                        ? {scopeId: filter.scopeId, limit: PAGE_SIZE, cursor}
-                        : {instanceId: filter.instanceId, limit: PAGE_SIZE, cursor},
-                },
-            },
-        ))),
+        queryFn: async ({signal}): Promise<EffectiveActivations> => {
+            const items: Schema<"ExtensionActivation">[] = [];
+
+            let extensionsEnabled = true;
+            let cursor: string | undefined;
+
+            for (let count = 0; count < 50; count++) {
+                const page = await unwrap(api.GET(
+                    "/workspaces/{workspaceId}/extensions/activations",
+                    {
+                        signal,
+                        params: {
+                            path: {workspaceId},
+                            query: "scopeId" in filter
+                                ? {scopeId: filter.scopeId, limit: PAGE_SIZE, cursor}
+                                : {instanceId: filter.instanceId, limit: PAGE_SIZE, cursor},
+                        },
+                    },
+                ));
+
+                items.push(...page.items);
+                extensionsEnabled = extensionsEnabled && page.extensionsEnabled;
+
+                if (page.nextCursor === undefined || page.nextCursor === "") {
+                    return {items, extensionsEnabled};
+                }
+
+                cursor = page.nextCursor;
+            }
+
+            throw new ApiError("too_many_pages", "This list has more pages than a placement can read.", 200);
+        },
         retry: false,
         staleTime: 10_000,
     });
 }
 
-/**
- * The digest that package files are served under. The activation schema does not yet carry it; when the server omits
- * it the frame cannot be addressed and the part is not placed.
- */
+/** The digest that package files are served under. */
 export function activationDigest(activation: Schema<"ExtensionActivation">): string | undefined {
-    const value: unknown = (activation as {readonly digest?: unknown}).digest;
+    const value: string = activation.digest;
 
-    return typeof value === "string" && /^[0-9a-f]{64}$/.test(value) ? value : undefined;
+    return /^[0-9a-f]{64}$/.test(value) ? value : undefined;
 }
 
 function entryUrl(digest: string, entry: string): string | undefined {
@@ -107,7 +129,7 @@ export function frameContext(
     location: PlacementLocation,
 ): ExtensionContext {
     const {activation} = placement;
-    const permissions: readonly string[] = activation.manifest.requests?.permissions ?? [];
+    const permissions: readonly string[] = activation.approvedPermissions;
 
     return {
         workspaceId,

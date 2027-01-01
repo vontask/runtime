@@ -16564,6 +16564,8 @@ export interface components {
             version: string;
             /** Format: uuid */
             versionId: string;
+            /** @description The digest of the running package version, for addressing its files. */
+            digest: string;
             /** @description The version a rollback would return to unless another is named. */
             previousVersion?: string;
             /** Format: uuid */
@@ -16587,6 +16589,8 @@ export interface components {
             circuitUntil?: string;
             degradedReason?: string;
             manifest: components["schemas"]["ExtensionManifest"];
+            /** @description Runtime permissions approved for the running version. */
+            approvedPermissions: string[];
             /** @description Requests waiting for a person's decision. */
             pendingApprovals: number;
             createdBy?: components["schemas"]["Actor"];
@@ -16598,6 +16602,8 @@ export interface components {
         ExtensionActivationPage: {
             items: components["schemas"]["ExtensionActivation"][];
             nextCursor?: string;
+            /** @description Whether extensions are effectively enabled for this server, so workspace members can avoid loading plugin frames while they are off. */
+            extensionsEnabled: boolean;
         };
         ExtensionActivationCreate: {
             /** @description The installed plugin identity, such as `acme/server-status`. */

@@ -8165,16 +8165,21 @@ type Event struct {
 
 // ExtensionActivation defines model for ExtensionActivation.
 type ExtensionActivation struct {
-	CircuitUntil *time.Time `json:"circuitUntil,omitempty"`
-	CreatedAt    time.Time  `json:"createdAt"`
+	// ApprovedPermissions Runtime permissions approved for the running version.
+	ApprovedPermissions []string   `json:"approvedPermissions"`
+	CircuitUntil        *time.Time `json:"circuitUntil,omitempty"`
+	CreatedAt           time.Time  `json:"createdAt"`
 
 	// CreatedBy Who performed an action. The name is the one recorded at the time.
-	CreatedBy      *Actor             `json:"createdBy,omitempty"`
-	DegradedReason *string            `json:"degradedReason,omitempty"`
-	FailureCount   int                `json:"failureCount"`
-	ID             openapi_types.UUID `json:"id"`
-	Manifest       ExtensionManifest  `json:"manifest"`
-	PackageID      string             `json:"packageId"`
+	CreatedBy      *Actor  `json:"createdBy,omitempty"`
+	DegradedReason *string `json:"degradedReason,omitempty"`
+
+	// Digest The digest of the running package version, for addressing its files.
+	Digest       string             `json:"digest"`
+	FailureCount int                `json:"failureCount"`
+	ID           openapi_types.UUID `json:"id"`
+	Manifest     ExtensionManifest  `json:"manifest"`
+	PackageID    string             `json:"packageId"`
 
 	// PendingApprovals Requests waiting for a person's decision.
 	PendingApprovals int `json:"pendingApprovals"`
@@ -8215,8 +8220,10 @@ type ExtensionActivationCreate struct {
 
 // ExtensionActivationPage defines model for ExtensionActivationPage.
 type ExtensionActivationPage struct {
-	Items      []ExtensionActivation `json:"items"`
-	NextCursor *string               `json:"nextCursor,omitempty"`
+	// ExtensionsEnabled Whether extensions are effectively enabled for this server, so workspace members can avoid loading plugin frames while they are off.
+	ExtensionsEnabled bool                  `json:"extensionsEnabled"`
+	Items             []ExtensionActivation `json:"items"`
+	NextCursor        *string               `json:"nextCursor,omitempty"`
 }
 
 // ExtensionActivationRetry defines model for ExtensionActivationRetry.
