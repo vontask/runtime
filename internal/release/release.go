@@ -141,6 +141,9 @@ type Port struct {
 
 	Host int `json:"host,omitempty"`
 
+	// Address is the only address of the machine that publishes the port. Every address does when it is empty.
+	Address string `json:"address,omitempty"`
+
 	Protocol string `json:"protocol,omitempty"`
 }
 

@@ -17,7 +17,6 @@ import {
     type PlacementFilter,
     type PlacementLocation,
 } from "./placement-queries";
-import {extensionStateQuery} from "../extension-queries";
 import {useSafeMode} from "../theme/theme-provider";
 import {PluginFrame} from "../frame/plugin-frame";
 
@@ -29,37 +28,25 @@ export interface LivePlacements {
 }
 
 /**
- * Running placements of one extension point type at a place. Nothing is fetched in safe mode, and while the
- * installation is known to have extensions switched off no frame is placed.
+ * Running placements of one extension point type at a place. Nothing is fetched in safe mode, and when the workspace
+ * activation list says extensions are switched off no frame is placed.
  */
 export function useLivePlacements(filter: PlacementFilter, type: string): LivePlacements {
-    const {id, principal} = useWorkspace();
+    const {id} = useWorkspace();
     const safeMode: boolean = useSafeMode();
     const effective = useQuery({...effectiveActivationsQuery(id, filter), enabled: !safeMode});
+    const enabled: boolean = effective.data?.extensionsEnabled ?? false;
 
     const placements: readonly Placement[] = useMemo(
-        () => effective.data === undefined ? EMPTY : buildPlacements(effective.data, type),
-        [effective.data, type],
+        () => effective.data === undefined || !enabled ? EMPTY : buildPlacements(effective.data.items, type),
+        [effective.data, enabled, type],
     );
-
-    const administers: boolean = principal.user?.administrator === true;
-
-    const state = useQuery({
-        ...extensionStateQuery,
-        enabled: !safeMode && administers && placements.length > 0,
-    });
-
-    const waiting: boolean = administers && placements.length > 0 && state.data === undefined && state.isFetching;
 
     if (safeMode) {
         return {loading: false, placements: EMPTY};
     }
 
-    if (waiting) {
-        return {loading: true, placements: EMPTY};
-    }
-
-    if (state.data !== undefined && !state.data.effectiveEnabled) {
+    if (effective.data !== undefined && !enabled) {
         return {loading: false, placements: EMPTY};
     }
 

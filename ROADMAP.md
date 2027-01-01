@@ -490,6 +490,11 @@ Depends on phase A and milestones 5, 9, 10, and 11.
   files, and a source that changes; `internal/control/fleet/intake_test.go`; and
   `internal/control/relocation/import_test.go` through the control plane and a real agent. Dashboard screens and imports
   of many instances in one action remain open.
+- [x] Replacement of a panel's server on the same machine while it still runs: ports published on one address, name
+  servers chosen for the agent's containers, an entry for a numeric user that the image does not know, and a release
+  deployed to a stopped instance whose ports are still in use. **Verified:** `internal/agent/docker_native_test.go` with
+  real Docker containers, `internal/agent/supply_test.go`, `internal/resolve/resolve_test.go`, and
+  `cmd/runtime-agent/provider_test.go`.
 - [x] Data at the source of a move kept by default, listed with its size, machine, and instance, and deleted on
   request. Real two-agent tests exercise fence retention, measurement, reporting, listing, and detached erasure,
   including an erasure queued while the former agent is stopped and completed after its restart.

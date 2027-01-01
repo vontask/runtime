@@ -79,13 +79,16 @@ func (prober *prober) check(ctx context.Context, workload release.Workload, obse
 	return probeSocket(ctx, address)
 }
 
-// reach returns the address and number of a published port. The host means the same as for check.
+// reach returns the address and number of a published port. The host means the same as for check. A port with an address
+// of its own answers nowhere else.
 func (prober *prober) reach(ctx context.Context, name string, observed Observation, host string) (string, error) {
 	index := slices.IndexFunc(observed.Ports, func(port release.Port) bool { return port.Name == name })
 
 	if index < 0 || observed.Ports[index].Host == 0 {
 		return "", fmt.Errorf("port %s is not published yet", name)
 	}
+
+	host = cmp.Or(host, observed.Ports[index].Address)
 
 	if host == "" {
 		var err error

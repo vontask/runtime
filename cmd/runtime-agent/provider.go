@@ -26,6 +26,9 @@ const (
 // maximumKey is far above the length of any panel's key.
 const maximumKey = 4096
 
+// resolversVariable names the DNS servers of new containers.
+const resolversVariable = "RUNTIME_DNS_SERVERS"
+
 type closer interface {
 	agent.Provider
 
@@ -41,7 +44,7 @@ func connect(name, directory, probe string, networks []netip.Prefix, lookup func
 
 	switch name {
 	case "docker":
-		provider, err = agent.NewDocker(networks, probe)
+		provider, err = connectDocker(networks, probe, lookup(resolversVariable))
 	case "files":
 		return agent.Files{}, func() error { return nil }, nil
 	case "pterodactyl", "pelican":
@@ -70,6 +73,45 @@ func connect(name, directory, probe string, networks []netip.Prefix, lookup func
 	}
 
 	return provider, provider.Close, nil
+}
+
+func connectDocker(networks []netip.Prefix, probe, servers string) (closer, error) {
+	resolvers, err := splitResolvers(servers)
+
+	if err != nil {
+		return nil, err
+	}
+
+	docker, err := agent.NewDocker(networks, probe)
+
+	if err != nil {
+		return nil, err
+	}
+
+	docker.Consult(resolvers)
+
+	return docker, nil
+}
+
+// splitResolvers returns nothing for an empty text, which leaves the choice to the engine.
+func splitResolvers(text string) ([]netip.Addr, error) {
+	var resolvers []netip.Addr
+
+	for part := range strings.SplitSeq(text, ",") {
+		if part = strings.TrimSpace(part); part == "" {
+			continue
+		}
+
+		resolver, err := netip.ParseAddr(part)
+
+		if err != nil || resolver.IsUnspecified() {
+			return nil, fmt.Errorf("%s must list IP addresses such as 10.0.0.53, not %q", resolversVariable, part)
+		}
+
+		resolvers = append(resolvers, resolver)
+	}
+
+	return resolvers, nil
 }
 
 // parsePanel reads a panel's settings from environment variables only, because its keys must not become arguments.

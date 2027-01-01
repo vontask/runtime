@@ -96,7 +96,7 @@ test("activate a plugin, review its requests, and approve them", async ({page}) 
 
     await serve(page, {
         "extensions/available": {items: [plugin.AVAILABLE_PLUGIN]},
-        "extensions/activations": () => ({items: [pendingActivation()]}),
+        "extensions/activations": () => plugin.activationPage([pendingActivation()]),
         ["POST extensions/activations"]: () => pendingActivation(),
         [ACTIVATION]: () => pendingActivation(),
         [`POST ${ACTIVATION}/approvals/${plugin.APPROVAL_READ}`]: () => {
@@ -213,7 +213,7 @@ test("a degraded plugin explains why, places no frames, and can be retried", asy
 
     await serve(page, {
         ...DETAIL_OVERRIDES,
-        "extensions/activations": () => ({items: [current()]}),
+        "extensions/activations": () => plugin.activationPage([current()]),
         [ACTIVATION]: () => current(),
         [`POST ${ACTIVATION}/retry`]: () => {
             retried = true;
@@ -250,7 +250,7 @@ test("activation at a chosen scope sends that scope", async ({page}) => {
 
     await serve(page, {
         "extensions/available": {items: [plugin.AVAILABLE_PLUGIN]},
-        "extensions/activations": {items: []},
+        "extensions/activations": plugin.activationPage([]),
         ["POST extensions/activations"]: scoped,
         [ACTIVATION]: scoped,
         [`${ACTIVATION}/approvals`]: {items: [plugin.approval()]},
@@ -298,7 +298,7 @@ test("updates, rolls back, deactivates, reactivates and removes with data confir
     await serve(page, {
         ...DETAIL_OVERRIDES,
         "extensions/available": {items: [newer]},
-        "extensions/activations": () => ({items: removed ? [] : [current]}),
+        "extensions/activations": () => plugin.activationPage(removed ? [] : [current]),
         [ACTIVATION]: () => current,
         [`POST ${ACTIVATION}/update`]: () => {
             revision += 1;
@@ -398,7 +398,7 @@ test("an active plugin places its widget, navigation page and instance panel", a
 
     await serve(page, {
         "extensions/state": plugin.EXTENSION_STATE_ENABLED,
-        "extensions/activations": {items: [active]},
+        "extensions/activations": plugin.activationPage([active]),
         [ACTIVATION]: active,
         [`${ACTIVATION}/requests`]: {result: {items: [{id: "instance-1"}]}},
         [`${ACTIVATION}/approvals`]: {items: plugin.APPROVED_REQUESTS},
@@ -445,7 +445,7 @@ test("a frame that does not answer is replaced by the error card without blockin
 
     await serve(page, {
         "extensions/state": plugin.EXTENSION_STATE_ENABLED,
-        "extensions/activations": {items: [active]},
+        "extensions/activations": plugin.activationPage([active]),
     });
 
     await serveFrame(page, "<!doctype html><html><body><p>Silent frame</p></body></html>");
@@ -473,7 +473,7 @@ test("safe mode loads no plugin frames", async ({page}) => {
 
     await serve(page, {
         "extensions/state": plugin.EXTENSION_STATE_ENABLED,
-        "extensions/activations": {items: [active]},
+        "extensions/activations": plugin.activationPage([active]),
     });
 
     await page.goto(`${BASE}?safe-mode=1`);
@@ -491,8 +491,7 @@ test("extensions switched off load no plugin frames", async ({page}) => {
     const requested = await serveFrame(page);
 
     await serve(page, {
-        "extensions/state": plugin.EXTENSION_STATE_DISABLED,
-        "extensions/activations": {items: [active]},
+        "extensions/activations": plugin.activationPage([active], false),
     });
 
     await page.goto(`${BASE}`);
@@ -508,7 +507,7 @@ test("a workspace page without plugins is unchanged", async ({page}) => {
 
     await serve(page, {
         "extensions/state": plugin.EXTENSION_STATE_ENABLED,
-        "extensions/activations": {items: []},
+        "extensions/activations": plugin.activationPage([]),
     });
 
     await page.goto(`${BASE}`);
