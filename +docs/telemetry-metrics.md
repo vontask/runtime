@@ -52,6 +52,9 @@ Questions about one workspace belong to the API, which checks permissions.
 | `runtime_live_targets` | Targets to which published configuration is applied by itself, by `state` |
 | `runtime_webhooks` | By `state` |
 | `runtime_webhook_messages_pending` | Messages that enabled webhooks have not accepted yet |
+| `runtime_mirrors` | Git mirrors by `state` |
+| `runtime_mirror_revisions_pending` | Revisions that the repositories of enabled mirrors lack |
+| `runtime_mirror_lag_seconds` | Age of the oldest revision that an enabled mirror lacks |
 | `runtime_loop_changes` | Undecided live changes by `state` |
 | `runtime_loop_targets` | Applications in an environment where Loop is `suspended`, or where its reconciliation is `failing` and repeated, by `state` |
 | `runtime_audit_destinations_failing` | Enabled audit destinations that do not accept records |

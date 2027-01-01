@@ -133,39 +133,10 @@ func (handler *Handler) CreateTemplateVersion(
 		return
 	}
 
-	fresh, err := prepare(body.Definition, body.Note)
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		stored, err = handler.AddVersion(ctx, tx, workspace, id, body)
 
-	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		found, err := hold(ctx, tx, workspace, id)
-
-		if err != nil {
-			return err
-		}
-
-		examined, err := handler.examine(ctx, tx, workspace, found, fresh, body.Credentials)
-
-		if err != nil {
-			return err
-		}
-
-		stored, err = add(ctx, tx, workspace, found, examined)
-
-		// The newest version already has this definition.
-		if err != nil || stored.Version == found.LatestVersion {
-			return err
-		}
-
-		found.LatestVersion = stored.Version
-
-		return record(ctx, tx, workspace, found, "template.version_created", map[string]any{
-			"digest": examined.digest,
-		})
+		return err
 	})
 
 	if err != nil {
@@ -175,6 +146,48 @@ func (handler *Handler) CreateTemplateVersion(
 	}
 
 	httpapi.Respond(w, r, http.StatusCreated, stored)
+}
+
+// AddVersion adds a version to a template as the context's principal. It returns the newest one when that already has
+// the same definition.
+func (handler *Handler) AddVersion(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	body generated.TemplateVersionCreate,
+) (generated.TemplateVersion, error) {
+	var stored generated.TemplateVersion
+
+	fresh, err := prepare(body.Definition, body.Note)
+
+	if err != nil {
+		return stored, err
+	}
+
+	found, err := hold(ctx, tx, workspace, id)
+
+	if err != nil {
+		return stored, err
+	}
+
+	examined, err := handler.examine(ctx, tx, workspace, found, fresh, body.Credentials)
+
+	if err != nil {
+		return stored, err
+	}
+
+	stored, err = add(ctx, tx, workspace, found, examined)
+
+	if err != nil || stored.Version == found.LatestVersion {
+		return stored, err
+	}
+
+	found.LatestVersion = stored.Version
+
+	return stored, record(ctx, tx, workspace, found, "template.version_created", map[string]any{
+		"digest": examined.digest,
+	})
 }
 
 // add stores the next version. When the newest has the same definition, it returns that one instead.

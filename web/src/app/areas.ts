@@ -66,5 +66,5 @@ export const AREAS: readonly Area[] = [
     {to: "/$workspace/transfers", icon: "transfer", label: "Transfers"},
     {to: "/$workspace/activity", icon: "activity", label: "Activity", needs: "audit.read"},
     {to: "/$workspace/access", icon: "member", label: "Access", needsAny: ["access.manage", "audit.read"]},
-    {to: "/$workspace/settings", icon: "settings", label: "Settings", pages: ["policies"]},
+    {to: "/$workspace/settings", icon: "settings", label: "Settings", pages: ["policies", "mirror-recoveries"]},
 ];

@@ -6938,6 +6938,291 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/mirror": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the Git mirror of the workspace and how far it has come.
+         * @description Requires `config.read` for the whole workspace. Fails with `not_found` while the workspace has no mirror. Of the stored credential, only its kind, the user name, and the public half of an SSH key are returned.
+         */
+        get: operations["getMirror"];
+        put?: never;
+        /**
+         * Copy the published configuration to a Git repository.
+         * @description Runtime writes one commit for each revision, in the background and never by force. Create the mirror disabled to test the repository first, to add the public key of a generated SSH key there, or to recover from it. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in. Fails with `mirror_exists` when the workspace already has one.
+         */
+        post: operations["createMirror"];
+        /**
+         * Stop mirroring and forget the repository and its credential.
+         * @description The repository keeps everything it holds. Recoveries from it are deleted as well, and what they created stays. Requires `workspace.manage` for the whole workspace and a recent sign-in.
+         */
+        delete: operations["deleteMirror"];
+        options?: never;
+        head?: never;
+        /**
+         * Enable, disable, or redirect the mirror, or replace its credential.
+         * @description Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+         */
+        patch: operations["updateMirror"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/mirror/host-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask an SSH host for its keys without trusting them.
+         * @description Compare the fingerprints with those that the operator of the host publishes before you send the keys with the mirror. Runtime does not sign in for this. Requires `workspace.manage` for the whole workspace.
+         */
+        post: operations["scanMirrorHost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/mirror/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the repository of the mirror without writing to it.
+         * @description Connects, signs in, and asks for permission to read and to push. A rule of the host that protects the branch appears only when something is pushed. Requires `workspace.manage` for the whole workspace.
+         */
+        post: operations["testMirror"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/mirror/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try again now instead of waiting for the next attempt.
+         * @description Returns at once, and the attempt follows in the background. Fails with `mirror_disabled` while the mirror is disabled. Requires `workspace.manage` for the whole workspace.
+         */
+        post: operations["syncMirror"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/mirror/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue the mirror on top of commits that Runtime did not expect.
+         * @description The next commit has the named one as its parent and restores the content of Runtime, so the other commits stay in the history and nothing is overwritten. Fails with `mirror_moved` when the branch no longer ends with the named commit, and with `mirror_foreign` when the branch holds something other than a mirror of this workspace or of one from which this workspace was recovered. Use an empty branch in that case. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+         */
+        post: operations["acceptMirrorDivergence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/mirror/withheld": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List what the newest commit of the mirror names without its content.
+         * @description A recovery cannot rebuild this content, so keep another copy of it. Requires `config.read` for the whole workspace.
+         */
+        get: operations["listMirrorOmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/mirror-recoveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List recoveries from a Git mirror, newest first.
+         * @description Requires `workspace.manage` for the whole workspace.
+         */
+        get: operations["listMirrorRecoveries"];
+        put?: never;
+        /**
+         * Plan or begin rebuilding a workspace from the repository of its mirror.
+         * @description The workspace must have no revision, group, application, or template of its own, or the request fails with `workspace_not_empty`. Its mirror must be disabled, or it fails with `mirror_enabled`. With `dryRun` true, only the plan is stored. The recovery creates environments, groups, applications, and templates, waits until the secrets and assets that it lists exist, and then writes an ordinary draft, which it never publishes. Requires `workspace.manage`, `environment.manage`, `scope.manage`, `config.write`, and `secret.use` for the whole workspace, and `config.enforce` where the configuration has mandatory entries. Without `dryRun` it also needs a recent sign-in.
+         */
+        post: operations["createMirrorRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                recoveryId: components["parameters"]["MirrorRecoveryPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a recovery and its counts.
+         * @description Requires `workspace.manage` for the whole workspace.
+         */
+        get: operations["getMirrorRecovery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                recoveryId: components["parameters"]["MirrorRecoveryPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List what a recovery creates, and what has to be supplied for it.
+         * @description Filter by the status `missing` to see the secrets and assets that are still needed. Requires `workspace.manage` for the whole workspace.
+         */
+        get: operations["listMirrorRecoveryItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                recoveryId: components["parameters"]["MirrorRecoveryPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Carry out a finished plan with the commit that was planned.
+         * @description Needs the permissions of a new recovery and a recent sign-in. Repeating the request returns the recovery that is already under way.
+         */
+        post: operations["executeMirrorRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                recoveryId: components["parameters"]["MirrorRecoveryPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a recovery that waits for secrets or assets, or that failed.
+         * @description Looks for what was missing and goes on where the recovery stopped, without creating anything twice. It waits again if something is still missing, unless `skipMissing` leaves out the entries that need it. Needs the permissions of a new recovery and a recent sign-in.
+         */
+        post: operations["resumeMirrorRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                recoveryId: components["parameters"]["MirrorRecoveryPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a recovery that has not finished.
+         * @description What it has created stays in the workspace. Requires `workspace.manage` for the whole workspace.
+         */
+        post: operations["cancelMirrorRecovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9521,13 +9806,13 @@ export interface components {
         /** @enum {string} */
         ProposalState: "open" | "published" | "rejected" | "cancelled";
         /** @enum {string} */
-        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete" | "instance_grant.create" | "instance_grant.delete" | "instance_access.approve" | "grant.update" | "group.update" | "scope.archive" | "scope.restore" | "scope.delete" | "quota.create" | "quota.update" | "quota.delete";
+        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete" | "instance_grant.create" | "instance_grant.delete" | "instance_access.approve" | "grant.update" | "group.update" | "scope.archive" | "scope.restore" | "scope.delete" | "quota.create" | "quota.update" | "quota.delete" | "mirror.update" | "mirror.delete";
         /** @description One administrative request, with the properties its own endpoint takes. */
         ProposalChange: {
             action: components["schemas"]["ProposalAction"];
             /**
              * Format: uuid
-             * @description The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, grant on an instance, or quota to change.
+             * @description The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, grant on an instance, quota, or mirror to change.
              */
             resourceId?: string;
             policy?: components["schemas"]["PolicyCreate"];
@@ -9557,6 +9842,7 @@ export interface components {
             quota?: components["schemas"]["QuotaCreate"];
             quotaUpdate?: components["schemas"]["QuotaUpdate"];
             quotaSubject?: components["schemas"]["QuotaSubject"];
+            mirror?: components["schemas"]["MirrorUpdate"];
         };
         /** @description What a proposed quota change concerns. The server fills it in and ignores what a request says. The limit and usage of an open proposal are current. A reader who may not see the scope path or the principal does not get them, and only a reader with `policy.manage` at the scope gets the usage. */
         QuotaSubject: {
@@ -12689,7 +12975,7 @@ export interface components {
             secretVersions: number;
             /**
              * Format: int64
-             * @description Credentials of audit destinations and image registries, signing secrets of webhooks, and the collected text of discovered files.
+             * @description Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks, and the collected text of discovered files.
              */
             credentials: number;
             /**
@@ -13926,6 +14212,357 @@ export interface components {
             items: components["schemas"]["PanelImportItem"][];
             nextCursor?: string;
         };
+        /**
+         * @description `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its new address, and continues as soon as that is sent.
+         * @enum {string}
+         */
+        MirrorState: "disabled" | "pending" | "current" | "failing" | "diverged" | "credential_required";
+        /** @enum {string} */
+        MirrorCredentialKind: "token" | "ssh_key";
+        /** @description A `token` is for HTTPS addresses and needs `token`. An `ssh_key` is for SSH addresses. Without `privateKey`, Runtime generates an Ed25519 key and returns its public half with the mirror. */
+        MirrorCredentialInput: {
+            kind: components["schemas"]["MirrorCredentialKind"];
+            /** @description The user name that goes with a token, `git` unless the host needs another. */
+            username?: string;
+            token?: string;
+            /** @description An unencrypted private key in PEM or OpenSSH format. */
+            privateKey?: string;
+        };
+        /** @description What can be shown of the stored credential. */
+        MirrorCredential: {
+            kind: components["schemas"]["MirrorCredentialKind"];
+            username?: string;
+            /** @description The public half of an SSH key, to add to the repository with permission to write. */
+            publicKey?: string;
+            /** @description The SHA-256 fingerprint of the SSH key. */
+            fingerprint?: string;
+            /** @description Whether Runtime generated the SSH key, so that nobody else has its private half. */
+            generated?: boolean;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        MirrorHostKey: {
+            /** @example ssh-ed25519 */
+            algorithm: string;
+            /** @example SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU */
+            fingerprint: string;
+            /** @description Algorithm and key as in a `known_hosts` file, without the host. */
+            publicKey: string;
+        };
+        MirrorHostKeyList: {
+            items: components["schemas"]["MirrorHostKey"][];
+        };
+        /**
+         * @description An address such as `https://github.com/studio/runtime-mirror.git`, `ssh://git@git.example.com:2222/mirror.git`, or `git@github.com:studio/runtime-mirror.git`. An HTTPS address has no user, query, or fragment.
+         * @example git@github.com:studio/runtime-mirror.git
+         */
+        MirrorAddress: string;
+        /**
+         * @description A branch that nothing else writes to. The default is `main`.
+         * @example main
+         */
+        MirrorBranch: string;
+        /** @description The keys with which an SSH host may identify itself, each as in `MirrorHostKey.publicKey`. Required for an SSH address and refused for an HTTPS one. */
+        MirrorHostKeys: string[];
+        /** @description A complete commit hash. */
+        MirrorCommit: string;
+        MirrorHostScan: {
+            url: components["schemas"]["MirrorAddress"];
+        };
+        Mirror: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            branch: string;
+            enabled: boolean;
+            state: components["schemas"]["MirrorState"];
+            /** @description Absent after a redirection that discarded it, until another one is sent. */
+            credential?: components["schemas"]["MirrorCredential"];
+            /** @description Empty for an HTTPS address. */
+            hostKeys: components["schemas"]["MirrorHostKey"][];
+            /** @description Whether content with a detected credential is copied where somebody allowed it. */
+            includeAllowed: boolean;
+            /**
+             * Format: int64
+             * @description The latest revision of the workspace.
+             */
+            publishedRevision: number;
+            /**
+             * Format: int64
+             * @description The latest revision that the repository has accepted. Zero before the first.
+             */
+            mirroredRevision: number;
+            /**
+             * Format: int64
+             * @description How many revisions the repository lacks.
+             */
+            pendingRevisions: number;
+            /**
+             * Format: date-time
+             * @description When the oldest revision that the repository lacks was published.
+             */
+            behindSince?: string;
+            /** @description The commit that Runtime last confirmed at the end of the branch. */
+            commit?: string;
+            /**
+             * Format: date-time
+             * @description When the repository last accepted a commit.
+             */
+            mirroredAt?: string;
+            /**
+             * Format: date-time
+             * @description When the branch was last found to end with the expected commit.
+             */
+            checkedAt?: string;
+            /** @description How many entries and template versions the newest commit lists without their content, because it holds a credential. */
+            withheldEntries: number;
+            /** @description Failed attempts since the last success. */
+            attempts: number;
+            /** Format: date-time */
+            failingSince?: string;
+            /**
+             * @description Why the latest attempt failed.
+             * @example access_denied
+             */
+            code?: string;
+            /** @description An explanation of the code that quotes nothing from the host. */
+            message?: string;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+            divergence?: components["schemas"]["MirrorDivergence"];
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description `foreign_commits` when somebody else added to the mirror. `history_rewritten` when the expected commit is no longer part of the branch. `revision_ahead` when the repository has revisions that this database lacks, as after restoring a backup. `other_workspace` when the branch mirrors another workspace, and `foreign_repository` when it holds no mirror.
+         * @enum {string}
+         */
+        MirrorDivergenceCode: "foreign_commits" | "history_rewritten" | "revision_ahead" | "other_workspace" | "foreign_repository";
+        MirrorDivergence: {
+            code: components["schemas"]["MirrorDivergenceCode"];
+            /** @description The commit at the end of the branch. Send it back to accept the divergence. */
+            commit: string;
+            expectedCommit?: string;
+            /**
+             * Format: int64
+             * @description The revision that the commit names, if it belongs to a mirror.
+             */
+            revision?: number;
+            /** @description Whether the mirror can continue on top of it. Otherwise choose an empty branch or repository. */
+            acceptable: boolean;
+            /** Format: date-time */
+            detectedAt: string;
+        };
+        MirrorCreate: {
+            url: components["schemas"]["MirrorAddress"];
+            branch?: components["schemas"]["MirrorBranch"];
+            credential: components["schemas"]["MirrorCredentialInput"];
+            hostKeys?: components["schemas"]["MirrorHostKeys"];
+            /**
+             * @description Copy content with a detected credential where somebody allowed it. Needs `secret.declassify` for the whole workspace.
+             * @default false
+             */
+            includeAllowed?: boolean;
+            /**
+             * @description Leave it disabled when a policy governs administration, and propose to enable it.
+             * @default false
+             */
+            enabled?: boolean;
+        };
+        MirrorUpdate: {
+            url?: components["schemas"]["MirrorAddress"];
+            branch?: components["schemas"]["MirrorBranch"];
+            credential?: components["schemas"]["MirrorCredentialInput"];
+            hostKeys?: components["schemas"]["MirrorHostKeys"];
+            /** @description Turning it on needs `secret.declassify` for the whole workspace. */
+            includeAllowed?: boolean;
+            enabled?: boolean;
+        };
+        MirrorAcceptance: {
+            commit: components["schemas"]["MirrorCommit"];
+        };
+        MirrorTestStep: {
+            /** @enum {string} */
+            name: "connect" | "host_key" | "sign_in" | "read" | "write" | "history";
+            /** @enum {string} */
+            outcome: "passed" | "failed" | "skipped";
+            /** @example host_key_mismatch */
+            code?: string;
+            message?: string;
+        };
+        MirrorTest: {
+            passed: boolean;
+            /** @description Whether the branch does not exist yet. Absent when the branch could not be read. */
+            empty?: boolean;
+            steps: components["schemas"]["MirrorTestStep"][];
+        };
+        /** @enum {string} */
+        MirrorOmissionKind: "file" | "patch" | "variable" | "workload" | "template";
+        /**
+         * @description `credential` for content in which a credential was detected, and `allowed_credential` where somebody allowed it but the mirror does not include such content.
+         * @enum {string}
+         */
+        MirrorOmissionReason: "credential" | "allowed_credential";
+        MirrorOmission: {
+            /**
+             * Format: uuid
+             * @description Absent for a version of a template.
+             */
+            entryId?: string;
+            /** Format: uuid */
+            templateId?: string;
+            /** @description The version of the template. */
+            version?: number;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            kind: components["schemas"]["MirrorOmissionKind"];
+            /** @description The path of the entry, or the name of the template. */
+            path: string;
+            reason: components["schemas"]["MirrorOmissionReason"];
+        };
+        MirrorOmissionPage: {
+            items: components["schemas"]["MirrorOmission"][];
+            nextCursor?: string;
+        };
+        /**
+         * @description A `waiting` recovery needs secrets or assets. One that `succeeded` has a draft, or a plan if it is a dry run.
+         * @enum {string}
+         */
+        MirrorRecoveryState: "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+        MirrorRecoveryCreate: {
+            commit?: components["schemas"]["MirrorCommit"];
+            /**
+             * @description Store the plan and change nothing else.
+             * @default true
+             */
+            dryRun?: boolean;
+        };
+        MirrorRecoveryResume: {
+            /**
+             * @description Leave out every entry that needs something missing, and list it as skipped.
+             * @default false
+             */
+            skipMissing?: boolean;
+        };
+        /** @description What the commit says about its origin. */
+        MirrorRecoverySource: {
+            /** Format: uuid */
+            workspaceId: string;
+            name: string;
+            slug: string;
+            /** Format: int64 */
+            revision: number;
+            /** Format: date-time */
+            publishedAt: string;
+            /** @description The version of the repository layout. */
+            format: number;
+        };
+        MirrorRecovery: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            branch: string;
+            /** @description Absent until the repository has been read. */
+            commit?: string;
+            source?: components["schemas"]["MirrorRecoverySource"];
+            dryRun: boolean;
+            state: components["schemas"]["MirrorRecoveryState"];
+            /** @description Why the recovery failed. */
+            code?: string;
+            /** @description An explanation that quotes nothing from the host. */
+            message?: string;
+            /**
+             * Format: uuid
+             * @description The draft with the recovered configuration. Review and publish it as usual.
+             */
+            draftId?: string;
+            total: number;
+            /** @description Secrets and assets that still have to be supplied. */
+            missing: number;
+            applied: number;
+            skipped: number;
+            failed: number;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MirrorRecoveryPage: {
+            items: components["schemas"]["MirrorRecovery"][];
+            nextCursor?: string;
+        };
+        /**
+         * @description `content` is an entry or template version that the repository lists without its content. `datastore` is a binding whose datastore has to be registered again.
+         * @enum {string}
+         */
+        MirrorRecoveryItemKind: "environment" | "scope" | "template" | "entry" | "secret" | "asset" | "content" | "datastore";
+        /**
+         * @description `create` adds it, `match` uses what the workspace already has, `supply` needs a person before the recovery can go on, and `restore` has to be done by hand afterwards. `skip` leaves it out.
+         * @enum {string}
+         */
+        MirrorRecoveryItemAction: "create" | "match" | "supply" | "restore" | "skip";
+        /** @enum {string} */
+        MirrorRecoveryItemStatus: "planned" | "missing" | "applied" | "skipped" | "failed";
+        MirrorRecoveryItem: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["MirrorRecoveryItemKind"];
+            action: components["schemas"]["MirrorRecoveryItemAction"];
+            status: components["schemas"]["MirrorRecoveryItemStatus"];
+            /** @description The name of an object, or the path of an entry. Supply a secret under exactly this name. */
+            name: string;
+            /** @description Where it is held. Empty for the root and for environments. */
+            scopePath: string;
+            /** @description The slug of the environment to which it is limited. */
+            environment?: string;
+            /**
+             * Format: uuid
+             * @description The ID that it had in the mirrored workspace.
+             */
+            sourceId?: string;
+            /**
+             * Format: uuid
+             * @description The scope in this workspace, once it exists. Supply a secret or asset there.
+             */
+            scopeId?: string;
+            /**
+             * Format: uuid
+             * @description The environment in this workspace, once it exists.
+             */
+            environmentId?: string;
+            /**
+             * Format: uuid
+             * @description The object in this workspace, once it exists.
+             */
+            targetId?: string;
+            /** @description The version that the configuration named, or the newest at the time. */
+            version?: number;
+            /** @description The SHA-256 digest that the content of an asset must have. */
+            digest?: string;
+            /**
+             * Format: int64
+             * @description The size of an asset in bytes.
+             */
+            size?: number;
+            /** @description How many entries need this secret or asset. */
+            uses?: number;
+            code?: string;
+            message?: string;
+        };
+        MirrorRecoveryItemPage: {
+            items: components["schemas"]["MirrorRecoveryItem"][];
+            nextCursor?: string;
+        };
     };
     responses: {
         /** @description Request failed */
@@ -13969,6 +14606,7 @@ export interface components {
         ImportPath: string;
         ImportProfilePath: string;
         PanelConnectionPath: string;
+        MirrorRecoveryPath: string;
         PanelImportPath: string;
         TransferPath: string;
         UploadPath: string;
@@ -24974,6 +25612,415 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PanelImportItemPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mirror */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mirror"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createMirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MirrorCreate"];
+            };
+        };
+        responses: {
+            /** @description Mirror */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mirror"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteMirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateMirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MirrorUpdate"];
+            };
+        };
+        responses: {
+            /** @description Mirror */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mirror"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    scanMirrorHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MirrorHostScan"];
+            };
+        };
+        responses: {
+            /** @description Host keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirrorHostKeyList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    testMirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirrorTest"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    syncMirror: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mirror */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mirror"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    acceptMirrorDivergence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MirrorAcceptance"];
+            };
+        };
+        responses: {
+            /** @description Mirror */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mirror"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMirrorOmissions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Omissions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirrorOmissionPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMirrorRecoveries: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recoveries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirrorRecoveryPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createMirrorRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MirrorRecoveryCreate"];
+            };
+        };
+        responses: {
+            /** @description Recovery */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirrorRecovery"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMirrorRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                recoveryId: components["parameters"]["MirrorRecoveryPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recovery */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirrorRecovery"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMirrorRecoveryItems: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["MirrorRecoveryItemKind"];
+                status?: components["schemas"]["MirrorRecoveryItemStatus"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                recoveryId: components["parameters"]["MirrorRecoveryPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirrorRecoveryItemPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    executeMirrorRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                recoveryId: components["parameters"]["MirrorRecoveryPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recovery */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirrorRecovery"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    resumeMirrorRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                recoveryId: components["parameters"]["MirrorRecoveryPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MirrorRecoveryResume"];
+            };
+        };
+        responses: {
+            /** @description Recovery */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirrorRecovery"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelMirrorRecovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                recoveryId: components["parameters"]["MirrorRecoveryPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recovery */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MirrorRecovery"];
                 };
             };
             default: components["responses"]["Error"];

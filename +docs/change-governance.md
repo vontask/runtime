@@ -201,6 +201,8 @@ An `administration` policy covers these changes at its scope, beneath it, and ab
 - handing external backups over to Runtime's retention;
 - enabling, disabling, or deleting an audit destination;
 - enabling, disabling, or deleting a webhook, and changing the events that an enabled one gets;
+- enabling, disabling, redirecting, or deleting a [Git mirror](git-mirroring.md), and including
+  allowed credentials in it;
 - moving, archiving, restoring, or deleting a scope.
 
 Without such a policy they are made directly, except that these changes of a scope always take every policy of any kind
