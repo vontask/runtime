@@ -368,6 +368,24 @@ take credentials from files or the environment, and would resolve and dial addre
 is maintained, written in Go, and works over transports that Runtime supplies. It is slower with large histories, which
 matters little here, because Runtime reads only the last commit of a branch and writes new ones from the database.
 
+**Plugin backends are WebAssembly inside the server.** Native child processes would share the server's user, network,
+environment and master key file and need a build for each platform, while containers need an engine the server does not
+have. One `.wasm` runs on every platform with no authority beyond host calls, and the server remains one static binary
+on a read-only root file system. The cost is an ABI boundary and explicit limits for memory, time, calls and storage.
+
+**Dashboard parts run in sandboxed frames.** Grafana loads plugins into its own page. Runtime controls production
+machines, so a part has an opaque origin, no session or cookie access, and reaches the dashboard only through validated
+messages and one server endpoint. The cost is less styling freedom and a bridge that every part must use.
+
+**Plugins act as their own principals, intersected with the person.** A plugin calling the API on somebody's behalf
+could otherwise become a confused deputy. The effective permission is the intersection of the plugin's approved
+permissions and the caller's own, and the audit record names both. Installation administration and secret-disclosing
+permissions cannot be requested.
+
+**Package archives live in PostgreSQL.** A writable directory would break the read-only root file system and be
+invisible to other servers. Chunked archives in the database travel with a backup and a restored update, at the cost of
+database space and read amplification for large archives.
+
 ## Open questions
 
 - How an operator's declaration that a machine is lost is confirmed, and what happens if that machine returns.
