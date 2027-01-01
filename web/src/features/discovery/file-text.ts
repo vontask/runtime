@@ -4,6 +4,7 @@ import type {StatusTone} from "@/ui/status";
 
 export type FoundFile = Schema<"DiscoveredFile">;
 export type FoundState = Schema<"DiscoveredState">;
+type AdoptionState = Schema<"DiscoveredAdoptionState">;
 
 type Permit = (permission: Permission, place: Place) => boolean;
 
@@ -23,16 +24,24 @@ export const FILE_STATES: Readonly<Record<FoundState, StateText>> = {
 interface ViewText {
     readonly label: string;
     readonly states: readonly FoundState[];
+    /** Keeps files only whose automatic adoption has one of these states. */
+    readonly adoption?: readonly AdoptionState[];
     readonly empty: string;
 }
 
-export type FileView = "candidate" | "imported" | "dismissed" | "all";
+export type FileView = "candidate" | "held" | "imported" | "dismissed" | "all";
 
 export const FILE_VIEWS: Readonly<Record<FileView, ViewText>> = {
     candidate: {
         label: "Undecided",
         states: ["candidate"],
         empty: "No unmanaged file waits for a decision here.",
+    },
+    held: {
+        label: "Held back",
+        states: ["candidate"],
+        adoption: ["held", "rejected"],
+        empty: "No file that a policy imports automatically is held back here.",
     },
     imported: {
         label: "Imported",
@@ -83,6 +92,26 @@ const UPLOADS: Readonly<Record<Schema<"DiscoveredUpload">["state"], string>> = {
 /** Why a file has to wait, or what stands in the way of its content. */
 export function explainFile(file: Pick<FoundFile, "withheld" | "content" | "upload">): string | undefined {
     return file.upload === undefined ? explainWithheld(file) : UPLOADS[file.upload.state];
+}
+
+const ADOPTIONS: Readonly<Record<AdoptionState, string>> = {
+    waiting: "A policy imports this file automatically.",
+    held: "A policy would import this file automatically, but it was held back.",
+    proposed: "A policy imported this file automatically, and the proposal awaits a review.",
+    published: "A policy imported this file automatically.",
+    rejected: "The proposal with this file was rejected. Other content will be proposed again.",
+};
+
+/** What became of an automatic import, for a file that a policy asks for. */
+export function explainAdoption({adoption}: Pick<FoundFile, "adoption">): string | undefined {
+    if (adoption === undefined) {
+        return undefined;
+    }
+
+    const {state, message} = adoption;
+    const reason: string = message === undefined || state === "rejected" ? "" : ` ${message}`;
+
+    return ADOPTIONS[state] + reason;
 }
 
 /** Whether an import has something to take over, either collected text or a digest that names an asset. */

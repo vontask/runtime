@@ -25,8 +25,14 @@ var drifts = view[client.LoopChange]{
 			author = item.Origin.Actor.Name
 		}
 
+		path := item.Path
+
+		if item.Successor != nil {
+			path += " -> " + item.Successor.Path
+		}
+
 		return []string{
-			item.ID.String(), item.Path, item.InstanceName, string(item.Form), string(item.State), optional(item.Reason),
+			item.ID.String(), path, item.InstanceName, string(item.Form), string(item.State), optional(item.Reason),
 			string(item.Policy.Mode) + ", " + string(item.Policy.Drift), author, number(item.Count),
 			moment(item.LatestAt), optional(item.Revision), optional(item.Message),
 		}

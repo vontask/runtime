@@ -14,6 +14,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
+	inventories "github.com/vontask/runtime/internal/control/discovery"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
@@ -89,10 +90,21 @@ func (handler *Handler) claimTarget(ctx context.Context, wanted *target) (*claim
 							SELECT 1 FROM loop_changes c WHERE c.application_id = t.application_id
 								AND c.environment_id = t.environment_id AND c.current AND c.state IN ('observed', 'pending',
 								'held', 'conflict', 'proposed', 'suppressed')
+							UNION ALL
+							SELECT 1 FROM instances i JOIN discovery_files f ON f.instance_id = i.id
+							WHERE i.application_id = t.application_id AND i.environment_id = t.environment_id
+								AND f.adoption IN ('waiting', 'held', 'proposed')
 						)) OR EXISTS (
 							SELECT 1 FROM loop_changes c JOIN proposals p ON p.id = c.proposal_id
 							WHERE c.application_id = t.application_id AND c.environment_id = t.environment_id
 								AND c.state = 'proposed' AND p.state <> 'open'
+							UNION ALL
+							SELECT 1 FROM instances i JOIN discovery_files f ON f.instance_id = i.id
+							JOIN proposals p ON p.draft_id = f.adoption_draft_id
+							WHERE i.application_id = t.application_id AND i.environment_id = t.environment_id
+								AND f.adoption = 'proposed' AND p.state <> 'open' AND NOT EXISTS (
+									SELECT 1 FROM proposals o WHERE o.draft_id = p.draft_id AND o.state = 'open'
+								)
 						) OR (t.suspended_at IS NOT NULL AND EXISTS (
 							SELECT 1 FROM deployments d WHERE d.application_id = t.application_id
 								AND d.environment_id = t.environment_id AND d.state = 'succeeded'
@@ -235,7 +247,9 @@ func (handler *Handler) reconcileTarget(ctx context.Context, claim claim) (time.
 	}
 
 	if suspended {
-		return time.Time{}, handler.holdAll(ctx, claim, changes)
+		return time.Time{}, errors.Join(
+			handler.holdAll(ctx, claim, changes), handler.requestUploads(ctx, claim.target, plan{}),
+		)
 	}
 
 	waiting, next, err := handler.advanceChoices(ctx, claim, uuid.Nil)
@@ -289,10 +303,20 @@ func (handler *Handler) reconcileTarget(ctx context.Context, claim claim) (time.
 			return err
 		}
 
-		return handler.requestSecrets(ctx, tx, planned.requests)
+		if err := handler.requestSecrets(ctx, tx, planned.requests); err != nil {
+			return err
+		}
+
+		target := claim.target
+
+		return inventories.RecordAdoptions(ctx, tx, target.workspace, target.destination(), planned.rulings)
 	})
 
 	if err != nil {
+		return time.Time{}, err
+	}
+
+	if err := handler.requestUploads(ctx, claim.target, planned); err != nil {
 		return time.Time{}, err
 	}
 
@@ -384,7 +408,7 @@ type outcome struct {
 	decision *generated.ProposalState
 }
 
-// absorbDrafts carries the result of every draft over to the changes in it. It also completes what a server that
+// absorbDrafts carries the result of every draft over to the changes and files in it. It also completes what a server that
 // stopped after creating or publishing a draft did not record.
 func (handler *Handler) absorbDrafts(ctx context.Context, tx pgx.Tx, target target) error {
 	const statement = `
@@ -421,7 +445,7 @@ func (handler *Handler) absorbDrafts(ctx context.Context, tx pgx.Tx, target targ
 		}
 	}
 
-	return nil
+	return inventories.AbsorbDrafts(ctx, tx, target.workspace, target.destination())
 }
 
 func (handler *Handler) absorbDraft(ctx context.Context, tx pgx.Tx, target target, outcome outcome) error {
@@ -584,7 +608,7 @@ func (handler *Handler) reviewSuspension(ctx context.Context, tx pgx.Tx, target 
 	)
 }
 
-// holdAll keeps every change of a suspended target back and withdraws Loop's own proposal.
+// holdAll keeps every change and new file of a suspended target back and withdraws Loop's own proposal.
 func (handler *Handler) holdAll(ctx context.Context, claim claim, changes []change) error {
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		if err := claim.hold(ctx, tx); err != nil {
@@ -612,7 +636,11 @@ func (handler *Handler) holdAll(ctx context.Context, claim claim, changes []chan
 			return err
 		}
 
-		return handler.moveAll(ctx, tx, moves)
+		if err := handler.moveAll(ctx, tx, moves); err != nil {
+			return err
+		}
+
+		return inventories.SuspendAdoptions(ctx, tx, claim.target.workspace, claim.target.destination())
 	})
 }
 
@@ -656,21 +684,23 @@ func findOwn(
 
 func (handler *Handler) entrust(ctx context.Context, target target, items []item) context.Context {
 	contributors := map[string][]uuid.UUID{}
-
-	for _, change := range listChanges(items) {
-		contributors[change.Path] = append(contributors[change.Path], change.Instance)
-	}
-
 	variables := map[string]string{}
+	files := map[string]bool{}
 
 	for _, item := range items {
+		item.contribute(contributors)
+
+		for _, offer := range item.offers {
+			files[offer.Path] = true
+		}
+
 		for _, adopted := range item.adoptions {
 			variables[adopted.name] = item.path
 		}
 	}
 
 	return configuration.Entrust(ctx, mandate{
-		handler: handler, target: target, instances: contributors, variables: variables,
+		handler: handler, target: target, instances: contributors, variables: variables, files: files,
 	})
 }
 
@@ -733,7 +763,7 @@ func permanent(err error) bool {
 		(refused.Status == http.StatusForbidden || refused.Status == http.StatusUnprocessableEntity)
 }
 
-// refuseItems holds changes that publication found a fault with which the evaluation could not see.
+// refuseItems holds changes and files that publication found a fault with which the evaluation could not see.
 func (handler *Handler) refuseItems(ctx context.Context, claim claim, items []item, failure error) error {
 	var refused *fault.Error
 
@@ -761,7 +791,11 @@ func (handler *Handler) refuseItems(ctx context.Context, claim claim, items []it
 			}}
 		}
 
-		return handler.moveAll(ctx, tx, moves)
+		if err := handler.moveAll(ctx, tx, moves); err != nil {
+			return err
+		}
+
+		return refuseFiles(ctx, tx, claim.target, items, detain(refused.Code, refused.Message))
 	})
 }
 
@@ -829,7 +863,7 @@ func (handler *Handler) proposeRest(ctx context.Context, claim claim, items []it
 }
 
 // composeItems writes the items to Loop's draft in a state, and creates an open one if there is none. It returns zero
-// when a change was overtaken.
+// when a change or file was overtaken.
 func (handler *Handler) composeItems(
 	ctx context.Context,
 	claim claim,
@@ -889,12 +923,28 @@ func (handler *Handler) composeItems(
 			return err
 		}
 
+		assigned, err := inventories.AssignOffers(
+			ctx, tx, target.workspace, target.destination(), draft, listOffers(items),
+		)
+
+		if err != nil {
+			return err
+		}
+
+		if !assigned {
+			return errOvertaken
+		}
+
 		if state == generated.Submitted {
 			return handler.proposals.ExtendProposal(ctx, tx, target.workspace, draft)
 		}
 
 		return nil
 	})
+
+	if errors.Is(err, errOvertaken) {
+		return uuid.Nil, handler.repeatTarget(ctx, claim)
+	}
 
 	if err != nil || draft == uuid.Nil {
 		return uuid.Nil, err
@@ -917,9 +967,24 @@ func (handler *Handler) composeItems(
 				change.State = waiting.state
 			}
 		}
+
+		for index := range item.offers {
+			item.offers[index].Adoption.Draft = draft
+		}
 	}
 
 	return draft, nil
+}
+
+// repeatTarget makes a target due again at once, after something changed that nobody reports to Loop.
+func (handler *Handler) repeatTarget(ctx context.Context, claim claim) error {
+	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := claim.hold(ctx, tx); err != nil {
+			return err
+		}
+
+		return touchTarget(ctx, tx, claim.target, 0)
+	})
 }
 
 func (handler *Handler) composeDraft(
@@ -940,7 +1005,6 @@ func (handler *Handler) composeDraft(
 		return uuid.Nil, fmt.Errorf("read name of target: %w", err)
 	}
 
-	changes := listChanges(items)
 	stages, err := reserveSecrets(ctx, tx, target, items)
 
 	if err != nil {
@@ -952,8 +1016,8 @@ func (handler *Handler) composeDraft(
 		Title:      truncate("Live changes of "+title, 200),
 		Changes:    listEntries(items),
 		Stages:     stages,
-		Authors:    authors(changes),
-		Provenance: provenance(changes, digestItems(items)),
+		Authors:    authors(items),
+		Provenance: provenance(items),
 	})
 
 	if err != nil {

@@ -186,6 +186,9 @@ export const LOOP_SCREENS: readonly Screen[] = [
             await page.getByLabel("Reason").fill("The key was replaced after the audit.");
         },
     },
+    {name: "loop-change-binary", path: changePath(loop.rebuilt), overrides: LOOPED},
+    {name: "loop-change-binary-failed", path: changePath(loop.failing), overrides: LOOPED},
+    {name: "loop-change-replacement", path: changePath(loop.upgraded), overrides: LOOPED},
     {name: "loop-change-withheld", path: changePath(loop.secretive), overrides: LOOPED},
     {
         name: "loop-change-missing",
@@ -228,6 +231,14 @@ export const LOOP_SCREENS: readonly Screen[] = [
         overrides: LOOPED,
         act: async (page: Page): Promise<void> => {
             await page.getByRole("button", {name: "plugins/bridge/id_ed25519", exact: true}).click();
+        },
+    },
+    {
+        name: "discovery-preview-held",
+        path: `${base}/loop/files?state=held`,
+        overrides: LOOPED,
+        act: async (page: Page): Promise<void> => {
+            await page.getByRole("button", {name: loop.heldFile.path, exact: true}).click();
         },
     },
     {
@@ -300,6 +311,17 @@ export const LOOP_SCREENS: readonly Screen[] = [
         act: async (page: Page): Promise<void> => {
             await page.getByLabel("Test a path").fill("plugins/bridge/config.yaml");
             await page.getByLabel("Test a path").scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "policy-loop-adoption",
+        path: `${base}/policies/${uuid("policy/loop")}`,
+        overrides: LOOPED,
+        act: async (page: Page): Promise<void> => {
+            const effect = page.getByLabel("What happens to matching files").first();
+
+            await effect.selectOption("adopt");
+            await effect.scrollIntoViewIfNeeded();
         },
     },
     {name: "policy-loop-direct", path: `${base}/policies/${uuid("policy/loop/north")}`, overrides: LOOPED},

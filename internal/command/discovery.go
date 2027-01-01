@@ -16,11 +16,23 @@ import (
 
 var discoveries = view[client.DiscoveredFile]{
 	titles: []string{
-		"ID", "INSTANCE", "PATH", "SIZE", "STATE", "WITHHELD", "CONTENT", "SAME ON", "MODIFIED", "LAST FOUND", "DRAFT ID",
+		"ID", "INSTANCE", "PATH", "SIZE", "STATE", "ADOPTION", "WITHHELD", "CONTENT", "SAME ON", "MODIFIED", "LAST FOUND",
+		"DRAFT ID",
 	},
 	row: func(item client.DiscoveredFile) []string {
+		adoption := ""
+
+		if item.Adoption != nil {
+			adoption = string(item.Adoption.State)
+
+			if item.Adoption.Code != nil {
+				adoption += ": " + *item.Adoption.Code
+			}
+		}
+
 		return []string{
-			item.ID.String(), item.InstanceName, item.Path, number(item.Size), string(item.State), optional(item.Withheld),
+			item.ID.String(), item.InstanceName, item.Path, number(item.Size), string(item.State), adoption,
+			optional(item.Withheld),
 			answer(item.Content), number(item.Instances), moment(item.ModifiedAt), moment(item.LatestAt),
 			optional(item.DraftID),
 		}
@@ -118,7 +130,7 @@ func (cli *console) discovery() *cobra.Command {
 func (cli *console) discoveredList() *cobra.Command {
 	var input sieve
 	var path string
-	var states []string
+	var states, adoptions []string
 
 	cmd := listed(cli, "files", "List discovered files, newest first.", 0, discoveries,
 		func(ctx context.Context, _ []string) (pager, error) {
@@ -153,6 +165,16 @@ func (cli *console) discoveredList() *cobra.Command {
 				params.State = &kept
 			}
 
+			if len(adoptions) > 0 {
+				kept := make([]client.DiscoveredAdoptionState, len(adoptions))
+
+				for index, adoption := range adoptions {
+					kept[index] = client.DiscoveredAdoptionState(adoption)
+				}
+
+				params.Adoption = &kept
+			}
+
 			return func(limit *int, cursor *string) (*http.Response, error) {
 				params.Limit, params.Cursor = limit, cursor
 
@@ -164,6 +186,10 @@ func (cli *console) discoveredList() *cobra.Command {
 
 	cmd.Flags().StringVar(&path, "path", "", "only paths that contain this text")
 	cmd.Flags().StringSliceVar(&states, "state", nil, "candidate, imported, dismissed, managed, or gone, repeatable")
+	cmd.Flags().StringSliceVar(
+		&adoptions, "adoption", nil,
+		"only files that policy asks to adopt: waiting, held, proposed, published, or rejected, repeatable",
+	)
 
 	return cmd
 }

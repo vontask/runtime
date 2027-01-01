@@ -301,9 +301,11 @@ placed using only public interfaces.
 - [x] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
 - [x] Reviewed adoption of discovered files, from the search of an agent to a release that owns them. A binary is requested
   for asset storage first, and files with credentials are refused
-- [ ] Automatic adoption of new files where policy asks for it
-- [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works, agents offer the files that their
-  policy bundle asks for, and the import of a discovered file requests an upload. No Loop change does
+- [x] Automatic adoption of new files where policy asks for it, from a running agent to a deployment. New files with
+  credentials always wait for a person
+- [x] Changed and discovered binaries in asset storage. Agents upload the files that their policy bundle asks for, for a
+  changed binary as well as for the import or adoption of a discovered one. A version under a new file name is proposed
+  as one replacement. An end-to-end test covers a changed binary, and integration tests cover the other cases
 - [ ] **Partial:** Adoption of detected credentials as secrets, with references left in the configuration. Policies with
   `credentials: adopt` do it for structured and dedicated files, from a running agent to the published revision.
   Discovered files with credentials cannot be adopted yet

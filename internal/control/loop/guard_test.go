@@ -332,7 +332,7 @@ func TestContentExpiresAfterADecision(t *testing.T) {
 func TestBinaryWaitsForItsUpload(t *testing.T) {
 	f := newFixture(t)
 
-	f.policy(t, generated.LoopDirect)
+	f.policy(t, generated.LoopDirect, binaries)
 	f.manage(t, "mods/tool.jar", "released")
 
 	observed := f.observation(t, f.instances[0], nil)

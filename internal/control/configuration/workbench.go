@@ -55,6 +55,9 @@ type OwnedEntry struct {
 
 	Patch []byte
 
+	// Asset is nil unless the entry is one.
+	Asset *uuid.UUID
+
 	Include []uuid.UUID
 
 	Exclude []uuid.UUID
@@ -134,6 +137,19 @@ func (trial Trial) ReadFile(path string) (SourceFile, bool) {
 	return trial.snapshot.readFile(trial.after.result, path)
 }
 
+// ListAssets returns the paths of the published files that are assets.
+func (bench *Workbench) ListAssets() []string {
+	paths := []string{}
+
+	for _, file := range bench.before.result.Manifest.Files {
+		if file.Asset {
+			paths = append(paths, file.Path)
+		}
+	}
+
+	return paths
+}
+
 func (snapshot *snapshot) readFile(result resolve.Result, path string) (SourceFile, bool) {
 	for _, file := range result.Manifest.Files {
 		if file.Path != path {
@@ -177,6 +193,7 @@ func (bench *Workbench) ReadEntry(
 		Executable: found.executable,
 		Template:   found.template,
 		Patch:      found.patch,
+		Asset:      found.asset.id,
 		Include:    found.include,
 		Exclude:    found.exclude,
 		Revision:   *found.revision,
@@ -293,6 +310,12 @@ func (bench *Workbench) TryChanges(
 
 		if err != nil {
 			return Trial{}, err
+		}
+
+		if parsed.asset.id != nil {
+			if err := parsed.asset.describe(ctx, source, drafted.workspace); err != nil {
+				return Trial{}, err
+			}
 		}
 
 		parsed.change = new(uuid.New())

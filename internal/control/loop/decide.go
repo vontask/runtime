@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
@@ -460,10 +461,28 @@ func (handler *Handler) carryChanges(
 	claim claim,
 	changes []change,
 ) error {
-	items, settled, err := handler.prepareDecision(ctx, decided, claim.target, changes)
+	items, settled, wishes, err := handler.prepareDecision(ctx, decided, claim.target, changes)
 
 	if err != nil {
 		return decided.fail(changes, err)
+	}
+
+	stored, err := handler.requestChosen(ctx, decided, wishes)
+
+	if err != nil {
+		return err
+	}
+
+	if stored {
+		for _, wish := range wishes {
+			delete(decided.verdicts, wish.Reference)
+		}
+
+		items, settled, _, err = handler.prepareDecision(ctx, decided, claim.target, changes)
+
+		if err != nil {
+			return decided.fail(changes, err)
+		}
 	}
 
 	if len(items) == 0 {
@@ -547,8 +566,10 @@ func (handler *Handler) prepareDecision(
 	decided *decision,
 	target target,
 	changes []change,
-) ([]item, []move, error) {
+) ([]item, []move, []assets.Wish, error) {
 	items, settled := []item{}, []move{}
+
+	var wishes []assets.Wish
 
 	err := handler.readStage(ctx, func(tx pgx.Tx) error {
 		groups, err := chooseGroups(ctx, tx, decided, target, changes)
@@ -560,6 +581,10 @@ func (handler *Handler) prepareDecision(
 		evaluator, err := openEvaluator(ctx, tx, target, true)
 
 		if err != nil {
+			return err
+		}
+
+		if err := evaluator.readUploads(ctx, handler, changes); err != nil {
 			return err
 		}
 
@@ -595,6 +620,7 @@ func (handler *Handler) prepareDecision(
 		}
 
 		refused := plan{}
+		wishes = evaluator.wishes
 
 		items, err = evaluator.assessTogether(ctx, &refused, items)
 
@@ -605,7 +631,7 @@ func (handler *Handler) prepareDecision(
 		return err
 	})
 
-	return items, settled, err
+	return items, settled, wishes, err
 }
 
 // chooseGroups returns the changes that may be carried out by path, and answers for the others.

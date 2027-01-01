@@ -20,6 +20,7 @@ import {Status} from "@/ui/status";
 
 import {
     canPreview,
+    explainAdoption,
     explainFile,
     FILE_STATES,
     FILE_VIEWS,
@@ -62,8 +63,15 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
     const [task, setFileTask] = useState<Task>();
     const [shown, setShownFile] = useState<FoundFile>();
     const view: FileView = readFileView(state);
-    const {states, empty} = FILE_VIEWS[view];
-    const query = useInfiniteQuery(discoveredFilesQuery(id, {...place, path: search, state: states}));
+    const {states, adoption, empty} = FILE_VIEWS[view];
+
+    const query = useInfiniteQuery(discoveredFilesQuery(id, {
+        ...place,
+        path: search,
+        state: states,
+        adoption,
+    }));
+
     const files: readonly FoundFile[] = query.data?.pages.flatMap(page => page.items) ?? [];
     const choices: readonly FoundFile[] = files.filter(file => listFileActions(file, can).length > 0);
     const chosen: readonly FoundFile[] = choices.filter(file => marked.has(file.id));
@@ -103,7 +111,7 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
             {query.isSuccess && files.length === 0 && (
                 <p className="max-w-2xl py-2 text-ink-mute">
                     {limited ? "No file matches these filters." : empty}
-                    {!limited && view !== "dismissed" && (
+                    {!limited && view !== "dismissed" && view !== "held" && (
                         " Discovery only searches where a Loop policy has rules for it."
                     )}
                 </p>
@@ -195,7 +203,7 @@ function FileRow({file, hidden, selectable, marked, onMark, onOpen}: RowProps): 
     const {slug, findEnvironment} = useWorkspace();
     const {path, size, state, instanceId, instanceName, instances, modifiedAt, draftId} = file;
     const {label, tone} = FILE_STATES[state];
-    const note: string | undefined = state === "candidate" ? explainFile(file) : undefined;
+    const note: string | undefined = explainAdoption(file) ?? (state === "candidate" ? explainFile(file) : undefined);
 
     return (
         <tr>

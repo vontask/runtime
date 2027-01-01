@@ -232,11 +232,15 @@ func New(
 	})
 
 	live = loop.NewHandler(pool, loop.Options{
-		Drafts: drafts, Proposals: rulers, Bundles: mandates, Vault: vault, Resolver: governance.ResolveLoop,
-		Logger: logger,
+		Drafts: drafts, Proposals: rulers, Bundles: mandates, Vault: vault, Uploads: content,
+		Inventories: inventories, Resolver: governance.ResolveLoop, Logger: logger,
 	})
 
 	mandates.Register(live)
+
+	content.Notify(live)
+
+	inventories.Notify(live)
 
 	domains := handlers{
 		identityHandler:   identities,

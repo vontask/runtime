@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -33,17 +31,11 @@ const (
 
 	codeUpload = "needs_upload"
 
-	// holder marks the uploads that discovery asked for.
-	holder = "discovery"
-
-	nameLimit = 100
+	// Holder marks the uploads that discovery asked for. Each refers to the file that needs the content.
+	Holder = "discovery"
 )
 
-var (
-	unsuitable = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
-
-	errUnused = errors.New("no file belongs into the draft")
-)
+var errUnused = errors.New("no file belongs into the draft")
 
 // slot is where an imported file belongs. The environment is zero for a file of every environment.
 type slot struct {
@@ -453,6 +445,11 @@ func (handler *Handler) pack(
 		return handler.summon(ctx, tx, work, file, scope)
 	}
 
+	return handler.unwrap(ctx, file)
+}
+
+// unwrap returns the collected text of a file, or why it cannot be imported.
+func (handler *Handler) unwrap(ctx context.Context, file *stored) (*parcel, *fault.Error, error) {
 	held, err := handler.open(ctx, file)
 
 	if err != nil {
@@ -502,9 +499,9 @@ func (handler *Handler) summon(
 	// What a refused request has written is undone.
 	err := pgx.BeginFunc(ctx, tx, func(step pgx.Tx) (err error) {
 		errand, err = handler.uploads.RequestContent(ctx, step, assets.Wish{
-			Workspace: work.workspace, Holder: holder, Reference: file.id, Instance: file.spot.instance,
+			Workspace: work.workspace, Holder: Holder, Reference: file.id, Instance: file.spot.instance,
 			Placement: file.placement, Path: file.path, Digest: *file.digest, Size: file.size, Scope: scope,
-			Name: nameAsset(file.path),
+			Name: assets.DeriveName(file.path),
 		})
 
 		return err
@@ -531,17 +528,6 @@ func (handler *Handler) summon(
 	return nil, fault.Conflict(
 		codeUpload, "The file is on its way to asset storage. Import it again once it has arrived there.",
 	), nil
-}
-
-// nameAsset turns the last segment of a path into a name that an asset can have.
-func nameAsset(name string) string {
-	name = strings.TrimLeft(unsuitable.ReplaceAllString(path.Base(name), "-"), "._-")
-
-	if name == "" {
-		return "file"
-	}
-
-	return name[:min(len(name), nameLimit)]
 }
 
 func (parcel *parcel) agrees(other *parcel) bool {

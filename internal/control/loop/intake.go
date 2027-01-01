@@ -229,7 +229,8 @@ func (handler *Handler) prepareReport(ctx context.Context, tx pgx.Tx, report *re
 	report.policy = policies[place]
 
 	carries := slices.ContainsFunc(report.Changes, func(found protocol.Change) bool {
-		return len(found.Content) > 0 || len(found.Patch) > 0
+		return len(found.Content) > 0 || len(found.Patch) > 0 || found.Form == protocol.FormAsset ||
+			found.Successor != nil
 	})
 
 	if !carries {
@@ -370,7 +371,7 @@ func (handler *Handler) storeChange(
 		return false, err
 	}
 
-	rule := chooseRule(report.policy, found.Path)
+	rule := weighRule(report.policy, row)
 
 	row.Policy = rule.policy
 	row.PolicyVersion = rule.version
@@ -385,8 +386,10 @@ func (handler *Handler) storeChange(
 			return false, nil
 		}
 
-		if row.Digest == former.Digest && (row.Form == former.Form || former.Purged != nil) {
-			return handler.repeatChange(ctx, tx, former, row)
+		same := row.Digest == former.Digest && equalPointers(row.Successor, former.Successor)
+
+		if same && (row.Form == former.Form || former.Purged != nil) {
+			return handler.repeatChange(ctx, tx, former, row, rule)
 		}
 
 		replaced := verdict{
@@ -441,7 +444,7 @@ func initialState(row change, rule rule) (generated.LoopState, *string) {
 		return generated.LoopWithheld, &row.Withheld[0].Reason
 	}
 
-	if rule.eligible() {
+	if rule.accepts(row) {
 		return generated.LoopPending, nil
 	}
 
@@ -491,6 +494,10 @@ func describeChange(report report, file release.File, found protocol.Change) cha
 		}
 	}
 
+	if found.Form == protocol.FormMissing && found.Successor != nil && report.succeeds(file, *found.Successor) {
+		row.Successor = found.Successor
+	}
+
 	for _, finding := range found.Findings {
 		if validFinding(finding) {
 			row.Findings = append(row.Findings, finding)
@@ -526,6 +533,12 @@ func describeChange(report report, file release.File, found protocol.Change) cha
 		reason = "asset"
 	}
 
+	if row.Form == generated.LoopFormAsset && reason == "" {
+		if _, protected := report.detector.Name(row.Path); protected {
+			reason = "credential"
+		}
+	}
+
 	if reason != "" {
 		row.withhold(reason)
 	}
@@ -548,9 +561,15 @@ func (change *change) identify() string {
 		return change.Digest
 	}
 
-	return release.HashContent(slices.Concat(
+	identity := slices.Concat(
 		[]byte(string(change.Form)+"\n"), change.Patch, change.Content, fmt.Appendf(nil, "\n%t", change.Executable),
-	))
+	)
+
+	if change.Successor != nil {
+		identity = append(identity, encode(change.Successor)...)
+	}
+
+	return release.HashContent(identity)
 }
 
 // validFinding accepts only what a description may contain, so that a value never arrives in place of one.
@@ -662,9 +681,10 @@ func insertChange(ctx context.Context, tx pgx.Tx, row change) error {
 		INSERT INTO loop_changes (id, workspace_id, application_id, environment_id, instance_id, placement, release_id,
 			path, form, digest, baseline, size, executable, template, payload, patch, content, withheld, first_at,
 			latest_at, count, received_at, origin_kind, session_id, actor_kind, actor_id, actor_name, policy_id,
-			policy_version, mode, drift, action, due_at, state, reason, message, findings, ancestor_id, updated_at)
+			policy_version, mode, drift, action, due_at, state, reason, message, findings, ancestor_id, successor,
+			updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
-			$23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $22)`
+			$23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $22)`
 
 	var patch *json.RawMessage
 
@@ -678,6 +698,7 @@ func insertChange(ctx context.Context, tx pgx.Tx, row change) error {
 		patch, row.Content, row.Withheld, row.First, row.Latest, row.Count, row.Received, row.OriginKind, row.Session,
 		row.ActorKind, row.ActorID, row.ActorName, row.Policy, row.PolicyVersion, row.Mode, row.Drift, row.Action,
 		row.Due, row.State, row.Reason, row.Message, row.Findings, row.Ancestor,
+		row.Successor,
 	)
 
 	if err != nil {
@@ -726,7 +747,13 @@ func (handler *Handler) identifyAuthor(ctx context.Context, tx pgx.Tx, row *chan
 	return nil
 }
 
-func (handler *Handler) repeatChange(ctx context.Context, tx pgx.Tx, former change, row change) (bool, error) {
+func (handler *Handler) repeatChange(
+	ctx context.Context,
+	tx pgx.Tx,
+	former change,
+	row change,
+	rule rule,
+) (bool, error) {
 	const repeat = `
 		UPDATE loop_changes SET latest_at = greatest(latest_at, $2), count = greatest(count, $3), action = $4, due_at = $5,
 			placement = $6, policy_id = $7, policy_version = $8, mode = $9, drift = $10
@@ -770,7 +797,6 @@ func (handler *Handler) repeatChange(ctx context.Context, tx pgx.Tx, former chan
 		relevant = former.open()
 	}
 
-	rule := rule{mode: row.Mode}
 	restored := deref(row.Action) == generated.DriftRestore
 	ctx = access.Attach(ctx, principal)
 

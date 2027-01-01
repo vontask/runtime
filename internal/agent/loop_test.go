@@ -855,6 +855,44 @@ func TestAssetsNeedTheirRule(t *testing.T) {
 	}
 }
 
+// An asset that somebody installed in another version under a new name is one change, which restoring would undo by half.
+// Anything that could be a coincidence is not taken for one.
+func TestReplacedAssetNamesItsSuccessor(t *testing.T) {
+	r := newRig(t)
+	policy := rule(protocol.LoopDirect, protocol.DriftRestore)
+	policy.Assets = true
+	r.issue(1, ruled(policy))
+	r.start()
+	source := r.release("r1", "one", "PK\x00one")
+	r.alter(source, func(file *release.File) { file.Path, file.Asset, file.Template = "tool-1.0.jar", true, false })
+	succeed(t, r.deploy("o1", source))
+	r.inUse(1)
+	r.edit("other-1.1.jar", "PK\x00other")
+	r.edit("tool-1.1.jar", "PK\x00two")
+	if err := os.Remove(r.path("tool-1.0.jar")); err != nil {
+		t.Fatal(err)
+	}
+	want := protocol.Successor{Path: "tool-1.1.jar", Digest: release.HashContent([]byte("PK\x00two")), Size: 6}
+	change := r.change("tool-1.0.jar", anything)
+	if change.Form != protocol.FormMissing || change.Successor == nil {
+		t.Fatalf("change = %+v", change)
+	}
+	// Windows has no executable bit to read.
+	if want.Executable = change.Successor.Executable; *change.Successor != want {
+		t.Fatalf("successor = %+v", change.Successor)
+	}
+	r.pass(time.Minute)
+	if _, err := os.Stat(r.path("tool-1.0.jar")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the old version came back beside the new one: %v", err)
+	}
+	r.edit("tool-1.1.jar", "PK\x00three")
+	r.change("tool-1.0.jar", func(change protocol.Change) bool {
+		return change.Successor != nil && change.Successor.Digest == release.HashContent([]byte("PK\x00three"))
+	})
+	r.edit("tool-1.2.jar", "PK\x00four")
+	r.change("tool-1.0.jar", func(change protocol.Change) bool { return change.Successor == nil })
+}
+
 // A bundle asks for live files as soon as it is in use, also when the agent reads it from its disk after a restart. One
 // that does not verify asks for nothing.
 func TestBundleAsksForUploads(t *testing.T) {

@@ -131,7 +131,7 @@ interface FactProps {
     readonly children: ReactNode;
 }
 
-function FactRow({label, children}: FactProps): ReactElement {
+export function FactRow({label, children}: FactProps): ReactElement {
     return (
         <div className="grid gap-x-6 border-b border-rule py-2 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]">
             <dt className="text-ink-mute">{label}</dt>

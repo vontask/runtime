@@ -22,4 +22,4 @@ somebody decides.
 A change to a value that a mandatory setting of a group or the workspace fixes is held. Loop always writes to the
 application and never changes a group or the workspace.
 
-These rules are covered by tests of the server with simulated reports, but not yet by a test with several running agents.
+These rules are also tested with several running agents that edit the same files.

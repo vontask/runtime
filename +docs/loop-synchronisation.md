@@ -163,7 +163,8 @@ can be compared with each other on one machine only.
 `POST /agent/v1/observations` carries, for each instance, the release it was compared with, the placement, the policy
 version, how many files are managed and missing, whether the live directory carries Runtime's identity marker, the
 changes, and the paths that agree again. A change holds digests, first and latest time, a count, its origin, and either
-a semantic patch, restored source content, or a reason for withholding.
+a semantic patch, restored source content, or a reason for withholding. A missing asset also names its successor if a
+[renamed version](#binaries) took its place.
 
 The origin is `session` with the person who edited the file through Runtime, or `unknown`. An agent never guesses an
 author.
@@ -310,16 +311,35 @@ Loop treats a binary, such as a plugin, as an asset. Content is uploaded to asse
 anything refers to it, so no draft names a file that cannot be deployed. The server asks for the upload of an exact path
 and digest. The agent refuses if the file no longer matches, a policy no longer covers it, or it holds a secret value of
 the release. An asset that storage already has is not uploaded again, and equal files of several instances are uploaded
-once.
+once. Instances that hold different versions are a `conflict`, and nothing is uploaded before somebody has chosen one.
+
+Loop requests an upload only for a change that it would publish or propose. In `observe` mode, the request follows from
+a person's decision and is made with that person's permissions. The new version belongs to the asset that the
+destination already refers to if the application owns that asset, and otherwise to one named after the file. Meanwhile,
+the change is `held`, holds back no other file, and continues by itself:
+
+| Reason | Meaning |
+| --- | --- |
+| `upload_pending` | The file is on its way to asset storage or is being examined there |
+| `upload_failed` | The agent refused or lost the file, and the message says why. `retry` requests it again |
+| `asset_too_large` | The file exceeds the limit of the installation |
+| `credentials_detected` | The stored version holds credentials that somebody has to allow first, as `sensitive-values.md` describes |
+
+An upload that Loop asked for is withdrawn when its change no longer needs it, for example because the policy changed or
+the file returned to its published content. An upload that a person asked for is not.
 
 Binaries are never merged. If the source and the live file both changed, the change is a `conflict`. An application may
 hold a binary open, so a new version is never written while the application runs, whatever `apply` says. It is reported
-as `restart_required` and applied by the next ordinary deployment. A failing upload holds back only its own file.
+as `restart_required` and applied by the next ordinary deployment.
 
 Installing a new version often leaves a new file name, for example `plugin-1.1.jar` instead of `plugin-1.0.jar`. When a
 managed asset is missing and an unmanaged file with the same name apart from its version appears in the same folder,
 Loop treats both as one replacement and always proposes it, even in `direct` mode. Restoring only the old file would
-leave two versions side by side.
+leave two versions side by side, so the agent leaves both as they are while the policy lets Loop propose the replacement.
+If several unmanaged files could be the successor, none is, and the old file counts as missing.
+
+The server accepts a successor only in the same folder, under a path that no file of the release has, and with a name
+that detection does not recognise as a credential. Permissions, protected paths, and validation apply to both paths.
 
 ## Rulings
 
@@ -453,13 +473,44 @@ or to one instance, so a rule for a whole workspace can never adopt files in pro
 changes it needs `config.publish` there, as for a `direct` policy.
 
 An adopted file goes to the destination of the `loop` policy that covers its path. `direct` publishes it and `proposal`
-proposes it, through the same draft as other changes. Every other mode leaves it as a candidate. A file is adopted only
-after it has settled, and it stays a candidate, with the reason, if any of these applies:
+proposes it, through the same draft as other changes. Every other mode leaves it as a candidate, and so does any other
+mode in a further environment that the file would reach through the destination `application`.
 
-- It holds credentials that `sensitive-values.md` does not allow Loop to adopt, or a secret value of the release.
-- It is the storage file of a database, a log, session data, or part of a game world.
-- It was managed before. Somebody removed it from the configuration, and it must not return.
-- Somebody dismissed it.
-- Instances of the application hold different content for it.
-- A single search finds more than 50 new files for one application. A new installation or a mistaken pattern then needs
-  a person.
+A binary, or a file too large to collect as text, is uploaded first, as for an import, and then placed as an asset. The
+rule itself asks for that content, so the policy does not need `assets`. The examination of the stored version applies
+before the file is published.
+
+The adoption of a discovered file has a state of its own, beside the state of the file:
+
+| State | Meaning |
+| --- | --- |
+| `waiting` | The file has not settled (`settling`), or its content is on its way to storage (`upload_pending`) |
+| `held` | The file stays a candidate for the reason given, until a person decides or the reason no longer applies |
+| `proposed` | The file is in Loop's proposal |
+| `published` | The file is in a revision |
+| `rejected` | A reviewer rejected the proposal. The same content is not proposed again |
+
+A file that changed just before the search counts as settled when no other report has contradicted it for 90 seconds,
+because the search looks at each file only once. A file is held if any of these applies:
+
+| Code | Reason |
+| --- | --- |
+| `credentials_detected` | It holds a credential or a secret value of the release. `credentials: adopt` covers changes to managed files only, so a person imports such a file after creating its secrets |
+| `content_withheld` | It is the storage file of a database, a log, session data, or part of a game world |
+| `content_unavailable` | The machine could not read it, or its collected text has expired |
+| `managed_before` | Somebody removed the path from the configuration, and it must not return |
+| `path_managed` | The newest configuration has other content for the path, although no deployment has written it yet |
+| `other_version` | It seems to be another version of an asset that the configuration holds under a different file name |
+| `content_differs` | Instances of the application hold different content for the path |
+| `too_many_files` | One search found more than 50 new files for the instance that policy would adopt, as after a new installation or with a mistaken pattern |
+| `policy_mode` | The mode neither publishes nor proposes |
+| `suspended` | Publication is suspended for the application after files went missing |
+
+An upload or an examination that fails, and a publication that validation or the approval gate refuses, hold the file
+with their own codes. A file with `too_many_files` stays held while its content is the same, even if later searches find
+fewer, so that a large batch cannot arrive in portions.
+
+Dismissing a path ends its adoption on every instance, and takes the file out of a proposal that is still open. Once
+somebody returns it to the candidates, policy can adopt it again. A file that somebody imports into a draft of their own
+belongs to that draft. Before publishing, Loop checks that each file is still the one from which the draft was made, and
+prepares the draft again if it is not.

@@ -7536,6 +7536,8 @@ export interface components {
             digest?: string;
             /** Format: int64 */
             size?: number;
+            successor?: components["schemas"]["LoopSuccessor"];
+            upload?: components["schemas"]["LoopUpload"];
             state: components["schemas"]["LoopState"];
             /**
              * @description A stable code that explains the state.
@@ -7575,6 +7577,31 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             detail?: components["schemas"]["LoopDetail"];
+        };
+        /** @description Another version of a missing asset that somebody installed under a different file name. Both files change together, and always through a proposal. */
+        LoopSuccessor: {
+            /** @example plugins/plugin-1.1.jar */
+            path: string;
+            /** @description The SHA-256 of the new file. */
+            digest: string;
+            /** Format: int64 */
+            size: number;
+        };
+        /** @description How far a changed binary is on its way to asset storage. */
+        LoopUpload: {
+            /**
+             * @description `wanted` until the agent has sent the file, `checking` while the server verifies and examines it, `held` while credentials in it need a decision, and `stored` once configuration can refer to it. A `failed` upload is requested again when somebody retries the change.
+             * @enum {string}
+             */
+            state: "wanted" | "checking" | "held" | "stored" | "failed";
+            /**
+             * @description Why the upload failed.
+             * @example instance_moved
+             */
+            code?: string;
+            /** Format: uuid */
+            assetId?: string;
+            version?: number;
         };
         /** @description A recognised credential. It never describes the value itself. */
         LoopFinding: {
@@ -8490,6 +8517,7 @@ export interface components {
              */
             draftId?: string;
             upload?: components["schemas"]["DiscoveredUpload"];
+            adoption?: components["schemas"]["DiscoveredAdoption"];
             /** @description How many instances of the target that the caller can read hold this path with the same content, including this one. */
             instances: number;
         };
@@ -8502,6 +8530,18 @@ export interface components {
             state: "wanted" | "stored" | "failed";
             /** @description Why the upload failed. */
             code?: string;
+        };
+        /**
+         * @description `waiting` files are adopted without a person once nothing more is missing. `held` files stay candidates until a person imports or dismisses them, or until the reason no longer applies. `proposed` files are in Loop's proposal, and `published` ones in a revision. A `rejected` file is considered again when its content changes.
+         * @enum {string}
+         */
+        DiscoveredAdoptionState: "waiting" | "held" | "proposed" | "published" | "rejected";
+        /** @description What became of the automatic adoption of this content. It is absent when no policy asks for one, when somebody dismissed the path, and when a person's draft holds the file. */
+        DiscoveredAdoption: {
+            state: components["schemas"]["DiscoveredAdoptionState"];
+            /** @description Why the file waits or is held, for example `settling`, `upload_pending`, `credentials_detected`, `managed_before`, `content_differs`, `too_many_files`, or `policy_mode`. New codes may be added. */
+            code?: string;
+            message?: string;
         };
         DiscoveredFilePage: {
             items: components["schemas"]["DiscoveredFile"][];
@@ -17497,6 +17537,8 @@ export interface operations {
                 path?: string;
                 /** @description Repeat it for several states. Without it, every state is returned. */
                 state?: components["schemas"]["DiscoveredState"][];
+                /** @description Return files that policy asks to adopt and that have one of these states. Repeat it for several. */
+                adoption?: components["schemas"]["DiscoveredAdoptionState"][];
             };
             header?: never;
             path: {

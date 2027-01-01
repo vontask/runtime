@@ -14,6 +14,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/governance"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/discovery"
 )
 
 // Actions of a ruling.
@@ -65,6 +66,9 @@ type rule struct {
 	// adopt lets credentials become secrets without a person.
 	adopt bool
 
+	// assets lets changed binaries become versions of assets.
+	assets bool
+
 	loss generated.LoopLoss
 }
 
@@ -77,6 +81,20 @@ func chooseRule(policy governance.LoopPolicy, path string) rule {
 	}
 
 	return describeRule(found, generated.LoopObserve)
+}
+
+// weighRule returns the rule of a change. The name that replaces a path needs permission as well.
+func weighRule(policy governance.LoopPolicy, change change) rule {
+	chosen := chooseRule(policy, change.Path)
+
+	if change.Successor != nil {
+		latter := chooseRule(policy, change.Successor.Path)
+
+		chosen.mode = stricterMode(chosen.mode, latter.mode)
+		chosen.assets = chosen.assets && latter.assets
+	}
+
+	return chosen
 }
 
 // overallRule returns the settings that concern an instance as a whole. They come from the first policy that covers
@@ -108,6 +126,7 @@ func describeRule(found governance.LoopRule, mode generated.LoopMode) rule {
 		settle:         fill(settings.SettleSeconds, 3),
 		freshness:      fill(settings.FreshnessHours, 24),
 		adopt:          fill(settings.Credentials, generated.CredentialsProtect) == generated.CredentialsAdopt,
+		assets:         fill(settings.Assets, false),
 
 		churn: fill(settings.Churn, generated.LoopChurn{Changes: 5, WindowMinutes: 60, QuietMinutes: 30}),
 		loss:  fill(settings.Loss, generated.LoopLoss{Files: 5, Percent: 50}),
@@ -134,6 +153,11 @@ func (rule rule) eligible() bool {
 	return rule.mode == generated.LoopDirect || rule.mode == generated.LoopProposal
 }
 
+// accepts reports whether that holds for a particular change. Binaries need permission of their own.
+func (rule rule) accepts(change change) bool {
+	return rule.eligible() && (rule.assets || !change.binary())
+}
+
 func (rule rule) adopts() bool {
 	return rule.adopt && rule.eligible()
 }
@@ -150,6 +174,9 @@ type mandate struct {
 
 	// variables holds the path whose credential each variable gives to a secret.
 	variables map[string]string
+
+	// files holds the paths of discovered files, which need a rule that adopts them as well.
+	files map[string]bool
 }
 
 func (mandate mandate) Target() (uuid.UUID, uuid.UUID) {
@@ -197,7 +224,7 @@ func (mandate mandate) AdmitPlaces(
 		}
 
 		requests = append(requests, reach{
-			path: path, instances: contributors, everywhere: place.Environment == nil,
+			path: path, instances: contributors, everywhere: place.Environment == nil, adopts: mandate.files[path],
 		})
 	}
 
@@ -227,6 +254,9 @@ type reach struct {
 
 	// everywhere is true when the change is written for every environment.
 	everywhere bool
+
+	// adopts is true for a file that only a discovery rule lets Loop use.
+	adopts bool
 }
 
 // weighModes returns the strictest mode that covers each request.
@@ -292,6 +322,12 @@ func (handler *Handler) weighModes(
 
 		for _, place := range covered[index] {
 			modes[index] = stricterMode(modes[index], chooseRule(policies[place], request.path).mode)
+
+			// The other environments do not hold the file, so only their mode counts.
+			if request.adopts && place.Instance != uuid.Nil &&
+				!discovery.ParseRules(policies[place].Discovery).Decide(request.path).Adopt {
+				modes[index] = generated.LoopDisabled
+			}
 		}
 	}
 

@@ -26,7 +26,7 @@ type findInput struct {
 	Kind      string `json:"kind" jsonschema:"what to list"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 	Query     string `json:"query,omitempty" jsonschema:"keep items whose name, slug, path, title, or reason has this"`
-	State     string `json:"state,omitempty" jsonschema:"only this state, for drafts, deployments, operations, proposals, discovered files"`
+	State     string `json:"state,omitempty" jsonschema:"only this state, for drafts, deployments, operations, proposals, discovered files and their automatic adoption"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"page size, default 25, at most 100"`
 	Cursor    string `json:"cursor,omitempty" jsonschema:"nextCursor of the previous page"`
 
@@ -44,7 +44,7 @@ func (link *bridge) catalogue() {
 	register(link, "find",
 		"List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, "+
 			"releases, deployments, operations, proposals, or assets. A discovered_file is a file on a machine that no "+
-			"release owns, and an inventory is the latest search of an instance for them. For metrics, summarise what "+
+			"release owns, and its adoption says whether and why Loop holds it back. An inventory is the latest search of an instance for them. For metrics, summarise what "+
 			"applications publish about themselves over the instances you may read. Results are paged.",
 		reads, choices[findInput](map[string][]string{"kind": findable}), bounded(link, link.find))
 
@@ -197,7 +197,10 @@ func (link *bridge) source(ctx context.Context, input findInput) (pager, func(ma
 				params.Path = &input.Query
 			}
 
-			if input.State != "" {
+			// The states of a file and of its adoption have no name in common.
+			if adoption := client.DiscoveredAdoptionState(input.State); adoption.Valid() {
+				params.Adoption = &[]client.DiscoveredAdoptionState{adoption}
+			} else if input.State != "" {
 				params.State = &[]client.DiscoveredState{client.DiscoveredState(input.State)}
 			}
 

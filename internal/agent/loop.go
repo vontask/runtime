@@ -316,6 +316,9 @@ type view struct {
 	hasty bool
 
 	managed, missing int
+
+	// owned holds the paths of the baseline.
+	owned map[string]bool
 }
 
 // survey looks at the files and brings the tracks up to date with the baseline, the policy, and what was found.
@@ -351,7 +354,12 @@ func (view *view) compare(findings []deploy.Finding) error {
 	watch := view.watch
 	known := make(map[string]deploy.Signature, len(findings))
 	unsteady := make(map[string]bool)
-	managed := make(map[string]bool, len(findings))
+
+	view.owned = make(map[string]bool, len(findings))
+
+	for _, found := range findings {
+		view.owned[found.Path] = true
+	}
 
 	if err := view.await(findings); err != nil {
 		return err
@@ -362,8 +370,6 @@ func (view *view) compare(findings []deploy.Finding) error {
 	earlier := view.item.drift()
 
 	for _, found := range findings {
-		managed[found.Path] = true
-
 		// Nothing is known about a file that could not be read, so nothing changes for it.
 		if found.Failure != nil {
 			unsteady[found.Path] = watch.unsteady[found.Path]
@@ -422,7 +428,7 @@ func (view *view) compare(findings []deploy.Finding) error {
 	watch.whole = true
 
 	for _, path := range watch.list() {
-		if managed[path] {
+		if view.owned[path] {
 			continue
 		}
 
@@ -588,7 +594,11 @@ func (view *view) examine(found deploy.Finding, rule *protocol.LoopRule) (bool, 
 		found.Missing == (track.Change.Form == protocol.FormMissing)
 
 	if active && track.Captured {
-		return true, nil
+		replaced, err := view.replaced(found, track, rule)
+
+		if err != nil || !replaced {
+			return true, err
+		}
 	}
 
 	if digest != "" && watch.same[found.Path] == digest {
@@ -658,7 +668,9 @@ func (view *view) record(
 		next = *earlier
 	}
 
-	same := next.Active && next.Digest == found.Signature.Digest
+	same := next.Active && next.Digest == found.Signature.Digest &&
+		sameSuccessor(next.Change.Successor, change.Successor)
+
 	undone := next.Change.Action == protocol.DriftRestore && !next.Active && next.outstanding()
 
 	change.First = next.Change.First
@@ -736,9 +748,12 @@ func (view *view) capture(found deploy.Finding, rule *protocol.LoopRule) (protoc
 	delete(view.watch.notices, found.Path)
 
 	if found.Missing {
-		change.Form = protocol.FormMissing
+		successor, err := view.inherit(found, rule)
 
-		return change, captured{}, nil
+		change.Form = protocol.FormMissing
+		change.Successor = successor
+
+		return change, captured{}, err
 	}
 
 	if found.Special {

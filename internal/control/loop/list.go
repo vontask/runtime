@@ -94,7 +94,7 @@ func (handler *Handler) ListLoopChanges(
 		return
 	}
 
-	items, err := presentChanges(ctx, handler.pool, changes)
+	items, err := handler.presentChanges(ctx, handler.pool, changes)
 
 	if err != nil {
 		httpapi.Fail(w, r, err)
@@ -137,7 +137,7 @@ type companion struct {
 }
 
 // presentChanges adds the names of instances, and the other instances that made the same change.
-func presentChanges(
+func (handler *Handler) presentChanges(
 	ctx context.Context,
 	source database.Source,
 	changes []change,
@@ -175,6 +175,12 @@ func presentChanges(
 		return nil, fmt.Errorf("read instances of live changes: %w", err)
 	}
 
+	receipts, err := handler.listUploads(ctx, source, changes)
+
+	if err != nil {
+		return nil, err
+	}
+
 	items := make([]generated.LoopChange, len(changes))
 
 	for index, change := range changes {
@@ -182,6 +188,10 @@ func presentChanges(
 
 		items[index] = change.present()
 		items[index].InstanceName = companions[change.ID].name
+
+		if receipt, asked := receipts[change.ID]; asked {
+			items[index].Upload = presentUpload(receipt)
+		}
 
 		if len(others) > 0 {
 			items[index].Instances = &others
@@ -222,6 +232,12 @@ func (change change) present() generated.LoopChange {
 
 	if change.Form != generated.LoopFormMissing {
 		item.Size = &change.Size
+	}
+
+	if successor := change.Successor; successor != nil {
+		item.Successor = &generated.LoopSuccessor{
+			Path: successor.Path, Digest: successor.Digest, Size: successor.Size,
+		}
 	}
 
 	if change.OriginKind == generated.LoopOriginSession {
@@ -295,7 +311,7 @@ func (handler *Handler) GetLoopChange(
 			return fault.Missing("live change")
 		}
 
-		items, err := presentChanges(ctx, tx, found)
+		items, err := handler.presentChanges(ctx, tx, found)
 
 		if err != nil {
 			return err
@@ -344,7 +360,7 @@ func hidesPath(ctx context.Context, source database.Source, change change) (bool
 		return true, nil
 	}
 
-	return protected.Blocks(change.Path, false), err
+	return slices.ContainsFunc(change.paths(), func(path string) bool { return protected.Blocks(path, false) }), err
 }
 
 // describeDetail shows one change against the source it was made from, and what the source would become now.
@@ -386,6 +402,10 @@ func (handler *Handler) describeDetail(
 	evaluator, err := openEvaluator(ctx, source, target, false)
 
 	if err != nil {
+		return nil, err
+	}
+
+	if err := evaluator.readUploads(ctx, handler, changes); err != nil {
 		return nil, err
 	}
 

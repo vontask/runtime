@@ -99,6 +99,27 @@ func pinAsset(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, change record
 	return change, nil
 }
 
+// describe completes a reference to an exact version with what is known about its content.
+func (asset *assetRecord) describe(ctx context.Context, source database.Source, workspace uuid.UUID) error {
+	const statement = `
+		SELECT a.name, v.digest, v.size, v.verification, v.examination
+		FROM asset_versions v JOIN assets a ON a.id = v.asset_id
+		WHERE v.workspace_id = $1 AND v.asset_id = $2 AND v.version = $3`
+
+	row := source.QueryRow(ctx, statement, workspace, asset.id, asset.version)
+	err := row.Scan(&asset.name, &asset.digest, &asset.size, &asset.verification, &asset.examination)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return refuseAsset()
+	}
+
+	if err != nil {
+		return fmt.Errorf("read referenced asset: %w", err)
+	}
+
+	return nil
+}
+
 // checkAssets confirms that every referenced version still has content, or is being verified, and that the caller may
 // read it. Referring to an asset delivers it to an application, so an ID learned elsewhere must not be enough.
 func checkAssets(ctx context.Context, source database.Source, workspace uuid.UUID, changes []record) error {

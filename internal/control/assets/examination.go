@@ -60,6 +60,8 @@ type specimen struct {
 	key string
 
 	size int64
+
+	digest string
 }
 
 // followExaminations examines new versions until the context ends. Several servers may do so at once.
@@ -128,7 +130,7 @@ func claimSpecimen(ctx context.Context, source database.Source, id uuid.UUID, ve
 				AND ($1::uuid IS NULL OR (w.asset_id = $1 AND w.version = $2))
 			ORDER BY w.examined_after NULLS FIRST, w.created_at LIMIT 1 FOR UPDATE SKIP LOCKED
 		)
-		RETURNING v.workspace_id, v.asset_id, v.version, a.scope_id, a.name, o.id, o.profile, o.key, o.size`
+		RETURNING v.workspace_id, v.asset_id, v.version, a.scope_id, a.name, o.id, o.profile, o.key, o.size, o.digest`
 
 	var wanted *uuid.UUID
 
@@ -150,7 +152,7 @@ func scanSpecimen(row pgx.CollectableRow) (specimen, error) {
 
 	err := row.Scan(
 		&found.workspace, &found.asset, &found.version, &found.scope, &found.name, &found.object, &found.profile,
-		&found.key, &found.size,
+		&found.key, &found.size, &found.digest,
 	)
 
 	return found, err
@@ -172,7 +174,13 @@ func (handler *Handler) examine(ctx context.Context, found specimen, limit time.
 	outcome, err := handler.judge(ctx, found, limit)
 
 	if err == nil {
-		err = outcome.save(ctx, handler.pool, found)
+		err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+			if err := outcome.save(ctx, tx, found); err != nil {
+				return err
+			}
+
+			return handler.inform(ctx, tx, found.workspace, found.digest)
+		})
 	}
 
 	if err == nil {
@@ -393,6 +401,8 @@ func (handler *Handler) AllowAssetCredentials(
 	id generated.AssetPath,
 	version int,
 ) {
+	const content = "SELECT digest FROM asset_versions WHERE asset_id = $1 AND version = $2"
+
 	ctx := r.Context()
 
 	var body generated.CredentialDecisions
@@ -407,6 +417,16 @@ func (handler *Handler) AllowAssetCredentials(
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
 		if err := allowFindings(ctx, tx, workspace, id, version, body); err != nil {
+			return err
+		}
+
+		digest := ""
+
+		if err := tx.QueryRow(ctx, content, id, version).Scan(&digest); err != nil {
+			return fmt.Errorf("read asset version: %w", err)
+		}
+
+		if err := handler.inform(ctx, tx, workspace, digest); err != nil {
 			return err
 		}
 

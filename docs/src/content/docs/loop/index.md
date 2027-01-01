@@ -33,9 +33,7 @@ environment.
 
 ## What does not work yet
 
-- A changed plugin or other binary is reported but cannot be published by Loop.
-- New files are never adopted automatically. Somebody has to import them.
-- An unmanaged file that holds a credential cannot be imported until you have moved the credential into a secret.
+- A new file that contains a credential is never imported. Move the credential into a secret first.
 
 The remaining work is listed under
 [milestone 13](https://github.com/vontask/runtime/blob/main/ROADMAP.md#13-loop-and-discovery) of the roadmap.

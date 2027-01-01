@@ -751,6 +751,33 @@ func (e DiffStatus) Valid() bool {
 	}
 }
 
+// Defines values for DiscoveredAdoptionState.
+const (
+	AdoptionHeld      DiscoveredAdoptionState = "held"
+	AdoptionProposed  DiscoveredAdoptionState = "proposed"
+	AdoptionPublished DiscoveredAdoptionState = "published"
+	AdoptionRejected  DiscoveredAdoptionState = "rejected"
+	AdoptionWaiting   DiscoveredAdoptionState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DiscoveredAdoptionState enum.
+func (e DiscoveredAdoptionState) Valid() bool {
+	switch e {
+	case AdoptionHeld:
+		return true
+	case AdoptionProposed:
+		return true
+	case AdoptionPublished:
+		return true
+	case AdoptionRejected:
+		return true
+	case AdoptionWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiscoveredState.
 const (
 	DiscoveredCandidate DiscoveredState = "candidate"
@@ -1603,6 +1630,33 @@ func (e LoopSuspensionCode) Valid() bool {
 	case LoopLost:
 		return true
 	case LoopUnmarked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopUploadState.
+const (
+	LoopUploadChecking LoopUploadState = "checking"
+	LoopUploadFailed   LoopUploadState = "failed"
+	LoopUploadHeld     LoopUploadState = "held"
+	LoopUploadStored   LoopUploadState = "stored"
+	LoopUploadWanted   LoopUploadState = "wanted"
+)
+
+// Valid indicates whether the value is a known member of the LoopUploadState enum.
+func (e LoopUploadState) Valid() bool {
+	switch e {
+	case LoopUploadChecking:
+		return true
+	case LoopUploadFailed:
+		return true
+	case LoopUploadHeld:
+		return true
+	case LoopUploadStored:
+		return true
+	case LoopUploadWanted:
 		return true
 	default:
 		return false
@@ -4132,6 +4186,19 @@ type DiffVariable struct {
 	Status     DiffStatus        `json:"status"`
 }
 
+// DiscoveredAdoption What became of the automatic adoption of this content. It is absent when no policy asks for one, when somebody dismissed the path, and when a person's draft holds the file.
+type DiscoveredAdoption struct {
+	// Code Why the file waits or is held, for example `settling`, `upload_pending`, `credentials_detected`, `managed_before`, `content_differs`, `too_many_files`, or `policy_mode`. New codes may be added.
+	Code    *string `json:"code,omitempty"`
+	Message *string `json:"message,omitempty"`
+
+	// State `waiting` files are adopted without a person once nothing more is missing. `held` files stay candidates until a person imports or dismisses them, or until the reason no longer applies. `proposed` files are in Loop's proposal, and `published` ones in a revision. A `rejected` file is considered again when its content changes.
+	State DiscoveredAdoptionState `json:"state"`
+}
+
+// DiscoveredAdoptionState `waiting` files are adopted without a person once nothing more is missing. `held` files stay candidates until a person imports or dismisses them, or until the reason no longer applies. `proposed` files are in Loop's proposal, and `published` ones in a revision. A `rejected` file is considered again when its content changes.
+type DiscoveredAdoptionState string
+
 // DiscoveredContent defines model for DiscoveredContent.
 type DiscoveredContent struct {
 	// Content The text as it was found. With findings it is a template instead, in which `${name}` stands for each credential, and other text of that form is escaped as `$${name}`.
@@ -4143,7 +4210,9 @@ type DiscoveredContent struct {
 
 // DiscoveredFile defines model for DiscoveredFile.
 type DiscoveredFile struct {
-	ApplicationID openapi_types.UUID `json:"applicationId"`
+	// Adoption What became of the automatic adoption of this content. It is absent when no policy asks for one, when somebody dismissed the path, and when a person's draft holds the file.
+	Adoption      *DiscoveredAdoption `json:"adoption,omitempty"`
+	ApplicationID openapi_types.UUID  `json:"applicationId"`
 
 	// Content The text is stored now, so that it can be read and imported.
 	Content bool `json:"content"`
@@ -5570,7 +5639,13 @@ type LoopChange struct {
 	Revision  *int64             `json:"revision,omitempty"`
 	Size      *int64             `json:"size,omitempty"`
 	State     LoopState          `json:"state"`
-	UpdatedAt time.Time          `json:"updatedAt"`
+
+	// Successor Another version of a missing asset that somebody installed under a different file name. Both files change together, and always through a proposal.
+	Successor *LoopSuccessor `json:"successor,omitempty"`
+	UpdatedAt time.Time      `json:"updatedAt"`
+
+	// Upload How far a changed binary is on its way to asset storage.
+	Upload *LoopUpload `json:"upload,omitempty"`
 
 	// Withheld What stayed on the machine.
 	Withheld *[]LoopWithheldPart `json:"withheld,omitempty"`
@@ -5995,6 +6070,16 @@ type LoopSettings struct {
 // LoopState defines model for LoopState.
 type LoopState string
 
+// LoopSuccessor Another version of a missing asset that somebody installed under a different file name. Both files change together, and always through a proposal.
+type LoopSuccessor struct {
+	// Digest The SHA-256 of the new file.
+	Digest string `json:"digest"`
+
+	// Path Example: plugins/plugin-1.1.jar
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+}
+
 // LoopSuspension defines model for LoopSuspension.
 type LoopSuspension struct {
 	Code       LoopSuspensionCode `json:"code"`
@@ -6041,6 +6126,23 @@ type LoopTargetReference struct {
 	ApplicationID openapi_types.UUID `json:"applicationId"`
 	EnvironmentID openapi_types.UUID `json:"environmentId"`
 }
+
+// LoopUpload How far a changed binary is on its way to asset storage.
+type LoopUpload struct {
+	AssetID *openapi_types.UUID `json:"assetId,omitempty"`
+
+	// Code Why the upload failed.
+	//
+	// Example: instance_moved
+	Code *string `json:"code,omitempty"`
+
+	// State `wanted` until the agent has sent the file, `checking` while the server verifies and examines it, `held` while credentials in it need a decision, and `stored` once configuration can refer to it. A `failed` upload is requested again when somebody retries the change.
+	State   LoopUploadState `json:"state"`
+	Version *int            `json:"version,omitempty"`
+}
+
+// LoopUploadState `wanted` until the agent has sent the file, `checking` while the server verifies and examines it, `held` while credentials in it need a decision, and `stored` once configuration can refer to it. A `failed` upload is requested again when somebody retries the change.
+type LoopUploadState string
 
 // LoopVerdict defines model for LoopVerdict.
 type LoopVerdict struct {
@@ -8668,6 +8770,9 @@ type ListDiscoveredFilesParams struct {
 
 	// State Repeat it for several states. Without it, every state is returned.
 	State *[]DiscoveredState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Adoption Return files that policy asks to adopt and that have one of these states. Repeat it for several.
+	Adoption *[]DiscoveredAdoptionState `form:"adoption,omitempty" json:"adoption,omitempty"`
 }
 
 // ListInventoriesParams defines parameters for ListInventories.
@@ -14593,6 +14698,19 @@ func (siw *ServerInterfaceWrapper) ListDiscoveredFiles(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "adoption" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "adoption", r.URL.Query(), &params.Adoption, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "adoption"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "adoption", Err: err})
 		}
 		return
 	}

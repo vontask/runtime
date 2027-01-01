@@ -31,7 +31,7 @@ const VOLATILE_LIMIT = 50;
 const EFFECTS: Readonly<Record<DiscoveryEffect, string>> = {
     content: "List with text",
     list: "List only",
-    adopt: "Import",
+    adopt: "Import automatically",
     exclude: "Leave out",
 };
 
@@ -231,7 +231,8 @@ function PublicationSection({draft, problems, onChange}: FormProps): ReactElemen
                 />
                 <Checkbox
                     label="Include plugins and other binaries"
-                    note="Uploads changed binaries of managed assets and treats them like other changes."
+                    note={"Uploads a changed binary to asset storage and treats it like other changes once it has been "
+                        + "checked. Two versions are never merged, and one under a new file name is always proposed."}
                     checked={assets}
                     onChange={value => onChange({assets: value})}
                 />
@@ -303,6 +304,17 @@ function describeInherited(count: number, final: number): string {
     return `${subject} ${countNoun(final, "mandatory exclusion")} cannot be undone below.`;
 }
 
+function describeAdoption(mode: LoopDraft["mode"]): string {
+    switch (mode) {
+        case "direct":
+            return "New files that match an import rule are published without a person seeing them.";
+        case "proposal":
+            return "New files that match an import rule are added to Loop’s proposal.";
+        default:
+            return "New files that match an import rule are only imported where the mode is direct or proposal.";
+    }
+}
+
 function DiscoverySection({draft, problems, place, sources, ownId, onChange}: FormProps): ReactElement {
     const [decisive, setDecisiveRule] = useState<string>();
     const {before, after} = layerRules(sources, ownId);
@@ -359,8 +371,9 @@ function DiscoverySection({draft, problems, place, sources, ownId, onChange}: Fo
                     </RuleList>
                     {discovery.some(({effect}) => effect === "adopt") && (
                         <Callout tone="warning">
-                            New files that match an import rule are published without a person seeing them. Whoever can
-                            write to an instance can then add files to the application’s configuration.
+                            {describeAdoption(draft.mode)} Whoever can write to an instance can then add files to the
+                            application’s configuration. Files with credentials, databases, logs, worlds, paths that
+                            somebody removed or dismissed, and more than 50 new files at once still wait for a person.
                         </Callout>
                     )}
                     {discovery.length + inherited > 0 && (
