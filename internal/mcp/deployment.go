@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"slices"
@@ -34,6 +35,9 @@ type deployInput struct {
 	Release   string `json:"release,omitempty" jsonschema:"existing release ID to deploy"`
 	Revision  int64  `json:"revision,omitempty" jsonschema:"revision to release, default latest"`
 	Key       string `json:"idempotencyKey,omitempty" jsonschema:"repeat the same request safely"`
+
+	Live  bool   `json:"live,omitempty" jsonschema:"replace files while the application keeps running"`
+	Hooks string `json:"changeHooks,omitempty" jsonschema:"skip, automatic, or deferred, instead of the configured mode"`
 }
 
 type rollbackInput struct {
@@ -55,12 +59,15 @@ type followInput struct {
 type controlInput struct {
 	Kind      string `json:"kind" jsonschema:"what to act on"`
 	Reference string `json:"id" jsonschema:"deployment or instance ID, or application path or ID"`
-	Action    string `json:"action" jsonschema:"deployment: start or cancel. instance: start, stop, or restart. application: restart"`
+	Action    string `json:"action" jsonschema:"deployment: start or cancel. instance: start, stop, restart, or run-hooks. application: restart"`
 
 	Others      []string `json:"others,omitempty" jsonschema:"up to 99 further instance IDs that take the same action at once"`
 	Environment string   `json:"environment,omitempty" jsonschema:"environment slug or ID, needed for an application"`
 	Workspace   string   `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 	Key         string   `json:"idempotencyKey,omitempty" jsonschema:"repeat an instance command or application restart safely"`
+
+	Select string   `json:"hooks,omitempty" jsonschema:"run-hooks: pending (default), matched, or named change hooks"`
+	Names  []string `json:"hookNames,omitempty" jsonschema:"run-hooks: the change hooks to run, with hooks named"`
 }
 
 func (link *bridge) deployment() {
@@ -76,11 +83,11 @@ func (link *bridge) deployment() {
 		replaces, nil, bounded(link, link.rollback))
 
 	register(link, "control",
-		"Start an approved deployment or cancel one, start, stop, or restart instances, or restart an application a few "+
-			"instances at a time so that it stays available.",
+		"Start an approved deployment or cancel one, start, stop, or restart instances, run their change hooks, or "+
+			"restart an application a few instances at a time so that it stays available.",
 		replaces, choices[controlInput](map[string][]string{
 			"kind":   {"deployment", "instance", "application"},
-			"action": {"start", "stop", "restart", "cancel"},
+			"action": {"start", "stop", "restart", "cancel", "run-hooks"},
 		}), bounded(link, link.control))
 }
 
@@ -154,11 +161,15 @@ func (link *bridge) follow(ctx context.Context, request *sdk.CallToolRequest, in
 }
 
 // launch creates the deployment and says what is outstanding.
-func (link *bridge) launch(ctx context.Context, space, release uuid.UUID, key string) (report, error) {
+func (link *bridge) launch(
+	ctx context.Context,
+	space uuid.UUID,
+	body client.DeploymentCreate,
+	key string,
+) (report, error) {
 	result := report{Record: map[string]any{}, Related: map[string]any{"idempotencyKey": key}, Notice: notice}
 
 	params := &client.CreateDeploymentParams{IdempotencyKey: &key}
-	body := client.DeploymentCreate{ReleaseID: release}
 
 	var err error
 
@@ -182,6 +193,22 @@ func (link *bridge) deploy(ctx context.Context, input deployInput) (report, erro
 
 	if input.Release != "" && input.Revision > 0 {
 		return result, invalid("Give a release or a revision, not both.")
+	}
+
+	var body client.DeploymentCreate
+
+	if input.Live {
+		body.Live = &input.Live
+	}
+
+	if input.Hooks != "" {
+		mode := client.ChangeHookMode(input.Hooks)
+
+		if !mode.Valid() {
+			return result, invalid("changeHooks is skip, automatic, or deferred.")
+		}
+
+		body.ChangeHooks = &mode
 	}
 
 	space, err := link.workspace(ctx, input.Workspace)
@@ -229,7 +256,9 @@ func (link *bridge) deploy(ctx context.Context, input deployInput) (report, erro
 		return result, err
 	}
 
-	return link.launch(ctx, space, release, key)
+	body.ReleaseID = release
+
+	return link.launch(ctx, space, body, key)
 }
 
 // owned checks that a named release belongs to the application and environment the caller meant.
@@ -319,7 +348,7 @@ func (link *bridge) rollback(ctx context.Context, input rollbackInput) (report, 
 		key = uuid.NewString()
 	}
 
-	return link.launch(ctx, space, release, key)
+	return link.launch(ctx, space, client.DeploymentCreate{ReleaseID: release}, key)
 }
 
 func (link *bridge) control(ctx context.Context, input controlInput) (report, error) {
@@ -328,6 +357,8 @@ func (link *bridge) control(ctx context.Context, input controlInput) (report, er
 	allowed := []string{"start", "stop", "restart"}
 
 	switch input.Kind {
+	case "instance":
+		allowed = append(allowed, "run-hooks")
 	case "deployment":
 		allowed = []string{"start", "cancel"}
 	case "application":
@@ -348,6 +379,12 @@ func (link *bridge) control(ctx context.Context, input controlInput) (report, er
 		key = uuid.NewString()
 	}
 
+	hooks, err := input.selection()
+
+	if err != nil {
+		return result, err
+	}
+
 	if input.Kind == "application" {
 		return link.restart(ctx, input, key)
 	}
@@ -360,10 +397,10 @@ func (link *bridge) control(ctx context.Context, input controlInput) (report, er
 
 	switch {
 	case len(input.Others) > 0:
-		return link.batch(ctx, input, space, found, key)
+		return link.batch(ctx, input, hooks, space, found, key)
 	case input.Kind == "instance":
 		params := &client.CommandInstanceParams{IdempotencyKey: &key}
-		body := client.InstanceCommand{Action: client.InstanceCommandAction(input.Action)}
+		body := client.InstanceCommand{Action: client.InstanceCommandAction(input.Action), Hooks: hooks}
 
 		result.Related = map[string]any{"idempotencyKey": key}
 		result.Record, err = record(link.api.CommandInstance(ctx, space, found, params, body))
@@ -414,7 +451,14 @@ func (link *bridge) restart(ctx context.Context, input controlInput, key string)
 }
 
 // batch commands several instances at once. The server answers for each one.
-func (link *bridge) batch(ctx context.Context, input controlInput, space, first uuid.UUID, key string) (report, error) {
+func (link *bridge) batch(
+	ctx context.Context,
+	input controlInput,
+	hooks *client.HookSelection,
+	space uuid.UUID,
+	first uuid.UUID,
+	key string,
+) (report, error) {
 	result := report{Record: map[string]any{}, Notice: notice}
 	chosen := []uuid.UUID{first}
 
@@ -431,7 +475,8 @@ func (link *bridge) batch(ctx context.Context, input controlInput, space, first 
 	}
 
 	params := &client.CommandInstancesParams{IdempotencyKey: &key}
-	body := client.InstanceBatch{Action: client.InstanceBatchAction(input.Action), InstanceIds: chosen}
+	action := client.InstanceBatchAction(input.Action)
+	body := client.InstanceBatch{Action: action, Hooks: hooks, InstanceIds: chosen}
 
 	var err error
 
@@ -443,4 +488,23 @@ func (link *bridge) batch(ctx context.Context, input controlInput, space, first 
 	}
 
 	return result, err
+}
+
+// selection returns the change hooks that run-hooks runs, and refuses them with another action.
+func (input controlInput) selection() (*client.HookSelection, error) {
+	if input.Action != "run-hooks" {
+		if input.Select != "" || len(input.Names) > 0 {
+			return nil, invalid("Only run-hooks takes hooks.")
+		}
+
+		return nil, nil
+	}
+
+	chosen := client.HookSelection{Select: client.HookSelectionSelect(cmp.Or(input.Select, "pending"))}
+
+	if len(input.Names) > 0 {
+		chosen.Names = &input.Names
+	}
+
+	return &chosen, nil
 }
