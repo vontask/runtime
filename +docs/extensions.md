@@ -360,8 +360,10 @@ through these states:
 Activation stores the running version and history in `extension_activation_versions`. An update whose requests are
 already approved switches versions in one transaction and keeps the previous version as the rollback target. Rollback
 switches back to a previously approved version without new approval and records the exchange; it is refused when the
-target is removed or no longer compatible with the server or dependencies. Removal needs `deleteStorage=true` to
-discard storage; otherwise storage stays for a future activation of the same package and scope. Reactivation reuses
+target is removed or no longer compatible with the server or dependencies. Starting or replacing the running version
+calls the backend `activate` lifecycle handler, and disabling calls `deactivate`; a failed handler is logged and never
+fails the change. Removal needs `deleteStorage=true` to discard storage; otherwise storage stays for a future activation
+of the same package and scope. Reactivation reuses
 approved rows and checks them against the current version.
 
 ## Public interface
