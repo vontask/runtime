@@ -21,6 +21,7 @@ import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
 import {panelImport} from "./panel-fixtures";
 import {savedSearch, searchResult} from "./search-fixtures";
 import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
+import {UPDATE_SCREENS} from "./update-screens";
 import {failedRun, run} from "./workflow-fixtures";
 
 const OUTPUT = "../.data/screenshots";
@@ -295,6 +296,7 @@ const RESTING: Overrides = {
 const NIGHTLY = `${base}/workflows/${uuid("workflow/nightly")}`;
 
 const SCREENS: readonly Screen[] = [
+    ...UPDATE_SCREENS,
     {name: "workflows", path: `${base}/workflows`},
     {name: "workflows-empty", path: `${base}/workflows`, overrides: {workflows: EMPTY}},
     {

@@ -4,6 +4,7 @@ import type {ReactElement} from "react";
 import {useWorkspace, type Workspace} from "@/app/workspace";
 import {PolicyPanel} from "@/features/governance/policy-panel";
 import {QuotaPage} from "@/features/quotas/quota-page";
+import {UpdatesPanel} from "@/features/updates/updates-panel";
 import {ViewTabs} from "@/ui/view-tabs";
 import {Page} from "@/ui/page";
 
@@ -48,6 +49,7 @@ const PANELS: readonly Panel[] = [
     {key: "providers", label: "Identity providers", view: ProviderPanel, allowed: administers},
     {key: "users", label: "User accounts", view: UserPanel, allowed: administers},
     {key: "keys", label: "Encryption keys", view: KeyPanel, allowed: administers},
+    {key: "updates", label: "Updates", view: UpdatesPanel, allowed: administers},
     {key: "account", label: "Account", view: AccountPanel, allowed: ({principal}) => principal.kind === "user"},
 ];
 
