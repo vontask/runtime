@@ -30,6 +30,12 @@ work through the database and none depends on process memory for correctness.
 - **Users.** Sessions and API tokens identify a principal, as `account-access.md` defines. The server authorises every
   request against the workspace, scope, and environment it affects. Hiding a control in the dashboard is only a
   convenience.
+- **Extensions.** Installed package files are public and untrusted. A plugin backend runs as WebAssembly in wazero
+  without file system, network, environment or process authority beyond approved host calls. A plugin principal is
+  intersected with the calling person's permissions, so it never gains authority that either lacks. Dashboard parts
+  run in sandboxed frames with an opaque origin and reach Runtime only through one validated message bridge and one
+  request endpoint. Package archives live in PostgreSQL, and extensions, themes and safe mode are optional as
+  `extensions.md` defines.
 - **Workspaces.** Every workspace-owned row carries its workspace ID. A lookup that crosses a workspace returns the
   same `not_found` error as a missing row.
 - **Agents.** An agent exchanges a single-use enrolment token for its own credential and belongs to one workspace. It
@@ -58,6 +64,8 @@ internal/resolve     inheritance, provenance, and substitution, no I/O
 internal/capture     live changes in terms of their template, without secrets, no I/O
 internal/sensitive   recognition of credentials, and templates that hold references instead, no I/O
 internal/discovery   rules, limits, and kinds of files that no release owns, no I/O
+internal/extension   package manifest, archive, signature, version ranges, dependency resolution, CSS validation, no I/O beyond readers
+  host               wazero runtime, ABI and limits, with no PostgreSQL or HTTP handler knowledge
 internal/deploy      crash-safe release promotion on a filesystem
 internal/update      release manifest, its verification, and the files shared with an updater
 internal/updater     journalled replacement of one component, and the drivers for containers and programs
@@ -69,16 +77,23 @@ internal/control     control-plane domains and their PostgreSQL stores. storage 
   loop               live changes from agents, their reconciliation with configuration, and people's decisions
   transfers          transfer records, claims, parts, and the relay
   replica            signed requests from one control-plane server to another
+  branding           installation identity store and endpoints
+  extensions         package store, installation, themes, activations, approvals, dispatch, events, schedules
 internal/client      generated public API client of the CLI and the MCP server
 internal/contract    comparison of the API contract with the last published one, no I/O
 internal/explorer    search, description, and checked requests for any operation of the embedded contract, no I/O
 sdk/                 public Go client with generated types, imports nothing from internal
+  plugin             experimental Go SDK for extension backends, importing nothing from internal
+  dashboard          experimental TypeScript SDK for dashboard parts, not published
+examples/extensions  example theme and plugins built and tested by the repository
 web/                 dashboard
+  src/features/branding, src/features/extensions  branding and extension screens, theme application, frames
 ```
 
 `patch`, `resolve`, `release`, `protocol`, `capture`, and `deploy` never import `control` or `agent`. `agent` never
 imports `control`. Loop and deployment share `resolve` and `release`, so they cannot disagree about effective
-configuration.
+configuration. `internal/extension` performs no I/O beyond readers, `internal/extension/host` knows nothing of
+PostgreSQL or HTTP handlers, and both extension SDKs import nothing from `internal`.
 
 ## Operation coordination
 

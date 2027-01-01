@@ -52,6 +52,7 @@ Milestones are ordered by what later work relies on. Work may overlap where the 
 | 16. [Managed cloud readiness](#16-managed-cloud-readiness) | 15 |
 | 17. [Native execution and operations](#17-native-execution-and-operations) | Listed per phase |
 | 18. [Documentation and developer experience](#18-documentation-and-developer-experience) | Each page follows its capability |
+| 19. [Branding, themes, and extensions](#19-branding-themes-and-extensions) | 2, 3, 7, 8 |
 
 ## 1. Foundation and tooling
 
@@ -860,6 +861,37 @@ capabilities they describe, so this milestone advances with every other one.
 deployment, and update Runtime using only the site, every available capability has a page, and no example or reference
 can differ from the product without failing a check.
 
+## 19. Branding, themes, and extensions
+
+Installations can change their branding, themes can restyle the dashboard, and packages may add bounded backends and
+dashboard parts. [+docs/extensions.md](+docs/extensions.md) owns the contract. Every extension interface is experimental
+in `v0alpha1`.
+
+- [ ] Branding settings for installation identity, with endpoints, CLI and dashboard support
+- [ ] Theme packages with light and dark tokens, validated CSS, local assets, preview, custom CSS and export
+- [ ] Editable branding and theme management in the dashboard
+- [ ] Package format, manifest validation, archive limits, signatures, trusted publisher keys and deterministic dependency
+  resolution
+- [ ] Chunked archive storage in PostgreSQL and package management endpoints, CLI and dashboard
+- [ ] Workspace activations at chosen scopes, approvals that refuse permissions the approver lacks, and audit records
+  naming both plugin and person
+- [ ] Plugin principals in the access model, with intersection against the calling person's permissions
+- [ ] wazero backend runtime with the `v0alpha1` ABI, host calls, limits, compiled-module cache and degraded circuit
+  behaviour
+- [ ] Sandboxed dashboard frames, validated message bridge, extension points, error cards and frame content security
+  policy
+- [ ] Activation storage, encrypted secret settings registered with the master key ring, event deliveries and schedules
+  with durable claims across several servers
+- [ ] Activation lifecycle including updates, rollback, degradation, removal and storage confirmation
+- [ ] Safe mode through the dashboard address, CLI, server command and environment variable
+- [ ] Experimental Go backend SDK, TypeScript dashboard SDK, example packages and their tests
+- [ ] Public documentation for branding, themes, extensions, package format and safe mode
+
+**Complete when** an installation administrator can install signed packages and confirm unsigned ones, a workspace
+member can activate a plugin with approved permissions, its backend and dashboard part work within every limit, updates
+and rollback preserve storage, safe mode recovers from a broken theme or plugin, and executed tests prove cross-server
+claims, isolation, intersection, auditing and behaviour with no extension installed.
+
 ## Next workstreams
 
 1. Finish milestones 1 to 8 for the Docker and file providers, starting with agent recovery and isolation.
@@ -869,3 +901,4 @@ can differ from the product without failing a check.
 3. Backups, then groups, workflows, and datastores, in that order. Each is built for the whole fleet from the
    start, and access management for a workspace follows groups.
 4. Signed policy bundles and drift observation, in preparation for Loop.
+5. Branding, themes, and extensions (milestone 19) after access and the dashboard exist, and before public release.
