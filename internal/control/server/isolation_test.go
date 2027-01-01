@@ -227,6 +227,12 @@ func newEstate(t *testing.T) *estate {
 		object{"instanceId": estate.values["instanceId"], "path": "instance.txt"},
 	}
 
+	quota := uuid.New()
+	execute(t, estate.control, `INSERT INTO quotas (id, workspace_id, scope_id, resource, limit_amount,
+		author_kind, author_name) VALUES ($1, $2, $3, 'groups', 99, 'system', 'Runtime')`,
+		quota, estate.workspace.ID, estate.near)
+	estate.hide("quotaId", quota)
+
 	estate.workflows(t)
 	estate.backups(t, environment)
 	estate.datastores(t)
