@@ -19,9 +19,9 @@ import (
 )
 
 type activation struct {
-	ID       uuid.UUID
+	ID        uuid.UUID
 	Workspace uuid.UUID
-	Scope    uuid.UUID
+	Scope     uuid.UUID
 	VersionID uuid.UUID
 
 	PackageID string
@@ -31,11 +31,11 @@ type activation struct {
 
 	Manifest extension.Manifest
 
-	Settings      json.RawMessage
-	FailureCount  int
-	CircuitUntil  *time.Time
+	Settings       json.RawMessage
+	FailureCount   int
+	CircuitUntil   *time.Time
 	DegradedReason *string
-	UpdatedAt     time.Time
+	UpdatedAt      time.Time
 }
 
 const activationColumns = `a.id, a.workspace_id, a.scope_id, a.package_id, a.version_id, a.state,
@@ -265,7 +265,8 @@ func (service *Service) ensureRunnable(
 
 		tag, err := source.Exec(ctx, `
 			UPDATE extension_activations
-			SET state = 'active', failure_count = 0, circuit_until = NULL, degraded_reason = NULL, updated_at = now()
+			SET state = 'active', failure_count = 0, failure_window_at = NULL, circuit_until = NULL,
+				degraded_reason = NULL, revision = revision + 1, updated_at = now()
 			WHERE id = $1 AND state = 'degraded' AND (circuit_until IS NULL OR circuit_until <= now())`, act.ID)
 		if err != nil {
 			return act, fmt.Errorf("close degraded circuit: %w", err)
@@ -325,7 +326,13 @@ func (service *Service) recordFailure(ctx context.Context, act activation, kind,
 	var failures int
 	err := service.pool.QueryRow(ctx, `
 		UPDATE extension_activations
-		SET failure_count = CASE WHEN updated_at < now() - interval '1 minute' THEN 1 ELSE failure_count + 1 END,
+		SET failure_count = CASE
+				WHEN failure_window_at IS NOT NULL AND failure_window_at >= now() - interval '1 minute'
+				THEN failure_count + 1 ELSE 1 END,
+			failure_window_at = CASE
+				WHEN failure_window_at IS NOT NULL AND failure_window_at >= now() - interval '1 minute'
+				THEN failure_window_at ELSE now() END,
+			revision = revision + 1,
 			updated_at = now()
 		WHERE id = $1 AND state IN ('active', 'update_pending')
 		RETURNING failure_count`, act.ID).Scan(&failures)
@@ -354,7 +361,7 @@ func (service *Service) recordFailure(ctx context.Context, act activation, kind,
 	_, err = service.pool.Exec(ctx, `
 		UPDATE extension_activations
 		SET state = 'degraded', circuit_until = now() + make_interval(secs => $2), degraded_reason = $3,
-			updated_at = now()
+			revision = revision + 1, updated_at = now()
 		WHERE id = $1 AND state IN ('active', 'update_pending')`,
 		act.ID, cooldown.Seconds(), reason)
 	if err != nil {
@@ -363,8 +370,10 @@ func (service *Service) recordFailure(ctx context.Context, act activation, kind,
 }
 
 func (service *Service) recordSuccess(ctx context.Context, act activation) {
-	_, _ = service.pool.Exec(ctx,
-		"UPDATE extension_activations SET failure_count = 0 WHERE id = $1 AND failure_count > 0", act.ID)
+	_, _ = service.pool.Exec(ctx, `
+		UPDATE extension_activations
+		SET failure_count = 0, failure_window_at = NULL, revision = revision + 1, updated_at = now()
+		WHERE id = $1 AND (failure_count > 0 OR failure_window_at IS NOT NULL)`, act.ID)
 }
 
 func (service *Service) writeLog(

@@ -277,6 +277,39 @@ func (estate *estate) extensions(t *testing.T) {
 	}}
 	estate.bodies["activateExtensionTheme"] = []any{object{"revision": 0}}
 	estate.bodies["setExtensionState"] = []any{object{"revision": 0, "enabled": false}}
+
+	pluginVersion, activation, approval := uuid.New(), uuid.New(), uuid.New()
+	pluginManifest := `{"api":"v0alpha1","id":"acme/plugin","name":"Plugin fixture","version":"1.0.0",` +
+		`"kind":"plugin","runtime":">=1.0.0","publisher":{"name":"Acme"},"description":"Plugin fixture",` +
+		`"requests":{"permissions":["instance.read"]}}`
+
+	execute(t, estate.control, `INSERT INTO extension_packages (id, publisher, name, kind)
+		VALUES ('acme/plugin', 'acme', 'plugin', 'plugin')`)
+	execute(t, estate.control, `INSERT INTO extension_package_versions (id, package_id, version, digest, manifest,
+		size_bytes, expanded_bytes, file_count, state, author_kind, author_name)
+		VALUES ($1, 'acme/plugin', '1.0.0', $2, $3::jsonb, 10, 10, 1, 'installed', 'system', 'Runtime')`,
+		pluginVersion, strings.Repeat("e", 64), pluginManifest)
+	execute(t, estate.control, `INSERT INTO extension_activations (id, workspace_id, scope_id, package_id,
+		version_id, state, created_by_kind, created_by_name)
+		VALUES ($1, $2, $3, 'acme/plugin', $4, 'pending_approval', 'system', 'Runtime')`,
+		activation, estate.workspace.ID, estate.near, pluginVersion)
+	execute(t, estate.control, `INSERT INTO extension_approvals (id, workspace_id, activation_id, kind, value,
+		state, requested_version_id)
+		VALUES ($1, $2, $3, 'permission', 'instance.read', 'pending', $4)`,
+		approval, estate.workspace.ID, activation, pluginVersion)
+
+	estate.hide("activationId", activation)
+	estate.hide("approvalId", approval)
+	estate.bodies["createExtensionActivation"] = []any{object{
+		"packageId": "acme/plugin", "version": "1.0.0", "scopeId": estate.near,
+	}}
+	estate.bodies["updateExtensionActivation"] = []any{object{"revision": 999, "state": "disabled"}}
+	estate.bodies["updateExtensionActivationVersion"] = []any{object{"revision": 999, "version": "1.0.0"}}
+	estate.bodies["rollbackExtensionActivation"] = []any{object{"revision": 999, "version": "1.0.0"}}
+	estate.bodies["retryExtensionActivation"] = []any{object{"revision": 999}}
+	estate.bodies["decideExtensionApproval"] = []any{object{"revision": 999, "decision": "approve"}}
+	estate.bodies["putExtensionActivationSettings"] = []any{object{"revision": 999, "values": object{}}}
+	estate.bodies["createExtensionActivationRequest"] = []any{object{"operationId": "listWorkspaces"}}
 }
 
 // branding adds an uploaded image so that image paths and kinds name real values.
@@ -1183,6 +1216,11 @@ func (estate *estate) requests(t *testing.T, endpoint *endpoint, workspace uuid.
 
 	if endpoint.id == "deleteRetainedData" {
 		filtered.Set("placement", fmt.Sprint(estate.values["placement"]))
+	}
+
+	if endpoint.id == "removeExtensionActivation" {
+		filtered.Set("revision", "999")
+		required.Set("revision", "999")
 	}
 
 	if endpoint.id == "searchFiles" {

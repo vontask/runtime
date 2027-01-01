@@ -141,7 +141,7 @@ function convertToPolar(channels: Channels): Oklch {
     };
 }
 
-function toLinearRgb(oklch: Oklch): readonly [number, number, number] {
+function polarToLinear(oklch: Oklch): readonly [number, number, number] {
     const angle: number = oklch.hue * Math.PI / 180;
     const along: number = oklch.chroma * Math.cos(angle);
     const across: number = oklch.chroma * Math.sin(angle);
@@ -171,7 +171,7 @@ function gamutChroma(lightness: number, hue: number): number {
     for (let step = 0; step < 18; step++) {
         const middle: number = (low + high) / 2;
 
-        if (inGamut(toLinearRgb({lightness, chroma: middle, hue}))) {
+        if (inGamut(polarToLinear({lightness, chroma: middle, hue}))) {
             low = middle;
         } else {
             high = middle;
@@ -186,7 +186,7 @@ function polarChannels(oklch: Oklch): Channels {
     const lightness: number = Math.min(1, Math.max(0, oklch.lightness));
     const chroma: number = Math.min(oklch.chroma, gamutChroma(lightness, oklch.hue));
 
-    return fromLinear(toLinearRgb({lightness, chroma, hue: oklch.hue}));
+    return fromLinear(polarToLinear({lightness, chroma, hue: oklch.hue}));
 }
 
 function polarHex(oklch: Oklch): string {

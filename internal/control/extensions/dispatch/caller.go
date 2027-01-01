@@ -12,17 +12,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/extensions"
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/extension/host"
 	"github.com/vontask/runtime/sdk/plugin/abi"
 )
-
-// ExtensionSettings is the vault shelf of secret activation settings. A row is bound to its workspace, row ID and
-// activation, so moving a ciphertext to another row or workspace makes it unreadable.
-var ExtensionSettings = secrets.Shelf{
-	Name: "extensionSettings", Table: "extension_activation_settings", Kind: "extension:", Identity: "workspace_id, id, 0",
-	Present: "ciphertext IS NOT NULL",
-}
 
 type callState struct {
 	service      *Service
@@ -98,17 +92,17 @@ func (state *callState) SecretsGet(ctx context.Context, name string) (string, bo
 	}
 
 	const query = `
-		SELECT id, ciphertext, nonce, wrapped_key, key_nonce, coalesce(key_id, '')
+		SELECT version, ciphertext, nonce, wrapped_key, key_nonce, coalesce(key_id, '')
 		FROM extension_activation_settings
 		WHERE workspace_id = $1 AND activation_id = $2 AND key = $3 AND secret AND ciphertext IS NOT NULL`
 
 	var (
-		id     uuid.UUID
-		sealed secrets.Envelope
+		version int
+		sealed  secrets.Envelope
 	)
 
 	err := state.service.pool.QueryRow(ctx, query, state.act.Workspace, state.act.ID, name).Scan(
-		&id, &sealed.Ciphertext, &sealed.Nonce, &sealed.Wrapped, &sealed.Binding, &sealed.KeyID,
+		&version, &sealed.Ciphertext, &sealed.Nonce, &sealed.Wrapped, &sealed.Binding, &sealed.KeyID,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
@@ -118,29 +112,16 @@ func (state *callState) SecretsGet(ctx context.Context, name string) (string, bo
 		return "", false, fmt.Errorf("read activation secret: %w", err)
 	}
 
-	candidates := []struct {
-		owner   uuid.UUID
-		version int
-	}{
-		{owner: id, version: 0},
-		{owner: state.act.ID, version: 0},
+	value, err := state.service.options.Vault.Unseal(
+		ctx, extensions.ActivationSettings, state.act.Workspace, state.act.ID, version, sealed,
+	)
+	if err != nil {
+		return "", false, fmt.Errorf("unseal activation secret: %w", err)
 	}
 
-	var lastErr error
-	for _, candidate := range candidates {
-		value, err := state.service.options.Vault.Unseal(
-			ctx, ExtensionSettings, state.act.Workspace, candidate.owner, candidate.version, sealed,
-		)
-		if err == nil {
-			state.rememberSecret(value)
+	state.rememberSecret(value)
 
-			return value, true, nil
-		}
-
-		lastErr = err
-	}
-
-	return "", false, fmt.Errorf("unseal activation secret: %w", lastErr)
+	return value, true, nil
 }
 
 func (state *callState) StorageGet(ctx context.Context, key string) ([]byte, bool, error) {

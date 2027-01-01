@@ -170,7 +170,7 @@ func New(
 		vault.Holding(pool, identity.AuthenticatorKeys, logger),
 		vault.Holding(pool, panelimports.CredentialShelf, logger),
 		vault.Holding(pool, storage.ImportCredentials, logger),
-		vault.Holding(pool, dispatch.ExtensionSettings, logger),
+		vault.Holding(pool, extensions.ActivationSettings, logger),
 		sealer.Holding(),
 	)
 	sealer.Protect(delivery.Guard)
@@ -357,7 +357,7 @@ func New(
 
 	extensionHandler := extensions.NewHandler(pool, extensions.Options{
 		Version: cmp.Or(settings.Updates.Version, build.Version()), Origin: settings.Origin.String(),
-		Disabled: settings.ExtensionsDisabled,
+		Disabled: settings.ExtensionsDisabled, Gate: gate, Vault: vault,
 	})
 
 	extensionDispatch, err := dispatch.New(pool, dispatch.Options{

@@ -1618,6 +1618,123 @@ func (e EntryKind) Valid() bool {
 	}
 }
 
+// Defines values for ExtensionActivationState.
+const (
+	ExtensionActivationStateActive          ExtensionActivationState = "active"
+	ExtensionActivationStateDegraded        ExtensionActivationState = "degraded"
+	ExtensionActivationStateDisabled        ExtensionActivationState = "disabled"
+	ExtensionActivationStatePendingApproval ExtensionActivationState = "pending_approval"
+	ExtensionActivationStateUpdatePending   ExtensionActivationState = "update_pending"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionActivationState enum.
+func (e ExtensionActivationState) Valid() bool {
+	switch e {
+	case ExtensionActivationStateActive:
+		return true
+	case ExtensionActivationStateDegraded:
+		return true
+	case ExtensionActivationStateDisabled:
+		return true
+	case ExtensionActivationStatePendingApproval:
+		return true
+	case ExtensionActivationStateUpdatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionActivationTargetState.
+const (
+	ExtensionActivationTargetStateActive   ExtensionActivationTargetState = "active"
+	ExtensionActivationTargetStateDisabled ExtensionActivationTargetState = "disabled"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionActivationTargetState enum.
+func (e ExtensionActivationTargetState) Valid() bool {
+	switch e {
+	case ExtensionActivationTargetStateActive:
+		return true
+	case ExtensionActivationTargetStateDisabled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionApprovalDecisionValue.
+const (
+	Approve  ExtensionApprovalDecisionValue = "approve"
+	Reject   ExtensionApprovalDecisionValue = "reject"
+	Withdraw ExtensionApprovalDecisionValue = "withdraw"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionApprovalDecisionValue enum.
+func (e ExtensionApprovalDecisionValue) Valid() bool {
+	switch e {
+	case Approve:
+		return true
+	case Reject:
+		return true
+	case Withdraw:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionApprovalKind.
+const (
+	ExtensionApprovalKindEvent        ExtensionApprovalKind = "event"
+	ExtensionApprovalKindOutboundHost ExtensionApprovalKind = "outbound_host"
+	ExtensionApprovalKindPermission   ExtensionApprovalKind = "permission"
+	ExtensionApprovalKindSchedule     ExtensionApprovalKind = "schedule"
+	ExtensionApprovalKindStorage      ExtensionApprovalKind = "storage"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionApprovalKind enum.
+func (e ExtensionApprovalKind) Valid() bool {
+	switch e {
+	case ExtensionApprovalKindEvent:
+		return true
+	case ExtensionApprovalKindOutboundHost:
+		return true
+	case ExtensionApprovalKindPermission:
+		return true
+	case ExtensionApprovalKindSchedule:
+		return true
+	case ExtensionApprovalKindStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionApprovalState.
+const (
+	ExtensionApprovalStateApproved  ExtensionApprovalState = "approved"
+	ExtensionApprovalStatePending   ExtensionApprovalState = "pending"
+	ExtensionApprovalStateRejected  ExtensionApprovalState = "rejected"
+	ExtensionApprovalStateWithdrawn ExtensionApprovalState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionApprovalState enum.
+func (e ExtensionApprovalState) Valid() bool {
+	switch e {
+	case ExtensionApprovalStateApproved:
+		return true
+	case ExtensionApprovalStatePending:
+		return true
+	case ExtensionApprovalStateRejected:
+		return true
+	case ExtensionApprovalStateWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExtensionKind.
 const (
 	ExtensionKindPlugin ExtensionKind = "plugin"
@@ -1630,6 +1747,30 @@ func (e ExtensionKind) Valid() bool {
 	case ExtensionKindPlugin:
 		return true
 	case ExtensionKindTheme:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionLogLevel.
+const (
+	ExtensionLogLevelDebug ExtensionLogLevel = "debug"
+	ExtensionLogLevelError ExtensionLogLevel = "error"
+	ExtensionLogLevelInfo  ExtensionLogLevel = "info"
+	ExtensionLogLevelWarn  ExtensionLogLevel = "warn"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionLogLevel enum.
+func (e ExtensionLogLevel) Valid() bool {
+	switch e {
+	case ExtensionLogLevelDebug:
+		return true
+	case ExtensionLogLevelError:
+		return true
+	case ExtensionLogLevelInfo:
+		return true
+	case ExtensionLogLevelWarn:
 		return true
 	default:
 		return false
@@ -8025,6 +8166,118 @@ type Event struct {
 	Type string `json:"type"`
 }
 
+// ExtensionActivation defines model for ExtensionActivation.
+type ExtensionActivation struct {
+	CircuitUntil *time.Time `json:"circuitUntil,omitempty"`
+	CreatedAt    time.Time  `json:"createdAt"`
+
+	// CreatedBy Who performed an action. The name is the one recorded at the time.
+	CreatedBy      *Actor             `json:"createdBy,omitempty"`
+	DegradedReason *string            `json:"degradedReason,omitempty"`
+	FailureCount   int                `json:"failureCount"`
+	ID             openapi_types.UUID `json:"id"`
+	Manifest       ExtensionManifest  `json:"manifest"`
+	PackageID      string             `json:"packageId"`
+
+	// PendingApprovals Requests waiting for a person's decision.
+	PendingApprovals int `json:"pendingApprovals"`
+
+	// PendingVersion The requested version waiting in update_pending.
+	PendingVersion   *string             `json:"pendingVersion,omitempty"`
+	PendingVersionID *openapi_types.UUID `json:"pendingVersionId,omitempty"`
+
+	// PreviousVersion The version a rollback would return to unless another is named.
+	PreviousVersion   *string             `json:"previousVersion,omitempty"`
+	PreviousVersionID *openapi_types.UUID `json:"previousVersionId,omitempty"`
+
+	// Revision The revision to send with the next change.
+	Revision int64              `json:"revision"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
+
+	// Settings Non-secret settings of the running version. Secret values never appear here.
+	Settings  map[string]any           `json:"settings"`
+	State     ExtensionActivationState `json:"state"`
+	UpdatedAt time.Time                `json:"updatedAt"`
+
+	// Version The running package version.
+	Version   string             `json:"version"`
+	VersionID openapi_types.UUID `json:"versionId"`
+}
+
+// ExtensionActivationCreate defines model for ExtensionActivationCreate.
+type ExtensionActivationCreate struct {
+	// PackageID The installed plugin identity
+	PackageID string `json:"packageId"`
+
+	// ScopeID The scope where the plugin applies, defaulting to the workspace root.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// Version An installed version; absent selects the highest compatible installed version.
+	Version *string `json:"version,omitempty"`
+}
+
+// ExtensionActivationPage defines model for ExtensionActivationPage.
+type ExtensionActivationPage struct {
+	Items      []ExtensionActivation `json:"items"`
+	NextCursor *string               `json:"nextCursor,omitempty"`
+}
+
+// ExtensionActivationRetry defines model for ExtensionActivationRetry.
+type ExtensionActivationRetry struct {
+	Revision int64 `json:"revision"`
+}
+
+// ExtensionActivationRollback defines model for ExtensionActivationRollback.
+type ExtensionActivationRollback struct {
+	Revision int64 `json:"revision"`
+
+	// Version A version this activation previously ran; absent means the previous version.
+	Version *string `json:"version,omitempty"`
+}
+
+// ExtensionActivationSettings defines model for ExtensionActivationSettings.
+type ExtensionActivationSettings struct {
+	ActivationID openapi_types.UUID `json:"activationId"`
+	Revision     int64              `json:"revision"`
+
+	// SecretSet For each secret setting
+	SecretSet map[string]bool `json:"secretSet"`
+
+	// Values Non-secret values
+	Values map[string]any `json:"values"`
+}
+
+// ExtensionActivationSettingsPut defines model for ExtensionActivationSettingsPut.
+type ExtensionActivationSettingsPut struct {
+	Revision int64 `json:"revision"`
+
+	// Values Typed setting values to change. Omitted keys remain, and `null` removes a key.
+	Values map[string]any `json:"values"`
+}
+
+// ExtensionActivationState defines model for ExtensionActivationState.
+type ExtensionActivationState string
+
+// ExtensionActivationTargetState defines model for ExtensionActivationTargetState.
+type ExtensionActivationTargetState string
+
+// ExtensionActivationUpdate defines model for ExtensionActivationUpdate.
+type ExtensionActivationUpdate struct {
+	Revision int64 `json:"revision"`
+
+	// Settings Typed setting values to change, validated like the settings endpoint. `null` removes a key.
+	Settings *map[string]any                 `json:"settings,omitempty"`
+	State    *ExtensionActivationTargetState `json:"state,omitempty"`
+}
+
+// ExtensionActivationVersionUpdate defines model for ExtensionActivationVersionUpdate.
+type ExtensionActivationVersionUpdate struct {
+	Revision int64 `json:"revision"`
+
+	// Version An installed version; absent selects the highest compatible installed version.
+	Version *string `json:"version,omitempty"`
+}
+
 // ExtensionActiveTheme defines model for ExtensionActiveTheme.
 type ExtensionActiveTheme struct {
 	CSS        *string            `json:"css,omitempty"`
@@ -8036,6 +8289,63 @@ type ExtensionActiveTheme struct {
 	Revision   int64              `json:"revision"`
 	Version    string             `json:"version"`
 	VersionID  openapi_types.UUID `json:"versionId"`
+}
+
+// ExtensionApproval defines model for ExtensionApproval.
+type ExtensionApproval struct {
+	ActivationID openapi_types.UUID `json:"activationId"`
+	DecidedAt    *time.Time         `json:"decidedAt,omitempty"`
+
+	// DecidedBy Who performed an action. The name is the one recorded at the time.
+	DecidedBy          *Actor                 `json:"decidedBy,omitempty"`
+	ID                 openapi_types.UUID     `json:"id"`
+	Kind               ExtensionApprovalKind  `json:"kind"`
+	Reason             *string                `json:"reason,omitempty"`
+	RequestedAt        time.Time              `json:"requestedAt"`
+	RequestedVersion   string                 `json:"requestedVersion"`
+	RequestedVersionID openapi_types.UUID     `json:"requestedVersionId"`
+	State              ExtensionApprovalState `json:"state"`
+
+	// Value A permission name, host, event pattern, schedule JSON, or storage byte count.
+	Value string `json:"value"`
+}
+
+// ExtensionApprovalDecision defines model for ExtensionApprovalDecision.
+type ExtensionApprovalDecision struct {
+	Decision ExtensionApprovalDecisionValue `json:"decision"`
+	Reason   *string                        `json:"reason,omitempty"`
+	Revision int64                          `json:"revision"`
+}
+
+// ExtensionApprovalDecisionValue defines model for ExtensionApprovalDecisionValue.
+type ExtensionApprovalDecisionValue string
+
+// ExtensionApprovalKind defines model for ExtensionApprovalKind.
+type ExtensionApprovalKind string
+
+// ExtensionApprovalList defines model for ExtensionApprovalList.
+type ExtensionApprovalList struct {
+	Items []ExtensionApproval `json:"items"`
+}
+
+// ExtensionApprovalState defines model for ExtensionApprovalState.
+type ExtensionApprovalState string
+
+// ExtensionAvailablePlugin defines model for ExtensionAvailablePlugin.
+type ExtensionAvailablePlugin struct {
+	Compatible  bool                    `json:"compatible"`
+	Description string                  `json:"description"`
+	Manifest    ExtensionManifest       `json:"manifest"`
+	Name        string                  `json:"name"`
+	PackageID   string                  `json:"packageId"`
+	Requests    ExtensionRequestSummary `json:"requests"`
+	Version     string                  `json:"version"`
+	VersionID   openapi_types.UUID      `json:"versionId"`
+}
+
+// ExtensionAvailablePluginList defines model for ExtensionAvailablePluginList.
+type ExtensionAvailablePluginList struct {
+	Items []ExtensionAvailablePlugin `json:"items"`
 }
 
 // ExtensionBlocker defines model for ExtensionBlocker.
@@ -8116,6 +8426,24 @@ type ExtensionInspection struct {
 
 // ExtensionKind defines model for ExtensionKind.
 type ExtensionKind string
+
+// ExtensionLog defines model for ExtensionLog.
+type ExtensionLog struct {
+	At           time.Time           `json:"at"`
+	ID           int64               `json:"id"`
+	InvocationID *openapi_types.UUID `json:"invocationId,omitempty"`
+	Level        ExtensionLogLevel   `json:"level"`
+	Message      string              `json:"message"`
+}
+
+// ExtensionLogLevel defines model for ExtensionLogLevel.
+type ExtensionLogLevel string
+
+// ExtensionLogPage defines model for ExtensionLogPage.
+type ExtensionLogPage struct {
+	Items      []ExtensionLog `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
+}
 
 // ExtensionManifest defines model for ExtensionManifest.
 type ExtensionManifest struct {
@@ -15239,6 +15567,34 @@ type StreamEventsParams struct {
 	LastEventID *string `json:"Last-Event-ID,omitempty"`
 }
 
+// ListExtensionActivationsParams defines parameters for ListExtensionActivations.
+type ListExtensionActivationsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Return only activations that apply at this scope or
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// InstanceID Return only activations that apply at this instance's application scope.
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+}
+
+// RemoveExtensionActivationParams defines parameters for RemoveExtensionActivation.
+type RemoveExtensionActivationParams struct {
+	DeleteStorage *bool `form:"deleteStorage,omitempty" json:"deleteStorage,omitempty"`
+	Revision      int   `form:"revision" json:"revision"`
+}
+
+// ListExtensionLogsParams defines parameters for ListExtensionLogs.
+type ListExtensionLogsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListGrantsParams defines parameters for ListGrants.
 type ListGrantsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -16366,8 +16722,29 @@ type CreateEnvironmentJSONRequestBody = EnvironmentCreate
 // UpdateEnvironmentJSONRequestBody defines body for UpdateEnvironment for application/json ContentType.
 type UpdateEnvironmentJSONRequestBody = EnvironmentUpdate
 
+// CreateExtensionActivationJSONRequestBody defines body for CreateExtensionActivation for application/json ContentType.
+type CreateExtensionActivationJSONRequestBody = ExtensionActivationCreate
+
+// UpdateExtensionActivationJSONRequestBody defines body for UpdateExtensionActivation for application/json ContentType.
+type UpdateExtensionActivationJSONRequestBody = ExtensionActivationUpdate
+
+// DecideExtensionApprovalJSONRequestBody defines body for DecideExtensionApproval for application/json ContentType.
+type DecideExtensionApprovalJSONRequestBody = ExtensionApprovalDecision
+
 // CreateExtensionActivationRequestJSONRequestBody defines body for CreateExtensionActivationRequest for application/json ContentType.
 type CreateExtensionActivationRequestJSONRequestBody = ExtensionRequest
+
+// RetryExtensionActivationJSONRequestBody defines body for RetryExtensionActivation for application/json ContentType.
+type RetryExtensionActivationJSONRequestBody = ExtensionActivationRetry
+
+// RollbackExtensionActivationJSONRequestBody defines body for RollbackExtensionActivation for application/json ContentType.
+type RollbackExtensionActivationJSONRequestBody = ExtensionActivationRollback
+
+// PutExtensionActivationSettingsJSONRequestBody defines body for PutExtensionActivationSettings for application/json ContentType.
+type PutExtensionActivationSettingsJSONRequestBody = ExtensionActivationSettingsPut
+
+// UpdateExtensionActivationVersionJSONRequestBody defines body for UpdateExtensionActivationVersion for application/json ContentType.
+type UpdateExtensionActivationVersionJSONRequestBody = ExtensionActivationVersionUpdate
 
 // CreateGrantJSONRequestBody defines body for CreateGrant for application/json ContentType.
 type CreateGrantJSONRequestBody = GrantCreate
@@ -18985,6 +19362,95 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/events (the `StreamEvents` operationId).
 	StreamEvents(ctx context.Context, workspaceID WorkspaceID, params *StreamEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListExtensionActivations List plugin activations in the workspace, or those that apply at a scope or instance.
+	//
+	// Experimental. Requires `config.read` at each activation scope. With neither filter it lists every activation in the workspace, newest first. When `scopeId` or `instanceId` is present it returns only running activations that apply at that place: an activation applies at its own scope and every descendant, and a more specific activation of the same package, including a disabled or pending one, shadows every ancestor for that package. `instanceId` resolves the application scope of that instance, so the result places widgets and panels.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations (the `ListExtensionActivations` operationId).
+	ListExtensionActivations(ctx context.Context, workspaceID WorkspaceID, params *ListExtensionActivationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateExtensionActivationWithBody Activate an installed plugin in the workspace.
+	//
+	// Experimental. Requires `scope.manage` at the chosen scope. Without `version` the highest installed compatible version is chosen. A new activation waits in `pending_approval` for every requested permission, outbound host, event, schedule, and storage amount to be approved; nothing runs before then. Fails with `activation_exists` when the plugin is already activated at that scope, and with `dependency_unsatisfied` when an installed dependency is not running at a compatible version that applies there.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations (the `CreateExtensionActivation` operationId).
+	CreateExtensionActivationWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateExtensionActivation Activate an installed plugin in the workspace.
+	//
+	// Experimental. Requires `scope.manage` at the chosen scope. Without `version` the highest installed compatible version is chosen. A new activation waits in `pending_approval` for every requested permission, outbound host, event, schedule, and storage amount to be approved; nothing runs before then. Fails with `activation_exists` when the plugin is already activated at that scope, and with `dependency_unsatisfied` when an installed dependency is not running at a compatible version that applies there.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations (the `CreateExtensionActivation` operationId).
+	CreateExtensionActivation(ctx context.Context, workspaceID WorkspaceID, body CreateExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveExtensionActivation Remove an activation, keeping or discarding its plugin storage.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope. Names the `revision` that was read and fails with `extension_activation_changed` if it changed. Without `deleteStorage=true` storage of the package at the activation scope remains for a future activation; `deleteStorage=true` deletes it in the same transaction. Refused with `activation_in_use` while an active plugin depends on this one. Audit history remains.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/extensions/activations/{activationId} (the `RemoveExtensionActivation` operationId).
+	RemoveExtensionActivation(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *RemoveExtensionActivationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExtensionActivation Read one activation with its running manifest and state.
+	//
+	// Experimental. Requires `config.read` at the activation scope.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId} (the `GetExtensionActivation` operationId).
+	GetExtensionActivation(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateExtensionActivationWithBody Update activation settings or configuration, including deactivation and reactivation.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and names the `revision` that was read, failing with `extension_activation_changed` if the activation changed meanwhile. `state` set to `disabled` deactivates a running activation and cancels a pending update; `state` set to `active` reactivates a disabled activation, reusing approvals that match the current version and asking again for any that do not. `settings` validates and stores values like the settings endpoint, with `null` removing a key. A secret value requires a signed-in user and is marked `x-secret`. Deactivation is refused with `activation_in_use` while an active plugin depends on this one.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/extensions/activations/{activationId} (the `UpdateExtensionActivation` operationId).
+	UpdateExtensionActivationWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateExtensionActivation Update activation settings or configuration, including deactivation and reactivation.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and names the `revision` that was read, failing with `extension_activation_changed` if the activation changed meanwhile. `state` set to `disabled` deactivates a running activation and cancels a pending update; `state` set to `active` reactivates a disabled activation, reusing approvals that match the current version and asking again for any that do not. `settings` validates and stores values like the settings endpoint, with `null` removing a key. A secret value requires a signed-in user and is marked `x-secret`. Deactivation is refused with `activation_in_use` while an active plugin depends on this one.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/extensions/activations/{activationId} (the `UpdateExtensionActivation` operationId).
+	UpdateExtensionActivation(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body UpdateExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListExtensionApprovals List every requested permission, host, event, schedule, and storage amount of an activation.
+	//
+	// Experimental. Requires `config.read` at the activation scope. The list is bounded by the manifest request limits.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals (the `ListExtensionApprovals` operationId).
+	ListExtensionApprovals(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideExtensionApprovalWithBody Approve, reject, or withdraw one request of an activation.
+	//
+	// Experimental. Only a signed-in person (`KindUser`) may decide, needing `scope.manage` at the activation scope and holding every Runtime permission they approve. Names the `revision` that was read. Rejecting a first activation deletes it; rejecting or withdrawing a pending update keeps the old version. Approving the last pending request activates the plugin or switches it to the pending version. Withdrawing an approved request takes effect at once, so the plugin loses that permission, host, event, schedule, or storage amount immediately. Changing who may act through a plugin also passes the administration policy gate.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId} (the `DecideExtensionApproval` operationId).
+	DecideExtensionApprovalWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, approvalID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DecideExtensionApproval Approve, reject, or withdraw one request of an activation.
+	//
+	// Experimental. Only a signed-in person (`KindUser`) may decide, needing `scope.manage` at the activation scope and holding every Runtime permission they approve. Names the `revision` that was read. Rejecting a first activation deletes it; rejecting or withdrawing a pending update keeps the old version. Approving the last pending request activates the plugin or switches it to the pending version. Withdrawing an approved request takes effect at once, so the plugin loses that permission, host, event, schedule, or storage amount immediately. Changing who may act through a plugin also passes the administration policy gate.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId} (the `DecideExtensionApproval` operationId).
+	DecideExtensionApproval(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, approvalID openapi_types.UUID, body DecideExtensionApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListExtensionLogs Read an activation's recent log lines, newest first.
+	//
+	// Experimental. Requires `config.read` at the activation scope.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs (the `ListExtensionLogs` operationId).
+	ListExtensionLogs(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *ListExtensionLogsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateExtensionActivationRequestWithBody Call a plugin backend or a public API operation for an activation.
 	//
 	// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
@@ -19002,6 +19468,92 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
 	CreateExtensionActivationRequest(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryExtensionActivationWithBody Close a degraded activation's circuit and let it run again.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Only a degraded activation can be retried; it returns to `active` with its failure count and circuit cleared.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry (the `RetryExtensionActivation` operationId).
+	RetryExtensionActivationWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryExtensionActivation Close a degraded activation's circuit and let it run again.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Only a degraded activation can be retried; it returns to `active` with its failure count and circuit cleared.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry (the `RetryExtensionActivation` operationId).
+	RetryExtensionActivation(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body RetryExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RollbackExtensionActivationWithBody Return an activation to a previously approved version.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the previous version is restored. No approval is asked again for a version this activation already ran, but the target is refused with `version_removed`, `runtime_incompatible`, or `dependency_conflict` when it can no longer run, and with `version_not_approved` when the activation never ran that version.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/rollback (the `RollbackExtensionActivation` operationId).
+	RollbackExtensionActivationWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RollbackExtensionActivation Return an activation to a previously approved version.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the previous version is restored. No approval is asked again for a version this activation already ran, but the target is refused with `version_removed`, `runtime_incompatible`, or `dependency_conflict` when it can no longer run, and with `version_not_approved` when the activation never ran that version.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/rollback (the `RollbackExtensionActivation` operationId).
+	RollbackExtensionActivation(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body RollbackExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetExtensionActivationSettings Read an activation's settings without secret values.
+	//
+	// Experimental. Requires `config.read` at the activation scope. Returns non-secret values, including manifest defaults, and for each secret setting only whether a value is set.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `GetExtensionActivationSettings` operationId).
+	GetExtensionActivationSettings(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutExtensionActivationSettingsWithBody Validate and store an activation's settings.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Settings are validated against the manifest of the running version: keys, types, bounds, and enumerated values; omitted keys remain unchanged and `null` removes a value. Secret settings are sealed with the master key, are never returned, and require a signed-in user (`KindUser` with a browser session). Audit and events contain only changed keys.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `PutExtensionActivationSettings` operationId).
+	PutExtensionActivationSettingsWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutExtensionActivationSettings Validate and store an activation's settings.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Settings are validated against the manifest of the running version: keys, types, bounds, and enumerated values; omitted keys remain unchanged and `null` removes a value. Secret settings are sealed with the master key, are never returned, and require a signed-in user (`KindUser` with a browser session). Audit and events contain only changed keys.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `PutExtensionActivationSettings` operationId).
+	PutExtensionActivationSettings(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body PutExtensionActivationSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateExtensionActivationVersionWithBody Switch an activation to another installed version of its plugin.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the highest installed compatible version is chosen. When the target requests nothing beyond the approvals already granted, the version switches in one transaction and the old version stays available for rollback. When it requests more, the activation becomes `update_pending`, the old version keeps serving, and the additional requests wait for approval. Refused with `version_in_use` or `dependency_conflict` when a dependant or dependency would no longer be satisfied, or when the target version was removed or is incompatible.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/update (the `UpdateExtensionActivationVersion` operationId).
+	UpdateExtensionActivationVersionWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateExtensionActivationVersion Switch an activation to another installed version of its plugin.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the highest installed compatible version is chosen. When the target requests nothing beyond the approvals already granted, the version switches in one transaction and the old version stays available for rollback. When it requests more, the activation becomes `update_pending`, the old version keeps serving, and the additional requests wait for approval. Refused with `version_in_use` or `dependency_conflict` when a dependant or dependency would no longer be satisfied, or when the target version was removed or is incompatible.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/update (the `UpdateExtensionActivationVersion` operationId).
+	UpdateExtensionActivationVersion(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body UpdateExtensionActivationVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAvailablePlugins List installed plugins that the workspace can activate.
+	//
+	// Experimental. Returns installed and compatible plugin versions with their manifest and request summary, so a workspace manager can choose what to activate without installation administration. Requires `scope.manage` on the workspace root. Package archives, signatures, digests, and other installations' packages are absent.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/available (the `ListAvailablePlugins` operationId).
+	ListAvailablePlugins(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListGrants List grants the caller may manage.
 	//
@@ -26814,6 +27366,205 @@ func (c *Client) StreamEvents(ctx context.Context, workspaceID WorkspaceID, para
 	return c.Client.Do(req)
 }
 
+// ListExtensionActivations List plugin activations in the workspace, or those that apply at a scope or instance.
+//
+// Experimental. Requires `config.read` at each activation scope. With neither filter it lists every activation in the workspace, newest first. When `scopeId` or `instanceId` is present it returns only running activations that apply at that place: an activation applies at its own scope and every descendant, and a more specific activation of the same package, including a disabled or pending one, shadows every ancestor for that package. `instanceId` resolves the application scope of that instance, so the result places widgets and panels.
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/activations (the `ListExtensionActivations` operationId).
+func (c *Client) ListExtensionActivations(ctx context.Context, workspaceID WorkspaceID, params *ListExtensionActivationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListExtensionActivationsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateExtensionActivationWithBody Activate an installed plugin in the workspace.
+//
+// Experimental. Requires `scope.manage` at the chosen scope. Without `version` the highest installed compatible version is chosen. A new activation waits in `pending_approval` for every requested permission, outbound host, event, schedule, and storage amount to be approved; nothing runs before then. Fails with `activation_exists` when the plugin is already activated at that scope, and with `dependency_unsatisfied` when an installed dependency is not running at a compatible version that applies there.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations (the `CreateExtensionActivation` operationId).
+func (c *Client) CreateExtensionActivationWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateExtensionActivationRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateExtensionActivation Activate an installed plugin in the workspace.
+//
+// Experimental. Requires `scope.manage` at the chosen scope. Without `version` the highest installed compatible version is chosen. A new activation waits in `pending_approval` for every requested permission, outbound host, event, schedule, and storage amount to be approved; nothing runs before then. Fails with `activation_exists` when the plugin is already activated at that scope, and with `dependency_unsatisfied` when an installed dependency is not running at a compatible version that applies there.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations (the `CreateExtensionActivation` operationId).
+func (c *Client) CreateExtensionActivation(ctx context.Context, workspaceID WorkspaceID, body CreateExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateExtensionActivationRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveExtensionActivation Remove an activation, keeping or discarding its plugin storage.
+//
+// Experimental. Requires `scope.manage` at the activation scope. Names the `revision` that was read and fails with `extension_activation_changed` if it changed. Without `deleteStorage=true` storage of the package at the activation scope remains for a future activation; `deleteStorage=true` deletes it in the same transaction. Refused with `activation_in_use` while an active plugin depends on this one. Audit history remains.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/extensions/activations/{activationId} (the `RemoveExtensionActivation` operationId).
+func (c *Client) RemoveExtensionActivation(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *RemoveExtensionActivationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveExtensionActivationRequest(c.Server, workspaceID, activationID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExtensionActivation Read one activation with its running manifest and state.
+//
+// Experimental. Requires `config.read` at the activation scope.
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId} (the `GetExtensionActivation` operationId).
+func (c *Client) GetExtensionActivation(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExtensionActivationRequest(c.Server, workspaceID, activationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateExtensionActivationWithBody Update activation settings or configuration, including deactivation and reactivation.
+//
+// Experimental. Requires `scope.manage` at the activation scope and names the `revision` that was read, failing with `extension_activation_changed` if the activation changed meanwhile. `state` set to `disabled` deactivates a running activation and cancels a pending update; `state` set to `active` reactivates a disabled activation, reusing approvals that match the current version and asking again for any that do not. `settings` validates and stores values like the settings endpoint, with `null` removing a key. A secret value requires a signed-in user and is marked `x-secret`. Deactivation is refused with `activation_in_use` while an active plugin depends on this one.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/extensions/activations/{activationId} (the `UpdateExtensionActivation` operationId).
+func (c *Client) UpdateExtensionActivationWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateExtensionActivationRequestWithBody(c.Server, workspaceID, activationID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateExtensionActivation Update activation settings or configuration, including deactivation and reactivation.
+//
+// Experimental. Requires `scope.manage` at the activation scope and names the `revision` that was read, failing with `extension_activation_changed` if the activation changed meanwhile. `state` set to `disabled` deactivates a running activation and cancels a pending update; `state` set to `active` reactivates a disabled activation, reusing approvals that match the current version and asking again for any that do not. `settings` validates and stores values like the settings endpoint, with `null` removing a key. A secret value requires a signed-in user and is marked `x-secret`. Deactivation is refused with `activation_in_use` while an active plugin depends on this one.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/extensions/activations/{activationId} (the `UpdateExtensionActivation` operationId).
+func (c *Client) UpdateExtensionActivation(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body UpdateExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateExtensionActivationRequest(c.Server, workspaceID, activationID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListExtensionApprovals List every requested permission, host, event, schedule, and storage amount of an activation.
+//
+// Experimental. Requires `config.read` at the activation scope. The list is bounded by the manifest request limits.
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals (the `ListExtensionApprovals` operationId).
+func (c *Client) ListExtensionApprovals(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListExtensionApprovalsRequest(c.Server, workspaceID, activationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideExtensionApprovalWithBody Approve, reject, or withdraw one request of an activation.
+//
+// Experimental. Only a signed-in person (`KindUser`) may decide, needing `scope.manage` at the activation scope and holding every Runtime permission they approve. Names the `revision` that was read. Rejecting a first activation deletes it; rejecting or withdrawing a pending update keeps the old version. Approving the last pending request activates the plugin or switches it to the pending version. Withdrawing an approved request takes effect at once, so the plugin loses that permission, host, event, schedule, or storage amount immediately. Changing who may act through a plugin also passes the administration policy gate.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId} (the `DecideExtensionApproval` operationId).
+func (c *Client) DecideExtensionApprovalWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, approvalID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideExtensionApprovalRequestWithBody(c.Server, workspaceID, activationID, approvalID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DecideExtensionApproval Approve, reject, or withdraw one request of an activation.
+//
+// Experimental. Only a signed-in person (`KindUser`) may decide, needing `scope.manage` at the activation scope and holding every Runtime permission they approve. Names the `revision` that was read. Rejecting a first activation deletes it; rejecting or withdrawing a pending update keeps the old version. Approving the last pending request activates the plugin or switches it to the pending version. Withdrawing an approved request takes effect at once, so the plugin loses that permission, host, event, schedule, or storage amount immediately. Changing who may act through a plugin also passes the administration policy gate.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId} (the `DecideExtensionApproval` operationId).
+func (c *Client) DecideExtensionApproval(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, approvalID openapi_types.UUID, body DecideExtensionApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDecideExtensionApprovalRequest(c.Server, workspaceID, activationID, approvalID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListExtensionLogs Read an activation's recent log lines, newest first.
+//
+// Experimental. Requires `config.read` at the activation scope.
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs (the `ListExtensionLogs` operationId).
+func (c *Client) ListExtensionLogs(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *ListExtensionLogsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListExtensionLogsRequest(c.Server, workspaceID, activationID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CreateExtensionActivationRequestWithBody Call a plugin backend or a public API operation for an activation.
 //
 // Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
@@ -26842,6 +27593,192 @@ func (c *Client) CreateExtensionActivationRequestWithBody(ctx context.Context, w
 // Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
 func (c *Client) CreateExtensionActivationRequest(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateExtensionActivationRequestRequest(c.Server, workspaceID, activationID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryExtensionActivationWithBody Close a degraded activation's circuit and let it run again.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Only a degraded activation can be retried; it returns to `active` with its failure count and circuit cleared.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry (the `RetryExtensionActivation` operationId).
+func (c *Client) RetryExtensionActivationWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryExtensionActivationRequestWithBody(c.Server, workspaceID, activationID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryExtensionActivation Close a degraded activation's circuit and let it run again.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Only a degraded activation can be retried; it returns to `active` with its failure count and circuit cleared.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry (the `RetryExtensionActivation` operationId).
+func (c *Client) RetryExtensionActivation(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body RetryExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryExtensionActivationRequest(c.Server, workspaceID, activationID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RollbackExtensionActivationWithBody Return an activation to a previously approved version.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the previous version is restored. No approval is asked again for a version this activation already ran, but the target is refused with `version_removed`, `runtime_incompatible`, or `dependency_conflict` when it can no longer run, and with `version_not_approved` when the activation never ran that version.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/rollback (the `RollbackExtensionActivation` operationId).
+func (c *Client) RollbackExtensionActivationWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRollbackExtensionActivationRequestWithBody(c.Server, workspaceID, activationID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RollbackExtensionActivation Return an activation to a previously approved version.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the previous version is restored. No approval is asked again for a version this activation already ran, but the target is refused with `version_removed`, `runtime_incompatible`, or `dependency_conflict` when it can no longer run, and with `version_not_approved` when the activation never ran that version.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/rollback (the `RollbackExtensionActivation` operationId).
+func (c *Client) RollbackExtensionActivation(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body RollbackExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRollbackExtensionActivationRequest(c.Server, workspaceID, activationID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetExtensionActivationSettings Read an activation's settings without secret values.
+//
+// Experimental. Requires `config.read` at the activation scope. Returns non-secret values, including manifest defaults, and for each secret setting only whether a value is set.
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `GetExtensionActivationSettings` operationId).
+func (c *Client) GetExtensionActivationSettings(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetExtensionActivationSettingsRequest(c.Server, workspaceID, activationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutExtensionActivationSettingsWithBody Validate and store an activation's settings.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Settings are validated against the manifest of the running version: keys, types, bounds, and enumerated values; omitted keys remain unchanged and `null` removes a value. Secret settings are sealed with the master key, are never returned, and require a signed-in user (`KindUser` with a browser session). Audit and events contain only changed keys.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `PutExtensionActivationSettings` operationId).
+func (c *Client) PutExtensionActivationSettingsWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutExtensionActivationSettingsRequestWithBody(c.Server, workspaceID, activationID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutExtensionActivationSettings Validate and store an activation's settings.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Settings are validated against the manifest of the running version: keys, types, bounds, and enumerated values; omitted keys remain unchanged and `null` removes a value. Secret settings are sealed with the master key, are never returned, and require a signed-in user (`KindUser` with a browser session). Audit and events contain only changed keys.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `PutExtensionActivationSettings` operationId).
+func (c *Client) PutExtensionActivationSettings(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body PutExtensionActivationSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutExtensionActivationSettingsRequest(c.Server, workspaceID, activationID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateExtensionActivationVersionWithBody Switch an activation to another installed version of its plugin.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the highest installed compatible version is chosen. When the target requests nothing beyond the approvals already granted, the version switches in one transaction and the old version stays available for rollback. When it requests more, the activation becomes `update_pending`, the old version keeps serving, and the additional requests wait for approval. Refused with `version_in_use` or `dependency_conflict` when a dependant or dependency would no longer be satisfied, or when the target version was removed or is incompatible.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/update (the `UpdateExtensionActivationVersion` operationId).
+func (c *Client) UpdateExtensionActivationVersionWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateExtensionActivationVersionRequestWithBody(c.Server, workspaceID, activationID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateExtensionActivationVersion Switch an activation to another installed version of its plugin.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the highest installed compatible version is chosen. When the target requests nothing beyond the approvals already granted, the version switches in one transaction and the old version stays available for rollback. When it requests more, the activation becomes `update_pending`, the old version keeps serving, and the additional requests wait for approval. Refused with `version_in_use` or `dependency_conflict` when a dependant or dependency would no longer be satisfied, or when the target version was removed or is incompatible.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/update (the `UpdateExtensionActivationVersion` operationId).
+func (c *Client) UpdateExtensionActivationVersion(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body UpdateExtensionActivationVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateExtensionActivationVersionRequest(c.Server, workspaceID, activationID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAvailablePlugins List installed plugins that the workspace can activate.
+//
+// Experimental. Returns installed and compatible plugin versions with their manifest and request summary, so a workspace manager can choose what to activate without installation administration. Requires `scope.manage` on the workspace root. Package archives, signatures, digests, and other installations' packages are absent.
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/available (the `ListAvailablePlugins` operationId).
+func (c *Client) ListAvailablePlugins(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAvailablePluginsRequest(c.Server, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -44967,6 +45904,503 @@ func NewStreamEventsRequest(server string, workspaceID WorkspaceID, params *Stre
 	return req, nil
 }
 
+// NewListExtensionActivationsRequest constructs an http.Request for the ListExtensionActivations method
+func NewListExtensionActivationsRequest(server string, workspaceID WorkspaceID, params *ListExtensionActivationsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateExtensionActivationRequest calls the generic CreateExtensionActivation builder with application/json body
+func NewCreateExtensionActivationRequest(server string, workspaceID WorkspaceID, body CreateExtensionActivationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateExtensionActivationRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateExtensionActivationRequestWithBody constructs an http.Request for the CreateExtensionActivation method, with any body, and a specified content type
+func NewCreateExtensionActivationRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveExtensionActivationRequest constructs an http.Request for the RemoveExtensionActivation method
+func NewRemoveExtensionActivationRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, params *RemoveExtensionActivationParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.DeleteStorage != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "deleteStorage", *params.DeleteStorage, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "revision", params.Revision, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetExtensionActivationRequest constructs an http.Request for the GetExtensionActivation method
+func NewGetExtensionActivationRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateExtensionActivationRequest calls the generic UpdateExtensionActivation builder with application/json body
+func NewUpdateExtensionActivationRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, body UpdateExtensionActivationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateExtensionActivationRequestWithBody(server, workspaceID, activationID, "application/json", bodyReader)
+}
+
+// NewUpdateExtensionActivationRequestWithBody constructs an http.Request for the UpdateExtensionActivation method, with any body, and a specified content type
+func NewUpdateExtensionActivationRequestWithBody(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListExtensionApprovalsRequest constructs an http.Request for the ListExtensionApprovals method
+func NewListExtensionApprovalsRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1 + "/approvals"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDecideExtensionApprovalRequest calls the generic DecideExtensionApproval builder with application/json body
+func NewDecideExtensionApprovalRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, approvalID openapi_types.UUID, body DecideExtensionApprovalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDecideExtensionApprovalRequestWithBody(server, workspaceID, activationID, approvalID, "application/json", bodyReader)
+}
+
+// NewDecideExtensionApprovalRequestWithBody constructs an http.Request for the DecideExtensionApproval method, with any body, and a specified content type
+func NewDecideExtensionApprovalRequestWithBody(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, approvalID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "approvalId", approvalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1 + "/approvals/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListExtensionLogsRequest constructs an http.Request for the ListExtensionLogs method
+func NewListExtensionLogsRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, params *ListExtensionLogsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1 + "/logs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCreateExtensionActivationRequestRequest calls the generic CreateExtensionActivationRequest builder with application/json body
 func NewCreateExtensionActivationRequestRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -45017,6 +46451,297 @@ func NewCreateExtensionActivationRequestRequestWithBody(server string, workspace
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRetryExtensionActivationRequest calls the generic RetryExtensionActivation builder with application/json body
+func NewRetryExtensionActivationRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, body RetryExtensionActivationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRetryExtensionActivationRequestWithBody(server, workspaceID, activationID, "application/json", bodyReader)
+}
+
+// NewRetryExtensionActivationRequestWithBody constructs an http.Request for the RetryExtensionActivation method, with any body, and a specified content type
+func NewRetryExtensionActivationRequestWithBody(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1 + "/retry"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRollbackExtensionActivationRequest calls the generic RollbackExtensionActivation builder with application/json body
+func NewRollbackExtensionActivationRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, body RollbackExtensionActivationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRollbackExtensionActivationRequestWithBody(server, workspaceID, activationID, "application/json", bodyReader)
+}
+
+// NewRollbackExtensionActivationRequestWithBody constructs an http.Request for the RollbackExtensionActivation method, with any body, and a specified content type
+func NewRollbackExtensionActivationRequestWithBody(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1 + "/rollback"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetExtensionActivationSettingsRequest constructs an http.Request for the GetExtensionActivationSettings method
+func NewGetExtensionActivationSettingsRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1 + "/settings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutExtensionActivationSettingsRequest calls the generic PutExtensionActivationSettings builder with application/json body
+func NewPutExtensionActivationSettingsRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, body PutExtensionActivationSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutExtensionActivationSettingsRequestWithBody(server, workspaceID, activationID, "application/json", bodyReader)
+}
+
+// NewPutExtensionActivationSettingsRequestWithBody constructs an http.Request for the PutExtensionActivationSettings method, with any body, and a specified content type
+func NewPutExtensionActivationSettingsRequestWithBody(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1 + "/settings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUpdateExtensionActivationVersionRequest calls the generic UpdateExtensionActivationVersion builder with application/json body
+func NewUpdateExtensionActivationVersionRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, body UpdateExtensionActivationVersionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateExtensionActivationVersionRequestWithBody(server, workspaceID, activationID, "application/json", bodyReader)
+}
+
+// NewUpdateExtensionActivationVersionRequestWithBody constructs an http.Request for the UpdateExtensionActivationVersion method, with any body, and a specified content type
+func NewUpdateExtensionActivationVersionRequestWithBody(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1 + "/update"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListAvailablePluginsRequest constructs an http.Request for the ListAvailablePlugins method
+func NewListAvailablePluginsRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/available"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -62593,6 +64318,105 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/events (the `StreamEvents` operationId).
 	StreamEventsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *StreamEventsParams, reqEditors ...RequestEditorFn) (*StreamEventsResponse, error)
 
+	// ListExtensionActivationsWithResponse List plugin activations in the workspace, or those that apply at a scope or instance.
+	//
+	// Experimental. Requires `config.read` at each activation scope. With neither filter it lists every activation in the workspace, newest first. When `scopeId` or `instanceId` is present it returns only running activations that apply at that place: an activation applies at its own scope and every descendant, and a more specific activation of the same package, including a disabled or pending one, shadows every ancestor for that package. `instanceId` resolves the application scope of that instance, so the result places widgets and panels.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations (the `ListExtensionActivations` operationId).
+	ListExtensionActivationsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListExtensionActivationsParams, reqEditors ...RequestEditorFn) (*ListExtensionActivationsResponse, error)
+
+	// CreateExtensionActivationWithBodyWithResponse Activate an installed plugin in the workspace.
+	//
+	// Experimental. Requires `scope.manage` at the chosen scope. Without `version` the highest installed compatible version is chosen. A new activation waits in `pending_approval` for every requested permission, outbound host, event, schedule, and storage amount to be approved; nothing runs before then. Fails with `activation_exists` when the plugin is already activated at that scope, and with `dependency_unsatisfied` when an installed dependency is not running at a compatible version that applies there.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations (the `CreateExtensionActivation` operationId).
+	CreateExtensionActivationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateExtensionActivationResponse, error)
+
+	// CreateExtensionActivationWithResponse Activate an installed plugin in the workspace.
+	//
+	// Experimental. Requires `scope.manage` at the chosen scope. Without `version` the highest installed compatible version is chosen. A new activation waits in `pending_approval` for every requested permission, outbound host, event, schedule, and storage amount to be approved; nothing runs before then. Fails with `activation_exists` when the plugin is already activated at that scope, and with `dependency_unsatisfied` when an installed dependency is not running at a compatible version that applies there.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations (the `CreateExtensionActivation` operationId).
+	CreateExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateExtensionActivationResponse, error)
+
+	// RemoveExtensionActivationWithResponse Remove an activation, keeping or discarding its plugin storage.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope. Names the `revision` that was read and fails with `extension_activation_changed` if it changed. Without `deleteStorage=true` storage of the package at the activation scope remains for a future activation; `deleteStorage=true` deletes it in the same transaction. Refused with `activation_in_use` while an active plugin depends on this one. Audit history remains.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/extensions/activations/{activationId} (the `RemoveExtensionActivation` operationId).
+	RemoveExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *RemoveExtensionActivationParams, reqEditors ...RequestEditorFn) (*RemoveExtensionActivationResponse, error)
+
+	// GetExtensionActivationWithResponse Read one activation with its running manifest and state.
+	//
+	// Experimental. Requires `config.read` at the activation scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId} (the `GetExtensionActivation` operationId).
+	GetExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetExtensionActivationResponse, error)
+
+	// UpdateExtensionActivationWithBodyWithResponse Update activation settings or configuration, including deactivation and reactivation.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and names the `revision` that was read, failing with `extension_activation_changed` if the activation changed meanwhile. `state` set to `disabled` deactivates a running activation and cancels a pending update; `state` set to `active` reactivates a disabled activation, reusing approvals that match the current version and asking again for any that do not. `settings` validates and stores values like the settings endpoint, with `null` removing a key. A secret value requires a signed-in user and is marked `x-secret`. Deactivation is refused with `activation_in_use` while an active plugin depends on this one.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/extensions/activations/{activationId} (the `UpdateExtensionActivation` operationId).
+	UpdateExtensionActivationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateExtensionActivationResponse, error)
+
+	// UpdateExtensionActivationWithResponse Update activation settings or configuration, including deactivation and reactivation.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and names the `revision` that was read, failing with `extension_activation_changed` if the activation changed meanwhile. `state` set to `disabled` deactivates a running activation and cancels a pending update; `state` set to `active` reactivates a disabled activation, reusing approvals that match the current version and asking again for any that do not. `settings` validates and stores values like the settings endpoint, with `null` removing a key. A secret value requires a signed-in user and is marked `x-secret`. Deactivation is refused with `activation_in_use` while an active plugin depends on this one.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/extensions/activations/{activationId} (the `UpdateExtensionActivation` operationId).
+	UpdateExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body UpdateExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateExtensionActivationResponse, error)
+
+	// ListExtensionApprovalsWithResponse List every requested permission, host, event, schedule, and storage amount of an activation.
+	//
+	// Experimental. Requires `config.read` at the activation scope. The list is bounded by the manifest request limits.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals (the `ListExtensionApprovals` operationId).
+	ListExtensionApprovalsWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListExtensionApprovalsResponse, error)
+
+	// DecideExtensionApprovalWithBodyWithResponse Approve, reject, or withdraw one request of an activation.
+	//
+	// Experimental. Only a signed-in person (`KindUser`) may decide, needing `scope.manage` at the activation scope and holding every Runtime permission they approve. Names the `revision` that was read. Rejecting a first activation deletes it; rejecting or withdrawing a pending update keeps the old version. Approving the last pending request activates the plugin or switches it to the pending version. Withdrawing an approved request takes effect at once, so the plugin loses that permission, host, event, schedule, or storage amount immediately. Changing who may act through a plugin also passes the administration policy gate.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId} (the `DecideExtensionApproval` operationId).
+	DecideExtensionApprovalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, approvalID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideExtensionApprovalResponse, error)
+
+	// DecideExtensionApprovalWithResponse Approve, reject, or withdraw one request of an activation.
+	//
+	// Experimental. Only a signed-in person (`KindUser`) may decide, needing `scope.manage` at the activation scope and holding every Runtime permission they approve. Names the `revision` that was read. Rejecting a first activation deletes it; rejecting or withdrawing a pending update keeps the old version. Approving the last pending request activates the plugin or switches it to the pending version. Withdrawing an approved request takes effect at once, so the plugin loses that permission, host, event, schedule, or storage amount immediately. Changing who may act through a plugin also passes the administration policy gate.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId} (the `DecideExtensionApproval` operationId).
+	DecideExtensionApprovalWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, approvalID openapi_types.UUID, body DecideExtensionApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideExtensionApprovalResponse, error)
+
+	// ListExtensionLogsWithResponse Read an activation's recent log lines, newest first.
+	//
+	// Experimental. Requires `config.read` at the activation scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs (the `ListExtensionLogs` operationId).
+	ListExtensionLogsWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *ListExtensionLogsParams, reqEditors ...RequestEditorFn) (*ListExtensionLogsResponse, error)
+
 	// CreateExtensionActivationRequestWithBodyWithResponse Call a plugin backend or a public API operation for an activation.
 	//
 	// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
@@ -62610,6 +64434,96 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
 	CreateExtensionActivationRequestWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateExtensionActivationRequestResponse, error)
+
+	// RetryExtensionActivationWithBodyWithResponse Close a degraded activation's circuit and let it run again.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Only a degraded activation can be retried; it returns to `active` with its failure count and circuit cleared.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry (the `RetryExtensionActivation` operationId).
+	RetryExtensionActivationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetryExtensionActivationResponse, error)
+
+	// RetryExtensionActivationWithResponse Close a degraded activation's circuit and let it run again.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Only a degraded activation can be retried; it returns to `active` with its failure count and circuit cleared.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry (the `RetryExtensionActivation` operationId).
+	RetryExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body RetryExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*RetryExtensionActivationResponse, error)
+
+	// RollbackExtensionActivationWithBodyWithResponse Return an activation to a previously approved version.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the previous version is restored. No approval is asked again for a version this activation already ran, but the target is refused with `version_removed`, `runtime_incompatible`, or `dependency_conflict` when it can no longer run, and with `version_not_approved` when the activation never ran that version.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/rollback (the `RollbackExtensionActivation` operationId).
+	RollbackExtensionActivationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RollbackExtensionActivationResponse, error)
+
+	// RollbackExtensionActivationWithResponse Return an activation to a previously approved version.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the previous version is restored. No approval is asked again for a version this activation already ran, but the target is refused with `version_removed`, `runtime_incompatible`, or `dependency_conflict` when it can no longer run, and with `version_not_approved` when the activation never ran that version.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/rollback (the `RollbackExtensionActivation` operationId).
+	RollbackExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body RollbackExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*RollbackExtensionActivationResponse, error)
+
+	// GetExtensionActivationSettingsWithResponse Read an activation's settings without secret values.
+	//
+	// Experimental. Requires `config.read` at the activation scope. Returns non-secret values, including manifest defaults, and for each secret setting only whether a value is set.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `GetExtensionActivationSettings` operationId).
+	GetExtensionActivationSettingsWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetExtensionActivationSettingsResponse, error)
+
+	// PutExtensionActivationSettingsWithBodyWithResponse Validate and store an activation's settings.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Settings are validated against the manifest of the running version: keys, types, bounds, and enumerated values; omitted keys remain unchanged and `null` removes a value. Secret settings are sealed with the master key, are never returned, and require a signed-in user (`KindUser` with a browser session). Audit and events contain only changed keys.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `PutExtensionActivationSettings` operationId).
+	PutExtensionActivationSettingsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutExtensionActivationSettingsResponse, error)
+
+	// PutExtensionActivationSettingsWithResponse Validate and store an activation's settings.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Settings are validated against the manifest of the running version: keys, types, bounds, and enumerated values; omitted keys remain unchanged and `null` removes a value. Secret settings are sealed with the master key, are never returned, and require a signed-in user (`KindUser` with a browser session). Audit and events contain only changed keys.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `PutExtensionActivationSettings` operationId).
+	PutExtensionActivationSettingsWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body PutExtensionActivationSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutExtensionActivationSettingsResponse, error)
+
+	// UpdateExtensionActivationVersionWithBodyWithResponse Switch an activation to another installed version of its plugin.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the highest installed compatible version is chosen. When the target requests nothing beyond the approvals already granted, the version switches in one transaction and the old version stays available for rollback. When it requests more, the activation becomes `update_pending`, the old version keeps serving, and the additional requests wait for approval. Refused with `version_in_use` or `dependency_conflict` when a dependant or dependency would no longer be satisfied, or when the target version was removed or is incompatible.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/update (the `UpdateExtensionActivationVersion` operationId).
+	UpdateExtensionActivationVersionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateExtensionActivationVersionResponse, error)
+
+	// UpdateExtensionActivationVersionWithResponse Switch an activation to another installed version of its plugin.
+	//
+	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the highest installed compatible version is chosen. When the target requests nothing beyond the approvals already granted, the version switches in one transaction and the old version stays available for rollback. When it requests more, the activation becomes `update_pending`, the old version keeps serving, and the additional requests wait for approval. Refused with `version_in_use` or `dependency_conflict` when a dependant or dependency would no longer be satisfied, or when the target version was removed or is incompatible.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/update (the `UpdateExtensionActivationVersion` operationId).
+	UpdateExtensionActivationVersionWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body UpdateExtensionActivationVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateExtensionActivationVersionResponse, error)
+
+	// ListAvailablePluginsWithResponse List installed plugins that the workspace can activate.
+	//
+	// Experimental. Returns installed and compatible plugin versions with their manifest and request summary, so a workspace manager can choose what to activate without installation administration. Requires `scope.manage` on the workspace root. Package archives, signatures, digests, and other installations' packages are absent.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/extensions/available (the `ListAvailablePlugins` operationId).
+	ListAvailablePluginsWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListAvailablePluginsResponse, error)
 
 	// ListGrantsWithResponse List grants the caller may manage.
 	//
@@ -76269,6 +78183,376 @@ func (r StreamEventsResponse) ContentType() string {
 	return ""
 }
 
+type ListExtensionActivationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionActivationPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListExtensionActivationsResponse) GetJSON200() *ExtensionActivationPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListExtensionActivationsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListExtensionActivationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListExtensionActivationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListExtensionActivationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListExtensionActivationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateExtensionActivationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ExtensionActivation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateExtensionActivationResponse) GetJSON201() *ExtensionActivation {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateExtensionActivationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateExtensionActivationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateExtensionActivationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateExtensionActivationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateExtensionActivationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveExtensionActivationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveExtensionActivationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveExtensionActivationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveExtensionActivationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveExtensionActivationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveExtensionActivationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetExtensionActivationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionActivation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExtensionActivationResponse) GetJSON200() *ExtensionActivation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetExtensionActivationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExtensionActivationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExtensionActivationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExtensionActivationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExtensionActivationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateExtensionActivationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionActivation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateExtensionActivationResponse) GetJSON200() *ExtensionActivation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateExtensionActivationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateExtensionActivationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateExtensionActivationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateExtensionActivationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateExtensionActivationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListExtensionApprovalsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionApprovalList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListExtensionApprovalsResponse) GetJSON200() *ExtensionApprovalList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListExtensionApprovalsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListExtensionApprovalsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListExtensionApprovalsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListExtensionApprovalsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListExtensionApprovalsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DecideExtensionApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DecideExtensionApprovalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DecideExtensionApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DecideExtensionApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DecideExtensionApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DecideExtensionApprovalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListExtensionLogsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionLogPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListExtensionLogsResponse) GetJSON200() *ExtensionLogPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListExtensionLogsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListExtensionLogsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListExtensionLogsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListExtensionLogsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListExtensionLogsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CreateExtensionActivationRequestResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -76311,6 +78595,294 @@ func (r CreateExtensionActivationRequestResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateExtensionActivationRequestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RetryExtensionActivationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionActivation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RetryExtensionActivationResponse) GetJSON200() *ExtensionActivation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RetryExtensionActivationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RetryExtensionActivationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RetryExtensionActivationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetryExtensionActivationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RetryExtensionActivationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RollbackExtensionActivationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionActivation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RollbackExtensionActivationResponse) GetJSON200() *ExtensionActivation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RollbackExtensionActivationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RollbackExtensionActivationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RollbackExtensionActivationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RollbackExtensionActivationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RollbackExtensionActivationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetExtensionActivationSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionActivationSettings
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetExtensionActivationSettingsResponse) GetJSON200() *ExtensionActivationSettings {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetExtensionActivationSettingsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetExtensionActivationSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetExtensionActivationSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetExtensionActivationSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetExtensionActivationSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutExtensionActivationSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionActivationSettings
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutExtensionActivationSettingsResponse) GetJSON200() *ExtensionActivationSettings {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PutExtensionActivationSettingsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PutExtensionActivationSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutExtensionActivationSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutExtensionActivationSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutExtensionActivationSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateExtensionActivationVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionActivation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateExtensionActivationVersionResponse) GetJSON200() *ExtensionActivation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateExtensionActivationVersionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateExtensionActivationVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateExtensionActivationVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateExtensionActivationVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateExtensionActivationVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAvailablePluginsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionAvailablePluginList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAvailablePluginsResponse) GetJSON200() *ExtensionAvailablePluginList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListAvailablePluginsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAvailablePluginsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAvailablePluginsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAvailablePluginsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAvailablePluginsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -92099,6 +94671,171 @@ func (c *ClientWithResponses) StreamEventsWithResponse(ctx context.Context, work
 	return ParseStreamEventsResponse(rsp)
 }
 
+// ListExtensionActivationsWithResponse List plugin activations in the workspace, or those that apply at a scope or instance.
+//
+// Experimental. Requires `config.read` at each activation scope. With neither filter it lists every activation in the workspace, newest first. When `scopeId` or `instanceId` is present it returns only running activations that apply at that place: an activation applies at its own scope and every descendant, and a more specific activation of the same package, including a disabled or pending one, shadows every ancestor for that package. `instanceId` resolves the application scope of that instance, so the result places widgets and panels.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/activations (the `ListExtensionActivations` operationId).
+func (c *ClientWithResponses) ListExtensionActivationsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListExtensionActivationsParams, reqEditors ...RequestEditorFn) (*ListExtensionActivationsResponse, error) {
+	rsp, err := c.ListExtensionActivations(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListExtensionActivationsResponse(rsp)
+}
+
+// CreateExtensionActivationWithBodyWithResponse Activate an installed plugin in the workspace.
+//
+// Experimental. Requires `scope.manage` at the chosen scope. Without `version` the highest installed compatible version is chosen. A new activation waits in `pending_approval` for every requested permission, outbound host, event, schedule, and storage amount to be approved; nothing runs before then. Fails with `activation_exists` when the plugin is already activated at that scope, and with `dependency_unsatisfied` when an installed dependency is not running at a compatible version that applies there.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations (the `CreateExtensionActivation` operationId).
+func (c *ClientWithResponses) CreateExtensionActivationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateExtensionActivationResponse, error) {
+	rsp, err := c.CreateExtensionActivationWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateExtensionActivationResponse(rsp)
+}
+
+// CreateExtensionActivationWithResponse Activate an installed plugin in the workspace.
+//
+// Experimental. Requires `scope.manage` at the chosen scope. Without `version` the highest installed compatible version is chosen. A new activation waits in `pending_approval` for every requested permission, outbound host, event, schedule, and storage amount to be approved; nothing runs before then. Fails with `activation_exists` when the plugin is already activated at that scope, and with `dependency_unsatisfied` when an installed dependency is not running at a compatible version that applies there.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations (the `CreateExtensionActivation` operationId).
+func (c *ClientWithResponses) CreateExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateExtensionActivationResponse, error) {
+	rsp, err := c.CreateExtensionActivation(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateExtensionActivationResponse(rsp)
+}
+
+// RemoveExtensionActivationWithResponse Remove an activation, keeping or discarding its plugin storage.
+//
+// Experimental. Requires `scope.manage` at the activation scope. Names the `revision` that was read and fails with `extension_activation_changed` if it changed. Without `deleteStorage=true` storage of the package at the activation scope remains for a future activation; `deleteStorage=true` deletes it in the same transaction. Refused with `activation_in_use` while an active plugin depends on this one. Audit history remains.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/extensions/activations/{activationId} (the `RemoveExtensionActivation` operationId).
+func (c *ClientWithResponses) RemoveExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *RemoveExtensionActivationParams, reqEditors ...RequestEditorFn) (*RemoveExtensionActivationResponse, error) {
+	rsp, err := c.RemoveExtensionActivation(ctx, workspaceID, activationID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveExtensionActivationResponse(rsp)
+}
+
+// GetExtensionActivationWithResponse Read one activation with its running manifest and state.
+//
+// Experimental. Requires `config.read` at the activation scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId} (the `GetExtensionActivation` operationId).
+func (c *ClientWithResponses) GetExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetExtensionActivationResponse, error) {
+	rsp, err := c.GetExtensionActivation(ctx, workspaceID, activationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExtensionActivationResponse(rsp)
+}
+
+// UpdateExtensionActivationWithBodyWithResponse Update activation settings or configuration, including deactivation and reactivation.
+//
+// Experimental. Requires `scope.manage` at the activation scope and names the `revision` that was read, failing with `extension_activation_changed` if the activation changed meanwhile. `state` set to `disabled` deactivates a running activation and cancels a pending update; `state` set to `active` reactivates a disabled activation, reusing approvals that match the current version and asking again for any that do not. `settings` validates and stores values like the settings endpoint, with `null` removing a key. A secret value requires a signed-in user and is marked `x-secret`. Deactivation is refused with `activation_in_use` while an active plugin depends on this one.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/extensions/activations/{activationId} (the `UpdateExtensionActivation` operationId).
+func (c *ClientWithResponses) UpdateExtensionActivationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateExtensionActivationResponse, error) {
+	rsp, err := c.UpdateExtensionActivationWithBody(ctx, workspaceID, activationID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateExtensionActivationResponse(rsp)
+}
+
+// UpdateExtensionActivationWithResponse Update activation settings or configuration, including deactivation and reactivation.
+//
+// Experimental. Requires `scope.manage` at the activation scope and names the `revision` that was read, failing with `extension_activation_changed` if the activation changed meanwhile. `state` set to `disabled` deactivates a running activation and cancels a pending update; `state` set to `active` reactivates a disabled activation, reusing approvals that match the current version and asking again for any that do not. `settings` validates and stores values like the settings endpoint, with `null` removing a key. A secret value requires a signed-in user and is marked `x-secret`. Deactivation is refused with `activation_in_use` while an active plugin depends on this one.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/extensions/activations/{activationId} (the `UpdateExtensionActivation` operationId).
+func (c *ClientWithResponses) UpdateExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body UpdateExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateExtensionActivationResponse, error) {
+	rsp, err := c.UpdateExtensionActivation(ctx, workspaceID, activationID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateExtensionActivationResponse(rsp)
+}
+
+// ListExtensionApprovalsWithResponse List every requested permission, host, event, schedule, and storage amount of an activation.
+//
+// Experimental. Requires `config.read` at the activation scope. The list is bounded by the manifest request limits.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals (the `ListExtensionApprovals` operationId).
+func (c *ClientWithResponses) ListExtensionApprovalsWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListExtensionApprovalsResponse, error) {
+	rsp, err := c.ListExtensionApprovals(ctx, workspaceID, activationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListExtensionApprovalsResponse(rsp)
+}
+
+// DecideExtensionApprovalWithBodyWithResponse Approve, reject, or withdraw one request of an activation.
+//
+// Experimental. Only a signed-in person (`KindUser`) may decide, needing `scope.manage` at the activation scope and holding every Runtime permission they approve. Names the `revision` that was read. Rejecting a first activation deletes it; rejecting or withdrawing a pending update keeps the old version. Approving the last pending request activates the plugin or switches it to the pending version. Withdrawing an approved request takes effect at once, so the plugin loses that permission, host, event, schedule, or storage amount immediately. Changing who may act through a plugin also passes the administration policy gate.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId} (the `DecideExtensionApproval` operationId).
+func (c *ClientWithResponses) DecideExtensionApprovalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, approvalID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DecideExtensionApprovalResponse, error) {
+	rsp, err := c.DecideExtensionApprovalWithBody(ctx, workspaceID, activationID, approvalID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideExtensionApprovalResponse(rsp)
+}
+
+// DecideExtensionApprovalWithResponse Approve, reject, or withdraw one request of an activation.
+//
+// Experimental. Only a signed-in person (`KindUser`) may decide, needing `scope.manage` at the activation scope and holding every Runtime permission they approve. Names the `revision` that was read. Rejecting a first activation deletes it; rejecting or withdrawing a pending update keeps the old version. Approving the last pending request activates the plugin or switches it to the pending version. Withdrawing an approved request takes effect at once, so the plugin loses that permission, host, event, schedule, or storage amount immediately. Changing who may act through a plugin also passes the administration policy gate.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId} (the `DecideExtensionApproval` operationId).
+func (c *ClientWithResponses) DecideExtensionApprovalWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, approvalID openapi_types.UUID, body DecideExtensionApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*DecideExtensionApprovalResponse, error) {
+	rsp, err := c.DecideExtensionApproval(ctx, workspaceID, activationID, approvalID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDecideExtensionApprovalResponse(rsp)
+}
+
+// ListExtensionLogsWithResponse Read an activation's recent log lines, newest first.
+//
+// Experimental. Requires `config.read` at the activation scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs (the `ListExtensionLogs` operationId).
+func (c *ClientWithResponses) ListExtensionLogsWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *ListExtensionLogsParams, reqEditors ...RequestEditorFn) (*ListExtensionLogsResponse, error) {
+	rsp, err := c.ListExtensionLogs(ctx, workspaceID, activationID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListExtensionLogsResponse(rsp)
+}
+
 // CreateExtensionActivationRequestWithBodyWithResponse Call a plugin backend or a public API operation for an activation.
 //
 // Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
@@ -92127,6 +94864,156 @@ func (c *ClientWithResponses) CreateExtensionActivationRequestWithResponse(ctx c
 		return nil, err
 	}
 	return ParseCreateExtensionActivationRequestResponse(rsp)
+}
+
+// RetryExtensionActivationWithBodyWithResponse Close a degraded activation's circuit and let it run again.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Only a degraded activation can be retried; it returns to `active` with its failure count and circuit cleared.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry (the `RetryExtensionActivation` operationId).
+func (c *ClientWithResponses) RetryExtensionActivationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetryExtensionActivationResponse, error) {
+	rsp, err := c.RetryExtensionActivationWithBody(ctx, workspaceID, activationID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryExtensionActivationResponse(rsp)
+}
+
+// RetryExtensionActivationWithResponse Close a degraded activation's circuit and let it run again.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Only a degraded activation can be retried; it returns to `active` with its failure count and circuit cleared.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry (the `RetryExtensionActivation` operationId).
+func (c *ClientWithResponses) RetryExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body RetryExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*RetryExtensionActivationResponse, error) {
+	rsp, err := c.RetryExtensionActivation(ctx, workspaceID, activationID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryExtensionActivationResponse(rsp)
+}
+
+// RollbackExtensionActivationWithBodyWithResponse Return an activation to a previously approved version.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the previous version is restored. No approval is asked again for a version this activation already ran, but the target is refused with `version_removed`, `runtime_incompatible`, or `dependency_conflict` when it can no longer run, and with `version_not_approved` when the activation never ran that version.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/rollback (the `RollbackExtensionActivation` operationId).
+func (c *ClientWithResponses) RollbackExtensionActivationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RollbackExtensionActivationResponse, error) {
+	rsp, err := c.RollbackExtensionActivationWithBody(ctx, workspaceID, activationID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRollbackExtensionActivationResponse(rsp)
+}
+
+// RollbackExtensionActivationWithResponse Return an activation to a previously approved version.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the previous version is restored. No approval is asked again for a version this activation already ran, but the target is refused with `version_removed`, `runtime_incompatible`, or `dependency_conflict` when it can no longer run, and with `version_not_approved` when the activation never ran that version.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/rollback (the `RollbackExtensionActivation` operationId).
+func (c *ClientWithResponses) RollbackExtensionActivationWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body RollbackExtensionActivationJSONRequestBody, reqEditors ...RequestEditorFn) (*RollbackExtensionActivationResponse, error) {
+	rsp, err := c.RollbackExtensionActivation(ctx, workspaceID, activationID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRollbackExtensionActivationResponse(rsp)
+}
+
+// GetExtensionActivationSettingsWithResponse Read an activation's settings without secret values.
+//
+// Experimental. Requires `config.read` at the activation scope. Returns non-secret values, including manifest defaults, and for each secret setting only whether a value is set.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `GetExtensionActivationSettings` operationId).
+func (c *ClientWithResponses) GetExtensionActivationSettingsWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetExtensionActivationSettingsResponse, error) {
+	rsp, err := c.GetExtensionActivationSettings(ctx, workspaceID, activationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetExtensionActivationSettingsResponse(rsp)
+}
+
+// PutExtensionActivationSettingsWithBodyWithResponse Validate and store an activation's settings.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Settings are validated against the manifest of the running version: keys, types, bounds, and enumerated values; omitted keys remain unchanged and `null` removes a value. Secret settings are sealed with the master key, are never returned, and require a signed-in user (`KindUser` with a browser session). Audit and events contain only changed keys.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `PutExtensionActivationSettings` operationId).
+func (c *ClientWithResponses) PutExtensionActivationSettingsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutExtensionActivationSettingsResponse, error) {
+	rsp, err := c.PutExtensionActivationSettingsWithBody(ctx, workspaceID, activationID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutExtensionActivationSettingsResponse(rsp)
+}
+
+// PutExtensionActivationSettingsWithResponse Validate and store an activation's settings.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Settings are validated against the manifest of the running version: keys, types, bounds, and enumerated values; omitted keys remain unchanged and `null` removes a value. Secret settings are sealed with the master key, are never returned, and require a signed-in user (`KindUser` with a browser session). Audit and events contain only changed keys.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/extensions/activations/{activationId}/settings (the `PutExtensionActivationSettings` operationId).
+func (c *ClientWithResponses) PutExtensionActivationSettingsWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body PutExtensionActivationSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutExtensionActivationSettingsResponse, error) {
+	rsp, err := c.PutExtensionActivationSettings(ctx, workspaceID, activationID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutExtensionActivationSettingsResponse(rsp)
+}
+
+// UpdateExtensionActivationVersionWithBodyWithResponse Switch an activation to another installed version of its plugin.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the highest installed compatible version is chosen. When the target requests nothing beyond the approvals already granted, the version switches in one transaction and the old version stays available for rollback. When it requests more, the activation becomes `update_pending`, the old version keeps serving, and the additional requests wait for approval. Refused with `version_in_use` or `dependency_conflict` when a dependant or dependency would no longer be satisfied, or when the target version was removed or is incompatible.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/update (the `UpdateExtensionActivationVersion` operationId).
+func (c *ClientWithResponses) UpdateExtensionActivationVersionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateExtensionActivationVersionResponse, error) {
+	rsp, err := c.UpdateExtensionActivationVersionWithBody(ctx, workspaceID, activationID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateExtensionActivationVersionResponse(rsp)
+}
+
+// UpdateExtensionActivationVersionWithResponse Switch an activation to another installed version of its plugin.
+//
+// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the highest installed compatible version is chosen. When the target requests nothing beyond the approvals already granted, the version switches in one transaction and the old version stays available for rollback. When it requests more, the activation becomes `update_pending`, the old version keeps serving, and the additional requests wait for approval. Refused with `version_in_use` or `dependency_conflict` when a dependant or dependency would no longer be satisfied, or when the target version was removed or is incompatible.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/update (the `UpdateExtensionActivationVersion` operationId).
+func (c *ClientWithResponses) UpdateExtensionActivationVersionWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body UpdateExtensionActivationVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateExtensionActivationVersionResponse, error) {
+	rsp, err := c.UpdateExtensionActivationVersion(ctx, workspaceID, activationID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateExtensionActivationVersionResponse(rsp)
+}
+
+// ListAvailablePluginsWithResponse List installed plugins that the workspace can activate.
+//
+// Experimental. Returns installed and compatible plugin versions with their manifest and request summary, so a workspace manager can choose what to activate without installation administration. Requires `scope.manage` on the workspace root. Package archives, signatures, digests, and other installations' packages are absent.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/extensions/available (the `ListAvailablePlugins` operationId).
+func (c *ClientWithResponses) ListAvailablePluginsWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListAvailablePluginsResponse, error) {
+	rsp, err := c.ListAvailablePlugins(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAvailablePluginsResponse(rsp)
 }
 
 // ListGrantsWithResponse List grants the caller may manage.
@@ -104478,6 +107365,262 @@ func ParseStreamEventsResponse(rsp *http.Response) (*StreamEventsResponse, error
 	return response, nil
 }
 
+// ParseListExtensionActivationsResponse parses an HTTP response from a ListExtensionActivationsWithResponse call
+func ParseListExtensionActivationsResponse(rsp *http.Response) (*ListExtensionActivationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListExtensionActivationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionActivationPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateExtensionActivationResponse parses an HTTP response from a CreateExtensionActivationWithResponse call
+func ParseCreateExtensionActivationResponse(rsp *http.Response) (*CreateExtensionActivationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateExtensionActivationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ExtensionActivation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveExtensionActivationResponse parses an HTTP response from a RemoveExtensionActivationWithResponse call
+func ParseRemoveExtensionActivationResponse(rsp *http.Response) (*RemoveExtensionActivationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveExtensionActivationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetExtensionActivationResponse parses an HTTP response from a GetExtensionActivationWithResponse call
+func ParseGetExtensionActivationResponse(rsp *http.Response) (*GetExtensionActivationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExtensionActivationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionActivation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateExtensionActivationResponse parses an HTTP response from a UpdateExtensionActivationWithResponse call
+func ParseUpdateExtensionActivationResponse(rsp *http.Response) (*UpdateExtensionActivationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateExtensionActivationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionActivation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListExtensionApprovalsResponse parses an HTTP response from a ListExtensionApprovalsWithResponse call
+func ParseListExtensionApprovalsResponse(rsp *http.Response) (*ListExtensionApprovalsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListExtensionApprovalsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionApprovalList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDecideExtensionApprovalResponse parses an HTTP response from a DecideExtensionApprovalWithResponse call
+func ParseDecideExtensionApprovalResponse(rsp *http.Response) (*DecideExtensionApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DecideExtensionApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListExtensionLogsResponse parses an HTTP response from a ListExtensionLogsWithResponse call
+func ParseListExtensionLogsResponse(rsp *http.Response) (*ListExtensionLogsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListExtensionLogsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionLogPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCreateExtensionActivationRequestResponse parses an HTTP response from a CreateExtensionActivationRequestWithResponse call
 func ParseCreateExtensionActivationRequestResponse(rsp *http.Response) (*CreateExtensionActivationRequestResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -104494,6 +107637,204 @@ func ParseCreateExtensionActivationRequestResponse(rsp *http.Response) (*CreateE
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ExtensionRequestReply
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRetryExtensionActivationResponse parses an HTTP response from a RetryExtensionActivationWithResponse call
+func ParseRetryExtensionActivationResponse(rsp *http.Response) (*RetryExtensionActivationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetryExtensionActivationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionActivation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRollbackExtensionActivationResponse parses an HTTP response from a RollbackExtensionActivationWithResponse call
+func ParseRollbackExtensionActivationResponse(rsp *http.Response) (*RollbackExtensionActivationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RollbackExtensionActivationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionActivation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetExtensionActivationSettingsResponse parses an HTTP response from a GetExtensionActivationSettingsWithResponse call
+func ParseGetExtensionActivationSettingsResponse(rsp *http.Response) (*GetExtensionActivationSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetExtensionActivationSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionActivationSettings
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutExtensionActivationSettingsResponse parses an HTTP response from a PutExtensionActivationSettingsWithResponse call
+func ParsePutExtensionActivationSettingsResponse(rsp *http.Response) (*PutExtensionActivationSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutExtensionActivationSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionActivationSettings
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateExtensionActivationVersionResponse parses an HTTP response from a UpdateExtensionActivationVersionWithResponse call
+func ParseUpdateExtensionActivationVersionResponse(rsp *http.Response) (*UpdateExtensionActivationVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateExtensionActivationVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionActivation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAvailablePluginsResponse parses an HTTP response from a ListAvailablePluginsWithResponse call
+func ParseListAvailablePluginsResponse(rsp *http.Response) (*ListAvailablePluginsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAvailablePluginsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionAvailablePluginList
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
