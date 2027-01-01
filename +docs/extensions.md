@@ -1,0 +1,407 @@
+# Extensions
+
+Extensions are packages that add a theme or a plugin to one installation of Runtime. The extension API version is
+`v0alpha1`. It carries no compatibility guarantee, and every extension interface, package and SDK is experimental.
+
+## Annotated Contents
+
+- [Vocabulary and boundaries](#vocabulary-and-boundaries) - **Mandatory:** Packages, themes, plugins, branding, and the trust boundaries between them.
+- [Rejected alternatives](#rejected-alternatives) - **Reference:** Why backends run as WebAssembly, dashboard parts run in sandboxed frames, and packages live in PostgreSQL.
+- [Package format](#package-format) - **Mandatory:** The archive, its manifest, identity, signatures, and dependency rules.
+- [Backend sandbox](#backend-sandbox) - **Mandatory:** The WebAssembly runtime, ABI, host calls, limits, and circuit behaviour.
+- [Plugin principals and permissions](#plugin-principals-and-permissions) - **Mandatory:** How a plugin acts, how its authority intersects with a person's, and how both are audited.
+- [Dashboard isolation and bridge](#dashboard-isolation-and-bridge) - **Mandatory:** Sandboxed frames, headers, messages, extension points, and failure cards.
+- [Themes and safe mode](#themes-and-safe-mode) - **Mandatory:** Theme content, CSS rules, preview, custom styles, and every safe mode entry point.
+- [Data model and coordination](#data-model-and-coordination) - **Mandatory:** PostgreSQL tables, durable storage, and how several servers claim work.
+- [Package and activation lifecycle](#package-and-activation-lifecycle) - **Mandatory:** States, updates, rollback, degradation, and removal.
+- [Public interface](#public-interface) - **Reference:** Endpoints, permissions, audit actions, and scopes.
+- [Limits and recovery](#limits-and-recovery) - **Mandatory:** Numeric bounds and what happens when an extension fails.
+- [Excluded from v0alpha1](#excluded-from-v0alpha1) - **Reference:** What this contract deliberately leaves out.
+
+## Vocabulary and boundaries
+
+A **package** is one ZIP archive with a `manifest.json` at its root and the extension `.vrpkg`. Its `kind` is `theme` or
+`plugin`. A plugin may have a **backend**, a WebAssembly module, a **dashboard** part of static files, or both. A
+package is **installed** for the installation by an installation administrator, a principal whose
+`access.Principal.Administrator` is true. An installed plugin is **activated** in a workspace by someone who may manage
+that workspace, at its root or a chosen scope beneath it. **Branding** is installation-wide identity, owns no package,
+and its endpoints are described only as `/branding` here.
+
+The trust boundaries are:
+
+- **Installed packages are untrusted content.** Their files are served without authentication from
+  `/extensions/<digest>/<path>` and are not secret. Only a backend module executes, and only inside the sandbox.
+- **Backends run in wazero inside the server process set.** The server remains one static binary on a read-only root
+  file system. A module receives no file system, network, environment, process or clock authority beyond host calls.
+- **Dashboard parts run in an opaque origin.** They cannot read the dashboard session, cookies, storage or DOM. Only
+  validated bridge messages and one endpoint for that activation connect them to Runtime.
+- **Plugins are principals with narrower authority than people.** Installation administration is never available to a
+  plugin, and an operation for a person requires both the plugin's approval and the person's own permission.
+- **Extensions are optional.** With no theme and no plugin installed, or with extensions disabled, Runtime behaves
+  exactly as before, including with several servers and a read-only root file system.
+
+## Rejected alternatives
+
+- **Native child processes or Grafana-style external plugins.** They would share the server's user, network,
+  environment and master key file, and need a build for every platform. Containers need an engine the server
+  deliberately does not have. In-process PHP-style extensions have no boundary. External HTTP services already have
+  webhooks and the API.
+- **Plugins loaded into the dashboard page.** Grafana loads plugins into its own page by default. Runtime controls
+  production machines, so it accepts less styling freedom for an opaque origin and an explicit message bridge.
+- **Files on disk or an object store for packages.** A writable directory would break the read-only root and be
+  invisible to other servers. PostgreSQL keeps packages with the schema that understands them in every backup.
+- **One package format per kind or platform.** One archive, manifest and WebAssembly module for every platform keep
+  installation, signing and dependency resolution identical for themes and plugins.
+
+## Package format
+
+An archive is a ZIP file of at most 32 MiB compressed, 96 MiB expanded and 2,000 files. Paths are relative, use `/`, and
+contain no `..`, empty, `.` or absolute segments, links, duplicate entries, case collisions or reserved Windows names.
+Identity is `publisher/name` in lowercase ASCII, a semantic version, and content digest equal to the SHA-256 of the
+archive. A version is immutable: another archive with the same identity and version but another digest is refused.
+The digest is shown before installation and recorded in the audit log.
+
+A complete plugin manifest is:
+
+```json
+{
+  "api": "v0alpha1",
+  "id": "acme/server-status",
+  "name": "Server status",
+  "version": "1.2.0",
+  "kind": "plugin",
+  "runtime": ">=0.1.0 <0.2.0",
+  "publisher": {"name": "Acme Pty Ltd", "url": "https://example.com"},
+  "description": "Shows instance health on workspace and instance pages.",
+  "license": "MIT",
+  "dependencies": {"acme/ui-kit": "^1.0.0"},
+  "backend": "backend/plugin.wasm",
+  "dashboard": {
+    "entry": "dashboard/index.html",
+    "extensionPoints": [
+      {"id": "overview", "type": "workspace.overview.widget", "title": "Server status", "entry": "dashboard/overview.html"},
+      {"id": "instance", "type": "instance.page.panel", "title": "Server status", "entry": "dashboard/instance.html"}
+    ]
+  },
+  "requests": {
+    "permissions": ["instance.read", "instance.control"],
+    "outboundHosts": ["status.example.com"],
+    "events": ["deployment.*"],
+    "schedules": [{"name": "refresh", "cron": "*/5 * * * *", "timeZone": "UTC"}],
+    "storage": {"bytes": 1048576}
+  },
+  "settings": {
+    "apiToken": {"type": "string", "secret": true, "required": true},
+    "refreshSeconds": {"type": "integer", "default": 30, "minimum": 5, "maximum": 300}}
+}
+```
+
+| Field | Kind | Rule |
+| --- | --- | --- |
+| `api` | Both | Required. Exactly `v0alpha1`. |
+| `id` | Both | Required. `publisher/name`, each part lowercase ASCII letters, digits and single hyphens, at most 64 characters each. |
+| `name`, `description`, `license` | Both | Required `name` and `description`, optional `license`. Plain text of at most 120, 2,000 and 64 characters. |
+| `version` | Both | Required semantic version without build metadata. |
+| `kind` | Both | Required. `theme` or `plugin`. |
+| `runtime` | Both | Required semantic version range checked against the server version. |
+| `publisher` | Both | Required `name`; optional `url` and `email`. |
+| `dependencies` | Both | Optional object from package ID to version range. |
+| `backend` | Plugin | Optional path to one `.wasm` file. Without it the plugin has no backend. |
+| `dashboard` | Plugin | Optional `entry` and `extensionPoints`. Each point has a unique `id`, one supported `type`, a `title`, and an `entry` path inside the archive. |
+| `requests.permissions` | Plugin | Existing Runtime permission names. Empty or absent requests nothing. |
+| `requests.outboundHosts` | Plugin | Host names without scheme, port, path or wildcard. At most 32. |
+| `requests.events` | Plugin | Event types or prefixes such as `deployment.*`, at most 64. |
+| `requests.schedules` | Plugin | Named five-field cron expressions with an IANA time zone, at most 16. |
+| `requests.storage` | Plugin | Optional `bytes`, at most the storage limit. |
+| `settings` | Plugin | Object of at most 64 named typed settings: `string`, `integer`, `boolean` or `number`, with optional `required`, `default`, `minimum`, `maximum`, `enum` and `secret`. Secret settings hold values and are never returned. |
+| `theme` | Theme | Required object with `tokens.light` and `tokens.dark` maps of CSS custom properties to values, optional `css` path, and optional images and fonts under `assets/`. A theme has no backend, dashboard section, settings or requests. |
+
+Signed packages carry `signature.json` at the archive root with an Ed25519 signature over the sorted list of every path
+and its SHA-256 digest. Administrators trust publisher keys by publisher name. An unsigned package, or one signed by an
+untrusted key, needs explicit confirmation for each installation unless the installation requires signatures, in which
+case it is refused. Dependency resolution picks the highest version that satisfies every range and explains conflicts
+with their paths. Removal or update that would break a dependant is refused with the list of dependants.
+
+## Backend sandbox
+
+Guests are WASI preview 1 reactors built for example with `GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared`.
+WASI receives no preopened directory, arguments, environment or sockets; standard output and error become bounded log
+lines. A call runs in a fresh instance or one cleanly reset after its context ends, is stopped when that context ends,
+and a trap never reaches the server. Guest exports are `_initialize`, `vontask_alloc(size u32) u32` and
+`vontask_handle(ptr u32, len u32) u64`; host module `vontask_v0alpha1` exports `call(ptr u32, len u32) u64`. Both
+return `ptr<<32 | len` of a UTF-8 JSON response.
+
+Into the guest the payload is `{"type": "http" | "event" | "schedule" | "lifecycle", "context": {...}, "payload": {...}}`.
+The context holds the plugin ID, version, activation ID, workspace ID, invocation ID, non-secret settings and, for
+`http`, the caller's principal ID and display name. It never holds a session, token or cookie. The guest answers with
+`{"result": ...}` or `{"error": {"code", "message"}}`.
+
+Host calls are `{"method", "params"}`:
+
+| Method | Purpose |
+| --- | --- |
+| `log.write` | Writes a bounded log line for the activation. |
+| `storage.get`, `storage.put`, `storage.delete`, `storage.list` | Access storage private to one activation, within its byte limit. |
+| `secrets.get` | Reads a named secret setting that a person entered for this activation, and no other secret. |
+| `api.request` | Calls an operation of Runtime's public API under the principal and intersection rules below. |
+| `http.fetch` | Fetches an approved host through the guarded `internal/outbound` client, which refuses internal and reserved addresses on every resolution and redirect. |
+
+Limits are in [Limits and recovery](#limits-and-recovery). Compiled modules are cached in memory with a bound, keyed by
+archive digest. Repeated failures open a circuit: the activation becomes `degraded` with a reason and refuses calls
+until the cool-down expires or a person chooses retry.
+
+## Plugin principals and permissions
+
+The manifest requests permissions. Nothing is granted implicitly. Activation shows every requested Runtime permission,
+outbound host, event type, schedule and storage amount, and a person approves each. The approver needs `scope.manage` at
+the activation scope and must hold every Runtime permission they approve, as `access.Held` reports it there. An update
+that requests more stays on the old version with a pending request until somebody approves the addition.
+
+Representation extends the existing access model:
+
+- Add `access.KindPlugin = "plugin"` to `internal/control/access/principal.go` and the `ActorKind` enumeration in
+  `api/openapi.yaml`, with migration 00248 widening the `audits.actor_kind` check.
+- Extend `access.Principal` with `Activation uuid.UUID` and `Caller Principal`. For a plugin principal, `Kind` is
+  `KindPlugin`, `ID` is the activation UUID, `Name` is the package ID, `Workspace` is the activation workspace,
+  `Owner` and `OwnerName` name the person behind `Caller`, and `Caller` is the exact triggering principal. `Caller` is
+  zero for background work from events, schedules and the lifecycle. A plugin never has `Administrator` set.
+- Extend `access.Held`, `Require`, `RequireEither`, `Anywhere`, `Reachable` and `Enter`. For `KindPlugin`, approved
+  permissions for the activation at the request's scope come from `extension_approvals` where `state` is `approved`.
+  For a person-triggered call the effective set is the intersection of that set with what `Caller` holds at the same
+  scope and environment. With zero `Caller`, the plugin's approved set alone applies. Other principals behave as before.
+- Add `access.Subject(ctx)`, returning `Current(ctx).Caller.ID` for a plugin and `Current(ctx).ID` otherwise, and
+  `access.Allowed(ctx, permission)`, keeping `Roles(permission)` for a person and requiring both the caller's roles and
+  an approved plugin row for a plugin. Replace direct `Current(ctx).ID` and `Roles(permission)` arguments at call sites
+  of `Clause`, `InstanceClause`, `SharedClause`, `Visible` and `Nameable` with these values, and add
+  `access.PluginClause` for the approval condition, so list filters and direct checks agree.
+- An `api.request` host call or dashboard request executes the public API operation through the same server handlers
+  with the plugin principal attached, never by calling a store directly. Operations that the contract or
+  `internal/explorer` refuses for generic clients (`x-secret`, `x-manual`, non-JSON or stream content) are refused with
+  `not_callable`. Permissions that disclose secret values and installation administration cannot be requested: refuse
+  manifest requests for `secret.reveal`, `secret.declassify` and `datastore.reveal`, and never map a plugin to
+  `Principal.Administrator` or an installation-level endpoint. Every change passes the same `governance.Gate` as any
+  other origin; governance approvals belong to people and are never granted by a plugin.
+- `audit.Write` records the plugin as actor: `actor_kind` is `plugin`, `actor_id` is the activation UUID, and
+  `actor_name` is the package ID. When a person triggered the call, `owner_id` and `owner_name` name that person, so both
+  appear on one record. Details add `activationId`, `packageId` and, when present, `callerKind` and `callerName`. A
+  background call has no owner. The package version in details keeps a change traceable across updates.
+
+## Dashboard isolation and bridge
+
+Dashboard parts load in `<iframe sandbox="allow-scripts">` without `allow-same-origin`, so each has an opaque origin and
+cannot reach the session, cookies, storage or DOM of the dashboard. Package files are served without authentication at
+`/extensions/<digest>/<path>` only for installed, non-removed versions while extensions are enabled, with
+`Access-Control-Allow-Origin: *`, `X-Content-Type-Options: nosniff`, immutable caching, and this policy:
+
+```text
+default-src 'none'; script-src https://<origin>/extensions/<digest>/;
+style-src https://<origin>/extensions/<digest>/ 'unsafe-inline';
+img-src https://<origin>/extensions/<digest>/ data:;
+font-src https://<origin>/extensions/<digest>/ data:;
+connect-src 'none'; form-action 'none'; base-uri 'none';
+frame-ancestors https://<origin>; sandbox allow-scripts
+```
+
+The handler removes the server's global `X-Frame-Options: DENY` for these responses because `frame-ancestors` replaces
+it. `contentPolicy` in `internal/control/server/dashboard.go` keeps `frame-src 'self'`, which also stops navigation to
+another origin. The dashboard loads a part, transfers one `MessageChannel` port once, and closes the frame if it misses
+the 5-second ready deadline. A failure shows an error card linking to the plugin management page and never blocks the
+surrounding page.
+
+Every bridge message is `{"v": 1, "id": "<uuid>", "type": "<name>", ...}`. Host to frame messages are `context` with
+`workspaceId`, `scope` (`kind`, `id`, `name`), optional `instance` (`id`, `name`), `activationId`, `packageId`,
+`version`, `permissions` and `locale`; `theme` with `mode`, `tokens` and `revision`, also sent as `theme.changed` when
+the theme or mode changes; `response` with `requestId`, `ok` and `result` or `error` (`code`, `message`); and `error`
+with `code`, `message` and optional `retryable`. Frame to host messages are `ready`; `resize` with `height` from 120 to
+4,000 pixels; `navigate` with a path beginning `/` that is not `/api/` and has no scheme or host; `toast` with `level`
+(`info`, `success`, `warning`, `error`) and bounded `message`; and `request` with `requestId`, either `operationId`
+with `parameters` and `body` or backend `method` and `params`, and an optional `Idempotency-Key`. Messages are validated
+against known types and fields, discarded above 64 KiB, and each frame may send at most 60 messages per second and 30
+requests per minute. The server enforces permissions, policy and limits; the browser is never the control. A `request`
+goes to `POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests`, which invokes the backend or
+dispatches the named public API operation under the intersection rule. The activation scope bounds every call and the
+response never outlives the frame.
+
+The v0alpha1 extension points are `workspace.page` with a navigation entry, `workspace.overview.widget`, and
+`group.page.panel`, `application.page.panel` and `instance.page.panel`. An activation applies at its scope and every
+descendant scope through the existing scope lineage; a more specific activation of the same plugin shadows an ancestor.
+
+## Themes and safe mode
+
+A theme package holds design tokens for light and dark, optional CSS, and local images and fonts. CSS is parsed with a
+real tokeniser at installation and refused when it contains `@import` or a URL that is neither a file of the package
+nor an allowed `data:` image or font. References are rewritten to the package path; the policy above is the second
+barrier and is never widened to remote origins. One theme is active for the installation, chosen by an installation
+administrator. A preview applies only in the previewing person's browser and expires after 30 minutes or on sign-out
+unless they activate it. Editing custom CSS in the dashboard creates an immutable version of the generated package
+`local/custom-theme` from the previous styles and tokens, and any installed theme can be exported as a `.vrpkg`. The
+dashboard reads the public `GET /api/v1/extensions/theme/active` response and applies the theme without server-side
+page templates.
+
+Safe mode works through every entry point without depending on a theme to render recovery controls:
+
+- **Dashboard.** `?safe-mode=1` works on any dashboard address, including sign-in. Before applying a theme or loading a
+  frame, the dashboard checks the parameter, loads no extension stylesheet or frame, and offers the extension
+  management screens with its own CSS. A theme cannot style this state because its styles are never loaded.
+- **CLI.** `runtime extensions disable`, `enable` and `status` call the administration endpoint as an administrator.
+- **Server command.** `runtime-server extensions disable`, `enable` and `status` read `RUNTIME_DATABASE_URL` and update
+  `extension_settings.enabled` directly in PostgreSQL, with an installation-level audit record using the system
+  principal. This works with no server reachable.
+- **Environment.** `RUNTIME_EXTENSIONS=off` makes a server process behave as disabled without writing the database.
+
+While disabled, no theme or frame is served, package files return `not_found`, plugin calls, deliveries and schedules
+make no progress, and existing rows remain for later. The API, sign-in, dashboard and recovery controls continue to
+work, and installation administrators can manage packages and re-enable extensions.
+
+## Data model and coordination
+
+Archives are stored as bounded chunks in PostgreSQL, in 1 MiB rows. Files of the archive are extracted on demand or
+served from a bounded reader, and no writable server directory is used. Migrations follow the repository numbering.
+
+| Migration | Tables and columns |
+| --- | --- |
+| 00235 | `extension_packages(id, publisher, name, kind, created_at)` and `extension_package_versions(id, package_id, version, digest, manifest, size_bytes, expanded_bytes, file_count, signature, publisher_key_id, state, author_kind, author_id, author_name, created_at)`. |
+| 00236 | `extension_package_chunks(version_id, index, content)`, `extension_package_files(version_id, path, digest, size_bytes, media_type)`, `extension_package_dependencies(version_id, dependency_id, version_range)` and `extension_package_requests(version_id, kind, value)`. |
+| 00237 | `extension_publisher_keys(id, publisher, public_key, fingerprint, label, created_at, author_kind, author_id, author_name, revoked_at)`. |
+| 00238 | `extension_theme_versions(version_id, tokens_light, tokens_dark, css, source_css, asset_count)`, holding validated tokens and rewritten CSS for a theme version. |
+| 00239 | `extension_settings(singleton, enabled, signatures_required, active_theme_version_id, revision, changed_at, author_kind, author_id, author_name)` with one row. |
+| 00240 | `extension_activations(id, workspace_id, scope_id, package_id, version_id, previous_version_id, pending_version_id, state, settings, failure_count, circuit_until, degraded_reason, created_by_kind, created_by_id, created_by_name, created_at, updated_at)` and `extension_activation_versions(activation_id, version_id, approved_at, retired_at)`. |
+| 00241 | `extension_approvals(id, activation_id, kind, value, state, requested_version_id, requested_at, decided_by_kind, decided_by_id, decided_by_name, decided_at, reason)` with `kind` in `permission`, `outbound_host`, `event`, `schedule` or `storage` and one row per activation, kind and value. |
+| 00242 | `extension_storage(activation_id, key, value, size_bytes, updated_at)` keyed by activation and key, with the sum counted against the activation limit. |
+| 00243 | `extension_activation_settings(id, workspace_id, activation_id, key, value, secret, ciphertext, nonce, wrapped_key, key_nonce, key_id, updated_at)` with a unique activation and key. |
+| 00244 | `extension_event_deliveries(id, workspace_id, activation_id, event_transaction, event_id, type, resource_id, scope_id, environment_id, state, attempts, next_at, lease_id, leased_until, last_error, created_at)`. |
+| 00245 | `extension_schedules(id, workspace_id, activation_id, name, cron, time_zone, missed, overlap, enabled, next_run_at, created_at, updated_at)`. |
+| 00246 | `extension_schedule_occurrences(id, schedule_id, scheduled_for, state, attempts, lease_id, leased_until, started_at, finished_at, error_code)`. |
+| 00247 | `extension_logs(id, workspace_id, activation_id, invocation_id, at, level, message)` bounded per line and pruned after 7 days with events. |
+| 00248-00249 | 00248 alters `audits.actor_kind` to include `plugin` and adds query indexes for approvals and activations. 00249 adds claim indexes for deliveries and schedule occurrences, log pruning and cascade constraints for removed activations. |
+
+Secret activation settings use `secrets.Vault.Seal` and `Unseal` with a `secrets.Shelf` named `extensionSettings`, table
+`extension_activation_settings`, kind `extension:`, identity `workspace_id, activation_id, id`, present
+`ciphertext IS NOT NULL`. Register `vault.Holding` with the key ring in `server.New` so master key rotation rewrites
+their data keys. Plugin storage is private to one activation and survives updates and deactivation until removal
+confirms deletion.
+
+Every server does background work through the database, never process memory. Event delivery follows the webhook
+courier: `events` rows below `database.Settled` become deliveries for enabled activations with an approved subscription,
+unique by activation and event ID, and are claimed with `FOR UPDATE SKIP LOCKED` plus `lease_id` and `leased_until`.
+An expired lease is claimable again; a failed delivery retries with capped backoff and ends as `failed` at its attempt
+limit. Schedules reuse `schedule.ParseCron`, `LoadZone`, `EvaluateDue` and `NextRun`. The scheduler claims due
+occurrences by `(schedule_id, scheduled_for)` with `FOR UPDATE SKIP LOCKED`, creates the unique occurrence before any
+call and advances `next_run_at` in the same transaction. Unique keys prevent duplicate execution across servers; a
+crash after a call only leaves an occurrence to its retry rule.
+
+## Package and activation lifecycle
+
+A package identity holds immutable versions. Installing creates a version in `installed`; updates install another
+version. Removal marks a version `removed` only when no activation, dependency or pending update references it, and
+otherwise lists the dependants and activations that refuse it. The row remains as a tombstone so the version can never
+return with another digest, while its archive is deleted. `deleteStorage` deletes storage of activations removed in
+the same transaction. Audit records are never deleted. An activation moves through these states:
+
+| State | Meaning | Allowed transitions |
+| --- | --- | --- |
+| `pending_approval` | A first activation waits for approval of its requested permissions, hosts, events, schedules and storage. Nothing runs. | Approve all to `active`; reject, cancel or remove deletes the activation. |
+| `active` | The approved version runs, its dashboard parts load and approved schedules and events are delivered. | Degrade to `degraded`; begin an update with extra requests to `update_pending`; deactivate to `disabled`; remove deletes the row. |
+| `update_pending` | A newer version waits for approval while the old version remains `active` and serves. `pending_version_id` names it. | Approve to `active` with the new version; reject or cancel to `active` on the old version. |
+| `degraded` | Repeated failures opened the circuit or the backend cannot start. UI shows the error card; calls are refused with `extension_degraded`. | Cool-down expiry or retry to `active`; deactivate to `disabled`; remove deletes the row. |
+| `disabled` | Deactivated by a person. Nothing runs; storage and settings remain. | Reactivate to `active` or `pending_approval`; update to `update_pending`; remove deletes the row. |
+
+Activation stores the running version and history in `extension_activation_versions`. An update whose requests are
+already approved switches versions in one transaction and keeps the previous version as the rollback target. Rollback
+switches back to a previously approved version without new approval and records the exchange; it is refused when the
+target is removed or no longer compatible with the server or dependencies. Removal needs `deleteStorage=true` to
+discard storage; otherwise storage stays for a future activation of the same package and scope. Reactivation reuses
+approved rows and checks them against the current version.
+
+## Public interface
+
+All paths below are under `/api/v1`, except package files at `/extensions/<digest>/<path>`. Every non-GET operation
+names an `x-audit` action in `api/openapi.yaml`; `extensions` and `branding` endpoints are marked experimental. A
+missing audit action stops the server at startup, as `internal/control/server/contract.go` requires. Installation
+administration requires `access.Principal.Administrator`; its audit records have no workspace.
+
+| Method and path | Permission | Audit action | Scope |
+| --- | --- | --- | --- |
+| `GET /extensions/packages` | Administrator | none | installation |
+| `POST /extensions/packages/inspect` | Administrator | `extension.package_inspected` | installation |
+| `POST /extensions/packages` | Administrator | `extension.package.installed` | installation |
+| `GET /extensions/packages/{packageId}` | Administrator | none | installation |
+| `DELETE /extensions/packages/{packageId}/versions/{version}` | Administrator | `extension.package.removed` | installation |
+| `GET /extensions/publisher-keys` | Administrator | none | installation |
+| `POST /extensions/publisher-keys` | Administrator | `extension.publisher_key.added` | installation |
+| `DELETE /extensions/publisher-keys/{keyId}` | Administrator | `extension.publisher_key.removed` | installation |
+| `GET /extensions/themes` | Administrator | none | installation |
+| `POST /extensions/themes/{versionId}/activate` | Administrator | `theme.activated` | installation |
+| `DELETE /extensions/themes/active` | Administrator | `theme.deactivated` | installation |
+| `POST /extensions/themes/custom` | Administrator | `theme.customised` | installation |
+| `GET /extensions/themes/{versionId}/export` | Administrator | none | installation |
+| `GET /extensions/theme/active` | public | none | installation |
+| `GET /extensions/state` | Administrator | none | installation |
+| `PUT /extensions/state` | Administrator | `extension.state.updated` | installation |
+| `GET /extensions/{digest}/{path}` | public, without session | none | installed version |
+
+Workspace extension paths use the activation scope, which is the workspace root or a chosen scope inside it. Reads need
+`config.read` at that scope; management needs `scope.manage` at that scope; approving also requires the approver to
+hold every requested Runtime permission there.
+
+| Method and path | Permission | Audit action | Scope |
+| --- | --- | --- | --- |
+| `GET /workspaces/{workspaceId}/extensions/activations` | `config.read` | none | visible scopes |
+| `POST /workspaces/{workspaceId}/extensions/activations` | `scope.manage` | `extension.activation.requested` | chosen scope |
+| `GET /workspaces/{workspaceId}/extensions/activations/{activationId}` | `config.read` | none | activation scope |
+| `PATCH /workspaces/{workspaceId}/extensions/activations/{activationId}` | `scope.manage` | `extension.activation.updated` | activation scope |
+| `DELETE /workspaces/{workspaceId}/extensions/activations/{activationId}` | `scope.manage` | `extension.activation.removed` | activation scope |
+| `POST /workspaces/{workspaceId}/extensions/activations/{activationId}/update` | `scope.manage` | `extension.activation.update_requested` | activation scope |
+| `POST /workspaces/{workspaceId}/extensions/activations/{activationId}/rollback` | `scope.manage` | `extension.activation.rolled_back` | activation scope |
+| `POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry` | `scope.manage` | `extension.activation.retried` | activation scope |
+| `GET /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals` | `config.read` | none | activation scope |
+| `POST /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId}` | `scope.manage` and own `Held` | `extension.approval.decided` | activation scope |
+| `GET /workspaces/{workspaceId}/extensions/activations/{activationId}/settings` | `config.read` | none | activation scope |
+| `PUT /workspaces/{workspaceId}/extensions/activations/{activationId}/settings` | `scope.manage` | `extension.settings.updated` | activation scope |
+| `POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests` | `access.Enter` and intersection | dispatched action, or `extension.requested` for backend | activation scope |
+| `GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs` | `config.read` | none | activation scope |
+
+Reading activation settings omits secret values and returns only whether each is set. Writing a secret setting
+requires a `KindUser` principal with a browser session and is marked `x-secret`, so generic clients refuse it. Package
+inspection and installation accept `confirmUnsigned` or the trusted signer, and installation repeats the inspected
+digest; the server refuses a changed digest or archive above 32 MiB, and `middleware.go` raises the body limit only for
+those two upload paths. Dispatch details name the operation or backend method and its outcome without secret values.
+Approved outbound hosts, events, schedules and storage are checked against the same approval rows before use.
+
+## Limits and recovery
+
+| Limit | Default | Maximum |
+| --- | --- | --- |
+| Package archive compressed, expanded, files | 32 MiB, 96 MiB, 2,000 | fixed |
+| Backend memory per instance, call deadline | 64 MiB, 10 s | 256 MiB, 60 s |
+| Concurrent calls and queued calls per activation | 4 and 16 | 16 and 64 |
+| Request, response and log line | 1 MiB, 1 MiB, 4 KiB | 1 MiB, 1 MiB, 8 KiB |
+| Host calls per invocation, event delivery attempts | 64, 8 | fixed |
+| Activation storage | 1 MiB | 16 MiB |
+| Settings keys and value size | 64 keys, 64 KiB | fixed |
+| Outbound hosts, schedules, event subscriptions | 32, 16, 64 | fixed |
+| Compiled module cache | 32 MiB | 64 MiB |
+| Bridge message size and rate, requests per frame | 64 KiB, 60/s, 30/min | fixed |
+
+Limits live in validated manifest fields, where a package may request less and never more, and in server settings,
+where an installation may lower a default. A refused limit names the field and bound before installation or
+activation. A backend trap, deadline, out-of-memory stop, failed host call or repeated delivery failure increments
+failure counts; five failures within a minute open the activation circuit for one minute, with exponential cool-down up
+to one hour. The activation becomes `degraded`, the failure records a stable code and bounded message, and requests
+receive `extension_degraded` with retry guidance. A state-changing request is never retried automatically without an
+`Idempotency-Key`. Themes and dashboard parts that fail validation are refused at installation; a theme that fails
+parsing or a frame that misses its ready deadline never prevents the dashboard, sign-in or management screens from
+working. Recovery uses preview, rollback, retry, reactivation or safe mode through the dashboard, CLI or server command.
+
+## Excluded from v0alpha1
+
+- Installing or activating packages from a public marketplace, automatic updates, and update channels.
+- JavaScript or TypeScript backends, native modules and server-side code outside WebAssembly; file system, network
+  listeners, sockets, environment variables and process spawning beyond host calls and `http.fetch`.
+- Dashboard parts sharing the dashboard origin, cookies, storage or DOM, and extension points outside the listed
+  workspace, group, application and instance locations.
+- Plugins creating secrets, tokens, accounts, access grants or installation settings, approving their own permissions,
+  or calling operations refused to generic clients.
+- Remote stylesheets, fonts, images or scripts in themes, and theme changes to safe mode.
+- Cross-workspace activations, shared storage between activations, and plugin access to another workspace's events.
+- Compatibility promises for `v0alpha1`, published dashboard SDK packages, and migration between API versions.
