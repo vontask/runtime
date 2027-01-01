@@ -30,6 +30,7 @@ import {WelcomePage} from "@/features/identity/welcome-page";
 import {ChangePage} from "@/features/loop/change-page";
 import {LoopPage} from "@/features/loop/loop-page";
 import {OverviewPage} from "@/features/overview/overview-page";
+import {RecoveryPage} from "@/features/mirror/recovery-page";
 import {PanelImportPage} from "@/features/panels/import-page";
 import {PanelsPage} from "@/features/panels/panels-page";
 import {ReleasePage} from "@/features/releases/release-page";
@@ -233,6 +234,7 @@ const pages = [
     createRoute({getParentRoute, path: "/transfers", component: TransfersPage}),
     createRoute({getParentRoute, path: "/panels", component: PanelsPage}),
     createRoute({getParentRoute, path: "/panels/$importId", component: PanelImportPage}),
+    createRoute({getParentRoute, path: "/mirror-recoveries/$recoveryId", component: RecoveryPage}),
     createRoute({getParentRoute, path: "/templates", component: ListPage}),
     createRoute({getParentRoute, path: "/templates/new", component: EditPage}),
     createRoute({getParentRoute, path: "/templates/import", component: ImportPage}),

@@ -141,7 +141,7 @@ func refusal(err error) *Failure {
 	var answered *smithyhttp.ResponseError
 
 	if !errors.As(err, &answered) || answered.HTTPStatusCode() == 0 || errors.Is(err, ErrAddress) {
-		return &Failure{Code: classify(err)}
+		return &Failure{Code: Classify(err)}
 	}
 
 	switch status := answered.HTTPStatusCode(); {

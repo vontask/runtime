@@ -95,10 +95,10 @@ func permit(address netip.Addr, allowed []netip.Prefix) bool {
 	return address.IsValid()
 }
 
-// NewClient connects only to permitted addresses. The check runs on the address that is dialled, after the name was
+// NewDialer connects only to permitted addresses. The check runs on the address that is dialled, after the name was
 // resolved, so a name that changes its answer cannot pass it.
-func NewClient(allowed []netip.Prefix, roots *x509.CertPool) *http.Client {
-	dialer := &net.Dialer{
+func NewDialer(allowed []netip.Prefix) *net.Dialer {
+	return &net.Dialer{
 		Timeout: dialTimeout,
 		Control: func(_ string, address string, _ syscall.RawConn) error {
 			target, err := netip.ParseAddrPort(address)
@@ -110,6 +110,11 @@ func NewClient(allowed []netip.Prefix, roots *x509.CertPool) *http.Client {
 			return nil
 		},
 	}
+}
+
+// NewClient sends requests over connections of NewDialer. It follows no redirect.
+func NewClient(allowed []netip.Prefix, roots *x509.CertPool) *http.Client {
+	dialer := NewDialer(allowed)
 
 	return &http.Client{
 		Timeout: sendTimeout,
@@ -197,7 +202,7 @@ func post(
 	response, err := client.Do(request)
 
 	if err != nil {
-		return &Failure{Code: classify(err)}
+		return &Failure{Code: Classify(err)}
 	}
 
 	answer, _ := io.ReadAll(io.LimitReader(response.Body, answerLimit))
@@ -215,7 +220,8 @@ func post(
 	}
 }
 
-func classify(err error) string {
+// Classify reduces a failed connection to a code, because the text of an error can repeat an address.
+func Classify(err error) string {
 	var network net.Error
 	var verification *tls.CertificateVerificationError
 	var alert tls.AlertError

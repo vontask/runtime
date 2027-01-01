@@ -4,6 +4,7 @@ import {accessOverview, accessSelf, accessSummary} from "./access-fixtures";
 import * as data from "./fixtures";
 import {uuid} from "./fixtures";
 import {importProfiles, importSources, importTest} from "./import-fixtures";
+import {mirror, mirrorOmissions, recovery, recoveryItems} from "./mirror-fixtures";
 import {panelConnection, panelConnections, panelImport, panelImportItems, panelImports} from "./panel-fixtures";
 import {bulkOperations, bulkPreview, contents} from "./group-fixtures";
 import {quotaPreview, quotas} from "./quota-fixtures";
@@ -120,6 +121,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         }
 
         return part === "test" ? importTest : find(importProfiles, id);
+    },
+    mirror: (_, [, part]) => part === "withheld" ? page(mirrorOmissions) : mirror,
+    "mirror-recoveries": (_, [, id, part]) => {
+        if (id === undefined) {
+            return page([recovery]);
+        }
+
+        return part === "items" ? page(recoveryItems) : find([recovery], id);
     },
     "panel-connections": (_, [, id]) => id === undefined ? page(panelConnections) : find([panelConnection], id),
     "panel-imports": (_, [, id, part]) => {

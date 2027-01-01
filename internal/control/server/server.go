@@ -46,6 +46,7 @@ import (
 	"github.com/vontask/runtime/internal/control/loop"
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/metrics"
+	"github.com/vontask/runtime/internal/control/mirrors"
 	"github.com/vontask/runtime/internal/control/panelimports"
 	"github.com/vontask/runtime/internal/control/protections"
 	"github.com/vontask/runtime/internal/control/quotas"
@@ -150,6 +151,7 @@ func New(
 		vault.Holding(pool, secrets.Stages, logger),
 		vault.Holding(pool, delivery.Credentials, logger),
 		vault.Holding(pool, webhooks.Secrets, logger),
+		vault.Holding(pool, mirrors.Credentials, logger),
 		vault.Holding(pool, registries.Passwords, logger),
 		vault.Holding(pool, discovery.Contents, logger),
 		vault.Holding(pool, identity.ClientSecrets, logger),
@@ -286,10 +288,18 @@ func New(
 	collections := groups.NewHandler(pool, members)
 	batches := bulk.NewHandler(pool, agents, logger)
 
+	templateHandler := templates.NewHandler(pool, vault, governance.Intake{})
+	copies := mirrors.NewHandler(pool, mirrors.Options{
+		Vault: vault, Gate: gate, Policies: governance.Intake{}, Drafts: drafts, Scopes: scopes,
+		Templates: templateHandler, Networks: settings.Networks, Roots: settings.Roots,
+		PollInterval: settings.MirrorsPollInterval, Logger: logger,
+	})
+
 	limits := quotas.NewHandler(pool, gate)
 	rulers := governance.NewHandler(pool, governance.Options{
 		Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
 		Destinations: destinations, Webhooks: listeners, Content: content, Groups: collections, Quotas: limits,
+		Mirrors: copies,
 	})
 
 	live = loop.NewHandler(pool, loop.Options{
@@ -319,7 +329,6 @@ func New(
 		return nil, err
 	}
 
-	templateHandler := templates.NewHandler(pool, vault, governance.Intake{})
 	panelImports := panelimports.NewHandler(pool, panelimports.Options{
 		Vault: vault, Config: drafts, Templates: templateHandler, Scopes: scopes, Fleet: agents,
 		Releases: releases.NewHandler(pool), Members: members, Gate: gate, Logger: logger,
@@ -359,6 +368,7 @@ func New(
 		loopHandler:         live,
 		workflowsHandler:    workflowHandler,
 		panelImportsHandler: panelImports,
+		mirrorsHandler:      copies,
 		quotasHandler:       limits,
 		protectionsHandler:  protections.NewHandler(pool),
 	}
@@ -424,7 +434,7 @@ func New(
 	loops := []func(context.Context){
 		hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, agents.RunLive, content.Run, prune,
 		exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run, archives.Run,
-		panelImports.Run, live.Run, inventories.Run, software.Run,
+		panelImports.Run, copies.Run, live.Run, inventories.Run, software.Run,
 	}
 
 	var gateway *sftp.Server

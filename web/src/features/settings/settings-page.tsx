@@ -3,6 +3,7 @@ import type {ReactElement} from "react";
 
 import {useWorkspace, type Workspace} from "@/app/workspace";
 import {PolicyPanel} from "@/features/governance/policy-panel";
+import {MirrorPanel} from "@/features/mirror/mirror-panel";
 import {QuotaPage} from "@/features/quotas/quota-page";
 import {UpdatesPanel} from "@/features/updates/updates-panel";
 import {ViewTabs} from "@/ui/view-tabs";
@@ -43,6 +44,7 @@ const PANELS: readonly Panel[] = [
     {key: "quotas", label: "Quotas", view: QuotaPage, allowed: ({holds}) => holds("policy.manage")},
     {key: "registries", label: "Image registries", view: RegistryPanel, allowed: ({can}) => can("secret.read")},
     {key: "imports", label: "Import profiles", view: ImportPanel, allowed: ({can}) => can("workspace.manage")},
+    {key: "mirror", label: "Git mirror", view: MirrorPanel, allowed: ({can}) => can("config.read")},
     {key: "retention", label: "Retention", view: RetentionPanel, allowed: ({can}) => can("config.read")},
     {key: "archive", label: "Archive", view: ArchivePanel, allowed: ({holds}) => holds("config.read")},
     {key: "workspace", label: "Workspace", view: GeneralPanel, allowed: ({can}) => can("workspace.manage")},

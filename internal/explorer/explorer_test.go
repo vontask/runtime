@@ -85,6 +85,9 @@ var harmless = map[string]string{
 	"MasterKeyUsage.secretVersions":     "a count",
 	"MasterKeyUsage.signInSecrets":      "a count",
 	"MetricPoint.value":                 "a measurement",
+	"Mirror.credential":                 "its kind and public half",
+	"MirrorCreate.credential":           "an object whose secret parts are marked",
+	"MirrorUpdate.credential":           "an object whose secret parts are marked",
 	"MonitoringMeasure.value":           "a measurement",
 	"PanelConnection.hasApplicationKey": "whether there is one",
 	"PanelConnection.hasClientKey":      "whether there is one",
@@ -270,7 +273,7 @@ func TestOnlyMarkedRequestsCountAsReading(t *testing.T) {
 
 	expected := []string{
 		"previewAccessBulk", "previewBackupPolicy", "previewBulkOperation", "previewGroupContents",
-		"previewUpdate", "previewVariableConversion",
+		"previewUpdate", "previewVariableConversion", "scanMirrorHost", "testMirror",
 	}
 
 	if !slices.Equal(marked, expected) {

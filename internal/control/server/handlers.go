@@ -18,6 +18,7 @@ import (
 	"github.com/vontask/runtime/internal/control/imports"
 	"github.com/vontask/runtime/internal/control/loop"
 	"github.com/vontask/runtime/internal/control/membership"
+	"github.com/vontask/runtime/internal/control/mirrors"
 	"github.com/vontask/runtime/internal/control/panelimports"
 	"github.com/vontask/runtime/internal/control/protections"
 	"github.com/vontask/runtime/internal/control/quotas"
@@ -62,6 +63,7 @@ type (
 	bulkHandler         = bulk.Handler
 	workflowsHandler    = workflows.Handler
 	panelImportsHandler = panelimports.Handler
+	mirrorsHandler      = mirrors.Handler
 	quotasHandler       = quotas.Handler
 	discoveryHandler    = discovery.Handler
 	loopHandler         = loop.Handler
@@ -100,6 +102,7 @@ type handlers struct {
 	*loopHandler
 	*workflowsHandler
 	*panelImportsHandler
+	*mirrorsHandler
 	*quotasHandler
 	*protectionsHandler
 	*updatesHandler

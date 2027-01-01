@@ -72,6 +72,8 @@ may still contain one.
 - [A scheduled job](/docs/runtime/configuration/examples/scheduled-job) that removes old files every night
 - [A game server](/docs/runtime/configuration/examples/game-server) with a world that survives deployments
 
-Two related capabilities are planned and do not work yet:
-[external secret stores](/docs/runtime/configuration/external-secret-stores) and
-[Git integration](/docs/runtime/configuration/git-integration).
+[Git mirroring](/docs/runtime/configuration/git-integration) keeps a copy of published configuration in a private
+repository, from which a workspace can be rebuilt.
+
+One related capability is planned and does not work yet:
+[external secret stores](/docs/runtime/configuration/external-secret-stores).

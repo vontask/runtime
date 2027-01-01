@@ -2485,6 +2485,297 @@ func (e MetricState) Valid() bool {
 	}
 }
 
+// Defines values for MirrorCredentialKind.
+const (
+	MirrorCredentialSSHKey MirrorCredentialKind = "ssh_key"
+	MirrorCredentialToken  MirrorCredentialKind = "token"
+)
+
+// Valid indicates whether the value is a known member of the MirrorCredentialKind enum.
+func (e MirrorCredentialKind) Valid() bool {
+	switch e {
+	case MirrorCredentialSSHKey:
+		return true
+	case MirrorCredentialToken:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorDivergenceCode.
+const (
+	MirrorForeignCommits    MirrorDivergenceCode = "foreign_commits"
+	MirrorForeignRepository MirrorDivergenceCode = "foreign_repository"
+	MirrorHistoryRewritten  MirrorDivergenceCode = "history_rewritten"
+	MirrorOtherWorkspace    MirrorDivergenceCode = "other_workspace"
+	MirrorRevisionAhead     MirrorDivergenceCode = "revision_ahead"
+)
+
+// Valid indicates whether the value is a known member of the MirrorDivergenceCode enum.
+func (e MirrorDivergenceCode) Valid() bool {
+	switch e {
+	case MirrorForeignCommits:
+		return true
+	case MirrorForeignRepository:
+		return true
+	case MirrorHistoryRewritten:
+		return true
+	case MirrorOtherWorkspace:
+		return true
+	case MirrorRevisionAhead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorOmissionKind.
+const (
+	MirrorOmissionFile     MirrorOmissionKind = "file"
+	MirrorOmissionPatch    MirrorOmissionKind = "patch"
+	MirrorOmissionTemplate MirrorOmissionKind = "template"
+	MirrorOmissionVariable MirrorOmissionKind = "variable"
+	MirrorOmissionWorkload MirrorOmissionKind = "workload"
+)
+
+// Valid indicates whether the value is a known member of the MirrorOmissionKind enum.
+func (e MirrorOmissionKind) Valid() bool {
+	switch e {
+	case MirrorOmissionFile:
+		return true
+	case MirrorOmissionPatch:
+		return true
+	case MirrorOmissionTemplate:
+		return true
+	case MirrorOmissionVariable:
+		return true
+	case MirrorOmissionWorkload:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorOmissionReason.
+const (
+	MirrorOmissionAllowed    MirrorOmissionReason = "allowed_credential"
+	MirrorOmissionCredential MirrorOmissionReason = "credential"
+)
+
+// Valid indicates whether the value is a known member of the MirrorOmissionReason enum.
+func (e MirrorOmissionReason) Valid() bool {
+	switch e {
+	case MirrorOmissionAllowed:
+		return true
+	case MirrorOmissionCredential:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorRecoveryItemAction.
+const (
+	MirrorActionCreate  MirrorRecoveryItemAction = "create"
+	MirrorActionMatch   MirrorRecoveryItemAction = "match"
+	MirrorActionRestore MirrorRecoveryItemAction = "restore"
+	MirrorActionSkip    MirrorRecoveryItemAction = "skip"
+	MirrorActionSupply  MirrorRecoveryItemAction = "supply"
+)
+
+// Valid indicates whether the value is a known member of the MirrorRecoveryItemAction enum.
+func (e MirrorRecoveryItemAction) Valid() bool {
+	switch e {
+	case MirrorActionCreate:
+		return true
+	case MirrorActionMatch:
+		return true
+	case MirrorActionRestore:
+		return true
+	case MirrorActionSkip:
+		return true
+	case MirrorActionSupply:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorRecoveryItemKind.
+const (
+	MirrorItemAsset       MirrorRecoveryItemKind = "asset"
+	MirrorItemContent     MirrorRecoveryItemKind = "content"
+	MirrorItemDatastore   MirrorRecoveryItemKind = "datastore"
+	MirrorItemEntry       MirrorRecoveryItemKind = "entry"
+	MirrorItemEnvironment MirrorRecoveryItemKind = "environment"
+	MirrorItemScope       MirrorRecoveryItemKind = "scope"
+	MirrorItemSecret      MirrorRecoveryItemKind = "secret"
+	MirrorItemTemplate    MirrorRecoveryItemKind = "template"
+)
+
+// Valid indicates whether the value is a known member of the MirrorRecoveryItemKind enum.
+func (e MirrorRecoveryItemKind) Valid() bool {
+	switch e {
+	case MirrorItemAsset:
+		return true
+	case MirrorItemContent:
+		return true
+	case MirrorItemDatastore:
+		return true
+	case MirrorItemEntry:
+		return true
+	case MirrorItemEnvironment:
+		return true
+	case MirrorItemScope:
+		return true
+	case MirrorItemSecret:
+		return true
+	case MirrorItemTemplate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorRecoveryItemStatus.
+const (
+	MirrorItemApplied MirrorRecoveryItemStatus = "applied"
+	MirrorItemFailed  MirrorRecoveryItemStatus = "failed"
+	MirrorItemMissing MirrorRecoveryItemStatus = "missing"
+	MirrorItemPlanned MirrorRecoveryItemStatus = "planned"
+	MirrorItemSkipped MirrorRecoveryItemStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the MirrorRecoveryItemStatus enum.
+func (e MirrorRecoveryItemStatus) Valid() bool {
+	switch e {
+	case MirrorItemApplied:
+		return true
+	case MirrorItemFailed:
+		return true
+	case MirrorItemMissing:
+		return true
+	case MirrorItemPlanned:
+		return true
+	case MirrorItemSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorRecoveryState.
+const (
+	MirrorRecoveryCancelled MirrorRecoveryState = "cancelled"
+	MirrorRecoveryFailed    MirrorRecoveryState = "failed"
+	MirrorRecoveryQueued    MirrorRecoveryState = "queued"
+	MirrorRecoveryRunning   MirrorRecoveryState = "running"
+	MirrorRecoverySucceeded MirrorRecoveryState = "succeeded"
+	MirrorRecoveryWaiting   MirrorRecoveryState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the MirrorRecoveryState enum.
+func (e MirrorRecoveryState) Valid() bool {
+	switch e {
+	case MirrorRecoveryCancelled:
+		return true
+	case MirrorRecoveryFailed:
+		return true
+	case MirrorRecoveryQueued:
+		return true
+	case MirrorRecoveryRunning:
+		return true
+	case MirrorRecoverySucceeded:
+		return true
+	case MirrorRecoveryWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorState.
+const (
+	MirrorCredentialRequired MirrorState = "credential_required"
+	MirrorCurrent            MirrorState = "current"
+	MirrorDisabled           MirrorState = "disabled"
+	MirrorDiverged           MirrorState = "diverged"
+	MirrorFailing            MirrorState = "failing"
+	MirrorPending            MirrorState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the MirrorState enum.
+func (e MirrorState) Valid() bool {
+	switch e {
+	case MirrorCredentialRequired:
+		return true
+	case MirrorCurrent:
+		return true
+	case MirrorDisabled:
+		return true
+	case MirrorDiverged:
+		return true
+	case MirrorFailing:
+		return true
+	case MirrorPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorTestStepName.
+const (
+	MirrorStepConnect MirrorTestStepName = "connect"
+	MirrorStepHistory MirrorTestStepName = "history"
+	MirrorStepHostKey MirrorTestStepName = "host_key"
+	MirrorStepRead    MirrorTestStepName = "read"
+	MirrorStepSignIn  MirrorTestStepName = "sign_in"
+	MirrorStepWrite   MirrorTestStepName = "write"
+)
+
+// Valid indicates whether the value is a known member of the MirrorTestStepName enum.
+func (e MirrorTestStepName) Valid() bool {
+	switch e {
+	case MirrorStepConnect:
+		return true
+	case MirrorStepHistory:
+		return true
+	case MirrorStepHostKey:
+		return true
+	case MirrorStepRead:
+		return true
+	case MirrorStepSignIn:
+		return true
+	case MirrorStepWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorTestStepOutcome.
+const (
+	MirrorStepFailed  MirrorTestStepOutcome = "failed"
+	MirrorStepPassed  MirrorTestStepOutcome = "passed"
+	MirrorStepSkipped MirrorTestStepOutcome = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the MirrorTestStepOutcome enum.
+func (e MirrorTestStepOutcome) Valid() bool {
+	switch e {
+	case MirrorStepFailed:
+		return true
+	case MirrorStepPassed:
+		return true
+	case MirrorStepSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonitoringConcernCode.
 const (
 	ConcernFailed        MonitoringConcernCode = "failed"
@@ -3119,6 +3410,8 @@ const (
 	ActionMappingCreate         ProposalAction = "group_mapping.create"
 	ActionMappingDelete         ProposalAction = "group_mapping.delete"
 	ActionMemberDelete          ProposalAction = "member.delete"
+	ActionMirrorDelete          ProposalAction = "mirror.delete"
+	ActionMirrorUpdate          ProposalAction = "mirror.update"
 	ActionPolicyCreate          ProposalAction = "policy.create"
 	ActionPolicyDelete          ProposalAction = "policy.delete"
 	ActionPolicyUpdate          ProposalAction = "policy.update"
@@ -3165,6 +3458,10 @@ func (e ProposalAction) Valid() bool {
 	case ActionMappingDelete:
 		return true
 	case ActionMemberDelete:
+		return true
+	case ActionMirrorDelete:
+		return true
+	case ActionMirrorUpdate:
 		return true
 	case ActionPolicyCreate:
 		return true
@@ -9598,7 +9895,7 @@ type MasterKeyUsage struct {
 	// AuditChains Audit logs whose newest signatures need the key.
 	AuditChains int64 `json:"auditChains"`
 
-	// Credentials Credentials of audit destinations and image registries, signing secrets of webhooks, and the collected text of discovered files.
+	// Credentials Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks, and the collected text of discovered files.
 	Credentials    int64 `json:"credentials"`
 	SecretVersions int64 `json:"secretVersions"`
 
@@ -9671,6 +9968,406 @@ type MetricSummary struct {
 	Stale   int        `json:"stale"`
 	Sum     *float64   `json:"sum,omitempty"`
 	Unit    string     `json:"unit"`
+}
+
+// Mirror defines model for Mirror.
+type Mirror struct {
+	// Attempts Failed attempts since the last success.
+	Attempts int `json:"attempts"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// BehindSince When the oldest revision that the repository lacks was published.
+	BehindSince *time.Time `json:"behindSince,omitempty"`
+	Branch      string     `json:"branch"`
+
+	// CheckedAt When the branch was last found to end with the expected commit.
+	CheckedAt *time.Time `json:"checkedAt,omitempty"`
+
+	// Code Why the latest attempt failed.
+	//
+	// Example: access_denied
+	Code *string `json:"code,omitempty"`
+
+	// Commit The commit that Runtime last confirmed at the end of the branch.
+	Commit    *string   `json:"commit,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Credential Absent after a redirection that discarded it, until another one is sent.
+	Credential   *MirrorCredential `json:"credential,omitempty"`
+	Divergence   *MirrorDivergence `json:"divergence,omitempty"`
+	Enabled      bool              `json:"enabled"`
+	FailingSince *time.Time        `json:"failingSince,omitempty"`
+
+	// HostKeys Empty for an HTTPS address.
+	HostKeys []MirrorHostKey    `json:"hostKeys"`
+	ID       openapi_types.UUID `json:"id"`
+
+	// IncludeAllowed Whether content with a detected credential is copied where somebody allowed it.
+	IncludeAllowed bool `json:"includeAllowed"`
+
+	// Message An explanation of the code that quotes nothing from the host.
+	Message *string `json:"message,omitempty"`
+
+	// MirroredAt When the repository last accepted a commit.
+	MirroredAt *time.Time `json:"mirroredAt,omitempty"`
+
+	// MirroredRevision The latest revision that the repository has accepted. Zero before the first.
+	MirroredRevision int64      `json:"mirroredRevision"`
+	NextAttemptAt    *time.Time `json:"nextAttemptAt,omitempty"`
+
+	// PendingRevisions How many revisions the repository lacks.
+	PendingRevisions int64 `json:"pendingRevisions"`
+
+	// PublishedRevision The latest revision of the workspace.
+	PublishedRevision int64 `json:"publishedRevision"`
+
+	// State `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its new address, and continues as soon as that is sent.
+	State     MirrorState `json:"state"`
+	UpdatedAt time.Time   `json:"updatedAt"`
+	URL       string      `json:"url"`
+
+	// WithheldEntries How many entries and template versions the newest commit lists without their content, because it holds a credential.
+	WithheldEntries int `json:"withheldEntries"`
+}
+
+// MirrorAcceptance defines model for MirrorAcceptance.
+type MirrorAcceptance struct {
+	// Commit A complete commit hash.
+	Commit MirrorCommit `json:"commit"`
+}
+
+// MirrorAddress An address such as `https://github.com/studio/runtime-mirror.git`, `ssh://git@git.example.com:2222/mirror.git`, or `git@github.com:studio/runtime-mirror.git`. An HTTPS address has no user, query, or fragment.
+//
+// Example: git@github.com:studio/runtime-mirror.git
+type MirrorAddress = string
+
+// MirrorBranch A branch that nothing else writes to. The default is `main`.
+//
+// Example: main
+type MirrorBranch = string
+
+// MirrorCommit A complete commit hash.
+type MirrorCommit = string
+
+// MirrorCreate defines model for MirrorCreate.
+type MirrorCreate struct {
+	// Branch A branch that nothing else writes to. The default is `main`.
+	//
+	// Example: main
+	Branch *MirrorBranch `json:"branch,omitempty"`
+
+	// Credential A `token` is for HTTPS addresses and needs `token`. An `ssh_key` is for SSH addresses. Without `privateKey`, Runtime generates an Ed25519 key and returns its public half with the mirror.
+	Credential MirrorCredentialInput `json:"credential"`
+
+	// Enabled Leave it disabled when a policy governs administration, and propose to enable it.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// HostKeys The keys with which an SSH host may identify itself, each as in `MirrorHostKey.publicKey`. Required for an SSH address and refused for an HTTPS one.
+	HostKeys *MirrorHostKeys `json:"hostKeys,omitempty"`
+
+	// IncludeAllowed Copy content with a detected credential where somebody allowed it. Needs `secret.declassify` for the whole workspace.
+	IncludeAllowed *bool `json:"includeAllowed,omitempty"`
+
+	// URL An address such as `https://github.com/studio/runtime-mirror.git`, `ssh://git@git.example.com:2222/mirror.git`, or `git@github.com:studio/runtime-mirror.git`. An HTTPS address has no user, query, or fragment.
+	//
+	// Example: git@github.com:studio/runtime-mirror.git
+	URL MirrorAddress `json:"url"`
+}
+
+// MirrorCredential What can be shown of the stored credential.
+type MirrorCredential struct {
+	// Fingerprint The SHA-256 fingerprint of the SSH key.
+	Fingerprint *string `json:"fingerprint,omitempty"`
+
+	// Generated Whether Runtime generated the SSH key, so that nobody else has its private half.
+	Generated *bool                `json:"generated,omitempty"`
+	Kind      MirrorCredentialKind `json:"kind"`
+
+	// PublicKey The public half of an SSH key, to add to the repository with permission to write.
+	PublicKey *string    `json:"publicKey,omitempty"`
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+	Username  *string    `json:"username,omitempty"`
+}
+
+// MirrorCredentialInput A `token` is for HTTPS addresses and needs `token`. An `ssh_key` is for SSH addresses. Without `privateKey`, Runtime generates an Ed25519 key and returns its public half with the mirror.
+type MirrorCredentialInput struct {
+	Kind MirrorCredentialKind `json:"kind"`
+
+	// PrivateKey An unencrypted private key in PEM or OpenSSH format.
+	PrivateKey *string `json:"privateKey,omitempty"`
+	Token      *string `json:"token,omitempty"`
+
+	// Username The user name that goes with a token, `git` unless the host needs another.
+	Username *string `json:"username,omitempty"`
+}
+
+// MirrorCredentialKind defines model for MirrorCredentialKind.
+type MirrorCredentialKind string
+
+// MirrorDivergence defines model for MirrorDivergence.
+type MirrorDivergence struct {
+	// Acceptable Whether the mirror can continue on top of it. Otherwise choose an empty branch or repository.
+	Acceptable bool `json:"acceptable"`
+
+	// Code `foreign_commits` when somebody else added to the mirror. `history_rewritten` when the expected commit is no longer part of the branch. `revision_ahead` when the repository has revisions that this database lacks, as after restoring a backup. `other_workspace` when the branch mirrors another workspace, and `foreign_repository` when it holds no mirror.
+	Code MirrorDivergenceCode `json:"code"`
+
+	// Commit The commit at the end of the branch. Send it back to accept the divergence.
+	Commit         string    `json:"commit"`
+	DetectedAt     time.Time `json:"detectedAt"`
+	ExpectedCommit *string   `json:"expectedCommit,omitempty"`
+
+	// Revision The revision that the commit names, if it belongs to a mirror.
+	Revision *int64 `json:"revision,omitempty"`
+}
+
+// MirrorDivergenceCode `foreign_commits` when somebody else added to the mirror. `history_rewritten` when the expected commit is no longer part of the branch. `revision_ahead` when the repository has revisions that this database lacks, as after restoring a backup. `other_workspace` when the branch mirrors another workspace, and `foreign_repository` when it holds no mirror.
+type MirrorDivergenceCode string
+
+// MirrorHostKey defines model for MirrorHostKey.
+type MirrorHostKey struct {
+	// Algorithm Example: ssh-ed25519
+	Algorithm string `json:"algorithm"`
+
+	// Fingerprint Example: SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU
+	Fingerprint string `json:"fingerprint"`
+
+	// PublicKey Algorithm and key as in a `known_hosts` file, without the host.
+	PublicKey string `json:"publicKey"`
+}
+
+// MirrorHostKeyList defines model for MirrorHostKeyList.
+type MirrorHostKeyList struct {
+	Items []MirrorHostKey `json:"items"`
+}
+
+// MirrorHostKeys The keys with which an SSH host may identify itself, each as in `MirrorHostKey.publicKey`. Required for an SSH address and refused for an HTTPS one.
+type MirrorHostKeys = []string
+
+// MirrorHostScan defines model for MirrorHostScan.
+type MirrorHostScan struct {
+	// URL An address such as `https://github.com/studio/runtime-mirror.git`, `ssh://git@git.example.com:2222/mirror.git`, or `git@github.com:studio/runtime-mirror.git`. An HTTPS address has no user, query, or fragment.
+	//
+	// Example: git@github.com:studio/runtime-mirror.git
+	URL MirrorAddress `json:"url"`
+}
+
+// MirrorOmission defines model for MirrorOmission.
+type MirrorOmission struct {
+	// EntryID Absent for a version of a template.
+	EntryID       *openapi_types.UUID `json:"entryId,omitempty"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	Kind          MirrorOmissionKind  `json:"kind"`
+
+	// Path The path of the entry, or the name of the template.
+	Path string `json:"path"`
+
+	// Reason `credential` for content in which a credential was detected, and `allowed_credential` where somebody allowed it but the mirror does not include such content.
+	Reason     MirrorOmissionReason `json:"reason"`
+	ScopeID    openapi_types.UUID   `json:"scopeId"`
+	TemplateID *openapi_types.UUID  `json:"templateId,omitempty"`
+
+	// Version The version of the template.
+	Version *int `json:"version,omitempty"`
+}
+
+// MirrorOmissionKind defines model for MirrorOmissionKind.
+type MirrorOmissionKind string
+
+// MirrorOmissionPage defines model for MirrorOmissionPage.
+type MirrorOmissionPage struct {
+	Items      []MirrorOmission `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
+
+// MirrorOmissionReason `credential` for content in which a credential was detected, and `allowed_credential` where somebody allowed it but the mirror does not include such content.
+type MirrorOmissionReason string
+
+// MirrorRecovery defines model for MirrorRecovery.
+type MirrorRecovery struct {
+	Applied int `json:"applied"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor  `json:"author"`
+	Branch string `json:"branch"`
+
+	// Code Why the recovery failed.
+	Code *string `json:"code,omitempty"`
+
+	// Commit Absent until the repository has been read.
+	Commit    *string   `json:"commit,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DraftID The draft with the recovered configuration. Review and publish it as usual.
+	DraftID    *openapi_types.UUID `json:"draftId,omitempty"`
+	DryRun     bool                `json:"dryRun"`
+	Failed     int                 `json:"failed"`
+	FinishedAt *time.Time          `json:"finishedAt,omitempty"`
+	ID         openapi_types.UUID  `json:"id"`
+
+	// Message An explanation that quotes nothing from the host.
+	Message *string `json:"message,omitempty"`
+
+	// Missing Secrets and assets that still have to be supplied.
+	Missing int `json:"missing"`
+	Skipped int `json:"skipped"`
+
+	// Source What the commit says about its origin.
+	Source    *MirrorRecoverySource `json:"source,omitempty"`
+	StartedAt *time.Time            `json:"startedAt,omitempty"`
+
+	// State A `waiting` recovery needs secrets or assets. One that `succeeded` has a draft, or a plan if it is a dry run.
+	State     MirrorRecoveryState `json:"state"`
+	Total     int                 `json:"total"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+	URL       string              `json:"url"`
+}
+
+// MirrorRecoveryCreate defines model for MirrorRecoveryCreate.
+type MirrorRecoveryCreate struct {
+	// Commit A complete commit hash.
+	Commit *MirrorCommit `json:"commit,omitempty"`
+
+	// DryRun Store the plan and change nothing else.
+	DryRun *bool `json:"dryRun,omitempty"`
+}
+
+// MirrorRecoveryItem defines model for MirrorRecoveryItem.
+type MirrorRecoveryItem struct {
+	// Action `create` adds it, `match` uses what the workspace already has, `supply` needs a person before the recovery can go on, and `restore` has to be done by hand afterwards. `skip` leaves it out.
+	Action MirrorRecoveryItemAction `json:"action"`
+	Code   *string                  `json:"code,omitempty"`
+
+	// Digest The SHA-256 digest that the content of an asset must have.
+	Digest *string `json:"digest,omitempty"`
+
+	// Environment The slug of the environment to which it is limited.
+	Environment *string `json:"environment,omitempty"`
+
+	// EnvironmentID The environment in this workspace, once it exists.
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	ID            openapi_types.UUID  `json:"id"`
+
+	// Kind `content` is an entry or template version that the repository lists without its content. `datastore` is a binding whose datastore has to be registered again.
+	Kind    MirrorRecoveryItemKind `json:"kind"`
+	Message *string                `json:"message,omitempty"`
+
+	// Name The name of an object, or the path of an entry. Supply a secret under exactly this name.
+	Name string `json:"name"`
+
+	// ScopeID The scope in this workspace, once it exists. Supply a secret or asset there.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// ScopePath Where it is held. Empty for the root and for environments.
+	ScopePath string `json:"scopePath"`
+
+	// Size The size of an asset in bytes.
+	Size *int64 `json:"size,omitempty"`
+
+	// SourceID The ID that it had in the mirrored workspace.
+	SourceID *openapi_types.UUID      `json:"sourceId,omitempty"`
+	Status   MirrorRecoveryItemStatus `json:"status"`
+
+	// TargetID The object in this workspace, once it exists.
+	TargetID *openapi_types.UUID `json:"targetId,omitempty"`
+
+	// Uses How many entries need this secret or asset.
+	Uses *int `json:"uses,omitempty"`
+
+	// Version The version that the configuration named, or the newest at the time.
+	Version *int `json:"version,omitempty"`
+}
+
+// MirrorRecoveryItemAction `create` adds it, `match` uses what the workspace already has, `supply` needs a person before the recovery can go on, and `restore` has to be done by hand afterwards. `skip` leaves it out.
+type MirrorRecoveryItemAction string
+
+// MirrorRecoveryItemKind `content` is an entry or template version that the repository lists without its content. `datastore` is a binding whose datastore has to be registered again.
+type MirrorRecoveryItemKind string
+
+// MirrorRecoveryItemPage defines model for MirrorRecoveryItemPage.
+type MirrorRecoveryItemPage struct {
+	Items      []MirrorRecoveryItem `json:"items"`
+	NextCursor *string              `json:"nextCursor,omitempty"`
+}
+
+// MirrorRecoveryItemStatus defines model for MirrorRecoveryItemStatus.
+type MirrorRecoveryItemStatus string
+
+// MirrorRecoveryPage defines model for MirrorRecoveryPage.
+type MirrorRecoveryPage struct {
+	Items      []MirrorRecovery `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
+
+// MirrorRecoveryResume defines model for MirrorRecoveryResume.
+type MirrorRecoveryResume struct {
+	// SkipMissing Leave out every entry that needs something missing, and list it as skipped.
+	SkipMissing *bool `json:"skipMissing,omitempty"`
+}
+
+// MirrorRecoverySource What the commit says about its origin.
+type MirrorRecoverySource struct {
+	// Format The version of the repository layout.
+	Format      int                `json:"format"`
+	Name        string             `json:"name"`
+	PublishedAt time.Time          `json:"publishedAt"`
+	Revision    int64              `json:"revision"`
+	Slug        string             `json:"slug"`
+	WorkspaceID openapi_types.UUID `json:"workspaceId"`
+}
+
+// MirrorRecoveryState A `waiting` recovery needs secrets or assets. One that `succeeded` has a draft, or a plan if it is a dry run.
+type MirrorRecoveryState string
+
+// MirrorState `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its new address, and continues as soon as that is sent.
+type MirrorState string
+
+// MirrorTest defines model for MirrorTest.
+type MirrorTest struct {
+	// Empty Whether the branch does not exist yet. Absent when the branch could not be read.
+	Empty  *bool            `json:"empty,omitempty"`
+	Passed bool             `json:"passed"`
+	Steps  []MirrorTestStep `json:"steps"`
+}
+
+// MirrorTestStep defines model for MirrorTestStep.
+type MirrorTestStep struct {
+	// Code Example: host_key_mismatch
+	Code    *string               `json:"code,omitempty"`
+	Message *string               `json:"message,omitempty"`
+	Name    MirrorTestStepName    `json:"name"`
+	Outcome MirrorTestStepOutcome `json:"outcome"`
+}
+
+// MirrorTestStepName defines model for MirrorTestStep.Name.
+type MirrorTestStepName string
+
+// MirrorTestStepOutcome defines model for MirrorTestStep.Outcome.
+type MirrorTestStepOutcome string
+
+// MirrorUpdate defines model for MirrorUpdate.
+type MirrorUpdate struct {
+	// Branch A branch that nothing else writes to. The default is `main`.
+	//
+	// Example: main
+	Branch *MirrorBranch `json:"branch,omitempty"`
+
+	// Credential A `token` is for HTTPS addresses and needs `token`. An `ssh_key` is for SSH addresses. Without `privateKey`, Runtime generates an Ed25519 key and returns its public half with the mirror.
+	Credential *MirrorCredentialInput `json:"credential,omitempty"`
+	Enabled    *bool                  `json:"enabled,omitempty"`
+
+	// HostKeys The keys with which an SSH host may identify itself, each as in `MirrorHostKey.publicKey`. Required for an SSH address and refused for an HTTPS one.
+	HostKeys *MirrorHostKeys `json:"hostKeys,omitempty"`
+
+	// IncludeAllowed Turning it on needs `secret.declassify` for the whole workspace.
+	IncludeAllowed *bool `json:"includeAllowed,omitempty"`
+
+	// URL An address such as `https://github.com/studio/runtime-mirror.git`, `ssh://git@git.example.com:2222/mirror.git`, or `git@github.com:studio/runtime-mirror.git`. An HTTPS address has no user, query, or fragment.
+	//
+	// Example: git@github.com:studio/runtime-mirror.git
+	URL *MirrorAddress `json:"url,omitempty"`
 }
 
 // MonitoringAttention defines model for MonitoringAttention.
@@ -10384,6 +11081,7 @@ type ProposalChange struct {
 	Group         *GroupUpdate         `json:"group,omitempty"`
 	InstanceGrant *InstanceGrantCreate `json:"instanceGrant,omitempty"`
 	Mapping       *GroupMappingCreate  `json:"mapping,omitempty"`
+	Mirror        *MirrorUpdate        `json:"mirror,omitempty"`
 
 	// ParentID The new parent of a moved scope.
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
@@ -10394,7 +11092,7 @@ type ProposalChange struct {
 	QuotaSubject *QuotaSubject `json:"quotaSubject,omitempty"`
 	QuotaUpdate  *QuotaUpdate  `json:"quotaUpdate,omitempty"`
 
-	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, grant on an instance, or quota to change.
+	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, grant on an instance, quota, or mirror to change.
 	ResourceID  *openapi_types.UUID `json:"resourceId,omitempty"`
 	Restart     *AuditRestart       `json:"restart,omitempty"`
 	Restoration *ScopeRestoration   `json:"restoration,omitempty"`
@@ -13198,6 +13896,9 @@ type MetricScopeFilter = openapi_types.UUID
 // MigrationPath defines model for MigrationPath.
 type MigrationPath = openapi_types.UUID
 
+// MirrorRecoveryPath defines model for MirrorRecoveryPath.
+type MirrorRecoveryPath = openapi_types.UUID
+
 // PanelConnectionPath defines model for PanelConnectionPath.
 type PanelConnectionPath = openapi_types.UUID
 
@@ -14244,6 +14945,32 @@ type ListMetricInstancesParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListMirrorRecoveriesParams defines parameters for ListMirrorRecoveries.
+type ListMirrorRecoveriesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMirrorRecoveryItemsParams defines parameters for ListMirrorRecoveryItems.
+type ListMirrorRecoveryItemsParams struct {
+	Kind   *MirrorRecoveryItemKind   `form:"kind,omitempty" json:"kind,omitempty"`
+	Status *MirrorRecoveryItemStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *Limit                    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMirrorOmissionsParams defines parameters for ListMirrorOmissions.
+type ListMirrorOmissionsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // GetMonitoringOverviewParams defines parameters for GetMonitoringOverview.
 type GetMonitoringOverviewParams struct {
 	// ScopeID Group or application to summarize. Absent means the workspace root.
@@ -15020,6 +15747,24 @@ type ReleaseLoopJSONRequestBody = LoopRelease
 
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = MemberCreate
+
+// UpdateMirrorJSONRequestBody defines body for UpdateMirror for application/json ContentType.
+type UpdateMirrorJSONRequestBody = MirrorUpdate
+
+// CreateMirrorJSONRequestBody defines body for CreateMirror for application/json ContentType.
+type CreateMirrorJSONRequestBody = MirrorCreate
+
+// CreateMirrorRecoveryJSONRequestBody defines body for CreateMirrorRecovery for application/json ContentType.
+type CreateMirrorRecoveryJSONRequestBody = MirrorRecoveryCreate
+
+// ResumeMirrorRecoveryJSONRequestBody defines body for ResumeMirrorRecovery for application/json ContentType.
+type ResumeMirrorRecoveryJSONRequestBody = MirrorRecoveryResume
+
+// AcceptMirrorDivergenceJSONRequestBody defines body for AcceptMirrorDivergence for application/json ContentType.
+type AcceptMirrorDivergenceJSONRequestBody = MirrorAcceptance
+
+// ScanMirrorHostJSONRequestBody defines body for ScanMirrorHost for application/json ContentType.
+type ScanMirrorHostJSONRequestBody = MirrorHostScan
 
 // CreatePanelConnectionJSONRequestBody defines body for CreatePanelConnection for application/json ContentType.
 type CreatePanelConnectionJSONRequestBody = PanelConnectionCreate
@@ -15995,6 +16740,54 @@ type ServerInterface interface {
 	// ListMetricInstances List what each instance reports for one metric.
 	// (GET /workspaces/{workspaceId}/metrics/{metricName}/instances)
 	ListMetricInstances(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, metricName string, params ListMetricInstancesParams)
+	// DeleteMirror Stop mirroring and forget the repository and its credential.
+	// (DELETE /workspaces/{workspaceId}/mirror)
+	DeleteMirror(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// GetMirror Read the Git mirror of the workspace and how far it has come.
+	// (GET /workspaces/{workspaceId}/mirror)
+	GetMirror(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// UpdateMirror Enable, disable, or redirect the mirror, or replace its credential.
+	// (PATCH /workspaces/{workspaceId}/mirror)
+	UpdateMirror(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// CreateMirror Copy the published configuration to a Git repository.
+	// (POST /workspaces/{workspaceId}/mirror)
+	CreateMirror(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListMirrorRecoveries List recoveries from a Git mirror, newest first.
+	// (GET /workspaces/{workspaceId}/mirror-recoveries)
+	ListMirrorRecoveries(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListMirrorRecoveriesParams)
+	// CreateMirrorRecovery Plan or begin rebuilding a workspace from the repository of its mirror.
+	// (POST /workspaces/{workspaceId}/mirror-recoveries)
+	CreateMirrorRecovery(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// GetMirrorRecovery Read a recovery and its counts.
+	// (GET /workspaces/{workspaceId}/mirror-recoveries/{recoveryId})
+	GetMirrorRecovery(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath)
+	// CancelMirrorRecovery End a recovery that has not finished.
+	// (POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/cancel)
+	CancelMirrorRecovery(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath)
+	// ExecuteMirrorRecovery Carry out a finished plan with the commit that was planned.
+	// (POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/execute)
+	ExecuteMirrorRecovery(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath)
+	// ListMirrorRecoveryItems List what a recovery creates, and what has to be supplied for it.
+	// (GET /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/items)
+	ListMirrorRecoveryItems(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, params ListMirrorRecoveryItemsParams)
+	// ResumeMirrorRecovery Continue a recovery that waits for secrets or assets, or that failed.
+	// (POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume)
+	ResumeMirrorRecovery(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath)
+	// AcceptMirrorDivergence Continue the mirror on top of commits that Runtime did not expect.
+	// (POST /workspaces/{workspaceId}/mirror/accept)
+	AcceptMirrorDivergence(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ScanMirrorHost Ask an SSH host for its keys without trusting them.
+	// (POST /workspaces/{workspaceId}/mirror/host-keys)
+	ScanMirrorHost(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// SyncMirror Try again now instead of waiting for the next attempt.
+	// (POST /workspaces/{workspaceId}/mirror/sync)
+	SyncMirror(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// TestMirror Check the repository of the mirror without writing to it.
+	// (POST /workspaces/{workspaceId}/mirror/test)
+	TestMirror(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListMirrorOmissions List what the newest commit of the mirror names without its content.
+	// (GET /workspaces/{workspaceId}/mirror/withheld)
+	ListMirrorOmissions(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListMirrorOmissionsParams)
 	// GetMonitoringOverview Combined health and current use of a workspace, group, or application.
 	// (GET /workspaces/{workspaceId}/monitoring/overview)
 	GetMonitoringOverview(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params GetMonitoringOverviewParams)
@@ -28833,6 +29626,580 @@ func (siw *ServerInterfaceWrapper) ListMetricInstances(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteMirror operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMirror(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMirror(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMirror operation middleware
+func (siw *ServerInterfaceWrapper) GetMirror(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMirror(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMirror operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMirror(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMirror(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMirror operation middleware
+func (siw *ServerInterfaceWrapper) CreateMirror(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMirror(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMirrorRecoveries operation middleware
+func (siw *ServerInterfaceWrapper) ListMirrorRecoveries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMirrorRecoveriesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMirrorRecoveries(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMirrorRecovery operation middleware
+func (siw *ServerInterfaceWrapper) CreateMirrorRecovery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMirrorRecovery(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMirrorRecovery operation middleware
+func (siw *ServerInterfaceWrapper) GetMirrorRecovery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "recoveryId" -------------
+	var recoveryID MirrorRecoveryPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recoveryId", r.PathValue("recoveryId"), &recoveryID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recoveryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMirrorRecovery(w, r, workspaceID, recoveryID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelMirrorRecovery operation middleware
+func (siw *ServerInterfaceWrapper) CancelMirrorRecovery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "recoveryId" -------------
+	var recoveryID MirrorRecoveryPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recoveryId", r.PathValue("recoveryId"), &recoveryID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recoveryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelMirrorRecovery(w, r, workspaceID, recoveryID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExecuteMirrorRecovery operation middleware
+func (siw *ServerInterfaceWrapper) ExecuteMirrorRecovery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "recoveryId" -------------
+	var recoveryID MirrorRecoveryPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recoveryId", r.PathValue("recoveryId"), &recoveryID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recoveryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExecuteMirrorRecovery(w, r, workspaceID, recoveryID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMirrorRecoveryItems operation middleware
+func (siw *ServerInterfaceWrapper) ListMirrorRecoveryItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "recoveryId" -------------
+	var recoveryID MirrorRecoveryPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recoveryId", r.PathValue("recoveryId"), &recoveryID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recoveryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMirrorRecoveryItemsParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMirrorRecoveryItems(w, r, workspaceID, recoveryID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeMirrorRecovery operation middleware
+func (siw *ServerInterfaceWrapper) ResumeMirrorRecovery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "recoveryId" -------------
+	var recoveryID MirrorRecoveryPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "recoveryId", r.PathValue("recoveryId"), &recoveryID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recoveryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeMirrorRecovery(w, r, workspaceID, recoveryID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptMirrorDivergence operation middleware
+func (siw *ServerInterfaceWrapper) AcceptMirrorDivergence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptMirrorDivergence(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ScanMirrorHost operation middleware
+func (siw *ServerInterfaceWrapper) ScanMirrorHost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ScanMirrorHost(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SyncMirror operation middleware
+func (siw *ServerInterfaceWrapper) SyncMirror(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SyncMirror(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestMirror operation middleware
+func (siw *ServerInterfaceWrapper) TestMirror(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestMirror(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMirrorOmissions operation middleware
+func (siw *ServerInterfaceWrapper) ListMirrorOmissions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMirrorOmissionsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMirrorOmissions(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMonitoringOverview operation middleware
 func (siw *ServerInterfaceWrapper) GetMonitoringOverview(w http.ResponseWriter, r *http.Request) {
 
@@ -36424,6 +37791,22 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-imports/{panelImportId}/execute", wrapper.ExecutePanelImport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-imports/{panelImportId}/retry", wrapper.RetryPanelImport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-imports/{panelImportId}/items", wrapper.ListPanelImportItems)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror", wrapper.DeleteMirror)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror", wrapper.GetMirror)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror", wrapper.UpdateMirror)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror", wrapper.CreateMirror)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror/host-keys", wrapper.ScanMirrorHost)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror/test", wrapper.TestMirror)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror/sync", wrapper.SyncMirror)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror/accept", wrapper.AcceptMirrorDivergence)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror/withheld", wrapper.ListMirrorOmissions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror-recoveries", wrapper.ListMirrorRecoveries)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror-recoveries", wrapper.CreateMirrorRecovery)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}", wrapper.GetMirrorRecovery)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/items", wrapper.ListMirrorRecoveryItems)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/execute", wrapper.ExecuteMirrorRecovery)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume", wrapper.ResumeMirrorRecovery)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/cancel", wrapper.CancelMirrorRecovery)
 
 	return m
 }

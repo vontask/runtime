@@ -68,6 +68,7 @@ you are changing.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.
 - [`+docs/loop-synchronisation.md`](+docs/loop-synchronisation.md): live changes, safeguards, live application, and discovery.
 - [`+docs/sensitive-values.md`](+docs/sensitive-values.md): detecting and adopting credentials, and converting variables.
+- [`+docs/git-mirroring.md`](+docs/git-mirroring.md): one-way copies of configuration in Git, their format, and recovery.
 - [`+docs/audit-log.md`](+docs/audit-log.md): coverage, attribution, integrity, and failure behaviour.
 - [`+docs/event-webhooks.md`](+docs/event-webhooks.md): messages, signatures, retries, and external approvals.
 - [`+docs/api-compatibility.md`](+docs/api-compatibility.md): changes to the public contract, client duties, and the SDK.

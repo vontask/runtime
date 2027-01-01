@@ -81,14 +81,10 @@ func (handler *Handler) ListEnvironments(
 }
 
 func (handler *Handler) CreateEnvironment(w http.ResponseWriter, r *http.Request, workspaceID generated.WorkspaceID) {
-	const statement = `
-		INSERT INTO environments AS e (id, workspace_id, slug, name, creator_kind, creator_id)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING ` + environmentColumns
-
 	ctx := r.Context()
 
 	var body generated.EnvironmentCreate
+	var environment generated.Environment
 
 	if err := httpapi.Decode(r, &body); err != nil {
 		httpapi.Fail(w, r, err)
@@ -96,52 +92,10 @@ func (handler *Handler) CreateEnvironment(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	environmentID, err := uuid.NewV7()
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		environment, err = handler.AddEnvironment(ctx, tx, workspaceID, body)
 
-	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	var environment generated.Environment
-
-	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		request := access.Request{Workspace: workspaceID, Permission: access.EnvironmentManage}
-
-		if err := access.Require(ctx, tx, request); err != nil {
-			return err
-		}
-
-		var root uuid.UUID
-		if err := tx.QueryRow(ctx,
-			"SELECT id FROM scopes WHERE workspace_id = $1 AND kind = 'root'", workspaceID,
-		).Scan(&root); err != nil {
-			return fmt.Errorf("read root scope: %w", err)
-		}
-
-		if err := quotas.Check(ctx, tx, quotas.Request{
-			Workspace: workspaceID, Resource: quotas.ResourceEnvironments, Scope: root, Amount: 1,
-		}); err != nil {
-			return err
-		}
-
-		author := access.Current(ctx)
-		rows, err := tx.Query(
-			ctx, statement, environmentID, workspaceID, body.Slug, body.Name, author.Kind, author.Identifier(),
-		)
-
-		if err != nil {
-			return fmt.Errorf("create environment: %w", err)
-		}
-
-		environment, err = pgx.CollectExactlyOneRow(rows, scanEnvironment)
-
-		if err != nil {
-			return translateSlug(err, "create environment")
-		}
-
-		return recordEnvironment(ctx, tx, workspaceID, environment, "environment.created")
+		return err
 	})
 
 	if err != nil {
@@ -151,6 +105,61 @@ func (handler *Handler) CreateEnvironment(w http.ResponseWriter, r *http.Request
 	}
 
 	httpapi.Respond(w, r, http.StatusCreated, environment)
+}
+
+// AddEnvironment creates an environment as the context's principal.
+func (handler *Handler) AddEnvironment(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	body generated.EnvironmentCreate,
+) (generated.Environment, error) {
+	const statement = `
+		INSERT INTO environments AS e (id, workspace_id, slug, name, creator_kind, creator_id)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING ` + environmentColumns
+
+	var root uuid.UUID
+	var empty generated.Environment
+
+	request := access.Request{Workspace: workspace, Permission: access.EnvironmentManage}
+
+	if err := access.Require(ctx, tx, request); err != nil {
+		return empty, err
+	}
+
+	err := tx.QueryRow(ctx, "SELECT id FROM scopes WHERE workspace_id = $1 AND kind = 'root'", workspace).Scan(&root)
+
+	if err != nil {
+		return empty, fmt.Errorf("read root scope: %w", err)
+	}
+
+	if err := quotas.Check(ctx, tx, quotas.Request{
+		Workspace: workspace, Resource: quotas.ResourceEnvironments, Scope: root, Amount: 1,
+	}); err != nil {
+		return empty, err
+	}
+
+	id, err := uuid.NewV7()
+
+	if err != nil {
+		return empty, fmt.Errorf("create environment ID: %w", err)
+	}
+
+	author := access.Current(ctx)
+	rows, err := tx.Query(ctx, statement, id, workspace, body.Slug, body.Name, author.Kind, author.Identifier())
+
+	if err != nil {
+		return empty, fmt.Errorf("create environment: %w", err)
+	}
+
+	environment, err := pgx.CollectExactlyOneRow(rows, scanEnvironment)
+
+	if err != nil {
+		return empty, translateSlug(err, "create environment")
+	}
+
+	return environment, recordEnvironment(ctx, tx, workspace, environment, "environment.created")
 }
 
 func (handler *Handler) UpdateEnvironment(

@@ -2488,6 +2488,297 @@ func (e MetricState) Valid() bool {
 	}
 }
 
+// Defines values for MirrorCredentialKind.
+const (
+	MirrorCredentialSSHKey MirrorCredentialKind = "ssh_key"
+	MirrorCredentialToken  MirrorCredentialKind = "token"
+)
+
+// Valid indicates whether the value is a known member of the MirrorCredentialKind enum.
+func (e MirrorCredentialKind) Valid() bool {
+	switch e {
+	case MirrorCredentialSSHKey:
+		return true
+	case MirrorCredentialToken:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorDivergenceCode.
+const (
+	MirrorForeignCommits    MirrorDivergenceCode = "foreign_commits"
+	MirrorForeignRepository MirrorDivergenceCode = "foreign_repository"
+	MirrorHistoryRewritten  MirrorDivergenceCode = "history_rewritten"
+	MirrorOtherWorkspace    MirrorDivergenceCode = "other_workspace"
+	MirrorRevisionAhead     MirrorDivergenceCode = "revision_ahead"
+)
+
+// Valid indicates whether the value is a known member of the MirrorDivergenceCode enum.
+func (e MirrorDivergenceCode) Valid() bool {
+	switch e {
+	case MirrorForeignCommits:
+		return true
+	case MirrorForeignRepository:
+		return true
+	case MirrorHistoryRewritten:
+		return true
+	case MirrorOtherWorkspace:
+		return true
+	case MirrorRevisionAhead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorOmissionKind.
+const (
+	MirrorOmissionFile     MirrorOmissionKind = "file"
+	MirrorOmissionPatch    MirrorOmissionKind = "patch"
+	MirrorOmissionTemplate MirrorOmissionKind = "template"
+	MirrorOmissionVariable MirrorOmissionKind = "variable"
+	MirrorOmissionWorkload MirrorOmissionKind = "workload"
+)
+
+// Valid indicates whether the value is a known member of the MirrorOmissionKind enum.
+func (e MirrorOmissionKind) Valid() bool {
+	switch e {
+	case MirrorOmissionFile:
+		return true
+	case MirrorOmissionPatch:
+		return true
+	case MirrorOmissionTemplate:
+		return true
+	case MirrorOmissionVariable:
+		return true
+	case MirrorOmissionWorkload:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorOmissionReason.
+const (
+	MirrorOmissionAllowed    MirrorOmissionReason = "allowed_credential"
+	MirrorOmissionCredential MirrorOmissionReason = "credential"
+)
+
+// Valid indicates whether the value is a known member of the MirrorOmissionReason enum.
+func (e MirrorOmissionReason) Valid() bool {
+	switch e {
+	case MirrorOmissionAllowed:
+		return true
+	case MirrorOmissionCredential:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorRecoveryItemAction.
+const (
+	MirrorActionCreate  MirrorRecoveryItemAction = "create"
+	MirrorActionMatch   MirrorRecoveryItemAction = "match"
+	MirrorActionRestore MirrorRecoveryItemAction = "restore"
+	MirrorActionSkip    MirrorRecoveryItemAction = "skip"
+	MirrorActionSupply  MirrorRecoveryItemAction = "supply"
+)
+
+// Valid indicates whether the value is a known member of the MirrorRecoveryItemAction enum.
+func (e MirrorRecoveryItemAction) Valid() bool {
+	switch e {
+	case MirrorActionCreate:
+		return true
+	case MirrorActionMatch:
+		return true
+	case MirrorActionRestore:
+		return true
+	case MirrorActionSkip:
+		return true
+	case MirrorActionSupply:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorRecoveryItemKind.
+const (
+	MirrorItemAsset       MirrorRecoveryItemKind = "asset"
+	MirrorItemContent     MirrorRecoveryItemKind = "content"
+	MirrorItemDatastore   MirrorRecoveryItemKind = "datastore"
+	MirrorItemEntry       MirrorRecoveryItemKind = "entry"
+	MirrorItemEnvironment MirrorRecoveryItemKind = "environment"
+	MirrorItemScope       MirrorRecoveryItemKind = "scope"
+	MirrorItemSecret      MirrorRecoveryItemKind = "secret"
+	MirrorItemTemplate    MirrorRecoveryItemKind = "template"
+)
+
+// Valid indicates whether the value is a known member of the MirrorRecoveryItemKind enum.
+func (e MirrorRecoveryItemKind) Valid() bool {
+	switch e {
+	case MirrorItemAsset:
+		return true
+	case MirrorItemContent:
+		return true
+	case MirrorItemDatastore:
+		return true
+	case MirrorItemEntry:
+		return true
+	case MirrorItemEnvironment:
+		return true
+	case MirrorItemScope:
+		return true
+	case MirrorItemSecret:
+		return true
+	case MirrorItemTemplate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorRecoveryItemStatus.
+const (
+	MirrorItemApplied MirrorRecoveryItemStatus = "applied"
+	MirrorItemFailed  MirrorRecoveryItemStatus = "failed"
+	MirrorItemMissing MirrorRecoveryItemStatus = "missing"
+	MirrorItemPlanned MirrorRecoveryItemStatus = "planned"
+	MirrorItemSkipped MirrorRecoveryItemStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the MirrorRecoveryItemStatus enum.
+func (e MirrorRecoveryItemStatus) Valid() bool {
+	switch e {
+	case MirrorItemApplied:
+		return true
+	case MirrorItemFailed:
+		return true
+	case MirrorItemMissing:
+		return true
+	case MirrorItemPlanned:
+		return true
+	case MirrorItemSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorRecoveryState.
+const (
+	MirrorRecoveryCancelled MirrorRecoveryState = "cancelled"
+	MirrorRecoveryFailed    MirrorRecoveryState = "failed"
+	MirrorRecoveryQueued    MirrorRecoveryState = "queued"
+	MirrorRecoveryRunning   MirrorRecoveryState = "running"
+	MirrorRecoverySucceeded MirrorRecoveryState = "succeeded"
+	MirrorRecoveryWaiting   MirrorRecoveryState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the MirrorRecoveryState enum.
+func (e MirrorRecoveryState) Valid() bool {
+	switch e {
+	case MirrorRecoveryCancelled:
+		return true
+	case MirrorRecoveryFailed:
+		return true
+	case MirrorRecoveryQueued:
+		return true
+	case MirrorRecoveryRunning:
+		return true
+	case MirrorRecoverySucceeded:
+		return true
+	case MirrorRecoveryWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorState.
+const (
+	MirrorCredentialRequired MirrorState = "credential_required"
+	MirrorCurrent            MirrorState = "current"
+	MirrorDisabled           MirrorState = "disabled"
+	MirrorDiverged           MirrorState = "diverged"
+	MirrorFailing            MirrorState = "failing"
+	MirrorPending            MirrorState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the MirrorState enum.
+func (e MirrorState) Valid() bool {
+	switch e {
+	case MirrorCredentialRequired:
+		return true
+	case MirrorCurrent:
+		return true
+	case MirrorDisabled:
+		return true
+	case MirrorDiverged:
+		return true
+	case MirrorFailing:
+		return true
+	case MirrorPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorTestStepName.
+const (
+	MirrorStepConnect MirrorTestStepName = "connect"
+	MirrorStepHistory MirrorTestStepName = "history"
+	MirrorStepHostKey MirrorTestStepName = "host_key"
+	MirrorStepRead    MirrorTestStepName = "read"
+	MirrorStepSignIn  MirrorTestStepName = "sign_in"
+	MirrorStepWrite   MirrorTestStepName = "write"
+)
+
+// Valid indicates whether the value is a known member of the MirrorTestStepName enum.
+func (e MirrorTestStepName) Valid() bool {
+	switch e {
+	case MirrorStepConnect:
+		return true
+	case MirrorStepHistory:
+		return true
+	case MirrorStepHostKey:
+		return true
+	case MirrorStepRead:
+		return true
+	case MirrorStepSignIn:
+		return true
+	case MirrorStepWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorTestStepOutcome.
+const (
+	MirrorStepFailed  MirrorTestStepOutcome = "failed"
+	MirrorStepPassed  MirrorTestStepOutcome = "passed"
+	MirrorStepSkipped MirrorTestStepOutcome = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the MirrorTestStepOutcome enum.
+func (e MirrorTestStepOutcome) Valid() bool {
+	switch e {
+	case MirrorStepFailed:
+		return true
+	case MirrorStepPassed:
+		return true
+	case MirrorStepSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MonitoringConcernCode.
 const (
 	ConcernFailed        MonitoringConcernCode = "failed"
@@ -3122,6 +3413,8 @@ const (
 	ActionMappingCreate         ProposalAction = "group_mapping.create"
 	ActionMappingDelete         ProposalAction = "group_mapping.delete"
 	ActionMemberDelete          ProposalAction = "member.delete"
+	ActionMirrorDelete          ProposalAction = "mirror.delete"
+	ActionMirrorUpdate          ProposalAction = "mirror.update"
 	ActionPolicyCreate          ProposalAction = "policy.create"
 	ActionPolicyDelete          ProposalAction = "policy.delete"
 	ActionPolicyUpdate          ProposalAction = "policy.update"
@@ -3168,6 +3461,10 @@ func (e ProposalAction) Valid() bool {
 	case ActionMappingDelete:
 		return true
 	case ActionMemberDelete:
+		return true
+	case ActionMirrorDelete:
+		return true
+	case ActionMirrorUpdate:
 		return true
 	case ActionPolicyCreate:
 		return true
@@ -9601,7 +9898,7 @@ type MasterKeyUsage struct {
 	// AuditChains Audit logs whose newest signatures need the key.
 	AuditChains int64 `json:"auditChains"`
 
-	// Credentials Credentials of audit destinations and image registries, signing secrets of webhooks, and the collected text of discovered files.
+	// Credentials Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks, and the collected text of discovered files.
 	Credentials    int64 `json:"credentials"`
 	SecretVersions int64 `json:"secretVersions"`
 
@@ -9674,6 +9971,406 @@ type MetricSummary struct {
 	Stale   int        `json:"stale"`
 	Sum     *float64   `json:"sum,omitempty"`
 	Unit    string     `json:"unit"`
+}
+
+// Mirror defines model for Mirror.
+type Mirror struct {
+	// Attempts Failed attempts since the last success.
+	Attempts int `json:"attempts"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// BehindSince When the oldest revision that the repository lacks was published.
+	BehindSince *time.Time `json:"behindSince,omitempty"`
+	Branch      string     `json:"branch"`
+
+	// CheckedAt When the branch was last found to end with the expected commit.
+	CheckedAt *time.Time `json:"checkedAt,omitempty"`
+
+	// Code Why the latest attempt failed.
+	//
+	// Example: access_denied
+	Code *string `json:"code,omitempty"`
+
+	// Commit The commit that Runtime last confirmed at the end of the branch.
+	Commit    *string   `json:"commit,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Credential Absent after a redirection that discarded it, until another one is sent.
+	Credential   *MirrorCredential `json:"credential,omitempty"`
+	Divergence   *MirrorDivergence `json:"divergence,omitempty"`
+	Enabled      bool              `json:"enabled"`
+	FailingSince *time.Time        `json:"failingSince,omitempty"`
+
+	// HostKeys Empty for an HTTPS address.
+	HostKeys []MirrorHostKey    `json:"hostKeys"`
+	ID       openapi_types.UUID `json:"id"`
+
+	// IncludeAllowed Whether content with a detected credential is copied where somebody allowed it.
+	IncludeAllowed bool `json:"includeAllowed"`
+
+	// Message An explanation of the code that quotes nothing from the host.
+	Message *string `json:"message,omitempty"`
+
+	// MirroredAt When the repository last accepted a commit.
+	MirroredAt *time.Time `json:"mirroredAt,omitempty"`
+
+	// MirroredRevision The latest revision that the repository has accepted. Zero before the first.
+	MirroredRevision int64      `json:"mirroredRevision"`
+	NextAttemptAt    *time.Time `json:"nextAttemptAt,omitempty"`
+
+	// PendingRevisions How many revisions the repository lacks.
+	PendingRevisions int64 `json:"pendingRevisions"`
+
+	// PublishedRevision The latest revision of the workspace.
+	PublishedRevision int64 `json:"publishedRevision"`
+
+	// State `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its new address, and continues as soon as that is sent.
+	State     MirrorState `json:"state"`
+	UpdatedAt time.Time   `json:"updatedAt"`
+	URL       string      `json:"url"`
+
+	// WithheldEntries How many entries and template versions the newest commit lists without their content, because it holds a credential.
+	WithheldEntries int `json:"withheldEntries"`
+}
+
+// MirrorAcceptance defines model for MirrorAcceptance.
+type MirrorAcceptance struct {
+	// Commit A complete commit hash.
+	Commit MirrorCommit `json:"commit"`
+}
+
+// MirrorAddress An address such as `https://github.com/studio/runtime-mirror.git`, `ssh://git@git.example.com:2222/mirror.git`, or `git@github.com:studio/runtime-mirror.git`. An HTTPS address has no user, query, or fragment.
+//
+// Example: git@github.com:studio/runtime-mirror.git
+type MirrorAddress = string
+
+// MirrorBranch A branch that nothing else writes to. The default is `main`.
+//
+// Example: main
+type MirrorBranch = string
+
+// MirrorCommit A complete commit hash.
+type MirrorCommit = string
+
+// MirrorCreate defines model for MirrorCreate.
+type MirrorCreate struct {
+	// Branch A branch that nothing else writes to. The default is `main`.
+	//
+	// Example: main
+	Branch *MirrorBranch `json:"branch,omitempty"`
+
+	// Credential A `token` is for HTTPS addresses and needs `token`. An `ssh_key` is for SSH addresses. Without `privateKey`, Runtime generates an Ed25519 key and returns its public half with the mirror.
+	Credential MirrorCredentialInput `json:"credential"`
+
+	// Enabled Leave it disabled when a policy governs administration, and propose to enable it.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// HostKeys The keys with which an SSH host may identify itself, each as in `MirrorHostKey.publicKey`. Required for an SSH address and refused for an HTTPS one.
+	HostKeys *MirrorHostKeys `json:"hostKeys,omitempty"`
+
+	// IncludeAllowed Copy content with a detected credential where somebody allowed it. Needs `secret.declassify` for the whole workspace.
+	IncludeAllowed *bool `json:"includeAllowed,omitempty"`
+
+	// URL An address such as `https://github.com/studio/runtime-mirror.git`, `ssh://git@git.example.com:2222/mirror.git`, or `git@github.com:studio/runtime-mirror.git`. An HTTPS address has no user, query, or fragment.
+	//
+	// Example: git@github.com:studio/runtime-mirror.git
+	URL MirrorAddress `json:"url"`
+}
+
+// MirrorCredential What can be shown of the stored credential.
+type MirrorCredential struct {
+	// Fingerprint The SHA-256 fingerprint of the SSH key.
+	Fingerprint *string `json:"fingerprint,omitempty"`
+
+	// Generated Whether Runtime generated the SSH key, so that nobody else has its private half.
+	Generated *bool                `json:"generated,omitempty"`
+	Kind      MirrorCredentialKind `json:"kind"`
+
+	// PublicKey The public half of an SSH key, to add to the repository with permission to write.
+	PublicKey *string    `json:"publicKey,omitempty"`
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+	Username  *string    `json:"username,omitempty"`
+}
+
+// MirrorCredentialInput A `token` is for HTTPS addresses and needs `token`. An `ssh_key` is for SSH addresses. Without `privateKey`, Runtime generates an Ed25519 key and returns its public half with the mirror.
+type MirrorCredentialInput struct {
+	Kind MirrorCredentialKind `json:"kind"`
+
+	// PrivateKey An unencrypted private key in PEM or OpenSSH format.
+	PrivateKey *string `json:"privateKey,omitempty"`
+	Token      *string `json:"token,omitempty"`
+
+	// Username The user name that goes with a token, `git` unless the host needs another.
+	Username *string `json:"username,omitempty"`
+}
+
+// MirrorCredentialKind defines model for MirrorCredentialKind.
+type MirrorCredentialKind string
+
+// MirrorDivergence defines model for MirrorDivergence.
+type MirrorDivergence struct {
+	// Acceptable Whether the mirror can continue on top of it. Otherwise choose an empty branch or repository.
+	Acceptable bool `json:"acceptable"`
+
+	// Code `foreign_commits` when somebody else added to the mirror. `history_rewritten` when the expected commit is no longer part of the branch. `revision_ahead` when the repository has revisions that this database lacks, as after restoring a backup. `other_workspace` when the branch mirrors another workspace, and `foreign_repository` when it holds no mirror.
+	Code MirrorDivergenceCode `json:"code"`
+
+	// Commit The commit at the end of the branch. Send it back to accept the divergence.
+	Commit         string    `json:"commit"`
+	DetectedAt     time.Time `json:"detectedAt"`
+	ExpectedCommit *string   `json:"expectedCommit,omitempty"`
+
+	// Revision The revision that the commit names, if it belongs to a mirror.
+	Revision *int64 `json:"revision,omitempty"`
+}
+
+// MirrorDivergenceCode `foreign_commits` when somebody else added to the mirror. `history_rewritten` when the expected commit is no longer part of the branch. `revision_ahead` when the repository has revisions that this database lacks, as after restoring a backup. `other_workspace` when the branch mirrors another workspace, and `foreign_repository` when it holds no mirror.
+type MirrorDivergenceCode string
+
+// MirrorHostKey defines model for MirrorHostKey.
+type MirrorHostKey struct {
+	// Algorithm Example: ssh-ed25519
+	Algorithm string `json:"algorithm"`
+
+	// Fingerprint Example: SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU
+	Fingerprint string `json:"fingerprint"`
+
+	// PublicKey Algorithm and key as in a `known_hosts` file, without the host.
+	PublicKey string `json:"publicKey"`
+}
+
+// MirrorHostKeyList defines model for MirrorHostKeyList.
+type MirrorHostKeyList struct {
+	Items []MirrorHostKey `json:"items"`
+}
+
+// MirrorHostKeys The keys with which an SSH host may identify itself, each as in `MirrorHostKey.publicKey`. Required for an SSH address and refused for an HTTPS one.
+type MirrorHostKeys = []string
+
+// MirrorHostScan defines model for MirrorHostScan.
+type MirrorHostScan struct {
+	// URL An address such as `https://github.com/studio/runtime-mirror.git`, `ssh://git@git.example.com:2222/mirror.git`, or `git@github.com:studio/runtime-mirror.git`. An HTTPS address has no user, query, or fragment.
+	//
+	// Example: git@github.com:studio/runtime-mirror.git
+	URL MirrorAddress `json:"url"`
+}
+
+// MirrorOmission defines model for MirrorOmission.
+type MirrorOmission struct {
+	// EntryID Absent for a version of a template.
+	EntryID       *openapi_types.UUID `json:"entryId,omitempty"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	Kind          MirrorOmissionKind  `json:"kind"`
+
+	// Path The path of the entry, or the name of the template.
+	Path string `json:"path"`
+
+	// Reason `credential` for content in which a credential was detected, and `allowed_credential` where somebody allowed it but the mirror does not include such content.
+	Reason     MirrorOmissionReason `json:"reason"`
+	ScopeID    openapi_types.UUID   `json:"scopeId"`
+	TemplateID *openapi_types.UUID  `json:"templateId,omitempty"`
+
+	// Version The version of the template.
+	Version *int `json:"version,omitempty"`
+}
+
+// MirrorOmissionKind defines model for MirrorOmissionKind.
+type MirrorOmissionKind string
+
+// MirrorOmissionPage defines model for MirrorOmissionPage.
+type MirrorOmissionPage struct {
+	Items      []MirrorOmission `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
+
+// MirrorOmissionReason `credential` for content in which a credential was detected, and `allowed_credential` where somebody allowed it but the mirror does not include such content.
+type MirrorOmissionReason string
+
+// MirrorRecovery defines model for MirrorRecovery.
+type MirrorRecovery struct {
+	Applied int `json:"applied"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor  `json:"author"`
+	Branch string `json:"branch"`
+
+	// Code Why the recovery failed.
+	Code *string `json:"code,omitempty"`
+
+	// Commit Absent until the repository has been read.
+	Commit    *string   `json:"commit,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DraftID The draft with the recovered configuration. Review and publish it as usual.
+	DraftID    *openapi_types.UUID `json:"draftId,omitempty"`
+	DryRun     bool                `json:"dryRun"`
+	Failed     int                 `json:"failed"`
+	FinishedAt *time.Time          `json:"finishedAt,omitempty"`
+	ID         openapi_types.UUID  `json:"id"`
+
+	// Message An explanation that quotes nothing from the host.
+	Message *string `json:"message,omitempty"`
+
+	// Missing Secrets and assets that still have to be supplied.
+	Missing int `json:"missing"`
+	Skipped int `json:"skipped"`
+
+	// Source What the commit says about its origin.
+	Source    *MirrorRecoverySource `json:"source,omitempty"`
+	StartedAt *time.Time            `json:"startedAt,omitempty"`
+
+	// State A `waiting` recovery needs secrets or assets. One that `succeeded` has a draft, or a plan if it is a dry run.
+	State     MirrorRecoveryState `json:"state"`
+	Total     int                 `json:"total"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+	URL       string              `json:"url"`
+}
+
+// MirrorRecoveryCreate defines model for MirrorRecoveryCreate.
+type MirrorRecoveryCreate struct {
+	// Commit A complete commit hash.
+	Commit *MirrorCommit `json:"commit,omitempty"`
+
+	// DryRun Store the plan and change nothing else.
+	DryRun *bool `json:"dryRun,omitempty"`
+}
+
+// MirrorRecoveryItem defines model for MirrorRecoveryItem.
+type MirrorRecoveryItem struct {
+	// Action `create` adds it, `match` uses what the workspace already has, `supply` needs a person before the recovery can go on, and `restore` has to be done by hand afterwards. `skip` leaves it out.
+	Action MirrorRecoveryItemAction `json:"action"`
+	Code   *string                  `json:"code,omitempty"`
+
+	// Digest The SHA-256 digest that the content of an asset must have.
+	Digest *string `json:"digest,omitempty"`
+
+	// Environment The slug of the environment to which it is limited.
+	Environment *string `json:"environment,omitempty"`
+
+	// EnvironmentID The environment in this workspace, once it exists.
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	ID            openapi_types.UUID  `json:"id"`
+
+	// Kind `content` is an entry or template version that the repository lists without its content. `datastore` is a binding whose datastore has to be registered again.
+	Kind    MirrorRecoveryItemKind `json:"kind"`
+	Message *string                `json:"message,omitempty"`
+
+	// Name The name of an object, or the path of an entry. Supply a secret under exactly this name.
+	Name string `json:"name"`
+
+	// ScopeID The scope in this workspace, once it exists. Supply a secret or asset there.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// ScopePath Where it is held. Empty for the root and for environments.
+	ScopePath string `json:"scopePath"`
+
+	// Size The size of an asset in bytes.
+	Size *int64 `json:"size,omitempty"`
+
+	// SourceID The ID that it had in the mirrored workspace.
+	SourceID *openapi_types.UUID      `json:"sourceId,omitempty"`
+	Status   MirrorRecoveryItemStatus `json:"status"`
+
+	// TargetID The object in this workspace, once it exists.
+	TargetID *openapi_types.UUID `json:"targetId,omitempty"`
+
+	// Uses How many entries need this secret or asset.
+	Uses *int `json:"uses,omitempty"`
+
+	// Version The version that the configuration named, or the newest at the time.
+	Version *int `json:"version,omitempty"`
+}
+
+// MirrorRecoveryItemAction `create` adds it, `match` uses what the workspace already has, `supply` needs a person before the recovery can go on, and `restore` has to be done by hand afterwards. `skip` leaves it out.
+type MirrorRecoveryItemAction string
+
+// MirrorRecoveryItemKind `content` is an entry or template version that the repository lists without its content. `datastore` is a binding whose datastore has to be registered again.
+type MirrorRecoveryItemKind string
+
+// MirrorRecoveryItemPage defines model for MirrorRecoveryItemPage.
+type MirrorRecoveryItemPage struct {
+	Items      []MirrorRecoveryItem `json:"items"`
+	NextCursor *string              `json:"nextCursor,omitempty"`
+}
+
+// MirrorRecoveryItemStatus defines model for MirrorRecoveryItemStatus.
+type MirrorRecoveryItemStatus string
+
+// MirrorRecoveryPage defines model for MirrorRecoveryPage.
+type MirrorRecoveryPage struct {
+	Items      []MirrorRecovery `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
+
+// MirrorRecoveryResume defines model for MirrorRecoveryResume.
+type MirrorRecoveryResume struct {
+	// SkipMissing Leave out every entry that needs something missing, and list it as skipped.
+	SkipMissing *bool `json:"skipMissing,omitempty"`
+}
+
+// MirrorRecoverySource What the commit says about its origin.
+type MirrorRecoverySource struct {
+	// Format The version of the repository layout.
+	Format      int                `json:"format"`
+	Name        string             `json:"name"`
+	PublishedAt time.Time          `json:"publishedAt"`
+	Revision    int64              `json:"revision"`
+	Slug        string             `json:"slug"`
+	WorkspaceID openapi_types.UUID `json:"workspaceId"`
+}
+
+// MirrorRecoveryState A `waiting` recovery needs secrets or assets. One that `succeeded` has a draft, or a plan if it is a dry run.
+type MirrorRecoveryState string
+
+// MirrorState `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its new address, and continues as soon as that is sent.
+type MirrorState string
+
+// MirrorTest defines model for MirrorTest.
+type MirrorTest struct {
+	// Empty Whether the branch does not exist yet. Absent when the branch could not be read.
+	Empty  *bool            `json:"empty,omitempty"`
+	Passed bool             `json:"passed"`
+	Steps  []MirrorTestStep `json:"steps"`
+}
+
+// MirrorTestStep defines model for MirrorTestStep.
+type MirrorTestStep struct {
+	// Code Example: host_key_mismatch
+	Code    *string               `json:"code,omitempty"`
+	Message *string               `json:"message,omitempty"`
+	Name    MirrorTestStepName    `json:"name"`
+	Outcome MirrorTestStepOutcome `json:"outcome"`
+}
+
+// MirrorTestStepName defines model for MirrorTestStep.Name.
+type MirrorTestStepName string
+
+// MirrorTestStepOutcome defines model for MirrorTestStep.Outcome.
+type MirrorTestStepOutcome string
+
+// MirrorUpdate defines model for MirrorUpdate.
+type MirrorUpdate struct {
+	// Branch A branch that nothing else writes to. The default is `main`.
+	//
+	// Example: main
+	Branch *MirrorBranch `json:"branch,omitempty"`
+
+	// Credential A `token` is for HTTPS addresses and needs `token`. An `ssh_key` is for SSH addresses. Without `privateKey`, Runtime generates an Ed25519 key and returns its public half with the mirror.
+	Credential *MirrorCredentialInput `json:"credential,omitempty"`
+	Enabled    *bool                  `json:"enabled,omitempty"`
+
+	// HostKeys The keys with which an SSH host may identify itself, each as in `MirrorHostKey.publicKey`. Required for an SSH address and refused for an HTTPS one.
+	HostKeys *MirrorHostKeys `json:"hostKeys,omitempty"`
+
+	// IncludeAllowed Turning it on needs `secret.declassify` for the whole workspace.
+	IncludeAllowed *bool `json:"includeAllowed,omitempty"`
+
+	// URL An address such as `https://github.com/studio/runtime-mirror.git`, `ssh://git@git.example.com:2222/mirror.git`, or `git@github.com:studio/runtime-mirror.git`. An HTTPS address has no user, query, or fragment.
+	//
+	// Example: git@github.com:studio/runtime-mirror.git
+	URL *MirrorAddress `json:"url,omitempty"`
 }
 
 // MonitoringAttention defines model for MonitoringAttention.
@@ -10387,6 +11084,7 @@ type ProposalChange struct {
 	Group         *GroupUpdate         `json:"group,omitempty"`
 	InstanceGrant *InstanceGrantCreate `json:"instanceGrant,omitempty"`
 	Mapping       *GroupMappingCreate  `json:"mapping,omitempty"`
+	Mirror        *MirrorUpdate        `json:"mirror,omitempty"`
 
 	// ParentID The new parent of a moved scope.
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
@@ -10397,7 +11095,7 @@ type ProposalChange struct {
 	QuotaSubject *QuotaSubject `json:"quotaSubject,omitempty"`
 	QuotaUpdate  *QuotaUpdate  `json:"quotaUpdate,omitempty"`
 
-	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, grant on an instance, or quota to change.
+	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, grant on an instance, quota, or mirror to change.
 	ResourceID  *openapi_types.UUID `json:"resourceId,omitempty"`
 	Restart     *AuditRestart       `json:"restart,omitempty"`
 	Restoration *ScopeRestoration   `json:"restoration,omitempty"`
@@ -13201,6 +13899,9 @@ type MetricScopeFilter = openapi_types.UUID
 // MigrationPath defines model for MigrationPath.
 type MigrationPath = openapi_types.UUID
 
+// MirrorRecoveryPath defines model for MirrorRecoveryPath.
+type MirrorRecoveryPath = openapi_types.UUID
+
 // PanelConnectionPath defines model for PanelConnectionPath.
 type PanelConnectionPath = openapi_types.UUID
 
@@ -14247,6 +14948,32 @@ type ListMetricInstancesParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListMirrorRecoveriesParams defines parameters for ListMirrorRecoveries.
+type ListMirrorRecoveriesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMirrorRecoveryItemsParams defines parameters for ListMirrorRecoveryItems.
+type ListMirrorRecoveryItemsParams struct {
+	Kind   *MirrorRecoveryItemKind   `form:"kind,omitempty" json:"kind,omitempty"`
+	Status *MirrorRecoveryItemStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *Limit                    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMirrorOmissionsParams defines parameters for ListMirrorOmissions.
+type ListMirrorOmissionsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // GetMonitoringOverviewParams defines parameters for GetMonitoringOverview.
 type GetMonitoringOverviewParams struct {
 	// ScopeID Group or application to summarize. Absent means the workspace root.
@@ -15023,6 +15750,24 @@ type ReleaseLoopJSONRequestBody = LoopRelease
 
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = MemberCreate
+
+// UpdateMirrorJSONRequestBody defines body for UpdateMirror for application/json ContentType.
+type UpdateMirrorJSONRequestBody = MirrorUpdate
+
+// CreateMirrorJSONRequestBody defines body for CreateMirror for application/json ContentType.
+type CreateMirrorJSONRequestBody = MirrorCreate
+
+// CreateMirrorRecoveryJSONRequestBody defines body for CreateMirrorRecovery for application/json ContentType.
+type CreateMirrorRecoveryJSONRequestBody = MirrorRecoveryCreate
+
+// ResumeMirrorRecoveryJSONRequestBody defines body for ResumeMirrorRecovery for application/json ContentType.
+type ResumeMirrorRecoveryJSONRequestBody = MirrorRecoveryResume
+
+// AcceptMirrorDivergenceJSONRequestBody defines body for AcceptMirrorDivergence for application/json ContentType.
+type AcceptMirrorDivergenceJSONRequestBody = MirrorAcceptance
+
+// ScanMirrorHostJSONRequestBody defines body for ScanMirrorHost for application/json ContentType.
+type ScanMirrorHostJSONRequestBody = MirrorHostScan
 
 // CreatePanelConnectionJSONRequestBody defines body for CreatePanelConnection for application/json ContentType.
 type CreatePanelConnectionJSONRequestBody = PanelConnectionCreate
@@ -18070,6 +18815,184 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/metrics/{metricName}/instances (the `ListMetricInstances` operationId).
 	ListMetricInstances(ctx context.Context, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMirror Stop mirroring and forget the repository and its credential.
+	//
+	// The repository keeps everything it holds. Recoveries from it are deleted as well, and what they created stays. Requires `workspace.manage` for the whole workspace and a recent sign-in.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/mirror (the `DeleteMirror` operationId).
+	DeleteMirror(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMirror Read the Git mirror of the workspace and how far it has come.
+	//
+	// Requires `config.read` for the whole workspace. Fails with `not_found` while the workspace has no mirror. Of the stored credential, only its kind, the user name, and the public half of an SSH key are returned.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/mirror (the `GetMirror` operationId).
+	GetMirror(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMirrorWithBody Enable, disable, or redirect the mirror, or replace its credential.
+	//
+	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/mirror (the `UpdateMirror` operationId).
+	UpdateMirrorWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMirror Enable, disable, or redirect the mirror, or replace its credential.
+	//
+	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/mirror (the `UpdateMirror` operationId).
+	UpdateMirror(ctx context.Context, workspaceID WorkspaceID, body UpdateMirrorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMirrorWithBody Copy the published configuration to a Git repository.
+	//
+	// Runtime writes one commit for each revision, in the background and never by force. Create the mirror disabled to test the repository first, to add the public key of a generated SSH key there, or to recover from it. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in. Fails with `mirror_exists` when the workspace already has one.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror (the `CreateMirror` operationId).
+	CreateMirrorWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMirror Copy the published configuration to a Git repository.
+	//
+	// Runtime writes one commit for each revision, in the background and never by force. Create the mirror disabled to test the repository first, to add the public key of a generated SSH key there, or to recover from it. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in. Fails with `mirror_exists` when the workspace already has one.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror (the `CreateMirror` operationId).
+	CreateMirror(ctx context.Context, workspaceID WorkspaceID, body CreateMirrorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMirrorRecoveries List recoveries from a Git mirror, newest first.
+	//
+	// Requires `workspace.manage` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries (the `ListMirrorRecoveries` operationId).
+	ListMirrorRecoveries(ctx context.Context, workspaceID WorkspaceID, params *ListMirrorRecoveriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMirrorRecoveryWithBody Plan or begin rebuilding a workspace from the repository of its mirror.
+	//
+	// The workspace must have no revision, group, application, or template of its own, or the request fails with `workspace_not_empty`. Its mirror must be disabled, or it fails with `mirror_enabled`. With `dryRun` true, only the plan is stored. The recovery creates environments, groups, applications, and templates, waits until the secrets and assets that it lists exist, and then writes an ordinary draft, which it never publishes. Requires `workspace.manage`, `environment.manage`, `scope.manage`, `config.write`, and `secret.use` for the whole workspace, and `config.enforce` where the configuration has mandatory entries. Without `dryRun` it also needs a recent sign-in.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries (the `CreateMirrorRecovery` operationId).
+	CreateMirrorRecoveryWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMirrorRecovery Plan or begin rebuilding a workspace from the repository of its mirror.
+	//
+	// The workspace must have no revision, group, application, or template of its own, or the request fails with `workspace_not_empty`. Its mirror must be disabled, or it fails with `mirror_enabled`. With `dryRun` true, only the plan is stored. The recovery creates environments, groups, applications, and templates, waits until the secrets and assets that it lists exist, and then writes an ordinary draft, which it never publishes. Requires `workspace.manage`, `environment.manage`, `scope.manage`, `config.write`, and `secret.use` for the whole workspace, and `config.enforce` where the configuration has mandatory entries. Without `dryRun` it also needs a recent sign-in.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries (the `CreateMirrorRecovery` operationId).
+	CreateMirrorRecovery(ctx context.Context, workspaceID WorkspaceID, body CreateMirrorRecoveryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMirrorRecovery Read a recovery and its counts.
+	//
+	// Requires `workspace.manage` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries/{recoveryId} (the `GetMirrorRecovery` operationId).
+	GetMirrorRecovery(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelMirrorRecovery End a recovery that has not finished.
+	//
+	// What it has created stays in the workspace. Requires `workspace.manage` for the whole workspace.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/cancel (the `CancelMirrorRecovery` operationId).
+	CancelMirrorRecovery(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExecuteMirrorRecovery Carry out a finished plan with the commit that was planned.
+	//
+	// Needs the permissions of a new recovery and a recent sign-in. Repeating the request returns the recovery that is already under way.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/execute (the `ExecuteMirrorRecovery` operationId).
+	ExecuteMirrorRecovery(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMirrorRecoveryItems List what a recovery creates, and what has to be supplied for it.
+	//
+	// Filter by the status `missing` to see the secrets and assets that are still needed. Requires `workspace.manage` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/items (the `ListMirrorRecoveryItems` operationId).
+	ListMirrorRecoveryItems(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, params *ListMirrorRecoveryItemsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResumeMirrorRecoveryWithBody Continue a recovery that waits for secrets or assets, or that failed.
+	//
+	// Looks for what was missing and goes on where the recovery stopped, without creating anything twice. It waits again if something is still missing, unless `skipMissing` leaves out the entries that need it. Needs the permissions of a new recovery and a recent sign-in.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume (the `ResumeMirrorRecovery` operationId).
+	ResumeMirrorRecoveryWithBody(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResumeMirrorRecovery Continue a recovery that waits for secrets or assets, or that failed.
+	//
+	// Looks for what was missing and goes on where the recovery stopped, without creating anything twice. It waits again if something is still missing, unless `skipMissing` leaves out the entries that need it. Needs the permissions of a new recovery and a recent sign-in.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume (the `ResumeMirrorRecovery` operationId).
+	ResumeMirrorRecovery(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, body ResumeMirrorRecoveryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptMirrorDivergenceWithBody Continue the mirror on top of commits that Runtime did not expect.
+	//
+	// The next commit has the named one as its parent and restores the content of Runtime, so the other commits stay in the history and nothing is overwritten. Fails with `mirror_moved` when the branch no longer ends with the named commit, and with `mirror_foreign` when the branch holds something other than a mirror of this workspace or of one from which this workspace was recovered. Use an empty branch in that case. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/accept (the `AcceptMirrorDivergence` operationId).
+	AcceptMirrorDivergenceWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptMirrorDivergence Continue the mirror on top of commits that Runtime did not expect.
+	//
+	// The next commit has the named one as its parent and restores the content of Runtime, so the other commits stay in the history and nothing is overwritten. Fails with `mirror_moved` when the branch no longer ends with the named commit, and with `mirror_foreign` when the branch holds something other than a mirror of this workspace or of one from which this workspace was recovered. Use an empty branch in that case. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/accept (the `AcceptMirrorDivergence` operationId).
+	AcceptMirrorDivergence(ctx context.Context, workspaceID WorkspaceID, body AcceptMirrorDivergenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ScanMirrorHostWithBody Ask an SSH host for its keys without trusting them.
+	//
+	// Compare the fingerprints with those that the operator of the host publishes before you send the keys with the mirror. Runtime does not sign in for this. Requires `workspace.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/host-keys (the `ScanMirrorHost` operationId).
+	ScanMirrorHostWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ScanMirrorHost Ask an SSH host for its keys without trusting them.
+	//
+	// Compare the fingerprints with those that the operator of the host publishes before you send the keys with the mirror. Runtime does not sign in for this. Requires `workspace.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/host-keys (the `ScanMirrorHost` operationId).
+	ScanMirrorHost(ctx context.Context, workspaceID WorkspaceID, body ScanMirrorHostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SyncMirror Try again now instead of waiting for the next attempt.
+	//
+	// Returns at once, and the attempt follows in the background. Fails with `mirror_disabled` while the mirror is disabled. Requires `workspace.manage` for the whole workspace.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/sync (the `SyncMirror` operationId).
+	SyncMirror(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TestMirror Check the repository of the mirror without writing to it.
+	//
+	// Connects, signs in, and asks for permission to read and to push. A rule of the host that protects the branch appears only when something is pushed. Requires `workspace.manage` for the whole workspace.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/test (the `TestMirror` operationId).
+	TestMirror(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMirrorOmissions List what the newest commit of the mirror names without its content.
+	//
+	// A recovery cannot rebuild this content, so keep another copy of it. Requires `config.read` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/mirror/withheld (the `ListMirrorOmissions` operationId).
+	ListMirrorOmissions(ctx context.Context, workspaceID WorkspaceID, params *ListMirrorOmissionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMonitoringOverview Combined health and current use of a workspace, group, or application.
 	//
@@ -26129,6 +27052,404 @@ func (c *Client) ListMetrics(ctx context.Context, workspaceID WorkspaceID, param
 // Corresponds with GET /workspaces/{workspaceId}/metrics/{metricName}/instances (the `ListMetricInstances` operationId).
 func (c *Client) ListMetricInstances(ctx context.Context, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListMetricInstancesRequest(c.Server, workspaceID, metricName, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMirror Stop mirroring and forget the repository and its credential.
+//
+// The repository keeps everything it holds. Recoveries from it are deleted as well, and what they created stays. Requires `workspace.manage` for the whole workspace and a recent sign-in.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/mirror (the `DeleteMirror` operationId).
+func (c *Client) DeleteMirror(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMirrorRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMirror Read the Git mirror of the workspace and how far it has come.
+//
+// Requires `config.read` for the whole workspace. Fails with `not_found` while the workspace has no mirror. Of the stored credential, only its kind, the user name, and the public half of an SSH key are returned.
+//
+// Corresponds with GET /workspaces/{workspaceId}/mirror (the `GetMirror` operationId).
+func (c *Client) GetMirror(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMirrorRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMirrorWithBody Enable, disable, or redirect the mirror, or replace its credential.
+//
+// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/mirror (the `UpdateMirror` operationId).
+func (c *Client) UpdateMirrorWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMirrorRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMirror Enable, disable, or redirect the mirror, or replace its credential.
+//
+// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/mirror (the `UpdateMirror` operationId).
+func (c *Client) UpdateMirror(ctx context.Context, workspaceID WorkspaceID, body UpdateMirrorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMirrorRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMirrorWithBody Copy the published configuration to a Git repository.
+//
+// Runtime writes one commit for each revision, in the background and never by force. Create the mirror disabled to test the repository first, to add the public key of a generated SSH key there, or to recover from it. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in. Fails with `mirror_exists` when the workspace already has one.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror (the `CreateMirror` operationId).
+func (c *Client) CreateMirrorWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMirrorRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMirror Copy the published configuration to a Git repository.
+//
+// Runtime writes one commit for each revision, in the background and never by force. Create the mirror disabled to test the repository first, to add the public key of a generated SSH key there, or to recover from it. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in. Fails with `mirror_exists` when the workspace already has one.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror (the `CreateMirror` operationId).
+func (c *Client) CreateMirror(ctx context.Context, workspaceID WorkspaceID, body CreateMirrorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMirrorRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMirrorRecoveries List recoveries from a Git mirror, newest first.
+//
+// Requires `workspace.manage` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries (the `ListMirrorRecoveries` operationId).
+func (c *Client) ListMirrorRecoveries(ctx context.Context, workspaceID WorkspaceID, params *ListMirrorRecoveriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMirrorRecoveriesRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMirrorRecoveryWithBody Plan or begin rebuilding a workspace from the repository of its mirror.
+//
+// The workspace must have no revision, group, application, or template of its own, or the request fails with `workspace_not_empty`. Its mirror must be disabled, or it fails with `mirror_enabled`. With `dryRun` true, only the plan is stored. The recovery creates environments, groups, applications, and templates, waits until the secrets and assets that it lists exist, and then writes an ordinary draft, which it never publishes. Requires `workspace.manage`, `environment.manage`, `scope.manage`, `config.write`, and `secret.use` for the whole workspace, and `config.enforce` where the configuration has mandatory entries. Without `dryRun` it also needs a recent sign-in.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries (the `CreateMirrorRecovery` operationId).
+func (c *Client) CreateMirrorRecoveryWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMirrorRecoveryRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMirrorRecovery Plan or begin rebuilding a workspace from the repository of its mirror.
+//
+// The workspace must have no revision, group, application, or template of its own, or the request fails with `workspace_not_empty`. Its mirror must be disabled, or it fails with `mirror_enabled`. With `dryRun` true, only the plan is stored. The recovery creates environments, groups, applications, and templates, waits until the secrets and assets that it lists exist, and then writes an ordinary draft, which it never publishes. Requires `workspace.manage`, `environment.manage`, `scope.manage`, `config.write`, and `secret.use` for the whole workspace, and `config.enforce` where the configuration has mandatory entries. Without `dryRun` it also needs a recent sign-in.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries (the `CreateMirrorRecovery` operationId).
+func (c *Client) CreateMirrorRecovery(ctx context.Context, workspaceID WorkspaceID, body CreateMirrorRecoveryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMirrorRecoveryRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMirrorRecovery Read a recovery and its counts.
+//
+// Requires `workspace.manage` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries/{recoveryId} (the `GetMirrorRecovery` operationId).
+func (c *Client) GetMirrorRecovery(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMirrorRecoveryRequest(c.Server, workspaceID, recoveryID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelMirrorRecovery End a recovery that has not finished.
+//
+// What it has created stays in the workspace. Requires `workspace.manage` for the whole workspace.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/cancel (the `CancelMirrorRecovery` operationId).
+func (c *Client) CancelMirrorRecovery(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelMirrorRecoveryRequest(c.Server, workspaceID, recoveryID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExecuteMirrorRecovery Carry out a finished plan with the commit that was planned.
+//
+// Needs the permissions of a new recovery and a recent sign-in. Repeating the request returns the recovery that is already under way.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/execute (the `ExecuteMirrorRecovery` operationId).
+func (c *Client) ExecuteMirrorRecovery(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExecuteMirrorRecoveryRequest(c.Server, workspaceID, recoveryID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMirrorRecoveryItems List what a recovery creates, and what has to be supplied for it.
+//
+// Filter by the status `missing` to see the secrets and assets that are still needed. Requires `workspace.manage` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/items (the `ListMirrorRecoveryItems` operationId).
+func (c *Client) ListMirrorRecoveryItems(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, params *ListMirrorRecoveryItemsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMirrorRecoveryItemsRequest(c.Server, workspaceID, recoveryID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResumeMirrorRecoveryWithBody Continue a recovery that waits for secrets or assets, or that failed.
+//
+// Looks for what was missing and goes on where the recovery stopped, without creating anything twice. It waits again if something is still missing, unless `skipMissing` leaves out the entries that need it. Needs the permissions of a new recovery and a recent sign-in.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume (the `ResumeMirrorRecovery` operationId).
+func (c *Client) ResumeMirrorRecoveryWithBody(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResumeMirrorRecoveryRequestWithBody(c.Server, workspaceID, recoveryID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResumeMirrorRecovery Continue a recovery that waits for secrets or assets, or that failed.
+//
+// Looks for what was missing and goes on where the recovery stopped, without creating anything twice. It waits again if something is still missing, unless `skipMissing` leaves out the entries that need it. Needs the permissions of a new recovery and a recent sign-in.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume (the `ResumeMirrorRecovery` operationId).
+func (c *Client) ResumeMirrorRecovery(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, body ResumeMirrorRecoveryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResumeMirrorRecoveryRequest(c.Server, workspaceID, recoveryID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptMirrorDivergenceWithBody Continue the mirror on top of commits that Runtime did not expect.
+//
+// The next commit has the named one as its parent and restores the content of Runtime, so the other commits stay in the history and nothing is overwritten. Fails with `mirror_moved` when the branch no longer ends with the named commit, and with `mirror_foreign` when the branch holds something other than a mirror of this workspace or of one from which this workspace was recovered. Use an empty branch in that case. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/accept (the `AcceptMirrorDivergence` operationId).
+func (c *Client) AcceptMirrorDivergenceWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptMirrorDivergenceRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptMirrorDivergence Continue the mirror on top of commits that Runtime did not expect.
+//
+// The next commit has the named one as its parent and restores the content of Runtime, so the other commits stay in the history and nothing is overwritten. Fails with `mirror_moved` when the branch no longer ends with the named commit, and with `mirror_foreign` when the branch holds something other than a mirror of this workspace or of one from which this workspace was recovered. Use an empty branch in that case. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/accept (the `AcceptMirrorDivergence` operationId).
+func (c *Client) AcceptMirrorDivergence(ctx context.Context, workspaceID WorkspaceID, body AcceptMirrorDivergenceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptMirrorDivergenceRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ScanMirrorHostWithBody Ask an SSH host for its keys without trusting them.
+//
+// Compare the fingerprints with those that the operator of the host publishes before you send the keys with the mirror. Runtime does not sign in for this. Requires `workspace.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/host-keys (the `ScanMirrorHost` operationId).
+func (c *Client) ScanMirrorHostWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewScanMirrorHostRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ScanMirrorHost Ask an SSH host for its keys without trusting them.
+//
+// Compare the fingerprints with those that the operator of the host publishes before you send the keys with the mirror. Runtime does not sign in for this. Requires `workspace.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/host-keys (the `ScanMirrorHost` operationId).
+func (c *Client) ScanMirrorHost(ctx context.Context, workspaceID WorkspaceID, body ScanMirrorHostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewScanMirrorHostRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SyncMirror Try again now instead of waiting for the next attempt.
+//
+// Returns at once, and the attempt follows in the background. Fails with `mirror_disabled` while the mirror is disabled. Requires `workspace.manage` for the whole workspace.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/sync (the `SyncMirror` operationId).
+func (c *Client) SyncMirror(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSyncMirrorRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TestMirror Check the repository of the mirror without writing to it.
+//
+// Connects, signs in, and asks for permission to read and to push. A rule of the host that protects the branch appears only when something is pushed. Requires `workspace.manage` for the whole workspace.
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/test (the `TestMirror` operationId).
+func (c *Client) TestMirror(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTestMirrorRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMirrorOmissions List what the newest commit of the mirror names without its content.
+//
+// A recovery cannot rebuild this content, so keep another copy of it. Requires `config.read` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/mirror/withheld (the `ListMirrorOmissions` operationId).
+func (c *Client) ListMirrorOmissions(ctx context.Context, workspaceID WorkspaceID, params *ListMirrorOmissionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMirrorOmissionsRequest(c.Server, workspaceID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -45891,6 +47212,804 @@ func NewListMetricInstancesRequest(server string, workspaceID WorkspaceID, metri
 	return req, nil
 }
 
+// NewDeleteMirrorRequest constructs an http.Request for the DeleteMirror method
+func NewDeleteMirrorRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMirrorRequest constructs an http.Request for the GetMirror method
+func NewGetMirrorRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateMirrorRequest calls the generic UpdateMirror builder with application/json body
+func NewUpdateMirrorRequest(server string, workspaceID WorkspaceID, body UpdateMirrorJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateMirrorRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewUpdateMirrorRequestWithBody constructs an http.Request for the UpdateMirror method, with any body, and a specified content type
+func NewUpdateMirrorRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCreateMirrorRequest calls the generic CreateMirror builder with application/json body
+func NewCreateMirrorRequest(server string, workspaceID WorkspaceID, body CreateMirrorJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMirrorRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateMirrorRequestWithBody constructs an http.Request for the CreateMirror method, with any body, and a specified content type
+func NewCreateMirrorRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMirrorRecoveriesRequest constructs an http.Request for the ListMirrorRecoveries method
+func NewListMirrorRecoveriesRequest(server string, workspaceID WorkspaceID, params *ListMirrorRecoveriesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror-recoveries"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateMirrorRecoveryRequest calls the generic CreateMirrorRecovery builder with application/json body
+func NewCreateMirrorRecoveryRequest(server string, workspaceID WorkspaceID, body CreateMirrorRecoveryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMirrorRecoveryRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateMirrorRecoveryRequestWithBody constructs an http.Request for the CreateMirrorRecovery method, with any body, and a specified content type
+func NewCreateMirrorRecoveryRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror-recoveries"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetMirrorRecoveryRequest constructs an http.Request for the GetMirrorRecovery method
+func NewGetMirrorRecoveryRequest(server string, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "recoveryId", recoveryID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror-recoveries/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCancelMirrorRecoveryRequest constructs an http.Request for the CancelMirrorRecovery method
+func NewCancelMirrorRecoveryRequest(server string, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "recoveryId", recoveryID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror-recoveries/" + pathParam1 + "/cancel"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewExecuteMirrorRecoveryRequest constructs an http.Request for the ExecuteMirrorRecovery method
+func NewExecuteMirrorRecoveryRequest(server string, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "recoveryId", recoveryID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror-recoveries/" + pathParam1 + "/execute"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMirrorRecoveryItemsRequest constructs an http.Request for the ListMirrorRecoveryItems method
+func NewListMirrorRecoveryItemsRequest(server string, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, params *ListMirrorRecoveryItemsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "recoveryId", recoveryID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror-recoveries/" + pathParam1 + "/items"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewResumeMirrorRecoveryRequest calls the generic ResumeMirrorRecovery builder with application/json body
+func NewResumeMirrorRecoveryRequest(server string, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, body ResumeMirrorRecoveryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewResumeMirrorRecoveryRequestWithBody(server, workspaceID, recoveryID, "application/json", bodyReader)
+}
+
+// NewResumeMirrorRecoveryRequestWithBody constructs an http.Request for the ResumeMirrorRecovery method, with any body, and a specified content type
+func NewResumeMirrorRecoveryRequestWithBody(server string, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "recoveryId", recoveryID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror-recoveries/" + pathParam1 + "/resume"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAcceptMirrorDivergenceRequest calls the generic AcceptMirrorDivergence builder with application/json body
+func NewAcceptMirrorDivergenceRequest(server string, workspaceID WorkspaceID, body AcceptMirrorDivergenceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAcceptMirrorDivergenceRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewAcceptMirrorDivergenceRequestWithBody constructs an http.Request for the AcceptMirrorDivergence method, with any body, and a specified content type
+func NewAcceptMirrorDivergenceRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror/accept"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewScanMirrorHostRequest calls the generic ScanMirrorHost builder with application/json body
+func NewScanMirrorHostRequest(server string, workspaceID WorkspaceID, body ScanMirrorHostJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewScanMirrorHostRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewScanMirrorHostRequestWithBody constructs an http.Request for the ScanMirrorHost method, with any body, and a specified content type
+func NewScanMirrorHostRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror/host-keys"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSyncMirrorRequest constructs an http.Request for the SyncMirror method
+func NewSyncMirrorRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror/sync"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTestMirrorRequest constructs an http.Request for the TestMirror method
+func NewTestMirrorRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror/test"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMirrorOmissionsRequest constructs an http.Request for the ListMirrorOmissions method
+func NewListMirrorOmissionsRequest(server string, workspaceID WorkspaceID, params *ListMirrorOmissionsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/mirror/withheld"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetMonitoringOverviewRequest constructs an http.Request for the GetMonitoringOverview method
 func NewGetMonitoringOverviewRequest(server string, workspaceID WorkspaceID, params *GetMonitoringOverviewParams) (*http.Request, error) {
 	var err error
@@ -58047,6 +60166,204 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/metrics/{metricName}/instances (the `ListMetricInstances` operationId).
 	ListMetricInstancesWithResponse(ctx context.Context, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams, reqEditors ...RequestEditorFn) (*ListMetricInstancesResponse, error)
+
+	// DeleteMirrorWithResponse Stop mirroring and forget the repository and its credential.
+	//
+	// The repository keeps everything it holds. Recoveries from it are deleted as well, and what they created stays. Requires `workspace.manage` for the whole workspace and a recent sign-in.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/mirror (the `DeleteMirror` operationId).
+	DeleteMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*DeleteMirrorResponse, error)
+
+	// GetMirrorWithResponse Read the Git mirror of the workspace and how far it has come.
+	//
+	// Requires `config.read` for the whole workspace. Fails with `not_found` while the workspace has no mirror. Of the stored credential, only its kind, the user name, and the public half of an SSH key are returned.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/mirror (the `GetMirror` operationId).
+	GetMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetMirrorResponse, error)
+
+	// UpdateMirrorWithBodyWithResponse Enable, disable, or redirect the mirror, or replace its credential.
+	//
+	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/mirror (the `UpdateMirror` operationId).
+	UpdateMirrorWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMirrorResponse, error)
+
+	// UpdateMirrorWithResponse Enable, disable, or redirect the mirror, or replace its credential.
+	//
+	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/mirror (the `UpdateMirror` operationId).
+	UpdateMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, body UpdateMirrorJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMirrorResponse, error)
+
+	// CreateMirrorWithBodyWithResponse Copy the published configuration to a Git repository.
+	//
+	// Runtime writes one commit for each revision, in the background and never by force. Create the mirror disabled to test the repository first, to add the public key of a generated SSH key there, or to recover from it. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in. Fails with `mirror_exists` when the workspace already has one.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror (the `CreateMirror` operationId).
+	CreateMirrorWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMirrorResponse, error)
+
+	// CreateMirrorWithResponse Copy the published configuration to a Git repository.
+	//
+	// Runtime writes one commit for each revision, in the background and never by force. Create the mirror disabled to test the repository first, to add the public key of a generated SSH key there, or to recover from it. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in. Fails with `mirror_exists` when the workspace already has one.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror (the `CreateMirror` operationId).
+	CreateMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateMirrorJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMirrorResponse, error)
+
+	// ListMirrorRecoveriesWithResponse List recoveries from a Git mirror, newest first.
+	//
+	// Requires `workspace.manage` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries (the `ListMirrorRecoveries` operationId).
+	ListMirrorRecoveriesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListMirrorRecoveriesParams, reqEditors ...RequestEditorFn) (*ListMirrorRecoveriesResponse, error)
+
+	// CreateMirrorRecoveryWithBodyWithResponse Plan or begin rebuilding a workspace from the repository of its mirror.
+	//
+	// The workspace must have no revision, group, application, or template of its own, or the request fails with `workspace_not_empty`. Its mirror must be disabled, or it fails with `mirror_enabled`. With `dryRun` true, only the plan is stored. The recovery creates environments, groups, applications, and templates, waits until the secrets and assets that it lists exist, and then writes an ordinary draft, which it never publishes. Requires `workspace.manage`, `environment.manage`, `scope.manage`, `config.write`, and `secret.use` for the whole workspace, and `config.enforce` where the configuration has mandatory entries. Without `dryRun` it also needs a recent sign-in.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries (the `CreateMirrorRecovery` operationId).
+	CreateMirrorRecoveryWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMirrorRecoveryResponse, error)
+
+	// CreateMirrorRecoveryWithResponse Plan or begin rebuilding a workspace from the repository of its mirror.
+	//
+	// The workspace must have no revision, group, application, or template of its own, or the request fails with `workspace_not_empty`. Its mirror must be disabled, or it fails with `mirror_enabled`. With `dryRun` true, only the plan is stored. The recovery creates environments, groups, applications, and templates, waits until the secrets and assets that it lists exist, and then writes an ordinary draft, which it never publishes. Requires `workspace.manage`, `environment.manage`, `scope.manage`, `config.write`, and `secret.use` for the whole workspace, and `config.enforce` where the configuration has mandatory entries. Without `dryRun` it also needs a recent sign-in.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries (the `CreateMirrorRecovery` operationId).
+	CreateMirrorRecoveryWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateMirrorRecoveryJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMirrorRecoveryResponse, error)
+
+	// GetMirrorRecoveryWithResponse Read a recovery and its counts.
+	//
+	// Requires `workspace.manage` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries/{recoveryId} (the `GetMirrorRecovery` operationId).
+	GetMirrorRecoveryWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*GetMirrorRecoveryResponse, error)
+
+	// CancelMirrorRecoveryWithResponse End a recovery that has not finished.
+	//
+	// What it has created stays in the workspace. Requires `workspace.manage` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/cancel (the `CancelMirrorRecovery` operationId).
+	CancelMirrorRecoveryWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*CancelMirrorRecoveryResponse, error)
+
+	// ExecuteMirrorRecoveryWithResponse Carry out a finished plan with the commit that was planned.
+	//
+	// Needs the permissions of a new recovery and a recent sign-in. Repeating the request returns the recovery that is already under way.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/execute (the `ExecuteMirrorRecovery` operationId).
+	ExecuteMirrorRecoveryWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*ExecuteMirrorRecoveryResponse, error)
+
+	// ListMirrorRecoveryItemsWithResponse List what a recovery creates, and what has to be supplied for it.
+	//
+	// Filter by the status `missing` to see the secrets and assets that are still needed. Requires `workspace.manage` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/items (the `ListMirrorRecoveryItems` operationId).
+	ListMirrorRecoveryItemsWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, params *ListMirrorRecoveryItemsParams, reqEditors ...RequestEditorFn) (*ListMirrorRecoveryItemsResponse, error)
+
+	// ResumeMirrorRecoveryWithBodyWithResponse Continue a recovery that waits for secrets or assets, or that failed.
+	//
+	// Looks for what was missing and goes on where the recovery stopped, without creating anything twice. It waits again if something is still missing, unless `skipMissing` leaves out the entries that need it. Needs the permissions of a new recovery and a recent sign-in.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume (the `ResumeMirrorRecovery` operationId).
+	ResumeMirrorRecoveryWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResumeMirrorRecoveryResponse, error)
+
+	// ResumeMirrorRecoveryWithResponse Continue a recovery that waits for secrets or assets, or that failed.
+	//
+	// Looks for what was missing and goes on where the recovery stopped, without creating anything twice. It waits again if something is still missing, unless `skipMissing` leaves out the entries that need it. Needs the permissions of a new recovery and a recent sign-in.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume (the `ResumeMirrorRecovery` operationId).
+	ResumeMirrorRecoveryWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, body ResumeMirrorRecoveryJSONRequestBody, reqEditors ...RequestEditorFn) (*ResumeMirrorRecoveryResponse, error)
+
+	// AcceptMirrorDivergenceWithBodyWithResponse Continue the mirror on top of commits that Runtime did not expect.
+	//
+	// The next commit has the named one as its parent and restores the content of Runtime, so the other commits stay in the history and nothing is overwritten. Fails with `mirror_moved` when the branch no longer ends with the named commit, and with `mirror_foreign` when the branch holds something other than a mirror of this workspace or of one from which this workspace was recovered. Use an empty branch in that case. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/accept (the `AcceptMirrorDivergence` operationId).
+	AcceptMirrorDivergenceWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptMirrorDivergenceResponse, error)
+
+	// AcceptMirrorDivergenceWithResponse Continue the mirror on top of commits that Runtime did not expect.
+	//
+	// The next commit has the named one as its parent and restores the content of Runtime, so the other commits stay in the history and nothing is overwritten. Fails with `mirror_moved` when the branch no longer ends with the named commit, and with `mirror_foreign` when the branch holds something other than a mirror of this workspace or of one from which this workspace was recovered. Use an empty branch in that case. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/accept (the `AcceptMirrorDivergence` operationId).
+	AcceptMirrorDivergenceWithResponse(ctx context.Context, workspaceID WorkspaceID, body AcceptMirrorDivergenceJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptMirrorDivergenceResponse, error)
+
+	// ScanMirrorHostWithBodyWithResponse Ask an SSH host for its keys without trusting them.
+	//
+	// Compare the fingerprints with those that the operator of the host publishes before you send the keys with the mirror. Runtime does not sign in for this. Requires `workspace.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/host-keys (the `ScanMirrorHost` operationId).
+	ScanMirrorHostWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ScanMirrorHostResponse, error)
+
+	// ScanMirrorHostWithResponse Ask an SSH host for its keys without trusting them.
+	//
+	// Compare the fingerprints with those that the operator of the host publishes before you send the keys with the mirror. Runtime does not sign in for this. Requires `workspace.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/host-keys (the `ScanMirrorHost` operationId).
+	ScanMirrorHostWithResponse(ctx context.Context, workspaceID WorkspaceID, body ScanMirrorHostJSONRequestBody, reqEditors ...RequestEditorFn) (*ScanMirrorHostResponse, error)
+
+	// SyncMirrorWithResponse Try again now instead of waiting for the next attempt.
+	//
+	// Returns at once, and the attempt follows in the background. Fails with `mirror_disabled` while the mirror is disabled. Requires `workspace.manage` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/sync (the `SyncMirror` operationId).
+	SyncMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*SyncMirrorResponse, error)
+
+	// TestMirrorWithResponse Check the repository of the mirror without writing to it.
+	//
+	// Connects, signs in, and asks for permission to read and to push. A rule of the host that protects the branch appears only when something is pushed. Requires `workspace.manage` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/mirror/test (the `TestMirror` operationId).
+	TestMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*TestMirrorResponse, error)
+
+	// ListMirrorOmissionsWithResponse List what the newest commit of the mirror names without its content.
+	//
+	// A recovery cannot rebuild this content, so keep another copy of it. Requires `config.read` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/mirror/withheld (the `ListMirrorOmissions` operationId).
+	ListMirrorOmissionsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListMirrorOmissionsParams, reqEditors ...RequestEditorFn) (*ListMirrorOmissionsResponse, error)
 
 	// GetMonitoringOverviewWithResponse Combined health and current use of a workspace, group, or application.
 	//
@@ -72763,6 +75080,767 @@ func (r ListMetricInstancesResponse) ContentType() string {
 	return ""
 }
 
+type DeleteMirrorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteMirrorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMirrorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMirrorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMirrorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMirrorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMirrorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Mirror
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMirrorResponse) GetJSON200() *Mirror {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMirrorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMirrorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMirrorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMirrorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMirrorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateMirrorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Mirror
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateMirrorResponse) GetJSON200() *Mirror {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateMirrorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateMirrorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateMirrorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateMirrorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateMirrorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateMirrorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Mirror
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateMirrorResponse) GetJSON201() *Mirror {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateMirrorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateMirrorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMirrorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMirrorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMirrorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMirrorRecoveriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MirrorRecoveryPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMirrorRecoveriesResponse) GetJSON200() *MirrorRecoveryPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListMirrorRecoveriesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMirrorRecoveriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMirrorRecoveriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMirrorRecoveriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMirrorRecoveriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateMirrorRecoveryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *MirrorRecovery
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateMirrorRecoveryResponse) GetJSON201() *MirrorRecovery {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateMirrorRecoveryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateMirrorRecoveryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMirrorRecoveryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMirrorRecoveryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMirrorRecoveryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMirrorRecoveryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MirrorRecovery
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMirrorRecoveryResponse) GetJSON200() *MirrorRecovery {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMirrorRecoveryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMirrorRecoveryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMirrorRecoveryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMirrorRecoveryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMirrorRecoveryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelMirrorRecoveryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MirrorRecovery
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CancelMirrorRecoveryResponse) GetJSON200() *MirrorRecovery {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelMirrorRecoveryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelMirrorRecoveryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelMirrorRecoveryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelMirrorRecoveryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelMirrorRecoveryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ExecuteMirrorRecoveryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MirrorRecovery
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ExecuteMirrorRecoveryResponse) GetJSON200() *MirrorRecovery {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ExecuteMirrorRecoveryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ExecuteMirrorRecoveryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExecuteMirrorRecoveryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExecuteMirrorRecoveryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExecuteMirrorRecoveryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMirrorRecoveryItemsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MirrorRecoveryItemPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMirrorRecoveryItemsResponse) GetJSON200() *MirrorRecoveryItemPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListMirrorRecoveryItemsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMirrorRecoveryItemsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMirrorRecoveryItemsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMirrorRecoveryItemsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMirrorRecoveryItemsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ResumeMirrorRecoveryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MirrorRecovery
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ResumeMirrorRecoveryResponse) GetJSON200() *MirrorRecovery {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ResumeMirrorRecoveryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ResumeMirrorRecoveryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResumeMirrorRecoveryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResumeMirrorRecoveryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResumeMirrorRecoveryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptMirrorDivergenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Mirror
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptMirrorDivergenceResponse) GetJSON200() *Mirror {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AcceptMirrorDivergenceResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptMirrorDivergenceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptMirrorDivergenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptMirrorDivergenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptMirrorDivergenceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ScanMirrorHostResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MirrorHostKeyList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ScanMirrorHostResponse) GetJSON200() *MirrorHostKeyList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ScanMirrorHostResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ScanMirrorHostResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ScanMirrorHostResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ScanMirrorHostResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ScanMirrorHostResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SyncMirrorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Mirror
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SyncMirrorResponse) GetJSON200() *Mirror {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SyncMirrorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SyncMirrorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SyncMirrorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SyncMirrorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SyncMirrorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TestMirrorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MirrorTest
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TestMirrorResponse) GetJSON200() *MirrorTest {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r TestMirrorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r TestMirrorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TestMirrorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TestMirrorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TestMirrorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMirrorOmissionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MirrorOmissionPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMirrorOmissionsResponse) GetJSON200() *MirrorOmissionPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListMirrorOmissionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMirrorOmissionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMirrorOmissionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMirrorOmissionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMirrorOmissionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetMonitoringOverviewResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -85305,6 +88383,336 @@ func (c *ClientWithResponses) ListMetricInstancesWithResponse(ctx context.Contex
 	return ParseListMetricInstancesResponse(rsp)
 }
 
+// DeleteMirrorWithResponse Stop mirroring and forget the repository and its credential.
+//
+// The repository keeps everything it holds. Recoveries from it are deleted as well, and what they created stays. Requires `workspace.manage` for the whole workspace and a recent sign-in.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/mirror (the `DeleteMirror` operationId).
+func (c *ClientWithResponses) DeleteMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*DeleteMirrorResponse, error) {
+	rsp, err := c.DeleteMirror(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMirrorResponse(rsp)
+}
+
+// GetMirrorWithResponse Read the Git mirror of the workspace and how far it has come.
+//
+// Requires `config.read` for the whole workspace. Fails with `not_found` while the workspace has no mirror. Of the stored credential, only its kind, the user name, and the public half of an SSH key are returned.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/mirror (the `GetMirror` operationId).
+func (c *ClientWithResponses) GetMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetMirrorResponse, error) {
+	rsp, err := c.GetMirror(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMirrorResponse(rsp)
+}
+
+// UpdateMirrorWithBodyWithResponse Enable, disable, or redirect the mirror, or replace its credential.
+//
+// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/mirror (the `UpdateMirror` operationId).
+func (c *ClientWithResponses) UpdateMirrorWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMirrorResponse, error) {
+	rsp, err := c.UpdateMirrorWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMirrorResponse(rsp)
+}
+
+// UpdateMirrorWithResponse Enable, disable, or redirect the mirror, or replace its credential.
+//
+// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/mirror (the `UpdateMirror` operationId).
+func (c *ClientWithResponses) UpdateMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, body UpdateMirrorJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMirrorResponse, error) {
+	rsp, err := c.UpdateMirror(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMirrorResponse(rsp)
+}
+
+// CreateMirrorWithBodyWithResponse Copy the published configuration to a Git repository.
+//
+// Runtime writes one commit for each revision, in the background and never by force. Create the mirror disabled to test the repository first, to add the public key of a generated SSH key there, or to recover from it. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in. Fails with `mirror_exists` when the workspace already has one.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror (the `CreateMirror` operationId).
+func (c *ClientWithResponses) CreateMirrorWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMirrorResponse, error) {
+	rsp, err := c.CreateMirrorWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMirrorResponse(rsp)
+}
+
+// CreateMirrorWithResponse Copy the published configuration to a Git repository.
+//
+// Runtime writes one commit for each revision, in the background and never by force. Create the mirror disabled to test the repository first, to add the public key of a generated SSH key there, or to recover from it. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in. Fails with `mirror_exists` when the workspace already has one.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror (the `CreateMirror` operationId).
+func (c *ClientWithResponses) CreateMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateMirrorJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMirrorResponse, error) {
+	rsp, err := c.CreateMirror(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMirrorResponse(rsp)
+}
+
+// ListMirrorRecoveriesWithResponse List recoveries from a Git mirror, newest first.
+//
+// Requires `workspace.manage` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries (the `ListMirrorRecoveries` operationId).
+func (c *ClientWithResponses) ListMirrorRecoveriesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListMirrorRecoveriesParams, reqEditors ...RequestEditorFn) (*ListMirrorRecoveriesResponse, error) {
+	rsp, err := c.ListMirrorRecoveries(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMirrorRecoveriesResponse(rsp)
+}
+
+// CreateMirrorRecoveryWithBodyWithResponse Plan or begin rebuilding a workspace from the repository of its mirror.
+//
+// The workspace must have no revision, group, application, or template of its own, or the request fails with `workspace_not_empty`. Its mirror must be disabled, or it fails with `mirror_enabled`. With `dryRun` true, only the plan is stored. The recovery creates environments, groups, applications, and templates, waits until the secrets and assets that it lists exist, and then writes an ordinary draft, which it never publishes. Requires `workspace.manage`, `environment.manage`, `scope.manage`, `config.write`, and `secret.use` for the whole workspace, and `config.enforce` where the configuration has mandatory entries. Without `dryRun` it also needs a recent sign-in.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries (the `CreateMirrorRecovery` operationId).
+func (c *ClientWithResponses) CreateMirrorRecoveryWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMirrorRecoveryResponse, error) {
+	rsp, err := c.CreateMirrorRecoveryWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMirrorRecoveryResponse(rsp)
+}
+
+// CreateMirrorRecoveryWithResponse Plan or begin rebuilding a workspace from the repository of its mirror.
+//
+// The workspace must have no revision, group, application, or template of its own, or the request fails with `workspace_not_empty`. Its mirror must be disabled, or it fails with `mirror_enabled`. With `dryRun` true, only the plan is stored. The recovery creates environments, groups, applications, and templates, waits until the secrets and assets that it lists exist, and then writes an ordinary draft, which it never publishes. Requires `workspace.manage`, `environment.manage`, `scope.manage`, `config.write`, and `secret.use` for the whole workspace, and `config.enforce` where the configuration has mandatory entries. Without `dryRun` it also needs a recent sign-in.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries (the `CreateMirrorRecovery` operationId).
+func (c *ClientWithResponses) CreateMirrorRecoveryWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateMirrorRecoveryJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMirrorRecoveryResponse, error) {
+	rsp, err := c.CreateMirrorRecovery(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMirrorRecoveryResponse(rsp)
+}
+
+// GetMirrorRecoveryWithResponse Read a recovery and its counts.
+//
+// Requires `workspace.manage` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries/{recoveryId} (the `GetMirrorRecovery` operationId).
+func (c *ClientWithResponses) GetMirrorRecoveryWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*GetMirrorRecoveryResponse, error) {
+	rsp, err := c.GetMirrorRecovery(ctx, workspaceID, recoveryID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMirrorRecoveryResponse(rsp)
+}
+
+// CancelMirrorRecoveryWithResponse End a recovery that has not finished.
+//
+// What it has created stays in the workspace. Requires `workspace.manage` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/cancel (the `CancelMirrorRecovery` operationId).
+func (c *ClientWithResponses) CancelMirrorRecoveryWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*CancelMirrorRecoveryResponse, error) {
+	rsp, err := c.CancelMirrorRecovery(ctx, workspaceID, recoveryID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelMirrorRecoveryResponse(rsp)
+}
+
+// ExecuteMirrorRecoveryWithResponse Carry out a finished plan with the commit that was planned.
+//
+// Needs the permissions of a new recovery and a recent sign-in. Repeating the request returns the recovery that is already under way.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/execute (the `ExecuteMirrorRecovery` operationId).
+func (c *ClientWithResponses) ExecuteMirrorRecoveryWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, reqEditors ...RequestEditorFn) (*ExecuteMirrorRecoveryResponse, error) {
+	rsp, err := c.ExecuteMirrorRecovery(ctx, workspaceID, recoveryID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExecuteMirrorRecoveryResponse(rsp)
+}
+
+// ListMirrorRecoveryItemsWithResponse List what a recovery creates, and what has to be supplied for it.
+//
+// Filter by the status `missing` to see the secrets and assets that are still needed. Requires `workspace.manage` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/items (the `ListMirrorRecoveryItems` operationId).
+func (c *ClientWithResponses) ListMirrorRecoveryItemsWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, params *ListMirrorRecoveryItemsParams, reqEditors ...RequestEditorFn) (*ListMirrorRecoveryItemsResponse, error) {
+	rsp, err := c.ListMirrorRecoveryItems(ctx, workspaceID, recoveryID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMirrorRecoveryItemsResponse(rsp)
+}
+
+// ResumeMirrorRecoveryWithBodyWithResponse Continue a recovery that waits for secrets or assets, or that failed.
+//
+// Looks for what was missing and goes on where the recovery stopped, without creating anything twice. It waits again if something is still missing, unless `skipMissing` leaves out the entries that need it. Needs the permissions of a new recovery and a recent sign-in.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume (the `ResumeMirrorRecovery` operationId).
+func (c *ClientWithResponses) ResumeMirrorRecoveryWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResumeMirrorRecoveryResponse, error) {
+	rsp, err := c.ResumeMirrorRecoveryWithBody(ctx, workspaceID, recoveryID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResumeMirrorRecoveryResponse(rsp)
+}
+
+// ResumeMirrorRecoveryWithResponse Continue a recovery that waits for secrets or assets, or that failed.
+//
+// Looks for what was missing and goes on where the recovery stopped, without creating anything twice. It waits again if something is still missing, unless `skipMissing` leaves out the entries that need it. Needs the permissions of a new recovery and a recent sign-in.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror-recoveries/{recoveryId}/resume (the `ResumeMirrorRecovery` operationId).
+func (c *ClientWithResponses) ResumeMirrorRecoveryWithResponse(ctx context.Context, workspaceID WorkspaceID, recoveryID MirrorRecoveryPath, body ResumeMirrorRecoveryJSONRequestBody, reqEditors ...RequestEditorFn) (*ResumeMirrorRecoveryResponse, error) {
+	rsp, err := c.ResumeMirrorRecovery(ctx, workspaceID, recoveryID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResumeMirrorRecoveryResponse(rsp)
+}
+
+// AcceptMirrorDivergenceWithBodyWithResponse Continue the mirror on top of commits that Runtime did not expect.
+//
+// The next commit has the named one as its parent and restores the content of Runtime, so the other commits stay in the history and nothing is overwritten. Fails with `mirror_moved` when the branch no longer ends with the named commit, and with `mirror_foreign` when the branch holds something other than a mirror of this workspace or of one from which this workspace was recovered. Use an empty branch in that case. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/accept (the `AcceptMirrorDivergence` operationId).
+func (c *ClientWithResponses) AcceptMirrorDivergenceWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptMirrorDivergenceResponse, error) {
+	rsp, err := c.AcceptMirrorDivergenceWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptMirrorDivergenceResponse(rsp)
+}
+
+// AcceptMirrorDivergenceWithResponse Continue the mirror on top of commits that Runtime did not expect.
+//
+// The next commit has the named one as its parent and restores the content of Runtime, so the other commits stay in the history and nothing is overwritten. Fails with `mirror_moved` when the branch no longer ends with the named commit, and with `mirror_foreign` when the branch holds something other than a mirror of this workspace or of one from which this workspace was recovered. Use an empty branch in that case. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/accept (the `AcceptMirrorDivergence` operationId).
+func (c *ClientWithResponses) AcceptMirrorDivergenceWithResponse(ctx context.Context, workspaceID WorkspaceID, body AcceptMirrorDivergenceJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptMirrorDivergenceResponse, error) {
+	rsp, err := c.AcceptMirrorDivergence(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptMirrorDivergenceResponse(rsp)
+}
+
+// ScanMirrorHostWithBodyWithResponse Ask an SSH host for its keys without trusting them.
+//
+// Compare the fingerprints with those that the operator of the host publishes before you send the keys with the mirror. Runtime does not sign in for this. Requires `workspace.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/host-keys (the `ScanMirrorHost` operationId).
+func (c *ClientWithResponses) ScanMirrorHostWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ScanMirrorHostResponse, error) {
+	rsp, err := c.ScanMirrorHostWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseScanMirrorHostResponse(rsp)
+}
+
+// ScanMirrorHostWithResponse Ask an SSH host for its keys without trusting them.
+//
+// Compare the fingerprints with those that the operator of the host publishes before you send the keys with the mirror. Runtime does not sign in for this. Requires `workspace.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/host-keys (the `ScanMirrorHost` operationId).
+func (c *ClientWithResponses) ScanMirrorHostWithResponse(ctx context.Context, workspaceID WorkspaceID, body ScanMirrorHostJSONRequestBody, reqEditors ...RequestEditorFn) (*ScanMirrorHostResponse, error) {
+	rsp, err := c.ScanMirrorHost(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseScanMirrorHostResponse(rsp)
+}
+
+// SyncMirrorWithResponse Try again now instead of waiting for the next attempt.
+//
+// Returns at once, and the attempt follows in the background. Fails with `mirror_disabled` while the mirror is disabled. Requires `workspace.manage` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/sync (the `SyncMirror` operationId).
+func (c *ClientWithResponses) SyncMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*SyncMirrorResponse, error) {
+	rsp, err := c.SyncMirror(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSyncMirrorResponse(rsp)
+}
+
+// TestMirrorWithResponse Check the repository of the mirror without writing to it.
+//
+// Connects, signs in, and asks for permission to read and to push. A rule of the host that protects the branch appears only when something is pushed. Requires `workspace.manage` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/mirror/test (the `TestMirror` operationId).
+func (c *ClientWithResponses) TestMirrorWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*TestMirrorResponse, error) {
+	rsp, err := c.TestMirror(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTestMirrorResponse(rsp)
+}
+
+// ListMirrorOmissionsWithResponse List what the newest commit of the mirror names without its content.
+//
+// A recovery cannot rebuild this content, so keep another copy of it. Requires `config.read` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/mirror/withheld (the `ListMirrorOmissions` operationId).
+func (c *ClientWithResponses) ListMirrorOmissionsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListMirrorOmissionsParams, reqEditors ...RequestEditorFn) (*ListMirrorOmissionsResponse, error) {
+	rsp, err := c.ListMirrorOmissions(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMirrorOmissionsResponse(rsp)
+}
+
 // GetMonitoringOverviewWithResponse Combined health and current use of a workspace, group, or application.
 //
 // Needs `instance.read` somewhere the target reaches. `scopeId` selects a group or application; without it the workspace root is used. Only instances the caller may read contribute. Counts that would include hidden instances set `incomplete`. Use sums include only fresh, known values. Members are ordered with attention first and carry the same freshness and unknown rules as the instance history.
@@ -97215,6 +100623,530 @@ func ParseListMetricInstancesResponse(rsp *http.Response) (*ListMetricInstancesR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest InstanceMetricPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMirrorResponse parses an HTTP response from a DeleteMirrorWithResponse call
+func ParseDeleteMirrorResponse(rsp *http.Response) (*DeleteMirrorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMirrorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMirrorResponse parses an HTTP response from a GetMirrorWithResponse call
+func ParseGetMirrorResponse(rsp *http.Response) (*GetMirrorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMirrorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Mirror
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateMirrorResponse parses an HTTP response from a UpdateMirrorWithResponse call
+func ParseUpdateMirrorResponse(rsp *http.Response) (*UpdateMirrorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateMirrorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Mirror
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMirrorResponse parses an HTTP response from a CreateMirrorWithResponse call
+func ParseCreateMirrorResponse(rsp *http.Response) (*CreateMirrorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMirrorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Mirror
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMirrorRecoveriesResponse parses an HTTP response from a ListMirrorRecoveriesWithResponse call
+func ParseListMirrorRecoveriesResponse(rsp *http.Response) (*ListMirrorRecoveriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMirrorRecoveriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MirrorRecoveryPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMirrorRecoveryResponse parses an HTTP response from a CreateMirrorRecoveryWithResponse call
+func ParseCreateMirrorRecoveryResponse(rsp *http.Response) (*CreateMirrorRecoveryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMirrorRecoveryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest MirrorRecovery
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMirrorRecoveryResponse parses an HTTP response from a GetMirrorRecoveryWithResponse call
+func ParseGetMirrorRecoveryResponse(rsp *http.Response) (*GetMirrorRecoveryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMirrorRecoveryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MirrorRecovery
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelMirrorRecoveryResponse parses an HTTP response from a CancelMirrorRecoveryWithResponse call
+func ParseCancelMirrorRecoveryResponse(rsp *http.Response) (*CancelMirrorRecoveryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelMirrorRecoveryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MirrorRecovery
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExecuteMirrorRecoveryResponse parses an HTTP response from a ExecuteMirrorRecoveryWithResponse call
+func ParseExecuteMirrorRecoveryResponse(rsp *http.Response) (*ExecuteMirrorRecoveryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExecuteMirrorRecoveryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MirrorRecovery
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMirrorRecoveryItemsResponse parses an HTTP response from a ListMirrorRecoveryItemsWithResponse call
+func ParseListMirrorRecoveryItemsResponse(rsp *http.Response) (*ListMirrorRecoveryItemsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMirrorRecoveryItemsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MirrorRecoveryItemPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResumeMirrorRecoveryResponse parses an HTTP response from a ResumeMirrorRecoveryWithResponse call
+func ParseResumeMirrorRecoveryResponse(rsp *http.Response) (*ResumeMirrorRecoveryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResumeMirrorRecoveryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MirrorRecovery
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptMirrorDivergenceResponse parses an HTTP response from a AcceptMirrorDivergenceWithResponse call
+func ParseAcceptMirrorDivergenceResponse(rsp *http.Response) (*AcceptMirrorDivergenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptMirrorDivergenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Mirror
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseScanMirrorHostResponse parses an HTTP response from a ScanMirrorHostWithResponse call
+func ParseScanMirrorHostResponse(rsp *http.Response) (*ScanMirrorHostResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ScanMirrorHostResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MirrorHostKeyList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSyncMirrorResponse parses an HTTP response from a SyncMirrorWithResponse call
+func ParseSyncMirrorResponse(rsp *http.Response) (*SyncMirrorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SyncMirrorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Mirror
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTestMirrorResponse parses an HTTP response from a TestMirrorWithResponse call
+func ParseTestMirrorResponse(rsp *http.Response) (*TestMirrorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TestMirrorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MirrorTest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMirrorOmissionsResponse parses an HTTP response from a ListMirrorOmissionsWithResponse call
+func ParseListMirrorOmissionsResponse(rsp *http.Response) (*ListMirrorOmissionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMirrorOmissionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MirrorOmissionPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

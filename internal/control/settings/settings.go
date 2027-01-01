@@ -83,6 +83,8 @@ type Settings struct {
 
 	WebhooksPollInterval time.Duration
 
+	MirrorsPollInterval time.Duration
+
 	// UndoWindow is how long the data that a restore replaced stays on the machine after acceptance, 7 days by default.
 	UndoWindow time.Duration
 
