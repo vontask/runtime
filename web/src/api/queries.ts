@@ -1071,6 +1071,18 @@ export function liveChangeQuery(workspaceId: string, changeId: string) {
     });
 }
 
+/** The credentials of a change that stayed on the machine, without anything about their values. */
+export function liveCredentialsQuery(workspaceId: string, changeId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "loop", "credentials", changeId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/loop/changes/{loopChangeId}/credentials", {
+            signal,
+            params: {path: {workspaceId, loopChangeId: changeId}},
+        })),
+        refetchInterval: LOOP_PERIOD,
+    });
+}
+
 /** Every open change of one path, which shows how the instances of an application differ. */
 export function siblingsQuery(workspaceId: string, {applicationId, environmentId, path}: Schema<"LoopChange">) {
     return queryOptions({

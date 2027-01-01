@@ -1,4 +1,4 @@
-import {useId, useState} from "react";
+import {useState} from "react";
 import type {ReactElement} from "react";
 
 import {useWorkspace} from "@/app/workspace";
@@ -11,15 +11,12 @@ import {CONFIDENCE, describePlace, explainEvidence, type Finding} from "./findin
 interface ListProps {
     readonly findings: readonly Finding[];
     readonly file: Omit<ExceptionSubject, "key">;
-    /** Undefined where there is nothing to decide, because the values stay protected anyway. */
-    readonly onKeep?: (() => void) | undefined;
 }
 
-/** The credentials that were recognised in a file, and what somebody can do about each of them. */
-export function FindingList({findings, file, onKeep}: ListProps): ReactElement {
+/** The credentials that were recognised in an unmanaged file, and what somebody can do about each of them. */
+export function FindingList({findings, file}: ListProps): ReactElement {
     const {can} = useWorkspace();
     const [subject, setExceptionSubject] = useState<ExceptionSubject>();
-    const note: string = useId();
 
     return (
         <>
@@ -54,38 +51,23 @@ export function FindingList({findings, file, onKeep}: ListProps): ReactElement {
                                     )}
                                 </span>
                             </div>
-                            <div className="flex flex-wrap gap-2">
+                            {exact && canExempt(exempted, can) && (
                                 <Button
                                     small
-                                    disabled
-                                    aria-label={`Adopt as secret: ${place}`}
-                                    aria-describedby={note}
+                                    aria-label={`Not a credential: ${place}`}
+                                    onClick={() => setExceptionSubject(exempted)}
                                 >
-                                    Adopt as secret
+                                    Not a credential
                                 </Button>
-                                {exact && canExempt(exempted, can) && (
-                                    <Button
-                                        small
-                                        aria-label={`Not a credential: ${place}`}
-                                        onClick={() => setExceptionSubject(exempted)}
-                                    >
-                                        Not a credential
-                                    </Button>
-                                )}
-                            </div>
+                            )}
                         </li>
                     );
                 })}
             </ul>
-            <div className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-                <p id={note} className="max-w-2xl text-note text-ink-mute">
-                    A single value cannot be adopted here yet. Until then, store it as a secret and refer to it in the
-                    configuration.
-                </p>
-                {onKeep !== undefined && (
-                    <Button small icon="lock" onClick={onKeep}>Keep protected</Button>
-                )}
-            </div>
+            <p className="mt-3 max-w-2xl text-note text-ink-mute">
+                Runtime cannot store a credential of an unmanaged file by itself. Create a secret, and refer to it in
+                the configuration.
+            </p>
             {subject !== undefined && (
                 <ExceptionDialog subject={subject} onClose={() => setExceptionSubject(undefined)} />
             )}

@@ -11,8 +11,7 @@ import {Callout} from "@/ui/notice";
 import {Section} from "@/ui/page";
 
 import {KeyName} from "./change-content";
-import {FindingList} from "./finding-list";
-import type {Finding} from "./finding-text";
+import {CredentialSection} from "./credential-section";
 import {DRIFTS, explainReason, MODES, type LiveChange} from "./loop-text";
 
 interface ChangeProps {
@@ -82,45 +81,26 @@ export function ChangeOutcome({change}: ChangeProps): ReactElement | null {
     );
 }
 
-const HEURISTIC = "Detection judges by names, formats, and random text, so it can be wrong. Content without a finding "
-    + "can still hold a credential.";
-
 interface WithheldProps extends ChangeProps {
     /** Undefined where the reader cannot keep the file as it is. */
     readonly onKeep: (() => void) | undefined;
 }
 
-export function WithheldParts({change, onKeep}: WithheldProps): ReactElement | null {
-    const {applicationId, environmentId, path, withheld = [], findings = []} = change;
-    const file = {applicationId, environmentId, path};
-    const credentials: readonly Finding[] = listCredentials(withheld, findings);
-    const others = withheld.filter(({reason}) => reason !== "credential");
+/** Reasons that a person can answer for a single credential. */
+const DECIDABLE: ReadonlySet<string> = new Set(["credential", "secret_changed"]);
+
+export function WithheldParts({change, onKeep}: WithheldProps): ReactElement {
+    const {withheld = [], findings = []} = change;
+    const others = withheld.filter(({reason}) => !DECIDABLE.has(reason));
 
     return (
         <>
-            {credentials.length > 0 && (
-                <Section title="Credentials that stayed on the machine" note={HEURISTIC}>
-                    <FindingList findings={credentials} file={file} onKeep={onKeep} />
-                </Section>
+            {(findings.length > 0 || others.length < withheld.length) && (
+                <CredentialSection change={change} onKeep={onKeep} />
             )}
             {others.length > 0 && <OtherParts parts={others} />}
         </>
     );
-}
-
-/** An older agent withholds a credential without saying what gave it away. */
-function listCredentials(
-    withheld: readonly Schema<"LoopWithheldPart">[],
-    findings: readonly Finding[],
-): readonly Finding[] {
-    const known: ReadonlySet<string> = new Set(findings.map(({key = []}) => key.join("\0")));
-
-    return [
-        ...findings,
-        ...withheld
-            .filter(({reason, key}) => reason === "credential" && !known.has(key.join("\0")))
-            .map(({key}): Finding => ({kind: "unknown", confidence: "likely", key})),
-    ];
 }
 
 function OtherParts({parts}: {readonly parts: readonly Schema<"LoopWithheldPart">[]}): ReactElement {
