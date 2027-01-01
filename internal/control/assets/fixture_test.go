@@ -96,7 +96,7 @@ func share(control *controltest.Control, shelf assets.Shelf, limit int64) (*asse
 		Masters: func() ([][]byte, error) { return [][]byte{make([]byte, 32)}, nil },
 	})
 
-	return assets.NewHandler(control.Pool, shelf, limit, governance.Gate{}, core, logger), core
+	return assets.NewHandler(control.Pool, shelf, limit, governance.Gate{}, core, nil, logger), core
 }
 
 func (f *fixture) tenant(t *testing.T, slug string) *fixture {

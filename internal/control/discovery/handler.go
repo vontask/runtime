@@ -14,6 +14,7 @@ import (
 
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/bundles"
+	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/secrets"
 )
@@ -56,6 +57,9 @@ type Options struct {
 	// Uploads receives the binaries that somebody imports. Without it, their content has to be uploaded by hand.
 	Uploads Uploads
 
+	// Drafts receives what somebody imports.
+	Drafts *configuration.Handler
+
 	Logger *slog.Logger
 }
 
@@ -69,12 +73,15 @@ type Handler struct {
 
 	uploads Uploads
 
+	drafts *configuration.Handler
+
 	logger *slog.Logger
 }
 
 func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	return &Handler{
-		pool: pool, vault: options.Vault, refresher: options.Refresher, uploads: options.Uploads, logger: options.Logger,
+		pool: pool, vault: options.Vault, refresher: options.Refresher, uploads: options.Uploads, drafts: options.Drafts,
+		logger: options.Logger,
 	}
 }
 

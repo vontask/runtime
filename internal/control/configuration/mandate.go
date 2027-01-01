@@ -167,7 +167,7 @@ func (handler *Handler) ComposeDraft(
 	}
 
 	for _, change := range composition.Changes {
-		if _, err := putChange(ctx, tx, workspace, id, change); err != nil {
+		if _, err := handler.putChange(ctx, tx, workspace, id, change); err != nil {
 			return uuid.Nil, err
 		}
 	}

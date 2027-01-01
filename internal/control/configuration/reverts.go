@@ -460,17 +460,17 @@ func copyVersions(ctx context.Context, tx pgx.Tx, draft uuid.UUID, versions []re
 	const statement = `
 		INSERT INTO draft_changes (id, workspace_id, draft_id, scope_id, environment_id, kind, path, deleted, mandatory,
 			include, exclude, digest, executable, template, patch, literal, secret_id, secret_version, workload,
-			asset_id, asset_version)
+			asset_id, asset_version, allowed)
 		SELECT wanted.change, e.workspace_id, $1::uuid, e.scope_id, e.environment_id, v.kind, e.path, false, v.mandatory,
 			v.include, v.exclude, v.digest, v.executable, v.template, v.patch, v.literal, v.secret_id, v.secret_version,
-			v.workload, v.asset_id, v.asset_version
+			v.workload, v.asset_id, v.asset_version, v.allowed
 		FROM unnest($2::uuid[], $3::uuid[], $4::bigint[], $5::boolean[]) AS wanted (change, entry, revision, deleted)
 		JOIN entries e ON e.id = wanted.entry
 		JOIN entry_versions v ON v.entry_id = e.id AND v.revision = wanted.revision
 		WHERE NOT wanted.deleted
 		UNION ALL
 		SELECT wanted.change, e.workspace_id, $1::uuid, e.scope_id, e.environment_id, v.kind, e.path, true, false, '{}', '{}',
-			NULL, false, false, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+			NULL, false, false, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '{}'
 		FROM unnest($2::uuid[], $3::uuid[], $4::bigint[], $5::boolean[]) AS wanted (change, entry, revision, deleted)
 		JOIN entries e ON e.id = wanted.entry
 		JOIN entry_versions v ON v.entry_id = e.id AND v.revision = wanted.revision

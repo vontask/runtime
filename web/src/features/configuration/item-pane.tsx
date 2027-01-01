@@ -10,6 +10,8 @@ import {AssetSummary} from "@/features/assets/asset-field";
 import {useDraft, useRemoval, useUndo} from "@/features/drafts/working-draft";
 import {readPin, type Pin} from "@/features/templates/template-definition";
 import {TemplatePin} from "@/features/templates/upgrade-dialog";
+import {choosePermission, readTarget, type Conversion, type ConversionTarget} from "@/features/secrets/conversion-access";
+import {ConversionDialog} from "@/features/secrets/conversion-dialog";
 import {Button} from "@/ui/button";
 import {CodeView} from "@/ui/code";
 import {Copy} from "@/ui/copy";
@@ -85,9 +87,16 @@ function LayerRow(props: LayerProps): ReactElement {
     const {node, environment, here} = layer;
     const removal = useRemoval();
     const undo = useUndo();
+    const [conversion, setCurrentConversion] = useState<Conversion>();
     const editable: boolean = here && can("config.write", {scopeId: node.scope.id, environmentId: environment?.id});
     const change = held?.change;
     const removed: boolean = change?.delete === true;
+    const entry: Schema<"Entry"> | undefined = change === undefined ? held?.entry : undefined;
+    const target: ConversionTarget | undefined = entry === undefined ? undefined : readTarget(entry);
+
+    const convertible: boolean = target !== undefined
+        && can(choosePermission(target), {scopeId: node.scope.id, environmentId: environment?.id});
+
     const solid: string = here ? "bg-here" : winner ? "bg-ink" : "bg-ink-mute";
 
     const patchable: boolean = item.kind === "file"
@@ -168,6 +177,15 @@ function LayerRow(props: LayerProps): ReactElement {
                                     Exclude
                                 </MenuItem>
                             )}
+                            {convertible && entry !== undefined && target !== undefined && (
+                                <MenuItem
+                                    icon={target === "secret" ? "lock" : "reveal"}
+                                    note={target === "secret" ? "Encrypt the value" : "Make the value readable"}
+                                    onSelect={() => setCurrentConversion({target, entries: [entry.id]})}
+                                >
+                                    {target === "secret" ? "Turn into a secret" : "Turn into plaintext"}
+                                </MenuItem>
+                            )}
                             {change !== undefined && (
                                 <MenuItem icon="revert" onSelect={() => undo.mutate(change)}>
                                     Drop drafted change
@@ -181,6 +199,9 @@ function LayerRow(props: LayerProps): ReactElement {
                         </Menu>
                     )}
                 </span>
+            )}
+            {conversion !== undefined && (
+                <ConversionDialog {...conversion} onClose={() => setCurrentConversion(undefined)} />
             )}
         </li>
     );
@@ -353,7 +374,7 @@ function ResultView({node, item, effective}: ResultProps): ReactElement | null {
         }
 
         if (variable !== undefined) {
-            return <VariableValue source={variable.source} />;
+            return <VariableValue source={variable.source} conversion={variable.conversion} />;
         }
 
         if (file !== undefined && file.asset !== true) {
@@ -428,7 +449,8 @@ function InheritedView({entryId}: {readonly entryId: string | undefined}): React
     return data === undefined ? <Pending /> : <PayloadView payload={data} />;
 }
 
-type Payload = Pick<Schema<"Entry">, "asset" | "patch" | "variable" | "workload">;
+type Payload = Pick<Schema<"Entry">, "asset" | "patch" | "variable" | "workload">
+    & Pick<Schema<"Change">, "conversion">;
 
 export function PayloadView({payload}: {readonly payload: Payload}): ReactElement | null {
     if (payload.asset !== undefined) {
@@ -439,8 +461,8 @@ export function PayloadView({payload}: {readonly payload: Payload}): ReactElemen
         return <PatchList operations={payload.patch.operations} />;
     }
 
-    if (payload.variable !== undefined) {
-        return <VariableValue source={payload.variable} />;
+    if (payload.variable !== undefined || payload.conversion !== undefined) {
+        return <VariableValue source={payload.variable ?? {}} conversion={payload.conversion} />;
     }
 
     if (payload.workload !== undefined) {
@@ -452,7 +474,34 @@ export function PayloadView({payload}: {readonly payload: Payload}): ReactElemen
     return null;
 }
 
-export function VariableValue({source}: {readonly source: Schema<"VariableSource">}): ReactElement {
+interface ValueProps {
+    readonly source: Schema<"VariableSource">;
+    /** What publication makes of the variable. Until then its value stays out of the draft. */
+    readonly conversion?: ConversionTarget | undefined;
+}
+
+export function VariableValue({source, conversion}: ValueProps): ReactElement {
+    if (conversion === "secret") {
+        return (
+            <p className="flex items-center gap-2">
+                <Icon name="secret" className="text-ink-mute" />
+                A secret that takes over the current value when this is published
+            </p>
+        );
+    }
+
+    if (conversion === "plaintext") {
+        return (
+            <div className="grid gap-1.5">
+                <VariableValue source={source} />
+                <p className="flex gap-2 text-warn">
+                    <Icon name="warning" className="mt-[3px]" />
+                    Publishing this makes the value readable plaintext and keeps it in the history permanently.
+                </p>
+            </div>
+        );
+    }
+
     if (source.secret !== undefined) {
         return (
             <p className="flex items-center gap-2">

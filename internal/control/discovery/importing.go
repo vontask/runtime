@@ -73,6 +73,8 @@ type parcel struct {
 
 // intake collects the outcome of one request.
 type intake struct {
+	drafts *configuration.Handler
+
 	workspace uuid.UUID
 
 	body generated.FileImport
@@ -168,7 +170,11 @@ func (handler *Handler) Import(
 		return result, err
 	}
 
-	work := &intake{workspace: workspace, body: body, outcomes: make(map[uuid.UUID]generated.FileOutcome, len(files))}
+	work := &intake{
+		drafts: handler.drafts, workspace: workspace, body: body,
+		outcomes: make(map[uuid.UUID]generated.FileOutcome, len(files)),
+	}
+
 	pins, err := work.stock(ctx, tx, files)
 
 	if err != nil {
@@ -702,7 +708,7 @@ func (work *intake) submit(
 	}
 
 	err := pgx.BeginFunc(ctx, tx, func(step pgx.Tx) error {
-		return configuration.Contribute(ctx, step, work.workspace, draft, parcel.contribution())
+		return work.drafts.Contribute(ctx, step, work.workspace, draft, parcel.contribution())
 	})
 
 	var failure *fault.Error

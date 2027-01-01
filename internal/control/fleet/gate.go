@@ -557,6 +557,7 @@ func suspendRollout(
 	owner *target,
 	candidate Candidate,
 	ruling Ruling,
+	details map[string]any,
 	now time.Time,
 ) error {
 	const detach = `
@@ -602,7 +603,7 @@ func suspendRollout(
 		return err
 	}
 
-	return recordDeployment(ctx, tx, owner, candidate, "deployment.held", ruling.Policies, nil)
+	return recordDeployment(ctx, tx, owner, candidate, "deployment.held", ruling.Policies, details)
 }
 
 func (owner *target) settings() Settings {

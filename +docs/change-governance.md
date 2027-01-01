@@ -140,7 +140,8 @@ reviewer read and fails with `proposal_changed` if they no longer match.
 
 An approval names two digests:
 
-- **Content.** Every change in the draft, including flags, selectors, and secret references.
+- **Content.** Every change in the draft, including flags, selectors, and secret references. A conversion counts with its
+  direction and the exact secret version, and reviewers see both instead of a value.
 - **Impact.** For each affected application, environment, and path, the resulting content digest. Paths include
   variables and the workload. A template also covers the variables it uses, so changing one of them changes its digest.
   Rotating a secret that an entry follows without naming a version does not.
@@ -173,7 +174,9 @@ decision.
 
 A deployment that needs approval is created as `awaiting_approval` and starts no operations. Its approval names the
 release digest, target, and rollout settings. Changing any of them requires a new deployment. Requirements are checked
-again when it starts and when an agent claims each of its operations. Approving a proposal never approves a deployment.
+again when it starts and when an agent claims each of its operations. If they no longer hold, the deployment waits again
+and its message names each approval that stopped counting, with the cause. `disconnected-operation.md` describes what
+happens when an agent had already done the work. Approving a proposal never approves a deployment.
 
 The last approval does not start the rollout. Someone with permission to deploy starts it, so they choose the moment.
 Whoever requested the deployment is its author. Rejecting a waiting deployment cancels it.

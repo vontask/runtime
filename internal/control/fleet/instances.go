@@ -24,7 +24,7 @@ func describeInstances() string {
 			coalesce(o.ready AND ` + trustCondition(1) + `, false), o.release_id, o.message, o.started_at,
 			o.reported_at, coalesce(o.ports, '[]'), coalesce(o.drifted, '{}'),
 			(SELECT w.id FROM operations w WHERE w.instance_id = i.id AND w.state IN ` + openStates + `
-				ORDER BY w.state = 'leased' DESC, w.created_at, w.id LIMIT 1)
+				ORDER BY w.state = 'leased' DESC, w.created_at, w.id LIMIT 1), ` + deviationColumn + `
 		FROM instances i` + observationJoins
 }
 
@@ -91,6 +91,12 @@ func (handler *Handler) ListInstances(
 		return
 	}
 
+	if err := handler.flagUnenforced(ctx, workspaceID, items); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
 	httpapi.Respond(w, r, http.StatusOK, generated.InstancePage{Items: items, NextCursor: next})
 }
 
@@ -149,7 +155,15 @@ func (handler *Handler) GetInstance(
 
 	instance.Permissions = &held
 
-	httpapi.Respond(w, r, http.StatusOK, instance)
+	single := []generated.Instance{instance}
+
+	if err := handler.flagUnenforced(ctx, workspaceID, single); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, single[0])
 }
 
 // SetInstanceLabels replaces the labels, which can bring the instance into a group or take it out. The database then
@@ -306,6 +320,7 @@ func scanInstance(row pgx.CollectableRow) (generated.Instance, error) {
 		&ports,
 		&observed.Drifted,
 		&instance.OperationID,
+		&instance.Deviation,
 	)
 
 	observed.Ports = make([]generated.Port, len(ports))

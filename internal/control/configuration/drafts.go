@@ -283,7 +283,7 @@ func lockDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID
 }
 
 // editDraft is the only way to alter a draft's changes, so every edit is authorised, attributed, and recorded together.
-// Apply makes the edit and returns the change it touched.
+// Apply makes the edit and returns the changes it touched.
 //
 // Only the author may edit. Someone else could otherwise add a change that the author may not read, which would hide
 // the draft from its author.
@@ -292,7 +292,7 @@ func editDraft(
 	tx pgx.Tx,
 	workspace uuid.UUID,
 	id uuid.UUID,
-	apply func() (record, error),
+	apply func() ([]record, error),
 ) error {
 	const touch = "UPDATE drafts SET updated_at = clock_timestamp() WHERE id = $1"
 
@@ -313,7 +313,7 @@ func editDraft(
 		return closedDraft()
 	}
 
-	change, err := apply()
+	changes, err := apply()
 
 	if err != nil {
 		return err
@@ -327,15 +327,29 @@ func editDraft(
 		return fmt.Errorf("update draft: %w", err)
 	}
 
-	return audit.Write(ctx, tx, audit.Record{
-		Workspace:   workspace,
-		Action:      "draft.updated",
-		Kind:        "draft",
-		Resource:    id,
-		Scope:       change.scope,
-		Environment: change.environment,
-		Details:     map[string]any{"changeId": *change.change, "kind": change.kind, "path": change.path},
-	})
+	for _, change := range changes {
+		details := map[string]any{"changeId": *change.change, "kind": change.kind, "path": change.path}
+
+		if change.conversion != nil {
+			details["conversion"] = *change.conversion
+		}
+
+		err := audit.Write(ctx, tx, audit.Record{
+			Workspace:   workspace,
+			Action:      "draft.updated",
+			Kind:        "draft",
+			Resource:    id,
+			Scope:       change.scope,
+			Environment: change.environment,
+			Details:     details,
+		})
+
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // creditEditor keeps the caller as a contributor to the draft.

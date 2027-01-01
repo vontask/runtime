@@ -19,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/intake"
 )
 
 // attemptLimit bounds validation restarts. Each one means that another publication affecting the same targets, or a
@@ -106,7 +107,7 @@ func (handler *Handler) Publish(ctx context.Context, request Request) (generated
 		var validated proposal
 
 		err := ReadSnapshot(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-			validated, err = validateDraft(ctx, tx, request)
+			validated, err = handler.validateDraft(ctx, tx, request)
 
 			return err
 		})
@@ -138,7 +139,7 @@ func Retry(attempt func() error) error {
 	)
 }
 
-func validateDraft(ctx context.Context, tx pgx.Tx, request Request) (proposal, error) {
+func (handler *Handler) validateDraft(ctx context.Context, tx pgx.Tx, request Request) (proposal, error) {
 	workspace, id := request.Workspace, request.Draft
 	draft, err := findDraft(ctx, tx, workspace, id)
 
@@ -163,6 +164,10 @@ func validateDraft(ctx context.Context, tx pgx.Tx, request Request) (proposal, e
 		return validated, nil
 	}
 
+	if err := handler.revealValues(ctx, tx, workspace, changes); err != nil {
+		return proposal{}, err
+	}
+
 	validated.impact, err = measureImpact(ctx, tx, workspace, changes)
 
 	if err != nil {
@@ -179,11 +184,27 @@ func validateDraft(ctx context.Context, tx pgx.Tx, request Request) (proposal, e
 		return proposal{}, err
 	}
 
+	obstacles, err := traceConversions(ctx, tx, validated.impact.snapshot, changes)
+
+	if err != nil {
+		return proposal{}, err
+	}
+
+	findings, err := handler.examineDraft(ctx, tx, workspace, changes)
+
+	if err != nil {
+		return proposal{}, err
+	}
+
+	if err := intake.Refuse(findings); err != nil {
+		return proposal{}, err
+	}
+
 	introduced := slices.DeleteFunc(validated.impact.violations, func(violation generated.Violation) bool {
 		return !violation.Introduced
 	})
 
-	if err := refuseViolations(introduced); err != nil {
+	if err := refuseViolations(append(introduced, obstacles...)); err != nil {
 		return proposal{}, err
 	}
 
@@ -222,6 +243,10 @@ func admitDraft(
 	}
 
 	if err := requireEnforcement(ctx, source, workspace, draft.ID); err != nil {
+		return err
+	}
+
+	if err := requireConversions(ctx, source, changes); err != nil {
 		return err
 	}
 
@@ -359,12 +384,12 @@ func (handler *Handler) commitDraft(
 		if err := tx.QueryRow(ctx, converge, draft.ID).Scan(&number); err != nil {
 			return generated.Revision{}, fmt.Errorf("read published revision: %w", err)
 		}
-	} else if err := writeRevision(ctx, tx, request, validated, number, policies); err != nil {
+	} else if err := handler.writeRevision(ctx, tx, request, validated, number, policies); err != nil {
 		return generated.Revision{}, err
 	}
 
-	if handler.stages != nil {
-		if err := handler.stages.SettleStages(ctx, tx, workspace, draft.ID); err != nil {
+	if handler.vault != nil {
+		if err := handler.vault.SettleStages(ctx, tx, workspace, draft.ID); err != nil {
 			return generated.Revision{}, err
 		}
 	}
@@ -435,7 +460,7 @@ func confirmSnapshot(
 }
 
 // writeRevision stores every effective change under one number with its audit record and event.
-func writeRevision(
+func (handler *Handler) writeRevision(
 	ctx context.Context,
 	tx pgx.Tx,
 	request Request,
@@ -449,22 +474,30 @@ func writeRevision(
 		FROM unnest($1::uuid[], $2::uuid[]) AS wanted (change, entry) JOIN draft_changes c ON c.id = wanted.change
 		ON CONFLICT (scope_id, environment_id, family, path) DO UPDATE SET revision = excluded.revision`
 
-	// A deletion keeps the selectors it ends, so it stays invisible to applications the entry never applied to.
+	// A deletion keeps the selectors it ends, so it stays invisible to applications the entry never applied to. A draft
+	// holds no value for a conversion, so what each one settled on comes from the parameters.
 	const store = `
 		INSERT INTO entry_versions (workspace_id, entry_id, revision, kind, deleted, mandatory, include, exclude,
 			digest, executable, template, patch, literal, secret_id, secret_version, workload,
-			asset_id, asset_version)
+			asset_id, asset_version, allowed)
 		SELECT c.workspace_id, e.id, $2, c.kind, c.deleted, c.mandatory,
 			CASE WHEN c.deleted THEN coalesce(ended.include, '{}') ELSE c.include END,
 			CASE WHEN c.deleted THEN coalesce(ended.exclude, '{}') ELSE c.exclude END,
-			c.digest, c.executable, c.template, c.patch, c.literal, c.secret_id, c.secret_version, c.workload,
-			c.asset_id, c.asset_version
+			c.digest, c.executable, c.template, c.patch,
+			CASE WHEN c.conversion IS NULL THEN c.literal ELSE settled.literal END,
+			CASE WHEN c.conversion IS NULL THEN c.secret_id ELSE settled.secret END,
+			CASE WHEN c.conversion IS NULL THEN c.secret_version END,
+			c.workload, c.asset_id, c.asset_version,
+			CASE WHEN settled.allowed IS NULL THEN c.allowed ELSE ARRAY[settled.allowed] END
 		FROM draft_changes c
 		JOIN entries e ON e.scope_id = c.scope_id AND e.environment_id IS NOT DISTINCT FROM c.environment_id
 			AND e.family = c.family AND e.path = c.path
 		LEFT JOIN LATERAL (
 			SELECT v.include, v.exclude FROM entry_versions v WHERE v.entry_id = e.id ORDER BY v.revision DESC LIMIT 1
 		) ended ON true
+		LEFT JOIN unnest($3::uuid[], $4::text[], $5::uuid[], $6::text[])
+			AS settled (change, literal, secret, allowed)
+			ON settled.change = c.id
 		WHERE c.id = ANY ($1)`
 
 	workspace, message := request.Workspace, request.Message
@@ -505,7 +538,31 @@ func writeRevision(
 		return fmt.Errorf("advance entries: %w", err)
 	}
 
-	stored, err := tx.Exec(ctx, store, validated.effective, number)
+	settled, err := handler.settleConversions(ctx, tx, workspace, validated)
+
+	if err != nil {
+		return err
+	}
+
+	var changes []uuid.UUID
+	var literals, allowed []*string
+	var secrets []*uuid.UUID
+
+	for _, item := range settled {
+		changes = append(changes, *item.change.change)
+		literals = append(literals, item.literal)
+		secrets = append(secrets, item.secret)
+
+		// Whoever turned a secret into plaintext has decided about the value already.
+		if item.literal == nil {
+			allowed = append(allowed, nil)
+		} else {
+			place := intake.IdentifyVariable(item.change.path)
+			allowed = append(allowed, &place)
+		}
+	}
+
+	stored, err := tx.Exec(ctx, store, validated.effective, number, changes, literals, secrets, allowed)
 
 	if err != nil {
 		return fmt.Errorf("store entry versions: %w", err)
@@ -540,7 +597,7 @@ func writeRevision(
 		policies = []map[string]any{}
 	}
 
-	return audit.Write(ctx, tx, audit.Record{
+	err = audit.Write(ctx, tx, audit.Record{
 		Workspace:   workspace,
 		Action:      "revision.published",
 		Policies:    policies,
@@ -551,6 +608,12 @@ func writeRevision(
 		Revision:    number,
 		Details:     details,
 	})
+
+	if err != nil {
+		return err
+	}
+
+	return recordConversions(ctx, tx, workspace, settled, number)
 }
 
 // insertRevision creates the next revision of a locked workspace, by the context's principal.
@@ -637,7 +700,8 @@ func (proposal proposal) commonPlace() (uuid.UUID, *uuid.UUID) {
 
 // samePayload reports whether publishing the change would write a version equal to the live one.
 func samePayload(published record, change record) bool {
-	return published.kind == change.kind &&
+	return change.conversion == nil &&
+		published.kind == change.kind &&
 		published.mandatory == change.mandatory &&
 		published.executable == change.executable &&
 		published.template == change.template &&
@@ -650,5 +714,8 @@ func samePayload(published record, change record) bool {
 		equalOptional(published.asset.id, change.asset.id) &&
 		equalOptional(published.asset.version, change.asset.version) &&
 		bytes.Equal(published.patch, change.patch) &&
-		bytes.Equal(published.workload, change.workload)
+		bytes.Equal(published.workload, change.workload) &&
+		!slices.ContainsFunc(change.allowed, func(place string) bool {
+			return !slices.Contains(published.allowed, place)
+		})
 }

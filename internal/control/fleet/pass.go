@@ -501,11 +501,21 @@ func (pass *pass) place(ctx context.Context) error {
 
 	placed := map[uuid.UUID]int{}
 
+	var positions []Position
+
 	for _, item := range pass.items {
 		if item.agent != nil {
 			placed[*item.agent]++
+
+			continue
 		}
+
+		positions = append(positions, Position{
+			Instance: item.id, Application: pass.target.application, Environment: pass.target.environment,
+		})
 	}
+
+	var owed map[uuid.UUID]Obligation
 
 	for _, item := range pass.items {
 		if item.agent != nil {
@@ -545,6 +555,17 @@ func (pass *pass) place(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+
+		// Read under the placement lock, which a policy that asks for more takes as well.
+		if owed == nil {
+			owed, err = pass.handler.findObligations(ctx, pass.tx, pass.target.workspace, positions)
+
+			if err != nil {
+				return err
+			}
+		}
+
+		wanted.owed = owed[item.id]
 
 		chosen := chooseMachine(machines, placed, pass.target, wanted)
 
@@ -603,7 +624,7 @@ func (pass *pass) survey(ctx context.Context) (map[uuid.UUID]*machine, error) {
 		return pass.machines, nil
 	}
 
-	if err := lockPlacement(ctx, pass.tx, pass.target.workspace); err != nil {
+	if err := LockPlacement(ctx, pass.tx, pass.target.workspace); err != nil {
 		return nil, err
 	}
 

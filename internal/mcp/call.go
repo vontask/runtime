@@ -43,9 +43,23 @@ var guidance = map[string]string{
 	"approval_required": "A policy requires approval. Do not retry directly. For a draft, call submit_proposal " +
 		"with a reason, have reviewers approve it with decide, then call publish_proposal. For a deployment, " +
 		"reviewers approve it with decide before control starts it.",
+	"confirmation_required": "Call preview_conversion with the same arguments, show the person what would become " +
+		"readable, and pass its confirmation only after they agree. A confirmation works once, for ten minutes.",
+	"confirmation_stale": "Something changed since the preview. Call preview_conversion again and let the person " +
+		"decide again.",
+	"credentials_detected": "Nothing was stored. Repeat edit_draft with the IDs of the findings in extract, or all, to " +
+		"store the values as secrets. For a change that is already in the draft, use the action extract with its " +
+		"changeId. If a finding is no credential, or cannot be extracted, a person has to allow it in the " +
+		"dashboard or with runtime draft set.",
+	"credential_inseparable": "This value cannot become a secret. Ask the person to remove it from the content, or to " +
+		"allow it in the dashboard.",
+	"conversion_stale":     "A secret changed since the draft was edited. Convert the variable in the draft again.",
 	"approval_not_counted": "Ask a reviewer who did not author this change to approve it.",
-	"proposal_changed":     "Call inspect_proposal again, review the current content, and use its new digests.",
-	"policy_unavailable":   "The policy could not be read, so nothing was changed. Retry later.",
+	"group_changed":        "Somebody changed the group. Call preview_group again and use the version it returns.",
+	"access_widened": "An automatic grant would reach the new members, and you may not give that access. Ask somebody " +
+		"who manages access there.",
+	"proposal_changed":   "Call inspect_proposal again, review the current content, and use its new digests.",
+	"policy_unavailable": "The policy could not be read, so nothing was changed. Retry later.",
 	"forbidden": "Your credential lacks the permission. Ask a workspace administrator for it. Do not try " +
 		"another route.",
 	"unauthenticated": "Set RUNTIME_TOKEN or select a context with a valid token, then restart the server.",

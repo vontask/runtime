@@ -172,10 +172,10 @@ func (gate Gate) Judge(ctx context.Context, tx pgx.Tx, candidate fleet.Candidate
 
 	if unmet := unmetRequirements(requirements); len(unmet) > 0 {
 		ruling.Decision = fleet.DecisionHold
-		ruling.Message = explainUnmet(unmet)
+		ruling.Message, err = explainHold(ctx, tx, matter, unmet)
 	}
 
-	return ruling, nil
+	return ruling, err
 }
 
 // rulePublication combines the policies of every place the draft changes with those of every application, environment,

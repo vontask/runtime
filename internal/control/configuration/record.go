@@ -71,6 +71,19 @@ type record struct {
 	asset assetRecord
 
 	updated *time.Time
+
+	// conversion is set for a draft's intention to convert a variable. It names what the variable becomes.
+	conversion *generated.ConversionTarget
+
+	// disclosed is the value that a conversion to plaintext would expose. It is only read to check and to publish the
+	// conversion, and must never be stored in a draft or returned.
+	disclosed *string
+
+	// allowed names the places in the content that may hold what looks like a credential.
+	allowed []string
+
+	// report is what examining the content found. It is only set while a change is written.
+	report *generated.CredentialReport
 }
 
 // assetRecord is the asset version that an entry pins. Every field is nil for other kinds.
@@ -86,13 +99,15 @@ type assetRecord struct {
 	size *int64
 
 	verification *string
+
+	examination *string
 }
 
 const (
 	payloadColumns = `x.digest, b.size, x.executable, x.template, x.patch, x.literal, x.secret_id,
 		CASE WHEN n.latest_version > 0 THEN n.name END,
 		n.latest_version, x.secret_version, x.workload, x.asset_id, x.asset_version, a.name, av.digest, av.size,
-		av.verification`
+		av.verification, av.examination, x.allowed`
 
 	payloadSources = `
 		LEFT JOIN blobs b ON b.workspace_id = x.workspace_id AND b.digest = x.digest
@@ -101,10 +116,11 @@ const (
 		LEFT JOIN asset_versions av ON av.asset_id = x.asset_id AND av.version = x.asset_version`
 
 	entryColumns = `e.id, NULL::uuid, e.scope_id, e.environment_id, x.kind, e.path, x.mandatory, x.include, x.exclude,
-		x.deleted, x.revision, ` + payloadColumns + `, NULL::timestamptz`
+		x.deleted, x.revision, ` + payloadColumns + `, NULL::timestamptz,
+		NULL::text`
 
 	changeColumns = `current.id, x.id, x.scope_id, x.environment_id, x.kind, x.path, x.mandatory, x.include, x.exclude,
-		x.deleted, NULL::bigint, ` + payloadColumns + `, x.updated_at`
+		x.deleted, NULL::bigint, ` + payloadColumns + `, x.updated_at, x.conversion`
 
 	// changeSources finds the published entry that shares the change's key, unless its latest version is a deletion.
 	changeSources = ` draft_changes x ` + payloadSources + `
@@ -172,7 +188,10 @@ func scanRecord(row pgx.CollectableRow) (record, error) {
 		&found.asset.digest,
 		&found.asset.size,
 		&found.asset.verification,
+		&found.asset.examination,
+		&found.allowed,
 		&found.updated,
+		&found.conversion,
 	)
 
 	return found, err
@@ -209,6 +228,10 @@ func (record record) assetReference() *generated.AssetReference {
 
 	if asset.verification != nil {
 		reference.Verification = new(generated.AssetVerification(*asset.verification))
+	}
+
+	if asset.examination != nil {
+		reference.Examination = new(generated.AssetExamination(*asset.examination))
 	}
 
 	return reference
@@ -276,10 +299,13 @@ func (record record) publicChange() generated.Change {
 		Variable:      record.variableSource(),
 		Workload:      optionalDocument(record.workload),
 		Asset:         record.assetReference(),
+		Conversion:    record.conversion,
+		Credentials:   record.report,
 		UpdatedAt:     *record.updated,
 	}
 }
 
+// patchTemplate is set only for a patch whose values refer to variables. Other kinds say it elsewhere or not at all.
 func optionalDocument(content []byte) *json.RawMessage {
 	if content == nil {
 		return nil

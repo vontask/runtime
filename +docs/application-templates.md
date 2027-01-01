@@ -106,6 +106,9 @@ Every part of the Egg appears in the report with one of three outcomes. `convert
 | Changes to other files, wildcards, and list positions | Unsupported |
 | File denylist, features, logs, and update address | Unsupported |
 
+Credentials in a definition or an Egg are handled as
+[Sensitive Values](sensitive-values.md#content-that-people-enter) defines, before a version is stored.
+
 An Egg does not say which port its application uses. The import assumes 25565 for TCP and UDP unless the request names
 another. It also reserves 1 GiB of memory, which is a starting point rather than a recommendation.
 

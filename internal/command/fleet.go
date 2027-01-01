@@ -21,7 +21,7 @@ import (
 const batchLimit = 100
 
 var instances = view[client.Instance]{
-	titles: []string{"NAME", "ID", "STATE", "READY", "DESIRED", "AGENT ID"},
+	titles: []string{"NAME", "ID", "STATE", "READY", "DESIRED", "AGENT ID", "NOTE"},
 	row: func(item client.Instance) []string {
 		desired := "stopped"
 
@@ -33,10 +33,52 @@ var instances = view[client.Instance]{
 
 		return []string{
 			item.Name, item.ID.String(), string(item.Observed.State), fmt.Sprint(item.Observed.Ready), desired,
-			optional(item.AgentID),
+			optional(item.AgentID), explainInstance(item),
 		}
 	},
 	name: func(item client.Instance) string { return item.ID.String() },
+}
+
+// explainInstance says why the instance needs attention although nothing about it failed.
+func explainInstance(item client.Instance) string {
+	var notes []string
+
+	if found := item.Deviation; found != nil {
+		notes = append(notes, fmt.Sprintf("operation %s ended as %s, but its agent finished it without contact",
+			found.OperationID, found.State))
+	}
+
+	if found := item.Unenforced; found != nil {
+		notes = append(notes, fmt.Sprintf("policy asks for %s, but %s lacks %s", found.Action, found.Provider,
+			strings.Join(found.Missing, ", ")))
+	}
+
+	return strings.Join(notes, "; ")
+}
+
+// explainAttempts says what agents recorded about attempts whose lease ran out.
+func explainAttempts(item client.Operation) string {
+	if item.Attempts == nil {
+		return ""
+	}
+
+	var notes []string
+
+	for _, attempt := range *item.Attempts {
+		if attempt.Evidence == nil {
+			continue
+		}
+
+		outcome := string(attempt.Evidence.Phase)
+
+		if attempt.Evidence.Status != nil {
+			outcome = string(*attempt.Evidence.Status)
+		}
+
+		notes = append(notes, fmt.Sprintf("attempt %d: %s", attempt.Attempt, outcome))
+	}
+
+	return strings.Join(notes, "; ")
 }
 
 var agents = view[client.Agent]{
@@ -68,11 +110,11 @@ var enrolled = view[client.EnrolmentCreated]{
 }
 
 var operations = view[client.Operation]{
-	titles: []string{"ID", "KIND", "STATE", "INSTANCE ID", "ATTEMPT", "CODE", "MESSAGE"},
+	titles: []string{"ID", "KIND", "STATE", "INSTANCE ID", "ATTEMPT", "CODE", "MESSAGE", "AGENT EVIDENCE"},
 	row: func(item client.Operation) []string {
 		return []string{
 			item.ID.String(), string(item.Kind), string(item.State), item.InstanceID.String(), number(item.Attempt),
-			optional(item.Code), optional(item.Message),
+			optional(item.Code), optional(item.Message), explainAttempts(item),
 		}
 	},
 	name: func(item client.Operation) string { return item.ID.String() },

@@ -148,7 +148,13 @@ func (handler *Handler) CreateTemplateVersion(
 			return err
 		}
 
-		stored, err = add(ctx, tx, workspace, found, fresh)
+		examined, err := handler.examine(ctx, tx, workspace, found, fresh, body.Credentials)
+
+		if err != nil {
+			return err
+		}
+
+		stored, err = add(ctx, tx, workspace, found, examined)
 
 		// The newest version already has this definition.
 		if err != nil || stored.Version == found.LatestVersion {
@@ -157,7 +163,9 @@ func (handler *Handler) CreateTemplateVersion(
 
 		found.LatestVersion = stored.Version
 
-		return record(ctx, tx, workspace, found, "template.version_created", map[string]any{"digest": fresh.digest})
+		return record(ctx, tx, workspace, found, "template.version_created", map[string]any{
+			"digest": examined.digest,
+		})
 	})
 
 	if err != nil {
@@ -181,8 +189,10 @@ func add(
 
 	const insert = `
 		INSERT INTO template_versions AS v (workspace_id, template_id, version, digest, definition, note, origin, report,
-			author_kind, author_id, author_name)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ` + versionColumns
+			author_kind, author_id, author_name, allowed)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING ` + versionColumns
+
+	const allow = "UPDATE template_versions SET allowed = $3 WHERE template_id = $1 AND version = $2"
 
 	const advance = "UPDATE templates SET latest_version = $2, updated_at = now() WHERE id = $1"
 
@@ -193,6 +203,12 @@ func add(
 	}
 
 	if len(existing) == 1 && existing[0].Digest == fresh.digest {
+		if _, err := tx.Exec(ctx, allow, found.ID, found.LatestVersion, fresh.allowed); err != nil {
+			return generated.TemplateVersion{}, fmt.Errorf("record decisions: %w", err)
+		}
+
+		existing[0].Credentials = fresh.credentials
+
 		return existing[0], nil
 	}
 
@@ -209,7 +225,7 @@ func add(
 
 	stored, err := collect(
 		ctx, tx, scanVersion, insert, workspace, found.ID, number, fresh.digest, fresh.content, fresh.note, fresh.origin,
-		report, author.Kind, author.Identifier(), author.Name,
+		report, author.Kind, author.Identifier(), author.Name, fresh.allowed,
 	)
 
 	if err != nil {
@@ -219,6 +235,8 @@ func add(
 	if _, err := tx.Exec(ctx, advance, found.ID, number); err != nil {
 		return generated.TemplateVersion{}, fmt.Errorf("advance template: %w", err)
 	}
+
+	stored[0].Credentials = fresh.credentials
 
 	return stored[0], nil
 }
@@ -273,6 +291,14 @@ func (handler *Handler) ImportTemplate(w http.ResponseWriter, r *http.Request, w
 	}
 
 	if body.Preview != nil && *body.Preview {
+		result.Credentials, err = handler.survey(ctx, handler.pool, workspace, body.ScopeID, fresh)
+
+		if err != nil {
+			httpapi.Fail(w, r, err)
+
+			return
+		}
+
 		httpapi.Respond(w, r, http.StatusOK, result)
 
 		return
@@ -285,7 +311,13 @@ func (handler *Handler) ImportTemplate(w http.ResponseWriter, r *http.Request, w
 			return err
 		}
 
-		added, err := add(ctx, tx, workspace, stored, fresh)
+		examined, err := handler.examine(ctx, tx, workspace, stored, fresh, body.Credentials)
+
+		if err != nil {
+			return err
+		}
+
+		added, err := add(ctx, tx, workspace, stored, examined)
 
 		if err != nil {
 			return err
@@ -293,8 +325,9 @@ func (handler *Handler) ImportTemplate(w http.ResponseWriter, r *http.Request, w
 
 		stored.LatestVersion = added.Version
 		result.Template = &stored
+		result.Definition, result.Credentials = examined.content, examined.credentials
 
-		details := map[string]any{"digest": fresh.digest, "origin": converted.Version}
+		details := map[string]any{"digest": examined.digest, "origin": converted.Version}
 
 		for _, finding := range converted.Findings {
 			count, _ := details[string(finding.Outcome)].(int)

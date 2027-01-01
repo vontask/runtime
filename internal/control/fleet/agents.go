@@ -136,7 +136,7 @@ func (handler *Handler) UpdateAgent(
 		}
 
 		// Nothing is placed on the agent once a cordon has been confirmed.
-		if err := lockPlacement(ctx, tx, workspaceID); err != nil {
+		if err := LockPlacement(ctx, tx, workspaceID); err != nil {
 			return err
 		}
 
@@ -190,7 +190,7 @@ func (handler *Handler) RevokeAgent(
 			return err
 		}
 
-		if err := lockPlacement(ctx, tx, workspaceID); err != nil {
+		if err := LockPlacement(ctx, tx, workspaceID); err != nil {
 			return err
 		}
 

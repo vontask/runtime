@@ -35,10 +35,18 @@ func (handler *Handler) ListAudits(
 		action:      params.Action,
 		outcome:     params.Outcome,
 		scope:       params.ScopeID,
+		group:       params.GroupID,
+		instance:    params.InstanceID,
 		environment: params.EnvironmentID,
 		request:     params.RequestID,
 		from:        params.From,
 		to:          params.To,
+	}
+
+	if err := selected.resolve(ctx, handler.pool, workspace); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
 	}
 
 	items, next, err := handler.list(ctx, workspace, selected, params.Cursor, params.Limit)
@@ -121,6 +129,8 @@ func (handler *Handler) ExportAudits(
 		action:      params.Action,
 		outcome:     params.Outcome,
 		scope:       params.ScopeID,
+		group:       params.GroupID,
+		instance:    params.InstanceID,
 		environment: params.EnvironmentID,
 		request:     params.RequestID,
 		from:        params.From,

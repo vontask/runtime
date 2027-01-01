@@ -3,7 +3,6 @@ package command
 import (
 	"context"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -132,10 +131,10 @@ func (cli *console) templates() *cobra.Command {
 
 	version := shown(cli, "version <template> <version>", "Show a version. Use -o yaml for its definition.", 2,
 		templateVersions, func(ctx context.Context, arguments []string) (*http.Response, error) {
-			chosen, err := strconv.Atoi(arguments[1])
+			chosen, err := ordinal(arguments[1])
 
-			if err != nil || chosen < 1 {
-				return nil, usage("The version must be a positive number.")
+			if err != nil {
+				return nil, err
 			}
 
 			api, space, found, err := named(ctx, arguments[0])
@@ -192,8 +191,10 @@ func (cli *console) templates() *cobra.Command {
 		})
 
 	var file string
+	var decided ruling
 
-	add := shown(cli, "add <template>", "Add a version from a definition.", 1, templateVersions,
+	add := submitted(cli, "add <template>", "Add a version from a definition.", 1, templateVersions,
+		func(item client.TemplateVersion) *client.CredentialReport { return item.Credentials },
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			definition, err := cli.outline(file)
 
@@ -209,6 +210,10 @@ func (cli *console) templates() *cobra.Command {
 
 			body := client.TemplateVersionCreate{Definition: definition}
 
+			if body.Credentials, err = decided.decisions(); err != nil {
+				return nil, err
+			}
+
 			if note != "" {
 				body.Note = &note
 			}
@@ -218,6 +223,8 @@ func (cli *console) templates() *cobra.Command {
 
 	add.Flags().StringVarP(&file, "file", "f", "", "definition in JSON or YAML, - for standard input")
 	add.Flags().StringVar(&note, "note", "", "what changed")
+
+	decided.bind(add)
 
 	create, convert := cli.newTemplate(&scope), cli.importTemplate(&scope)
 
@@ -241,8 +248,10 @@ func (cli *console) outline(path string) (client.TemplateDefinition, error) {
 
 func (cli *console) newTemplate(scope *string) *cobra.Command {
 	var file, note, description string
+	var decided ruling
 
-	cmd := shown(cli, "create <name>", "Create a template from a definition.", 1, templates,
+	cmd := submitted(cli, "create <name>", "Create a template from a definition.", 1, templates,
+		func(item client.Template) *client.CredentialReport { return item.Credentials },
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			definition, err := cli.outline(file)
 
@@ -257,6 +266,10 @@ func (cli *console) newTemplate(scope *string) *cobra.Command {
 			}
 
 			body := client.TemplateCreate{Name: arguments[0], Description: &description, Definition: definition}
+
+			if body.Credentials, err = decided.decisions(); err != nil {
+				return nil, err
+			}
 
 			if note != "" {
 				body.Note = &note
@@ -275,6 +288,8 @@ func (cli *console) newTemplate(scope *string) *cobra.Command {
 	cmd.Flags().StringVar(&note, "note", "", "what this version contains")
 	cmd.Flags().StringVar(&description, "description", "", "what the template is for")
 
+	decided.bind(cmd)
+
 	return cmd
 }
 
@@ -282,6 +297,7 @@ func (cli *console) importTemplate(scope *string) *cobra.Command {
 	var name, target string
 	var port int
 	var rehearsal bool
+	var decided ruling
 
 	cmd := leaf("import <file>", "Convert a Pterodactyl or Pelican Egg into a template.", 1,
 		func(ctx context.Context, arguments []string) error {
@@ -298,6 +314,10 @@ func (cli *console) importTemplate(scope *string) *cobra.Command {
 			}
 
 			body := client.TemplateImport{Content: string(content), Preview: &rehearsal}
+
+			if body.Credentials, err = decided.decisions(); err != nil {
+				return err
+			}
 
 			if body.ScopeID, err = cli.scope(ctx, space, *scope); err != nil {
 				return err
@@ -339,6 +359,8 @@ func (cli *console) importTemplate(scope *string) *cobra.Command {
 	cmd.Flags().IntVar(&port, "port", 0, "port the application listens on (default 25565)")
 	cmd.Flags().BoolVar(&rehearsal, "preview", false, "convert without storing anything")
 
+	decided.bind(cmd)
+
 	return cmd
 }
 
@@ -360,8 +382,17 @@ func (cli *console) conversion(result record[client.TemplateConversion]) error {
 
 	if stored == nil {
 		cli.note("Nothing was stored.")
+
+		if report := result.value.Credentials; report != nil && len(report.Warnings) > 0 {
+			cli.note("The Egg seems to hold credentials. Decide about them with --credentials or --credential.")
+
+			if err := cli.tabulate(cli.streams.Errors, report.Warnings); err != nil {
+				return err
+			}
+		}
 	} else {
 		cli.note("Stored as version %d of template %s, %s.", stored.LatestVersion, stored.Name, stored.ID)
+		cli.disclose(result.value.Credentials)
 	}
 
 	rows := make([][]string, len(result.value.Report))
@@ -377,6 +408,7 @@ func (cli *console) useTemplate() *cobra.Command {
 	var env string
 	var version int
 	var literals, secrets []string
+	var decided ruling
 
 	cmd := leaf("use <template> <draft> <scope>", "Pin a template version in a draft.", 3,
 		func(ctx context.Context, arguments []string) error {
@@ -387,6 +419,10 @@ func (cli *console) useTemplate() *cobra.Command {
 			}
 
 			var body client.TemplateApply
+
+			if body.Credentials, err = decided.decisions(); err != nil {
+				return err
+			}
 
 			if body.TemplateID, err = cli.pattern(ctx, space, arguments[0], nil); err != nil {
 				return err
@@ -436,7 +472,15 @@ func (cli *console) useTemplate() *cobra.Command {
 				result.items = append(result.items, record[client.Change]{value: change, raw: content})
 			}
 
-			return present(cli, changes, result)
+			if err := present(cli, changes, result); err != nil {
+				return err
+			}
+
+			for _, change := range written.value.Items {
+				cli.disclose(change.Credentials)
+			}
+
+			return nil
 		})
 
 	cmd.Long = "Pin a template version in a draft and set the variables it needs.\n" +
@@ -447,6 +491,8 @@ func (cli *console) useTemplate() *cobra.Command {
 	cmd.Flags().IntVar(&version, "version", 0, "version to pin (default the newest now)")
 	cmd.Flags().StringArrayVar(&literals, "set", nil, "public value as name=value, repeatable")
 	cmd.Flags().StringArrayVar(&secrets, "secret", nil, "stored secret as name=secret, repeatable")
+
+	decided.bind(cmd)
 
 	return cmd
 }

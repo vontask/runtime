@@ -147,6 +147,8 @@ type selection struct {
 
 	principal, resource, scope string
 
+	group, instance string
+
 	env, kind, verb string
 
 	outcome, request string
@@ -165,6 +167,8 @@ func (choice *selection) bind(cmd *cobra.Command) {
 	flags.StringVar(&choice.verb, "action", "", "only this action, such as grant.created")
 	flags.StringVar(&choice.outcome, "outcome", "", "only succeeded, failed, or denied")
 	flags.StringVar(&choice.scope, "scope", "", "only this scope and everything beneath it")
+	flags.StringVar(&choice.group, "group", "", "only this group and everything in it, also what is included")
+	flags.StringVar(&choice.instance, "instance", "", "only this instance ID and its operations")
 	flags.StringVar(&choice.env, "env", "", "only this environment")
 	flags.StringVar(&choice.request, "request", "", "only this request ID")
 	flags.StringVar(&choice.from, "from", "", "earliest time, such as 2026-01-31T00:00:00Z")
@@ -183,15 +187,15 @@ func (choice *selection) resolve(
 ) (client.ExportAuditsParams, error) {
 	params := client.ExportAuditsParams{}
 
-	if choice.installation && (choice.scope != "" || choice.env != "") {
-		return params, usage("Installation records have no scope or environment.")
+	if choice.installation && (choice.scope != "" || choice.env != "" || choice.group != "" || choice.instance != "") {
+		return params, usage("Installation records have no scope, group, instance, or environment.")
 	}
 
 	for _, flag := range []struct {
 		value string
 
 		target **uuid.UUID
-	}{{choice.principal, &params.PrincipalID}, {choice.resource, &params.ResourceID}} {
+	}{{choice.principal, &params.PrincipalID}, {choice.resource, &params.ResourceID}, {choice.instance, &params.InstanceID}} {
 		if flag.value == "" {
 			continue
 		}
@@ -240,6 +244,12 @@ func (choice *selection) resolve(
 	}
 
 	var err error
+
+	if choice.group != "" {
+		if params.GroupID, _, err = cli.filters(ctx, space, choice.group, ""); err != nil {
+			return params, err
+		}
+	}
 
 	params.ScopeID, params.EnvironmentID, err = cli.filters(ctx, space, choice.scope, choice.env)
 
@@ -295,7 +305,7 @@ func (cli *console) auditListing() *cobra.Command {
 					Limit: limit, Cursor: cursor, PrincipalID: chosen.PrincipalID, ResourceID: chosen.ResourceID,
 					ActorKind: chosen.ActorKind, Action: chosen.Action, Outcome: chosen.Outcome,
 					ScopeID: chosen.ScopeID, EnvironmentID: chosen.EnvironmentID, RequestID: chosen.RequestID,
-					From: chosen.From, To: chosen.To,
+					GroupID: chosen.GroupID, InstanceID: chosen.InstanceID, From: chosen.From, To: chosen.To,
 				})
 			}, nil
 		})

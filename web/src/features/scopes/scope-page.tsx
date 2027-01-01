@@ -26,6 +26,7 @@ import {ViewTabs} from "@/ui/view-tabs";
 import {ApplicationState} from "./application-state";
 import {useFormer} from "./former";
 import {GroupState} from "./group-state";
+import {ScopeActivity} from "./scope-activity";
 import {ScopeDialogs, ScopeItems, type ScopeAction} from "./scope-actions";
 import {pickView, type ScopeView} from "./scope-view";
 
@@ -36,6 +37,7 @@ const TABS: readonly {readonly view: ScopeView; readonly label: string}[] = [
     {view: "releases", label: "Releases"},
     {view: "loop", label: "Loop"},
     {view: "policies", label: "Policies"},
+    {view: "activity", label: "Activity"},
 ];
 
 function ScopeTrail({node}: {readonly node: ScopeNode}): ReactElement {
@@ -161,7 +163,8 @@ export function ScopePage(): ReactElement {
     const tabs = TABS.filter(tab => (tab.view !== "releases" || application)
         && (tab.view !== "instances" || listed)
         && (tab.view !== "loop" || watched || view === "loop")
-        && (tab.view !== "policies" || governed));
+        && (tab.view !== "policies" || governed)
+        && (tab.view !== "activity" || (scope.kind !== "root" && can("audit.read", {scopeId}))));
 
     const deployable: boolean = application
         && environment !== undefined
@@ -238,6 +241,11 @@ export function ScopePage(): ReactElement {
                 </div>
             )}
             {view === "policies" && <div className="px-4 pt-6 sm:px-8"><PolicyView key={scopeId} node={node} /></div>}
+            {view === "activity" && (
+                <div className="px-4 pt-6 sm:px-8">
+                    <ScopeActivity key={scopeId} node={node} />
+                </div>
+            )}
             {deploying && environment !== undefined && (
                 <DeployDialog node={node} environment={environment} onClose={() => setDeployOpen(false)} />
             )}
