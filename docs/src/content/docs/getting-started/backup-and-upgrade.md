@@ -90,6 +90,9 @@ Whatever was deployed after the backup is unknown to the restored server. Deploy
 An upgrade builds newer images and starts them. The server changes its tables by itself when it starts, and it is
 unavailable for a few seconds. Applications are not restarted.
 
+These are the steps for an installation built from source. [Update Runtime](/docs/runtime/getting-started/updating-runtime)
+describes how releases are to be installed once there are any.
+
 1. Read what changed since your version in the
    [commit history](https://github.com/vontask/runtime/commits/main/). Until there are releases, there are no release
    notes.

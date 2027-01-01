@@ -16,6 +16,7 @@ import {
     templateVersion,
     volumeListings,
 } from "./template-fixtures";
+import {UPDATE_ENDPOINTS} from "./update-fixtures";
 import {failedRun, nextRuns, run, runs, schedules, workflows} from "./workflow-fixtures";
 
 type Handler = (address: URL, segments: readonly string[]) => unknown;
@@ -75,6 +76,7 @@ const INSTALLATION: Readonly<Record<string, unknown>> = {
     "identity-providers": {items: data.providers},
     users: page(data.accounts),
     "master-keys": data.masterKeys,
+    ...UPDATE_ENDPOINTS,
 };
 
 const HANDLERS: Readonly<Record<string, Handler>> = {
