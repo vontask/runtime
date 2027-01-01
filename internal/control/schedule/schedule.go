@@ -170,7 +170,10 @@ func LoadZone(name string) (*time.Location, error) {
 // NextAfter returns the first occurrence strictly after the given time.
 func (cron Cron) NextAfter(after time.Time, zone *time.Location) (time.Time, error) {
 	local := after.In(zone)
-	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, zone)
+
+	// Dates are counted in UTC. Midnight does not exist in every zone on every date, and a day counted from such a
+	// midnight would be lost.
+	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 
 	for offset := range maxSearchDays {
 		date := day.AddDate(0, 0, offset)
