@@ -83,6 +83,8 @@ func calls(rule string, instances ...string) []string {
 
 // TestChangeHooksAcrossAgents changes a file of an application whose instances run on two agents.
 func TestChangeHooksAcrossAgents(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, false)
 	hooks := newRecorder(t)
 
@@ -101,12 +103,10 @@ func TestChangeHooksAcrossAgents(t *testing.T) {
 	}
 	stack.journals["client"] = recorded
 
-	// The machines share one Docker host here, so they must not offer the same ports.
 	for index, token := range tokens {
-		first := 21000 + index*1000
-
-		stack.attach(fmt.Sprintf("agent-%d", index+1), token, "RUNTIME_HOOK_DESTINATIONS=127.0.0.1/32",
-			fmt.Sprintf("RUNTIME_PORT_RANGE=%d-%d", first, first+999))
+		stack.attach(
+			fmt.Sprintf("agent-%d", index+1), token, "RUNTIME_HOOK_DESTINATIONS=127.0.0.1/32",
+		)
 	}
 
 	app.wait("every agent to report", func() (bool, error) {

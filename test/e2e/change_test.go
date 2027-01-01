@@ -13,6 +13,8 @@ import (
 
 // TestChangeHooks applies a file to a running application and expects only the hook that covers it to run.
 func TestChangeHooks(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, false)
 
 	var mutex sync.Mutex

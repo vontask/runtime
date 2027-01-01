@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -53,6 +54,15 @@ const (
 	preparation = 10 * time.Minute
 )
 
+const (
+	parallelDefault = 2
+	parallelMost    = 3
+	agentMost       = 3
+	portFirst       = 20000
+	portWidth       = 1000
+	portStep        = portWidth * agentMost
+)
+
 var (
 	buildOnce       sync.Once
 	buildOutput     []byte
@@ -66,6 +76,9 @@ var (
 	sharedOnce      sync.Once
 	sharedDirectory string
 	sharedError     error
+	parallelSlots   = make(chan struct{}, parallelLimit())
+	portBlocks      = make(chan int, parallelMost)
+	portMutex       sync.Mutex
 )
 
 // journal collects everything a component made visible, so that it can be searched for secrets at the end.
@@ -96,6 +109,9 @@ type stack struct {
 	ctx          context.Context
 	root         string
 	directory    string
+	name         string
+	portBase     int
+	agentRanges  map[string]string
 	address      string
 	token        string
 	database     *postgres.PostgresContainer
@@ -123,7 +139,25 @@ type outcome struct {
 	errors string
 }
 
+// parallelLimit reads how many top-level tests may run at once, defaulting to parallelDefault and never exceeding the
+// three blocks of host ports that stacks partition.
+func parallelLimit() int {
+	limit := parallelDefault
+
+	if value := os.Getenv("RUNTIME_TEST_E2E_PARALLEL"); value != "" {
+		if parsed, err := strconv.Atoi(value); err == nil && parsed > 0 {
+			limit = min(parsed, parallelMost)
+		}
+	}
+
+	return limit
+}
+
 func TestMain(main *testing.M) {
+	for slot := range parallelMost {
+		portBlocks <- portFirst + slot*portStep
+	}
+
 	code := main.Run()
 
 	if postgresServer != nil {
@@ -215,8 +249,13 @@ func newStack(t *testing.T, browser bool) *stack {
 		t.Fatal(err)
 	}
 
+	base := <-portBlocks
+
+	t.Cleanup(func() { portBlocks <- base })
+
 	stack := &stack{
-		t: t, ctx: ctx, root: root, directory: directory, client: "client.json",
+		t: t, ctx: ctx, root: root, directory: directory, name: t.Name(), portBase: base,
+		agentRanges: map[string]string{}, client: "client.json",
 		journals: map[string]*journal{"server": {}, "agent": {}, "client": {}, "api": {}},
 	}
 
@@ -348,6 +387,15 @@ func (stack *stack) web(arguments ...string) {
 
 	t.Helper()
 
+	screenshots := filepath.Join(stack.root, ".data", "screenshots", "live", stack.name)
+	results := filepath.Join(stack.root, ".data", "playwright-live", stack.name)
+
+	for _, directory := range []string{screenshots, results} {
+		if err := os.MkdirAll(directory, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	command := exec.CommandContext(stack.ctx, "pnpm", append([]string{"exec"}, arguments...)...)
 
 	command.Dir = filepath.Join(stack.root, "web")
@@ -355,6 +403,7 @@ func (stack *stack) web(arguments ...string) {
 		clean(), "LIVE_ADDRESS="+stack.address, "LIVE_EMAIL="+email, "LIVE_PASSWORD="+password,
 		"LIVE_SETUP_TOKEN="+setup, "LIVE_REVIEWER_EMAIL="+reviewerEmail, "LIVE_REVIEWER_PASSWORD="+reviewerPassword,
 		"LIVE_EXPORT="+filepath.Join(stack.directory, exported),
+		"LIVE_OUTPUT="+results, "LIVE_SCREENSHOTS="+screenshots,
 	)
 
 	output := io.MultiWriter(os.Stderr, stack.journals["browser"])
@@ -548,6 +597,45 @@ func clean() []string {
 	return slices.DeleteFunc(os.Environ(), func(pair string) bool { return strings.HasPrefix(pair, "RUNTIME_") })
 }
 
+// parallel runs independent top-level tests at once, up to the configured limit. The slot is held until every cleanup
+// of the test has finished, so the next test does not reuse its host ports or output during cleanup.
+func parallel(t *testing.T) {
+	t.Helper()
+
+	t.Parallel()
+
+	parallelSlots <- struct{}{}
+
+	t.Cleanup(func() { <-parallelSlots })
+}
+
+// ports gives each agent its own range of host ports within the stack's block, so agents on one Docker host never
+// compete for the same ports.
+func (stack *stack) ports(name string) string {
+	stack.t.Helper()
+
+	portMutex.Lock()
+
+	defer portMutex.Unlock()
+
+	if value, found := stack.agentRanges[name]; found {
+		return value
+	}
+
+	offset := len(stack.agentRanges)
+
+	if offset >= agentMost {
+		stack.t.Fatalf("agent %s has no host port range left in this stack", name)
+	}
+
+	first := stack.portBase + offset*portWidth
+	value := fmt.Sprintf("%d-%d", first, first+portWidth-1)
+
+	stack.agentRanges[name] = value
+
+	return value
+}
+
 // connect starts the agent on the same data directory each time.
 func (stack *stack) connect(enrolment string) {
 	stack.t.Helper()
@@ -570,6 +658,7 @@ func (stack *stack) attach(name, enrolment string, settings ...string) *exec.Cmd
 		"RUNTIME_DATA_DIRECTORY=" + filepath.Join(stack.directory, name),
 		"RUNTIME_AGENT_LABELS=region=au",
 		"RUNTIME_PROVIDERS=docker,files",
+		"RUNTIME_PORT_RANGE=" + stack.ports(name),
 	}, settings...))
 }
 

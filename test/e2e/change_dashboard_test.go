@@ -13,6 +13,8 @@ import (
 
 // TestChangeHooksDashboard chooses in a browser how hooks run, and follows them against a real server and agent.
 func TestChangeHooksDashboard(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, true)
 
 	var mutex sync.Mutex

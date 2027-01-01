@@ -1,3 +1,5 @@
+import {join} from "node:path";
+
 import {expect, test as base, type Browser, type BrowserContext, type Page} from "@playwright/test";
 
 export function readSetting(name: string): string {
@@ -11,7 +13,9 @@ export function readSetting(name: string): string {
 }
 
 export async function capture(page: Page, name: string): Promise<void> {
-    await page.screenshot({path: `../.data/screenshots/live/${name}.png`, fullPage: true, animations: "disabled"});
+    const directory: string = readSetting("LIVE_SCREENSHOTS");
+
+    await page.screenshot({path: join(directory, `${name}.png`), fullPage: true, animations: "disabled"});
 }
 
 export async function openMenu(page: Page, trigger: string, item: string | RegExp): Promise<void> {

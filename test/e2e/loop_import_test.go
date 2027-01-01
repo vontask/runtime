@@ -13,6 +13,8 @@ const plantedSecret = "e2e-planted-secret-value-b6e1"
 // TestLoopImport finds files that somebody left on a machine, and follows them through a draft and a release until the
 // application owns them.
 func TestLoopImport(t *testing.T) {
+	parallel(t)
+
 	fleet := newFleet(t, 1)
 	yard := fleet.open("quay", nil, map[string]string{"base.txt": "base\n"})
 	pier := *yard

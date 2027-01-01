@@ -11,6 +11,8 @@ import (
 // TestLoopDashboard writes a policy in the browser, edits a live file, which the agent reports, and decides about the
 // change in the browser.
 func TestLoopDashboard(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, true)
 
 	stack.web("playwright", "test", "--config", "playwright.live.config.ts", "first-run")

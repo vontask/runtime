@@ -15,6 +15,8 @@ const live = "playwright.live.config.ts"
 
 // TestGovernance takes a running application from a workspace without policies to one where a second person decides.
 func TestGovernance(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, true)
 
 	stack.administer()

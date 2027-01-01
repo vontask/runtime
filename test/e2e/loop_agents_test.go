@@ -22,6 +22,8 @@ const (
 
 // TestLoopAgents runs Loop with the server and three agents. Each scenario has an application of its own.
 func TestLoopAgents(t *testing.T) {
+	parallel(t)
+
 	shared := newFleet(t, 3)
 
 	t.Run("scenarios", func(t *testing.T) {

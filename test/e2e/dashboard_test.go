@@ -10,6 +10,8 @@ import (
 
 // TestDashboard drives the built dashboard in a browser, and checks its effects outside the browser.
 func TestDashboard(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, true)
 
 	stack.web("playwright", "test", "--config", "playwright.live.config.ts", "first-run")

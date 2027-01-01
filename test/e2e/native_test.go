@@ -29,6 +29,8 @@ func durable() map[string]any {
 
 // TestNativeHosting takes an application that keeps data through limits, crashes, a deployment, and its removal.
 func TestNativeHosting(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, false)
 
 	stack.administer()

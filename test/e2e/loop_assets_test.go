@@ -20,6 +20,8 @@ const (
 // TestLoopAdoptsFiles replaces a managed archive and adds files on a running instance. Loop publishes the archive and
 // the new file without a person, but not the file that somebody dismissed. Another instance then receives the result.
 func TestLoopAdoptsFiles(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, false)
 
 	stack.administer()

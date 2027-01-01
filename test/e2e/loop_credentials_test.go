@@ -22,6 +22,8 @@ const (
 // TestLoopCredentials takes credentials that a running application received on its machine to secrets, one decision at a
 // time. Only the value that somebody declared harmless may ever become visible.
 func TestLoopCredentials(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, false)
 
 	stack.administer()

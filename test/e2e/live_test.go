@@ -17,6 +17,8 @@ func (app *journey) process() string {
 
 // TestLiveApplication changes files of a running application, and leaves a change of its definition to people.
 func TestLiveApplication(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, false)
 
 	stack.administer()

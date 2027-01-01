@@ -55,6 +55,8 @@ func workload(delay int) map[string]any {
 }
 
 func TestApplicationLifecycle(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, false)
 
 	stack.administer()

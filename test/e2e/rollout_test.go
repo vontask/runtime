@@ -375,6 +375,8 @@ func (balancer *balancer) balanced() map[string]any {
 }
 
 func TestRolloutKeepsServing(t *testing.T) {
+	parallel(t)
+
 	stack := newStack(t, false)
 	balancer := newBalancer(t)
 	stack.extra = []string{"RUNTIME_HOOK_DESTINATIONS=127.0.0.1/32"}

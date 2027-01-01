@@ -3,7 +3,7 @@ import {defineConfig} from "@playwright/test";
 /** Runs against the real server that `test/e2e` starts. It cannot run alone. */
 export default defineConfig({
     testDir: "tests/live",
-    outputDir: "../.data/playwright-live",
+    outputDir: process.env["LIVE_OUTPUT"] ?? "../.data/playwright-live",
     reporter: [["list"]],
     timeout: 120_000,
     expect: {timeout: 15_000},

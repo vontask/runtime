@@ -94,21 +94,11 @@ func newFleet(t *testing.T, agents int) *fleet {
 	return fleet
 }
 
-// join starts an agent. The machines share one Docker host here, so they must not offer the same ports.
+// join starts an agent, which the stack gives its own range of host ports.
 func (fleet *fleet) join(name, enrolment string) {
 	fleet.t.Helper()
 
-	var number int
-
-	if _, err := fmt.Sscanf(name, "agent-%d", &number); err != nil {
-		fleet.t.Fatal(err)
-	}
-
-	first := 20000 + number*1000
-
-	fleet.machines[name] = fleet.attach(
-		name, enrolment, fmt.Sprintf("RUNTIME_PORT_RANGE=%d-%d", first, first+999),
-	)
+	fleet.machines[name] = fleet.attach(name, enrolment)
 }
 
 // with returns the same fleet for a subtest, which reports its own failures.
