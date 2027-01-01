@@ -129,7 +129,7 @@ func (m *Module) Invoke(ctx context.Context, request abi.Request, caller Caller)
 
 	defer releaseModule()
 
-	releaseGlobal, err := m.runtime.global.acquire(ctx)
+	releaseGlobal, err := m.runtime.global.acquireMemory(ctx, int64(m.limits.MemoryBytes)+m.entry.tableBytes)
 	if err != nil {
 		m.breaker.abandon(trial)
 

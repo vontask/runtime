@@ -5,56 +5,98 @@ import (
 	"sync"
 )
 
+// limiter bounds concurrent calls, queued callers and, for the global limiter, the total guest memory
+// reserved by running calls. memoryLimit zero leaves memory unbounded, as for a per-module limiter
+// whose calls are already bounded by the global one.
 type limiter struct {
-	slots   chan struct{}
-	mu      sync.Mutex
-	waiting int
-	queue   int
+	mu          sync.Mutex
+	changed     chan struct{}
+	limit       int
+	queue       int
+	waiting     int
+	active      int
+	memoryLimit int64
+	memoryUsed  int64
 }
 
 func newLimiter(concurrent, queue int) *limiter {
 	return &limiter{
-		slots: make(chan struct{}, concurrent),
-		queue: queue,
+		changed: make(chan struct{}),
+		limit:   concurrent,
+		queue:   queue,
 	}
 }
 
-// acquire takes a slot, waiting while the number of waiting callers is below
-// the queue bound and the context remains live. The returned function releases
-// the slot and is safe to call once.
+func newMemoryLimiter(concurrent, queue int, memoryLimit int64) *limiter {
+	return &limiter{
+		changed:     make(chan struct{}),
+		limit:       concurrent,
+		queue:       queue,
+		memoryLimit: memoryLimit,
+	}
+}
+
+// acquire takes one call slot without reserving guest memory.
 func (l *limiter) acquire(ctx context.Context) (func(), error) {
-	select {
-	case l.slots <- struct{}{}:
-		return l.release, nil
-	default:
+	return l.acquireMemory(ctx, 0)
+}
+
+// acquireMemory takes one call slot and reserves memory for the call. While the limit or the memory
+// budget is exhausted the caller waits in the queue, which is bounded by the queue limit. The returned
+// function releases the slot and reservation and is safe to call once.
+func (l *limiter) acquireMemory(ctx context.Context, memory int64) (func(), error) {
+	if l.memoryLimit > 0 && memory > l.memoryLimit {
+		return nil, hostError(KindBusy, "invoke", "call requires %d bytes of guest memory, more than the global budget of %d bytes", memory, l.memoryLimit)
 	}
 
-	l.mu.Lock()
-	if l.waiting >= l.queue {
-		l.mu.Unlock()
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, contextError(ctx)
+		}
 
-		return nil, hostError(KindBusy, "invoke", "concurrency queue is full (%d waiting)", l.queue)
-	}
-
-	l.waiting++
-	l.mu.Unlock()
-
-	defer func() {
 		l.mu.Lock()
-		l.waiting--
-		l.mu.Unlock()
-	}()
+		if l.active < l.limit && (l.memoryLimit <= 0 || l.memoryUsed+memory <= l.memoryLimit) {
+			l.active++
+			l.memoryUsed += memory
+			l.mu.Unlock()
 
-	select {
-	case l.slots <- struct{}{}:
-		return l.release, nil
-	case <-ctx.Done():
-		return nil, contextError(ctx)
+			return l.release(memory), nil
+		}
+
+		if l.waiting >= l.queue {
+			l.mu.Unlock()
+
+			return nil, hostError(KindBusy, "invoke", "concurrency queue is full (%d waiting)", l.queue)
+		}
+
+		l.waiting++
+		changed := l.changed
+		l.mu.Unlock()
+
+		select {
+		case <-ctx.Done():
+			l.mu.Lock()
+			l.waiting--
+			l.mu.Unlock()
+
+			return nil, contextError(ctx)
+		case <-changed:
+			l.mu.Lock()
+			l.waiting--
+			l.mu.Unlock()
+		}
 	}
 }
 
-func (l *limiter) release() {
-	<-l.slots
+func (l *limiter) release(memory int64) func() {
+	return func() {
+		l.mu.Lock()
+		l.active--
+		l.memoryUsed -= memory
+		close(l.changed)
+		l.changed = make(chan struct{})
+		l.mu.Unlock()
+	}
 }
 
 func contextError(ctx context.Context) *Error {

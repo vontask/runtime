@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/experimental"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 
 	"github.com/vontask/runtime/sdk/plugin/abi"
@@ -20,6 +22,14 @@ type Config struct {
 	MaxConcurrentCalls int
 	MaxQueuedCalls     int
 	MaxCacheBytes      int
+
+	// MaxActiveMemoryBytes bounds the sum of the guest memory limits of all
+	// calls running at once, so that many concurrent calls cannot reserve more
+	// memory than the server can afford.
+	MaxActiveMemoryBytes int
+
+	// CompileDeadline bounds one module compilation.
+	CompileDeadline time.Duration
 
 	Breaker BreakerConfig
 	Clock   Clock
@@ -41,6 +51,14 @@ func (c Config) Normalize() (Config, error) {
 		normalized.MaxCacheBytes = DefaultCacheBytes
 	}
 
+	if normalized.MaxActiveMemoryBytes == 0 {
+		normalized.MaxActiveMemoryBytes = DefaultGlobalMemoryBytes
+	}
+
+	if normalized.CompileDeadline == 0 {
+		normalized.CompileDeadline = DefaultCompileDeadline
+	}
+
 	if normalized.MaxConcurrentCalls < 0 || normalized.MaxConcurrentCalls > MaxGlobalConcurrency {
 		return Config{}, fmt.Errorf("global concurrency is %d, allowed range is 1 to %d", normalized.MaxConcurrentCalls, MaxGlobalConcurrency)
 	}
@@ -51,6 +69,14 @@ func (c Config) Normalize() (Config, error) {
 
 	if normalized.MaxCacheBytes < 0 || normalized.MaxCacheBytes > MaxCacheBytes {
 		return Config{}, fmt.Errorf("module cache is %d bytes, allowed range is 1 to %d", normalized.MaxCacheBytes, MaxCacheBytes)
+	}
+
+	if normalized.MaxActiveMemoryBytes < 0 || normalized.MaxActiveMemoryBytes > MaxGlobalMemoryBytes {
+		return Config{}, fmt.Errorf("global active memory is %d bytes, allowed range is 1 to %d", normalized.MaxActiveMemoryBytes, MaxGlobalMemoryBytes)
+	}
+
+	if normalized.CompileDeadline < 0 || normalized.CompileDeadline > MaxCompileDeadline {
+		return Config{}, fmt.Errorf("compile deadline is %s, allowed range is 1ms to %s", normalized.CompileDeadline, MaxCompileDeadline)
 	}
 
 	breaker, err := normalized.Breaker.Normalize()
@@ -95,14 +121,15 @@ type cacheKey struct {
 }
 
 type cacheEntry struct {
-	key       cacheKey
-	bucket    *bucket
-	compiled  wazero.CompiledModule
-	size      int
-	refs      int
-	cached    bool
-	destroyed bool
-	elem      *list.Element
+	key        cacheKey
+	bucket     *bucket
+	compiled   wazero.CompiledModule
+	size       int
+	tableBytes int64
+	refs       int
+	cached     bool
+	destroyed  bool
+	elem       *list.Element
 }
 
 type bucket struct {
@@ -130,7 +157,7 @@ func NewRuntime(ctx context.Context, config Config) (*Runtime, error) {
 	runtime := &Runtime{
 		config:      normalized,
 		clock:       normalized.Clock,
-		global:      newLimiter(normalized.MaxConcurrentCalls, normalized.MaxQueuedCalls),
+		global:      newMemoryLimiter(normalized.MaxConcurrentCalls, normalized.MaxQueuedCalls, int64(normalized.MaxActiveMemoryBytes)),
 		buckets:     make(map[uint32]*bucket),
 		entries:     make(map[cacheKey]*cacheEntry),
 		live:        make(map[*cacheEntry]struct{}),
@@ -168,12 +195,23 @@ func (r *Runtime) Open(ctx context.Context, source []byte, limits Limits) (*Modu
 		return nil, contextError(ctx)
 	}
 
+	if len(source) > MaxModuleBytes {
+		return nil, hostError(KindLimit, "open", "module size %d exceeds limit of %d bytes", len(source), MaxModuleBytes)
+	}
+
 	sourceCopy := append([]byte(nil), source...)
-	if err := validateImports(sourceCopy); err != nil {
+	digest := sha256.Sum256(sourceCopy)
+
+	compiledSource, hasTable, err := validateModule(sourceCopy)
+	if err != nil {
 		return nil, err
 	}
 
-	digest := sha256.Sum256(sourceCopy)
+	tableBytes := int64(0)
+	if hasTable {
+		tableBytes = MaxModuleTableEntries * TableEntryBytes
+	}
+
 	pages := memoryPages(normalized.MemoryBytes)
 	key := cacheKey{digest: digest, pages: pages}
 
@@ -201,7 +239,7 @@ func (r *Runtime) Open(ctx context.Context, source []byte, limits Limits) (*Modu
 
 	r.mu.Unlock()
 
-	entry, compileErr := r.compile(ctx, sourceCopy, key, b)
+	entry, compileErr := r.compile(ctx, compiledSource, key, b)
 
 	r.mu.Lock()
 	b.refs--
@@ -215,6 +253,7 @@ func (r *Runtime) Open(ctx context.Context, source []byte, limits Limits) (*Modu
 	}
 
 	entry.size = estimateCompiledBytes(len(sourceCopy))
+	entry.tableBytes = tableBytes
 
 	if r.closed {
 		cleanup := r.maybeCloseBucketLocked(b)
@@ -292,10 +331,22 @@ func (r *Runtime) acquireBucketLocked(ctx context.Context, pages uint32) (*bucke
 }
 
 func (r *Runtime) compile(ctx context.Context, source []byte, key cacheKey, b *bucket) (*cacheEntry, error) {
-	compiled, err := b.runtime.CompileModule(ctx, source)
+	compileCtx, cancel := context.WithTimeout(ctx, r.config.CompileDeadline)
+	defer cancel()
+
+	// wazero checks its context between functions only when compilation uses
+	// more than one worker, so a single-worker compile would ignore cancellation
+	// and a deadline until every function is done.
+	compileCtx = experimental.WithCompilationWorkers(compileCtx, 2)
+
+	compiled, err := b.runtime.CompileModule(compileCtx, source)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, contextError(ctx)
+		}
+
+		if compileCtx.Err() != nil {
+			return nil, hostError(KindDeadline, "open", "compilation exceeded the %s deadline", r.config.CompileDeadline)
 		}
 
 		return nil, hostError(KindInvalidModule, "open", "compile module: %v", err)
