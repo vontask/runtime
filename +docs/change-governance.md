@@ -193,6 +193,7 @@ An `administration` policy covers these changes at its scope, beneath it, and ab
 - creating, editing, or deleting a policy of any kind;
 - creating or deleting a grant, and removing a member with their grants;
 - creating or deleting a group mapping;
+- creating, changing, or deleting a delegated quota, whether it loosens or tightens the limit;
 - changing the permissions of a custom role, wherever the role is held or mapped;
 - changing audit retention, or restarting a broken audit log;
 - changing how long releases and revisions keep their assets, how long backups are kept, or how long the
@@ -210,10 +211,16 @@ the scope would receive in each environment. A publication that alters this outc
 that appears in the meantime blocks the proposal. The approvals of a restoration cover the same impact. Those of an
 archive or a deletion cover the scopes beneath it, so another application that is added there invalidates them.
 
-Renames, new members without grants, tokens, quotas, holds, and archiving an environment are not covered. Neither are secret values and
+Renames, new members without grants, tokens, holds, and archiving an environment are not covered. Neither are secret values and
 the access to image registries, which decide how an approved release is fetched and not what it contains. A new token has no permission
 until it receives a grant. Creating or deleting an unused role changes nobody's access and is not covered either. The
 access that a provider's groups give at sign-in is not asked about again, because the mapping was.
+
+A quota proposal also keeps what it concerns: the resource, the scope, the principal, and the limit it would replace.
+While it is open, a reader sees the present limit, and the present usage with `policy.manage` at the scope. The scope
+path is left out without `config.read` there. The principal is shown to that principal, and to readers with
+`policy.manage` at the scope or `access.manage`. Others learn only whether it names a user or a token. The approval
+covers the request and the limit it replaces, so changing or deleting the quota in the meantime invalidates it.
 
 The proposal holds the request that the direct endpoint would take. Publishing it runs the same operation with the
 publisher's own permissions, so approval never replaces a permission. Its approvals are bound to the request and what it

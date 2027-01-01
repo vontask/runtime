@@ -228,6 +228,9 @@ defines resources, units, inheritance, enforcement, and the safe fields of a ref
 - `read_quotas` and `preview_quotas` are read-only tools and remain available with `--read-only`; `manage_quotas` is
   a destructive management tool and is not registered with `--read-only`. Every refusal follows the server's
   permission decision.
+- A change that an administration policy covers fails with `approval_required`, its requirements, and the next step.
+  The tools do not submit administrative proposals. A person proposes the change in the dashboard or with
+  `runtime proposal request`, after which `decide` and `publish_proposal` work as for any proposal.
 
 ## Setup
 

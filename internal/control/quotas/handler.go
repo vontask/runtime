@@ -23,11 +23,13 @@ import (
 // Handler serves the quota management and preview endpoints.
 type Handler struct {
 	pool *pgxpool.Pool
+
+	gate access.Gate
 }
 
 // NewHandler builds the quota handler over the workspace database.
-func NewHandler(pool *pgxpool.Pool) *Handler {
-	return &Handler{pool: pool}
+func NewHandler(pool *pgxpool.Pool, gate access.Gate) *Handler {
+	return &Handler{pool: pool, gate: gate}
 }
 
 const quotaColumns = `q.id, q.scope_id, scope_path(s.lineage), q.principal_kind, q.principal_id,
@@ -196,19 +198,13 @@ func (handler *Handler) CreateQuota(
 		return
 	}
 
-	if !body.Resource.Valid() {
-		httpapi.Fail(w, r, fault.Invalid("The quota resource is not known."))
+	var created generated.Quota
 
-		return
-	}
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		created, err = handler.AddQuota(ctx, tx, workspaceID, body)
 
-	if (body.PrincipalKind == nil) != (body.PrincipalID == nil) {
-		httpapi.Fail(w, r, fault.Invalid("Name both principalKind and principalId, or neither."))
-
-		return
-	}
-
-	created, err := handler.createQuota(ctx, workspaceID, body)
+		return err
+	})
 	if err != nil {
 		httpapi.Fail(w, r, err)
 
@@ -218,82 +214,105 @@ func (handler *Handler) CreateQuota(
 	httpapi.Respond(w, r, http.StatusCreated, created)
 }
 
-func (handler *Handler) createQuota(
+// AddQuota creates a quota in the given transaction, unless an administration policy asks for approval first.
+func (handler *Handler) AddQuota(
 	ctx context.Context,
+	tx pgx.Tx,
 	workspace uuid.UUID,
 	body generated.QuotaCreate,
 ) (generated.Quota, error) {
-	var created generated.Quota
+	var none generated.Quota
 
-	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		if err := access.Require(ctx, tx, access.Request{
-			Workspace: workspace, Permission: access.PolicyManage, Scope: body.ScopeID,
-		}); err != nil {
-			return err
-		}
-
-		var kind string
-		var principalID *uuid.UUID
-
-		if body.PrincipalKind != nil && body.PrincipalID != nil {
-			kind = string(*body.PrincipalKind)
-			value := uuid.UUID(*body.PrincipalID)
-			principalID = &value
-
-			if _, _, err := principalName(ctx, tx, workspace, kind, value); err != nil {
-				return err
-			}
-		}
-
-		id, err := uuid.NewV7()
-		if err != nil {
-			return fmt.Errorf("create quota ID: %w", err)
-		}
-
-		author := access.Current(ctx)
-
-		_, err = tx.Exec(ctx, `
-			INSERT INTO quotas (id, workspace_id, scope_id, principal_kind, principal_id, resource, limit_amount,
-				author_kind, author_id, author_name)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			id, workspace, body.ScopeID, nullableText(kind), principalID, body.Resource, body.Limit,
-			author.Kind, author.Identifier(), author.Name,
-		)
-		if err != nil {
-			if database.Constraint(err) == "quotas_unique" {
-				return fault.Conflict(
-					"quota_exists", "A quota for this resource already exists at this scope for this principal.",
-				)
-			}
-
-			return fmt.Errorf("create quota: %w", err)
-		}
-
-		details := map[string]any{
-			"scopeId": body.ScopeID, "resource": string(body.Resource), "limit": body.Limit,
-			"unit": string(Unit(body.Resource)),
-		}
-		if principalID != nil {
-			details["principalKind"] = kind
-			details["principalId"] = *principalID
-		}
-
-		if err := audit.Write(ctx, tx, audit.Record{
-			Workspace: workspace, Action: "quota.created", Kind: "quota", Resource: id, Scope: body.ScopeID,
-			Details: details,
-		}); err != nil {
-			return err
-		}
-
-		created, err = readQuotaRow(ctx, tx, workspace, id)
-
-		return err
-	})
-	if err != nil {
-		return generated.Quota{}, err
+	if !body.Resource.Valid() {
+		return none, fault.Invalid("The quota resource is not known.")
 	}
 
-	return created, nil
+	if (body.PrincipalKind == nil) != (body.PrincipalID == nil) {
+		return none, fault.Invalid("Name both principalKind and principalId, or neither.")
+	}
+
+	if err := access.Require(ctx, tx, access.Request{
+		Workspace: workspace, Permission: access.PolicyManage, Scope: body.ScopeID,
+	}); err != nil {
+		return none, err
+	}
+
+	var kind string
+	var principalID *uuid.UUID
+
+	if body.PrincipalKind != nil && body.PrincipalID != nil {
+		kind = string(*body.PrincipalKind)
+		value := uuid.UUID(*body.PrincipalID)
+		principalID = &value
+
+		if _, _, err := principalName(ctx, tx, workspace, kind, value); err != nil {
+			return none, err
+		}
+	}
+
+	var taken bool
+
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM quotas
+			WHERE workspace_id = $1 AND scope_id = $2 AND resource = $3
+				AND principal_kind IS NOT DISTINCT FROM $4 AND principal_id IS NOT DISTINCT FROM $5)`,
+		workspace, body.ScopeID, body.Resource, nullableText(kind), principalID,
+	).Scan(&taken); err != nil {
+		return none, fmt.Errorf("find quota: %w", err)
+	}
+
+	if taken {
+		return none, duplicateQuota()
+	}
+
+	content := map[string]any{
+		"resource": body.Resource, "principalKind": body.PrincipalKind, "principalId": principalID, "limit": body.Limit,
+	}
+
+	if err := handler.admit(ctx, tx, workspace, "quota.create", uuid.Nil, body.ScopeID, content); err != nil {
+		return none, err
+	}
+
+	id, err := uuid.NewV7()
+	if err != nil {
+		return none, fmt.Errorf("create quota ID: %w", err)
+	}
+
+	author := access.Current(ctx)
+
+	_, err = tx.Exec(ctx, `
+		INSERT INTO quotas (id, workspace_id, scope_id, principal_kind, principal_id, resource, limit_amount,
+			author_kind, author_id, author_name)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+		id, workspace, body.ScopeID, nullableText(kind), principalID, body.Resource, body.Limit,
+		author.Kind, author.Identifier(), author.Name,
+	)
+	if err != nil {
+		if database.Constraint(err) == "quotas_unique" {
+			return none, duplicateQuota()
+		}
+
+		return none, fmt.Errorf("create quota: %w", err)
+	}
+
+	details := map[string]any{
+		"scopeId": body.ScopeID, "resource": string(body.Resource), "limit": body.Limit,
+		"unit": string(Unit(body.Resource)),
+	}
+	if principalID != nil {
+		details["principalKind"] = kind
+		details["principalId"] = *principalID
+	}
+
+	if err := audit.Write(ctx, tx, audit.Record{
+		Workspace: workspace, Action: "quota.created", Kind: "quota", Resource: id, Scope: body.ScopeID,
+		Details: details,
+	}); err != nil {
+		return none, err
+	}
+
+	return readQuotaRow(ctx, tx, workspace, id)
 }
 
 // UpdateQuota changes the limit of one quota definition.
@@ -314,37 +333,8 @@ func (handler *Handler) UpdateQuota(
 
 	var updated generated.Quota
 
-	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		current, err := lockDefinition(ctx, tx, workspaceID, quotaID)
-		if err != nil {
-			return err
-		}
-
-		if err := access.Require(ctx, tx, access.Request{
-			Workspace: workspaceID, Permission: access.PolicyManage, Scope: current.ScopeID,
-		}); err != nil {
-			return err
-		}
-
-		if _, err := tx.Exec(ctx, `
-			UPDATE quotas SET limit_amount = $3, updated_at = now()
-			WHERE workspace_id = $1 AND id = $2`, workspaceID, quotaID, body.Limit); err != nil {
-			return fmt.Errorf("update quota: %w", err)
-		}
-
-		details := map[string]any{
-			"scopeId": current.ScopeID, "resource": string(current.Resource), "limit": body.Limit,
-			"previousLimit": current.Limit, "unit": string(Unit(current.Resource)),
-		}
-
-		if err := audit.Write(ctx, tx, audit.Record{
-			Workspace: workspaceID, Action: "quota.updated", Kind: "quota", Resource: quotaID,
-			Scope: current.ScopeID, Details: details,
-		}); err != nil {
-			return err
-		}
-
-		updated, err = readQuotaRow(ctx, tx, workspaceID, quotaID)
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		updated, err = handler.ChangeQuota(ctx, tx, workspaceID, quotaID, body)
 
 		return err
 	})
@@ -357,6 +347,49 @@ func (handler *Handler) UpdateQuota(
 	httpapi.Respond(w, r, http.StatusOK, updated)
 }
 
+// ChangeQuota changes a limit in the given transaction, unless an administration policy asks for approval first.
+func (handler *Handler) ChangeQuota(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	body generated.QuotaUpdate,
+) (generated.Quota, error) {
+	var none generated.Quota
+
+	current, err := manageDefinition(ctx, tx, workspace, id)
+	if err != nil {
+		return none, err
+	}
+
+	content := definitionContent(current)
+	content["limit"] = body.Limit
+
+	if err := handler.admit(ctx, tx, workspace, "quota.update", id, current.ScopeID, content); err != nil {
+		return none, err
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE quotas SET limit_amount = $3, updated_at = now()
+		WHERE workspace_id = $1 AND id = $2`, workspace, id, body.Limit); err != nil {
+		return none, fmt.Errorf("update quota: %w", err)
+	}
+
+	details := map[string]any{
+		"scopeId": current.ScopeID, "resource": string(current.Resource), "limit": body.Limit,
+		"previousLimit": current.Limit, "unit": string(Unit(current.Resource)),
+	}
+
+	if err := audit.Write(ctx, tx, audit.Record{
+		Workspace: workspace, Action: "quota.updated", Kind: "quota", Resource: id,
+		Scope: current.ScopeID, Details: details,
+	}); err != nil {
+		return none, err
+	}
+
+	return readQuotaRow(ctx, tx, workspace, id)
+}
+
 // DeleteQuota removes one quota definition. Existing resources remain.
 func (handler *Handler) DeleteQuota(
 	w http.ResponseWriter,
@@ -367,30 +400,7 @@ func (handler *Handler) DeleteQuota(
 	ctx := r.Context()
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		current, err := lockDefinition(ctx, tx, workspaceID, quotaID)
-		if err != nil {
-			return err
-		}
-
-		if err := access.Require(ctx, tx, access.Request{
-			Workspace: workspaceID, Permission: access.PolicyManage, Scope: current.ScopeID,
-		}); err != nil {
-			return err
-		}
-
-		if _, err := tx.Exec(ctx, "DELETE FROM quotas WHERE workspace_id = $1 AND id = $2", workspaceID, quotaID); err != nil {
-			return fmt.Errorf("delete quota: %w", err)
-		}
-
-		details := map[string]any{
-			"scopeId": current.ScopeID, "resource": string(current.Resource), "limit": current.Limit,
-			"unit": string(Unit(current.Resource)),
-		}
-
-		return audit.Write(ctx, tx, audit.Record{
-			Workspace: workspaceID, Action: "quota.deleted", Kind: "quota", Resource: quotaID,
-			Scope: current.ScopeID, Details: details,
-		})
+		return handler.RemoveQuota(ctx, tx, workspaceID, quotaID)
 	})
 	if err != nil {
 		httpapi.Fail(w, r, err)
@@ -399,6 +409,83 @@ func (handler *Handler) DeleteQuota(
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// RemoveQuota deletes a quota in the given transaction, unless an administration policy asks for approval first.
+func (handler *Handler) RemoveQuota(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
+	current, err := manageDefinition(ctx, tx, workspace, id)
+	if err != nil {
+		return err
+	}
+
+	content := definitionContent(current)
+
+	if err := handler.admit(ctx, tx, workspace, "quota.delete", id, current.ScopeID, content); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, "DELETE FROM quotas WHERE workspace_id = $1 AND id = $2", workspace, id); err != nil {
+		return fmt.Errorf("delete quota: %w", err)
+	}
+
+	details := map[string]any{
+		"scopeId": current.ScopeID, "resource": string(current.Resource), "limit": current.Limit,
+		"unit": string(Unit(current.Resource)),
+	}
+
+	return audit.Write(ctx, tx, audit.Record{
+		Workspace: workspace, Action: "quota.deleted", Kind: "quota", Resource: id,
+		Scope: current.ScopeID, Details: details,
+	})
+}
+
+// admit asks whether an administration policy lets the change through. The quota row, where one exists, is already
+// locked, so the decision and the write share one transaction.
+func (handler *Handler) admit(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	action string,
+	id uuid.UUID,
+	scope uuid.UUID,
+	content map[string]any,
+) error {
+	return handler.gate.AdmitChange(ctx, tx, access.Change{
+		Workspace: workspace,
+		Action:    action,
+		Resource:  id,
+		Places:    []access.Place{{Scope: scope}},
+		Content:   content,
+	})
+}
+
+// manageDefinition locks a quota and requires the caller to manage policy where it is held.
+func manageDefinition(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+) (generated.Quota, error) {
+	current, err := lockDefinition(ctx, tx, workspace, id)
+	if err != nil {
+		return current, err
+	}
+
+	return current, access.Require(ctx, tx, access.Request{
+		Workspace: workspace, Permission: access.PolicyManage, Scope: current.ScopeID,
+	})
+}
+
+// definitionContent is what an approval of a change or deletion covers of the quota as it stands.
+func definitionContent(current generated.Quota) map[string]any {
+	return map[string]any{
+		"resource": current.Resource, "principalKind": current.PrincipalKind, "principalId": current.PrincipalID,
+		"previousLimit": current.Limit,
+	}
+}
+
+func duplicateQuota() error {
+	return fault.Conflict("quota_exists", "A quota for this resource already exists at this scope for this principal.")
 }
 
 func lockDefinition(

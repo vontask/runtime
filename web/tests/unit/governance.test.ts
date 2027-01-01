@@ -181,6 +181,22 @@ describe("administrative changes", () => {
             .toEqual({permission: "scope.manage", place: undefined});
     });
 
+    it("name a quota change by its resource and scope", () => {
+        const quotaSubject = {resource: "backup_bytes", unit: "bytes", scopeId: "games", scopePath: "games"} as const;
+
+        expect(describeChange({action: "quota.update", resourceId: "q1", quotaSubject}, hidden))
+            .toBe("Change the backup storage quota on games");
+
+        expect(describeChange({action: "quota.create", quota: {scopeId: "s1", resource: "groups", limit: 4}}, hidden))
+            .toBe("Add the groups quota on a scope you cannot see");
+
+        expect(describeChange({action: "quota.delete", resourceId: "q1"}, hidden))
+            .toBe("Delete a quota on a scope you cannot see");
+
+        expect(readDemand({action: "quota.delete", resourceId: "q1", quotaSubject}, hidden))
+            .toEqual({permission: "policy.manage", place: {scopeId: "games"}});
+    });
+
     it("name what a group and a grant do with included instances", () => {
         const known: Directory = {
             ...hidden,

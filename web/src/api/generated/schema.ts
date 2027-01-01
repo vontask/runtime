@@ -3851,7 +3851,7 @@ export interface paths {
         put?: never;
         /**
          * Create a quota at a scope, optionally for one principal.
-         * @description Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+         * @description Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`. Fails with `approval_required` when an administration policy that covers the scope asks for approvals. Submit the change as a proposal instead.
          */
         post: operations["createQuota"];
         delete?: never;
@@ -3895,13 +3895,13 @@ export interface paths {
         get?: never;
         /**
          * Change a quota's limit.
-         * @description Needs `policy.manage` at the quota's scope.
+         * @description Needs `policy.manage` at the quota's scope. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
          */
         put: operations["updateQuota"];
         post?: never;
         /**
          * Remove a quota.
-         * @description Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+         * @description Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
          */
         delete: operations["deleteQuota"];
         options?: never;
@@ -9015,7 +9015,7 @@ export interface components {
             changeHooks?: components["schemas"]["ChangeHookMode"];
         };
         /**
-         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
+         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, delegated quotas, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
          * @enum {string}
          */
         PolicyKind: "publication" | "deployment" | "administration" | "loop" | "detection" | "protected";
@@ -9280,13 +9280,13 @@ export interface components {
         /** @enum {string} */
         ProposalState: "open" | "published" | "rejected" | "cancelled";
         /** @enum {string} */
-        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete" | "instance_grant.create" | "instance_grant.delete" | "instance_access.approve" | "grant.update" | "group.update" | "scope.archive" | "scope.restore" | "scope.delete";
+        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete" | "instance_grant.create" | "instance_grant.delete" | "instance_access.approve" | "grant.update" | "group.update" | "scope.archive" | "scope.restore" | "scope.delete" | "quota.create" | "quota.update" | "quota.delete";
         /** @description One administrative request, with the properties its own endpoint takes. */
         ProposalChange: {
             action: components["schemas"]["ProposalAction"];
             /**
              * Format: uuid
-             * @description The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.
+             * @description The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, grant on an instance, or quota to change.
              */
             resourceId?: string;
             policy?: components["schemas"]["PolicyCreate"];
@@ -9313,6 +9313,33 @@ export interface components {
             restoration?: components["schemas"]["ScopeRestoration"];
             /** @description The exact path of a scope to delete. */
             confirmation?: string;
+            quota?: components["schemas"]["QuotaCreate"];
+            quotaUpdate?: components["schemas"]["QuotaUpdate"];
+            quotaSubject?: components["schemas"]["QuotaSubject"];
+        };
+        /** @description What a proposed quota change concerns. The server fills it in and ignores what a request says. The limit and usage of an open proposal are current. A reader who may not see the scope path or the principal does not get them, and only a reader with `policy.manage` at the scope gets the usage. */
+        QuotaSubject: {
+            resource: components["schemas"]["QuotaResource"];
+            unit: components["schemas"]["QuotaUnit"];
+            /** Format: uuid */
+            scopeId: string;
+            scopePath?: string;
+            principalKind?: components["schemas"]["QuotaPrincipalKind"];
+            /** Format: uuid */
+            principalId?: string;
+            principalName?: string;
+            /**
+             * Format: int64
+             * @description Absent for a new quota.
+             */
+            currentLimit?: number;
+            /**
+             * Format: int64
+             * @description Absent for a deletion.
+             */
+            proposedLimit?: number;
+            /** Format: int64 */
+            used?: number;
         };
         /** @description Takes either a draft or a change. */
         ProposalCreate: {
@@ -19812,6 +19839,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Error"];
         };
     };
     listInstanceProtectedPaths: {

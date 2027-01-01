@@ -17,6 +17,10 @@ var quotaResources = []string{
 	"assets", "asset_bytes", "datastores", "workflows",
 }
 
+const quotaApproval = "Where an administration policy asks for approval, this fails with approval_required. " +
+	"Propose the change with runtime proposal request -f - --reason <reason>, and publish the proposal once it is " +
+	"approved. The request looks like this:"
+
 var quotas = view[client.Quota]{
 	titles: []string{"ID", "SCOPE", "PRINCIPAL", "RESOURCE", "LIMIT", "UNIT", "AUTHOR", "UPDATED"},
 	row: func(item client.Quota) []string {
@@ -316,6 +320,13 @@ func (cli *console) quotas() *cobra.Command {
 	preview.Flags().StringVar(&previewScope, "scope", "", "scope to preview (default the workspace root)")
 	preview.Flags().StringVar(&previewKind, "principal-kind", "", "preview this principal kind: user or token")
 	preview.Flags().StringVar(&previewID, "principal-id", "", "preview this user or token ID")
+
+	// Quotas have no approval flags of their own. Like other administrative changes, they are proposed as requests.
+	set.Long = set.Short + "\n\n" + quotaApproval + "\n\n" +
+		"  {action: quota.create, quota: {scopeId: <scope-id>, resource: groups, limit: 5}}"
+	update.Long = update.Short + "\n\n" + quotaApproval + "\n\n" +
+		"  {action: quota.update, resourceId: <quota-id>, quotaUpdate: {limit: 5}}"
+	remove.Long = remove.Short + "\n\n" + quotaApproval + "\n\n  {action: quota.delete, resourceId: <quota-id>}"
 
 	return group("quota", "Inspect and manage delegated quotas.", list, set, update, remove, preview)
 }

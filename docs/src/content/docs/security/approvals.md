@@ -23,11 +23,19 @@ There are three kinds, and they are independent of each other:
 | --- | --- |
 | `publication` | Publishing a change of configuration. `--path 'config/**'` limits it to certain files or variables |
 | `deployment` | Rolling out a release |
-| `administration` | Changing policies, grants, mapped groups, retention, or webhooks, and moving or deleting groups and applications |
+| `administration` | Changing policies, grants, mapped groups, quotas, retention, or webhooks, and moving or deleting groups and applications |
 
 Approving a publication does not approve the deployment that follows, because the two answer different questions:
 whether the content is right, and whether this is the time to run it. Most teams begin with `publication` for
 production, and add `deployment` where the moment matters.
+
+Under an `administration` policy, creating, changing, or deleting a quota is proposed like any other administrative
+change. The dashboard offers to request approval when you try it. In the CLI, describe the change as a request:
+
+```cli
+echo '{action: quota.update, resourceId: <quota-id>, quotaUpdate: {limit: 20}}' |
+  runtime proposal request -f - --reason "The release needs more instances"
+```
 
 Further options decide who counts:
 

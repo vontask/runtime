@@ -1469,6 +1469,26 @@ export const moveProposal: Schema<"Proposal"> = {
     readiness: {...readiness, requirements: [requirement(control, 0)]},
 };
 
+export const quotaProposal: Schema<"Proposal"> = {
+    ...moveProposal,
+    id: uuid("proposal/quota"),
+    reason: "The weekend event needs two more groups.",
+    change: {
+        action: "quota.update",
+        resourceId: uuid("quota/groups"),
+        quotaUpdate: {limit: 12},
+        quotaSubject: {
+            resource: "groups",
+            unit: "count",
+            scopeId: root.id,
+            scopePath: "/",
+            currentLimit: 10,
+            proposedLimit: 12,
+            used: 4,
+        },
+    },
+};
+
 export const proposals: Schema<"Proposal">[] = [proposal, moveProposal];
 
 export const submittedDraft: Schema<"Draft"> = {...draft, state: "submitted", author: jonas};

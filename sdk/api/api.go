@@ -3068,6 +3068,9 @@ const (
 	ActionPolicyCreate          ProposalAction = "policy.create"
 	ActionPolicyDelete          ProposalAction = "policy.delete"
 	ActionPolicyUpdate          ProposalAction = "policy.update"
+	ActionQuotaCreate           ProposalAction = "quota.create"
+	ActionQuotaDelete           ProposalAction = "quota.delete"
+	ActionQuotaUpdate           ProposalAction = "quota.update"
 	ActionRetentionUpdate       ProposalAction = "retention.update"
 	ActionRoleUpdate            ProposalAction = "role.update"
 	ActionScopeArchive          ProposalAction = "scope.archive"
@@ -3114,6 +3117,12 @@ func (e ProposalAction) Valid() bool {
 	case ActionPolicyDelete:
 		return true
 	case ActionPolicyUpdate:
+		return true
+	case ActionQuotaCreate:
+		return true
+	case ActionQuotaDelete:
+		return true
+	case ActionQuotaUpdate:
 		return true
 	case ActionRetentionUpdate:
 		return true
@@ -9412,7 +9421,7 @@ type Policy struct {
 	ID            openapi_types.UUID  `json:"id"`
 	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, delegated quotas, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
 	Kind    PolicyKind         `json:"kind"`
 	Note    *string            `json:"note,omitempty"`
 	Path    *string            `json:"path,omitempty"`
@@ -9435,7 +9444,7 @@ type PolicyCreate struct {
 	// InstanceID Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
 	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, delegated quotas, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
 	Kind PolicyKind `json:"kind"`
 
 	// Note Why a protected policy exists.
@@ -9452,7 +9461,7 @@ type PolicyCreate struct {
 	Volume *string `json:"volume,omitempty"`
 }
 
-// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, delegated quotas, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
 type PolicyKind string
 
 // PolicyPage defines model for PolicyPage.
@@ -9695,8 +9704,13 @@ type ProposalChange struct {
 	// ParentID The new parent of a moved scope.
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
 	Policy   *PolicyCreate       `json:"policy,omitempty"`
+	Quota    *QuotaCreate        `json:"quota,omitempty"`
 
-	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.
+	// QuotaSubject What a proposed quota change concerns. The server fills it in and ignores what a request says. The limit and usage of an open proposal are current. A reader who may not see the scope path or the principal does not get them, and only a reader with `policy.manage` at the scope gets the usage.
+	QuotaSubject *QuotaSubject `json:"quotaSubject,omitempty"`
+	QuotaUpdate  *QuotaUpdate  `json:"quotaUpdate,omitempty"`
+
+	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, grant on an instance, or quota to change.
 	ResourceID  *openapi_types.UUID `json:"resourceId,omitempty"`
 	Restart     *AuditRestart       `json:"restart,omitempty"`
 	Restoration *ScopeRestoration   `json:"restoration,omitempty"`
@@ -9861,6 +9875,27 @@ type QuotaResourceUsage struct {
 	Unit     QuotaUnit     `json:"unit"`
 }
 
+// QuotaSubject What a proposed quota change concerns. The server fills it in and ignores what a request says. The limit and usage of an open proposal are current. A reader who may not see the scope path or the principal does not get them, and only a reader with `policy.manage` at the scope gets the usage.
+type QuotaSubject struct {
+	// CurrentLimit Absent for a new quota.
+	CurrentLimit *int64              `json:"currentLimit,omitempty"`
+	PrincipalID  *openapi_types.UUID `json:"principalId,omitempty"`
+
+	// PrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+	PrincipalKind *QuotaPrincipalKind `json:"principalKind,omitempty"`
+	PrincipalName *string             `json:"principalName,omitempty"`
+
+	// ProposedLimit Absent for a deletion.
+	ProposedLimit *int64 `json:"proposedLimit,omitempty"`
+
+	// Resource The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+	Resource  QuotaResource      `json:"resource"`
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	ScopePath *string            `json:"scopePath,omitempty"`
+	Unit      QuotaUnit          `json:"unit"`
+	Used      *int64             `json:"used,omitempty"`
+}
+
 // QuotaUnit defines model for QuotaUnit.
 type QuotaUnit string
 
@@ -9946,7 +9981,7 @@ type Requirement struct {
 	Approvals     int                 `json:"approvals"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, delegated quotas, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
 	Kind      PolicyKind `json:"kind"`
 	Mandatory bool       `json:"mandatory"`
 	Met       bool       `json:"met"`
@@ -16674,7 +16709,7 @@ type ClientInterface interface {
 
 	// CreateQuotaWithBody Create a quota at a scope, optionally for one principal.
 	//
-	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`. Fails with `approval_required` when an administration policy that covers the scope asks for approvals. Submit the change as a proposal instead.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16683,7 +16718,7 @@ type ClientInterface interface {
 
 	// CreateQuota Create a quota at a scope, optionally for one principal.
 	//
-	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`. Fails with `approval_required` when an administration policy that covers the scope asks for approvals. Submit the change as a proposal instead.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -16699,14 +16734,14 @@ type ClientInterface interface {
 
 	// DeleteQuota Remove a quota.
 	//
-	// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+	// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/quotas/{quotaId} (the `DeleteQuota` operationId).
 	DeleteQuota(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateQuotaWithBody Change a quota's limit.
 	//
-	// Needs `policy.manage` at the quota's scope.
+	// Needs `policy.manage` at the quota's scope. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -16715,7 +16750,7 @@ type ClientInterface interface {
 
 	// UpdateQuota Change a quota's limit.
 	//
-	// Needs `policy.manage` at the quota's scope.
+	// Needs `policy.manage` at the quota's scope. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -24497,7 +24532,7 @@ func (c *Client) ListQuotas(ctx context.Context, workspaceID WorkspaceID, params
 
 // CreateQuotaWithBody Create a quota at a scope, optionally for one principal.
 //
-// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`. Fails with `approval_required` when an administration policy that covers the scope asks for approvals. Submit the change as a proposal instead.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24516,7 +24551,7 @@ func (c *Client) CreateQuotaWithBody(ctx context.Context, workspaceID WorkspaceI
 
 // CreateQuota Create a quota at a scope, optionally for one principal.
 //
-// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`. Fails with `approval_required` when an administration policy that covers the scope asks for approvals. Submit the change as a proposal instead.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24552,7 +24587,7 @@ func (c *Client) PreviewQuotas(ctx context.Context, workspaceID WorkspaceID, par
 
 // DeleteQuota Remove a quota.
 //
-// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 //
 // Corresponds with DELETE /workspaces/{workspaceId}/quotas/{quotaId} (the `DeleteQuota` operationId).
 func (c *Client) DeleteQuota(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -24569,7 +24604,7 @@ func (c *Client) DeleteQuota(ctx context.Context, workspaceID WorkspaceID, quota
 
 // UpdateQuotaWithBody Change a quota's limit.
 //
-// Needs `policy.manage` at the quota's scope.
+// Needs `policy.manage` at the quota's scope. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 //
 // Takes any type of body and a specified content type.
 //
@@ -24588,7 +24623,7 @@ func (c *Client) UpdateQuotaWithBody(ctx context.Context, workspaceID WorkspaceI
 
 // UpdateQuota Change a quota's limit.
 //
-// Needs `policy.manage` at the quota's scope.
+// Needs `policy.manage` at the quota's scope. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -54129,7 +54164,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateQuotaWithBodyWithResponse Create a quota at a scope, optionally for one principal.
 	//
-	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`. Fails with `approval_required` when an administration policy that covers the scope asks for approvals. Submit the change as a proposal instead.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -54138,7 +54173,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateQuotaWithResponse Create a quota at a scope, optionally for one principal.
 	//
-	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`. Fails with `approval_required` when an administration policy that covers the scope asks for approvals. Submit the change as a proposal instead.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -54156,7 +54191,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteQuotaWithResponse Remove a quota.
 	//
-	// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+	// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -54165,7 +54200,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateQuotaWithBodyWithResponse Change a quota's limit.
 	//
-	// Needs `policy.manage` at the quota's scope.
+	// Needs `policy.manage` at the quota's scope. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -54174,7 +54209,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateQuotaWithResponse Change a quota's limit.
 	//
-	// Needs `policy.manage` at the quota's scope.
+	// Needs `policy.manage` at the quota's scope. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -68790,6 +68825,13 @@ func (r PreviewQuotasResponse) ContentType() string {
 type DeleteQuotaResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteQuotaResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
 }
 
 // GetBody returns the raw response body bytes
@@ -79683,7 +79725,7 @@ func (c *ClientWithResponses) ListQuotasWithResponse(ctx context.Context, worksp
 
 // CreateQuotaWithBodyWithResponse Create a quota at a scope, optionally for one principal.
 //
-// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`. Fails with `approval_required` when an administration policy that covers the scope asks for approvals. Submit the change as a proposal instead.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -79698,7 +79740,7 @@ func (c *ClientWithResponses) CreateQuotaWithBodyWithResponse(ctx context.Contex
 
 // CreateQuotaWithResponse Create a quota at a scope, optionally for one principal.
 //
-// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`. Fails with `approval_required` when an administration policy that covers the scope asks for approvals. Submit the change as a proposal instead.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -79728,7 +79770,7 @@ func (c *ClientWithResponses) PreviewQuotasWithResponse(ctx context.Context, wor
 
 // DeleteQuotaWithResponse Remove a quota.
 //
-// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -79743,7 +79785,7 @@ func (c *ClientWithResponses) DeleteQuotaWithResponse(ctx context.Context, works
 
 // UpdateQuotaWithBodyWithResponse Change a quota's limit.
 //
-// Needs `policy.manage` at the quota's scope.
+// Needs `policy.manage` at the quota's scope. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -79758,7 +79800,7 @@ func (c *ClientWithResponses) UpdateQuotaWithBodyWithResponse(ctx context.Contex
 
 // UpdateQuotaWithResponse Change a quota's limit.
 //
-// Needs `policy.manage` at the quota's scope.
+// Needs `policy.manage` at the quota's scope. Fails with `approval_required` when an administration policy covers the scope and asks for approvals. Submit the change as a proposal instead.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -91186,6 +91228,19 @@ func ParseDeleteQuotaResponse(rsp *http.Response) (*DeleteQuotaResponse, error) 
 	response := &DeleteQuotaResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
 	}
 
 	return response, nil

@@ -3065,6 +3065,9 @@ const (
 	ActionPolicyCreate          ProposalAction = "policy.create"
 	ActionPolicyDelete          ProposalAction = "policy.delete"
 	ActionPolicyUpdate          ProposalAction = "policy.update"
+	ActionQuotaCreate           ProposalAction = "quota.create"
+	ActionQuotaDelete           ProposalAction = "quota.delete"
+	ActionQuotaUpdate           ProposalAction = "quota.update"
 	ActionRetentionUpdate       ProposalAction = "retention.update"
 	ActionRoleUpdate            ProposalAction = "role.update"
 	ActionScopeArchive          ProposalAction = "scope.archive"
@@ -3111,6 +3114,12 @@ func (e ProposalAction) Valid() bool {
 	case ActionPolicyDelete:
 		return true
 	case ActionPolicyUpdate:
+		return true
+	case ActionQuotaCreate:
+		return true
+	case ActionQuotaDelete:
+		return true
+	case ActionQuotaUpdate:
 		return true
 	case ActionRetentionUpdate:
 		return true
@@ -9409,7 +9418,7 @@ type Policy struct {
 	ID            openapi_types.UUID  `json:"id"`
 	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, delegated quotas, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
 	Kind    PolicyKind         `json:"kind"`
 	Note    *string            `json:"note,omitempty"`
 	Path    *string            `json:"path,omitempty"`
@@ -9432,7 +9441,7 @@ type PolicyCreate struct {
 	// InstanceID Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
 	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, delegated quotas, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
 	Kind PolicyKind `json:"kind"`
 
 	// Note Why a protected policy exists.
@@ -9449,7 +9458,7 @@ type PolicyCreate struct {
 	Volume *string `json:"volume,omitempty"`
 }
 
-// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, delegated quotas, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
 type PolicyKind string
 
 // PolicyPage defines model for PolicyPage.
@@ -9692,8 +9701,13 @@ type ProposalChange struct {
 	// ParentID The new parent of a moved scope.
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
 	Policy   *PolicyCreate       `json:"policy,omitempty"`
+	Quota    *QuotaCreate        `json:"quota,omitempty"`
 
-	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.
+	// QuotaSubject What a proposed quota change concerns. The server fills it in and ignores what a request says. The limit and usage of an open proposal are current. A reader who may not see the scope path or the principal does not get them, and only a reader with `policy.manage` at the scope gets the usage.
+	QuotaSubject *QuotaSubject `json:"quotaSubject,omitempty"`
+	QuotaUpdate  *QuotaUpdate  `json:"quotaUpdate,omitempty"`
+
+	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, grant on an instance, or quota to change.
 	ResourceID  *openapi_types.UUID `json:"resourceId,omitempty"`
 	Restart     *AuditRestart       `json:"restart,omitempty"`
 	Restoration *ScopeRestoration   `json:"restoration,omitempty"`
@@ -9858,6 +9872,27 @@ type QuotaResourceUsage struct {
 	Unit     QuotaUnit     `json:"unit"`
 }
 
+// QuotaSubject What a proposed quota change concerns. The server fills it in and ignores what a request says. The limit and usage of an open proposal are current. A reader who may not see the scope path or the principal does not get them, and only a reader with `policy.manage` at the scope gets the usage.
+type QuotaSubject struct {
+	// CurrentLimit Absent for a new quota.
+	CurrentLimit *int64              `json:"currentLimit,omitempty"`
+	PrincipalID  *openapi_types.UUID `json:"principalId,omitempty"`
+
+	// PrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+	PrincipalKind *QuotaPrincipalKind `json:"principalKind,omitempty"`
+	PrincipalName *string             `json:"principalName,omitempty"`
+
+	// ProposedLimit Absent for a deletion.
+	ProposedLimit *int64 `json:"proposedLimit,omitempty"`
+
+	// Resource The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+	Resource  QuotaResource      `json:"resource"`
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	ScopePath *string            `json:"scopePath,omitempty"`
+	Unit      QuotaUnit          `json:"unit"`
+	Used      *int64             `json:"used,omitempty"`
+}
+
 // QuotaUnit defines model for QuotaUnit.
 type QuotaUnit string
 
@@ -9943,7 +9978,7 @@ type Requirement struct {
 	Approvals     int                 `json:"approvals"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, delegated quotas, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
 	Kind      PolicyKind `json:"kind"`
 	Mandatory bool       `json:"mandatory"`
 	Met       bool       `json:"met"`

@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -34,13 +35,14 @@ var proposals = view[client.Proposal]{
 var proposalDetails = view[client.Proposal]{
 	titles: []string{
 		"ID", "KIND", "STATE", "SUBMITTER", "REASON", "TICKETS", "DRAFT ID", "ACTION", "REVISION", "READY", "CONTENT",
-		"IMPACT",
+		"IMPACT", "QUOTA",
 	},
 	row: func(item client.Proposal) []string {
-		var action, ready, content, impact string
+		var action, ready, content, impact, quota string
 
 		if item.Change != nil {
 			action = string(item.Change.Action)
+			quota = describeSubject(item.Change.QuotaSubject)
 		}
 
 		if item.Readiness != nil {
@@ -52,10 +54,38 @@ var proposalDetails = view[client.Proposal]{
 		return []string{
 			item.ID.String(), string(item.Kind), string(item.State), item.Submitter.Name, item.Reason,
 			strings.Join(item.Tickets, " "), optional(item.DraftID), action, optional(item.Revision), ready, content,
-			impact,
+			impact, quota,
 		}
 	},
 	name: proposals.name,
+}
+
+// describeSubject summarises what a quota change concerns, leaving out what the reader may not see.
+func describeSubject(subject *client.QuotaSubject) string {
+	if subject == nil {
+		return ""
+	}
+
+	parts := []string{string(subject.Resource), "at " + cmp.Or(optional(subject.ScopePath), subject.ScopeID.String())}
+
+	if subject.PrincipalKind != nil {
+		name := cmp.Or(optional(subject.PrincipalName), optional(subject.PrincipalID), "hidden")
+		parts = append(parts, "for "+string(*subject.PrincipalKind)+" "+name)
+	}
+
+	if subject.CurrentLimit != nil {
+		parts = append(parts, "limit "+strconv.FormatInt(*subject.CurrentLimit, 10))
+	}
+
+	if subject.ProposedLimit != nil {
+		parts = append(parts, "proposed "+strconv.FormatInt(*subject.ProposedLimit, 10))
+	}
+
+	if subject.Used != nil {
+		parts = append(parts, "used "+strconv.FormatInt(*subject.Used, 10))
+	}
+
+	return strings.Join(parts, ", ")
 }
 
 var readinesses = view[client.ApprovalReadiness]{

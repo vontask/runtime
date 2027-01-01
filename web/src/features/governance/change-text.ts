@@ -1,5 +1,6 @@
 import type {Permission, Place} from "@/api/access";
 import type {Schema} from "@/api/client";
+import {quotaResourceLabel, quotaValue} from "@/features/quotas/quota-text";
 import {nameRole} from "@/features/settings/roles";
 
 import {POLICY_KINDS} from "./policy-text";
@@ -23,6 +24,26 @@ export interface Directory {
 
 function describeRetention(days: number | undefined): string {
     return days === undefined ? "Keep audit records for good" : `Keep audit records for ${days} days`;
+}
+
+/** Names a quota change, where a proposal's subject says what a change of an existing quota concerns. */
+function describeQuota(change: Change, directory: Directory): string {
+    const {action, quota, quotaSubject} = change;
+    const scopeId: string | undefined = quota?.scopeId ?? quotaSubject?.scopeId;
+    const resource: Schema<"QuotaResource"> | undefined = quota?.resource ?? quotaSubject?.resource;
+    const place: string = directory.nameScope(scopeId) ?? quotaSubject?.scopePath ?? HIDDEN_SCOPE;
+    const named: string = resource === undefined ? "a" : `the ${quotaResourceLabel(resource).toLowerCase()}`;
+
+    if (action === "quota.create") {
+        const limit: string = quota === undefined || quotaSubject === undefined
+            ? ""
+            : ` of ${quotaValue(quotaSubject.unit, quota.limit)}`;
+
+        return `Add ${resource === undefined ? "a" : `the ${quotaResourceLabel(resource).toLowerCase()}`} `
+            + `quota${limit} on ${place}`;
+    }
+
+    return `${action === "quota.update" ? "Change" : "Delete"} ${named} quota on ${place}`;
 }
 
 /** Names an administrative change as an instruction, so it reads the same in a list, a heading, and a dialog. */
@@ -120,6 +141,10 @@ export function describeChange(change: Change, directory: Directory): string {
             return "Remove access to one instance";
         case "instance_access.approve":
             return "Approve access to included instances";
+        case "quota.create":
+        case "quota.update":
+        case "quota.delete":
+            return describeQuota(change, directory);
     }
 }
 
@@ -169,6 +194,13 @@ export function readDemand(change: Change, {findPolicy, findGrant, findUsed}: Di
             const used: string | undefined = findUsed(resourceId);
 
             return {permission: "scope.manage", place: used === undefined ? undefined : {scopeId: used}};
+        }
+        case "quota.create":
+        case "quota.update":
+        case "quota.delete": {
+            const scopeId: string | undefined = change.quota?.scopeId ?? change.quotaSubject?.scopeId;
+
+            return {permission: "policy.manage", place: scopeId === undefined ? undefined : {scopeId}};
         }
         case "retention.update":
         case "content_retention.update":

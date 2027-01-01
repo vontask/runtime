@@ -210,6 +210,8 @@ with the CLI, without either using an undocumented endpoint.
 - [x] Reviewer requirements, separation of duties, and automatic approval invalidation
 - [x] Separate deployment approval
 - [x] Approval for policy, grant, and audit-setting changes
+- [x] Approval for creating, changing, and deleting delegated quotas under administration policies. **Verified:**
+  governance and web unit tests, and the proposal and request screens
 - [x] Audited emergency override
 - [x] External approvals through the API, events, and webhooks
 - [x] Policies, proposals, approvals, and audit history in the CLI

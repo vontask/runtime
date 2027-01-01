@@ -253,9 +253,10 @@ func New(
 	collections := groups.NewHandler(pool, members)
 	batches := bulk.NewHandler(pool, agents, logger)
 
+	limits := quotas.NewHandler(pool, gate)
 	rulers := governance.NewHandler(pool, governance.Options{
 		Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
-		Destinations: destinations, Webhooks: listeners, Content: content, Groups: collections,
+		Destinations: destinations, Webhooks: listeners, Content: content, Groups: collections, Quotas: limits,
 	})
 
 	live = loop.NewHandler(pool, loop.Options{
@@ -321,7 +322,7 @@ func New(
 		loopHandler:         live,
 		workflowsHandler:    workflowHandler,
 		panelImportsHandler: panelImports,
-		quotasHandler:       quotas.NewHandler(pool),
+		quotasHandler:       limits,
 		protectionsHandler:  protections.NewHandler(pool),
 	}
 

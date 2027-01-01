@@ -7,6 +7,7 @@ import {useWorkspace} from "@/app/workspace";
 import {RetentionPreview} from "@/features/assets/retention-preview";
 import {countDays, describeLimits} from "@/features/assets/retention-text";
 import {countNoun, describeRule} from "@/features/groups/group-text";
+import {quotaPrincipal, quotaResourceLabel, quotaValue} from "@/features/quotas/quota-text";
 import {INCLUDED_TEXT} from "@/features/settings/grant-effects";
 import {labelPermission, labelRole, ROLES} from "@/features/settings/roles";
 
@@ -39,6 +40,40 @@ function InstanceName({instanceId}: {readonly instanceId: string}): ReactElement
     return <code className="font-mono text-code">{data?.name ?? instanceId}</code>;
 }
 
+interface QuotaProps {
+    readonly subject: Schema<"QuotaSubject">;
+    readonly action: Schema<"ProposalAction">;
+    readonly open: boolean;
+    readonly directory: Directory;
+}
+
+function QuotaFacts({subject, action, open, directory}: QuotaProps): ReactElement {
+    const {resource, unit, scopeId, scopePath, principalKind, principalId, principalName} = subject;
+    const {currentLimit, proposedLimit, used} = subject;
+
+    // A reader who may not learn the principal still learns that the quota is not for everyone.
+    const principal: string = principalKind !== undefined && principalId === undefined
+        ? `One ${principalKind} you cannot see`
+        : quotaPrincipal(principalKind, principalId, principalName);
+
+    return (
+        <dl className="border-t border-edge">
+            <Fact label="Resource">{quotaResourceLabel(resource)}</Fact>
+            <Fact label="Where">{directory.nameScope(scopeId) ?? scopePath ?? "A scope you cannot see"}</Fact>
+            <Fact label="Who">{principal}</Fact>
+            {currentLimit !== undefined && (
+                <Fact label={open ? "Limit now" : "Limit before"}>{quotaValue(unit, currentLimit)}</Fact>
+            )}
+            <Fact label={open ? "Would be" : "Asked for"}>
+                {action === "quota.delete" || proposedLimit === undefined
+                    ? "No limit from this quota"
+                    : quotaValue(unit, proposedLimit)}
+            </Fact>
+            {used !== undefined && <Fact label="In use">{quotaValue(unit, used)}</Fact>}
+        </dl>
+    );
+}
+
 interface FactsProps {
     readonly change: Schema<"ProposalChange">;
     readonly directory: Directory & {readonly names: PersonNames};
@@ -54,6 +89,10 @@ export function ChangeFacts({change, directory, open}: FactsProps): ReactElement
     const {names, nameScope, nameContainer, nameSubject, findPolicy, findGrant, findRole} = directory;
     const held: Schema<"Policy"> | undefined = policy === undefined ? findPolicy(resourceId) : undefined;
     const access: Schema<"GrantCreate"> | Schema<"Grant"> | undefined = grant ?? findGrant(resourceId);
+
+    if (action.startsWith("quota.") && change.quotaSubject !== undefined) {
+        return <QuotaFacts subject={change.quotaSubject} action={action} open={open} directory={directory} />;
+    }
 
     if (action === "policy.create" && policy !== undefined) {
         return (

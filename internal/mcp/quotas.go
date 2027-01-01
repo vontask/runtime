@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/oapi-codegen/runtime/types"
@@ -62,12 +63,30 @@ func (link *bridge) quotas() {
 	register(link, "manage_quotas",
 		"Create a quota at a scope for everyone or one principal, change its limit, or remove it. The server "+
 			"requires policy.manage at the quota's scope and records each change in the audit log. Only manage "+
-			"quotas when the user asked you to.",
+			"quotas when the user asked you to. An administration policy can require approval for every one of "+
+			"these changes, which is then made through a proposal.",
 		replaces, choices[quotaManageInput](map[string][]string{
 			"action":        {"set", "update", "delete"},
 			"principalKind": {"user", "token"},
 			"resource":      quotaResources,
-		}), bounded(link, link.manageQuotas))
+		}), bounded(link, func(ctx context.Context, input quotaManageInput) (report, error) {
+			result, err := link.manageQuotas(ctx, input)
+
+			return result, explainQuota(err)
+		}))
+}
+
+// explainQuota says how an approval of a quota change is obtained, which the general advice does not cover.
+func explainQuota(err error) error {
+	var refused *refusal
+
+	if errors.As(err, &refused) && refused.Code == "approval_required" {
+		refused.Next = "An administration policy requires approval. Do not retry directly. Ask the person to propose " +
+			"the change in the dashboard or with runtime proposal request, using the action quota.create, " +
+			"quota.update, or quota.delete. Reviewers then approve it with decide, and publish_proposal applies it."
+	}
+
+	return err
 }
 
 func quotaPrincipal(kindValue, idValue string) (*client.QuotaPrincipalKind, *types.UUID, error) {

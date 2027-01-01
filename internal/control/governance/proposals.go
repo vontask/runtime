@@ -19,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/quotas"
 )
 
 const describeProposal = `
@@ -129,6 +130,14 @@ func (handler *Handler) ListProposals(
 	items := make([]generated.Proposal, len(records))
 
 	for index, record := range records {
+		open := record.State == generated.ProposalOpen
+
+		if err := quotas.Present(ctx, handler.pool, workspace, record.Change, open); err != nil {
+			httpapi.Fail(w, r, err)
+
+			return
+		}
+
 		items[index] = record.Proposal
 	}
 
@@ -259,6 +268,9 @@ func (handler *Handler) submitProposal(
 
 	// The trial run holds the caller to every permission and check of the change itself.
 	if body.Change != nil {
+		// Only the server says what a quota change concerns.
+		body.Change.QuotaSubject = nil
+
 		change, err := handler.rehearseChange(ctx, workspace, *body.Change)
 
 		if err != nil {
@@ -274,6 +286,12 @@ func (handler *Handler) submitProposal(
 		kind = generated.ProposalAdministration
 		place = change.Places[0]
 		demanded, err = handler.demandChange(ctx, change)
+
+		if err != nil {
+			return uuid.Nil, err
+		}
+
+		body.Change.QuotaSubject, err = quotas.Snapshot(ctx, handler.pool, workspace, *body.Change)
 
 		if err != nil {
 			return uuid.Nil, err
@@ -846,6 +864,12 @@ func (handler *Handler) performChange(
 		err = handler.members.RemoveInstanceGrant(ctx, tx, workspace, resource)
 	case change.Action == generated.ActionInstanceAccessApprove && change.Approval != nil:
 		_, err = handler.members.ApproveRequests(ctx, tx, workspace, *change.Approval)
+	case change.Action == generated.ActionQuotaCreate && change.Quota != nil:
+		_, err = handler.limits.AddQuota(ctx, tx, workspace, *change.Quota)
+	case change.Action == generated.ActionQuotaUpdate && change.QuotaUpdate != nil:
+		_, err = handler.limits.ChangeQuota(ctx, tx, workspace, resource, *change.QuotaUpdate)
+	case change.Action == generated.ActionQuotaDelete:
+		err = handler.limits.RemoveQuota(ctx, tx, workspace, resource)
 	default:
 		err = fault.Invalid("The change lacks a property that its action needs.")
 	}
@@ -879,6 +903,14 @@ func (handler *Handler) respondProposal(
 		}
 
 		found.Readiness = &examined.readiness
+	}
+
+	open := found.State == generated.ProposalOpen
+
+	if err := quotas.Present(ctx, handler.pool, workspace, found.Change, open); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
 	}
 
 	httpapi.Respond(w, r, status, found.Proposal)

@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 import {api, collect, settle, unwrap, type Schema} from "@/api/client";
 import {membersQuery, tokensQuery} from "@/api/queries";
 import {useWorkspace, type Workspace} from "@/app/workspace";
+import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input, Select} from "@/ui/field";
@@ -277,17 +278,19 @@ function CreateDialog({scopes, onClose}: CreateProps): ReactElement {
     const validLimit = Number.isSafeInteger(parsed) && parsed >= 0;
     const validPrincipal = principalKind === "" || principalId !== "";
 
+    const body: Schema<"QuotaCreate"> = {
+        scopeId,
+        resource,
+        limit: parsed,
+        ...(principalKind === ""
+            ? {}
+            : {principalKind: principalKind as Schema<"QuotaPrincipalKind">, principalId}),
+    };
+
     const mutation = useMutation({
         mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/quotas", {
             params: {path: {workspaceId: id}},
-            body: {
-                scopeId,
-                resource,
-                limit: parsed,
-                ...(principalKind === ""
-                    ? {}
-                    : {principalKind: principalKind as Schema<"QuotaPrincipalKind">, principalId}),
-            },
+            body,
         })),
         onSuccess: async () => {
             announce("Quota created");
@@ -301,6 +304,16 @@ function CreateDialog({scopes, onClose}: CreateProps): ReactElement {
         : principalKind === "token"
             ? (tokens.data ?? []).map(token => ({id: token.id, name: token.name}))
             : [];
+
+    if (needsApproval(mutation.error)) {
+        return (
+            <ProposeDialog
+                subject={{kind: "change", change: {action: "quota.create", quota: body}}}
+                refusal={mutation.error}
+                onClose={onClose}
+            />
+        );
+    }
 
     return (
         <Dialog open title="New quota" onClose={onClose}>
@@ -387,6 +400,11 @@ function CreateDialog({scopes, onClose}: CreateProps): ReactElement {
     );
 }
 
+/** Names the quota in the proposal dialog. The server replaces it with its own description. */
+function describeSubject({resource, unit, scopeId, scopePath}: Quota): Schema<"QuotaSubject"> {
+    return {resource, unit, scopeId, scopePath};
+}
+
 interface EditProps {
     readonly quota: Quota;
     readonly onClose: () => void;
@@ -411,6 +429,21 @@ function EditDialog({quota, onClose}: EditProps): ReactElement {
             await client.invalidateQueries({queryKey: [id, "quota"]});
         },
     });
+
+    if (needsApproval(mutation.error)) {
+        return (
+            <ProposeDialog
+                subject={{kind: "change", change: {
+                    action: "quota.update",
+                    resourceId: quota.id,
+                    quotaUpdate: {limit: parsed},
+                    quotaSubject: describeSubject(quota),
+                }}}
+                refusal={mutation.error}
+                onClose={onClose}
+            />
+        );
+    }
 
     const summary = `${quotaScope(quota.scopePath)} - `
         + quotaPrincipal(quota.principalKind, quota.principalId, quota.principalName);
@@ -471,6 +504,20 @@ function RemoveDialog({quota, onClose}: RemoveProps): ReactElement {
             await client.invalidateQueries({queryKey: [id, "quota"]});
         },
     });
+
+    if (needsApproval(mutation.error)) {
+        return (
+            <ProposeDialog
+                subject={{kind: "change", change: {
+                    action: "quota.delete",
+                    resourceId: quota.id,
+                    quotaSubject: describeSubject(quota),
+                }}}
+                refusal={mutation.error}
+                onClose={onClose}
+            />
+        );
+    }
 
     return (
         <Dialog open title="Remove this quota?" onClose={onClose}>

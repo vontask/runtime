@@ -1705,6 +1705,18 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByRole("dialog")).toBeVisible();
         },
     },
+    {
+        name: "quota-approval",
+        path: `${base}/settings/quotas`,
+        overrides: {
+            [`DELETE quotas/${uuid("quota/groups")}`]: refuse(403, "approval_required", "A policy requires approval."),
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Delete Groups quota"}).click();
+            await page.getByRole("button", {name: "Remove quota"}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
     {name: "members", path: `${base}/settings/members`},
     {name: "tokens", path: `${base}/settings/tokens`},
     {name: "workspace", path: `${base}/settings/workspace`},
@@ -2029,6 +2041,15 @@ const SCREENS: readonly Screen[] = [
             [`proposals/${uuid("proposal/grant")}/decisions`]: {
                 items: [{...data.submission, at: data.moveProposal.createdAt}],
             },
+        },
+    },
+    {
+        name: "proposal-quota",
+        path: `${base}/proposals/${uuid("proposal/quota")}`,
+        overrides: {
+            ...GOVERNED,
+            [`proposals/${uuid("proposal/quota")}`]: data.quotaProposal,
+            [`proposals/${uuid("proposal/quota")}/decisions`]: {items: [data.submission]},
         },
     },
     {
