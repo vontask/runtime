@@ -4,6 +4,7 @@ import (
 	"container/list"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -251,7 +252,7 @@ func (r *Runtime) Open(ctx context.Context, source []byte, limits Limits) (*Modu
 			select {
 			case <-call.done:
 				if call.err != nil {
-					if KindOf(call.err) == KindCancelled && ctx.Err() == nil {
+					if leaderContextFailure(call.err) && ctx.Err() == nil {
 						continue
 					}
 
@@ -275,6 +276,17 @@ func (r *Runtime) Open(ctx context.Context, source []byte, limits Limits) (*Modu
 
 		return r.newModule(entry, normalized), nil
 	}
+}
+
+func leaderContextFailure(err error) bool {
+	kind := KindOf(err)
+	if kind == KindCancelled {
+		return true
+	}
+
+	var typed *Error
+
+	return kind == KindDeadline && errors.As(err, &typed) && typed.Op == "invoke"
 }
 
 func (r *Runtime) compileOnce(
