@@ -228,6 +228,9 @@ type verdict struct {
 	// closed ends the row's hold on its path.
 	closed bool
 
+	// remains is true when the row goes on at once about the keys that were left out.
+	remains bool
+
 	// decided is true when a person chose this.
 	decided bool
 }
@@ -285,7 +288,7 @@ func moveChange(ctx context.Context, tx pgx.Tx, change change, verdict verdict) 
 	}
 
 	// Whatever still waits for a publication is erased with the change that brought it.
-	if verdict.closed || !slices.Contains(openStates, verdict.state) {
+	if verdict.closed || (!verdict.remains && !slices.Contains(openStates, verdict.state)) {
 		if _, err := tx.Exec(ctx, "DELETE FROM secret_stages WHERE change_id = $1", change.ID); err != nil {
 			return false, fmt.Errorf("erase staged secrets: %w", err)
 		}

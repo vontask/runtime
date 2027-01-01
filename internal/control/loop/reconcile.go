@@ -437,10 +437,11 @@ func (handler *Handler) absorbDraft(ctx context.Context, tx pgx.Tx, target targe
 			continue
 		}
 
+		next.remains = next.state == generated.LoopPublished && len(change.Conflicts) > 0 && change.Current
 		moves = append(moves, move{change: change, verdict: next})
 
 		// The keys that were left out are still undecided, so the change goes on as a conflict about them.
-		if next.state == generated.LoopPublished && len(change.Conflicts) > 0 && change.Current {
+		if next.remains {
 			moves = append(moves, change.continueWith(next, deref(change.Reason), change.Conflicts))
 		}
 	}

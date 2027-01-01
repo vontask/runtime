@@ -286,14 +286,13 @@ placed using only public interfaces.
   control plane decides about what agents report. The dashboard lists policies but cannot create or edit them
 - [x] Baselines and change detection on the agent, with restoration that backs up the live file first
 - [x] Inbound application of published configuration without a restart
-- [ ] **Partial:** Live edits returned as scoped patches with provenance. Agents report them, and the control plane
-  publishes or proposes them as patches that keep inheritance. No test covers both together yet
+- [x] Live edits returned as scoped patches with provenance
 - [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
-  and secrets are withheld. The control plane examines what it receives once more. Agents send nothing yet
+  and secrets are withheld. The control plane examines what it receives once more. No test of both covers every format
 - [ ] **Partial:** Ownership when several instances edit one resource. Equal edits count once and different ones are a
-  conflict, but agents report none yet
+  conflict. No test with several running agents exists yet
 - [ ] **Partial:** Conflict, churn, oscillation, and destructive-change protection. All of it works in the control plane
-  and suspends live application as well. Agents do not report changes or losses yet
+  and suspends live application as well. No test with a running agent exists yet
 - [ ] **Partial:** Observable decisions and deferred changes. The API, CLI, MCP server, events, and metrics show them and
   people can decide. The dashboard does not yet
 - [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
@@ -301,7 +300,9 @@ placed using only public interfaces.
 - [ ] Automatic adoption of new files where policy asks for it
 - [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works and policy bundles ask for it, but
   agents do not act on bundles yet, and no Loop change or discovered file requests an upload
-- [ ] Adoption of detected credentials as secrets, with references left in the configuration
+- [ ] **Partial:** Adoption of detected credentials as secrets, with references left in the configuration. Policies with
+  `credentials: adopt` do it for structured and dedicated files, from a running agent to the published revision. People
+  cannot yet adopt, map, or except a single withheld credential
 
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or
 recorded as intentionally different, and simulated concurrent edits converge without publishing a secret.

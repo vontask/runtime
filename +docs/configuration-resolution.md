@@ -33,7 +33,8 @@ A workload entry can pin a version of a template, whose content then lies beneat
 - **Asset.** Behaves like a file whose bytes are one exact version of an asset, as `asset-storage.md` describes. It is
   never a template.
 - **Patch.** Changes the structured document produced by earlier layers. A patch with nothing beneath it fails with
-  `patch_without_base`, and one on an asset fails with `patch_on_asset`.
+  `patch_without_base`, and one on an asset fails with `patch_on_asset`. With `template: true`, it makes a template of a
+  file that is none. Inherited text that looks like a reference is escaped first, so only the patch adds references.
 - **Exclusion.** Removes the inherited file at that path. A more specific layer may add the path again.
 - **Variable.** Defines one name as a literal or a secret reference. The most specific definition replaces the whole
   definition, including its source.

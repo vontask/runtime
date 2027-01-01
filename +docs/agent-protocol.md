@@ -178,7 +178,9 @@ The capability `loop` says that the agent acts on `loop` policies. It sends the 
   an observation of their own, which names the release they were made against.
 - The agent keeps a change until the answer acknowledges its path and digest. Anything else is sent again.
 - The agent answers a `secrets` request in its bundle with `POST /agent/v1/secrets`. If it cannot deliver the value, it
-  reads the file again after a minute and never stores the value. A refusal by the server ends the request.
+  reads the file again after a minute and never stores the value. A refusal by the server ends the request. The server
+  answers 204, also when an answer is repeated, 404 when nothing current matches it, and 422 for a value that is empty,
+  longer than 64 KiB, or not text.
 
 A report also carries the latest measurement of the machine and of each instance, with its age instead of its time for
 the same reason. A provider that can measure its instances implements `Metered`. Anything it cannot measure is left out,

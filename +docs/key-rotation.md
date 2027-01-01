@@ -50,6 +50,8 @@ and someone who trusted the old public key can follow an export to the new one.
 4. Wait until `runtime master-key list` shows the old key as `retired`. The usage counts show what is left.
 5. Remove the old key from every file.
 
+Credentials that Loop has staged for a publication move to the new key as well and count as secret versions.
+
 Keep the old key for as long as you keep any database backup made before it retired. Restoring such a backup needs it.
 
 ## Lost master keys

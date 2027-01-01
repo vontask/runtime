@@ -1,6 +1,7 @@
 package loop_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/hex"
@@ -20,7 +21,11 @@ import (
 	runner "github.com/vontask/runtime/internal/agent"
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/control/loop"
+	"github.com/vontask/runtime/internal/control/secrets"
+	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/ledger"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
@@ -175,7 +180,8 @@ func (f *fixture) conceals(t *testing.T, value string) {
 
 	// The policy bundle is stored as bytes, whose text form is hexadecimal and was covered above. Responses are not.
 	for _, path := range []string{
-		"/loop/changes", "/loop/events", "/audit", "/drafts", "/proposals", "/revisions", "/secrets", "/entries",
+		"/loop/changes", "/loop/events", "/audit", "/drafts", "/proposals", "/revisions", "/secrets",
+		"/scopes/" + f.app.String() + "/entries",
 	} {
 		response, err := json.Marshal(expect[any](t, f.root, 200, get, f.prefix+path, nil))
 
@@ -513,7 +519,10 @@ func TestUnsafeCredentialsStayWithheld(t *testing.T) {
 
 	f.deliver(t, 0, f.wanted(t, 0)[0].Request, `Tr0ub4\x64or`)
 
-	found := f.reach(t, change.ID, generated.LoopHeld, "")
+	f.reach(t, change.ID, generated.LoopHeld, "")
+	f.settled(t)
+
+	found := f.reach(t, change.ID, generated.LoopHeld, "credential_unsupported")
 
 	if strings.Contains(*found.Message, "Tr0ub4") || len(f.secrets(t)) != 0 {
 		t.Errorf("change %+v", found)
@@ -524,15 +533,56 @@ func TestUnsafeCredentialsStayWithheld(t *testing.T) {
 	}
 }
 
-// Only a policy that is limited to an environment may adopt, and only whoever may write secrets there may say so.
-func TestAdoptionNeedsALimitAndPermission(t *testing.T) {
-	f := newFixture(t)
-	body := object{"kind": "loop", "scopeId": f.app, "settings": object{
-		"mandatory": false, "approvals": 0, "separateAuthors": false, "separatePublisher": false,
-		"loop": object{"mode": "direct", "credentials": "adopt"},
-	}}
+// A staged value moves to a new master key like every other one, and can still be published afterwards.
+func TestStagedCredentialsFollowTheMasterKey(t *testing.T) {
+	first, second := bytes.Repeat([]byte{1}, 32), bytes.Repeat([]byte{2}, 32)
+	f := newFixture(t, func(configured *settings.Settings) {
+		configured.Masters = func() ([][]byte, error) { return [][]byte{first, second}, nil }
+	})
+	signer, err := ledger.NewSigner(second)
 
-	refuse(t, f.root, "invalid_request", post, f.prefix+"/policies", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f.adopt(t, generated.LoopProposal)
+
+	change := f.credential(t, 0, "config.yml", mail, "mail", "password")
+
+	f.deliver(t, 0, f.wanted(t, 0)[0].Request, planted)
+
+	proposed := f.reach(t, change.ID, generated.LoopProposed, "")
+	id := signer.Key().ID
+
+	if query[int](t, f, "SELECT count(*) FROM secret_stages WHERE key_id <> $1", id) != 1 {
+		t.Fatal("the credential is not encrypted with the first key")
+	}
+
+	expect[any](t, f.root, 200, post, "/master-keys/"+id+"/activation", object{"reason": "test"})
+
+	// The server looks for work only now and then, so another one does it here.
+	logger := slog.New(slog.DiscardHandler)
+	ring, err := keyring.New(f.control.Pool, func() ([][]byte, error) { return [][]byte{first, second}, nil }, logger)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ring.Adopt(secrets.RecordRetirement, secrets.NewVault(ring).Holding(f.control.Pool, secrets.Stages, logger))
+
+	if err := ring.Renew(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if query[int](t, f, "SELECT count(*) FROM secret_stages WHERE key_id = $1", id) != 1 {
+		t.Fatal("the staged credential keeps the old key")
+	}
+
+	expect[any](t, f.root, 200, post, f.prefix+"/proposals/"+proposed.ProposalID.String()+"/publish", nil)
+
+	if found := f.secrets(t); len(found) != 1 || f.reveal(t, found[0]) != planted {
+		t.Errorf("secrets %+v", found)
+	}
 }
 
 // A real agent finds a password that somebody wrote into a live file, delivers it when it is asked, and the reference
@@ -620,6 +670,12 @@ func TestAgentDeliversLiveCredentials(t *testing.T) {
 	if content := f.build(t)["settings.yml"]; !strings.Contains(content, "${settings.database.password}") ||
 		!strings.Contains(content, "host: db") {
 		t.Errorf("file %s", content)
+	}
+
+	entry := f.entry(t, "settings.yml", &f.preview)
+
+	if !strings.HasPrefix(entry, `{"operations":`) || strings.Contains(entry, "motd") {
+		t.Errorf("the environment does not inherit the rest of the file: %s", entry)
 	}
 
 	if strings.Contains(output.String(), planted) {

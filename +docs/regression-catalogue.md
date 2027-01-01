@@ -1058,6 +1058,8 @@ takes over a variable that happens to have the same name.
 
 **Contract:** [Adopting credentials](sensitive-values.md#adopting-credentials)
 
+**Covered by:** `TestTakenNamesGetASuffix` and `TestChangedCredentialsRotateTheirSecret` in `internal/control/loop`
+
 ### RC-SEN-06
 
 **Disposition:** introduce. A new secret version reaches running applications before its proposal is approved.
@@ -1065,6 +1067,9 @@ takes over a variable that happens to have the same name.
 **Required:** Stage the version and create it only in the transaction that publishes the change.
 
 **Contract:** [Adopting credentials](sensitive-values.md#adopting-credentials)
+
+**Covered by:** `TestProposedCredentialsStayStaged`, `TestReplacedCredentialsAreErased`, and
+`TestLiveCredentialsBecomeSecrets` in `internal/control/loop`
 
 ### RC-SEN-07
 
