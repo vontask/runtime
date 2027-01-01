@@ -78,12 +78,11 @@ func (f *fixture) underReview(t *testing.T) (generated.LoopChange, uuid.UUID) {
 func (f *fixture) attached(t *testing.T, change, draft uuid.UUID) {
 	t.Helper()
 
-	found := f.reach(t, change, generated.LoopProposed, "")
-
+	f.reach(t, change, generated.LoopProposed, "")
 	f.become(t, 0, stray, generated.AdoptionProposed, "")
 	f.settled(t)
 
-	if found = f.change(t, change); found.DraftID == nil || *found.DraftID != draft || found.ProposalID == nil {
+	if found := f.change(t, change); found.DraftID == nil || *found.DraftID != draft || found.ProposalID == nil {
 		t.Errorf("the edit is %s in draft %v of proposal %v, want draft %s", found.State, found.DraftID, found.ProposalID, draft)
 	}
 
