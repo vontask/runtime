@@ -438,7 +438,9 @@ func TestFileTransfersStayInside(t *testing.T) {
 
 	if err != nil && runtime.GOOS == "windows" {
 		// Windows lets everyone create junctions, but not symbolic links.
-		err = exec.CommandContext(t.Context(), "cmd", "/c", "mklink", "/J", node.path("link"), outside).Run()
+		target := filepath.FromSlash(outside)
+
+		err = exec.CommandContext(t.Context(), "cmd", "/c", "mklink", "/J", node.path("link"), target).Run()
 	}
 
 	check(t, err)

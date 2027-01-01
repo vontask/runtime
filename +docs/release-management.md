@@ -29,7 +29,12 @@ The tag runs the whole of continuous integration first. It then produces:
 - A **draft** GitHub pre-release holding the files.
 
 Images are pushed before anyone reviews the draft. Publishing the draft is a manual step after its contents and
-[roadmap](../ROADMAP.md) claims have been checked for that exact commit.
+[roadmap](../ROADMAP.md) claims have been checked for that exact commit. The release notes repeat the breaking changes
+from `api/breaking.yaml` and name what is deprecated.
+
+After publishing, run `task contract:accept` on `main` and commit the result, so that later changes to the API are
+compared with this version. `api-compatibility.md` explains the check. Changes that reached `main` after the tag have to
+be left out: run the task on the tagged commit, copy the two files, and acknowledge again what later commits break.
 
 ## Failed releases
 

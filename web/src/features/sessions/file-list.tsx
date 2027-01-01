@@ -204,7 +204,7 @@ function FileRow({place, entry, marked, onMark, onAct}: RowProps): ReactElement 
     const {access, folder, volume, download} = place;
     const {name, kind, size, modifiedAt, drifted, rendered} = entry;
     const path: string = joinPath(folder, name);
-    const downloadable: boolean = kind === "file" && (!rendered || access.reveal);
+    const downloadable: boolean = kind === "file" && (!rendered || (access.reveal && entry.preview === undefined));
     const offered: boolean = downloadable || kind === "folder" || access.write;
 
     return (

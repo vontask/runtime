@@ -96,7 +96,8 @@ func readInstanceGrants(
 ) ([]generated.InstanceGrant, error) {
 	statement := `
 		SELECT g.id, a.id, a.name, a.application_id, a.environment_id, g.role, g.role_id, c.name, g.created_at,
-			g.subject_id, CASE WHEN g.user_id IS NULL THEN 'token' ELSE 'user' END, coalesce(u.name, t.name)
+			g.subject_id, CASE WHEN g.user_id IS NULL THEN 'token' ELSE 'user' END, coalesce(u.name, t.name),
+			coalesce(c.permissions, ARRAY[g.role])
 		FROM instance_grants g JOIN instances a ON a.id = g.instance_id
 		LEFT JOIN users u ON u.id = g.user_id LEFT JOIN tokens t ON t.id = g.token_id
 		LEFT JOIN roles c ON c.id = g.role_id
@@ -106,11 +107,15 @@ func readInstanceGrants(
 	scan := func(row pgx.CollectableRow) (grant generated.InstanceGrant, err error) {
 		instance := &grant.Instance
 
+		var authority []string
+
 		err = row.Scan(
 			&grant.ID, &instance.InstanceID, &instance.Name, &instance.ApplicationID, &instance.EnvironmentID,
 			&grant.Role, &grant.RoleID, &grant.RoleName, &grant.CreatedAt, &grant.Subject.ID, &grant.Subject.Kind,
-			&grant.Subject.Name,
+			&grant.Subject.Name, &authority,
 		)
+
+		grant.Warnings = warnings(access.Shareable(authority))
 
 		return grant, err
 	}

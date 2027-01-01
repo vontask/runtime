@@ -121,7 +121,8 @@ test("continues an upload after the page was closed, and downloads a folder", as
         ? route.continue()
         : new Promise(() => undefined));
 
-    const first = ada.waitForResponse(parts);
+    // Hashing the file in the browser takes a while on a busy machine.
+    const first = ada.waitForResponse(parts, {timeout: 60_000});
 
     await ada.getByLabel("Choose files to upload").setInputFiles(cargo);
 

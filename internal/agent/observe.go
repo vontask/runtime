@@ -20,8 +20,8 @@ const (
 	freight = 2 << 20
 )
 
-// identify returns a value that differs when a summary says something new.
-func identify(summary protocol.Observation) string {
+// label returns a value that differs when a summary says something new.
+func label(summary protocol.Observation) string {
 	summary.At = time.Time{}
 	summary.Changes = nil
 	summary.Settled = nil
@@ -180,7 +180,7 @@ func (agent *Agent) gather(item *instance) (parcelled, bool) {
 		return parcelled{}, false
 	}
 
-	next := parcelled{item: item, summary: identify(watch.summary)}
+	next := parcelled{item: item, summary: label(watch.summary)}
 	releases := make(map[string][]string)
 
 	for _, key := range slices.Sorted(maps.Keys(watch.past)) {
@@ -368,7 +368,7 @@ func (agent *Agent) settle(ctx context.Context, next parcelled, accepted []proto
 		return false, err
 	}
 
-	outstanding := next.partial || len(watch.past) > 0 || identify(watch.summary) != next.summary
+	outstanding := next.partial || len(watch.past) > 0 || label(watch.summary) != next.summary
 
 	for _, track := range watch.tracks {
 		outstanding = outstanding || track.outstanding()

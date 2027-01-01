@@ -77,6 +77,9 @@ tasks, and CI runs every suite on `main`.
 - [x] Impact-based authorisation for shared configuration
 - [x] Workspace isolation enforced by queries and by database constraints
 - [x] Custom roles and separate control of mandatory configuration
+- [ ] **Partial:** Separate permissions for secret metadata, use, management, disclosure, and declassification.
+  Conversion, intake exceptions, and detection rules still need to enforce declassification
+- [x] Warnings on roles and grants that can let people run code with application credentials
 - [x] Single sign-on through OpenID Connect
 - [x] Second factor for password accounts, and recovery of a lost password or factor
 - [x] API tokens limited to chosen network addresses
@@ -218,6 +221,7 @@ needs no additional steps.
 - [x] Versioned asset references in releases
 - [x] Integrity verification and bounded agent caches
 - [x] Reachability-based garbage collection with a grace period
+- [x] Live files of an instance uploaded as assets at the server's request, resumable and searched for secrets first
 
 **Complete when** a multi-gigabyte release deploys without passing through the control plane, and collection under
 concurrent publication never removes a reachable object.
@@ -259,15 +263,17 @@ release that never becomes ready stops within its configured limits.
 
 ## 12. Telemetry and external automation
 
-- [ ] Documented OpenAPI contract with structured errors and pagination
+- [x] Documented OpenAPI contract with structured errors and pagination, which every server returns
 - [x] Resumable event stream
 - [x] Capacity, reservations, pending demand, constraints, and machine health for external provisioners
 - [x] Signed webhooks with event identity, retry, delivery history, and secret rotation
 - [ ] Email notices for events a person chooses
 - [x] Prometheus metrics for the control plane and agents
 - [x] CPU, memory, disk, and network use per instance and machine, explicitly unknown where a provider cannot measure it
-- [ ] Custom application metrics with unit, source, time, and freshness
-- [ ] API compatibility policy and generated SDKs
+- [x] Custom application metrics with unit, source, time, and freshness, summarised over applications, groups, and workspaces
+- [x] API compatibility policy, and a check that names breaking changes since the last published contract
+- [x] Go SDK with structured errors, page iteration, idempotency keys, and repetition of safe requests
+- [ ] **Partial:** TypeScript SDK. Types can be generated from the contract of a server, but there is no package
 - [ ] Reference external provisioner
 
 **Complete when** the reference provisioner can detect unmet demand, enrol a machine, and see the pending instance
@@ -279,7 +285,7 @@ placed using only public interfaces.
   policies, their combination, and their management through the API and CLI work, and agents apply the drift actions.
   The dashboard lists policies but cannot create or edit them, and the server does not act on `mode` yet
 - [x] Baselines and change detection on the agent, with restoration that backs up the live file first
-- [ ] Inbound application of published configuration without a restart
+- [x] Inbound application of published configuration without a restart
 - [ ] Live edits returned as scoped patches with provenance
 - [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
   and secrets are withheld. Nothing is sent or published yet
@@ -289,7 +295,8 @@ placed using only public interfaces.
 - [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
 - [ ] Reviewed adoption of discovered files
 - [ ] Automatic adoption of new files where policy asks for it
-- [ ] Changed and discovered binaries in asset storage
+- [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works, and agents
+  offer the files that their policy bundle asks for, but no Loop change or discovered file requests an upload
 - [ ] Adoption of detected credentials as secrets, with references left in the configuration
 
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or
@@ -481,6 +488,9 @@ The API document and the ledger of audit actions are shared. The first workstrea
 #### Console, files, and automation
 
 - [x] Live console, commands, and searchable history with retention
+- [ ] **Partial:** Filtering of known values before console recording. Verify provider reconnections, rotation during
+  deployment, and sustained output with many secrets
+- [x] Masked file previews and checks at the source of inherited secrets in observed and desired releases
 - [ ] Live and historical resource use for each instance
 - [x] File browsing and editing that shows which paths Runtime manages
 - [x] Uploads, downloads, compression, and extraction
@@ -489,7 +499,11 @@ The API document and the ledger of audit actions are shared. The first workstrea
   itself never depends on it
 - [ ] Personal SSH keys for file access
 - [ ] Fetching a remote file into an instance, with internal addresses refused
-- [ ] Data paths a template or administrator protects from delegated users
+- [x] Inherited protected paths across listings, downloads, links, moves, archives and instance file transfers
+- [ ] Connect search, copy, mode changes and SFTP to inherited path protection when those operations land
+  - Connect `Tree.Copy` at both ends, `Tree.SetMode`, and `Tree.Search` before matching names or reading content
+  - Apply the same session checks to SFTP `Filelist`, `Lstat`, `RealPath`, `Fileread`, `Filewrite`, `Filecmd`, and
+    `PosixRename`. Keep `Readlink` refused and recheck open handles after policy changes
 - [x] Live file changes subject to ownership, permissions, and governance
 - [ ] Live file changes subject to Loop
 - [x] Console and file screens in the dashboard
@@ -609,18 +623,19 @@ capabilities they describe, so this milestone advances with every other one.
 
 **Infrastructure**
 
-- [ ] A documentation site built from `docs/` with search, navigation, both themes, and the Vontask design
+- [x] A documentation site built from `docs/` with search, navigation, both themes, and the Vontask design
 - [ ] Publication at `vontask.com/docs/runtime` from a checked commit on `main`
 - [ ] Documentation of each release beside that of the development version
-- [ ] Visible status for available, experimental, and planned capabilities
+- [x] Visible status for available, experimental, and planned capabilities
 
 **Reference and checks**
 
-- [ ] API reference generated from `api/openapi.yaml`
-- [ ] CLI reference generated from the command definitions
+- [x] API reference generated from `api/openapi.yaml`
+- [x] CLI reference generated from the command definitions
 - [ ] Reference for configuration schemas, permissions, events, metrics, limits, and error codes from their sources
-- [ ] Examples of configuration, requests, and commands checked against their schemas
-- [ ] Checks for links, anchors, descriptions, and accessibility in continuous integration
+- [x] Examples of configuration, requests, and commands checked against their schemas
+- [ ] Checks for links, anchors, descriptions, and accessibility in continuous integration. **Implemented:** `task
+  docs:check` passes locally and the `docs` job runs it; the job has not run in continuous integration yet
 - [ ] Published compatibility rules for the API, CLI, agents, and stored data
 
 **Content**
@@ -628,11 +643,13 @@ capabilities they describe, so this milestone advances with every other one.
 - [ ] Getting started: introduction, installation, first deployment, and coming from Pterodactyl or Pelican
 - [ ] Concepts: workspaces, groups, applications, instances, environments, inheritance, revisions, and releases
 - [ ] Configuration: files, patches, variables, secrets, assets, templates, resolution, and provenance
+- [ ] Explain protected paths, masked previews, role warnings and the limits of redaction in the public access guide
 - [ ] Deployment: releases, rollouts, readiness, hooks, rollback, recovery, and each provider
 - [ ] Applications: limits, networking, console, files, and native hosting
 - [ ] Loop: policies, ownership, conflicts, safeguards, discovery, and worked examples
 - [ ] Fleet: placement, moving and cloning, backups, workflows, datastores, and monitoring
 - [ ] Security: sign-in, permissions, approvals, the audit log, agent trust, and disconnected operation
+- [ ] Secret permissions, migration of custom roles, and the limits of redaction when applications run arbitrary code
 - [ ] Integrations: continuous integration, webhooks, object storage, panels, and MCP
 - [ ] Troubleshooting by symptom, with every error code that people can meet
 - [ ] Complete examples for a web service, a worker, a chat bot, a scheduled job, and a game server

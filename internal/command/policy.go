@@ -361,12 +361,13 @@ func (cli *console) policyCreate() *cobra.Command {
 				Settings:      client.PolicySettings{Approvals: choice.approvals, SeparateAuthors: choice.authors},
 			}
 
-			if body.Kind == client.PolicyLoop {
+			switch body.Kind {
+			case client.PolicyLoop:
 				body.Settings = client.PolicySettings{Loop: &client.LoopSettings{}}
-			}
-
-			if body.Kind == client.PolicyDetection {
+			case client.PolicyDetection:
 				body.Settings = client.PolicySettings{Detection: &client.DetectionSettings{}}
+			case client.PolicyProtected:
+				body.Settings = client.PolicySettings{Mandatory: true}
 			}
 
 			if err := cli.amend(ctx, cmd, space, &body.Settings, &choice); err != nil {
@@ -379,8 +380,8 @@ func (cli *console) policyCreate() *cobra.Command {
 	cmd.Flags().StringVar(&kind, "kind", "", kindText)
 	cmd.Flags().StringVar(&scope, "scope", "", "scope the policy covers, \".\" for the whole workspace")
 	cmd.Flags().StringVar(&env, "env", "", "limit the policy to one environment")
-	cmd.Flags().StringVar(&instance, "instance", "", "limit a loop policy to one instance of the application, by ID")
-	cmd.Flags().StringVar(&path, "path", "", "limit a publication or loop policy to matching paths, such as plugins/**")
+	cmd.Flags().StringVar(&instance, "instance", "", "limit a loop or protected policy to one instance by ID")
+	cmd.Flags().StringVar(&path, "path", "", "literal protected path, or a publication or loop pattern such as plugins/**")
 
 	choice.bind(cmd)
 

@@ -12,12 +12,23 @@ import (
 	"github.com/vontask/runtime/internal/protocol"
 )
 
-// Assets reaches asset storage. Neither method authorises anything.
+// Assets reaches asset storage. Address and Deliver authorise nothing.
 type Assets interface {
 	// Address returns a short-lived address of the content, or an empty one when only Deliver can send it.
 	Address(ctx context.Context, workspace uuid.UUID, digest string, name string) (string, error)
 
 	Deliver(w http.ResponseWriter, r *http.Request, workspace uuid.UUID, digest string) error
+
+	// ServeUpload answers an agent that offers a file the server asked for. It decides itself what the agent may send.
+	ServeUpload(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error
+}
+
+func (handler *Handler) serveUpload(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {
+	if handler.assets == nil {
+		return fault.Missing("endpoint")
+	}
+
+	return handler.assets.ServeUpload(w, r, caller.id, caller.workspace)
 }
 
 func (handler *Handler) serveLocation(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {

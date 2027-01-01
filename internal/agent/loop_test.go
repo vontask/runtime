@@ -828,6 +828,40 @@ func TestAssetsNeedTheirRule(t *testing.T) {
 	}
 }
 
+// A bundle asks for live files as soon as it is in use, also when the agent reads it from its disk after a restart. One
+// that does not verify asks for nothing.
+func TestBundleAsksForUploads(t *testing.T) {
+	r := newRig(t)
+	first := protocol.WantedFile{Path: "plugins/one.jar", Digest: release.HashContent([]byte("one")), Size: 3}
+	forged := protocol.WantedFile{Path: "plugins/two.jar", Digest: release.HashContent([]byte("two")), Size: 3}
+	asking := func(file protocol.WantedFile) protocol.Mandate {
+		policy := rule(protocol.LoopObserve, protocol.DriftTolerate)
+		policy.Assets = true
+
+		return protocol.Mandate{Rules: []protocol.LoopRule{policy}, Uploads: []protocol.WantedFile{file}}
+	}
+	offers := func() []protocol.UploadOffer {
+		var found []protocol.UploadOffer
+		r.plane.with(func() { found = slices.Clone(r.plane.offers) })
+
+		return found
+	}
+	want := protocol.UploadOffer{InstanceID: "i1", Placement: 1, WantedFile: first}
+	stop := r.begin(asking(first))
+	r.until("the file is offered", func() bool { return len(offers()) == 1 })
+	other := sealed(signer(t, 2), r.bundle(2, asking(forged)), r.clock.Now())
+	r.plane.with(func() { r.plane.bundle, r.plane.announced = other, 2 })
+	r.until("the other bundle is refused", func() bool { return r.tally("policy.refused:observed") > 0 })
+	stop()
+	r.plane.with(func() { r.plane.bundle, r.plane.announced = nil, 0 })
+	r.start()
+	r.until("the stored bundle asks again", func() bool { return len(offers()) > 1 })
+	r.pass(time.Minute)
+	if got := offers(); !slices.Equal(got, []protocol.UploadOffer{want, want}) {
+		t.Fatalf("offers = %+v", got)
+	}
+}
+
 // An edit through Runtime names its session. A later one by the application names nobody.
 func TestSessionEditNamesItsAuthor(t *testing.T) {
 	h := newHost(t)

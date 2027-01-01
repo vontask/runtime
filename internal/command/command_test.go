@@ -168,6 +168,8 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"data", "list", "--agent", id}, {"data", "delete", id},
 		{"data", "take", id, "world", id, "--replace", "--source-volume", "old"}, {"file", "read", id, "a.txt", "--volume", "world"}, {"instance", "crashes", id},
 		{"webhook", "retry", id, id}, {"agent", "usage", id}, {"instance", "usage", id},
+		{"instance", "metrics", id}, {"metric", "list", "--scope", id, "--env", id},
+		{"metric", "instances", "players_online", "--scope", id, "--env", id, "--state", "stale"},
 		{"audit", "retention", "set", "90"}, {"audit", "retention", "set", "forever", "--installation"},
 	}
 
@@ -638,7 +640,7 @@ func TestBatchReportsEachInstance(test *testing.T) {
 func deployment(state string) map[string]any {
 	return map[string]any{
 		"id": firstID, "applicationId": firstID, "environmentId": firstID, "releaseId": otherID, "state": state,
-		"kind": "release", "failureThreshold": 1, "automaticRollback": false, "cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
+		"kind": "release", "failureThreshold": 1, "automaticRollback": false, "live": false, "cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
 		"author":   map[string]any{"kind": "user", "name": "Ada"},
 		"progress": map[string]any{"total": 2, "succeeded": 1, "failed": 0},
 	}

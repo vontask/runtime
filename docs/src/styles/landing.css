@@ -1,0 +1,526 @@
+/*
+ * The landing page. Its frame, slanted texture, and ruled cells come from the Vontask website. Starlight's container is
+ * widened, because the page has no sidebar.
+ */
+
+:root[data-has-hero] .content-panel {
+    padding: 0;
+}
+
+:root[data-has-hero] .content-panel .sl-container {
+    max-width: none;
+}
+
+:root[data-has-hero] main {
+    padding-bottom: 0;
+}
+
+/* The page has a footer of its own. */
+:root[data-has-hero] .content-panel .sl-container > footer {
+    display: none;
+}
+
+.landing {
+    --gutter: 0.75rem;
+    --pad: 1rem;
+}
+
+.landing :is(h1, h2, h3, p, ul, ol, dl, dd, figure) {
+    margin: 0;
+    padding: 0;
+}
+
+.landing :is(ul, ol) {
+    list-style: none;
+}
+
+.landing :is(h1, h2, h3) {
+    color: var(--ink);
+    text-wrap: balance;
+}
+
+.landing p,
+.landing dd,
+.landing figcaption {
+    text-wrap: pretty;
+}
+
+.landing .frame {
+    position: relative;
+    width: min(100% - var(--gutter) * 2, 84rem);
+    margin-inline: auto;
+    border-inline: 1px solid var(--rule);
+}
+
+.landing .frame::before,
+.landing .frame::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 calc(var(--gutter) * -1);
+    width: calc(var(--gutter) - 1px);
+    background: var(--texture);
+    mask: url("../assets/slant.svg") 0 0 / 20px 20px;
+    pointer-events: none;
+}
+
+.landing .frame::after {
+    inset: 0 calc(var(--gutter) * -1) 0 auto;
+}
+
+.landing .frame + .frame {
+    border-top: 1px solid var(--rule);
+}
+
+.landing h2 {
+    padding: 2.5rem var(--pad) 1.25rem;
+    font-size: clamp(1.625rem, 3vw, 2.25rem);
+    font-weight: 550;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+}
+
+.landing h3 {
+    font-size: 1.1875rem;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    line-height: 1.3;
+}
+
+/* Opening */
+
+.opening-copy {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 2.5rem var(--pad) 2.25rem;
+}
+
+.opening h1,
+.missing h1 {
+    font-size: clamp(2.25rem, 4.4vw, 4.125rem);
+    font-weight: 550;
+    letter-spacing: -0.038em;
+    line-height: 1;
+}
+
+.opening .lead,
+.missing .lead {
+    max-width: 34rem;
+    margin-top: 1.5rem;
+    color: var(--soft);
+    font-size: clamp(1.0625rem, 1.3vw, 1.1875rem);
+    letter-spacing: -0.008em;
+    line-height: 1.5;
+}
+
+.opening-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 2rem;
+}
+
+.button {
+    padding: 0.7rem 1.15rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-decoration: none;
+}
+
+.button:hover {
+    border-color: var(--edge);
+}
+
+.button.primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.button.primary:hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+}
+
+.missing {
+    display: flex;
+    min-height: calc(100vh - 6rem);
+    flex-direction: column;
+    justify-content: center;
+    padding: 3rem var(--pad) 6rem;
+}
+
+/* The example: two sources above, and the file they produce below. */
+
+.resolution {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    border-top: 1px solid var(--rule);
+    background: var(--ground);
+}
+
+.resolution-sources {
+    display: grid;
+}
+
+.pane {
+    min-width: 0;
+}
+
+.pane + .pane,
+.pane-result {
+    border-top: 1px solid var(--rule);
+}
+
+.pane header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem var(--pad) 0;
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+.pane header code {
+    color: var(--muted);
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.pane pre {
+    overflow-x: auto;
+    margin: 0;
+    padding: 0.75rem 0 1.1rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.7;
+}
+
+.pane pre:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+}
+
+.pane pre code {
+    display: block;
+    width: max-content;
+    min-width: 100%;
+    font: inherit;
+}
+
+.pane .line {
+    display: block;
+    min-height: 1.7em;
+    padding-inline: var(--pad);
+    color: var(--soft);
+}
+
+.pane-result {
+    background: var(--paper);
+}
+
+.pane-result .line.changed {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    background: var(--azure-tint);
+    box-shadow: inset 3px 0 0 var(--accent-strong);
+    color: var(--ink);
+}
+
+.line-origin {
+    color: var(--link);
+    font-family: var(--sl-font);
+    font-size: 0.8125rem;
+    font-weight: 550;
+}
+
+.pane-patch::before {
+    content: "";
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.55rem;
+    margin-inline: 0.15rem 0.6rem;
+    background: var(--accent-strong);
+    transform: skewX(-31deg);
+}
+
+.resolution figcaption {
+    padding: 1rem var(--pad) 1.25rem;
+    border-top: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--muted);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+}
+
+/* Where to begin */
+
+.steps ol {
+    display: grid;
+    border-top: 1px solid var(--rule);
+}
+
+.steps li + li {
+    border-top: 1px solid var(--rule);
+}
+
+.steps a {
+    display: grid;
+    height: 100%;
+    padding: 1.35rem var(--pad) 1.5rem;
+    color: inherit;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    row-gap: 0.45rem;
+    text-decoration: none;
+    transition: background 150ms;
+}
+
+.steps a > :not(.step-number) {
+    grid-column: 2;
+}
+
+.steps a:hover {
+    background: var(--ground);
+}
+
+.steps a:focus-visible,
+.directory a:focus-visible {
+    outline-offset: -4px;
+}
+
+.step-number {
+    color: var(--muted);
+    font-size: 1.1875rem;
+    font-weight: 550;
+    line-height: 1.3;
+}
+
+.steps p,
+.directory li > p {
+    color: var(--soft);
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.step-label {
+    margin-top: 0.5rem;
+    color: var(--link);
+    font-size: 0.9375rem;
+    font-weight: 550;
+}
+
+.steps a:hover .step-label {
+    text-decoration: underline;
+    text-underline-offset: 0.22em;
+}
+
+/* Directory */
+
+.directory > ul {
+    border-top: 1px solid var(--rule);
+}
+
+.directory > ul > li {
+    display: flex;
+    flex-direction: column;
+    padding: 1.1rem var(--pad) 1.25rem;
+    gap: 0.4rem;
+}
+
+.directory > ul > li + li {
+    border-top: 1px solid var(--rule);
+}
+
+.directory h3 a {
+    color: var(--ink);
+    text-decoration-color: var(--edge);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+}
+
+.directory h3 a:hover {
+    text-decoration-color: var(--link);
+}
+
+.directory li ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    gap: 0.2rem 1.35rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+
+.directory li li a {
+    color: var(--link);
+    text-decoration: none;
+}
+
+.directory li li a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.22em;
+}
+
+/* Status legend */
+
+.legend {
+    display: grid;
+}
+
+.legend p {
+    max-width: 34rem;
+    padding: 0 var(--pad) 1.75rem;
+    color: var(--soft);
+    font-size: 1rem;
+    line-height: 1.55;
+}
+
+.legend dl > div {
+    padding: 1.1rem var(--pad) 1.2rem;
+    border-top: 1px solid var(--rule);
+}
+
+.legend dd {
+    margin-top: 0.55rem;
+    color: var(--soft);
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.landing .landing-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 1.5rem var(--pad) 2.5rem;
+    color: var(--muted);
+    font-size: 0.9375rem;
+    gap: 0.75rem 2rem;
+}
+
+.landing-footer ul {
+    display: flex;
+    gap: 1.5rem;
+}
+
+.landing-footer a {
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.landing-footer a:hover {
+    color: var(--ink);
+}
+
+/* The header has no room for the theme on a phone, and this page has no menu. */
+@media (min-width: 50rem) {
+    .footer-theme {
+        display: none;
+    }
+}
+
+@media (min-width: 40rem) {
+    .resolution-sources {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .resolution-sources .pane + .pane {
+        border-top: 0;
+        border-inline-start: 1px solid var(--rule);
+    }
+}
+
+@media (min-width: 58rem) {
+    .landing {
+        --gutter: 2.5rem;
+        --pad: 1.75rem;
+    }
+
+    .landing h2 {
+        padding-block: 4rem 1.5rem;
+    }
+
+    .steps ol {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .steps li + li {
+        border-top: 0;
+        border-inline-start: 1px solid var(--rule);
+    }
+
+    .steps a {
+        padding-block: 1.75rem 2rem;
+    }
+
+    .directory > ul {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .directory > ul > li {
+        padding-block: 1.6rem 1.75rem;
+    }
+
+    .directory > ul > li:nth-child(2) {
+        border-top: 0;
+    }
+
+    .directory > ul > li:nth-child(even) {
+        border-inline-start: 1px solid var(--rule);
+    }
+
+    /* Reference closes the list across both columns. */
+    .directory > ul > li:last-child {
+        grid-column: 1 / -1;
+    }
+
+    .legend {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    }
+
+    .legend dl {
+        border-inline-start: 1px solid var(--rule);
+    }
+
+    .legend dl > div:first-child {
+        border-top: 0;
+    }
+
+    .legend dl > div {
+        display: grid;
+        align-items: baseline;
+        padding-block: 1.5rem;
+        grid-template-columns: 9rem minmax(0, 1fr);
+    }
+
+    .legend dd {
+        margin-top: 0;
+    }
+}
+
+@media (min-width: 72rem) {
+    .opening {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    }
+
+    .opening-copy {
+        padding-block: 3.5rem;
+    }
+
+    .resolution {
+        border-top: 0;
+        border-inline-start: 1px solid var(--rule);
+    }
+}

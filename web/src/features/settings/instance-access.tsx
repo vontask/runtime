@@ -173,10 +173,13 @@ export function InstanceSection(): ReactElement | null {
             note="What a role allows on one instance, without the settings of its application."
         >
             <Ledger label="Access to single instances" columns={["Who", "Role", "Instance", ""]}>
-                {items.map(({id: grantId, subject, role, roleName, instance}) => (
+                {items.map(({id: grantId, subject, role, roleName, instance, warnings}) => (
                     <tr key={grantId}>
                         <Cell><span className="font-medium">{subject.name}</span></Cell>
-                        <Cell label="Role">{labelRole(role, roleName)}</Cell>
+                        <Cell label="Role">
+                            {labelRole(role, roleName)}
+                            {warnings?.map(({permission, message}) => <p key={permission}>{message}</p>)}
+                        </Cell>
                         <Cell label="Instance">
                             <Link
                                 to="/$workspace/instances/$instanceId"

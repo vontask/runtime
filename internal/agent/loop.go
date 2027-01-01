@@ -933,7 +933,7 @@ func (view *view) publish() {
 	}
 
 	differing := 0
-	unsent := len(watch.past) > 0 || identify(watch.summary) != watch.header.Acknowledged
+	unsent := len(watch.past) > 0 || label(watch.summary) != watch.header.Acknowledged
 
 	for _, track := range watch.tracks {
 		if track.Active {

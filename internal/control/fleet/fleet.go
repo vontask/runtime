@@ -90,6 +90,9 @@ type Options struct {
 	// Gate judges deployments before they start. Without one, nothing needs approval.
 	Gate Gate
 
+	// Subscriptions says where published configuration is applied by itself. Without it, that happens nowhere.
+	Subscriptions Subscriptions
+
 	// Sessions keeps agents' session channels. Without it, agents have none.
 	Sessions Sessions
 
@@ -128,6 +131,8 @@ type Handler struct {
 
 	gate Gate
 
+	subscriptions Subscriptions
+
 	sessions Sessions
 
 	transfers Transfers
@@ -153,21 +158,22 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	}
 
 	return &Handler{
-		pool:       pool,
-		loader:     options.Loader,
-		reader:     options.Reader,
-		assets:     options.Assets,
-		vault:      options.Vault,
-		registries: options.Registries,
-		clock:      clock,
-		settle:     options.Settle,
-		gate:       options.Gate,
-		sessions:   options.Sessions,
-		transfers:  options.Transfers,
-		policies:   options.Policies,
-		refuse:     options.Refuse,
-		closing:    options.Closing,
-		signals:    newSwitchboard(pool),
+		pool:          pool,
+		subscriptions: options.Subscriptions,
+		loader:        options.Loader,
+		reader:        options.Reader,
+		assets:        options.Assets,
+		vault:         options.Vault,
+		registries:    options.Registries,
+		clock:         clock,
+		settle:        options.Settle,
+		gate:          options.Gate,
+		sessions:      options.Sessions,
+		transfers:     options.Transfers,
+		policies:      options.Policies,
+		refuse:        options.Refuse,
+		closing:       options.Closing,
+		signals:       newSwitchboard(pool),
 	}
 }
 

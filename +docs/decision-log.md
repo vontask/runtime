@@ -31,6 +31,15 @@ database lease, so a dropped connection carries no state. A WebSocket would stil
 **OpenAPI first.** Server interfaces, the Go client, and dashboard types are generated from `api/openapi.yaml`. The
 dashboard has no private API.
 
+**A committed baseline finds breaking changes.** Comparing with a tag would need Git history that a shallow clone
+lacks, and downloading the last contract would make the check depend on the network. The cost is a generated file of
+some hundred kilobytes that has to be replaced after each release. A breaking change is acknowledged instead of forbidden, because
+pre-release software has to be able to correct its interfaces, while nobody should break clients without noticing.
+
+**A public Go SDK, and a command for TypeScript.** The generated TypeScript types take half a megabyte, which one command
+produces from the contract that each server returns. A package would add nothing but a version that can disagree with the
+server.
+
 **PostgreSQL as the queue.** Claims use `FOR UPDATE SKIP LOCKED`. A broker would add a second source of truth for
 operation state.
 
@@ -256,6 +265,9 @@ for ordinary changes, and a share alone stops small ones. Both can be configured
 
 **Loop has no publisher among instances.** Instances that made the same change agree, and different content is a conflict
 for a person. Choosing the first or lowest instance would silently discard the others' edits.
+
+**Live application never overrules a deployment.** It acts only on configuration that is newer than the last deployment
+request. Without this rule it would undo every rollback within seconds and repeat every failure.
 
 **Loop writes for the edited environment unless policy says otherwise.** The machine shows only what that environment
 received, so the change says nothing about the others.

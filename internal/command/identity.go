@@ -42,6 +42,26 @@ var setups = view[client.Setup]{
 	name:   func(item client.Setup) string { return fmt.Sprint(item.Required) },
 }
 
+func (cli *console) contract() *cobra.Command {
+	var path string
+
+	cmd := leaf("contract", "Print the server's OpenAPI document.", 0, func(ctx context.Context, _ []string) error {
+		api, err := cli.connect()
+
+		if err != nil {
+			return err
+		}
+
+		return cli.saveStream(path, func() (*http.Response, error) { return api.GetContract(ctx) })
+	})
+
+	cmd.Annotations = map[string]string{annotationStream: "true"}
+
+	cmd.Flags().StringVar(&path, "file", "", "new file to write (default standard output)")
+
+	return cmd
+}
+
 func (cli *console) version() *cobra.Command {
 	var local bool
 

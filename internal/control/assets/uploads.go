@@ -24,10 +24,13 @@ import (
 
 const (
 	// purpose marks the transfers whose content becomes an asset.
-	purpose = "asset"
+	purpose = protocol.PurposeAsset
 
-	// openUpload finds the unfinished uploads, u, with their transfers, t. One that is being verified is a version already.
-	openUpload = "asset_uploads u JOIN transfers t ON t.id = u.id AND t.finished_at IS NULL AND t.verified IS NULL"
+	// openUpload finds the unfinished uploads, u, with their transfers, t, whose content comes from a client. One that is
+	// being verified is a version already.
+	openUpload = `asset_uploads u JOIN transfers t ON t.id = u.id AND t.finished_at IS NULL AND t.verified IS NULL
+			AND EXISTS (SELECT 1 FROM transfer_ends s
+				WHERE s.transfer_id = t.id AND s.side = 'source' AND s.kind = '` + transfers.KindClient + `')`
 
 	uploadColumns = `u.id, u.scope_id, u.name, u.label, t.digest, t.size, t.part_size, t.received, t.created_at,
 		t.expires_at, t.profile`
@@ -50,6 +53,9 @@ type upload struct {
 	name string
 
 	label *string
+
+	// instance is the one whose live file supplied the content, or nil.
+	instance *uuid.UUID
 
 	// asset and version are set once the upload has become a version.
 	asset *uuid.UUID
@@ -166,8 +172,6 @@ func (handler *Handler) createUpload(
 	place storage.Place,
 	body generated.UploadCreate,
 ) (openedUpload, error) {
-	const serialise = "SELECT pg_advisory_xact_lock(hashtextextended('asset_uploads' || $1::text, 0))"
-
 	const resume = `
 		UPDATE transfers t SET expires_at = greatest(t.expires_at, now() + $8::interval) FROM asset_uploads u
 		WHERE t.id = u.id AND u.id = (
@@ -203,8 +207,8 @@ func (handler *Handler) createUpload(
 	}
 
 	// Two requests must not both find nothing to resume.
-	if _, err := tx.Exec(ctx, serialise, workspace); err != nil {
-		return openedUpload{}, fmt.Errorf("lock uploads: %w", err)
+	if err := lockUploads(ctx, tx, workspace); err != nil {
+		return openedUpload{}, err
 	}
 
 	author := access.Current(ctx)
@@ -313,7 +317,11 @@ func cancelUpload(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.U
 		return err
 	}
 
-	if transfer.Author.ID != access.Current(ctx).ID || transfer.Ended() || transfer.Verifying() {
+	if transfer.Author.ID != access.Current(ctx).ID || transfer.Source.Kind != transfers.KindClient {
+		return fault.Missing("upload")
+	}
+
+	if transfer.Ended() || transfer.Verifying() {
 		return fault.Missing("upload")
 	}
 
@@ -463,7 +471,11 @@ func (handler *Handler) Publish(
 		return false, err
 	}
 
-	return content == transfer.ID, settleUpload(ctx, tx, transfer, &content)
+	if err := settleUpload(ctx, tx, transfer, &content); err != nil {
+		return false, err
+	}
+
+	return content == transfer.ID, satisfy(ctx, tx, transfer)
 }
 
 // chooseObject records the transfer's own object if it is finished, and returns the one that holds this content in the
@@ -536,15 +548,17 @@ func settleUpload(ctx context.Context, tx pgx.Tx, transfer *transfers.Transfer, 
 
 // describe names the version that an upload has become.
 func (upload upload) describe(action string) audit.Record {
+	details := map[string]any{
+		"name": upload.name, "version": *upload.version, "digest": upload.digest, "size": upload.size,
+	}
+
+	if upload.instance != nil {
+		details["sourceInstanceId"] = *upload.instance
+	}
+
 	return audit.Record{
-		Workspace: upload.workspace,
-		Action:    action,
-		Kind:      "asset",
-		Resource:  *upload.asset,
-		Scope:     upload.scope,
-		Details: map[string]any{
-			"name": upload.name, "version": *upload.version, "digest": upload.digest, "size": upload.size,
-		},
+		Workspace: upload.workspace, Action: action, Kind: "asset", Resource: *upload.asset, Scope: upload.scope,
+		Details: details,
 	}
 }
 
@@ -639,8 +653,9 @@ func appendVersion(
 
 	const insert = `
 		INSERT INTO asset_versions (workspace_id, asset_id, version, digest, size, label, object_id, author_kind,
-			author_id, author_name, verification)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $7::uuid IS NULL THEN 'declared' ELSE 'confirmed' END)`
+			author_id, author_name, verification, source_instance_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, CASE WHEN $7::uuid IS NULL THEN 'declared' ELSE 'confirmed' END,
+			$11)`
 
 	const advance = "UPDATE assets SET latest_version = $2 WHERE id = $1"
 
@@ -672,7 +687,7 @@ func appendVersion(
 
 	_, err = tx.Exec(
 		ctx, insert, found.workspace, id, latest+1, found.digest, found.size, found.label, content, author.Kind,
-		author.Identifier(), author.Name,
+		author.Identifier(), author.Name, found.instance,
 	)
 
 	if err != nil {
@@ -775,6 +790,10 @@ func findUpload(ctx context.Context, source database.Source, transfer *transfers
 
 	found := upload{
 		id: transfer.ID, workspace: transfer.Workspace, digest: *transfer.Digest, size: *transfer.Size,
+	}
+
+	if transfer.Source.Kind == transfers.KindAgent {
+		found.instance = &transfer.Source.Instance
 	}
 
 	err := source.QueryRow(ctx, statement, transfer.ID).

@@ -21,8 +21,12 @@ import (
 func describeTargets() string {
 	return `
 		SELECT t.id, t.application_id, t.environment_id, t.replicas, t.provider, t.labels, t.max_unavailable,
-			t.active_release_id, t.updated_at, counts.pending, counts.running, counts.ready, counts.unknown
+			t.active_release_id, t.updated_at, counts.pending, counts.running, counts.ready, counts.unknown,
+			CASE WHEN l.target_id IS NOT NULL THEN json_strip_nulls(json_build_object('state', l.state,
+				'revision', l.revision, 'code', l.code, 'message', l.message, 'path', l.path,
+				'deploymentId', l.deployment_id, 'updatedAt', l.updated_at)) END
 		FROM targets t
+		LEFT JOIN live_applications l ON l.target_id = t.id
 		CROSS JOIN LATERAL (
 			SELECT count(*) FILTER (WHERE i.agent_id IS NULL) AS pending,
 				count(*) FILTER (WHERE ` + trustCondition(1) + ` AND o.state IN ('running', 'managed')) AS running,
@@ -353,6 +357,7 @@ func scanTarget(row pgx.CollectableRow) (generated.Target, error) {
 		&status.Running,
 		&status.Ready,
 		&status.Unknown,
+		&target.Live,
 	)
 
 	return target, err

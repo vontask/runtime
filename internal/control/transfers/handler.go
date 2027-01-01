@@ -325,7 +325,7 @@ func (transfer *Transfer) present() generated.Transfer {
 		ID: transfer.ID, Purpose: transfer.Purpose, State: generated.TransferState(transfer.State), Code: transfer.Code,
 		Route: generated.TransferRoute(transfer.Route), Source: transfer.Source.present(), Target: transfer.Target.present(),
 		Size: transfer.Size, PartSize: transfer.PartSize, Received: transfer.Received, Digest: transfer.Digest,
-		Author:    generated.Actor{Kind: generated.ActorKind(author.Kind), ID: &author.ID, Name: author.Name},
+		Author:    generated.Actor{Kind: generated.ActorKind(author.Kind), ID: author.Identifier(), Name: author.Name},
 		CreatedAt: transfer.created, StartedAt: transfer.started, ExpiresAt: transfer.expires, FinishedAt: transfer.finished,
 		Verified: transfer.verified,
 	}

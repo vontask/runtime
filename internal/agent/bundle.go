@@ -189,6 +189,17 @@ func newMandate(source protocol.Mandate) *mandate {
 	return read
 }
 
+// list returns the mandates with the rules that this agent does not understand disabled.
+func (policy *policy) list() []protocol.Mandate {
+	mandates := make([]protocol.Mandate, 0, len(policy.mandates))
+
+	for _, item := range policy.mandates {
+		mandates = append(mandates, item.Mandate)
+	}
+
+	return mandates
+}
+
 func understood(rule protocol.LoopRule) bool {
 	modes := []protocol.LoopMode{
 		protocol.LoopDirect, protocol.LoopProposal, protocol.LoopObserve, protocol.LoopAuthoritative,
@@ -323,10 +334,12 @@ func (agent *Agent) ratify(read *policy, key string, reading time.Duration) erro
 
 	agent.charter.mutex.Lock()
 
-	defer agent.charter.mutex.Unlock()
-
 	agent.charter.held = read
 	agent.charter.refused = ""
+
+	agent.charter.mutex.Unlock()
+
+	agent.Demand(read.list())
 
 	return err
 }

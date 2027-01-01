@@ -143,10 +143,12 @@ type Agent struct {
 	barrier   *barrier
 	ports     *registry
 	meter     *meter
+	scraper   *scraper
 	tally     *tally
 	vigil     vigil
 	admission admission
 	audience  audience
+	supplies  *supplies
 
 	// testifying allows one evidence request at a time.
 	testifying sync.Mutex
@@ -233,6 +235,8 @@ func New(settings Settings) (*Agent, error) {
 		barrier:   newBarrier(),
 		ports:     newRegistry(settings.Ports),
 		meter:     &meter{},
+		scraper:   newScraper(),
+		supplies:  &supplies{asked: make(chan struct{}, 1)},
 		tally:     newTally(),
 		severed:   make(chan struct{}, 1),
 		changed:   make(chan struct{}, 1),
@@ -365,6 +369,7 @@ func (agent *Agent) Run(ctx context.Context) error {
 	background.Go(func() { agent.maintain(work) })
 	background.Go(func() { agent.gauge(work) })
 	background.Go(func() { agent.weigh(work) })
+	background.Go(func() { agent.scrape(work) })
 	background.Go(func() { agent.attune(work) })
 	background.Go(func() { agent.listen(work) })
 	background.Go(func() { agent.patrol(work) })
@@ -375,6 +380,7 @@ func (agent *Agent) Run(ctx context.Context) error {
 
 	// An unfinished transfer continues after the next start, so shutdown does not wait for one.
 	background.Go(func() { agent.exchange(ctx) })
+	background.Go(func() { agent.supplyFiles(ctx) })
 
 	for name, provider := range agent.providers {
 		if overseer, able := provider.(Overseer); able {

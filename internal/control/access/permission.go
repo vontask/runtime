@@ -22,6 +22,8 @@ const (
 	AgentRead          = generated.PermissionAgentRead
 	AgentManage        = generated.PermissionAgentManage
 	SecretRead         = generated.PermissionSecretRead
+	SecretUse          = generated.PermissionSecretUse
+	SecretDeclassify   = generated.PermissionSecretDeclassify
 	SecretWrite        = generated.PermissionSecretWrite
 	SecretReveal       = generated.PermissionSecretReveal
 	DeploymentCreate   = generated.PermissionDeploymentCreate
@@ -61,14 +63,14 @@ var ranks = []struct {
 
 	adds []Permission
 }{
-	{"viewer", []Permission{ConfigRead, ReleaseRead, InstanceRead, OperationRead, AgentRead, SecretRead}},
+	{"viewer", []Permission{ConfigRead, ReleaseRead, InstanceRead, OperationRead, AgentRead, SecretRead, SecretUse}},
 	{"developer", []Permission{ConfigWrite, ConfigPublish, ReleaseCreate, ProposalReview, ConfigEnforce}},
 	{"operator", []Permission{
 		DeploymentCreate, TargetWrite, InstanceControl, SecretWrite, ConsoleRead, ConsoleWrite, FileRead, FileWrite,
 		BackupRead, BackupCreate, BackupRestore, ScheduleManage, GroupManage,
 	}},
 	{"admin", []Permission{
-		SecretReveal, AccessManage, TokenManage, WorkspaceManage, EnvironmentManage,
+		SecretReveal, SecretDeclassify, AccessManage, TokenManage, WorkspaceManage, EnvironmentManage,
 		AgentManage, ScopeManage, AuditRead, PolicyManage, GovernanceOverride,
 	}},
 }

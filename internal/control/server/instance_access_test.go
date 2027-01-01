@@ -348,6 +348,10 @@ func TestGrantOnOneInstance(t *testing.T) {
 	// Whoever manages the application may give access to its instances.
 	given := create[generated.InstanceGrant](t, local, grants, loan(memberID, "admin", near[0]))
 
+	if given.Warnings == nil || len(*given.Warnings) != 2 {
+		t.Fatal("an instance grant should warn only about file writes and console commands")
+	}
+
 	refuse(t, local, "grant_exists", post, grants, loan(memberID, "admin", near[0]))
 	yard.holds(member, "granted", near[0])
 

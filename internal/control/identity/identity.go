@@ -3,7 +3,9 @@
 package identity
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/x509"
 	"errors"
@@ -13,12 +15,15 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vontask/runtime/api"
 	"github.com/vontask/runtime/internal/build"
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
@@ -32,6 +37,11 @@ import (
 
 // ReasonAddress is recorded when a token was used from outside its networks.
 const ReasonAddress = "address_refused"
+
+// contractTag changes with the served document.
+var contractTag = sync.OnceValue(func() string {
+	return fmt.Sprintf(`"%x"`, sha256.Sum256(api.Document))
+})
 
 // Synchronise makes somebody's access match the groups that a provider reported.
 type Synchronise func(
@@ -257,6 +267,17 @@ func (handler *Handler) GetBuild(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, response)
+}
+
+// GetContract serves the document that this server validates requests against.
+func (handler *Handler) GetContract(w http.ResponseWriter, r *http.Request) {
+	header := w.Header()
+
+	header.Set("Content-Type", "application/yaml")
+	header.Set("Cache-Control", "no-cache")
+	header.Set("ETag", contractTag())
+
+	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(api.Document))
 }
 
 func (handler *Handler) GetSetup(w http.ResponseWriter, r *http.Request) {

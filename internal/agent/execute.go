@@ -686,7 +686,19 @@ func (task *errand) replace(engine *deploy.Engine, next candidate) error {
 		return task.interpret(codePrepare, err)
 	}
 
-	if err := task.vet(plan, release.ListPhases()...); err != nil {
+	live, err := task.sustains(engine, next)
+
+	if err != nil {
+		return err
+	}
+
+	phases := release.ListPhases()
+
+	if live {
+		phases = []string{release.PhaseValidate, release.PhaseRestore}
+	}
+
+	if err := task.vet(plan, phases...); err != nil {
 		return err
 	}
 
@@ -754,12 +766,21 @@ func (task *errand) replace(engine *deploy.Engine, next candidate) error {
 		return task.interpret(codePromote, err)
 	}
 
+	if live {
+		live, err = task.retain(engine, incoming, before, digest, owed)
+
+		if err != nil {
+			return err
+		}
+	}
+
 	if err := task.begin(); err != nil {
 		return err
 	}
 
-	// The same process may keep running only when neither its files nor its definition would change under it.
-	steadfast := before.running() && before.Digest == digest && (unchanged || workload.Live) && owed == "" &&
+	// The same process may keep running only when its definition stays the same, and its files do too unless the
+	// operation or the workload says that they may change.
+	steadfast := before.running() && before.Digest == digest && (unchanged || workload.Live || live) && owed == "" &&
 		!next.renew
 
 	// An earlier attempt has begun to upgrade the data for this very release, and its procedure may still be running.
@@ -778,6 +799,7 @@ func (task *errand) replace(engine *deploy.Engine, next candidate) error {
 	task.desired = task.item.settlement().Running
 	settled.Interrupted = true
 	settled.Running = task.operation.Running
+	settled.Live = live
 	settled.Incoming = incoming
 
 	if err := task.keep(settled); err != nil {
@@ -805,9 +827,13 @@ func (task *errand) replace(engine *deploy.Engine, next candidate) error {
 	}
 
 	if task.controlled() {
-		err := task.launch(engine, spec, task.operation.Running)
+		if live {
+			err = task.sustain(engine, spec, plan)
+		} else {
+			err = task.launch(engine, spec, task.operation.Running)
+		}
 
-		if err == nil && task.operation.Running {
+		if err == nil && !live && task.operation.Running {
 			err = task.welcome(engine, plan)
 		}
 
@@ -874,6 +900,8 @@ func (task *errand) promote(engine *deploy.Engine, incoming deploy.Pointer, forc
 		task.item.owing = false
 		task.item.audited = task.agent.clock.Elapsed()
 	})
+
+	task.agent.learn(task.item, engine, incoming.Release)
 
 	task.journey.record("promote", fmt.Sprintf("Wrote %d files and removed %d.", promotion.Written, promotion.Removed))
 	task.warn(promotion)
@@ -1111,13 +1139,18 @@ func (task *errand) rollback(engine *deploy.Engine, settled settlement, plan scr
 		task.agent.logger.Error("Recording a failed release failed.", "instance", task.item.id, "error", err)
 	}
 
-	task.relieve(plan)
+	// The files that a live operation replaced return under the running application as well.
+	settled.Live = settled.Live && task.alive()
 
-	// Every failure below leaves the application stopped.
-	settled.Running = false
+	if !settled.Live {
+		task.relieve(plan)
 
-	if err := quiesce(task.hard, task.provider, task.item.id); err != nil {
-		return task.abort(settled, cause, "stopping it also failed: "+err.Error())
+		// Every failure below leaves the application stopped.
+		settled.Running = false
+
+		if err := quiesce(task.hard, task.provider, task.item.id); err != nil {
+			return task.abort(settled, cause, "stopping it also failed: "+err.Error())
+		}
 	}
 
 	if state.Good.Tree == "" {
@@ -1161,6 +1194,7 @@ func (task *errand) renounce(engine *deploy.Engine) error {
 	settled := task.item.settlement().conclude()
 	settled.Interrupted = true
 	settled.Running = task.operation.Running
+	settled.Live = task.operation.Live && task.operation.Running && task.controlled() && task.alive()
 
 	if err := task.keep(settled); err != nil {
 		return fail(codeInternal, err)
@@ -1176,11 +1210,18 @@ func (task *errand) renounce(engine *deploy.Engine) error {
 // restore returns to the previous release after promotion itself failed. The engine has already put its files back
 // unless the instance is damaged.
 func (task *errand) restore(engine *deploy.Engine, settled settlement, before Observation, cause error) error {
-	settled.Running = false
+	settled.Live = settled.Live && task.alive()
+	settled.Running = settled.Live
 	settled.Incoming = deploy.Pointer{}
 
 	if !task.assess(engine) {
-		return task.abort(settled, cause, "the previous files could not be restored, so it was left stopped")
+		outcome := "so it was left stopped"
+
+		if settled.Live {
+			outcome = "and the application was left running"
+		}
+
+		return task.abort(settled, cause, "the previous files could not be restored, "+outcome)
 	}
 
 	if !task.controlled() || !before.running() {
@@ -1234,7 +1275,11 @@ func (task *errand) revive(engine *deploy.Engine, settled settlement, cause erro
 
 	plan, spec, err := task.restage(engine)
 
-	if err == nil {
+	switch {
+	case err != nil:
+	case settled.Live:
+		err = task.sustain(engine, spec, plan)
+	default:
 		err = task.launch(engine, spec, running)
 	}
 

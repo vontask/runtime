@@ -115,6 +115,10 @@ const (
 	CapabilityQuarantine Capability = "quarantine"
 )
 
+// CapabilityLive means that the agent carries out an operation marked as live without stopping the application. An
+// agent without it would ignore the mark and might restart the application, so it never receives such an operation.
+const CapabilityLive Capability = "live"
+
 type Enrolment struct {
 	Token string `json:"token"`
 
@@ -164,6 +168,9 @@ type Report struct {
 
 	// Usage is empty while nothing has been measured. It never affects what else the report says.
 	Usage []Usage `json:"usage,omitempty"`
+
+	// Metrics holds the numbers that applications publish about themselves. An older server ignores it.
+	Metrics []Metric `json:"metrics,omitempty"`
 
 	// Crashes lists the oldest ones that no report has delivered yet, up to CrashLimit.
 	Crashes []Crash `json:"crashes,omitempty"`
@@ -258,6 +265,10 @@ type Operation struct {
 
 	// Running is whether the application should be running when the operation finishes.
 	Running bool `json:"running"`
+
+	// Live allows a deployment only while the application keeps running. An agent refuses it when anything but files
+	// differs from the release that runs.
+	Live bool `json:"live,omitempty"`
 
 	Release *Release `json:"release,omitempty"`
 

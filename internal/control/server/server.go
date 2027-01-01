@@ -165,6 +165,10 @@ func New(
 
 	mandates := bundles.NewHandler(pool, ring)
 
+	mandates.Register(bundles.DecideUploads(content))
+
+	content.Announce(mandates)
+
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Settle: func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
 			change := access.Change{Workspace: workspace, Action: "instance_access.approve"}
@@ -181,16 +185,17 @@ func New(
 
 			return stored.Manifest, stored.Digest, err
 		},
-		Reader:     configuration.ReadBlob,
-		Assets:     content,
-		Vault:      vault,
-		Registries: shelves,
-		Refuse:     journal.Refuse,
-		Closing:    closing,
-		Gate:       gate,
-		Sessions:   exchange,
-		Transfers:  carrier,
-		Policies:   mandates,
+		Reader:        configuration.ReadBlob,
+		Assets:        content,
+		Vault:         vault,
+		Registries:    shelves,
+		Refuse:        journal.Refuse,
+		Closing:       closing,
+		Gate:          gate,
+		Subscriptions: governance.Subscriptions{},
+		Sessions:      exchange,
+		Transfers:     carrier,
+		Policies:      mandates,
 	})
 
 	scopes := workspace.NewHandler(pool, gate)
@@ -274,6 +279,10 @@ func New(
 			if err := agents.PruneUsage(ctx); err != nil && ctx.Err() == nil {
 				logger.WarnContext(ctx, "Old usage measurements could not be pruned.", "error", err)
 			}
+
+			if err := agents.PruneMetrics(ctx); err != nil && ctx.Err() == nil {
+				logger.WarnContext(ctx, "Old application metrics could not be pruned.", "error", err)
+			}
 		})
 	}
 
@@ -288,7 +297,7 @@ func New(
 		registry: registry,
 		exchange: exchange,
 		loops: []func(context.Context){
-			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
+			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, agents.RunLive, content.Run, prune,
 			exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run,
 		},
 		closing: closing,

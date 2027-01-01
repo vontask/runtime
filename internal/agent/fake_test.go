@@ -132,6 +132,8 @@ type plane struct {
 	// delivered lists credentials, which the plane answers with the status in vault.
 	delivered []protocol.SecretDelivery
 	vault     int
+	// offers lists the live files that the agent offered for upload. The plane says that it has each of them already.
+	offers []protocol.UploadOffer
 	// forgotten lists paths that receipts leave out.
 	forgotten []string
 	// gone names the runs of the agent that have ended. A request of theirs can still arrive.
@@ -235,6 +237,11 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 		_ = json.Unmarshal(body, &batch)
 		fake.observed, fake.bodies = append(fake.observed, batch), append(fake.bodies, body...)
 		_ = json.NewEncoder(writer).Encode(fake.accept(batch))
+	case request.URL.Path == protocol.PathUploads:
+		var offer protocol.UploadOffer
+		_ = json.NewDecoder(request.Body).Decode(&offer)
+		fake.offers = append(fake.offers, offer)
+		_ = json.NewEncoder(writer).Encode(protocol.UploadAnswer{State: protocol.UploadStored})
 	case request.URL.Path == protocol.PathSecrets:
 		var delivery protocol.SecretDelivery
 		_ = json.NewDecoder(request.Body).Decode(&delivery)
@@ -336,7 +343,9 @@ type engine struct {
 	onPrepare func(context.Context, Spec) error
 	onStart   func(context.Context, string) error
 	// onEffect runs before and after every change the provider makes.
-	onEffect   func(string)
+	onEffect func(string)
+	// address is where the ports of every instance answer.
+	address    string
 	running    int
 	concurrent int
 }
@@ -497,6 +506,16 @@ func (fake *engine) Ready(_ context.Context, spec Spec, observation Observation)
 	}
 
 	return nil
+}
+
+func (fake *engine) Reach(context.Context, string, string, Observation) (string, error) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	if fake.address == "" {
+		return "", errors.New("no port")
+	}
+
+	return fake.address, nil
 }
 
 func (fake *engine) Remove(_ context.Context, instance string) error {

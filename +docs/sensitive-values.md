@@ -65,8 +65,9 @@ A rule has a file pattern, a key (`*` for one level and `**` for any number), a 
 | `secret` | Always a credential, with an optional variable name to use for it |
 | `ordinary` | Never a credential. This corrects a false positive |
 
-A mandatory `secret` rule cannot be undone beneath it, because these rules come after all others. An `ordinary` rule makes protected content readable for everyone
-who reads configuration. Creating one therefore needs `secret.reveal` at its place as well as `policy.manage`. It
+A mandatory `secret` rule cannot be undone beneath it, because these rules come after all others. An `ordinary` rule
+makes protected content readable for everyone who reads configuration. Creating one therefore needs `secret.declassify`
+at its place as well as `policy.manage`. It
 overrides a `certain` finding only if neither its pattern nor its key contains a wildcard. The dashboard offers it on
 the finding itself, and never shows the value to somebody without `secret.reveal`.
 
@@ -81,7 +82,8 @@ The caller sends it again with one of these decisions for each finding or for al
 
 - `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its place.
   It needs `secret.write` there.
-- `allow` keeps the value as ordinary content. The audit record names the path, the key, and the person.
+- `allow` needs `secret.declassify` at the destination. It keeps the value as ordinary content. The audit record names
+  the path, the key, and the person.
 
 `possible` findings are returned as warnings and never refuse anything. An unchanged value that an earlier decision
 allowed is not asked about again. Publishing examines the draft once more, since rules may have changed. An asset is
@@ -137,7 +139,7 @@ policies, proposals, and audit apply as for any other change.
 | Direction | Needs | Confirmation |
 | --- | --- | --- |
 | To `secret` | `config.write`, and `secret.write` at each place | None |
-| To `plaintext` | `config.write`, and `secret.reveal` at each place | Always |
+| To `plaintext` | `config.write` at each entry and `secret.declassify` where each secret is held | Always |
 
 `POST …/variables/conversions/preview` lists names, scopes, environments, affected applications, files, and blockers,
 never values. For `plaintext` it returns a `confirmation` that covers exactly this selection, the secret versions, and
@@ -170,3 +172,8 @@ Audit records of `variable.protected` and `variable.exposed` hold names, places,
 Detection is a safeguard with known gaps. It cannot recognise a credential in an unusual format beneath an unremarkable
 name, in a language that the word lists do not cover, or in binary, compressed, or encoded content. Documentation and
 screens must say so and must never describe content without findings as free of secrets.
+
+Direct access checks govern what Runtime returns. Masking and redaction reduce accidental disclosure. Anyone who can
+run arbitrary code in an application can read credentials available to that process, including inherited ones. Changing
+the startup command or uploading a program the application runs can give the same access. External identity providers
+and credential brokers can supply credentials directly to applications. Runtime cannot redact values it never receives.

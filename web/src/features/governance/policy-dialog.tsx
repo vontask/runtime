@@ -52,9 +52,15 @@ export function PolicyDialog({policy, initial, onClose}: DialogProps): ReactElem
     const quantity: number = /^\d+$/.test(approvals) ? Number.parseInt(approvals, 10) : Number.NaN;
     const valid: boolean = quantity >= 0 && quantity <= APPROVAL_LIMIT;
     const reviewers: string[] = named ? settings.reviewers ?? [] : [];
-    const path: string = kind === "publication" ? pattern.trim() : "";
+    const restricted = kind === "protected";
+    const path: string = kind === "publication" || restricted ? pattern.trim() : "";
 
-    const written: Schema<"PolicySettings"> = {
+    const written: Schema<"PolicySettings"> = restricted ? {
+        mandatory: true,
+        approvals: 0,
+        separateAuthors: false,
+        separatePublisher: false,
+    } : {
         mandatory: settings.mandatory,
         approvals: quantity,
         separateAuthors: settings.separateAuthors,
@@ -69,6 +75,10 @@ export function PolicyDialog({policy, initial, onClose}: DialogProps): ReactElem
         ...(path === "" ? {} : {path}),
         settings: written,
     };
+
+    const incomplete: boolean = restricted
+        ? path === ""
+        : !valid || (named && reviewers.length === 0 && quantity > 0);
 
     const mutation = useMutation({
         mutationFn: () => policy === undefined
@@ -106,7 +116,7 @@ export function PolicyDialog({policy, initial, onClose}: DialogProps): ReactElem
             <Form
                 action={policy === undefined ? "Add policy" : "Save policy"}
                 busy={mutation.isPending}
-                blocked={!valid || place.scopeId === "" || (named && reviewers.length === 0 && quantity > 0)}
+                blocked={place.scopeId === "" || incomplete}
                 error={mutation.error}
                 onSubmit={() => mutation.mutate()}
                 onCancel={onClose}
@@ -115,9 +125,12 @@ export function PolicyDialog({policy, initial, onClose}: DialogProps): ReactElem
                     <>
                         <div className="grid gap-1.5">
                             <Choice
-                                label="What needs approval"
+                                label="Policy type"
                                 value={kind}
-                                options={APPROVAL_KINDS.map(value => ({value, label: POLICY_KINDS[value].label}))}
+                                options={[...APPROVAL_KINDS, "protected" as const].map(value => ({
+                                    value,
+                                    label: POLICY_KINDS[value].label,
+                                }))}
                                 onChange={setPolicyKind}
                             />
                             <p className="text-note text-ink-mute">Applies before {POLICY_KINDS[kind].detail}.</p>
@@ -129,60 +142,84 @@ export function PolicyDialog({policy, initial, onClose}: DialogProps): ReactElem
                             onChange={setPolicyPlace}
                         />
                         {kind === "publication" && <PathField value={pattern} onChange={setPathPattern} />}
+                        {restricted && (
+                            <Field
+                                label="File or folder path"
+                                hint="A relative path without wildcards, in the live directory and every volume."
+                            >
+                                {links => (
+                                    <Input
+                                        {...links}
+                                        code
+                                        value={pattern}
+                                        onChange={event => setPathPattern(event.target.value)}
+                                    />
+                                )}
+                            </Field>
+                        )}
                     </>
                 )}
-                <Field
-                    label="Approvals needed"
-                    error={valid ? undefined : `Enter a whole number from 0 to ${APPROVAL_LIMIT}.`}
-                >
-                    {links => (
-                        <Input
-                            {...links}
-                            inputMode="numeric"
-                            className="max-w-24"
-                            value={approvals}
-                            onChange={event => setApprovalCount(event.target.value)}
-                        />
-                    )}
-                </Field>
-                {quantity === 0 && (
+                {restricted ? (
                     <Callout>
-                        Lifts what policies above ask for, so nothing needs approval here. Mandatory policies above
-                        still apply.
+                        Access requires permission to reveal secrets at this scope. The rule also covers everything
+                        inside a protected folder. Removing it requires permission to declassify secrets.
                     </Callout>
-                )}
-                {quantity !== 0 && (
+                ) : (
                     <>
-                        <ReviewerField
-                            named={named}
-                            chosen={reviewers}
-                            onNamed={setReviewersNamed}
-                            onChosen={ids => setPolicySettings({...settings, reviewers: ids})}
-                        />
+                        <Field
+                            label="Approvals needed"
+                            error={valid ? undefined : `Enter a whole number from 0 to ${APPROVAL_LIMIT}.`}
+                        >
+                            {links => (
+                                <Input
+                                    {...links}
+                                    inputMode="numeric"
+                                    className="max-w-24"
+                                    value={approvals}
+                                    onChange={event => setApprovalCount(event.target.value)}
+                                />
+                            )}
+                        </Field>
+                        {quantity === 0 && (
+                            <Callout>
+                                Lifts what policies above ask for, so nothing needs approval here. Mandatory policies
+                                above still apply.
+                            </Callout>
+                        )}
+                        {quantity !== 0 && (
+                            <>
+                                <ReviewerField
+                                    named={named}
+                                    chosen={reviewers}
+                                    onNamed={setReviewersNamed}
+                                    onChosen={ids => setPolicySettings({...settings, reviewers: ids})}
+                                />
+                                <Checkbox
+                                    label="Authors cannot approve their own change"
+                                    note="Includes everyone who edited it, and tokens that act for them."
+                                    checked={settings.separateAuthors}
+                                    onChange={separateAuthors => setPolicySettings({...settings, separateAuthors})}
+                                />
+                                <Checkbox
+                                    label={`Whoever approves cannot also ${POLICY_KINDS[kind].carrier}`}
+                                    checked={settings.separatePublisher}
+                                    onChange={separatePublisher => setPolicySettings({...settings, separatePublisher})}
+                                />
+                            </>
+                        )}
                         <Checkbox
-                            label="Authors cannot approve their own change"
-                            note="Includes everyone who edited it, and tokens that act for them."
-                            checked={settings.separateAuthors}
-                            onChange={separateAuthors => setPolicySettings({...settings, separateAuthors})}
+                            label="Mandatory for everything below"
+                            note="More specific policies can ask for more, but never for less."
+                            checked={settings.mandatory}
+                            onChange={mandatory => setPolicySettings({...settings, mandatory})}
                         />
-                        <Checkbox
-                            label={`Whoever approves cannot also ${POLICY_KINDS[kind].carrier}`}
-                            checked={settings.separatePublisher}
-                            onChange={separatePublisher => setPolicySettings({...settings, separatePublisher})}
-                        />
+                        {kind === "administration" && quantity > 0 && (
+                            <Callout tone="warning">
+                                This also covers changes to policies, including this one. Make sure that enough other
+                                people can approve them.
+                            </Callout>
+                        )}
                     </>
-                )}
-                <Checkbox
-                    label="Mandatory for everything below"
-                    note="More specific policies can ask for more, but never for less."
-                    checked={settings.mandatory}
-                    onChange={mandatory => setPolicySettings({...settings, mandatory})}
-                />
-                {kind === "administration" && quantity > 0 && (
-                    <Callout tone="warning">
-                        This also covers changes to policies, including this one. Make sure that enough other people can
-                        approve them.
-                    </Callout>
                 )}
             </Form>
         </Dialog>

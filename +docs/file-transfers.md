@@ -183,7 +183,18 @@ cannot be reached.
 transfer on another route without failing it, and the address is tried again after 10 minutes. An address is used only
 between agents of the same workspace. The agent refuses loopback and link-local addresses.
 
+### From an agent to storage
+
+A live file that the server wants [as an asset](asset-storage.md#live-files) is relayed into storage. The server names
+the next parts that storage needs, checks the digest of each, and writes them in order while it calculates the digest of the
+whole file. Once it has the last part, it finishes the object by itself, so the agent need not stay online for that. If
+storage cannot finish the object, the server tries again every 30 seconds without holding up other transfers.
+
 ## Files of an instance
+
+Apply the same inherited path and release checks as live file sessions at admission and when rechecking authority.
+Check both ends of a copy and the whole selected subtree of an archive. A transfer ID or an open SFTP handle must
+never preserve access after revocation. Every agent opening a path must enforce the restrictions it receives.
 
 **Staging.** A file for an instance is received under a temporary name in the folder it is meant for, so that placing it
 is a rename on one filesystem. The agent journals the name before it creates the file. It keeps the file through a
@@ -662,6 +673,7 @@ A transfer grants nothing. Its author needs the permission for what it does:
 | Transfer | Permission |
 | --- | --- |
 | Upload of an asset | `config.write` at the asset's scope |
+| A live file as an asset | `file.read` at the instance, `config.write` at the asset's scope. Without an author, a policy must ask for it |
 | Upload to an instance | `file.write`, and the rules for managed files |
 | Download from an instance | `file.read`, and `secret.reveal` for a rendered file |
 | Copy between instances | `file.read` at the source, `file.write` at the destination |

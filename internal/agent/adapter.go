@@ -440,6 +440,17 @@ func clean(text string, masks []string) string {
 
 // redactor recognises a secret as it is and in the encodings that requests, logs, and error messages use.
 func redactor(masks []string) *strings.Replacer {
+	forms := encodings(masks)
+	pairs := make([]string, 0, 2*len(forms))
+
+	for _, form := range forms {
+		pairs = append(pairs, form, "[redacted]")
+	}
+
+	return strings.NewReplacer(pairs...)
+}
+
+func encodings(masks []string) []string {
 	// A shorter line of a longer secret is usually punctuation.
 	const shortest = 4
 
@@ -455,13 +466,7 @@ func redactor(masks []string) *strings.Replacer {
 		}
 
 		for _, piece := range pieces {
-			quoted, _ := json.Marshal(piece)
-			content := []byte(piece)
-
-			forms = append(
-				forms, piece, string(quoted[1:len(quoted)-1]), url.QueryEscape(piece), url.PathEscape(piece),
-				base64.StdEncoding.EncodeToString(content), base64.RawURLEncoding.EncodeToString(content),
-			)
+			forms = append(forms, disguise(piece)...)
 		}
 	}
 
@@ -472,13 +477,19 @@ func redactor(masks []string) *strings.Replacer {
 		return cmp.Or(cmp.Compare(len(second), len(first)), cmp.Compare(first, second))
 	})
 
-	pairs := make([]string, 0, 2*len(forms))
+	return slices.Compact(forms)
+}
 
-	for _, form := range slices.Compact(forms) {
-		pairs = append(pairs, form, "[redacted]")
+// disguise returns a secret as it is and in every encoding that is recognised.
+func disguise(secret string) []string {
+	quoted, _ := json.Marshal(secret)
+	content := []byte(secret)
+
+	return []string{
+		secret, string(quoted[1 : len(quoted)-1]), url.QueryEscape(secret), url.PathEscape(secret),
+		base64.StdEncoding.EncodeToString(content), base64.RawStdEncoding.EncodeToString(content),
+		base64.URLEncoding.EncodeToString(content), base64.RawURLEncoding.EncodeToString(content),
 	}
-
-	return strings.NewReplacer(pairs...)
 }
 
 func shorten(text string, limit int) string {

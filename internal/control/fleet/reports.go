@@ -154,6 +154,10 @@ func (handler *Handler) acceptReport(
 			return err
 		}
 
+		if err := storeMetrics(ctx, tx, caller, report.Metrics, now); err != nil {
+			return err
+		}
+
 		if err := storeCrashes(ctx, tx, caller, report.Crashes); err != nil {
 			return err
 		}

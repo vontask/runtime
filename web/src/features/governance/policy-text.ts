@@ -36,12 +36,17 @@ export const POLICY_KINDS: Readonly<Record<Schema<"PolicyKind">, KindText>> = {
         detail: "a credential is recognised",
         carrier: "store it",
     },
+    protected: {
+        label: "Protected path",
+        detail: "a live file or folder is accessed",
+        carrier: "access it",
+    },
 };
 
 /** The kinds that ask for approval. The others hold settings of their own instead. */
 export const APPROVAL_KINDS: readonly Schema<"PolicyKind">[] = ["publication", "deployment", "administration"];
 
-export const KIND_ORDER: readonly Schema<"PolicyKind">[] = [...APPROVAL_KINDS, "loop", "detection"];
+export const KIND_ORDER: readonly Schema<"PolicyKind">[] = [...APPROVAL_KINDS, "loop", "detection", "protected"];
 
 export function countApprovals(quantity: number): string {
     if (quantity === 0) {
@@ -161,6 +166,10 @@ export function describeDetection({rules = [], intake}: Schema<"DetectionSetting
 }
 
 export function describeSettings(settings: Settings, kind: Schema<"PolicyKind">, names: PersonNames): string {
+    if (kind === "protected") {
+        return "Requires permission to reveal secrets where this policy is held.";
+    }
+
     const {approvals, reviewers, loop, detection} = settings;
 
     if (loop !== undefined) {

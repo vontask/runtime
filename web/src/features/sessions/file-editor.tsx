@@ -50,7 +50,8 @@ export function FilePage({place, name}: PageProps): ReactElement {
     const path: string = joinPath(folder, name);
     const entry: Entry | undefined = listing.data?.entries.find(item => item.name === name);
     const secret: boolean = entry?.rendered === true;
-    const readable: boolean = listing.data !== undefined && (!secret || (access.reveal && revealed));
+    const reveal: boolean = access.reveal && entry?.preview === undefined;
+    const readable: boolean = listing.data !== undefined && (!secret || (reveal && revealed));
     const text = useQuery({...textQuery(id, instance.id, {path, volume}), enabled: readable});
 
     const download: ReactElement = (
@@ -67,11 +68,12 @@ export function FilePage({place, name}: PageProps): ReactElement {
                 <p className="text-lead font-semibold">This file may contain secrets</p>
                 <p className="mt-1 text-ink-soft">
                     Runtime wrote variables into it when it was deployed.
-                    {access.reveal
+                    {reveal
                         ? " Opening it shows them on your screen, and the activity log records that you did."
                         : " Your role does not allow you to reveal secret values, so its content stays hidden."}
                 </p>
-                {access.reveal && (
+                {entry?.preview && <code>{entry.preview}</code>}
+                {reveal && (
                     <Button icon="reveal" className="mt-4" onClick={() => setContentRevealed(true)}>
                         Show the content
                     </Button>

@@ -116,6 +116,8 @@ type Workload struct {
 	Stop Halt `json:"stop,omitzero"`
 
 	Settings []Setting `json:"settings,omitempty"`
+
+	Metrics *Metrics `json:"metrics,omitempty"`
 }
 
 // Port publishes an application port. A zero Host asks the provider to choose one.

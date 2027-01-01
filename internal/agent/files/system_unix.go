@@ -14,6 +14,12 @@ import (
 // unblocked makes opening a pipe return at once instead of waiting for somebody to write to it.
 const unblocked = syscall.O_NONBLOCK
 
+func linked(_ *os.File, info fs.FileInfo) bool {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+
+	return !ok || stat.Nlink != 1
+}
+
 // inherit gives an entry the owner of another. Only an agent that runs as root can, and only then is it needed.
 func inherit(parent *os.Root, name string, from fs.FileInfo) error {
 	status, able := from.Sys().(*syscall.Stat_t)

@@ -62,6 +62,12 @@ func (handler *Handler) ListFiles(
 
 	for index, entry := range reply.Entries {
 		entries[index] = describeEntry(entry)
+
+		if entry.Rendered && entry.Kind == "file" && !opened.admitted.reveal {
+			masked := "[redacted]"
+
+			entries[index].Preview = &masked
+		}
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, generated.FileListing{
@@ -116,6 +122,22 @@ func (handler *Handler) inspect(
 
 	if err == nil && request.Action == protocol.FileRead && (reply.Entry == nil || reply.Entry.Size < 0) {
 		err = channel.ErrViolation
+	}
+
+	if err == nil && reply.Entry != nil && reply.Entry.Rendered && !admitted.reveal {
+		err = Protected()
+	}
+
+	if err == nil && len(admitted.protected) > 0 {
+		visible := reply.Entries[:0]
+
+		for _, entry := range reply.Entries {
+			if !admitted.protected.Blocks(path.Join(request.Path, entry.Name), false) {
+				visible = append(visible, entry)
+			}
+		}
+
+		reply.Entries = visible
 	}
 
 	if err != nil {

@@ -53,6 +53,10 @@ type settlement struct {
 	// Running is whether the application should be running, which decides what a restarted machine starts again.
 	Running bool `json:"running,omitempty"`
 
+	// Live is true while an operation may change files only under the running application. Recovery then leaves the
+	// application running as well.
+	Live bool `json:"live,omitempty"`
+
 	// Incoming is the release an operation is replacing the active one with, recorded before the application stops.
 	Incoming deploy.Pointer `json:"incoming,omitzero"`
 
@@ -92,6 +96,7 @@ type settlement struct {
 
 func (settled settlement) conclude() settlement {
 	settled.Interrupted = false
+	settled.Live = false
 	settled.Incoming = deploy.Pointer{}
 	settled.Condemned = ""
 	settled.Doomed = ""
@@ -146,6 +151,7 @@ type instance struct {
 	drifted   []string
 	observed  Observation
 	engaged   engagement
+	exposed   exposure
 
 	// audited and retry are readings of Clock.Elapsed.
 	audited  time.Duration
@@ -701,7 +707,7 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 
 	if pending && controlled {
 		// The provider may have started the application on a half-written release before this process ran.
-		if err := quiesce(ctx, provider, item.id); err != nil {
+		if err := pacify(ctx, provider, item.id, settled.Live); err != nil {
 			return err
 		}
 	}
@@ -773,7 +779,10 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 		// The machine may have restarted. Nothing here needs the control plane, because the release and the wish to run
 		// it were authorised earlier.
 		// An application with a crash policy that has exited since is left to the next judgement.
-		if settled.Interrupted || (observation.State == protocol.StateStopped && (!supervised || !observation.Exists)) {
+		// A live operation never stopped the application, so one that still runs needs nothing.
+		halted := settled.Interrupted && (!settled.Live || !observation.running())
+
+		if halted || (observation.State == protocol.StateStopped && (!supervised || !observation.Exists)) {
 			err = agent.resume(ctx, item, engine, provider)
 		}
 
@@ -860,7 +869,7 @@ func (agent *Agent) retreat(
 		return settled, err
 	}
 
-	if err := quiesce(ctx, provider, item.id); err != nil {
+	if err := pacify(ctx, provider, item.id, settled.Live); err != nil {
 		return settled, err
 	}
 
@@ -991,6 +1000,8 @@ func (agent *Agent) refresh(item *instance, engine *deploy.Engine) error {
 		item.drifted = drifted
 		item.audited = agent.clock.Elapsed()
 	})
+
+	agent.learn(item, engine, state.Active.Release)
 
 	return nil
 }

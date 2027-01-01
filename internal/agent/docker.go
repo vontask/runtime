@@ -384,6 +384,11 @@ func (docker *Docker) Ready(ctx context.Context, spec Spec, observation Observat
 	return docker.prober.check(ctx, spec.Workload, observation, "")
 }
 
+// Reach returns where the machine publishes the port.
+func (docker *Docker) Reach(ctx context.Context, _ string, port string, observation Observation) (string, error) {
+	return docker.prober.reach(ctx, port, observation, "")
+}
+
 // Remove stops and deletes every container and network with the instance's identity.
 func (docker *Docker) Remove(ctx context.Context, instance string) error {
 	items, err := docker.mine(ctx, instance)
