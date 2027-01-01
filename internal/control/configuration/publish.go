@@ -19,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/intake"
 )
 
 // attemptLimit bounds validation restarts. Each one means that another publication affecting the same targets, or a
@@ -186,6 +187,16 @@ func (handler *Handler) validateDraft(ctx context.Context, tx pgx.Tx, request Re
 	obstacles, err := traceConversions(ctx, tx, validated.impact.snapshot, changes)
 
 	if err != nil {
+		return proposal{}, err
+	}
+
+	findings, err := handler.examineDraft(ctx, tx, workspace, changes)
+
+	if err != nil {
+		return proposal{}, err
+	}
+
+	if err := intake.Refuse(findings); err != nil {
 		return proposal{}, err
 	}
 
@@ -455,7 +466,7 @@ func (handler *Handler) writeRevision(
 	const store = `
 		INSERT INTO entry_versions (workspace_id, entry_id, revision, kind, deleted, mandatory, include, exclude,
 			digest, executable, template, patch, literal, secret_id, secret_version, workload,
-			asset_id, asset_version)
+			asset_id, asset_version, allowed)
 		SELECT c.workspace_id, e.id, $2, c.kind, c.deleted, c.mandatory,
 			CASE WHEN c.deleted THEN coalesce(ended.include, '{}') ELSE c.include END,
 			CASE WHEN c.deleted THEN coalesce(ended.exclude, '{}') ELSE c.exclude END,
@@ -463,14 +474,16 @@ func (handler *Handler) writeRevision(
 			CASE WHEN c.conversion IS NULL THEN c.literal ELSE settled.literal END,
 			CASE WHEN c.conversion IS NULL THEN c.secret_id ELSE settled.secret END,
 			CASE WHEN c.conversion IS NULL THEN c.secret_version END,
-			c.workload, c.asset_id, c.asset_version
+			c.workload, c.asset_id, c.asset_version,
+			CASE WHEN settled.allowed IS NULL THEN c.allowed ELSE ARRAY[settled.allowed] END
 		FROM draft_changes c
 		JOIN entries e ON e.scope_id = c.scope_id AND e.environment_id IS NOT DISTINCT FROM c.environment_id
 			AND e.family = c.family AND e.path = c.path
 		LEFT JOIN LATERAL (
 			SELECT v.include, v.exclude FROM entry_versions v WHERE v.entry_id = e.id ORDER BY v.revision DESC LIMIT 1
 		) ended ON true
-		LEFT JOIN unnest($3::uuid[], $4::text[], $5::uuid[]) AS settled (change, literal, secret)
+		LEFT JOIN unnest($3::uuid[], $4::text[], $5::uuid[], $6::text[])
+			AS settled (change, literal, secret, allowed)
 			ON settled.change = c.id
 		WHERE c.id = ANY ($1)`
 
@@ -519,16 +532,24 @@ func (handler *Handler) writeRevision(
 	}
 
 	var changes []uuid.UUID
-	var literals []*string
+	var literals, allowed []*string
 	var secrets []*uuid.UUID
 
 	for _, item := range settled {
 		changes = append(changes, *item.change.change)
 		literals = append(literals, item.literal)
 		secrets = append(secrets, item.secret)
+
+		// Whoever turned a secret into plaintext has decided about the value already.
+		if item.literal == nil {
+			allowed = append(allowed, nil)
+		} else {
+			place := intake.IdentifyVariable(item.change.path)
+			allowed = append(allowed, &place)
+		}
 	}
 
-	stored, err := tx.Exec(ctx, store, validated.effective, number, changes, literals, secrets)
+	stored, err := tx.Exec(ctx, store, validated.effective, number, changes, literals, secrets, allowed)
 
 	if err != nil {
 		return fmt.Errorf("store entry versions: %w", err)
@@ -668,5 +689,8 @@ func samePayload(published record, change record) bool {
 		equalOptional(published.asset.id, change.asset.id) &&
 		equalOptional(published.asset.version, change.asset.version) &&
 		bytes.Equal(published.patch, change.patch) &&
-		bytes.Equal(published.workload, change.workload)
+		bytes.Equal(published.workload, change.workload) &&
+		!slices.ContainsFunc(change.allowed, func(place string) bool {
+			return !slices.Contains(published.allowed, place)
+		})
 }

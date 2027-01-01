@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/vontask/runtime/internal/control/controltest"
@@ -280,4 +281,28 @@ func TestDraftsCanBeRevisedAndProposalsRefused(t *testing.T) {
 		"discarded" {
 		t.Fatalf("discarded draft: %s", state)
 	}
+}
+
+func TestAgentsExtractButNeverAllowCredentials(t *testing.T) {
+	h := newHarness(t)
+
+	admin := h.connect(h.token(h.root, "agent", "admin"))
+	draft := admin.draft("Credentials")
+	entry := object{
+		"draft": draft, "action": "set", "scope": "app", "path": "config.yml", "content": "password: Vx7mQp2LzR9tKw4n\n",
+	}
+
+	if next := admin.refuse("credentials_detected", "edit_draft", entry); !strings.Contains(next, "person") {
+		t.Errorf("the next step does not mention a person: %s", next)
+	}
+
+	entry["extract"] = []string{"all"}
+	written := admin.call("edit_draft", entry)["record"].(object)
+
+	if extracted := written["credentials"].(object)["extracted"].([]any); len(extracted) != 1 {
+		t.Fatalf("extracted: %v", written)
+	}
+
+	admin.refuse("usage", "edit_draft", object{"draft": draft, "action": "extract", "changeId": field(written, "id")})
+	admin.call("publish_draft", object{"draft": draft})
 }

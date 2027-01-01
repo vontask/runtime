@@ -65,7 +65,7 @@ func (f *fixture) review(t *testing.T, draft string) configuration.Publication {
 	t.Helper()
 
 	gate := &recorder{refusal: errors.New("only reviewing")}
-	_, err := configuration.NewHandler(f.control.Pool, gate, nil).Publish(f.rootContext(t), f.request(t, draft))
+	_, err := configuration.NewHandler(f.control.Pool, gate, nil, nil).Publish(f.rootContext(t), f.request(t, draft))
 
 	if !errors.Is(err, gate.refusal) {
 		t.Fatalf("the gate's refusal became %v", err)
@@ -91,7 +91,7 @@ func TestRefusingGateLeavesNoRevision(t *testing.T) {
 	draft := f.draft(t, f.root, file(f.app, "a.txt", "a"))
 	gate := &recorder{refusal: fault.Conflict("approval_required", "Approval is required.")}
 
-	_, err := configuration.NewHandler(f.control.Pool, gate, nil).Publish(f.rootContext(t), f.request(t, draft))
+	_, err := configuration.NewHandler(f.control.Pool, gate, nil, nil).Publish(f.rootContext(t), f.request(t, draft))
 
 	if !errors.Is(err, gate.refusal) {
 		t.Fatalf("publication returned %v", err)
@@ -115,7 +115,7 @@ func TestRefusingGateLeavesNoRevision(t *testing.T) {
 
 	gate.refusal = nil
 
-	revision, err := configuration.NewHandler(f.control.Pool, gate, nil).Publish(f.rootContext(t), f.request(t, draft))
+	revision, err := configuration.NewHandler(f.control.Pool, gate, nil, nil).Publish(f.rootContext(t), f.request(t, draft))
 
 	if err != nil || revision.Number != 1 {
 		t.Fatalf("an admitted publication returned %+v, %v", revision, err)
@@ -135,7 +135,7 @@ func TestRefusingGateLeavesNoRevision(t *testing.T) {
 func TestGateRunsOnlyForValidPublications(t *testing.T) {
 	f := newFixture(t)
 	gate := &recorder{}
-	handler := configuration.NewHandler(f.control.Pool, gate, nil)
+	handler := configuration.NewHandler(f.control.Pool, gate, nil, nil)
 
 	invalid := f.draft(t, f.root, template(f.app, "a.txt", "${missing}"))
 

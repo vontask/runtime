@@ -130,7 +130,13 @@ func (cli *console) report(err error) int {
 	} else {
 		text = "Error: " + printable(fault.Message)
 
-		if len(fault.Details) != 0 {
+		if findings := fault.undecided(); len(findings) > 0 {
+			var table strings.Builder
+
+			_ = cli.tabulate(&table, findings)
+
+			text += "\n" + strings.TrimSuffix(table.String(), "\n")
+		} else if len(fault.Details) != 0 {
 			if content, encoding := json.Marshal(fault.Details); encoding == nil {
 				text += "\nDetails: " + string(content)
 			}

@@ -72,6 +72,12 @@ type record struct {
 	// disclosed is the value that a conversion to plaintext would expose. It is only read to check and to publish the
 	// conversion, and must never be stored in a draft or returned.
 	disclosed *string
+
+	// allowed names the places in the content that may hold what looks like a credential.
+	allowed []string
+
+	// report is what examining the content found. It is only set while a change is written.
+	report *generated.CredentialReport
 }
 
 // assetRecord is the asset version that an entry pins. Every field is nil for other kinds.
@@ -87,12 +93,14 @@ type assetRecord struct {
 	size *int64
 
 	verification *string
+
+	examination *string
 }
 
 const (
 	payloadColumns = `x.digest, b.size, x.executable, x.template, x.patch, x.literal, x.secret_id, n.name,
 		n.latest_version, x.secret_version, x.workload, x.asset_id, x.asset_version, a.name, av.digest, av.size,
-		av.verification`
+		av.verification, av.examination, x.allowed`
 
 	payloadSources = `
 		LEFT JOIN blobs b ON b.workspace_id = x.workspace_id AND b.digest = x.digest
@@ -173,6 +181,8 @@ func scanRecord(row pgx.CollectableRow) (record, error) {
 		&found.asset.digest,
 		&found.asset.size,
 		&found.asset.verification,
+		&found.asset.examination,
+		&found.allowed,
 		&found.updated,
 		&found.conversion,
 	)
@@ -213,6 +223,10 @@ func (record record) assetReference() *generated.AssetReference {
 		reference.Verification = new(generated.AssetVerification(*asset.verification))
 	}
 
+	if asset.examination != nil {
+		reference.Examination = new(generated.AssetExamination(*asset.examination))
+	}
+
 	return reference
 }
 
@@ -247,6 +261,7 @@ func (record record) publicEntry() generated.Entry {
 		Variable:      record.variableSource(),
 		Workload:      optionalDocument(record.workload),
 		Asset:         record.assetReference(),
+		Template:      record.patchTemplate(),
 	}
 }
 
@@ -267,9 +282,20 @@ func (record record) publicChange() generated.Change {
 		Variable:      record.variableSource(),
 		Workload:      optionalDocument(record.workload),
 		Asset:         record.assetReference(),
+		Template:      record.patchTemplate(),
 		Conversion:    record.conversion,
+		Credentials:   record.report,
 		UpdatedAt:     *record.updated,
 	}
+}
+
+// patchTemplate is set only for a patch whose values refer to variables. Other kinds say it elsewhere or not at all.
+func (record record) patchTemplate() *bool {
+	if record.kind != generated.EntryKindPatch || !record.template {
+		return nil
+	}
+
+	return &record.template
 }
 
 func optionalDocument(content []byte) *json.RawMessage {

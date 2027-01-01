@@ -78,6 +78,9 @@ application fails with `patch_conflict` and names the path. `"expectAbsent": tru
 exists. A match that selects no item or several items also fails. So does a path that
 passes through a scalar. Failure leaves the document unchanged, and no operation is skipped to make the rest succeed.
 
+The values of a patch are literal text unless the change sets `template`. Their references then resolve like those of a
+template file, and a file that was no template becomes one with its other text escaped, so nothing else in it changes.
+
 Comparison is by type and value. The number `1`, the string `"1"`, and `true` are all different. Integers and floats
 compare by numeric value.
 

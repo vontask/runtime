@@ -94,7 +94,13 @@ func (handler *Handler) PreviewDraft(
 			return err
 		}
 
-		preview.Violations = append(preview.Violations, obstacles...)
+		undecided, err := handler.traceCredentials(ctx, tx, workspace, changes)
+
+		if err != nil {
+			return err
+		}
+
+		preview.Violations = slices.Concat(preview.Violations, obstacles, undecided)
 
 		moved, err := traceMoves(ctx, tx, workspace, draft, changes, measured)
 

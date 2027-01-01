@@ -193,6 +193,7 @@ func TestConversionsSurviveAChangeOfMasterKey(t *testing.T) {
 
 	controltest.Expect[any](t, control.root, 200, "PUT", location+"/changes", object{
 		"scopeId": control.workspace.RootScopeID, "kind": "variable", "path": "token", "variable": object{"literal": planted},
+		"credentials": object{"all": "allow"},
 	})
 	controltest.Expect[any](t, control.root, 201, "POST", location+"/publish", object{})
 

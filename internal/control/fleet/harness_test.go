@@ -180,7 +180,7 @@ func buildWorld(t *testing.T, governed bool) *world {
 	router := http.NewServeMux()
 	generated.HandlerWithOptions(surface{
 		Handler:   world.handler,
-		drafting:  drafting{configuration.NewHandler(world.pool, nil)},
+		drafting:  drafting{configuration.NewHandler(world.pool, nil, nil, nil)},
 		releasing: releasing{releases.NewHandler(world.pool)},
 	}, generated.StdHTTPServerOptions{
 		BaseURL: "/api/v1", BaseRouter: router, Middlewares: []generated.MiddlewareFunc{attach},

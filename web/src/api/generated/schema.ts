@@ -1305,6 +1305,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                draftId: components["parameters"]["DraftPath"];
+                changeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Decide about credentials in a change that a draft already has.
+         * @description Publication refuses a draft with `credentials_detected` when rules have changed since something was entered. This examines the stored content again, so nobody has to send it once more. Without decisions it only lists what it found, as the same error.
+         */
+        put: operations["decideChangeCredentials"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/assets/{assetId}/versions/{version}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                assetId: components["parameters"]["AssetPath"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Allow credentials that were found in an asset version.
+         * @description Needs `config.write` at the asset's scope. An asset is delivered as it was uploaded, so `extract` is refused. The version can be used once nothing remains undecided.
+         */
+        put: operations["allowAssetCredentials"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/content": {
         parameters: {
             query?: never;
@@ -5169,6 +5217,8 @@ export interface components {
             variable?: components["schemas"]["VariableSource"];
             workload?: components["schemas"]["WorkloadDocument"];
             asset?: components["schemas"]["AssetReference"];
+            /** @description Present for a patch whose values refer to variables. The file becomes a template. */
+            template?: boolean;
         };
         EntryPage: {
             items: components["schemas"]["Entry"][];
@@ -5276,6 +5326,7 @@ export interface components {
             updatedAt: string;
             /** Format: date-time */
             archivedAt?: string;
+            credentials?: components["schemas"]["CredentialReport"];
         };
         TemplatePage: {
             items: components["schemas"]["Template"][];
@@ -5292,6 +5343,7 @@ export interface components {
             /** @description What changed. */
             note?: string;
             definition: components["schemas"]["TemplateDefinition"];
+            credentials?: components["schemas"]["CredentialDecisions"];
         };
         TemplateUpdate: {
             name?: string;
@@ -5301,6 +5353,7 @@ export interface components {
             /** @description What changed. */
             note?: string;
             definition: components["schemas"]["TemplateDefinition"];
+            credentials?: components["schemas"]["CredentialDecisions"];
         };
         TemplateVersion: {
             /** Format: uuid */
@@ -5316,6 +5369,7 @@ export interface components {
             createdAt: string;
             definition?: components["schemas"]["TemplateDefinition"];
             report?: components["schemas"]["TemplateFinding"][];
+            credentials?: components["schemas"]["CredentialReport"];
         };
         TemplateVersionPage: {
             items: components["schemas"]["TemplateVersion"][];
@@ -5368,6 +5422,7 @@ export interface components {
              * @default false
              */
             preview?: boolean;
+            credentials?: components["schemas"]["CredentialDecisions"];
         };
         TemplateConversion: {
             name: string;
@@ -5376,6 +5431,7 @@ export interface components {
             definition: components["schemas"]["TemplateDefinition"];
             report: components["schemas"]["TemplateFinding"][];
             template?: components["schemas"]["Template"];
+            credentials?: components["schemas"]["CredentialReport"];
         };
         TemplateApply: {
             /**
@@ -5393,6 +5449,7 @@ export interface components {
             /** @description The newest version is pinned when this is absent. */
             version?: number;
             variables?: components["schemas"]["TemplateValue"][];
+            credentials?: components["schemas"]["CredentialDecisions"];
         };
         TemplateValue: {
             name: string;
@@ -5411,12 +5468,18 @@ export interface components {
             /** Format: int64 */
             readonly size?: number;
             verification?: components["schemas"]["AssetVerification"];
+            examination?: components["schemas"]["AssetExamination"];
         };
         /**
          * @description `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
          * @enum {string}
          */
         AssetVerification: "confirmed" | "declared" | "failed";
+        /**
+         * @description Whether text in the content was examined for credentials. `pending` and `held` prevent publication: the first until the server has examined it, the second until somebody has decided about the findings. Versions from before examinations existed have none.
+         * @enum {string}
+         */
+        AssetExamination: "pending" | "clear" | "held" | "allowed";
         Asset: {
             /** Format: uuid */
             id: string;
@@ -5461,6 +5524,11 @@ export interface components {
             author: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;
+            examination?: components["schemas"]["AssetExamination"];
+            /** @description Credentials that the examination found. The version stays `held` until each one that needs it is allowed. */
+            findings?: components["schemas"]["CredentialFinding"][];
+            /** @description Whether the content was too large or damaged to be examined completely. */
+            partial?: boolean;
         };
         AssetVersionPage: {
             items: components["schemas"]["AssetVersion"][];
@@ -5870,7 +5938,10 @@ export interface components {
             variable?: components["schemas"]["VariableSource"];
             workload?: components["schemas"]["WorkloadDocument"];
             asset?: components["schemas"]["AssetReference"];
+            /** @description Present for a patch whose values refer to variables. The file becomes a template. */
+            template?: boolean;
             conversion?: components["schemas"]["ConversionTarget"];
+            credentials?: components["schemas"]["CredentialReport"];
             /** Format: date-time */
             updatedAt: string;
         };
@@ -5880,6 +5951,67 @@ export interface components {
         };
         ChangeList: {
             items: components["schemas"]["Change"][];
+        };
+        /**
+         * @description `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its place, which needs `secret.write` there. `allow` keeps the value as ordinary content that everybody who reads the configuration can see. The audit log records who allowed it.
+         * @enum {string}
+         */
+        CredentialAction: "extract" | "allow";
+        CredentialDecision: {
+            /** @description The `id` of a finding. */
+            id: string;
+            action: components["schemas"]["CredentialAction"];
+        };
+        /** @description What to do with the findings of a request that was refused with `credentials_detected`. A decision for one finding takes precedence over `all`, which leaves findings alone that it cannot apply to. A finding that is not `extractable` can only be allowed. */
+        CredentialDecisions: {
+            all?: components["schemas"]["CredentialAction"];
+            findings?: components["schemas"]["CredentialDecision"][];
+        };
+        /** @description A place that seems to hold a credential. It never contains the value or anything that is derived from it. */
+        CredentialFinding: {
+            /** @description Identifies the place, so the same request finds it again. */
+            id: string;
+            /** @description The strongest evidence: name, section, address, format, file, random, or rule. */
+            kind: string;
+            /**
+             * @description A `certain` or `likely` finding needs a decision. A `possible` one is only a hint.
+             * @enum {string}
+             */
+            confidence: "certain" | "likely" | "possible";
+            /** @description A file, or `variable` or `workload` for entries of that kind. */
+            path: string;
+            /** @description Absent in text without structure and for a whole file. */
+            key?: string[];
+            line?: number;
+            /** @description The proposed name of the variable. */
+            reference?: string;
+            /** @description Whether `extract` is possible. */
+            extractable: boolean;
+            /** @description Whether `extract` turns the entire file into one secret. */
+            whole: boolean;
+            /**
+             * Format: uuid
+             * @description The change of a draft that holds the place.
+             */
+            changeId?: string;
+        };
+        CredentialExtraction: {
+            /** @description The finding whose value the secret now holds. */
+            id: string;
+            /** Format: uuid */
+            secretId: string;
+            /** @description The name of both the secret and the variable that refers to it. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description The change that defines the variable.
+             */
+            changeId?: string;
+        };
+        /** @description What an examination found that needs no decision, and what was extracted. Present only on writes. */
+        CredentialReport: {
+            warnings: components["schemas"]["CredentialFinding"][];
+            extracted: components["schemas"]["CredentialExtraction"][];
         };
         /** @description Unless `delete` is true, the property named by `kind` is required. An exclusion has no payload. `include` and `exclude` cannot be combined. */
         ChangePut: {
@@ -5903,12 +6035,15 @@ export interface components {
             variable?: components["schemas"]["VariableSource"];
             workload?: components["schemas"]["WorkloadDocument"];
             asset?: components["schemas"]["AssetReference"];
+            /** @description Only for a patch. Its values refer to variables, and a file that was no template becomes one with its other text unchanged. When this is absent, a patch that replaces another keeps the setting. */
+            template?: boolean;
+            credentials?: components["schemas"]["CredentialDecisions"];
         };
         Preview: {
             items: components["schemas"]["PreviewItem"][];
             violations: components["schemas"]["Violation"][];
             conflicts: components["schemas"]["Conflict"][];
-            /** @description Assets of the draft that are still being verified. Publication fails with `asset_unverified` until then. */
+            /** @description Assets of the draft that are still being verified or examined for credentials. Publication fails with `asset_unverified` until then. */
             pendingAssets?: components["schemas"]["AssetReference"][];
             nextCursor?: string;
         };
@@ -10916,6 +11051,64 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    decideChangeCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                draftId: components["parameters"]["DraftPath"];
+                changeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CredentialDecisions"];
+            };
+        };
+        responses: {
+            /** @description Change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Change"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    allowAssetCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                assetId: components["parameters"]["AssetPath"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CredentialDecisions"];
+            };
+        };
+        responses: {
+            /** @description Version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetVersion"];
+                };
             };
             default: components["responses"]["Error"];
         };

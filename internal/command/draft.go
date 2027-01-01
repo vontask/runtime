@@ -63,6 +63,8 @@ type edit struct {
 
 	asset  string
 	number int
+
+	ruling ruling
 }
 
 func (input *edit) bind(cmd *cobra.Command, kinds ...client.EntryKind) {
@@ -78,6 +80,9 @@ func (input *edit) bind(cmd *cobra.Command, kinds ...client.EntryKind) {
 		case client.EntryKindFile:
 			flags.BoolVar(&input.executable, "executable", false, "mark the file executable")
 			flags.BoolVar(&input.template, "template", false, "substitute ${name} variables")
+		case client.EntryKindPatch:
+			flags.BoolVar(&input.template, "template", false,
+				"substitute ${name} variables in the values (default as the patch it replaces)")
 		case client.EntryKindVariable:
 			flags.StringVar(&input.value, "value", "", "public literal value, never a secret")
 			flags.StringVar(&input.secret, "secret", "", "secret name or ID to reference")
@@ -94,6 +99,14 @@ func (cli *console) change(
 	ctx context.Context, space uuid.UUID, scope string, kind client.EntryKind, path string, input *edit,
 ) (client.ChangePut, error) {
 	body := client.ChangePut{Kind: kind, Path: path, Mandatory: &input.mandatory}
+
+	decisions, err := input.ruling.decisions()
+
+	if err != nil {
+		return body, err
+	}
+
+	body.Credentials = decisions
 
 	found, err := cli.scope(ctx, space, scope)
 
@@ -164,6 +177,10 @@ func (cli *console) fill(ctx context.Context, space uuid.UUID, body *client.Chan
 
 		if body.Kind == client.EntryKindPatch {
 			body.Patch = &encoded
+
+			if input.template {
+				body.Template = &input.template
+			}
 		} else {
 			body.Workload = &encoded
 		}
@@ -659,7 +676,7 @@ func (cli *console) drafts() *cobra.Command {
 	publish.Flags().StringVarP(&message, "message", "m", "", "revision message (default the draft title)")
 
 	return group("draft", "Edit and publish configuration drafts.",
-		list, get, create, abandon, entries, cli.assignments(), content, deletion, remove, inspect, stand, compare, publish)
+		list, get, create, abandon, entries, cli.assignments(), cli.draftCredentials(), content, deletion, remove, inspect, stand, compare, publish)
 }
 
 // difference prints a diff as statuses and paths, or the whole document in a structured format.
@@ -701,7 +718,8 @@ func (cli *console) assignments() *cobra.Command {
 
 		var cmd *cobra.Command
 
-		cmd = shown(cli, use, short, count, changes,
+		cmd = submitted(cli, use, short, count, changes,
+			func(item client.Change) *client.CredentialReport { return item.Credentials },
 			func(ctx context.Context, arguments []string) (*http.Response, error) {
 				api, space, found, err := cli.selection(ctx, arguments[0])
 
@@ -727,6 +745,10 @@ func (cli *console) assignments() *cobra.Command {
 			})
 
 		input.bind(cmd, kind)
+
+		if kind != client.EntryKindExclusion && kind != client.EntryKindAsset {
+			input.ruling.bind(cmd)
+		}
 
 		if kind == client.EntryKindAsset {
 			cmd.Flags().BoolVar(&input.executable, "executable", false, "mark the file executable")
@@ -806,8 +828,14 @@ func (cli *console) apply() *cobra.Command {
 				}
 			}()
 
-			if _, err := receive(api.PutChange(ctx, space, draft.value.ID, body)); err != nil {
+			change, err := fetch[client.Change](api.PutChange(ctx, space, draft.value.ID, body))
+
+			if err != nil {
 				return err
+			}
+
+			if !rehearsal {
+				cli.disclose(change.value.Credentials)
 			}
 
 			result, err := cli.review(cli.previewDraft(ctx, space, draft.value.ID))
@@ -846,6 +874,7 @@ func (cli *console) apply() *cobra.Command {
 		})
 
 	input.bind(cmd, client.EntryKindFile, client.EntryKindVariable, client.EntryKindAsset)
+	input.ruling.bind(cmd)
 
 	cmd.Flags().StringVarP(&input.file, "file", "f", "", "input file, - for standard input")
 	cmd.Flags().StringVar(&kind, "kind", string(client.EntryKindFile),

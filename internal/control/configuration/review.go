@@ -63,7 +63,13 @@ func (handler *Handler) ReviewDraft(ctx context.Context, workspace uuid.UUID, id
 			return err
 		}
 
-		review.Violations = append(review.Violations, obstacles...)
+		undecided, err := handler.traceCredentials(ctx, tx, workspace, changes)
+
+		if err != nil {
+			return err
+		}
+
+		review.Violations = slices.Concat(review.Violations, obstacles, undecided)
 
 		validated := proposal{changes: changes, impact: measured}
 

@@ -523,6 +523,12 @@ func (resolver *resolver) modify(entry Entry, origin Origin) (string, string) {
 		return CodeAsset, "The inherited file is an asset, which cannot be patched."
 	}
 
+	// The patch refers to variables, so the rest of the file has to become template text that yields the same.
+	if entry.Template && !target.template {
+		target.content = Escape(target.content)
+		target.template = true
+	}
+
 	content, err := applyEntryPatch(entry, target.content)
 
 	if err == nil {

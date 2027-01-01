@@ -149,7 +149,7 @@ func New(
 
 	// Each domain gets only the shelf of its own purpose.
 	content := assets.NewHandler(
-		pool, depot.Shelf(asset.PurposeAssets), settings.Assets.Limit, gate, carrier, logger,
+		pool, depot.Shelf(asset.PurposeAssets), settings.Assets.Limit, gate, carrier, governance.Intake{}, logger,
 	)
 
 	intake := imports.NewHandler(pool, imports.Options{
@@ -199,7 +199,7 @@ func New(
 	})
 
 	scopes := workspace.NewHandler(pool, gate)
-	drafts := configuration.NewHandler(pool, gate, vault)
+	drafts := configuration.NewHandler(pool, gate, vault, governance.Intake{})
 	collections := groups.NewHandler(pool, members)
 	batches := bulk.NewHandler(pool, agents, logger)
 
@@ -221,7 +221,7 @@ func New(
 		assetsHandler:     content,
 		webhooksHandler:   listeners,
 		registriesHandler: shelves,
-		templatesHandler:  templates.NewHandler(pool),
+		templatesHandler:  templates.NewHandler(pool, vault, governance.Intake{}),
 		storageHandler:    storage.NewHandler(depot),
 		sessionsHandler: sessions.NewHandler(pool, exchange, sessions.Options{
 			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Limit: settings.Transfers.Size,

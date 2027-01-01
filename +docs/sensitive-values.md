@@ -76,9 +76,11 @@ sets it decides, and a mandatory `protect` cannot be weakened.
 
 ## Content that people enter
 
-Files, patches, literal variables, imported Eggs, templates, and text files in uploaded archives are examined before
-they are stored. A `likely` or `certain` finding refuses the request with `credentials_detected` and lists the findings.
-The caller sends it again with one of these decisions for each finding or for all:
+Files, patches, literal variables, workloads, imported Eggs, and templates are examined before they are stored, and
+uploaded assets before they can be published. A `likely` or `certain` finding refuses the request with
+`credentials_detected`. The error lists the first 100 findings that still need a decision, and the ID of each stays the
+same when the request is repeated. The caller sends it again with `credentials`, which holds one of these decisions for
+each finding or, as `all`, for every finding that has none of its own:
 
 - `extract` stores the value as a secret at the scope and environment of the entry and leaves a reference in its place.
   It needs `secret.write` there.
@@ -86,8 +88,29 @@ The caller sends it again with one of these decisions for each finding or for al
   the path, the key, and the person.
 
 `possible` findings are returned as warnings and never refuse anything. An unchanged value that an earlier decision
-allowed is not asked about again. Publishing examines the draft once more, since rules may have changed. An asset is
-examined during verification and stays unusable until somebody decides about its findings. Only `allow` exists for it.
+allowed is not asked about again. Publishing examines the draft once more, since rules may have changed, and names each
+change that needs a decision. `PUT /drafts/{draftId}/changes/{changeId}/credentials` records it without sending the
+content again. Findings in a variable or workload have the path `variable` or `workload`, because neither is a file.
+
+**What `extract` writes.** The secret and the variable that refers to it are named after the file and key. If another
+definition already has that name, a suffix is added. An existing secret is used again only when it has that name, holds
+the same value, and the caller has `secret.reveal`, since the reuse would otherwise confirm a guess. The file becomes a
+template, in which text that already looked like a reference is escaped. Where the value cannot be separated, `extract`
+covers a text file as a whole or, if `extractable` is false, is refused with `credential_inseparable`. That is the case
+for a patch with other text that looks like a reference, unless the patch is declared to be a `template`, because its
+meaning would change. An `expect` that contains an extracted value is removed from the patch.
+
+**Templates and Eggs.** An extracted value becomes a secret at the scope of the template, and the definition receives a
+required variable of the type `secret` in its place. A default that holds a credential turns its own variable into one
+of that type. The preview of an import reports findings as warnings and stores nothing.
+
+**Assets.** An asset is delivered exactly as it was uploaded, so only `allow` exists for it. After verification the
+server examines text files of up to 4 MiB, including those in ZIP and TAR archives, but does not open an archive inside
+another one. `examination` is `pending` until then and `held` while a finding needs a decision. Drafts can refer to
+such a version, but publication fails with `asset_unverified` or `credentials_detected`. `partial` says that something
+was too large, damaged, or slow to be examined. In `.jar`, `.war`, and `.ear` files only `certain` findings need a
+decision, because their settings are defaults that everybody receives with the program. Later changes to the rules do
+not cause another examination.
 
 ## Adopting credentials
 

@@ -74,6 +74,8 @@ Use the command line for those, or the dashboard where it has them.
 - `convert_variables` refuses to expose a value without a confirmation from `preview_conversion`. The two are separate
   tools, so that a person sees the affected variables and applications and a client can ask before the second call.
   Neither returns a value. An exposed one is ordinary configuration afterwards, which `read_configuration` shows.
+- When `edit_draft` is refused with `credentials_detected`, it can store the values as secrets with `extract`. It has no
+  way to keep them readable, because that decision belongs to a person in the dashboard or the command line.
 - An application can still print a secret or write one to a file of its own. Grant `console.read` and `file.read` to an
   assistant only if it may see what the application knows.
 - A failed call returns `{"error": {"code", "message", "nextStep", "requestId"}}`. A publication that needs approval

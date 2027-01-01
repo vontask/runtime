@@ -13,6 +13,7 @@ import (
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/intake"
 )
 
 // ReadableAsset returns a condition that keeps an asset version, v of asset a, when the caller may read the asset's
@@ -56,7 +57,7 @@ func refuseUnverified(waiting []unverified) error {
 	}
 
 	return fault.Conflict(
-		"asset_unverified", "These uploads are still being verified: "+strings.Join(names, ", ")+". Try again shortly.",
+		"asset_unverified", "These uploads are still being checked: "+strings.Join(names, ", ")+". Try again shortly.",
 	).Detailed(map[string]any{"assets": waiting})
 }
 
@@ -174,14 +175,30 @@ func describeAssets(changes []record) ([]generated.AssetReference, []generated.V
 			continue
 		}
 
-		switch generated.AssetVerification(*change.asset.verification) {
-		case generated.AssetVerificationDeclared:
-			pending = append(pending, *change.assetReference())
-		case generated.AssetVerificationFailed:
+		examination := generated.AssetExamination("")
+
+		if change.asset.examination != nil {
+			examination = generated.AssetExamination(*change.asset.examination)
+		}
+
+		verification := generated.AssetVerification(*change.asset.verification)
+
+		switch {
+		case verification == generated.AssetVerificationFailed:
 			violations = append(violations, generated.Violation{
 				Code: "asset_unavailable", Introduced: true, Path: &change.path, ChangeID: change.change,
 				EnvironmentID: change.environment, Message: fmt.Sprintf(
 					"The content of %s, version %d, failed verification. Choose another version.",
+					*change.asset.name, *change.asset.version,
+				),
+			})
+		case verification == generated.AssetVerificationDeclared || examination == generated.AssetExaminationPending:
+			pending = append(pending, *change.assetReference())
+		case examination == generated.AssetExaminationHeld:
+			violations = append(violations, generated.Violation{
+				Code: intake.CodeDetected, Introduced: true, Path: &change.path, ChangeID: change.change,
+				EnvironmentID: change.environment, Message: fmt.Sprintf(
+					"%s, version %d, seems to contain credentials. Decide about them at the asset first.",
 					*change.asset.name, *change.asset.version,
 				),
 			})
@@ -192,8 +209,9 @@ func describeAssets(changes []record) ([]generated.AssetReference, []generated.V
 }
 
 // HoldAssets locks asset versions until the transaction ends, so that collection sees the reference the transaction is
-// about to commit. It fails with asset_collected when the content of one is already gone, and with asset_unverified while
-// the server has not calculated its digest. Everything that writes a revision or a release must call it.
+// about to commit. It fails with asset_collected when the content of one is already gone, with asset_unverified while the
+// server still has to verify or examine it, and with credentials_detected while credentials in it need a decision.
+// Everything that writes a revision or a release must call it.
 func HoldAssets(ctx context.Context, tx pgx.Tx, assets []uuid.UUID, versions []int) error {
 	return holdAssets(ctx, tx, assets, versions, false)
 }
@@ -202,7 +220,8 @@ func HoldAssets(ctx context.Context, tx pgx.Tx, assets []uuid.UUID, versions []i
 func holdAssets(ctx context.Context, tx pgx.Tx, assets []uuid.UUID, versions []int, declared bool) error {
 	// The order prevents deadlocks between transactions that hold several of the same versions.
 	const hold = `
-		SELECT v.object_id IS NOT NULL, v.verification = 'declared', v.asset_id, v.version, a.name
+		SELECT v.object_id IS NOT NULL, v.verification = 'declared' OR coalesce(v.examination = 'pending', false),
+			coalesce(v.examination = 'held', false), v.asset_id, v.version, a.name
 		FROM asset_versions v JOIN assets a ON a.id = v.asset_id
 		WHERE (v.asset_id, v.version) IN (SELECT * FROM unnest($1::uuid[], $2::int[]))
 		ORDER BY v.asset_id, v.version FOR UPDATE OF v`
@@ -222,18 +241,22 @@ func holdAssets(ctx context.Context, tx pgx.Tx, assets []uuid.UUID, versions []i
 		return fmt.Errorf("hold assets: %w", err)
 	}
 
-	var stored, pending bool
+	var stored, pending, withheld bool
 
 	var item unverified
 
 	missing := false
-	waiting := []unverified{}
+	waiting, detected := []unverified{}, []unverified{}
+	columns := []any{&stored, &pending, &withheld, &item.ID, &item.Version, &item.Name}
 
-	_, err = pgx.ForEachRow(rows, []any{&stored, &pending, &item.ID, &item.Version, &item.Name}, func() error {
-		if pending {
+	_, err = pgx.ForEachRow(rows, columns, func() error {
+		switch {
+		case pending:
 			waiting = append(waiting, item)
-		} else if !stored {
+		case !stored:
 			missing = true
+		case withheld:
+			detected = append(detected, item)
 		}
 
 		return nil
@@ -249,6 +272,12 @@ func holdAssets(ctx context.Context, tx pgx.Tx, assets []uuid.UUID, versions []i
 
 	if len(waiting) > 0 && !declared {
 		return refuseUnverified(waiting)
+	}
+
+	if len(detected) > 0 && !declared {
+		return fault.Conflict(
+			intake.CodeDetected, "Nobody has decided about the credentials that were found in these assets yet.",
+		).Detailed(map[string]any{"assets": detected})
 	}
 
 	if _, err := tx.Exec(ctx, renew, assets, versions); err != nil {

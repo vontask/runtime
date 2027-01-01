@@ -47,6 +47,12 @@ var guidance = map[string]string{
 		"readable, and pass its confirmation only after they agree. A confirmation works once, for ten minutes.",
 	"confirmation_stale": "Something changed since the preview. Call preview_conversion again and let the person " +
 		"decide again.",
+	"credentials_detected": "Nothing was stored. Repeat edit_draft with the IDs of the findings in extract, or all, to " +
+		"store the values as secrets. For a change that is already in the draft, use the action extract with its " +
+		"changeId. If a finding is no credential, or cannot be extracted, a person has to allow it in the " +
+		"dashboard or with runtime draft set.",
+	"credential_inseparable": "This value cannot become a secret. Ask the person to remove it from the content, or to " +
+		"allow it in the dashboard.",
 	"conversion_stale":     "A secret changed since the draft was edited. Convert the variable in the draft again.",
 	"approval_not_counted": "Ask a reviewer who did not author this change to approve it.",
 	"proposal_changed":     "Call inspect_proposal again, review the current content, and use its new digests.",

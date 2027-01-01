@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -29,12 +30,12 @@ type createInput struct {
 
 type editInput struct {
 	Draft     string `json:"draft" jsonschema:"draft ID"`
-	Action    string `json:"action" jsonschema:"set, delete a published entry, remove a drafted change, or discard"`
+	Action    string `json:"action" jsonschema:"set, delete a published entry, extract or remove a drafted change, or discard"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 	Scope     string `json:"scope,omitempty" jsonschema:"scope path or ID, . for the root (set, delete)"`
 	Path      string `json:"path,omitempty" jsonschema:"file or asset path, or variable name (set, delete)"`
 	Kind      string `json:"kind,omitempty" jsonschema:"kind of entry, default file (set, delete)"`
-	Change    string `json:"changeId,omitempty" jsonschema:"drafted change to remove"`
+	Change    string `json:"changeId,omitempty" jsonschema:"drafted change (extract, remove)"`
 
 	Environment string   `json:"environment,omitempty" jsonschema:"limit the change to one environment"`
 	Content     *string  `json:"content,omitempty" jsonschema:"text of a file"`
@@ -49,6 +50,7 @@ type editInput struct {
 	Mandatory   bool     `json:"mandatory,omitempty" jsonschema:"forbid more specific scopes from overriding"`
 	Include     []string `json:"include,omitempty" jsonschema:"apply only beneath these scopes"`
 	Exclude     []string `json:"exclude,omitempty" jsonschema:"skip these scopes"`
+	Extract     []string `json:"extract,omitempty" jsonschema:"finding IDs to store as secrets, or all (set, extract)"`
 }
 
 type publishInput struct {
@@ -66,9 +68,12 @@ func (link *bridge) drafting() {
 	register(link, "create_draft", "Start a draft of configuration changes. Nothing changes until it is published.",
 		adds, nil, bounded(link, link.create))
 
-	register(link, "edit_draft", "Add, replace, or remove a change in an open draft, or discard the draft.",
+	register(link, "edit_draft",
+		"Add, replace, or remove a change in an open draft, or discard the draft. Content that seems to hold "+
+			"credentials is refused with the findings. Name them in extract to store the values as secrets. Only a "+
+			"person can allow a credential to stay readable.",
 		replaces, choices[editInput](map[string][]string{
-			"action": {"set", "delete", "remove", "discard"},
+			"action": {"set", "delete", "extract", "remove", "discard"},
 			"kind":   {"file", "patch", "exclusion", "variable", "workload", "asset"},
 		}), bounded(link, link.edit))
 
@@ -173,6 +178,22 @@ func (link *bridge) edit(ctx context.Context, input editInput) (report, error) {
 		result.Record["removed"] = change.String()
 
 		return result, err
+	case "extract":
+		change, err := identifier("change", input.Change)
+
+		if err != nil {
+			return result, err
+		}
+
+		decisions := extraction(input.Extract)
+
+		if decisions == nil {
+			return result, invalid("Name the findings to extract, or all.")
+		}
+
+		result.Record, err = record(link.api.DecideChangeCredentials(ctx, space, draft, change, *decisions))
+
+		return result, err
 	}
 
 	body, err := link.change(ctx, space, input)
@@ -192,6 +213,27 @@ func (link *bridge) edit(ctx context.Context, input editInput) (report, error) {
 	result.Record, err = record(link.api.PutChangeWithBody(ctx, space, draft, "application/json", content))
 
 	return result, err
+}
+
+// extraction turns finding IDs into decisions. A credential is never allowed here, because that takes a person.
+func extraction(findings []string) *client.CredentialDecisions {
+	if len(findings) == 0 {
+		return nil
+	}
+
+	action := client.CredentialExtract
+
+	if slices.Contains(findings, "all") {
+		return &client.CredentialDecisions{All: &action}
+	}
+
+	chosen := make([]client.CredentialDecision, len(findings))
+
+	for index, id := range findings {
+		chosen[index] = client.CredentialDecision{ID: id, Action: action}
+	}
+
+	return &client.CredentialDecisions{Findings: &chosen}
 }
 
 // change builds the request body that sets or deletes one entry.
@@ -232,6 +274,10 @@ func (link *bridge) change(ctx context.Context, space uuid.UUID, input editInput
 
 	body["mandatory"] = input.Mandatory
 
+	if decisions := extraction(input.Extract); decisions != nil {
+		body["credentials"] = decisions
+	}
+
 	for field, references := range map[string][]string{"include": input.Include, "exclude": input.Exclude} {
 		if len(references) == 0 {
 			continue
@@ -263,6 +309,10 @@ func (link *bridge) change(ctx context.Context, space uuid.UUID, input editInput
 		}
 
 		body[kind] = input.Document
+
+		if kind == "patch" && input.Template {
+			body["template"] = true
+		}
 	case "variable":
 		body["variable"], err = link.variable(ctx, space, input)
 	case "asset":

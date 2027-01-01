@@ -224,6 +224,10 @@ func (estate *estate) populate(t *testing.T, environment uuid.UUID) {
 		"scopeId": estate.near, "kind": "file", "path": "stolen.txt", "file": object{"text": "stolen"},
 	}}
 
+	for _, operation := range []string{"decideChangeCredentials", "allowAssetCredentials"} {
+		estate.bodies[operation] = []any{object{}, object{"all": "allow"}, object{"all": "extract"}}
+	}
+
 	secret := create[generated.Secret](t, root, prefix+"/secrets", object{
 		"scopeId": estate.near, "name": "hidden-secret", "value": "hidden-secret-value",
 	})

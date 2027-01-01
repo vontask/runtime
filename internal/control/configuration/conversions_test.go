@@ -101,7 +101,7 @@ func TestConversionChangesNoResolvedFile(t *testing.T) {
 	f := newFixture(t)
 
 	f.publish(t, f.root,
-		variable(f.left, "db.password", literal(planted), object{"mandatory": true, "exclude": []uuid.UUID{f.other}}),
+		variable(f.left, "db.password", literal(planted), deciding("allow"), object{"mandatory": true, "exclude": []uuid.UUID{f.other}}),
 		variable(f.app, "app.name", literal("demo")),
 		merge(template(f.left, "server.conf", "password=${db.password} ${app.name}\n"), object{"include": []uuid.UUID{f.app}}),
 		template(f.app, "app.conf", "p=${db.password}\n"),
@@ -209,10 +209,10 @@ func TestManyVariablesConvertTogether(t *testing.T) {
 	f := newFixture(t)
 
 	f.publish(t, f.root,
-		variable(f.base, "a.token", literal("value-for-a-0001")),
-		variable(f.app, "a.token", literal("value-for-a-0002")),
-		variable(f.app, "b.token", literal("value-for-b-0001"), object{"environmentId": f.production}),
-		variable(f.far, "c.token", literal("value-for-c-0001")),
+		variable(f.base, "a.token", literal("value-for-a-0001"), deciding("allow")),
+		variable(f.app, "a.token", literal("value-for-a-0002"), deciding("allow")),
+		variable(f.app, "b.token", literal("value-for-b-0001"), deciding("allow"), object{"environmentId": f.production}),
+		variable(f.far, "c.token", literal("value-for-c-0001"), deciding("allow")),
 	)
 
 	base, app := f.entries(t, f.base), f.entries(t, f.app)
@@ -529,18 +529,18 @@ func TestSettingBlocksProtection(t *testing.T) {
 
 func TestHistoryIsCounted(t *testing.T) {
 	f := newFixture(t)
-	plain := variable(f.left, "db.password", literal("some old value"))
+	plain := variable(f.left, "db.password", literal("some old value"), deciding("allow"))
 
 	f.publish(t, f.root, plain, template(f.app, "a.conf", "${db.password}"))
 	f.release(t, f.app, f.production)
-	f.publish(t, f.root, variable(f.left, "db.password", literal("another value")))
+	f.publish(t, f.root, variable(f.left, "db.password", literal("another value"), deciding("allow")))
 	f.release(t, f.app, f.production)
 	f.publish(t, f.root, plain)
 	f.release(t, f.app, f.preview)
 	f.draft(t, f.root, plain)
 
 	// Another place, and the same value under another name, are not this variable.
-	f.publish(t, f.root, variable(f.far, "db.password", literal("some old value")),
+	f.publish(t, f.root, variable(f.far, "db.password", literal("some old value"), deciding("allow")),
 		variable(f.left, "other", literal("some old value")))
 
 	history := f.protect(t, f.root, f.entries(t, f.left)["db.password"].ID).Items[0].History

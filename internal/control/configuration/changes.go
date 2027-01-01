@@ -17,6 +17,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/intake"
 	"github.com/vontask/runtime/internal/patch"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
@@ -160,7 +161,7 @@ func (handler *Handler) PutChange(
 	var change record
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		change, err = putChange(ctx, tx, workspace, draft, body)
+		change, err = handler.putChange(ctx, tx, workspace, draft, body)
 
 		return err
 	})
@@ -174,8 +175,8 @@ func (handler *Handler) PutChange(
 	httpapi.Respond(w, r, http.StatusOK, change.publicChange())
 }
 
-// putChange is the only way a change enters a draft.
-func putChange(
+// putChange is the only way in which content enters a draft.
+func (handler *Handler) putChange(
 	ctx context.Context,
 	tx pgx.Tx,
 	workspace uuid.UUID,
@@ -188,7 +189,21 @@ func putChange(
 		return record{}, err
 	}
 
-	err = editDraft(ctx, tx, workspace, draft, func() (_ []record, err error) {
+	return handler.storeChange(ctx, tx, workspace, draft, change, submission{
+		content: content, inherit: body.Template == nil, choice: intake.NewChoice(body.Credentials),
+	})
+}
+
+// storeChange examines a change and writes it to the draft, together with the variables that extraction adds.
+func (handler *Handler) storeChange(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	draft uuid.UUID,
+	change record,
+	given submission,
+) (record, error) {
+	err := editDraft(ctx, tx, workspace, draft, func() (_ []record, err error) {
 		if err := admitChange(ctx, tx, workspace, change); err != nil {
 			return nil, err
 		}
@@ -199,15 +214,39 @@ func putChange(
 			return nil, err
 		}
 
-		if change.digest != nil {
-			if _, err := StoreBlob(ctx, tx, workspace, content); err != nil {
+		examined, added, err := handler.examineChange(ctx, tx, workspace, draft, change, given)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if examined.change.digest != nil {
+			if _, err := StoreBlob(ctx, tx, workspace, examined.content); err != nil {
 				return nil, err
 			}
 		}
 
-		change, err = saveChange(ctx, tx, workspace, draft, change)
+		change, err = saveChange(ctx, tx, workspace, draft, examined.change)
 
-		return []record{change}, err
+		if err != nil {
+			return nil, err
+		}
+
+		written := []record{change}
+
+		for _, variable := range added {
+			saved, err := saveChange(ctx, tx, workspace, draft, variable)
+
+			if err != nil {
+				return nil, err
+			}
+
+			written = append(written, saved)
+		}
+
+		change.report = examined.describe(written)
+
+		return written, nil
 	})
 
 	return change, err
@@ -231,6 +270,10 @@ func parseChange(body generated.ChangePut) (record, []byte, error) {
 
 	if err := checkPayload(body, change.deleted); err != nil {
 		return record{}, nil, err
+	}
+
+	if body.Template != nil && (change.kind != generated.EntryKindPatch || change.deleted) {
+		return record{}, nil, fault.Invalid("Only a patch has the template property here. A file has its own.")
 	}
 
 	if change.deleted {
@@ -268,6 +311,7 @@ func parseChange(body generated.ChangePut) (record, []byte, error) {
 		return change, content, nil
 	case generated.EntryKindPatch:
 		change.patch = *body.Patch
+		change.template = body.Template != nil && *body.Template
 
 		return change, nil, checkPatch(change.path, change.patch)
 	case generated.EntryKindVariable:
@@ -357,7 +401,7 @@ func decodeFile(input generated.FileInput) ([]byte, error) {
 	}
 
 	if len(content) > fileLimit {
-		return nil, fault.New(http.StatusRequestEntityTooLarge, "file_too_large", "A file entry is limited to 1 MiB.")
+		return nil, refuseSize()
 	}
 
 	return content, nil
@@ -584,15 +628,15 @@ func saveChange(
 	const statement = `
 		INSERT INTO draft_changes AS c (id, workspace_id, draft_id, scope_id, environment_id, kind, path, deleted,
 			mandatory, include, exclude, digest, executable, template, patch, literal, secret_id, secret_version,
-			workload, asset_id, asset_version)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+			workload, asset_id, asset_version, allowed)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
 		ON CONFLICT (draft_id, scope_id, environment_id, family, path) DO UPDATE SET kind = excluded.kind,
 			deleted = excluded.deleted, mandatory = excluded.mandatory, include = excluded.include,
 			exclude = excluded.exclude, digest = excluded.digest, executable = excluded.executable,
 			template = excluded.template, patch = excluded.patch, literal = excluded.literal,
 			secret_id = excluded.secret_id, secret_version = excluded.secret_version, workload = excluded.workload,
 			asset_id = excluded.asset_id, asset_version = excluded.asset_version, conversion = NULL,
-			updated_at = now()
+			allowed = excluded.allowed, updated_at = now()
 		RETURNING id`
 
 	id, err := uuid.NewV7()
@@ -625,6 +669,7 @@ func saveChange(
 		change.workload,
 		change.asset.id,
 		change.asset.version,
+		append([]string{}, change.allowed...),
 	)
 
 	if err := row.Scan(&id); err != nil {

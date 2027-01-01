@@ -19,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/intake"
 	"github.com/vontask/runtime/internal/control/secrets"
 )
 
@@ -29,11 +30,14 @@ type Handler struct {
 	gate Gate
 
 	vault *secrets.Vault
+
+	policies intake.Policies
 }
 
-// NewHandler publishes directly when the gate is nil. The vault is only used to convert variables.
-func NewHandler(pool *pgxpool.Pool, gate Gate, vault *secrets.Vault) *Handler {
-	return &Handler{pool: pool, gate: gate, vault: vault}
+// NewHandler publishes directly when the gate is nil. The vault holds what conversions and extractions protect. Without
+// policies, built-in detection examines what people enter.
+func NewHandler(pool *pgxpool.Pool, gate Gate, vault *secrets.Vault, policies intake.Policies) *Handler {
+	return &Handler{pool: pool, gate: gate, vault: vault, policies: policies}
 }
 
 // ReadSnapshot runs work against one consistent view of the database, so that several queries agree.
