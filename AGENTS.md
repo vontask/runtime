@@ -96,3 +96,12 @@ you are changing.
 - Never edit an applied migration. Add a new one.
 - Never put a secret value in a log, error, event, audit record, test snapshot, or release manifest.
 - Never modify the Oceanias Runtime repository or any production system.
+
+### Verification
+
+- Targeted verification is the default. Run tests for the changed package and its direct consumers while iterating, not the full suite.
+- Run full integration, end-to-end, visual, or migration suites only for shared contracts, migrations, `go.mod` or `go.sum`, `api/openapi.yaml`, shared test infrastructure such as `controltest` and `assettest`, or before landing or integration.
+- Use `task test:changed` to map working tree changes to affected checks. Preview the plan with `task test:changed -- --dry-run`, narrow it with `--only go,web` (the kinds are `go`, `web`, `visual`, `e2e`, and `panel`), and pass Go test flags such as `-run Name` after `--`.
+- One session owns final verification. Subagents run narrow tests only, and one integration or final session runs the combined integration, end-to-end, and visual suites once.
+- Never run heavy or full suites concurrently, including across worktrees or agents. Contention has produced false failures; run suites one at a time and stop `task dev` before heavy suites that share Docker and `.data/`.
+- Every handback lists the exact test commands run and how long each took, or states which checks were not run and why. A full suite is not the default proof of a focused change.

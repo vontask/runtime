@@ -2,7 +2,7 @@
 
 Every development action is a task in `Taskfile.yml`, and continuous integration runs the same tasks.
 
-Continuous integration always runs the `docs` job. On a pull request or push, the other verification jobs are skipped when every changed file is a Markdown file or lies under `docs/` or `+docs/`. Release verification runs every job.
+Continuous integration classifies changed paths. On a pull request, documentation-only changes run only the `docs` job, code-only changes skip it, and mixed changes run both. Documentation-only changes on a push to `main` run only the `docs` job and skip the other jobs. Unknown paths, failed diffs, `workflow_call`, and release verification run every job. The Windows unit job runs on pull requests that change anything other than documentation or the dashboard frontend, and on code changes pushed to `main` and release verification. When a push to `main` has the exact commit that already completed every applicable verification job successfully in pull request continuous integration, the verification jobs skip; release verification still runs the full suite. There is no separate CI `build` job because the end-to-end and dashboard jobs build the binaries and dashboard.
 
 ## Annotated Contents
 
@@ -39,6 +39,7 @@ pnpm -C web exec playwright install --only-shell chromium
 | `dev` | Runs the development environment |
 | `build` | Builds the dashboard and the three binaries into `bin/` |
 | `test` | Runs fast Go and dashboard tests without Docker |
+| `test:changed` | Maps working tree changes to affected tests and runs them sequentially |
 | `test:integration` | Runs all untagged Go tests, including those that need Docker |
 | `test:e2e` | Runs end-to-end tests, including the dashboard in a browser |
 | `test:visual` | Builds the dashboard and runs its visual and accessibility tests against fixtures |
@@ -61,15 +62,28 @@ they select `server`, `agent`, `dashboard`, `build`, or `postgres`.
 
 ### Targeted verification
 
-Narrow a run to the affected component while iterating, then run the full suite before completing the change.
+Targeted verification is the default. Run tests for the changed package and its direct consumers while iterating. Run full integration, end-to-end, visual, or migration suites only for shared contracts, migrations, `go.mod` or `go.sum`, `api/openapi.yaml`, shared test infrastructure, or before landing and integration.
+
+`task test:changed` derives changed files from the working tree, including staged, unstaged, and untracked files. `-- --base <ref>` also includes commits since the merge base with `<ref>`. It maps Go files to their package and direct consumers, dashboard feature sources to the unit tests that import them plus the full visual suite, a changed visual spec to that spec, and end-to-end or live browser tests to the full end-to-end suite.
+
+Shared files widen the plan. `Taskfile.yml`, CI workflows, and the API contract select the full integration, dashboard unit, visual, and end-to-end checks. Module files, migrations, and shared test infrastructure select full integration and end-to-end. Shared dashboard build and package configuration selects all dashboard unit, visual, and end-to-end checks, the visual browser configuration selects the visual suite, and shared dashboard source selects all dashboard unit and visual checks. The panel suite is selected only for `test/panel` or `internal/agent/realpanel_test.go` changes. Unrecognised paths fall back to all fast Go and dashboard unit checks. Documentation-only changes select nothing. Every selected check prints why it was chosen.
+
+`task test:changed -- --dry-run` prints the plan without running it. `--only go,web` restricts checks to the named kinds (`go`, `web`, `visual`, `e2e`, and `panel`). Go test flags after `--` are passed to selected Go commands, for example `task test:changed -- -run TestMergeDocuments`.
+
+`task test:integration` runs every other package first with `TestLargeGroupGraphsResolveQuickly` skipped, then runs that timing-sensitive test alone in `internal/control/server`, so competing package workloads cannot distort its thresholds. Explicit package or test arguments run directly instead.
+
+One verification owner runs heavy checks. Subagents run narrow tests only, and one integration or final session runs the combined integration, end-to-end, and visual suites once. Run suites sequentially, never concurrently across agents or worktrees, because contention has produced false failures. Stop `task dev` before heavy Docker-backed suites and avoid running several suites against one `.data/` directory. Full suites belong to continuous integration and final verification. Every handback lists the exact test commands run and their durations, or states which checks were not run and why; a full suite is not the default proof of a focused change.
 
 | To verify | Command |
 | --- | --- |
+| Changed files and their checks | `task test:changed -- --dry-run` |
+| The affected checks for working tree changes | `task test:changed` |
 | A Go package or unit test | `task test -- ./internal/patch -run TestMergeDocuments` |
 | One Docker-backed integration package | `task test:integration -- ./internal/asset -run TestRemoteStore` |
 | One end-to-end test | `task test:e2e -- ./test/e2e -run TestDashboard` |
 | One dashboard unit file | `pnpm -C web exec vitest run tests/unit/loop.test.ts` |
 | One visual spec or test | `task test:visual -- accessibility.spec.ts -g "skips to the content"` |
+| One visual screen | `task test:visual -- screens.spec.ts -g "loop-changes"` |
 | Another visual port and worker count | `VISUAL_PORT=4273 VISUAL_WORKERS=2 task test:visual` |
 
 `VISUAL_PORT` defaults to `4173`, and an unset `VISUAL_WORKERS` leaves Playwright to choose the worker count.
@@ -113,14 +127,17 @@ working meanwhile, use the container images.
 
 - A test that needs Docker or takes more than a few seconds skips itself under `testing.Short()`.
 - An end-to-end test carries the `e2e` build tag and lives under `test/e2e/`. It runs the built server, agent, and
-  client, and keeps its files under `.data/e2e/` while it runs.
+  client, and keeps its files under `.data/e2e/` while it runs. Up to two top-level tests run together by default, each
+  with its own database, host port block, Playwright output, and screenshots. `RUNTIME_TEST_E2E_PARALLEL` overrides the
+  concurrency from `1` to `3`.
 - A panel test carries the `panel` build tag. `test/panel/` starts pinned versions of a panel and its Wings, and runs
   the agent's tagged tests in a container beside them. It needs an engine whose volumes are under
   `/var/lib/docker/volumes`, and the free ranges `10.251.250.0/24` and `10.251.251.0/24`. `PANEL_RUN` selects tests by
   name. Every provider also passes the shared suite in `internal/agent/contract_test.go`, for the panels against a fake
   one, without Docker.
 - `web/tests/visual/` shows the dashboard with fixtures. `web/tests/live/` drives it against the real server, so only
-  `test/e2e/` can start it. Its screenshots are written to `.data/screenshots/live/`.
+  `test/e2e/` can start it. Its screenshots and Playwright output are written to per-test directories under
+  `.data/screenshots/live/` and `.data/playwright-live/`.
 - A test creates its own containers, databases, ports, and directories, and removes them even when it fails. It never
   depends on a running development environment.
 

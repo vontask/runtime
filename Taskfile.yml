@@ -39,10 +39,15 @@ tasks:
       - go test -short {{.CLI_ARGS | default "./..."}}
       - '{{if not .CLI_ARGS}}pnpm -C web test{{end}}'
 
-  test:integration:
-    desc: Run Go tests including those that need Docker
+  test:changed:
+    desc: Run tests affected by working tree changes. Preview with -- --dry-run
     cmds:
-      - go test -count=1 -timeout=20m {{.CLI_ARGS | default "./..."}}
+      - go run ./cmd/testchanged{{if .CLI_ARGS}} {{.CLI_ARGS}}{{end}}
+
+  test:integration:
+    desc: Run Go tests including those that need Docker, isolating the group graph timing test
+    cmds:
+      - go run ./cmd/testintegration{{if .CLI_ARGS}} {{.CLI_ARGS}}{{end}}
 
   test:e2e:
     desc: Run end-to-end tests of the built system (needs Docker and Playwright's Chromium)
