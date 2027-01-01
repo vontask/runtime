@@ -6,7 +6,7 @@ applyDefaultStyles();
 applyTheme(client);
 
 const scope = scopeFor(client.context);
-const form = document.querySelector("#note-form");
+const addButton = document.querySelector("#add-note");
 const status = document.querySelector("#status");
 const list = document.querySelector("#notes");
 const titleInput = document.querySelector("#title");
@@ -48,19 +48,28 @@ async function load() {
     }
 }
 
-form.addEventListener("submit", async event => {
-    event.preventDefault();
+addButton.addEventListener("click", async () => {
+    const title = titleInput.value.trim();
+    const body = bodyInput.value.trim();
+
+    if (title.length === 0 || body.length === 0) {
+        status.textContent = "Title and note are required.";
+        return;
+    }
+
     try {
         await client.backend("POST /notes", {
             params: {
                 scopeKind: scope.kind,
                 scopeId: scope.id,
-                title: titleInput.value.trim(),
-                body: bodyInput.value.trim(),
+                title,
+                body,
                 severity: severityInput.value,
             },
         });
-        form.reset();
+        titleInput.value = "";
+        bodyInput.value = "";
+        severityInput.value = "info";
         status.textContent = "Note added.";
         await load();
     } catch (error) {

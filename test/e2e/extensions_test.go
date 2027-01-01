@@ -567,11 +567,8 @@ func TestExtensions(t *testing.T) {
 		t.Fatalf("health result: %d %v", healthStatus, health)
 	}
 
-	status, reply, body = session.callBackend(t, workspace, notesID, "POST", map[string]any{
-		"path": "/notes",
-		"body": map[string]any{
-			"scopeKind": "workspace", "scopeId": workspace, "title": "First note", "body": "Kept across updates",
-		},
+	status, reply, body = session.callBackend(t, workspace, notesID, "POST /notes", map[string]any{
+		"scopeKind": "workspace", "scopeId": workspace, "title": "First note", "body": "Kept across updates",
 	})
 
 	if status != http.StatusOK {

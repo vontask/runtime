@@ -20,8 +20,12 @@ func TestExtensionsDashboard(t *testing.T) {
 	workspace := stack.must("", "workspace", "get").text("id")
 	session := stack.extensionSession()
 	dist := buildExamples(t, stack.root)
+	aurora := session.installFile(t, filepath.Join(dist, "aurora.vrpkg"))
 	session.installFile(t, filepath.Join(dist, "maintenance-notes.vrpkg"))
 	notesID, _ := session.activate(t, workspace, "examples/maintenance-notes")
+	state := session.must(http.MethodGet, "/extensions/state", nil, http.StatusOK)
+	session.must(http.MethodPost, "/extensions/themes/"+aurora.text("versionId")+"/activate",
+		map[string]any{"revision": state.number("revision")}, http.StatusOK)
 
 	stack.web("playwright", "test", "--config", live, "extensions")
 
