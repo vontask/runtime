@@ -347,6 +347,10 @@ The signed policy bundle also carries rulings: for one instance and path with an
 open proposal gives `keep`, unless policy restores during review. A rejected proposal gives the follow-up of the policy.
 A suspension gives `keep` for everything. A ruling never applies to content with another digest.
 
+A proposal can be decided while Loop is comparing the changes in it with the source. Loop then leaves these changes and
+files alone until the decision has been applied to them. The draft of a rejected proposal is open again, and would
+otherwise be proposed a second time.
+
 A ruling or suspension enters the bundle in the transaction that records it, so the agent never sees one that was undone.
 
 `disconnected-operation.md` defines how the agent verifies the bundle and how age limits it.

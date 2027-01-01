@@ -355,12 +355,16 @@ func confirmMoves(ctx context.Context, tx pgx.Tx, moves []move) ([]move, error) 
 }
 
 // confirmChanges returns which of the changes are still as they were read. The target must be locked. A change whose draft
-// was published in the meantime is left to absorbDrafts, which records where it was published.
+// was published, or whose proposal was decided, in the meantime is left to absorbDrafts. Otherwise the draft of a
+// rejected proposal, which is open again, would be proposed a second time.
 func confirmChanges(ctx context.Context, tx pgx.Tx, changes []change) (map[uuid.UUID]bool, error) {
 	const statement = `
 		SELECT c.id FROM loop_changes c JOIN unnest($1::uuid[], $2::text[], $3::text[]) AS seen (id, state, payload)
 			ON seen.id = c.id AND seen.state = c.state AND seen.payload = c.payload
-		WHERE c.current AND NOT EXISTS (SELECT 1 FROM drafts d WHERE d.id = c.draft_id AND d.state = 'published')`
+		WHERE c.current AND NOT EXISTS (SELECT 1 FROM drafts d WHERE d.id = c.draft_id AND d.state = 'published')
+			AND NOT EXISTS (
+				SELECT 1 FROM proposals p WHERE p.id = c.proposal_id AND p.state <> 'open' AND c.state = 'proposed'
+			)`
 
 	ids := make([]uuid.UUID, len(changes))
 	states := make([]string, len(changes))

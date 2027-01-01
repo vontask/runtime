@@ -279,7 +279,9 @@ func AssignOffers(
 		WHERE coalesce(f.digest, '') = n.digest AND NOT f.managed AND NOT f.gone AND NOT f.dismissed AND NOT EXISTS (
 			SELECT 1 FROM drafts d
 			WHERE d.id = f.draft_id AND d.loop_application_id IS NULL AND d.state IN ('open', 'submitted')
-		) ORDER BY f.id FOR UPDATE OF f`
+		) AND (f.adoption IS DISTINCT FROM 'proposed' OR EXISTS (
+			SELECT 1 FROM proposals p WHERE p.draft_id = f.adoption_draft_id AND p.state = 'open'
+		)) ORDER BY f.id FOR UPDATE OF f`
 
 	const assign = `
 		UPDATE discovery_files SET draft_id = $2, adoption_draft_id = $2, adoption_code = NULL, adoption_message = NULL,
