@@ -135,6 +135,10 @@ interrupted.
 
 ### Return to the earlier version
 
+**A server that exits with `schema_busy` could not change the tables.** Another program, such as a second server or a
+running `pg_dump`, kept using one of them for more than a minute. Stop that program or let it finish, then start the
+server again. It continues where it stopped.
+
 **An older server does not start on the upgraded database.** It exits with `schema_newer` and changes nothing, because it
 does not know the new tables. Versions from before this check existed do start and may damage the data. Set
 `RUNTIME_VERSION` back to the old version, and [restore the backup](#restore-a-backup) that you made before the upgrade.
