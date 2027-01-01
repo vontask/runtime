@@ -252,9 +252,10 @@ killed.
 
 **Readiness.** With the kind `console`, an application is ready once a line of its output since this start matches
 `pattern`, an RE2 expression. For ports, the agent checks readiness through the provider, which knows where one is
-published. An agent in a
-container reaches the machine through the gateway of its own network. With a remote engine it uses the engine's host.
-`RUNTIME_PROBE_ADDRESS` replaces that choice.
+published. An agent in a container finds its own container by its host name and reaches the machine through the gateway
+of its network. On the machine's own network its host name is the machine's, so the search fails, and
+`RUNTIME_PROBE_ADDRESS` has to name the loopback address, as `deploy/compose.yaml` does. With a remote engine the agent
+uses the engine's host. The setting replaces every one of these choices.
 
 ## Limits and storage
 

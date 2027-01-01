@@ -1,0 +1,90 @@
+---
+const layers = [
+    { scope: "Workspace", environment: "every environment", value: "info" },
+    { scope: "Workspace", environment: "staging only" },
+    { scope: "storefront", environment: "every environment" },
+    { scope: "storefront", environment: "staging only", value: "debug", wins: true },
+    { scope: "storefront/web", environment: "every environment" },
+    { scope: "storefront/web", environment: "staging only" },
+];
+---
+
+<figure class="diagram layers not-content">
+    <table>
+        <thead>
+            <tr><th scope="col">Layer</th><th scope="col">Applies to</th><th scope="col"><code>log-level</code></th></tr>
+        </thead>
+        <tbody>
+            {layers.map((layer) => (
+                <tr class:list={{ wins: layer.wins }}>
+                    <th scope="row">{layer.scope.split("/").map((part, index) => index ? <>/<wbr />{part}</> : part)}</th>
+                    <td>{layer.environment}</td>
+                    <td>{layer.value ? <code>{layer.value}</code> : <span>not set</span>}</td>
+                </tr>
+            ))}
+        </tbody>
+        <tfoot>
+            <tr><th scope="row" colspan="2">Result for <code>storefront/web</code> in staging</th><td><code>debug</code></td></tr>
+        </tfoot>
+    </table>
+    <figcaption>
+        Runtime reads the layers from top to bottom, and each later layer replaces what an earlier one set. In production
+        the staging layers do not take part, so the same application gets <code>info</code>.
+    </figcaption>
+</figure>
+
+<style>
+    table {
+        display: table;
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--paper);
+        font-size: 0.9375rem;
+    }
+
+    .layers :is(th, td) {
+        background: none;
+        padding: 0.55rem 0.9rem;
+        border: 1px solid var(--rule);
+        text-align: left;
+        font-size: 0.9375rem;
+        font-weight: 400;
+        white-space: normal;
+    }
+
+    .layers thead th {
+        color: var(--muted);
+        font-size: 0.8125rem;
+    }
+
+    .layers tbody th {
+        color: var(--ink);
+        font-weight: 550;
+    }
+
+    td span {
+        color: var(--muted);
+    }
+
+    .wins {
+        background: var(--azure-tint);
+        box-shadow: inset 3px 0 0 var(--accent-strong);
+    }
+
+    tfoot tr {
+        background: var(--well);
+    }
+
+    .layers tfoot th {
+        color: var(--ink);
+        font-weight: 600;
+    }
+
+    @container (max-width: 30rem) {
+        .layers :is(th, td) {
+            min-width: 0;
+            padding-inline: 0.5rem;
+            font-size: 0.875rem;
+        }
+    }
+</style>

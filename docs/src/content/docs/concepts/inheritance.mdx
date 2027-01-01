@@ -1,0 +1,75 @@
+---
+title: Inheritance
+description: How Runtime determines the value of a setting from several places, and how to find out where a value came from.
+status: available
+sidebar:
+    order: 4
+---
+
+import Layers from "../../../components/diagrams/Layers.astro";
+
+When twenty applications need the same file, the usual choice is between twenty copies, which drift apart, and one
+shared copy, which cannot have an exception. Inheritance removes that choice. You set something once at the place where
+it is true for everything beneath, and override it only where it is not.
+
+## The order of layers
+
+Configuration can be set on the workspace, on every group, and on the application. In each of these places it can apply
+to every environment or to one. Runtime combines these layers from the most general to the most specific, and a later
+layer wins.
+
+<Layers />
+
+The place comes first and the environment second. A value that `storefront/web` sets for every environment is therefore
+stronger than one that `storefront` sets for staging only. This follows from what the two authors knew: whoever set the
+value on the application was thinking of that application, and the group's author was not.
+
+Only the path from the workspace to the application counts. A group in which the application is merely
+[included](/docs/runtime/concepts/groups) has no influence.
+
+## What happens to each kind
+
+"Wins" means something slightly different for each kind of configuration:
+
+| Kind | A more specific layer |
+| --- | --- |
+| File | Replaces the whole file |
+| Patch | Changes single values in the file that the earlier layers produced, and leaves the rest |
+| Exclusion | Removes the file |
+| Variable | Replaces the value, and also whether it is plain or secret |
+| Workload | Is merged field by field. A list, such as the ports, is replaced as a whole |
+
+A patch is what makes shared files practical. If a group supplies a file of 200 lines, an application that needs one
+different line does not copy the file. It states the one value, and every later change to the other 199 lines still
+reaches it.
+
+## Limiting and protecting a setting
+
+A shared setting can name the groups or applications it is for, or those it is not for. This suits an exception that
+concerns three of twenty applications and would not justify a group of its own.
+
+A setting can also be **mandatory**. Nothing further down can then replace, patch, or exclude it, and a draft that tries
+cannot be published. Making something mandatory needs a permission of its own. Use it for what must hold everywhere, such
+as the address to which every application sends its audit events, and leave ordinary defaults open.
+
+## Finding out where a value comes from
+
+With several layers, "why does it have this value?" is a question that needs an exact answer. In the dashboard, open the
+configuration of an application and choose an environment. Every entry names the place that it comes from. The client
+answers it for one file or variable:
+
+```cli
+runtime effective explain storefront/web log-level --env staging
+```
+
+```text
+SCOPE       KIND      FROM        ENVIRONMENT ID                        MANDATORY
+storefront  variable  revision 5  01a2ce7a-1d31-74d6-bee5-1fb1e6f8a783  false
+```
+
+The value was set on `storefront`, for one environment, in revision 5. For a file that has been patched, the list
+contains the file and every patch, in the order in which they applied. `runtime effective show` prints everything that an
+application receives.
+
+[Files and layers](/docs/runtime/configuration/files-and-layers) and
+[Patches](/docs/runtime/configuration/patches) show how to set all of this.

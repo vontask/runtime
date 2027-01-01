@@ -1,0 +1,117 @@
+---
+const machines = [
+    { name: "machine-1", applications: ["web", "worker"] },
+    { name: "machine-2", applications: ["web", "discord-bot"] },
+];
+---
+
+<figure class="diagram topology not-content">
+    <div class="topology-flow">
+        <section aria-label="Clients">
+            <p class="diagram-title">People and pipelines</p>
+            <ul>
+                <li>Dashboard</li>
+                <li>Command-line client</li>
+                <li>HTTP API</li>
+            </ul>
+        </section>
+        <p class="link"><span>requests</span></p>
+        <section class="server" aria-label="Server">
+            <p class="diagram-title">Server</p>
+            <p>Configuration, history, releases, secrets, and what should run where</p>
+            <ul>
+                <li>PostgreSQL</li>
+                <li>Storage for large files</li>
+            </ul>
+        </section>
+        <p class="link link-back"><span>agents connect out</span></p>
+        <div class="machines">
+            {machines.map((machine) => (
+                <section aria-label={machine.name}>
+                    <p class="diagram-title"><code>{machine.name}</code></p>
+                    <p class="agent">Agent</p>
+                    <ul>{machine.applications.map((name) => <li><code>{name}</code></li>)}</ul>
+                </section>
+            ))}
+        </div>
+    </div>
+    <figcaption>
+        Clients and agents both open connections to the server. The server never connects to a machine, so a machine
+        needs no inbound port for Runtime.
+    </figcaption>
+</figure>
+
+<style>
+    .topology-flow {
+        display: grid;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    section {
+        padding: 1rem 1.1rem;
+        border: 1px solid var(--rule);
+        background: var(--paper);
+    }
+
+    .server {
+        border-color: var(--accent-strong);
+        box-shadow: inset 0 3px 0 var(--accent-strong);
+    }
+
+    .server > p:not(.diagram-title) {
+        margin-top: 0.35rem;
+        color: var(--muted);
+    }
+
+    .machines {
+        display: grid;
+        gap: 0.75rem;
+    }
+
+    ul {
+        display: grid;
+        gap: 0.35rem;
+        margin-top: 0.6rem;
+        list-style: none;
+    }
+
+    .server ul,
+    .machines ul {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .server li,
+    .machines li {
+        padding: 0.2rem 0.55rem;
+        background: var(--well);
+    }
+
+    .agent {
+        margin-top: 0.4rem;
+        padding: 0.25rem 0.6rem;
+        background: var(--azure-tint);
+        box-shadow: inset 3px 0 0 var(--accent-strong);
+        color: var(--ink);
+        font-weight: 550;
+    }
+
+    .link {
+        color: var(--muted);
+        font-size: 0.8125rem;
+        text-align: center;
+    }
+
+    .link::after {
+        content: "↓";
+        display: block;
+        color: var(--link);
+        font-size: 1.1rem;
+        line-height: 1.2;
+    }
+
+    .link-back::after {
+        content: "↑";
+    }
+</style>

@@ -1,0 +1,75 @@
+---
+title: Groups
+description: Groups that share settings with what lives in them, and groups that only bring applications together for operation.
+status: available
+sidebar:
+    order: 2
+---
+
+import ScopeTree from "../../../components/diagrams/ScopeTree.astro";
+
+Applications are related in more than one way. A web service and its worker share most of their settings. The same web
+service may also be one of everything that runs in Sydney, which somebody there looks after. A folder tree can express
+only one of these relations. Runtime's groups express both, by distinguishing where an application **lives** from where
+it is **included**.
+
+## Living in a group
+
+Every application and every group has exactly one home. It lives in that place and uses everything that is set there and
+further up. This is how settings are shared: a variable, file, or secret on `storefront` reaches `storefront/web`,
+`storefront/worker`, and whatever is added later.
+
+There is only one home because the settings need one clear order. With two, a value could come from either side, and
+adding an application to a second group could change how it runs without anybody publishing a change.
+
+## Being included in a group
+
+An application can be included in any number of other groups. That brings it together with other things for operation and
+access, and changes none of its settings.
+
+<ScopeTree />
+
+| | Lives in the group | Is included |
+| --- | --- | --- |
+| How many groups | Exactly one | Any number |
+| Uses the group's files, variables, secrets, and templates | Yes | No |
+| Is covered by actions on the whole group, such as a restart | Yes | Yes |
+| Is covered by roles granted on the group | The whole role | Only what concerns running instances, such as restarting them or reading their console |
+
+You can include whole groups, applications, applications in certain environments only, and single instances. A group can
+also have a rule that includes every instance with certain properties, such as a label, so that its members follow the
+instances that exist.
+
+```cli
+runtime group include sydney --scope storefront/web
+```
+
+`runtime group instances sydney` lists every instance that a group contains, at any depth. An instance that is reached
+in two ways is listed once.
+
+## Access through a group
+
+A role granted on a group applies to everything that lives in it. For included members the person who grants the role
+chooses between three behaviours: they are not covered, they are covered at once, or they are covered after somebody has
+approved it. The last one exists because including something in a group could otherwise give people access to it
+unnoticed.
+
+Runtime refuses a change that would extend somebody's access without the author having the right to grant it.
+
+## Moving
+
+Giving a group or application another home changes what it inherits, so a move is published as a revision like any other
+change of configuration. Preview it first:
+
+```cli
+runtime scope preview storefront/worker --parent community
+```
+
+The preview lists every application whose files or values would change. A move does not deploy anything. An earlier
+revision still resolves as it did at the time, because it remembers where everything lived.
+
+## Choosing a structure
+
+Begin with groups that share settings, usually one for each product or team, and leave the machines and regions out of it.
+Regions usually have few settings of their own. Use inclusion or environments for them. Two or three levels are enough
+for most workspaces, and a level that sets nothing only makes paths longer.

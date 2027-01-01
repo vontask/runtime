@@ -1,49 +1,52 @@
 ---
 title: Configuration
-description: How files, inheritance, patches, variables, secrets, assets, templates, and provenance describe an application.
+description: How files, patches, variables, secrets, assets, and templates describe an application, and where to read about each.
 status: experimental
 ---
 
-Configuration is what you write down for an application: the files it needs, the settings inside them, the values that
-differ between environments, and the templates that supply a starting point. Runtime keeps that description versioned,
-combines it from the scopes that apply, and records where every resulting value came from.
+Configuration is everything that you write down about an application: the files it needs, the settings inside them, the
+credentials it uses, and how it runs. Runtime keeps every version of it, combines what several places say, and can show
+for each value where it came from.
 
-You edit configuration in a **draft**. Publishing a draft creates an immutable **revision**, but only after Runtime has
-shown which applications the change affects and has refused the publication if somebody else changed the same entry in
-the meantime. Nothing reaches a running application until a release is built from a revision.
+You change configuration in a **draft**, which affects nothing. Publishing the draft creates a numbered **revision**,
+and a running application receives the result only when you deploy it. If these terms are new to you, read
+[Revisions and releases](/docs/runtime/concepts/revisions-and-releases) first.
 
-## What you can configure
+## Choosing the right kind
 
-- **Files** are stored with the application and copied into each instance of a release. Text and binary files are both
-  supported.
-- **Patches** describe a change to a structured file instead of replacing the whole file. Runtime supports JSON, YAML,
-  TOML, and properties files, preserves comments and ordering as documented for each format, and can derive a patch from
-  an edited document.
-- **Selectors and exclusions** decide which files and values reach which applications. Mandatory entries cannot be
-  excluded by a lower scope.
-- **Variables** are layered values that a template, a workload setting, or a hook can refer to. Their values resolve in
-  the same way as other configuration.
-- **Secrets** are encrypted at rest, versioned immutably, and never returned by ordinary reads. Rotating a secret
-  identifies the applications that use it and can create their releases.
-- **Assets** are larger files such as plugins and archives. They are content-addressed, can live on the local filesystem
-  or in S3-compatible storage, and are fetched by agents directly where possible.
-- **Templates** describe a kind of application with typed variables and versioned definitions. Templates can be imported
-  from Pterodactyl and Pelican Eggs, with a report of what could not be converted.
+Each kind of entry answers a different need. Most applications use three or four of them.
 
-A patch is itself a document with a small schema. For example, changing one setting in a properties file is written as:
+| You want to | Use |
+| --- | --- |
+| Deliver a file of up to 1 MiB, such as a configuration file or script | A [file](/docs/runtime/configuration/files-and-layers) |
+| Deliver a plugin, an archive, or another large file | An [asset](/docs/runtime/configuration/assets) |
+| Change a few values in a file that a group provides | A [patch](/docs/runtime/configuration/patches) |
+| Keep an inherited file away from an application | An [exclusion](/docs/runtime/configuration/files-and-layers#removing-an-inherited-file) |
+| Use one value in several files, or vary it by environment | A [variable](/docs/runtime/configuration/variables) |
+| Store a password, a token, or a key | A [secret](/docs/runtime/configuration/secrets) with a variable that refers to it |
+| Change values in a file that the application writes itself | The [settings](/docs/runtime/configuration/patches#files-that-the-application-owns) of the workload |
+| Set up the same kind of application many times | A [template](/docs/runtime/configuration/templates) |
 
-```runtime-config
-operations:
-  - op: set
-    path: [max-players]
-    value: "20"
-```
+The **workload** is the remaining kind. It says which image runs, with which command, ports, and limits.
 
-## Documents in this section
+## Reading order
 
-The pages that follow cover files and their formats, inheritance and selectors, patches and every operation, variables,
-secrets and rotation, assets and storage profiles, templates and Egg import, drafts and review, previews and
-provenance, and worked examples for different kinds of software.
+1. [Files and layers](/docs/runtime/configuration/files-and-layers): adding files, sharing them, limiting who receives
+   them, and protecting them.
+2. [Patches](/docs/runtime/configuration/patches): changing single values, and noticing when the original has changed.
+   The [patch reference](/docs/runtime/configuration/patch-reference) lists every operation and format.
+3. [Variables](/docs/runtime/configuration/variables) and [secrets](/docs/runtime/configuration/secrets), including how
+   to replace a credential.
+4. [Assets](/docs/runtime/configuration/assets) for large files.
+5. [Templates](/docs/runtime/configuration/templates), and
+   [importing an Egg](/docs/runtime/configuration/importing-eggs) from Pterodactyl or Pelican.
+6. [Drafts and review](/docs/runtime/configuration/drafts-and-review), and
+   [finding out where a value comes from](/docs/runtime/configuration/previews-and-provenance).
+
+## Complete examples
+
+- [A scheduled job](/docs/runtime/configuration/examples/scheduled-job) that removes old files every night
+- [A game server](/docs/runtime/configuration/examples/game-server) with a world that survives deployments
 
 Two related capabilities are planned and do not work yet:
 [external secret stores](/docs/runtime/configuration/external-secret-stores) and

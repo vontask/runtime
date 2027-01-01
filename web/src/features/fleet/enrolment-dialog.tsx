@@ -17,19 +17,23 @@ function isLoopback(hostname: string): boolean {
     return ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
 }
 
-/** Mirrors `deploy/compose.yaml`. Host networking lets readiness checks reach the ports applications publish. */
+/**
+ * Mirrors the agent in `deploy/compose.yaml`. Root manages files that containers create as other users, and host
+ * networking lets readiness checks reach the ports applications publish.
+ */
 function composeCommand(token: string, image: string): string {
     return [
-        "sudo install -d -o 65532 -g 65532 /var/lib/vontask-agent",
+        "sudo install -d -m 0700 /var/lib/vontask-agent",
         "",
-        "docker run -d --name vontask-agent --restart unless-stopped --network host \\",
-        "  --group-add \"$(stat -c %g /var/run/docker.sock)\" \\",
-        "  --cap-drop ALL --security-opt no-new-privileges:true \\",
+        "sudo docker run -d --name vontask-agent --restart unless-stopped --network host --user 0:0 \\",
+        "  --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \\",
+        "  --security-opt no-new-privileges:true \\",
         "  -v /var/run/docker.sock:/var/run/docker.sock \\",
         "  -v /var/lib/vontask-agent:/var/lib/vontask-agent \\",
         `  -e RUNTIME_SERVER_URL=${location.origin} \\`,
         `  -e RUNTIME_ENROLMENT_TOKEN=${token} \\`,
         "  -e RUNTIME_DATA_DIRECTORY=/var/lib/vontask-agent \\",
+        "  -e RUNTIME_PROBE_ADDRESS=127.0.0.1 \\",
         "  -e RUNTIME_AGENT_NAME=\"$(hostname)\" \\",
         `  ${image}`,
     ].join("\n");
