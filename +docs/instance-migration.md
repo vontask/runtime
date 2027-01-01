@@ -259,6 +259,9 @@ completion, and each deletion. Agent evidence records fences and retained data w
 | Change the moved-data retention rule | `policy.manage` at the workspace root |
 
 A grant limited to one environment applies as everywhere else. A caller in another workspace receives `not_found`.
+Before the first transfer begins, the author's `file.write` permission is checked again. This is always the author of the
+migration, whether a request or the background worker advances it. A migration whose author has lost the permission fails
+with `forbidden`.
 Nothing in a migration grants access to a new scope: a clone lives in the same application and environment as its
 source, so every existing grant that reaches the source reaches the clone too, and the request itself is authorised
 for that scope. Administrative changes such as the retention rule pass the configured governance gate and can be

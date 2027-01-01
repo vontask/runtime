@@ -372,7 +372,7 @@ can calculate one.
 | `channel_elsewhere` | 503 | Another server holds the channel and has no address. See [several servers](#several-servers) |
 | `session_lost` | 503 | The connection failed. A change may have been made, so check before repeating it |
 | `instance_busy` | 409 | A deployment or another change holds the instance. Trying again later may succeed |
-| `instance_moving` | 409 | A relocation has quiesced the instance for its final incremental pass. Try again after the move finishes or is cancelled |
+| `instance_moving` | 409 | A relocation has quiesced the instance for its final incremental pass, or the files of a new clone are still being copied. Try again after the migration finishes or is cancelled |
 | `instance_unplaced`, `not_deployed`, `instance_stopped` | 409 | There is nothing to connect to yet, or the application is not running |
 | `unsupported` | 409 | The instance's provider cannot do this |
 | `path_managed` | 409 | Explain what `managed` means, then ask |

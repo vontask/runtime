@@ -574,3 +574,33 @@ func TestMovedDataRetentionPreviewCleanupAndPermissions(t *testing.T) {
 	other := world.tenant(t, "other")
 	other.refuse(t, "not_found", http.MethodGet, "/instance-migrations/"+created.ID.String(), nil)
 }
+
+// The background worker may take a migration before the request that created it does, so the authority it needs is that
+// of the author and not of whoever advances it.
+func TestBackgroundWorkerBeginsMigrationsForTheirAuthor(t *testing.T) {
+	const rewind = `
+		UPDATE instance_migrations SET state = 'reserving', transfer_id = NULL, finished_at = NULL, code = NULL`
+
+	world := newWorld(t)
+	main := world.main
+	one := main.enrol(t, "one", 100*mebibyte)
+	two := main.enrol(t, "two", 100*mebibyte)
+	main.serving(t, 1, 1, one)
+	source := main.instances(t)[0].ID
+	created := main.migrate(t, 201, object{"kind": "relocate", "instanceId": source, "targetAgentId": two.id})
+
+	world.exec(t, rewind)
+	world.advance(t)
+
+	if found := main.migration(t, created.ID); found.State != generated.InstanceMigrationStateCopying {
+		t.Fatalf("migration begun in the background: %+v", found)
+	}
+
+	world.exec(t, rewind)
+	world.exec(t, "DELETE FROM grants")
+	world.advance(t)
+
+	if code := query[string](t, world, "SELECT coalesce(code, state) FROM instance_migrations"); code != "forbidden" {
+		t.Fatalf("migration of an author without permission: %s", code)
+	}
+}

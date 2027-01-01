@@ -861,7 +861,11 @@ func (handler *Handler) queueCommandAt(
 
 // AdvanceMigrations moves every open relocation and clone one step forward, and queues the deletions that the
 // retention rule of each workspace has made due. Several servers may call it at once.
+//
+// A request calls it too, and the migrations it finds may belong to anyone, so it never acts as the caller.
 func (handler *Handler) AdvanceMigrations(ctx context.Context) error {
+	ctx = access.Attach(ctx, access.System)
+
 	const list = "SELECT m.workspace_id, m.id FROM instance_migrations m WHERE m.state IN " + openMigration +
 		" ORDER BY m.created_at, m.id LIMIT 50"
 
@@ -934,8 +938,17 @@ func (handler *Handler) beginMigration(ctx context.Context, workspace, id uuid.U
 			return err
 		}
 
-		if err := handler.authoriseMigration(ctx, tx, found, access.FileWrite); err != nil {
-			return handler.failMigration(ctx, tx, found, "forbidden", err.Error(), false)
+		// The author may have lost the permission since the request.
+		author := access.Attach(ctx, migrationAuthor(found))
+
+		if err := handler.authoriseMigration(author, tx, found, access.FileWrite); err != nil {
+			var failure *fault.Error
+
+			if !errors.As(err, &failure) {
+				return err
+			}
+
+			return handler.failMigration(ctx, tx, found, "forbidden", failure.Message, false)
 		}
 
 		if found.Kind == generated.Clone {
