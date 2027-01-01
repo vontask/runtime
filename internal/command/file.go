@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -557,6 +558,8 @@ func (cli *console) fileSearch(find located, volume *string) *cobra.Command {
 	var folder, name, content, kind, after, before string
 	var minSize, maxSize int64
 	var managed, rendered, drifted bool
+	var nameRegex, contentRegex, caseSensitive bool
+	var entries, fileBytes, totalBytes, fileMatches, seconds int64
 	var limit int
 
 	var cmd *cobra.Command
@@ -571,7 +574,11 @@ func (cli *console) fileSearch(find located, volume *string) *cobra.Command {
 
 			params := &client.SearchFilesParams{
 				Volume: volume, Path: changed(cmd, "path", &folder), Name: changed(cmd, "name", &name),
-				Content: changed(cmd, "content", &content),
+				Content: changed(cmd, "content", &content), NameRegex: changed(cmd, "name-regex", &nameRegex),
+				ContentRegex:  changed(cmd, "content-regex", &contentRegex),
+				CaseSensitive: changed(cmd, "case-sensitive", &caseSensitive), Entries: changed(cmd, "entries", &entries),
+				FileBytes: changed(cmd, "file-bytes", &fileBytes), TotalBytes: changed(cmd, "total-bytes", &totalBytes),
+				FileMatches: changed(cmd, "file-matches", &fileMatches), Seconds: changed(cmd, "seconds", &seconds),
 			}
 
 			if cmd.Flags().Changed("kind") {
@@ -640,6 +647,8 @@ func (cli *console) fileSearch(find located, volume *string) *cobra.Command {
 					}
 				}
 
+				cli.explainSearch(result.value)
+
 				return nil
 			}
 
@@ -661,11 +670,15 @@ func (cli *console) fileSearch(find located, volume *string) *cobra.Command {
 						return err
 					}
 				}
+
+				if match.MoreLines != nil && *match.MoreLines {
+					if _, err := fmt.Fprintln(cli.streams.Output, "  Further lines match."); err != nil {
+						return err
+					}
+				}
 			}
 
-			if result.value.Truncated {
-				cli.note("The search stopped at its bound. Narrow the filters to see more.")
-			}
+			cli.explainSearch(result.value)
 
 			return nil
 		})
@@ -681,9 +694,70 @@ func (cli *console) fileSearch(find located, volume *string) *cobra.Command {
 	cmd.Flags().BoolVar(&managed, "managed", false, "only entries that the active release owns, or does not with =false")
 	cmd.Flags().BoolVar(&rendered, "rendered", false, "only entries that may hold secrets, or may not with =false")
 	cmd.Flags().BoolVar(&drifted, "drifted", false, "only entries that have drifted, or have not with =false")
-	cmd.Flags().IntVar(&limit, "limit", 50, "most matches to return, at most 200")
+	cmd.Flags().BoolVar(&nameRegex, "name-regex", false, "read --name as a regular expression")
+	cmd.Flags().BoolVar(&contentRegex, "content-regex", false, "read --content as a regular expression for one line")
+	cmd.Flags().BoolVar(&caseSensitive, "case-sensitive", false, "tell capital from small letters")
+	cmd.Flags().IntVar(&limit, "limit", 0, "most matches to return (default usually 50)")
+	cmd.Flags().Int64Var(&entries, "entries", 0, "most files and folders to examine (default usually 5000)")
+	cmd.Flags().Int64Var(&fileBytes, "file-bytes", 0, "most bytes to read of each file (default usually 1 MiB)")
+	cmd.Flags().Int64Var(&totalBytes, "total-bytes", 0, "most bytes to read altogether (default usually 32 MiB)")
+	cmd.Flags().Int64Var(&fileMatches, "file-matches", 0, "most lines to return for each file (default usually 3)")
+	cmd.Flags().Int64Var(&seconds, "seconds", 0, "longest time to search (default usually 10)")
 
 	return cmd
+}
+
+// explainSearch says how much of the folder was searched, so that an incomplete result never looks complete.
+func (cli *console) explainSearch(result client.FileSearchResult) {
+	examined := fmt.Sprintf("Examined %s entries", number(int64(result.Scanned)))
+
+	if result.ScannedBytes != nil {
+		examined += fmt.Sprintf(" and read %s bytes", number(*result.ScannedBytes))
+	}
+
+	cli.note("%s.", examined)
+
+	if result.Skips != nil && result.Skipped > 0 {
+		var parts []string
+
+		for _, reason := range []struct {
+			text string
+
+			count int
+		}{
+			{"protected", result.Skips.Protected}, {"may contain secrets", result.Skips.Secret}, {"link", result.Skips.Link},
+			{"special file", result.Skips.Special}, {"unreadable", result.Skips.Unreadable},
+		} {
+			if reason.count > 0 {
+				parts = append(parts, fmt.Sprintf("%d %s", reason.count, reason.text))
+			}
+		}
+
+		cli.note("Skipped %d: %s.", result.Skipped, strings.Join(parts, ", "))
+	} else if result.Skipped > 0 {
+		cli.note("Skipped %d.", result.Skipped)
+	}
+
+	limits := result.Limits
+
+	texts := map[client.FileSearchLimit]string{
+		client.FileSearchLimitEntries:    fmt.Sprintf("it examined %d entries (--entries)", limits.Entries),
+		client.FileSearchLimitFileBytes:  fmt.Sprintf("it read only the first %d bytes of some files (--file-bytes)", limits.FileBytes),
+		client.FileSearchLimitTotalBytes: fmt.Sprintf("it read %d bytes altogether (--total-bytes)", limits.TotalBytes),
+		client.FileSearchLimitResults:    fmt.Sprintf("it found more than %d matches (--limit)", limits.Results),
+		client.FileSearchLimitSeconds:    fmt.Sprintf("it ran for %d seconds (--seconds)", limits.Seconds),
+		client.FileSearchLimitResponse:   "its matches did not fit into one answer",
+	}
+
+	for _, limit := range result.LimitedBy {
+		text, known := texts[limit]
+
+		if !known {
+			text = "it reached a limit that the agent did not name"
+		}
+
+		cli.note("The search is incomplete, because %s.", text)
+	}
 }
 
 func allowManaged(cmd *cobra.Command, managed *bool) {

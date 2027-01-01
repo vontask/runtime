@@ -128,17 +128,9 @@ managed or rendered if anything inside it is.
   of a file or folder that a release owns is a managed change and follows the rules below. A file whose path may hold
   a secret needs `secret.reveal`, because its mode is part of its protection. A refusal or a failed change leaves the
   previous mode.
-- **Search.** A search walks a folder and returns entries that match at least one filter: a substring of the name, a
-  substring of a line of a regular file's content, the kind (`file` or `folder`), size bounds, modification time
-  bounds, and whether the entry is managed, rendered, or drifted. Text filters ignore letter case. Content search
-  examines at most the first 1 MiB of each file and returns up to three matching lines per file; a larger file is
-  searched only in that prefix. The search is bounded to 5,000 entries visited, 200 results (50 by default), 32 MiB of
-  content read in total, and 10 seconds. When one of these bounds stops it before the whole folder was examined, it
-  returns what it found with `truncated`, and `scanned` and `skipped` say how much was examined and left out. Entries
-  that vanish while it runs are ignored. It never follows links and never reads links or special files. Without
-  `secret.reveal`, a file that may hold a secret is not searched for content and cannot match a content filter; name
-  and metadata filters still see its listing details, with `rendered` set. Cancelling the request or ending the session
-  stops the search on the agent and returns no results.
+- **Search.** A search walks a folder and returns entries that match every filter that it was given: the name, a line of
+  a regular file's content, the kind (`file` or `folder`), size bounds, modification time bounds, and whether the entry
+  is managed, rendered, or drifted. [Searching files](#searching-files) defines expressions, limits, and results.
 - **Transfers.** `file-transfers.md` defines uploads and downloads that resume, are always verified, and follow limits
   set by the operator. The dashboard and the CLI use them. They keep the rules of this guide for paths, permissions,
   managed files, and placement.
@@ -241,6 +233,59 @@ session or transfer in progress ends with `path_protected` when the rules that b
 
 A clone receives the protected policies that are limited to the instance it is copied from, as policies of its own.
 
+## Searching files
+
+`name` and `content` are literal text and ignore letter case. `nameRegex` and `contentRegex` read them as regular
+expressions in the syntax of Go's `regexp` package, whose running time grows linearly with the text. `caseSensitive`
+applies to both. An expression for content sees one line at a time, without its line ending. An expression can have at
+most 1,000 bytes, and one with very large repetitions is refused before it is compiled. The refusal names the problem
+and the part of the expression that has it. The server and the agent both check expressions, with the same code.
+
+Each limit has a default and a maximum, which the operator of the installation can change. The agent has a ceiling of
+its own, which no server can raise.
+
+| Limit | Settings of the server | Default | Maximum | Ceiling |
+| --- | --- | --- | --- | --- |
+| `entries`, files and folders examined | `RUNTIME_SEARCH_ENTRIES` | 5,000 | 50,000 | 200,000 |
+| `fileBytes`, content read of each file | `RUNTIME_SEARCH_FILE_BYTES` | 1 MiB | 8 MiB | 16 MiB |
+| `totalBytes`, content read altogether | `RUNTIME_SEARCH_TOTAL_BYTES` | 32 MiB | 256 MiB | 1 GiB |
+| `limit`, matches returned (`results` in answers) | `RUNTIME_SEARCH_RESULTS` | 50 | 200 | 1,000 |
+| `fileMatches`, lines returned of each file | `RUNTIME_SEARCH_FILE_MATCHES` | 3 | 20 | 50 |
+| `seconds` | `RUNTIME_SEARCH_SECONDS` | 10 | 30 | 60 |
+
+The maximum is set by the same name with `_MAXIMUM`. Sizes are numbers of bytes. If only one of the two is set, the
+other follows it where they would contradict each other. If both are set, a default above its maximum prevents the server from
+starting.
+
+- **A request above a maximum is refused** with `invalid_request`, as other values outside their range are. The agent
+  instead lowers whatever exceeds its ceiling, because the person cannot correct what a server sent. `limits` in the
+  result holds the values that applied.
+- **`limitedBy` names every limit that kept the result from being complete**, and `truncated` is set exactly when it is
+  not empty. Besides the limits above, it can contain `response`, if the matches did not fit into one answer, and
+  `unknown`, if an older agent did not say which limit it was. A search that found exactly as many matches as it may
+  return is complete. `fileMatches` does not appear there, because the file was found. Its match has `moreLines` instead.
+- **`scanned`, `scannedBytes`, and `partialFiles`** say how many entries were examined, how much content was read, and
+  how many files were searched only in part.
+- **`skipped` and `skips`** count what was left out, as `protected`, `secret`, `link`, `special`, and `unreadable`.
+  Names are not given. Entries that vanish during the search are not counted.
+
+The agent never follows links and never reads links or special files. Without `secret.reveal`, it does not open a file
+that may hold a secret when it searches content, nor another name or a renamed copy of such a file. Neither the result
+nor its counts therefore depend on what the file contains. Filters on the name and on metadata still see the listing
+details of the file, with `rendered` set.
+
+Cancelling the request or ending the session stops the agent, also in the middle of a long line, and returns nothing.
+
+An agent offers all of this with the capability `file_search`. Without it, the server refuses expressions, letter case,
+and every limit except for up to 200 results with `agent_unsupported`. Other searches continue to work with the limits
+that such an agent always applies, which are the defaults in the table. Lower limits of the operator do not reach it.
+
+`GET /me/file-search` returns the options that a person saved, with the defaults and maxima of the installation, and
+`PUT` replaces them. They belong to the person in every workspace, and API tokens have none. The server does not apply
+them to a search. The dashboard reads them and sends them with each search, so a request always says what it asks for.
+If a saved limit exceeds a maximum that was lowered later, the answer has the maximum instead and names the limit in
+`lowered`.
+
 ## Managed files
 
 A change to a file of the active release reaches the application without a draft, a release, or a deployment. It must
@@ -269,7 +314,7 @@ possible. Each one names the person, the instance, and the session or transfer.
 | `console.history_read` | Before output is returned, with whether it was a search. The search text is not recorded |
 | `console.command_sent` | Before the agent receives the command. The text is never recorded, because it may hold a secret |
 | `file.read`, `file.downloaded` | Before content is returned, with the path, size, and whether it was rendered |
-| `file.searched` | Before results of a search are returned, with the root path, whether content was searched, the filters used, the limit, and the number of matches. The search text is not recorded |
+| `file.searched` | Before results of a search are returned, with the root path, whether content was searched, the filters used, whether they were expressions, the limits, those that were reached, and the number of matches. The search text is not recorded |
 | `file.change_requested` | Before the agent receives a change, with its paths and the policies that allowed it. For an upload as a transfer, when it begins. For a fetch, the source is recorded only as its scheme and host, never its path or query |
 | `file.written`, `file.uploaded`, `file.folder_created`, `file.moved`, `file.deleted`, `file.compressed`, `file.extracted`, `file.copied`, `file.fetched`, `file.mode_changed` | After the change |
 

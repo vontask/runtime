@@ -318,15 +318,15 @@ func TestSearchFiltersAndBounds(t *testing.T) {
 		t.Errorf("paths = %q, want %q", paths, wantPaths)
 	}
 
-	if found.Skipped != 2 {
-		t.Errorf("skipped = %d", found.Skipped)
+	if found.Report.Skips.Total() != 2 {
+		t.Errorf("skipped = %d", found.Report.Skips.Total())
 	}
 
 	found, err = tree.Search(t.Context(), "", protocol.FileFilter{Name: "secret", Content: "lamp"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(found.Matches) != 0 || found.Skipped != 1 {
+	if len(found.Matches) != 0 || found.Report.Skips.Total() != 1 {
 		t.Errorf("secret content search: %+v", found)
 	}
 
@@ -411,7 +411,7 @@ func TestSearchFiltersAndBounds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(found.Matches) != 1 || !found.Truncated {
+	if len(found.Matches) != 1 || !slices.Equal(found.Report.LimitedBy, []string{"results"}) {
 		t.Errorf("limited search: %+v", found)
 	}
 

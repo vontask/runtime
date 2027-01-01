@@ -1558,6 +1558,39 @@ func (e FileKind) Valid() bool {
 	}
 }
 
+// Defines values for FileSearchLimit.
+const (
+	FileSearchLimitEntries    FileSearchLimit = "entries"
+	FileSearchLimitFileBytes  FileSearchLimit = "fileBytes"
+	FileSearchLimitResponse   FileSearchLimit = "response"
+	FileSearchLimitResults    FileSearchLimit = "results"
+	FileSearchLimitSeconds    FileSearchLimit = "seconds"
+	FileSearchLimitTotalBytes FileSearchLimit = "totalBytes"
+	FileSearchLimitUnknown    FileSearchLimit = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the FileSearchLimit enum.
+func (e FileSearchLimit) Valid() bool {
+	switch e {
+	case FileSearchLimitEntries:
+		return true
+	case FileSearchLimitFileBytes:
+		return true
+	case FileSearchLimitResponse:
+		return true
+	case FileSearchLimitResults:
+		return true
+	case FileSearchLimitSeconds:
+		return true
+	case FileSearchLimitTotalBytes:
+		return true
+	case FileSearchLimitUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileTransferCreateDirection.
 const (
 	FileTransferCreateDirectionDownload FileTransferCreateDirection = "download"
@@ -7237,6 +7270,9 @@ type FileMatch struct {
 	// Lines Lines that matched a content filter.
 	Lines *[]FileLine `json:"lines,omitempty"`
 
+	// MoreLines True when further lines of the file match, beyond the limit `fileMatches`.
+	MoreLines *bool `json:"moreLines,omitempty"`
+
 	// Path The path relative to the folder that was searched.
 	Path string `json:"path"`
 }
@@ -7284,9 +7320,67 @@ type FileOutcome struct {
 	OtherApplications *int `json:"otherApplications,omitempty"`
 }
 
+// FileSearchLimit defines model for FileSearchLimit.
+type FileSearchLimit string
+
+// FileSearchLimits The bounds of one search of files.
+type FileSearchLimits struct {
+	// Entries The files and folders examined.
+	Entries int64 `json:"entries"`
+
+	// FileBytes The content read of each file, from its beginning.
+	FileBytes int64 `json:"fileBytes"`
+
+	// FileMatches The lines returned for each file.
+	FileMatches int64 `json:"fileMatches"`
+
+	// Results The matches returned.
+	Results int64 `json:"results"`
+
+	// Seconds The time.
+	Seconds int64 `json:"seconds"`
+
+	// TotalBytes The content read altogether.
+	TotalBytes int64 `json:"totalBytes"`
+}
+
+// FileSearchOptions defines model for FileSearchOptions.
+type FileSearchOptions struct {
+	CaseSensitive *bool  `json:"caseSensitive,omitempty"`
+	ContentRegex  *bool  `json:"contentRegex,omitempty"`
+	Entries       *int64 `json:"entries,omitempty"`
+	FileBytes     *int64 `json:"fileBytes,omitempty"`
+	FileMatches   *int64 `json:"fileMatches,omitempty"`
+	NameRegex     *bool  `json:"nameRegex,omitempty"`
+	Results       *int64 `json:"results,omitempty"`
+	Seconds       *int64 `json:"seconds,omitempty"`
+	TotalBytes    *int64 `json:"totalBytes,omitempty"`
+}
+
+// FileSearchPreferences defines model for FileSearchPreferences.
+type FileSearchPreferences struct {
+	// Defaults The bounds of one search of files.
+	Defaults FileSearchLimits `json:"defaults"`
+
+	// Lowered The saved limits that were above their maximum and are returned as the maximum instead.
+	Lowered []string `json:"lowered"`
+
+	// Maxima The bounds of one search of files.
+	Maxima  FileSearchLimits  `json:"maxima"`
+	Options FileSearchOptions `json:"options"`
+}
+
 // FileSearchResult defines model for FileSearchResult.
 type FileSearchResult struct {
-	Matches []FileMatch `json:"matches"`
+	// LimitedBy Every limit that kept the search from examining or returning everything. `fileBytes` means that only the beginning of some files was searched. `response` is the size of one answer, which nobody can change. `unknown` comes from an agent that does not say which limit it was.
+	LimitedBy []FileSearchLimit `json:"limitedBy"`
+
+	// Limits The bounds of one search of files.
+	Limits  FileSearchLimits `json:"limits"`
+	Matches []FileMatch      `json:"matches"`
+
+	// PartialFiles The files of which only the beginning was searched. Absent when an older agent does not say.
+	PartialFiles *int `json:"partialFiles,omitempty"`
 
 	// Path The folder that was searched. Empty for the root of the live directory or volume.
 	Path string `json:"path"`
@@ -7294,11 +7388,35 @@ type FileSearchResult struct {
 	// Scanned The entries examined.
 	Scanned int `json:"scanned"`
 
-	// Skipped Links, special files, and secret-protected files whose content was not searched.
+	// ScannedBytes The content that was read. Absent when an older agent does not say.
+	ScannedBytes *int64 `json:"scannedBytes,omitempty"`
+
+	// Skipped Everything in `skips` together.
 	Skipped int `json:"skipped"`
 
-	// Truncated A limit or time bound stopped the search before the whole folder was examined.
+	// Skips What a search left out, by reason. No count says whether the content of a file would have matched. Absent when an older agent does not say.
+	Skips *FileSearchSkips `json:"skips,omitempty"`
+
+	// Truncated True when `limitedBy` names any limit, so the result may be incomplete.
 	Truncated bool `json:"truncated"`
+}
+
+// FileSearchSkips What a search left out, by reason. No count says whether the content of a file would have matched. Absent when an older agent does not say.
+type FileSearchSkips struct {
+	// Link Links, which are never followed.
+	Link int `json:"link"`
+
+	// Protected Entries that a protected path covers.
+	Protected int `json:"protected"`
+
+	// Secret Files that may contain secrets and whose content was not searched.
+	Secret int `json:"secret"`
+
+	// Special Sockets, pipes, and devices.
+	Special int `json:"special"`
+
+	// Unreadable Files and folders that the agent could not read, or that were replaced meanwhile.
+	Unreadable int `json:"unreadable"`
 }
 
 // FileText defines model for FileText.
@@ -12930,8 +13048,17 @@ type SearchFilesParams struct {
 	// Name Accept entries whose name contains this text, regardless of letter case.
 	Name *string `form:"name,omitempty" json:"name,omitempty"`
 
+	// NameRegex Read `name` as a regular expression that matches any part of the name.
+	NameRegex *bool `form:"nameRegex,omitempty" json:"nameRegex,omitempty"`
+
 	// Content Accept regular files with a line that contains this text, regardless of letter case.
 	Content *string `form:"content,omitempty" json:"content,omitempty"`
+
+	// ContentRegex Read `content` as a regular expression that matches any part of a line, of at most 1,000 bytes.
+	ContentRegex *bool `form:"contentRegex,omitempty" json:"contentRegex,omitempty"`
+
+	// CaseSensitive Tell capital from small letters in `name` and `content`.
+	CaseSensitive *bool `form:"caseSensitive,omitempty" json:"caseSensitive,omitempty"`
 
 	// Kind Accept only files or only folders.
 	Kind *SearchFilesParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
@@ -12957,8 +13084,23 @@ type SearchFilesParams struct {
 	// Drifted Accept entries that have drifted or have not.
 	Drifted *bool `form:"drifted,omitempty" json:"drifted,omitempty"`
 
-	// Limit The most matches to return.
+	// Limit The most matches to return, which is the limit `results`. Usually 50 when absent.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Entries The most files and folders to examine.
+	Entries *int64 `form:"entries,omitempty" json:"entries,omitempty"`
+
+	// FileBytes The most to read of each file, from its beginning.
+	FileBytes *int64 `form:"fileBytes,omitempty" json:"fileBytes,omitempty"`
+
+	// TotalBytes The most content to read altogether.
+	TotalBytes *int64 `form:"totalBytes,omitempty" json:"totalBytes,omitempty"`
+
+	// FileMatches The most lines to return for each file.
+	FileMatches *int64 `form:"fileMatches,omitempty" json:"fileMatches,omitempty"`
+
+	// Seconds The longest time to search.
+	Seconds *int64 `form:"seconds,omitempty" json:"seconds,omitempty"`
 
 	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
@@ -13585,6 +13727,9 @@ type UpdateIdentityProviderJSONRequestBody = IdentityProviderUpdate
 // ActivateMasterKeyJSONRequestBody defines body for ActivateMasterKey for application/json ContentType.
 type ActivateMasterKeyJSONRequestBody = MasterKeyActivation
 
+// SetFileSearchOptionsJSONRequestBody defines body for SetFileSearchOptions for application/json ContentType.
+type SetFileSearchOptionsJSONRequestBody = FileSearchOptions
+
 // LinkIdentityJSONRequestBody defines body for LinkIdentity for application/json ContentType.
 type LinkIdentityJSONRequestBody = ProviderSignIn
 
@@ -14067,6 +14212,12 @@ type ServerInterface interface {
 	// GetPrincipal Read the caller and their permissions in each workspace.
 	// (GET /me)
 	GetPrincipal(w http.ResponseWriter, r *http.Request)
+	// GetFileSearchOptions Read the limits of file searches and the caller's preferred options.
+	// (GET /me/file-search)
+	GetFileSearchOptions(w http.ResponseWriter, r *http.Request)
+	// SetFileSearchOptions Save the caller's preferred options for file searches.
+	// (PUT /me/file-search)
+	SetFileSearchOptions(w http.ResponseWriter, r *http.Request)
 	// LinkIdentity Begin linking a provider's identity to the signed-in account.
 	// (POST /me/identities)
 	LinkIdentity(w http.ResponseWriter, r *http.Request)
@@ -15898,6 +16049,34 @@ func (siw *ServerInterfaceWrapper) GetPrincipal(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPrincipal(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFileSearchOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetFileSearchOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFileSearchOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetFileSearchOptions operation middleware
+func (siw *ServerInterfaceWrapper) SetFileSearchOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetFileSearchOptions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25455,6 +25634,19 @@ func (siw *ServerInterfaceWrapper) SearchFiles(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// ------------- Optional query parameter "nameRegex" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "nameRegex", r.URL.Query(), &params.NameRegex, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "nameRegex"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "nameRegex", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "content" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "content", r.URL.Query(), &params.Content, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -25464,6 +25656,32 @@ func (siw *ServerInterfaceWrapper) SearchFiles(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "content"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "content", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "contentRegex" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "contentRegex", r.URL.Query(), &params.ContentRegex, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "contentRegex"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "contentRegex", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "caseSensitive" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "caseSensitive", r.URL.Query(), &params.CaseSensitive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "caseSensitive"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "caseSensitive", Err: err})
 		}
 		return
 	}
@@ -25581,6 +25799,71 @@ func (siw *ServerInterfaceWrapper) SearchFiles(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "entries" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "entries", r.URL.Query(), &params.Entries, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "entries"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entries", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "fileBytes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fileBytes", r.URL.Query(), &params.FileBytes, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fileBytes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileBytes", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "totalBytes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "totalBytes", r.URL.Query(), &params.TotalBytes, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "totalBytes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "totalBytes", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "fileMatches" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fileMatches", r.URL.Query(), &params.FileMatches, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fileMatches"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileMatches", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "seconds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "seconds", r.URL.Query(), &params.Seconds, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "seconds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "seconds", Err: err})
 		}
 		return
 	}
@@ -34111,6 +34394,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-factors/{factorId}/confirm", wrapper.ConfirmSecondFactor)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/second-factors/{factorId}", wrapper.DeleteSecondFactor)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/recovery-codes", wrapper.ReplaceRecoveryCodes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/file-search", wrapper.GetFileSearchOptions)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/file-search", wrapper.SetFileSearchOptions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/ssh-keys", wrapper.ListSSHKeys)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/ssh-keys", wrapper.CreateSSHKey)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/ssh-keys/{sshKeyId}", wrapper.DeleteSSHKey)

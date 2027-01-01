@@ -329,6 +329,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/file-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the limits of file searches and the caller's preferred options.
+         * @description Only a signed-in user may read this. The server never applies the preferred options by itself. A client offers them, and sends them with each search.
+         */
+        get: operations["getFileSearchOptions"];
+        /**
+         * Save the caller's preferred options for file searches.
+         * @description Replaces all options, so an empty object forgets them. Only a signed-in user may do this. A limit above its maximum fails with `invalid_request`.
+         */
+        put: operations["setFileSearchOptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/ssh-keys": {
         parameters: {
             query?: never;
@@ -5002,7 +5026,7 @@ export interface paths {
         };
         /**
          * Search files and folders below a folder.
-         * @description Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000 entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`, `scanned`, and `skipped`.
+         * @description Needs `file.read`. At least one filter is required. Content is searched only in regular files, and never in files that may hold secrets unless the caller has `secret.reveal`. The operator of the installation sets the default and the maximum of each limit, which `GET /me/file-search` returns. A value above its maximum fails with `invalid_request`. The result names the limits that applied in `limits`, and every one that kept the search from being complete in `limitedBy`. Regular expressions have the syntax of RE2. An agent that is too old for them, for letter case, or for chosen limits refuses those with `agent_unsupported`, and still does any other search.
          */
         get: operations["searchFiles"];
         put?: never;
@@ -12147,17 +12171,102 @@ export interface components {
             entry: components["schemas"]["FileEntry"];
             /** @description Lines that matched a content filter. */
             lines?: components["schemas"]["FileLine"][];
+            /** @description True when further lines of the file match, beyond the limit `fileMatches`. */
+            moreLines?: boolean;
         };
         FileSearchResult: {
             /** @description The folder that was searched. Empty for the root of the live directory or volume. */
             path: string;
             matches: components["schemas"]["FileMatch"][];
-            /** @description A limit or time bound stopped the search before the whole folder was examined. */
+            /** @description True when `limitedBy` names any limit, so the result may be incomplete. */
             truncated: boolean;
-            /** @description Links, special files, and secret-protected files whose content was not searched. */
+            /** @description Everything in `skips` together. */
             skipped: number;
             /** @description The entries examined. */
             scanned: number;
+            limits: components["schemas"]["FileSearchLimits"];
+            /** @description Every limit that kept the search from examining or returning everything. `fileBytes` means that only the beginning of some files was searched. `response` is the size of one answer, which nobody can change. `unknown` comes from an agent that does not say which limit it was. */
+            limitedBy: components["schemas"]["FileSearchLimit"][];
+            /**
+             * Format: int64
+             * @description The content that was read. Absent when an older agent does not say.
+             */
+            scannedBytes?: number;
+            /** @description The files of which only the beginning was searched. Absent when an older agent does not say. */
+            partialFiles?: number;
+            skips?: components["schemas"]["FileSearchSkips"];
+        };
+        /** @enum {string} */
+        FileSearchLimit: "entries" | "fileBytes" | "totalBytes" | "results" | "seconds" | "response" | "unknown";
+        /** @description The bounds of one search of files. */
+        FileSearchLimits: {
+            /**
+             * Format: int64
+             * @description The files and folders examined.
+             */
+            entries: number;
+            /**
+             * Format: int64
+             * @description The content read of each file, from its beginning.
+             */
+            fileBytes: number;
+            /**
+             * Format: int64
+             * @description The content read altogether.
+             */
+            totalBytes: number;
+            /**
+             * Format: int64
+             * @description The matches returned.
+             */
+            results: number;
+            /**
+             * Format: int64
+             * @description The lines returned for each file.
+             */
+            fileMatches: number;
+            /**
+             * Format: int64
+             * @description The time.
+             */
+            seconds: number;
+        };
+        /** @description What a search left out, by reason. No count says whether the content of a file would have matched. Absent when an older agent does not say. */
+        FileSearchSkips: {
+            /** @description Entries that a protected path covers. */
+            protected: number;
+            /** @description Files that may contain secrets and whose content was not searched. */
+            secret: number;
+            /** @description Links, which are never followed. */
+            link: number;
+            /** @description Sockets, pipes, and devices. */
+            special: number;
+            /** @description Files and folders that the agent could not read, or that were replaced meanwhile. */
+            unreadable: number;
+        };
+        FileSearchOptions: {
+            nameRegex?: boolean;
+            contentRegex?: boolean;
+            caseSensitive?: boolean;
+            /** Format: int64 */
+            entries?: number;
+            /** Format: int64 */
+            fileBytes?: number;
+            /** Format: int64 */
+            totalBytes?: number;
+            /** Format: int64 */
+            results?: number;
+            /** Format: int64 */
+            fileMatches?: number;
+            /** Format: int64 */
+            seconds?: number;
+        };
+        FileSearchPreferences: {
+            options: components["schemas"]["FileSearchOptions"];
+            defaults: components["schemas"]["FileSearchLimits"];
+            maxima: components["schemas"]["FileSearchLimits"];
+            /** @description The saved limits that were above their maximum and are returned as the maximum instead. */
+            lowered: string[];
         };
         FileListing: {
             path: string;
@@ -14377,6 +14486,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getFileSearchOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSearchPreferences"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setFileSearchOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileSearchOptions"];
+            };
+        };
+        responses: {
+            /** @description Options */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSearchPreferences"];
                 };
             };
             default: components["responses"]["Error"];
@@ -21752,8 +21907,14 @@ export interface operations {
                 path?: string;
                 /** @description Accept entries whose name contains this text, regardless of letter case. */
                 name?: string;
+                /** @description Read `name` as a regular expression that matches any part of the name. */
+                nameRegex?: boolean;
                 /** @description Accept regular files with a line that contains this text, regardless of letter case. */
                 content?: string;
+                /** @description Read `content` as a regular expression that matches any part of a line, of at most 1,000 bytes. */
+                contentRegex?: boolean;
+                /** @description Tell capital from small letters in `name` and `content`. */
+                caseSensitive?: boolean;
                 /** @description Accept only files or only folders. */
                 kind?: "file" | "folder";
                 /** @description Accept entries of at least this many bytes. */
@@ -21770,8 +21931,18 @@ export interface operations {
                 rendered?: boolean;
                 /** @description Accept entries that have drifted or have not. */
                 drifted?: boolean;
-                /** @description The most matches to return. */
+                /** @description The most matches to return, which is the limit `results`. Usually 50 when absent. */
                 limit?: number;
+                /** @description The most files and folders to examine. */
+                entries?: number;
+                /** @description The most to read of each file, from its beginning. */
+                fileBytes?: number;
+                /** @description The most content to read altogether. */
+                totalBytes?: number;
+                /** @description The most lines to return for each file. */
+                fileMatches?: number;
+                /** @description The longest time to search. */
+                seconds?: number;
             };
             header?: never;
             path: {

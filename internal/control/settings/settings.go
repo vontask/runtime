@@ -66,6 +66,9 @@ type Settings struct {
 	// Archives limits what agents pack and unpack.
 	Archives sessions.Archives
 
+	// Searches holds the default and the maximum of each limit of a file search.
+	Searches sessions.Searches
+
 	// Settling bounds the incremental final pass of a relocation, 30 minutes by default.
 	Settling time.Duration
 
@@ -161,6 +164,10 @@ func Load(lookup func(string) string) (Settings, error) {
 	problems = append(problems, failures...)
 
 	settings.Transfers, settings.Archives, failures = loadTransfers(lookup)
+
+	problems = append(problems, failures...)
+
+	settings.Searches, failures = loadSearches(lookup)
 
 	problems = append(problems, failures...)
 

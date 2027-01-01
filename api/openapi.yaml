@@ -330,6 +330,33 @@ paths:
         '201': {description: New codes, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryCodes'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /me/file-search:
+    get:
+      operationId: getFileSearchOptions
+      tags: [identity]
+      summary: Read the limits of file searches and the caller's preferred options.
+      description: >-
+        Only a signed-in user may read this. The server never applies the preferred options by itself. A client offers
+        them, and sends them with each search.
+      responses:
+        '200': {description: Options, content: {application/json: {schema: {$ref: '#/components/schemas/FileSearchPreferences'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setFileSearchOptions
+      x-manual: sign-in
+      x-audit: file_search_options.updated
+      tags: [identity]
+      summary: Save the caller's preferred options for file searches.
+      description: >-
+        Replaces all options, so an empty object forgets them. Only a signed-in user may do this. A limit above its
+        maximum fails with `invalid_request`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileSearchOptions'}}}
+      responses:
+        '200': {description: Options, content: {application/json: {schema: {$ref: '#/components/schemas/FileSearchPreferences'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /me/ssh-keys:
     get:
       operationId: listSshKeys
@@ -4624,14 +4651,19 @@ paths:
       tags: [sessions]
       summary: Search files and folders below a folder.
       description: >-
-        Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of
-        each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000
-        entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`,
-        `scanned`, and `skipped`.
+        Needs `file.read`. At least one filter is required. Content is searched only in regular files, and never in files
+        that may hold secrets unless the caller has `secret.reveal`. The operator of the installation sets the default and
+        the maximum of each limit, which `GET /me/file-search` returns. A value above its maximum fails with
+        `invalid_request`. The result names the limits that applied in `limits`, and every one that kept the search from
+        being complete in `limitedBy`. Regular expressions have the syntax of RE2. An agent that is too old for them, for
+        letter case, or for chosen limits refuses those with `agent_unsupported`, and still does any other search.
       parameters:
         - {name: path, in: query, description: The folder to search. The root of the live directory or volume when absent., schema: {type: string, maxLength: 1024}}
-        - {name: name, in: query, description: 'Accept entries whose name contains this text, regardless of letter case.', schema: {type: string, maxLength: 255}}
+        - {name: name, in: query, description: 'Accept entries whose name contains this text, regardless of letter case.', schema: {type: string, maxLength: 1000}}
+        - {name: nameRegex, in: query, description: 'Read `name` as a regular expression that matches any part of the name.', schema: {type: boolean}}
         - {name: content, in: query, x-secret: true, description: 'Accept regular files with a line that contains this text, regardless of letter case.', schema: {type: string, maxLength: 1024}}
+        - {name: contentRegex, in: query, description: 'Read `content` as a regular expression that matches any part of a line, of at most 1,000 bytes.', schema: {type: boolean}}
+        - {name: caseSensitive, in: query, description: 'Tell capital from small letters in `name` and `content`.', schema: {type: boolean}}
         - {name: kind, in: query, description: Accept only files or only folders., schema: {type: string, enum: [file, folder]}}
         - {name: minSize, in: query, description: Accept entries of at least this many bytes., schema: {type: integer, format: int64, minimum: 0}}
         - {name: maxSize, in: query, description: Accept entries of at most this many bytes., schema: {type: integer, format: int64, minimum: 0}}
@@ -4640,7 +4672,12 @@ paths:
         - {name: managed, in: query, description: Accept entries that the active release owns or does not own., schema: {type: boolean}}
         - {name: rendered, in: query, description: Accept entries that may hold secrets or may not., schema: {type: boolean}}
         - {name: drifted, in: query, description: Accept entries that have drifted or have not., schema: {type: boolean}}
-        - {name: limit, in: query, description: The most matches to return., schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+        - {name: limit, in: query, description: 'The most matches to return, which is the limit `results`. Usually 50 when absent.', schema: {type: integer, minimum: 1, maximum: 1000}}
+        - {name: entries, in: query, description: The most files and folders to examine., schema: {type: integer, format: int64, minimum: 1}}
+        - {name: fileBytes, in: query, description: 'The most to read of each file, from its beginning.', schema: {type: integer, format: int64, minimum: 1}}
+        - {name: totalBytes, in: query, description: The most content to read altogether., schema: {type: integer, format: int64, minimum: 1}}
+        - {name: fileMatches, in: query, description: The most lines to return for each file., schema: {type: integer, format: int64, minimum: 1}}
+        - {name: seconds, in: query, description: The longest time to search., schema: {type: integer, format: int64, minimum: 1}}
       responses:
         '200': {description: Matches, content: {application/json: {schema: {$ref: '#/components/schemas/FileSearchResult'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -11734,16 +11771,77 @@ components:
         path: {type: string, description: The path relative to the folder that was searched.}
         entry: {$ref: '#/components/schemas/FileEntry'}
         lines: {type: array, items: {$ref: '#/components/schemas/FileLine'}, description: Lines that matched a content filter.}
+        moreLines: {type: boolean, description: 'True when further lines of the file match, beyond the limit `fileMatches`.'}
     FileSearchResult:
       type: object
-      x-bounded: At most 200 matches.
-      required: [path, matches, truncated, skipped, scanned]
+      x-bounded: At most 1000 matches.
+      required: [path, matches, truncated, skipped, scanned, limits, limitedBy]
       properties:
         path: {type: string, description: The folder that was searched. Empty for the root of the live directory or volume.}
         matches: {type: array, items: {$ref: '#/components/schemas/FileMatch'}}
-        truncated: {type: boolean, description: A limit or time bound stopped the search before the whole folder was examined.}
-        skipped: {type: integer, description: 'Links, special files, and secret-protected files whose content was not searched.'}
+        truncated: {type: boolean, description: 'True when `limitedBy` names any limit, so the result may be incomplete.'}
+        skipped: {type: integer, description: 'Everything in `skips` together.'}
         scanned: {type: integer, description: The entries examined.}
+        limits: {$ref: '#/components/schemas/FileSearchLimits'}
+        limitedBy:
+          type: array
+          description: >-
+            Every limit that kept the search from examining or returning everything. `fileBytes` means that only the
+            beginning of some files was searched. `response` is the size of one answer, which nobody can change.
+            `unknown` comes from an agent that does not say which limit it was.
+          items: {$ref: '#/components/schemas/FileSearchLimit'}
+        scannedBytes: {type: integer, format: int64, description: The content that was read. Absent when an older agent does not say.}
+        partialFiles: {type: integer, description: The files of which only the beginning was searched. Absent when an older agent does not say.}
+        skips: {$ref: '#/components/schemas/FileSearchSkips'}
+    FileSearchLimit:
+      type: string
+      enum: [entries, fileBytes, totalBytes, results, seconds, response, unknown]
+    FileSearchLimits:
+      type: object
+      description: The bounds of one search of files.
+      required: [entries, fileBytes, totalBytes, results, fileMatches, seconds]
+      properties:
+        entries: {type: integer, format: int64, description: The files and folders examined.}
+        fileBytes: {type: integer, format: int64, description: 'The content read of each file, from its beginning.'}
+        totalBytes: {type: integer, format: int64, description: The content read altogether.}
+        results: {type: integer, format: int64, description: The matches returned.}
+        fileMatches: {type: integer, format: int64, description: The lines returned for each file.}
+        seconds: {type: integer, format: int64, description: The time.}
+    FileSearchSkips:
+      type: object
+      description: >-
+        What a search left out, by reason. No count says whether the content of a file would have matched. Absent when an
+        older agent does not say.
+      required: [protected, secret, link, special, unreadable]
+      properties:
+        protected: {type: integer, description: Entries that a protected path covers.}
+        secret: {type: integer, description: Files that may contain secrets and whose content was not searched.}
+        link: {type: integer, description: 'Links, which are never followed.'}
+        special: {type: integer, description: 'Sockets, pipes, and devices.'}
+        unreadable: {type: integer, description: 'Files and folders that the agent could not read, or that were replaced meanwhile.'}
+    FileSearchOptions:
+      type: object
+      properties:
+        nameRegex: {type: boolean}
+        contentRegex: {type: boolean}
+        caseSensitive: {type: boolean}
+        entries: {type: integer, format: int64, minimum: 1}
+        fileBytes: {type: integer, format: int64, minimum: 1}
+        totalBytes: {type: integer, format: int64, minimum: 1}
+        results: {type: integer, format: int64, minimum: 1}
+        fileMatches: {type: integer, format: int64, minimum: 1}
+        seconds: {type: integer, format: int64, minimum: 1}
+    FileSearchPreferences:
+      type: object
+      required: [options, defaults, maxima, lowered]
+      properties:
+        options: {$ref: '#/components/schemas/FileSearchOptions'}
+        defaults: {$ref: '#/components/schemas/FileSearchLimits'}
+        maxima: {$ref: '#/components/schemas/FileSearchLimits'}
+        lowered:
+          type: array
+          description: The saved limits that were above their maximum and are returned as the maximum instead.
+          items: {type: string}
     FileListing:
       type: object
       x-bounded: 'At most 5000 entries. The property `truncated` reports that more exist.'

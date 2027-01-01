@@ -143,7 +143,7 @@ func TestProtectedTreeHidesAndRefusesReads(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(result.Matches) != 0 || result.Skipped == 0 {
+	if len(result.Matches) != 0 || result.Report.Skips.Protected == 0 {
 		t.Errorf("search showed protected path: %+v", result)
 	}
 
@@ -152,7 +152,7 @@ func TestProtectedTreeHidesAndRefusesReads(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(result.Matches) != 0 || result.Skipped == 0 {
+	if len(result.Matches) != 0 || result.Report.Skips.Protected == 0 {
 		t.Errorf("content search read protected file: %+v", result)
 	}
 

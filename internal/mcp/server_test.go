@@ -37,7 +37,7 @@ var (
 		"describe_api", "find", "follow", "inspect", "inspect_group", "inspect_proposal", "list_files", "preview_bulk",
 		"preview_conversion", "preview_draft", "preview_group", "preview_quotas", "read_configuration", "read_console",
 		"read_discovered_file", "read_file", "read_live_changes", "read_monitoring", "read_policies", "read_quotas",
-		"read_usage", "sample_usage", "search_audit", "verify_audit",
+		"read_usage", "sample_usage", "search_audit", "search_files", "verify_audit",
 	}
 	changing = []string{
 		"call_api", "change_group", "control", "convert_variables", "create_draft", "decide", "decide_live_changes",

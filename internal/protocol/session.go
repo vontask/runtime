@@ -181,10 +181,10 @@ type FileRequest struct {
 
 // FileFilter says which entries a search returns. A filter with no conditions would match everything.
 type FileFilter struct {
-	// Name accepts entries whose name contains it, regardless of letter case.
+	// Name accepts entries whose name contains it, or matches it when NameRegex is set.
 	Name string `json:"name,omitempty"`
 
-	// Content accepts regular files with a line that contains it, regardless of letter case.
+	// Content accepts regular files with a line that contains it, or matches it when ContentRegex is set.
 	Content string `json:"content,omitempty"`
 
 	// Kind accepts files or folders.
@@ -204,8 +204,73 @@ type FileFilter struct {
 
 	Drifted *bool `json:"drifted,omitempty"`
 
-	// Limit is the most matches that one search returns. Zero means 50.
+	// Limit is the most matches that one search returns. Zero means 50. Limits replaces it for agents with
+	// CapabilitySearch.
 	Limit int `json:"limit,omitempty"`
+
+	NameRegex bool `json:"nameRegex,omitempty"`
+
+	ContentRegex bool `json:"contentRegex,omitempty"`
+
+	// CaseSensitive concerns both texts. Otherwise letter case makes no difference.
+	CaseSensitive bool `json:"caseSensitive,omitempty"`
+
+	// Limits are what the server allows. The agent applies its own ceiling as well.
+	Limits *SearchLimits `json:"limits,omitempty"`
+}
+
+// SearchLimits bounds one search of files. Zero leaves a limit to whoever receives it.
+type SearchLimits struct {
+	// Entries counts the files and folders that the search examines.
+	Entries int64 `json:"entries,omitempty"`
+
+	// FileBytes is read from the beginning of each file, and TotalBytes from all of them together.
+	FileBytes int64 `json:"fileBytes,omitempty"`
+
+	TotalBytes int64 `json:"totalBytes,omitempty"`
+
+	Results int64 `json:"results,omitempty"`
+
+	// FileMatches counts the lines that one file returns.
+	FileMatches int64 `json:"fileMatches,omitempty"`
+
+	Seconds int64 `json:"seconds,omitempty"`
+}
+
+// SearchReport says how thorough a search was.
+type SearchReport struct {
+	// Limits are those that the agent applied.
+	Limits SearchLimits `json:"limits"`
+
+	// LimitedBy names every limit that kept the search from examining or returning everything.
+	LimitedBy []string `json:"limitedBy,omitempty"`
+
+	// Bytes counts the content that was read, and Partial the files of which only the beginning was.
+	Bytes int64 `json:"bytes"`
+
+	Partial int `json:"partial,omitempty"`
+
+	Skips SearchSkips `json:"skips"`
+}
+
+// SearchSkips counts what a search left out, by reason. No count depends on whether the content would have matched.
+type SearchSkips struct {
+	// Protected entries are covered by a rule.
+	Protected int `json:"protected,omitempty"`
+
+	// Secret files may contain values that the caller must not see, so their content was not searched.
+	Secret int `json:"secret,omitempty"`
+
+	Link int `json:"link,omitempty"`
+
+	Special int `json:"special,omitempty"`
+
+	Unreadable int `json:"unreadable,omitempty"`
+}
+
+// Total adds all reasons up.
+func (skips SearchSkips) Total() int {
+	return skips.Protected + skips.Secret + skips.Link + skips.Special + skips.Unreadable
 }
 
 // FileMatch is one entry that a search found, with the lines that matched its content filter.
@@ -215,6 +280,9 @@ type FileMatch struct {
 	Entry FileEntry `json:"entry"`
 
 	Lines []FileLine `json:"lines,omitempty"`
+
+	// More is true when further lines match.
+	More bool `json:"more,omitempty"`
 }
 
 // FileLine is one line of a file that contains the searched text.
@@ -266,6 +334,9 @@ type FileReply struct {
 	// Skipped counts links, special files, and files with secrets that an archive leaves out, or whose content a
 	// search did not examine.
 	Skipped int `json:"skipped,omitempty"`
+
+	// Search describes a search. Agents without CapabilitySearch leave it out.
+	Search *SearchReport `json:"search,omitempty"`
 
 	// Matches are the entries that a search found.
 	Matches []FileMatch `json:"matches,omitempty"`

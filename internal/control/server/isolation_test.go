@@ -47,8 +47,8 @@ var unprotected = []string{
 // caller. The key that verifies audit exports is public.
 var personal = []string{
 	"changePassword", "confirmSecondFactor", "createSecondFactor", "createSshKey", "deleteSecondFactor",
-	"deleteSession", "deleteSshKey", "getAccountSecurity", "getAuditKey", "getPrincipal", "linkIdentity",
-	"listSshKeys", "listWorkspaces", "replaceRecoveryCodes", "unlinkIdentity",
+	"deleteSession", "deleteSshKey", "getAccountSecurity", "getAuditKey", "getFileSearchOptions", "getPrincipal",
+	"linkIdentity", "listSshKeys", "listWorkspaces", "replaceRecoveryCodes", "setFileSearchOptions", "unlinkIdentity",
 }
 
 // shared lists the operations that return what belongs to the whole workspace. An agent serves every application, and

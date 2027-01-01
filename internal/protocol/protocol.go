@@ -122,6 +122,9 @@ const (
 // agent without it would ignore the mark and might restart the application, so it never receives such an operation.
 const CapabilityLive Capability = "live"
 
+// CapabilitySearch means that the agent accepts regular expressions, letter case, and limits in a search of files.
+const CapabilitySearch Capability = "file_search"
+
 // CapabilityChangeHooks means that the agent carries out KindRunHooks.
 const CapabilityChangeHooks Capability = "change_hooks"
 

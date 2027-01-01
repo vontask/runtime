@@ -568,6 +568,10 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] File browsing and editing that shows which paths Runtime manages
 - [x] Uploads, downloads, compression, and extraction
 - [x] Copying files, changing their mode, and searching for them. **Verified:** staged copies of files and folders with collision, link, secret, managed, size, entry, cancellation, and cleanup checks; safe mode changes; bounded name, content, and metadata search that hides rendered content without `secret.reveal`; all three on live directories and volumes through the API, CLI, and dashboard, including cross-server forwarding and permission withdrawal (`internal/agent/files/operations_test.go`, `internal/agent/operations_test.go`, `internal/control/sessions/sessions_test.go::TestFileOperationsAcrossServers`, `web/tests/unit/files.test.ts`, `web/tests/visual/screens.spec.ts`)
+- [x] Regular expressions and adjustable limits for file searches, with a default and a maximum for each limit set by the
+  operator, defaults that people save for themselves, and results that name each limit reached and count what was skipped
+  (`internal/filesearch/pattern_test.go`, `internal/agent/files/search_limits_test.go`,
+  `internal/control/sessions/search_test.go`, `web/tests/unit/file-search.test.ts`)
 - [x] SFTP for conventional clients and scripts, with Runtime identities, instance permissions, and auditing. Runtime
   itself never depends on it
 - [x] Personal SSH keys for file access

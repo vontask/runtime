@@ -7,6 +7,7 @@ import {importProfiles, importSources, importTest} from "./import-fixtures";
 import {panelConnection, panelConnections, panelImport, panelImportItems, panelImports} from "./panel-fixtures";
 import {bulkOperations, bulkPreview, contents} from "./group-fixtures";
 import {quotaPreview, quotas} from "./quota-fixtures";
+import {searchPreferences} from "./search-fixtures";
 import {
     archivedTemplate,
     conversion,
@@ -555,6 +556,8 @@ export async function serve(target: Page, overrides: Overrides = {}): Promise<vo
             await answer(route, data.methods);
         } else if (path === "me/security") {
             await answer(route, data.security);
+        } else if (path === "me/file-search") {
+            await answer(route, searchPreferences);
         } else if (path === "me/ssh-keys") {
             await answer(route, {items: data.sshKeys});
         } else if (path === "version") {

@@ -120,6 +120,8 @@ func (handler *Handler) inspect(
 		lifetime = transferLifetime
 	}
 
+	lifetime += searchTime(request.Filter)
+
 	opened, err := handler.open(r, admitted, lifetime, protocol.Session{
 		Access: protocol.AccessFileRead, File: &request,
 	})
@@ -351,7 +353,9 @@ func (handler *Handler) SearchFiles(
 	instance generated.InstancePath,
 	params generated.SearchFilesParams,
 ) {
-	if _, err := handler.admit(r.Context(), workspace, instance, access.FileRead); err != nil {
+	admitted, err := handler.admit(r.Context(), workspace, instance, access.FileRead)
+
+	if err != nil {
 		httpapi.Fail(w, r, err)
 
 		return
@@ -369,14 +373,16 @@ func (handler *Handler) SearchFiles(
 		filter.Kind = string(*params.Kind)
 	}
 
-	if params.Limit != nil {
-		filter.Limit = *params.Limit
-	}
-
 	if filter.Name == "" && filter.Content == "" && filter.Kind == "" && filter.MinSize == nil &&
 		filter.MaxSize == nil && filter.ModifiedAfter == nil && filter.ModifiedBefore == nil &&
 		filter.Managed == nil && filter.Rendered == nil && filter.Drifted == nil {
 		httpapi.Fail(w, r, fault.Invalid("A search needs at least one filter."))
+
+		return
+	}
+
+	if err := handler.prepareSearch(r.Context(), admitted.agent, &filter, params); err != nil {
+		httpapi.Fail(w, r, err)
 
 		return
 	}
@@ -400,9 +406,8 @@ func (handler *Handler) SearchFiles(
 	for _, match := range reply.Matches {
 		visible, _ := opened.admitted.visible(request.Volume, path.Join(root, match.Path))
 
+		// Only an agent that knows an older rule returns such an entry. Counting it would tell that it matched.
 		if !visible {
-			reply.Skipped++
-
 			continue
 		}
 
@@ -445,15 +450,13 @@ func (handler *Handler) SearchFiles(
 		names = append(names, "drifted")
 	}
 
-	limit := filter.Limit
-
-	if limit == 0 {
-		limit = 50
-	}
+	result := describeSearch(filter, reply)
 
 	details := map[string]any{
-		"path": root, "content": filter.Content != "", "filters": names, "limit": limit,
-		"matches": len(reply.Matches), "truncated": reply.Truncated,
+		"path": root, "content": filter.Content != "", "filters": names, "limit": result.Limits.Results,
+		"matches": len(reply.Matches), "truncated": reply.Truncated, "limits": result.Limits,
+		"limitedBy": result.LimitedBy, "nameRegex": filter.NameRegex, "contentRegex": filter.ContentRegex,
+		"caseSensitive": filter.CaseSensitive,
 	}
 
 	if request.Volume != "" {
@@ -489,11 +492,15 @@ func (handler *Handler) SearchFiles(
 
 			matches[index].Lines = &lines
 		}
+
+		if match.More {
+			matches[index].MoreLines = &match.More
+		}
 	}
 
-	httpapi.Respond(w, r, http.StatusOK, generated.FileSearchResult{
-		Path: root, Matches: matches, Truncated: reply.Truncated, Skipped: reply.Skipped, Scanned: reply.Scanned,
-	})
+	result.Path, result.Matches = root, matches
+
+	httpapi.Respond(w, r, http.StatusOK, result)
 }
 
 func describeEntry(entry protocol.FileEntry) generated.FileEntry {

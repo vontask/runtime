@@ -49,6 +49,7 @@ its own.
 | `follow` | No | Wait for a deployment, operation, backup, restore, or workflow run, with progress |
 | `read_console` | No | Read or search an instance's recent console output |
 | `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
+| `search_files` | No | Files and folders of an instance by name, content, or kind, with regular expressions and limits. Files that may contain secrets are never searched for content, and the result names each limit that made it incomplete |
 | `inspect_group` | No | What a group contains and why, its members or instances, the groups that include something, and members that wait for access |
 | `read_discovered_file` | No | The collected text of a file that no release owns, with references for recognised credentials |
 | `read_live_changes` | No | Live changes that Loop recorded, one of them with its difference, or its credentials with the decisions that are open |

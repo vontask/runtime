@@ -290,7 +290,7 @@ func New(
 
 	sessionHandler := sessions.NewHandler(pool, exchange, sessions.Options{
 		Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Limit: settings.Transfers.Size,
-		Archives: settings.Archives,
+		Archives: settings.Archives, Searches: settings.Searches,
 	})
 	workflowHandler := workflows.NewHandler(pool, workflows.Options{
 		Actions: &workflowActions{fleet: agents, commands: sessionHandler, backups: archives, pool: pool},

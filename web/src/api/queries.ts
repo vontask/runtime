@@ -51,6 +51,11 @@ export const securityQuery = queryOptions({
     queryFn: ({signal}) => unwrap(api.GET("/me/security", {signal})),
 });
 
+export const fileSearchQuery = queryOptions({
+    queryKey: ["file-search"],
+    queryFn: ({signal}) => unwrap(api.GET("/me/file-search", {signal})),
+});
+
 export const sshKeysQuery = queryOptions({
     queryKey: ["ssh-keys"],
     queryFn: ({signal}) => unwrap(api.GET("/me/ssh-keys", {signal})),
@@ -331,10 +336,15 @@ export interface FileSearchFilter {
     readonly rendered?: boolean | undefined;
     readonly drifted?: boolean | undefined;
     readonly limit?: number | undefined;
+    readonly options?: Schema<"FileSearchOptions"> | undefined;
 }
 
 export function searchFilesQuery(workspaceId: string, instanceId: string, filter: FileSearchFilter) {
+    const {results, ...options} = filter.options ?? {};
+
     const query = {
+        ...options,
+        ...(results === undefined ? {} : {limit: results}),
         ...(filter.volume === undefined ? {} : {volume: filter.volume}),
         ...(filter.path === "" ? {} : {path: filter.path}),
         ...(filter.name ? {name: filter.name} : {}),

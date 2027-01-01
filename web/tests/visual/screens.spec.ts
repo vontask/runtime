@@ -19,6 +19,7 @@ import {LOOP_SCREENS} from "./loop-screens";
 import {SIZES, type Screen} from "./screen";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
 import {panelImport} from "./panel-fixtures";
+import {savedSearch, searchResult} from "./search-fixtures";
 import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
 import {failedRun, run} from "./workflow-fixtures";
 
@@ -1271,7 +1272,43 @@ const SCREENS: readonly Screen[] = [
 
             await expect(results.getByRole("link", {name: /notes\.txt/})).toBeVisible();
             await expect(results.getByText("Ask Jonas about the market feed.")).toBeVisible();
-            await expect(results.getByRole("status")).toContainText("2 matches among 7 scanned");
+            await expect(results.getByRole("status")).toContainText("2 matches in 7 entries");
+        },
+    },
+    {
+        name: "files-search-advanced",
+        path: `${PEER}/files`,
+        overrides: {"me/file-search": savedSearch},
+        act: async page => {
+            await page.getByRole("button", {name: "Search files"}).click();
+
+            const panel = page.getByRole("region", {name: "Search files"});
+
+            await panel.getByText("Advanced search options").click();
+
+            await expect(panel.getByLabel("Content is a regular expression")).toBeChecked();
+            await expect(panel.getByLabel("Files and folders examined")).toHaveValue("20000");
+
+            await panel.getByLabel("Seconds").fill("31");
+
+            await expect(panel.getByText("Enter at least 1 and at most 30.")).toBeVisible();
+            await expect(panel.getByRole("button", {name: "Save as my defaults"})).toBeDisabled();
+        },
+    },
+    {
+        name: "files-search-limited",
+        path: `${PEER}/files`,
+        overrides: {"me/file-search": savedSearch, [`${SESSION}/files/search`]: searchResult},
+        act: async page => {
+            await page.getByRole("button", {name: "Search files"}).click();
+
+            const panel = page.getByRole("region", {name: "Search files"});
+
+            await panel.getByLabel("Content matches").fill("WARN.*took \\d{3} ms");
+            await panel.getByRole("button", {name: "Search", exact: true}).click();
+
+            await expect(panel.getByText("This search is incomplete")).toBeVisible();
+            await expect(panel.getByText("Further lines match.")).toBeVisible();
         },
     },
     {

@@ -211,6 +211,9 @@ The capability `restore_undo` says that the agent asks for a permit before a res
 data after acceptance, and can undo a restore. Without it the server refuses restores with `agent_unsupported` and keeps
 queued ones until the agent is updated.
 
+The capability `file_search` says that the agent understands regular expressions and the limits of a file search, and
+that it reports what ended one. `instance-sessions.md` defines both.
+
 The capability `loop` says that the agent acts on `loop` policies. It sends the live changes that it finds to
 `POST /agent/v1/observations`, in bounded requests:
 

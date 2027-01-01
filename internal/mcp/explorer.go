@@ -70,6 +70,7 @@ var served = map[string]string{
 	"resumeBulkOperation":       "manage_bulk",
 	"retryBulkOperation":        "manage_bulk",
 	"revertRevision":            "revert_revision",
+	"searchFiles":               "search_files",
 	"streamInstanceUsage":       "sample_usage",
 	"updateGroupContents":       "change_group",
 	"updateQuota":               "manage_quotas",

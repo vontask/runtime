@@ -1860,6 +1860,8 @@ export const fileSearch: Schema<"FileSearchResult"> = {
     truncated: false,
     skipped: 0,
     scanned: 7,
+    limits: {entries: 5000, fileBytes: 1024 ** 2, totalBytes: 32 * 1024 ** 2, results: 50, fileMatches: 3, seconds: 10},
+    limitedBy: [],
 };
 
 export const usage: Schema<"UsageHistory"> = {

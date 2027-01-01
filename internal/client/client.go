@@ -1561,6 +1561,39 @@ func (e FileKind) Valid() bool {
 	}
 }
 
+// Defines values for FileSearchLimit.
+const (
+	FileSearchLimitEntries    FileSearchLimit = "entries"
+	FileSearchLimitFileBytes  FileSearchLimit = "fileBytes"
+	FileSearchLimitResponse   FileSearchLimit = "response"
+	FileSearchLimitResults    FileSearchLimit = "results"
+	FileSearchLimitSeconds    FileSearchLimit = "seconds"
+	FileSearchLimitTotalBytes FileSearchLimit = "totalBytes"
+	FileSearchLimitUnknown    FileSearchLimit = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the FileSearchLimit enum.
+func (e FileSearchLimit) Valid() bool {
+	switch e {
+	case FileSearchLimitEntries:
+		return true
+	case FileSearchLimitFileBytes:
+		return true
+	case FileSearchLimitResponse:
+		return true
+	case FileSearchLimitResults:
+		return true
+	case FileSearchLimitSeconds:
+		return true
+	case FileSearchLimitTotalBytes:
+		return true
+	case FileSearchLimitUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileTransferCreateDirection.
 const (
 	FileTransferCreateDirectionDownload FileTransferCreateDirection = "download"
@@ -7240,6 +7273,9 @@ type FileMatch struct {
 	// Lines Lines that matched a content filter.
 	Lines *[]FileLine `json:"lines,omitempty"`
 
+	// MoreLines True when further lines of the file match, beyond the limit `fileMatches`.
+	MoreLines *bool `json:"moreLines,omitempty"`
+
 	// Path The path relative to the folder that was searched.
 	Path string `json:"path"`
 }
@@ -7287,9 +7323,67 @@ type FileOutcome struct {
 	OtherApplications *int `json:"otherApplications,omitempty"`
 }
 
+// FileSearchLimit defines model for FileSearchLimit.
+type FileSearchLimit string
+
+// FileSearchLimits The bounds of one search of files.
+type FileSearchLimits struct {
+	// Entries The files and folders examined.
+	Entries int64 `json:"entries"`
+
+	// FileBytes The content read of each file, from its beginning.
+	FileBytes int64 `json:"fileBytes"`
+
+	// FileMatches The lines returned for each file.
+	FileMatches int64 `json:"fileMatches"`
+
+	// Results The matches returned.
+	Results int64 `json:"results"`
+
+	// Seconds The time.
+	Seconds int64 `json:"seconds"`
+
+	// TotalBytes The content read altogether.
+	TotalBytes int64 `json:"totalBytes"`
+}
+
+// FileSearchOptions defines model for FileSearchOptions.
+type FileSearchOptions struct {
+	CaseSensitive *bool  `json:"caseSensitive,omitempty"`
+	ContentRegex  *bool  `json:"contentRegex,omitempty"`
+	Entries       *int64 `json:"entries,omitempty"`
+	FileBytes     *int64 `json:"fileBytes,omitempty"`
+	FileMatches   *int64 `json:"fileMatches,omitempty"`
+	NameRegex     *bool  `json:"nameRegex,omitempty"`
+	Results       *int64 `json:"results,omitempty"`
+	Seconds       *int64 `json:"seconds,omitempty"`
+	TotalBytes    *int64 `json:"totalBytes,omitempty"`
+}
+
+// FileSearchPreferences defines model for FileSearchPreferences.
+type FileSearchPreferences struct {
+	// Defaults The bounds of one search of files.
+	Defaults FileSearchLimits `json:"defaults"`
+
+	// Lowered The saved limits that were above their maximum and are returned as the maximum instead.
+	Lowered []string `json:"lowered"`
+
+	// Maxima The bounds of one search of files.
+	Maxima  FileSearchLimits  `json:"maxima"`
+	Options FileSearchOptions `json:"options"`
+}
+
 // FileSearchResult defines model for FileSearchResult.
 type FileSearchResult struct {
-	Matches []FileMatch `json:"matches"`
+	// LimitedBy Every limit that kept the search from examining or returning everything. `fileBytes` means that only the beginning of some files was searched. `response` is the size of one answer, which nobody can change. `unknown` comes from an agent that does not say which limit it was.
+	LimitedBy []FileSearchLimit `json:"limitedBy"`
+
+	// Limits The bounds of one search of files.
+	Limits  FileSearchLimits `json:"limits"`
+	Matches []FileMatch      `json:"matches"`
+
+	// PartialFiles The files of which only the beginning was searched. Absent when an older agent does not say.
+	PartialFiles *int `json:"partialFiles,omitempty"`
 
 	// Path The folder that was searched. Empty for the root of the live directory or volume.
 	Path string `json:"path"`
@@ -7297,11 +7391,35 @@ type FileSearchResult struct {
 	// Scanned The entries examined.
 	Scanned int `json:"scanned"`
 
-	// Skipped Links, special files, and secret-protected files whose content was not searched.
+	// ScannedBytes The content that was read. Absent when an older agent does not say.
+	ScannedBytes *int64 `json:"scannedBytes,omitempty"`
+
+	// Skipped Everything in `skips` together.
 	Skipped int `json:"skipped"`
 
-	// Truncated A limit or time bound stopped the search before the whole folder was examined.
+	// Skips What a search left out, by reason. No count says whether the content of a file would have matched. Absent when an older agent does not say.
+	Skips *FileSearchSkips `json:"skips,omitempty"`
+
+	// Truncated True when `limitedBy` names any limit, so the result may be incomplete.
 	Truncated bool `json:"truncated"`
+}
+
+// FileSearchSkips What a search left out, by reason. No count says whether the content of a file would have matched. Absent when an older agent does not say.
+type FileSearchSkips struct {
+	// Link Links, which are never followed.
+	Link int `json:"link"`
+
+	// Protected Entries that a protected path covers.
+	Protected int `json:"protected"`
+
+	// Secret Files that may contain secrets and whose content was not searched.
+	Secret int `json:"secret"`
+
+	// Special Sockets, pipes, and devices.
+	Special int `json:"special"`
+
+	// Unreadable Files and folders that the agent could not read, or that were replaced meanwhile.
+	Unreadable int `json:"unreadable"`
 }
 
 // FileText defines model for FileText.
@@ -12933,8 +13051,17 @@ type SearchFilesParams struct {
 	// Name Accept entries whose name contains this text, regardless of letter case.
 	Name *string `form:"name,omitempty" json:"name,omitempty"`
 
+	// NameRegex Read `name` as a regular expression that matches any part of the name.
+	NameRegex *bool `form:"nameRegex,omitempty" json:"nameRegex,omitempty"`
+
 	// Content Accept regular files with a line that contains this text, regardless of letter case.
 	Content *string `form:"content,omitempty" json:"content,omitempty"`
+
+	// ContentRegex Read `content` as a regular expression that matches any part of a line, of at most 1,000 bytes.
+	ContentRegex *bool `form:"contentRegex,omitempty" json:"contentRegex,omitempty"`
+
+	// CaseSensitive Tell capital from small letters in `name` and `content`.
+	CaseSensitive *bool `form:"caseSensitive,omitempty" json:"caseSensitive,omitempty"`
 
 	// Kind Accept only files or only folders.
 	Kind *SearchFilesParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
@@ -12960,8 +13087,23 @@ type SearchFilesParams struct {
 	// Drifted Accept entries that have drifted or have not.
 	Drifted *bool `form:"drifted,omitempty" json:"drifted,omitempty"`
 
-	// Limit The most matches to return.
+	// Limit The most matches to return, which is the limit `results`. Usually 50 when absent.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Entries The most files and folders to examine.
+	Entries *int64 `form:"entries,omitempty" json:"entries,omitempty"`
+
+	// FileBytes The most to read of each file, from its beginning.
+	FileBytes *int64 `form:"fileBytes,omitempty" json:"fileBytes,omitempty"`
+
+	// TotalBytes The most content to read altogether.
+	TotalBytes *int64 `form:"totalBytes,omitempty" json:"totalBytes,omitempty"`
+
+	// FileMatches The most lines to return for each file.
+	FileMatches *int64 `form:"fileMatches,omitempty" json:"fileMatches,omitempty"`
+
+	// Seconds The longest time to search.
+	Seconds *int64 `form:"seconds,omitempty" json:"seconds,omitempty"`
 
 	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
@@ -13587,6 +13729,9 @@ type UpdateIdentityProviderJSONRequestBody = IdentityProviderUpdate
 
 // ActivateMasterKeyJSONRequestBody defines body for ActivateMasterKey for application/json ContentType.
 type ActivateMasterKeyJSONRequestBody = MasterKeyActivation
+
+// SetFileSearchOptionsJSONRequestBody defines body for SetFileSearchOptions for application/json ContentType.
+type SetFileSearchOptionsJSONRequestBody = FileSearchOptions
 
 // LinkIdentityJSONRequestBody defines body for LinkIdentity for application/json ContentType.
 type LinkIdentityJSONRequestBody = ProviderSignIn
@@ -14313,6 +14458,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /me (the `GetPrincipal` operationId).
 	GetPrincipal(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFileSearchOptions Read the limits of file searches and the caller's preferred options.
+	//
+	// Only a signed-in user may read this. The server never applies the preferred options by itself. A client offers them, and sends them with each search.
+	//
+	// Corresponds with GET /me/file-search (the `GetFileSearchOptions` operationId).
+	GetFileSearchOptions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetFileSearchOptionsWithBody Save the caller's preferred options for file searches.
+	//
+	// Replaces all options, so an empty object forgets them. Only a signed-in user may do this. A limit above its maximum fails with `invalid_request`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /me/file-search (the `SetFileSearchOptions` operationId).
+	SetFileSearchOptionsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetFileSearchOptions Save the caller's preferred options for file searches.
+	//
+	// Replaces all options, so an empty object forgets them. Only a signed-in user may do this. A limit above its maximum fails with `invalid_request`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /me/file-search (the `SetFileSearchOptions` operationId).
+	SetFileSearchOptions(ctx context.Context, body SetFileSearchOptionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LinkIdentityWithBody Begin linking a provider's identity to the signed-in account.
 	//
@@ -16473,7 +16643,7 @@ type ClientInterface interface {
 
 	// SearchFiles Search files and folders below a folder.
 	//
-	// Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000 entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`, `scanned`, and `skipped`.
+	// Needs `file.read`. At least one filter is required. Content is searched only in regular files, and never in files that may hold secrets unless the caller has `secret.reveal`. The operator of the installation sets the default and the maximum of each limit, which `GET /me/file-search` returns. A value above its maximum fails with `invalid_request`. The result names the limits that applied in `limits`, and every one that kept the search from being complete in `limitedBy`. Regular expressions have the syntax of RE2. An agent that is too old for them, for letter case, or for chosen limits refuses those with `agent_unsupported`, and still does any other search.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/search (the `SearchFiles` operationId).
 	SearchFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *SearchFilesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -18701,6 +18871,61 @@ func (c *Client) ActivateMasterKey(ctx context.Context, keyID string, body Activ
 // Corresponds with GET /me (the `GetPrincipal` operationId).
 func (c *Client) GetPrincipal(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPrincipalRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFileSearchOptions Read the limits of file searches and the caller's preferred options.
+//
+// Only a signed-in user may read this. The server never applies the preferred options by itself. A client offers them, and sends them with each search.
+//
+// Corresponds with GET /me/file-search (the `GetFileSearchOptions` operationId).
+func (c *Client) GetFileSearchOptions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFileSearchOptionsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetFileSearchOptionsWithBody Save the caller's preferred options for file searches.
+//
+// Replaces all options, so an empty object forgets them. Only a signed-in user may do this. A limit above its maximum fails with `invalid_request`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /me/file-search (the `SetFileSearchOptions` operationId).
+func (c *Client) SetFileSearchOptionsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetFileSearchOptionsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetFileSearchOptions Save the caller's preferred options for file searches.
+//
+// Replaces all options, so an empty object forgets them. Only a signed-in user may do this. A limit above its maximum fails with `invalid_request`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /me/file-search (the `SetFileSearchOptions` operationId).
+func (c *Client) SetFileSearchOptions(ctx context.Context, body SetFileSearchOptionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetFileSearchOptionsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -23800,7 +24025,7 @@ func (c *Client) MoveFile(ctx context.Context, workspaceID WorkspaceID, instance
 
 // SearchFiles Search files and folders below a folder.
 //
-// Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000 entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`, `scanned`, and `skipped`.
+// Needs `file.read`. At least one filter is required. Content is searched only in regular files, and never in files that may hold secrets unless the caller has `secret.reveal`. The operator of the installation sets the default and the maximum of each limit, which `GET /me/file-search` returns. A value above its maximum fails with `invalid_request`. The result names the limits that applied in `limits`, and every one that kept the search from being complete in `limitedBy`. Regular expressions have the syntax of RE2. An agent that is too old for them, for letter case, or for chosen limits refuses those with `agent_unsupported`, and still does any other search.
 //
 // Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/search (the `SearchFiles` operationId).
 func (c *Client) SearchFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *SearchFilesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -28842,6 +29067,73 @@ func NewGetPrincipalRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetFileSearchOptionsRequest constructs an http.Request for the GetFileSearchOptions method
+func NewGetFileSearchOptionsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/file-search"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetFileSearchOptionsRequest calls the generic SetFileSearchOptions builder with application/json body
+func NewSetFileSearchOptionsRequest(server string, body SetFileSearchOptionsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetFileSearchOptionsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetFileSearchOptionsRequestWithBody constructs an http.Request for the SetFileSearchOptions method, with any body, and a specified content type
+func NewSetFileSearchOptionsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/file-search"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -41373,9 +41665,45 @@ func NewSearchFilesRequest(server string, workspaceID WorkspaceID, instanceID In
 
 		}
 
+		if params.NameRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "nameRegex", *params.NameRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Content != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "content", *params.Content, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ContentRegex != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "contentRegex", *params.ContentRegex, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CaseSensitive != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "caseSensitive", *params.CaseSensitive, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -41484,6 +41812,66 @@ func NewSearchFilesRequest(server string, workspaceID WorkspaceID, instanceID In
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Entries != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "entries", *params.Entries, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FileBytes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fileBytes", *params.FileBytes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TotalBytes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "totalBytes", *params.TotalBytes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.FileMatches != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fileMatches", *params.FileMatches, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Seconds != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "seconds", *params.Seconds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -52417,6 +52805,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /me (the `GetPrincipal` operationId).
 	GetPrincipalWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPrincipalResponse, error)
 
+	// GetFileSearchOptionsWithResponse Read the limits of file searches and the caller's preferred options.
+	//
+	// Only a signed-in user may read this. The server never applies the preferred options by itself. A client offers them, and sends them with each search.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/file-search (the `GetFileSearchOptions` operationId).
+	GetFileSearchOptionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFileSearchOptionsResponse, error)
+
+	// SetFileSearchOptionsWithBodyWithResponse Save the caller's preferred options for file searches.
+	//
+	// Replaces all options, so an empty object forgets them. Only a signed-in user may do this. A limit above its maximum fails with `invalid_request`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/file-search (the `SetFileSearchOptions` operationId).
+	SetFileSearchOptionsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetFileSearchOptionsResponse, error)
+
+	// SetFileSearchOptionsWithResponse Save the caller's preferred options for file searches.
+	//
+	// Replaces all options, so an empty object forgets them. Only a signed-in user may do this. A limit above its maximum fails with `invalid_request`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/file-search (the `SetFileSearchOptions` operationId).
+	SetFileSearchOptionsWithResponse(ctx context.Context, body SetFileSearchOptionsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetFileSearchOptionsResponse, error)
+
 	// LinkIdentityWithBodyWithResponse Begin linking a provider's identity to the signed-in account.
 	//
 	// Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
@@ -54836,7 +55251,7 @@ type ClientWithResponsesInterface interface {
 
 	// SearchFilesWithResponse Search files and folders below a folder.
 	//
-	// Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000 entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`, `scanned`, and `skipped`.
+	// Needs `file.read`. At least one filter is required. Content is searched only in regular files, and never in files that may hold secrets unless the caller has `secret.reveal`. The operator of the installation sets the default and the maximum of each limit, which `GET /me/file-search` returns. A value above its maximum fails with `invalid_request`. The result names the limits that applied in `limits`, and every one that kept the search from being complete in `limitedBy`. Regular expressions have the syntax of RE2. An agent that is too old for them, for letter case, or for chosen limits refuses those with `agent_unsupported`, and still does any other search.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -57781,6 +58196,102 @@ func (r GetPrincipalResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetPrincipalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetFileSearchOptionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileSearchPreferences
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFileSearchOptionsResponse) GetJSON200() *FileSearchPreferences {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetFileSearchOptionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFileSearchOptionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFileSearchOptionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFileSearchOptionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFileSearchOptionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetFileSearchOptionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileSearchPreferences
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetFileSearchOptionsResponse) GetJSON200() *FileSearchPreferences {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetFileSearchOptionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetFileSearchOptionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetFileSearchOptionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetFileSearchOptionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetFileSearchOptionsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -76509,6 +77020,51 @@ func (c *ClientWithResponses) GetPrincipalWithResponse(ctx context.Context, reqE
 	return ParseGetPrincipalResponse(rsp)
 }
 
+// GetFileSearchOptionsWithResponse Read the limits of file searches and the caller's preferred options.
+//
+// Only a signed-in user may read this. The server never applies the preferred options by itself. A client offers them, and sends them with each search.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/file-search (the `GetFileSearchOptions` operationId).
+func (c *ClientWithResponses) GetFileSearchOptionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFileSearchOptionsResponse, error) {
+	rsp, err := c.GetFileSearchOptions(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFileSearchOptionsResponse(rsp)
+}
+
+// SetFileSearchOptionsWithBodyWithResponse Save the caller's preferred options for file searches.
+//
+// Replaces all options, so an empty object forgets them. Only a signed-in user may do this. A limit above its maximum fails with `invalid_request`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/file-search (the `SetFileSearchOptions` operationId).
+func (c *ClientWithResponses) SetFileSearchOptionsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetFileSearchOptionsResponse, error) {
+	rsp, err := c.SetFileSearchOptionsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetFileSearchOptionsResponse(rsp)
+}
+
+// SetFileSearchOptionsWithResponse Save the caller's preferred options for file searches.
+//
+// Replaces all options, so an empty object forgets them. Only a signed-in user may do this. A limit above its maximum fails with `invalid_request`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/file-search (the `SetFileSearchOptions` operationId).
+func (c *ClientWithResponses) SetFileSearchOptionsWithResponse(ctx context.Context, body SetFileSearchOptionsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetFileSearchOptionsResponse, error) {
+	rsp, err := c.SetFileSearchOptions(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetFileSearchOptionsResponse(rsp)
+}
+
 // LinkIdentityWithBodyWithResponse Begin linking a provider's identity to the signed-in account.
 //
 // Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
@@ -80686,7 +81242,7 @@ func (c *ClientWithResponses) MoveFileWithResponse(ctx context.Context, workspac
 
 // SearchFilesWithResponse Search files and folders below a folder.
 //
-// Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000 entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`, `scanned`, and `skipped`.
+// Needs `file.read`. At least one filter is required. Content is searched only in regular files, and never in files that may hold secrets unless the caller has `secret.reveal`. The operator of the installation sets the default and the maximum of each limit, which `GET /me/file-search` returns. A value above its maximum fails with `invalid_request`. The result names the limits that applied in `limits`, and every one that kept the search from being complete in `limitedBy`. Regular expressions have the syntax of RE2. An agent that is too old for them, for letter case, or for chosen limits refuses those with `agent_unsupported`, and still does any other search.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -84687,6 +85243,72 @@ func ParseGetPrincipalResponse(rsp *http.Response) (*GetPrincipalResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Principal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFileSearchOptionsResponse parses an HTTP response from a GetFileSearchOptionsWithResponse call
+func ParseGetFileSearchOptionsResponse(rsp *http.Response) (*GetFileSearchOptionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFileSearchOptionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileSearchPreferences
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetFileSearchOptionsResponse parses an HTTP response from a SetFileSearchOptionsWithResponse call
+func ParseSetFileSearchOptionsResponse(rsp *http.Response) (*SetFileSearchOptionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetFileSearchOptionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileSearchPreferences
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

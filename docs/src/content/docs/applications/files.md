@@ -45,6 +45,44 @@ A file into which Runtime has inserted a secret can be read only by people with 
 exists. [Protected paths](/docs/runtime/security/protecting-secrets#protecting-files-that-runtime-did-not-write) do not
 appear at all.
 
+## Searching
+
+A search covers a folder and everything below it:
+
+```sh
+runtime file search web-production-0 --name .conf --content timeout --app storefront/web --env production
+runtime file search web-production-0 --path logs --content 'took \d{4,} ms' --content-regex \
+  --app storefront/web --env production
+```
+
+`--name-regex` and `--content-regex` read the text as a regular expression in
+[RE2 syntax](https://github.com/google/re2/wiki/Syntax), one line at a time for content. Searches ignore letter case
+unless you add `--case-sensitive`.
+
+Each search has limits, so that it cannot occupy the machine. Unless the operator of your installation has chosen
+others, they are:
+
+| Option | Limits | Default | Maximum |
+| --- | --- | --- | --- |
+| `--entries` | Files and folders examined | 5,000 | 50,000 |
+| `--file-bytes` | Content read of each file | 1 MiB | 8 MiB |
+| `--total-bytes` | Content read altogether | 32 MiB | 256 MiB |
+| `--limit` | Matches returned | 50 | 200 |
+| `--file-matches` | Lines returned of each file | 3 | 20 |
+| `--seconds` | Time | 10 | 30 |
+
+Runtime refuses a value above the maximum. If a limit ends a search early, the result says that it is incomplete and
+names the limit. It also counts what was skipped, such as links and protected files. Files that may contain a secret are
+never searched for content unless you have `secret.reveal`.
+
+In the dashboard, choose **Search files** and open **Advanced search options**. **Save as my defaults** keeps your
+choice for your next searches in every workspace.
+
+An operator changes the limits with settings of the server, such as `RUNTIME_SEARCH_ENTRIES` for a default and
+`RUNTIME_SEARCH_ENTRIES_MAXIMUM` for its maximum.
+
+These options need an agent of the same version or later. An older agent still answers searches without them.
+
 ## Changing files
 
 ```sh

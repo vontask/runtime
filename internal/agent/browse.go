@@ -8,11 +8,13 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/google/uuid"
 
 	"github.com/vontask/runtime/internal/agent/files"
 	"github.com/vontask/runtime/internal/deploy"
+	"github.com/vontask/runtime/internal/filesearch"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/protocol/channel"
 	"github.com/vontask/runtime/internal/release"
@@ -250,7 +252,8 @@ func (agent *Agent) browse(
 		}
 
 		reply := protocol.FileReply{
-			Matches: result.Matches, Truncated: result.Truncated, Skipped: result.Skipped, Scanned: result.Scanned,
+			Matches: result.Matches, Truncated: len(result.Report.LimitedBy) > 0, Skipped: result.Report.Skips.Total(),
+			Scanned: result.Scanned, Search: &result.Report,
 		}
 
 		if err := channel.WriteMessage(stream, trimSearch(reply)); err != nil {
@@ -321,6 +324,10 @@ func trimSearch(reply protocol.FileReply) protocol.FileReply {
 
 		reply.Matches = reply.Matches[:len(reply.Matches)/2]
 		reply.Truncated = true
+
+		if report := reply.Search; report != nil && !slices.Contains(report.LimitedBy, filesearch.LimitResponse) {
+			report.LimitedBy = append(report.LimitedBy, filesearch.LimitResponse)
+		}
 	}
 }
 

@@ -21,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/protections"
+	"github.com/vontask/runtime/internal/filesearch"
 	"github.com/vontask/runtime/internal/protection"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/protocol/channel"
@@ -69,6 +70,9 @@ type Options struct {
 	// Archives is sent with every request to pack or unpack. Zero leaves a limit to the agent.
 	Archives Archives
 
+	// Searches limits each search of files. Without it, every limit has its usual value.
+	Searches Searches
+
 	Logger *slog.Logger
 }
 
@@ -94,6 +98,10 @@ type Handler struct {
 }
 
 func NewHandler(pool *pgxpool.Pool, exchange *Exchange, options Options) *Handler {
+	if options.Searches == (Searches{}) {
+		options.Searches = Searches{Usual: filesearch.Usual(), Highest: filesearch.Permitted()}
+	}
+
 	return &Handler{Options: options, pool: pool, exchange: exchange, people: map[uuid.UUID]int{}}
 }
 

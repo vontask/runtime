@@ -176,6 +176,12 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
     },
 };
 
+/** Titles for refusals of the control plane, whose own messages say the rest. */
+const REFUSALS: Readonly<Record<string, string>> = {
+    agent_unsupported: "The agent is too old",
+    invalid_request: "The request is not valid",
+};
+
 export function explainSession(error: unknown): SessionText {
     if (!(error instanceof ApiError)) {
         return {title: "The request failed", detail: error instanceof Error ? error.message : "The reason is unknown."};
@@ -183,5 +189,5 @@ export function explainSession(error: unknown): SessionText {
 
     const {code, message} = error;
 
-    return TEXTS[code] ?? {title: "The agent refused this", detail: explainCode(code) ?? message};
+    return TEXTS[code] ?? {title: REFUSALS[code] ?? "The agent refused this", detail: explainCode(code) ?? message};
 }
