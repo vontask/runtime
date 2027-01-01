@@ -165,7 +165,8 @@ test("issues a token that works only with its grant and until it is revoked", as
     await dialog.getByLabel("Role").selectOption("Viewer");
     await dialog.getByRole("button", {name: "Grant access"}).click();
 
-    const token = ada.getByRole("listitem").filter({hasText: "Release pipeline"});
+    // The notification about the token is a list item as well.
+    const token = ada.getByRole("main").getByRole("listitem").filter({hasText: "Release pipeline"});
 
     await expect(token).toContainText("acts for Ada");
     await expect(token.getByText("Viewer")).toBeVisible();
