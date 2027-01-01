@@ -25,6 +25,11 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 			}}
 		}
 
+		// The smallest job has not ended, and the command would wait for it.
+		if slices.Contains([]string{"startFileJob", "getFileJob"}, received.route.Operation.OperationID) {
+			return reply{status: http.StatusAccepted, body: fileJob("succeeded")}
+		}
+
 		// The smallest test of an import profile failed, which the exit code tells.
 		if received.route.Operation.OperationID == "testImportProfile" {
 			return reply{body: map[string]any{"passed": true, "steps": []any{}}}
@@ -210,6 +215,10 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"file", "mkdir", id, "logs"}, {"file", "move", id, "a.txt", "b.txt"}, {"file", "delete", id, "a", "b"},
 		{"file", "compress", id, "a.zip", "a", "b"}, {"file", "extract", id, "a.zip", "--target", "logs"},
 		{"file", "copy", id, "a.txt", "b.txt"}, {"file", "copy", id, "a.txt", "b.txt", "--replace", "--managed"},
+		{"file", "delete", id, "a", "--detach", "--managed"}, {"file", "fetch", id, "https://example.com/a", "a"},
+		{"file", "job", "list", "--instance", id, "--state", "running", "--state", "queued", "--action", "copy"},
+		{"file", "job", "list", "--group", id, "--agent", id, "--env", id}, {"file", "job", "get", id},
+		{"file", "job", "wait", id}, {"file", "job", "cancel", id},
 		{"file", "mode", id, "a.txt", "644"}, {"file", "mode", id, "a.txt", "0755", "--managed"},
 		{"file", "search", id, "--path", "logs", "--name", "a", "--content", "b", "--kind", "file", "--min-size", "1",
 			"--max-size", "10", "--modified-after", "2026-01-01T00:00:00Z", "--modified-before", "2027-01-01T00:00:00Z",
@@ -798,6 +807,67 @@ func deployment(state string) map[string]any {
 		"kind": "release", "failureThreshold": 1, "automaticRollback": false, "live": false, "cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
 		"author":   map[string]any{"kind": "user", "name": "Ada"},
 		"progress": map[string]any{"total": 2, "succeeded": 1, "failed": 0},
+	}
+}
+
+func fileJob(state string) map[string]any {
+	job := map[string]any{
+		"id": firstID, "instanceId": firstID, "applicationId": firstID, "environmentId": firstID, "agentId": firstID,
+		"action": "copy", "path": "a", "target": "b", "state": state, "cancelling": false, "connected": true,
+		"replace": false, "managed": false, "concealed": false, "items": 3, "bytes": 2 << 20, "totalItems": 9,
+		"changed": 0, "skipped": 0, "partial": false, "author": map[string]any{"kind": "user", "name": "Ada"},
+		"createdAt": "2026-12-31T00:00:00Z", "expiresAt": "2027-01-01T00:00:00Z",
+	}
+	if state == "running" {
+		job["phase"] = "preparing"
+	} else {
+		job["finishedAt"] = "2026-12-31T00:00:01Z"
+	}
+	return job
+}
+
+func TestFileCommandsWaitForTheirJob(test *testing.T) {
+	for state, code := range map[string]int{"succeeded": 0, "failed": 7, "cancelled": 7} {
+		polls := 0
+		stub := newFake(test, func(received call) reply {
+			if received.method == http.MethodPost {
+				return reply{status: http.StatusAccepted, body: fileJob("running")}
+			}
+			if polls++; polls < 3 {
+				return reply{body: fileJob("running")}
+			}
+			return reply{body: fileJob(state)}
+		})
+		result := stub.session(test).exec("file", "copy", firstID, "a", "b", "-o", "name")
+		if result.code != code || result.output != firstID+"\n" || polls != 3 {
+			test.Errorf("%s exited %d after %d polls: %q %s", state, result.code, polls, result.output, result.errors)
+		}
+		if !strings.Contains(result.errors, "preparing, 3 of 9 items, 2.0 MiB") {
+			test.Errorf("progress: %s", result.errors)
+		}
+		if stub.recorded()[0].header.Get("Idempotency-Key") == "" {
+			test.Error("the job was started without an idempotency key")
+		}
+	}
+}
+
+func TestInterruptLeavesTheFileJob(test *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	stub := newFake(test, func(received call) reply {
+		if received.method == http.MethodPost {
+			return reply{status: http.StatusAccepted, body: fileJob("running")}
+		}
+		time.AfterFunc(20*time.Millisecond, cancel)
+		return reply{body: fileJob("running")}
+	})
+	result := stub.session(test).within(ctx, "file", "delete", firstID, "a")
+	if result.code != 130 || !strings.Contains(result.errors, "file job cancel "+firstID) {
+		test.Errorf("interrupt exited %d: %s", result.code, result.errors)
+	}
+	for _, received := range stub.recorded() {
+		if strings.HasSuffix(received.path, "/cancel") {
+			test.Error("the interrupt cancelled the job")
+		}
 	}
 }
 

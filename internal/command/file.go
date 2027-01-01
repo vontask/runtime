@@ -64,12 +64,14 @@ func (cli *console) files() *cobra.Command {
 		cli.fileDownload(find, &volume), cli.fileUpload(find, &volume), cli.fileFolder(find, &volume),
 		cli.fileMove(find, &volume), cli.fileDelete(find, &volume), cli.fileCompress(find, &volume),
 		cli.fileExtract(find, &volume), cli.fileCopy(find, &volume), cli.fileFetch(find, &volume),
-		cli.fileMode(find, &volume), cli.fileSearch(find, &volume),
+		cli.fileMode(find, &volume), cli.fileSearch(find, &volume), cli.fileJobs(&app, &env),
 	)
 
 	parent.Long = "Work with the files in an instance's live directory.\n\n" +
 		"Files that the active release owns are marked as managed. Changing one takes --managed and the config.write\n" +
-		"permission, counts as drift, and lasts until the next deployment replaces it."
+		"permission, counts as drift, and lasts until the next deployment replaces it.\n\n" +
+		"Deleting, copying, compressing, extracting, and fetching run as jobs on the instance's machine. The command\n" +
+		"waits and shows progress. Interrupting it leaves the job running. Cancel one with runtime file job cancel."
 
 	parent.PersistentFlags().StringVar(&app, "app", "", "look the instance's name up in this application")
 	parent.PersistentFlags().StringVar(&env, "env", "", "look the instance's name up in this environment")
@@ -399,24 +401,14 @@ func (cli *console) fileMove(find located, volume *string) *cobra.Command {
 func (cli *console) fileDelete(find located, volume *string) *cobra.Command {
 	var managed bool
 
-	cmd := shown(cli, "delete <instance> <path>...", "Delete files and folders with everything in them.", 2, fileChanges,
-		func(ctx context.Context, arguments []string) (*http.Response, error) {
-			api, space, found, err := find(ctx, arguments[0])
+	cmd := cli.labour("delete <instance> <path>...", "Delete files and folders with everything in them.", 2, find, volume,
+		func(arguments []string) client.FileJobCreate {
+			names := arguments[1:]
 
-			if err != nil {
-				return nil, err
-			}
-
-			params := &client.DeleteFilesParams{Volume: volume}
-
-			return api.DeleteFiles(ctx, space, found, params, client.FileDelete{
-				Paths: arguments[1:], Managed: &managed,
-			})
+			return client.FileJobCreate{Action: client.StartFileDelete, Paths: &names, Managed: &managed}
 		})
 
 	cmd.Args = acceptMore(2)
-
-	cmd.Annotations = map[string]string{annotationWatch: "true"}
 
 	allowManaged(cmd, &managed)
 
@@ -426,22 +418,16 @@ func (cli *console) fileDelete(find located, volume *string) *cobra.Command {
 func (cli *console) fileCompress(find located, volume *string) *cobra.Command {
 	var replace bool
 
-	cmd := shown(cli, "compress <instance> <archive> <path>...", "Pack files and folders into a new archive.", 3,
-		fileChanges, func(ctx context.Context, arguments []string) (*http.Response, error) {
-			api, space, found, err := find(ctx, arguments[0])
+	cmd := cli.labour("compress <instance> <archive> <path>...", "Pack files and folders into a new archive.", 3, find,
+		volume, func(arguments []string) client.FileJobCreate {
+			names := arguments[2:]
 
-			if err != nil {
-				return nil, err
+			return client.FileJobCreate{
+				Action: client.StartFileCompress, Target: &arguments[1], Paths: &names, Replace: &replace,
 			}
-
-			return api.CompressFiles(ctx, space, found, &client.CompressFilesParams{Volume: volume}, client.FileCompress{
-				Target: arguments[1], Paths: arguments[2:], Replace: &replace,
-			})
 		})
 
 	cmd.Args = acceptMore(3)
-
-	cmd.Annotations = map[string]string{annotationWatch: "true"}
 
 	cmd.Example = "  runtime file compress lobby-1 backups/world.tar.gz world"
 
@@ -454,20 +440,12 @@ func (cli *console) fileExtract(find located, volume *string) *cobra.Command {
 	var target string
 	var replace, managed bool
 
-	cmd := shown(cli, "extract <instance> <archive>", "Unpack a .zip, .tar.gz, or .tgz archive.", 2, fileChanges,
-		func(ctx context.Context, arguments []string) (*http.Response, error) {
-			api, space, found, err := find(ctx, arguments[0])
-
-			if err != nil {
-				return nil, err
+	cmd := cli.labour("extract <instance> <archive>", "Unpack a .zip, .tar.gz, or .tgz archive.", 2, find, volume,
+		func(arguments []string) client.FileJobCreate {
+			return client.FileJobCreate{
+				Action: client.StartFileExtract, Path: &arguments[1], Target: &target, Replace: &replace, Managed: &managed,
 			}
-
-			return api.ExtractFile(ctx, space, found, &client.ExtractFileParams{Volume: volume}, client.FileExtract{
-				Path: arguments[1], Target: &target, Replace: &replace, Managed: &managed,
-			})
 		})
-
-	cmd.Annotations = map[string]string{annotationWatch: "true"}
 
 	cmd.Flags().StringVar(&target, "target", "", "folder to unpack into (default the live directory)")
 	cmd.Flags().BoolVar(&replace, "replace", false, "replace files that already exist")
@@ -480,17 +458,11 @@ func (cli *console) fileExtract(find located, volume *string) *cobra.Command {
 func (cli *console) fileCopy(find located, volume *string) *cobra.Command {
 	var replace, managed bool
 
-	cmd := shown(cli, "copy <instance> <path> <target>", "Copy a file or folder within the live directory or a volume.",
-		3, fileChanges, func(ctx context.Context, arguments []string) (*http.Response, error) {
-			api, space, found, err := find(ctx, arguments[0])
-
-			if err != nil {
-				return nil, err
+	cmd := cli.labour("copy <instance> <path> <target>", "Copy a file or folder within the live directory or a volume.",
+		3, find, volume, func(arguments []string) client.FileJobCreate {
+			return client.FileJobCreate{
+				Action: client.StartFileCopy, Path: &arguments[1], Target: &arguments[2], Replace: &replace, Managed: &managed,
 			}
-
-			return api.CopyFile(ctx, space, found, &client.CopyFileParams{Volume: volume}, client.FileCopy{
-				Path: arguments[1], Target: arguments[2], Replace: &replace, Managed: &managed,
-			})
 		})
 
 	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the target")
@@ -505,18 +477,12 @@ func (cli *console) fileFetch(find located, volume *string) *cobra.Command {
 
 	var cmd *cobra.Command
 
-	cmd = shown(cli, "fetch <instance> <url> <path>", "Download a public HTTP or HTTPS address into a file or folder.",
-		3, fileChanges, func(ctx context.Context, arguments []string) (*http.Response, error) {
-			api, space, found, err := find(ctx, arguments[0])
-
-			if err != nil {
-				return nil, err
+	cmd = cli.labour("fetch <instance> <url> <path>", "Download a public HTTP or HTTPS address into a file or folder.", 3,
+		find, volume, func(arguments []string) client.FileJobCreate {
+			return client.FileJobCreate{
+				Action: client.StartFileFetch, URL: &arguments[1], Path: &arguments[2],
+				Digest: changed(cmd, "digest", &digest), Replace: &replace, Managed: &managed,
 			}
-
-			return api.FetchFile(ctx, space, found, &client.FetchFileParams{Volume: volume}, client.FileFetch{
-				URL: arguments[1], Path: arguments[2], Digest: changed(cmd, "digest", &digest),
-				Replace: &replace, Managed: &managed,
-			})
 		})
 
 	cmd.Example = "  runtime file fetch lobby-1 https://example.com/server.jar plugins/server.jar"
