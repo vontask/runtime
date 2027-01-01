@@ -1,14 +1,25 @@
 ---
 title: Ownership and conflicts
-description: How several instances editing one resource would be reconciled without losing a change.
-status: planned
+description: How changes from several instances of one application are combined, and when a person has to choose.
+status: experimental
 sidebar:
     order: 20
 ---
 
-When several instances of an application edit the same resource, two changes can disagree. Loop is planned to handle
-this with baselines and change detection on the agent, and with a rule for ownership when more than one instance edits
-one resource. Conflict handling does not exist yet.
+Instances of an application in one environment share their configuration. Loop compares what each of them reports for a
+file:
 
-The planned behaviour is listed under
-[milestone 13](https://github.com/vontask/runtime/blob/main/ROADMAP.md#13-loop-and-discovery) of the roadmap.
+- Instances that made the same change agree, and it is used once.
+- Instances whose file still has the published content take no part.
+- Instances with different content are in conflict. Somebody chooses one of them or restores all.
+
+No instance takes precedence because it reported first.
+
+The published configuration can change as well while somebody edits a live file. If both changed different keys, Loop
+keeps both. If both changed the same key, the change is a conflict that names the key, and nothing is published until
+somebody decides.
+
+A change to a value that a mandatory setting of a group or the workspace fixes is held. Loop always writes to the
+application and never changes a group or the workspace.
+
+These rules are covered by tests of the server with simulated reports, but not yet by a test with several running agents.

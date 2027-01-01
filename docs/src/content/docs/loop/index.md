@@ -5,34 +5,37 @@ status: experimental
 ---
 
 Runtime publishes configuration to an instance when a release is deployed. People and applications also change files
-directly on a running instance. Loop watches those live changes, notices where they differ from what was published, and
-brings the two back into agreement according to a policy that the owner chooses.
+directly on a running instance. Loop notices where those files differ from what was published, and a policy that you
+choose decides what happens to each difference.
 
-The part that runs on the machine works: under a policy, the agent detects changes to managed files and tolerates them,
-reports them, or restores the published content, also while it has no connection. Returning a live change to the
-published configuration is planned, as are the safeguards and discovery.
+Loop is experimental. It is off until you create a policy for it, and some parts are still missing. The
+[limits](#what-does-not-work-yet) at the end of this page list them.
 
-## What Loop is planned to do
+## How a live change travels
 
-A published configuration remains the source of truth, but an instance can be allowed to accept a live edit and report it
-back as a scoped patch with its provenance. Whether that happens automatically depends on the policy: some files might
-accept changes directly, others might require a proposal or a review, and others might be observed and restored.
+1. The agent compares managed files with the content that Runtime last wrote. It uses a changed file only once the file
+   has stayed the same for a few seconds.
+2. It reports what changed. In YAML, JSON, and the other formats that Runtime can patch, that is the changed keys and not
+   the whole file. References to variables and secrets keep their place, and a changed secret value stays on the machine.
+3. The server compares the change with the current configuration and with the other instances of the application.
+4. Under the policy, the change is only recorded, opened as a proposal, published as a revision, or reversed.
 
-When several instances edit one resource, Loop would need a single owner or a defined way to combine their changes.
-Safeguards would stop conflicts, rapid back-and-forth changes, and destructive changes before they reach other instances,
-and protected substitutions, such as secrets, would be restored before anything is published.
-
-Discovery is the related task of finding files on an instance that Runtime does not manage, describing them, and letting
-someone adopt them after review.
+A published change becomes part of the application's own patch. Inherited values that nobody edited stay inherited, and a
+value that returns to the inherited one removes the override. Loop never creates separate configuration files for an
+environment.
 
 ## Documents in this section
 
-- [Policies](/docs/runtime/loop/policies) explains the planned modes and what each would allow.
-- [Ownership and conflicts](/docs/runtime/loop/ownership-and-conflicts) covers several instances editing one resource and
-  the conflicts that follow.
-- [Safeguards](/docs/runtime/loop/safeguards) covers churn, oscillation, and destructive changes.
-- [Discovery and adoption](/docs/runtime/loop/discovery-and-adoption) covers finding unmanaged files and adopting them
-  deliberately.
+- [Policies](/docs/runtime/loop/policies) explains the modes and what the agent does with the running file.
+- [Ownership and conflicts](/docs/runtime/loop/ownership-and-conflicts) covers several instances that edit one file.
+- [Safeguards](/docs/runtime/loop/safeguards) covers frequent changes, missing files, and secrets.
+- [Discovery and adoption](/docs/runtime/loop/discovery-and-adoption) covers files that Runtime does not manage.
 
-The planned scope is listed under
+## What does not work yet
+
+- A changed plugin or other binary is reported but cannot be published by Loop.
+- New files are never adopted automatically. Somebody has to import them.
+- A change that contains a new credential is withheld, and nobody can turn that credential into a secret from Loop.
+
+The remaining work is listed under
 [milestone 13](https://github.com/vontask/runtime/blob/main/ROADMAP.md#13-loop-and-discovery) of the roadmap.

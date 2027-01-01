@@ -22,7 +22,7 @@ instance: what it is allowed to use, how it is reached, and how you look inside 
   after an interruption and are verified over the relay.
 
 File changes made directly on a running instance can be tolerated or restored by a
-[Loop policy](/docs/runtime/loop/policies), but cannot be returned to the published configuration yet. Native
+[Loop policy](/docs/runtime/loop/policies) and can become part of the published configuration. Native
 instances still count disk use rather than enforcing exact filesystem quotas, and isolation suited to tenants who do not
 trust each other is not complete.
 

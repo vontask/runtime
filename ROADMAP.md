@@ -281,9 +281,9 @@ placed using only public interfaces.
 
 ## 13. Loop and discovery
 
-- [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. The
-  policies, their combination, their management through the API, CLI, and dashboard, what the control plane does with a
-  reported change, and the drift actions of agents work. The public pages do not describe all of it yet
+- [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. All of
+  them work and can be managed through the API, CLI, and dashboard. Only `observe` has run from an edited live file to a
+  published revision with a real agent
 - [x] Baselines and change detection on the agent, with restoration that backs up the live file first
 - [x] Inbound application of published configuration without a restart
 - [x] Live edits returned as scoped patches with provenance
