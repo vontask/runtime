@@ -299,6 +299,11 @@ and the rest is adopted like any other file.
 **Exposing a secret needs a confirmation that the server issued for that selection.** A flag in the request could become
 a habit or a default in a script. A token bound to the entries, secret versions, and caller cannot.
 
+**Change hooks belong to the workload and do nothing until they are enabled.** They are reviewed, inherited, and rolled
+back with the configuration that they reload, and they reuse the limits of lifecycle hooks. `validate` stays a test, since
+a reload that is skipped must not skip a check. A failed reload leaves the files in place, because most applications keep
+running on what they had loaded, and returning files for one plugin would undo the changes of all others.
+
 ## Open questions
 
 - How an operator's declaration that a machine is lost is confirmed, and what happens if that machine returns.
