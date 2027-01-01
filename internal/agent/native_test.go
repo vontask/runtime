@@ -141,7 +141,9 @@ func TestCrashPolicyStopsALoop(t *testing.T) {
 		return nil
 	}
 	stop := r.start()
-	succeed(t, r.deploy("o1", r.native("r1", "first", func(workload *release.Workload) { workload.Crash = &release.Crash{Restarts: 2} })))
+	// The rig skips ahead to the next timer, by an hour at times, so the period must outlast every such jump.
+	policy := &release.Crash{Restarts: 2, PeriodSeconds: 1 << 30}
+	succeed(t, r.deploy("o1", r.native("r1", "first", func(workload *release.Workload) { workload.Crash = policy })))
 	provider.crash(r, "i1", 1, true)
 	r.until("the first crash is delivered", func() bool { return len(r.crashes()) == 1 })
 	// The second one is recorded, but the agent stops before it can count it.
