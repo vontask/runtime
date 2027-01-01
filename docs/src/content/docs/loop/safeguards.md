@@ -23,5 +23,9 @@ The agent knows where a secret was inserted into a file. If such a value changes
 changed file, the change is withheld. It is listed with the path and the reason, and the value stays on the machine.
 Content that looks like a credential is withheld in the same way. The server examines everything it receives once more.
 
+A policy can set `credentials` to `adopt`. Runtime then stores a credential that it finds in a structured file as an
+encrypted secret, and publishes the change with a reference to it. The value travels separately from the change and never
+appears in a draft, a log, or the audit log.
+
 Detection recognises known formats and suspicious keys, so it can miss a credential that looks like ordinary text. Keep
 credentials in [secrets](/docs/runtime/configuration) from the start.
