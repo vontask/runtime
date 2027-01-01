@@ -3,6 +3,7 @@ import {Link, useSearch} from "@tanstack/react-router";
 import type {ReactElement} from "react";
 
 import {principalQuery} from "@/api/queries";
+import {SafeModeBanner} from "@/features/extensions/safe-mode-banner";
 import {buttonClass} from "@/ui/button";
 import {Failure, Pending, Refusal} from "@/ui/notice";
 import {Page} from "@/ui/page";
@@ -16,19 +17,22 @@ export function AccountPage(): ReactElement {
     const failure: string | undefined = useSearch({strict: false, select: search => search.error});
 
     return (
-        <main className="mx-auto min-h-dvh max-w-4xl bg-sheet">
-            <Page
-                title="Your account"
-                summary={data?.user?.email}
-                actions={<Link to="/" className={buttonClass()}>Go to your workspace</Link>}
-            >
-                <div className="grid gap-6">
-                    <Refusal error={explainArrival(failure)} />
-                    {error !== null && <Failure error={error} subject="your account" retry={refetch} />}
-                    {data === undefined && error === null && <Pending />}
-                    {data?.kind === "user" && <SecurityPanel user={data.user} />}
-                </div>
-            </Page>
-        </main>
+        <div className="flex min-h-dvh flex-col bg-ground">
+            <SafeModeBanner />
+            <main className="mx-auto min-h-0 w-full max-w-4xl flex-1 bg-sheet">
+                <Page
+                    title="Your account"
+                    summary={data?.user?.email}
+                    actions={<Link to="/" className={buttonClass()}>Go to your workspace</Link>}
+                >
+                    <div className="grid gap-6">
+                        <Refusal error={explainArrival(failure)} />
+                        {error !== null && <Failure error={error} subject="your account" retry={refetch} />}
+                        {data === undefined && error === null && <Pending />}
+                        {data?.kind === "user" && <SecurityPanel user={data.user} />}
+                    </div>
+                </Page>
+            </main>
+        </div>
     );
 }

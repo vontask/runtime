@@ -1,5 +1,5 @@
 import {queryOptions, useQuery} from "@tanstack/react-query";
-import {createContext, use, useEffect} from "react";
+import {createContext, use, useEffect, useState} from "react";
 import type {ReactElement, ReactNode} from "react";
 
 import {api, unwrap, type Schema} from "@/api/client";
@@ -95,9 +95,16 @@ function applyFavicon(favicon: Schema<"BrandingImage"> | undefined): void {
 export function BrandingProvider({children}: {readonly children: ReactNode}): ReactElement | null {
     const result = useQuery({...brandingQuery, initialData: readPreloaded()});
     const scheme = useColourScheme();
+    const [waited, setWaited] = useState(false);
     const value: BrandingValue = resolveBranding(result.data ?? {revision: 0});
     const accentLight: string | undefined = result.data?.accentLight;
     const accentDark: string | undefined = result.data?.accentDark;
+
+    useEffect(() => {
+        const timer = setTimeout(() => setWaited(true), 700);
+
+        return () => clearTimeout(timer);
+    }, []);
 
     useEffect(() => {
         applyBrandingTokens(accentLight, accentDark, scheme);
@@ -109,7 +116,7 @@ export function BrandingProvider({children}: {readonly children: ReactNode}): Re
         applyFavicon(value.favicon);
     }, [value.favicon]);
 
-    if (result.data === undefined && result.isPending) {
+    if (result.data === undefined && result.isPending && !waited) {
         return null;
     }
 

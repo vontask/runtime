@@ -371,7 +371,7 @@ func (handler *Handler) openPetitions(
 		WHERE c.workspace_id = $1 AND c.id = ANY ($2)
 			AND ` + access.ScopedClause(ctx, "c.application_id", "c.environment_id", 3)
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	ids := make([]uuid.UUID, len(body.Items))
 
 	for index, item := range body.Items {

@@ -42,4 +42,5 @@ const (
 	CodeLimitExceeded    = abi.CodeLimitExceeded
 	CodeUnavailable      = abi.CodeUnavailable
 	CodeInternal         = abi.CodeInternal
+	CodeConflict         = abi.CodeConflict
 )

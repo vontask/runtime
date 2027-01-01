@@ -199,7 +199,7 @@ func (handler *Handler) importBackup(
 		}
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	checksum := checksumPointer(input.Checksum)
 	ignored := input.IgnoredFiles
 

@@ -17,6 +17,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/secrets"
 )
 
 const archiveCacheBytes = 64 << 20
@@ -47,6 +48,30 @@ type Options struct {
 
 	// Usage reports additional users of a package version when one is removed.
 	Usage VersionUsage
+
+	// Gate judges administrative changes to activations and approvals, as grants do.
+	Gate access.Gate
+
+	// Vault seals secret activation settings and opens them for dispatch. Secret settings cannot be written without it.
+	Vault *secrets.Vault
+
+	// Lifecycle receives bounded activate and deactivate calls after activation changes.
+	Lifecycle LifecycleCaller
+}
+
+// LifecycleCaller invokes the lifecycle handler of an activation's running backend when it exists.
+type LifecycleCaller interface {
+	Lifecycle(ctx context.Context, workspace uuid.UUID, activation uuid.UUID, event string) error
+}
+
+func (handler *Handler) notifyLifecycle(
+	ctx context.Context, workspace uuid.UUID, activation uuid.UUID, event string,
+) {
+	if handler.options.Lifecycle == nil || event == "" {
+		return
+	}
+
+	_ = handler.options.Lifecycle.Lifecycle(context.WithoutCancel(ctx), workspace, activation, event)
 }
 
 // Handler serves extension endpoints and package files.

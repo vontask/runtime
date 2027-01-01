@@ -1,6 +1,8 @@
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {useNavigate, useSearch} from "@tanstack/react-router";
 import {createContext, use, useCallback, useEffect, useMemo, useState} from "react";
+
+import {rememberWorkspace} from "@/features/extensions/safe-mode";
 import type {ReactElement, ReactNode} from "react";
 
 import {
@@ -112,7 +114,10 @@ export function WorkspaceProvider({access, principal, children}: ProviderProps):
     const selected: string | undefined = useSearch({strict: false, select: search => search.env});
     const feed: FeedState = useFeed(workspaceId);
 
-    useEffect(() => writePreference("workspace", slug), [slug]);
+    useEffect(() => {
+        writePreference("workspace", slug);
+        rememberWorkspace(slug);
+    }, [slug]);
 
     const tree: ScopeTree = useMemo(() => buildTree(scopes.data ?? []), [scopes.data]);
     const instances: InstanceAccess = useMemo(() => indexAccess(instanceGrants), [instanceGrants]);

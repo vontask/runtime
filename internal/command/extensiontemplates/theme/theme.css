@@ -1,0 +1,15 @@
+/* Styles for the __TITLE__ theme. Use tokens from manifest.json; remote URLs are not permitted. */
+
+:focus-visible {
+    outline: 2px solid var(--azure);
+    outline-offset: 2px;
+}
+
+a {
+    color: var(--azure);
+    text-underline-offset: 0.18em;
+}
+
+::selection {
+    background: color-mix(in oklch, var(--azure) 22%, transparent);
+}
