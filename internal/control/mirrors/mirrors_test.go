@@ -498,6 +498,11 @@ func TestForeignRepositoryIsRefused(t *testing.T) {
 	}
 
 	controltest.Refuse(t, estate.root, "mirror_foreign", post, estate.path+"/accept", object{"commit": before})
+
+	// A test of the connection says what is wrong with the branch and what to do about it.
+	if tested := estate.root.Send(t, post, estate.path+"/test", nil); !strings.Contains(string(tested.Body), "Choose another") {
+		t.Errorf("got %s", tested.Body)
+	}
 }
 
 func TestShellWithGeneratedKey(t *testing.T) {
@@ -578,6 +583,11 @@ func TestRefusedCredentialIsNeverShown(t *testing.T) {
 
 	if *found.Code != "access_denied" || strings.Contains(encode(found), wrong) {
 		t.Errorf("got %s", encode(found))
+	}
+
+	// A person who reads the message has to learn what to do about either kind of credential.
+	if message := *found.Message; !strings.Contains(message, "Enter a token") || !strings.Contains(message, "deploy key") {
+		t.Errorf("the message names no remedy: %q", message)
 	}
 
 	tested := estate.root.Send(t, post, estate.path+"/test", nil)

@@ -31,6 +31,11 @@ func TestMirrorCommandsCoverTheContract(test *testing.T) {
 		if strings.Contains(result.output+result.errors, token) {
 			test.Errorf("%v printed the token", arguments)
 		}
+
+		// A time is written like every other one, and not as Go prints its own values.
+		if strings.Contains(result.output, "+0000 UTC") {
+			test.Errorf("%v printed a time as %s", arguments, result.output)
+		}
 	}
 
 	var called []string

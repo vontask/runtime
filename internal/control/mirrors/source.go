@@ -65,6 +65,9 @@ type source struct {
 
 	secrets map[uuid.UUID]secretFile
 
+	// holders names the scope that holds each asset.
+	holders map[uuid.UUID]uuid.UUID
+
 	datastores []datastoreFile
 
 	templates []templateSource
@@ -120,12 +123,16 @@ func readSource(objects storer.EncodedObjectStorer, commit plumbing.Hash) (*sour
 		return nil, fmt.Errorf("read mirrored tree: %w", err)
 	}
 
-	read := &source{tree: tree, origin: *origin, secrets: map[uuid.UUID]secretFile{}}
+	read := &source{
+		tree: tree, origin: *origin, secrets: map[uuid.UUID]secretFile{}, holders: map[uuid.UUID]uuid.UUID{},
+	}
 
 	var secrets []secretFile
+	var assets []assetFile
 
 	for name, target := range map[string]any{
-		fileEnvironments: &read.environments, fileSecrets: &secrets, fileDatastores: &read.datastores,
+		fileEnvironments: &read.environments, fileSecrets: &secrets, fileAssets: &assets,
+		fileDatastores: &read.datastores,
 	} {
 		if err := read.decode(name, target); err != nil {
 			return nil, err
@@ -146,11 +153,29 @@ func readSource(objects storer.EncodedObjectStorer, commit plumbing.Hash) (*sour
 		read.secrets[secret.ID] = secret
 	}
 
+	for _, asset := range assets {
+		read.holders[asset.ID] = asset.Scope
+	}
+
 	if err := read.readTemplates(); err != nil {
 		return nil, err
 	}
 
 	return read, read.readScope(folderScopes, nil, "", environments, map[uuid.UUID]bool{}, 0)
+}
+
+// holder names the scope in which a recovery expects an asset: the one that held it, so that everything which used the
+// asset finds the one upload. An asset of a scope that is not recovered goes to the entry that needs it.
+func (source *source) holder(asset uuid.UUID, fallback uuid.UUID) uuid.UUID {
+	held := source.holders[asset]
+
+	for _, scope := range source.scopes {
+		if scope.ID == held && !scope.Archived {
+			return held
+		}
+	}
+
+	return fallback
 }
 
 // open returns the content of a file, which must be a plain file of a reasonable size.

@@ -251,7 +251,8 @@ or template. Environments may exist and are matched by slug.
    Everything receives a new ID, and references are translated.
 3. **Supply.** The recovery is `waiting` until the secrets and assets with the status `missing` exist. Each item names
    the scope, environment, and name. A secret is recognised by its name at that place. An asset is recognised by its
-   SHA-256 digest there, so the exact file has to be uploaded again.
+   SHA-256 digest in the scope that held it, so that one upload serves everything which used it, and the exact file has
+   to be uploaded again. An asset whose scope is not recovered is expected where the entry is.
 4. **Draft.** `resume` translates the entries and writes them to an ordinary draft. Runtime never publishes it. Its
    review, validation, policies, and publication are those of every other draft, and the result is one new revision.
 
