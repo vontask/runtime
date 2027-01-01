@@ -951,8 +951,9 @@ identity markers, or large losses.
 **Evidence:** `tests/test_hot_guard.py::test_full_volume_wipe_suspends_without_publishing`,
 `tests/test_hot_guard.py::test_partial_directory_wipe_suspends`
 
-**Covered by:** `TestLoopAgents/scenarios/loss` in `test/e2e`, `TestLossesSuspendPublication` in `internal/control/loop`,
-`TestLargeLossAwaitsControlPlane` and `TestSuspensionAndWipePreventRestoration` in `internal/agent`
+**Covered by:** `TestLoopAgents/scenarios/loss` in `test/e2e`, `TestLossesSuspendPublication` in
+`internal/control/loop`, `TestLargeLossAwaitsControlPlane` and `TestSuspensionAndWipePreventRestoration` in
+`internal/agent`
 
 ### RC-GRD-02
 
