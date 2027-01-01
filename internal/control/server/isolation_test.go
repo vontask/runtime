@@ -54,7 +54,7 @@ var shared = []string{"getAgent", "getAgentUsage", "getCapacity", "listAgents", 
 
 // itemised lists the operations that decide each item of the request on its own.
 var itemised = []string{
-	"commandInstances", "decideLoopChanges", "dismissFiles", "importFiles", "releaseLoop", "requestSearch",
+	"commandInstances", "decideLoopChanges", "decideLoopCredentials", "dismissFiles", "importFiles", "releaseLoop", "requestSearch",
 }
 
 // passing holds tables that change with any request or on a timer. usage holds columns that record only when something

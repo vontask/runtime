@@ -39,8 +39,8 @@ var (
 		"read_live_changes", "read_policies", "search_audit", "verify_audit",
 	}
 	changing = []string{
-		"change_group", "control", "convert_variables", "create_draft", "decide", "decide_live_changes", "deploy",
-		"edit_draft", "publish_draft", "publish_proposal", "revert_revision", "rollback", "submit_proposal",
+		"change_group", "control", "convert_variables", "create_draft", "decide", "decide_live_changes",
+		"decide_live_credential", "deploy", "edit_draft", "publish_draft", "publish_proposal", "revert_revision", "rollback", "submit_proposal",
 	}
 )
 

@@ -144,6 +144,8 @@ func TestPeopleAdoptCredentials(t *testing.T) {
 		t.Fatal("a value was requested without a decision")
 	}
 
+	before := f.revisions(t)
+
 	adopted := pick(list, 0, "adopt", object{"name": "smtp.login", "place": object{"scopeId": f.group}})
 
 	f.answers(t, f.root, "waiting", "publish", adopted)
@@ -186,7 +188,7 @@ func TestPeopleAdoptCredentials(t *testing.T) {
 
 	records := query[int](t, f, "SELECT count(*) FROM audits WHERE action = 'loop.credential_decided' AND actor_id = $1", f.root.id)
 
-	if records != 1 || f.stages(t) != 0 || len(f.secrets(t)) != 1 || f.revisions(t) != 1 {
+	if records != 1 || f.stages(t) != 0 || len(f.secrets(t)) != 1 || f.revisions(t) != before+1 {
 		t.Errorf("%d records, %d stages, %d revisions", records, f.stages(t), f.revisions(t))
 	}
 
@@ -264,6 +266,7 @@ func TestWaitingDecisionsCheckTheirAuthorAgain(t *testing.T) {
 
 	token, address := f.token(t, "automation", "operator")
 	change, list := f.protected(t, 0)
+	before := f.revisions(t)
 
 	f.answers(t, token, "waiting", "publish", pick(list, 0, "adopt"))
 
@@ -292,7 +295,7 @@ func TestWaitingDecisionsCheckTheirAuthorAgain(t *testing.T) {
 
 	f.refused(t, change.ID, "not_found")
 
-	if f.stages(t) != 0 || len(f.secrets(t)) != 0 || f.revisions(t) != 0 {
+	if f.stages(t) != 0 || len(f.secrets(t)) != 0 || f.revisions(t) != before {
 		t.Errorf("%d stages, %d revisions", f.stages(t), f.revisions(t))
 	}
 
@@ -416,7 +419,7 @@ func TestExceptionsBecomeExactRules(t *testing.T) {
 
 	other := f.credential(t, 1, "config.yml", `{"op":"set","path":["token"],"value":"REF"}`, "token")
 
-	f.reach(t, other.ID, generated.LoopHeld, "credential")
+	f.reach(t, other.ID, generated.LoopConflict, "instances_diverge")
 	f.answers(t, f.root, "done", "publish", pick(f.credentials(t, f.root, other.ID), 0, "except"))
 
 	policy = expect[generated.Policy](t, f.root, 200, get, f.prefix+"/policies/"+first.PolicyID.String(), nil)
@@ -426,6 +429,8 @@ func TestExceptionsBecomeExactRules(t *testing.T) {
 	}
 
 	// The agent now reports the text itself, which the checks of configuration accept as well.
+	f.decide(t, f.root, "keep", other.ID)
+
 	open := f.observe(t, 0, protocol.Change{
 		Path: "config.yml", Form: protocol.FormPatch,
 		Patch: json.RawMessage(`{"operations":[{"op":"set","path":["mail"],"value":{"password":"public-Word-77"}}]}`),
@@ -570,6 +575,7 @@ func TestOneDecisionCoversSeveralInstances(t *testing.T) {
 
 	first, one := f.protected(t, 0)
 	second, two := f.protected(t, 1)
+	before := f.revisions(t)
 
 	f.answers(t, f.root, "waiting", "publish", pick(one, 0, "adopt"), pick(two, 0, "adopt"))
 
@@ -593,7 +599,7 @@ func TestOneDecisionCoversSeveralInstances(t *testing.T) {
 	f.reach(t, first.ID, generated.LoopPublished, "")
 	f.reach(t, second.ID, generated.LoopPublished, "")
 
-	if found := f.secrets(t); len(found) != 1 || found[0].LatestVersion != 1 || f.revisions(t) != 1 {
+	if found := f.secrets(t); len(found) != 1 || found[0].LatestVersion != 1 || f.revisions(t) != before+1 {
 		t.Errorf("secrets %+v, %d revisions", found, f.revisions(t))
 	}
 
@@ -711,6 +717,9 @@ func TestUnauditedDecisionsDoNotHappen(t *testing.T) {
 		object{"scopeId": f.app, "name": "known", "value": "value-one"})
 
 	f.settled(t)
+
+	before := f.revisions(t)
+
 	f.execute(t, `CREATE FUNCTION unaudited() RETURNS trigger LANGUAGE plpgsql AS
 		$$ BEGIN RAISE EXCEPTION 'injected failure'; END $$`)
 	f.execute(t, `CREATE TRIGGER unaudited BEFORE INSERT ON audits FOR EACH ROW
@@ -730,7 +739,7 @@ func TestUnauditedDecisionsDoNotHappen(t *testing.T) {
 	policies := query[int](t, f, "SELECT count(*) FROM policies WHERE kind = 'detection'")
 	decisions := query[int](t, f, "SELECT count(*) FROM credential_decisions")
 
-	if policies != 0 || decisions != 0 || f.stages(t) != 0 || f.revisions(t) != 0 {
+	if policies != 0 || decisions != 0 || f.stages(t) != 0 || f.revisions(t) != before {
 		t.Errorf("%d policies, %d decisions, %d stages, %d revisions", policies, decisions, f.stages(t), f.revisions(t))
 	}
 }
