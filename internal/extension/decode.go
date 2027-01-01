@@ -35,13 +35,24 @@ type jsonNode struct {
 	boolean bool
 }
 
+const (
+	maxJSONDepth = 128
+	maxJSONNodes = 100_000
+)
+
+type jsonLimits struct {
+	depth int
+	nodes int
+}
+
 // parseJSON reads one JSON value, recording duplicate object keys with their paths.
 func parseJSON(data []byte) (jsonNode, []Problem, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 
 	decoder.UseNumber()
 
-	node, problems, err := readJSONNode(decoder, "")
+	limits := &jsonLimits{}
+	node, problems, err := readJSONNode(decoder, "", limits, 0)
 
 	if err != nil {
 		return jsonNode{}, nil, err
@@ -58,7 +69,17 @@ func parseJSON(data []byte) (jsonNode, []Problem, error) {
 	return node, problems, nil
 }
 
-func readJSONNode(decoder *json.Decoder, path string) (jsonNode, []Problem, error) {
+func readJSONNode(decoder *json.Decoder, path string, limits *jsonLimits, depth int) (jsonNode, []Problem, error) {
+	if depth > maxJSONDepth {
+		return jsonNode{}, nil, fmt.Errorf("document is nested more than %d levels", maxJSONDepth)
+	}
+
+	limits.nodes++
+
+	if limits.nodes > maxJSONNodes {
+		return jsonNode{}, nil, fmt.Errorf("document has more than %d values", maxJSONNodes)
+	}
+
 	token, err := decoder.Token()
 
 	if err != nil {
@@ -69,9 +90,9 @@ func readJSONNode(decoder *json.Decoder, path string) (jsonNode, []Problem, erro
 	case json.Delim:
 		switch value {
 		case '{':
-			return readJSONObject(decoder, path)
+			return readJSONObject(decoder, path, limits, depth+1)
 		case '[':
-			return readJSONArray(decoder, path)
+			return readJSONArray(decoder, path, limits, depth+1)
 		default:
 			return jsonNode{}, nil, fmt.Errorf("unexpected delimiter %q", value)
 		}
@@ -88,7 +109,7 @@ func readJSONNode(decoder *json.Decoder, path string) (jsonNode, []Problem, erro
 	}
 }
 
-func readJSONObject(decoder *json.Decoder, path string) (jsonNode, []Problem, error) {
+func readJSONObject(decoder *json.Decoder, path string, limits *jsonLimits, depth int) (jsonNode, []Problem, error) {
 	node := jsonNode{kind: nodeObject}
 	seen := map[string]bool{}
 	var problems []Problem
@@ -114,7 +135,7 @@ func readJSONObject(decoder *json.Decoder, path string) (jsonNode, []Problem, er
 
 		seen[key] = true
 
-		child, childProblems, err := readJSONNode(decoder, propertyPath)
+		child, childProblems, err := readJSONNode(decoder, propertyPath, limits, depth)
 
 		if err != nil {
 			return jsonNode{}, nil, err
@@ -131,12 +152,12 @@ func readJSONObject(decoder *json.Decoder, path string) (jsonNode, []Problem, er
 	return node, problems, nil
 }
 
-func readJSONArray(decoder *json.Decoder, path string) (jsonNode, []Problem, error) {
+func readJSONArray(decoder *json.Decoder, path string, limits *jsonLimits, depth int) (jsonNode, []Problem, error) {
 	node := jsonNode{kind: nodeArray}
 	var problems []Problem
 
 	for index := 0; decoder.More(); index++ {
-		item, childProblems, err := readJSONNode(decoder, pointerJoin(path, strconv.Itoa(index)))
+		item, childProblems, err := readJSONNode(decoder, pointerJoin(path, strconv.Itoa(index)), limits, depth)
 
 		if err != nil {
 			return jsonNode{}, nil, err
