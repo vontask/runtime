@@ -400,7 +400,7 @@ func (handler *Handler) CreateInstanceMigration(
 				return fmt.Errorf("choose clone ordinal: %w", err)
 			}
 
-			author := access.Current(ctx)
+			author := access.Author(ctx)
 			if err := quotas.Check(ctx, tx, quotas.Request{
 				Workspace: workspaceID, Resource: quotas.ResourceInstances, Scope: found.application, Amount: 1,
 			}); err != nil {
@@ -432,7 +432,7 @@ func (handler *Handler) CreateInstanceMigration(
 			}
 		}
 
-		author := access.Current(ctx)
+		author := access.Author(ctx)
 
 		_, err = tx.Exec(ctx, `
 			INSERT INTO instance_migrations (id, workspace_id, kind, state, instance_id, target_instance_id,
@@ -601,7 +601,17 @@ func migrationAuthor(found migration) access.Principal {
 		id = *found.Author.ID
 	}
 
-	return access.Principal{Kind: string(found.Author.Kind), ID: id, Name: found.Author.Name}
+	author := access.Principal{Kind: string(found.Author.Kind), ID: id, Name: found.Author.Name}
+
+	if author.Kind == access.KindToken || author.Kind == access.KindPlugin {
+		author.Workspace = found.WorkspaceID
+	}
+
+	if author.Kind == access.KindPlugin {
+		author.Activation = author.ID
+	}
+
+	return author
 }
 
 func isUniqueViolation(err error) bool {

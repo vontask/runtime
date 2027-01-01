@@ -33,6 +33,14 @@ type HTTPResponse struct {
 	Body    []byte
 }
 
+// StorageCondition makes a storage put conditional. IfAbsent requires that the
+// key does not exist. HasMatch requires that it exists and equals IfMatch.
+type StorageCondition struct {
+	IfAbsent bool
+	IfMatch  []byte
+	HasMatch bool
+}
+
 // Caller receives every host call a backend makes. Implementations enforce
 // activation-specific rules such as storage quotas, approved hosts, plugin
 // permissions and secret settings. The context is the invocation context and
@@ -50,4 +58,16 @@ type Caller interface {
 	SecretsGet(ctx context.Context, name string) (string, bool, error)
 	APIRequest(ctx context.Context, request APIRequest) (HTTPResponse, error)
 	HTTPFetch(ctx context.Context, request FetchRequest) (HTTPResponse, error)
+}
+
+// ConditionalStorage is implemented by a Caller that supports compare-and-set
+// storage writes. A caller without it refuses conditional puts.
+type ConditionalStorage interface {
+	StoragePutConditional(ctx context.Context, key string, value []byte, condition StorageCondition) error
+}
+
+// PagedStorage is implemented by a Caller that pages storage keys. The next
+// cursor is empty when no keys remain.
+type PagedStorage interface {
+	StorageListPage(ctx context.Context, prefix, after string, limit int) ([]string, string, error)
 }

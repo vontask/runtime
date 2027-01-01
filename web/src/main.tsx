@@ -7,6 +7,8 @@ import {ApiError} from "@/api/client";
 import {router} from "@/app/router";
 import {ThemeKeeper} from "@/app/theme";
 import {BrandingProvider} from "@/features/branding/branding";
+import {SafeModeHotkey} from "@/features/extensions/safe-mode-banner";
+import {ThemeGate, ThemeProvider} from "@/features/extensions/theme/theme-provider";
 import {ToastProvider} from "@/ui/toast";
 import {TooltipProvider} from "@/ui/tooltip";
 
@@ -46,13 +48,18 @@ createRoot(container).render(
     <StrictMode>
         <QueryClientProvider client={client}>
             <ThemeKeeper />
-            <BrandingProvider>
-                <TooltipProvider delayDuration={300}>
-                    <ToastProvider>
-                        <RouterProvider router={router} />
-                    </ToastProvider>
-                </TooltipProvider>
-            </BrandingProvider>
+            <SafeModeHotkey />
+            <ThemeProvider>
+                <BrandingProvider>
+                    <ThemeGate>
+                        <TooltipProvider delayDuration={300}>
+                            <ToastProvider>
+                                <RouterProvider router={router} />
+                            </ToastProvider>
+                        </TooltipProvider>
+                    </ThemeGate>
+                </BrandingProvider>
+            </ThemeProvider>
         </QueryClientProvider>
     </StrictMode>,
 );

@@ -1,16 +1,10 @@
 package audit_test
 
 import (
-	"os"
 	"slices"
-	"strconv"
-	"strings"
 	"testing"
-	"testing/fstest"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/pressly/goose/v3"
 
 	"github.com/vontask/runtime/internal/control/databasetest"
 	"github.com/vontask/runtime/internal/ledger"
@@ -27,74 +21,13 @@ const (
 
 // migrate empties the database and returns what moves it between versions. Later versions are left out, because their
 // down steps belong to other tests.
-func (fixture *fixture) migrate() *goose.Provider {
+func (fixture *fixture) migrate() func(version int64, up bool) {
 	fixture.Helper()
-
-	const directory = "../database/migrations"
-
-	files := fstest.MapFS{}
-	entries, err := os.ReadDir(directory)
-
-	if err != nil {
-		fixture.Fatal(err)
-	}
-
-	for _, entry := range entries {
-		number, _, _ := strings.Cut(entry.Name(), "_")
-		version, err := strconv.Atoi(number)
-
-		if err != nil {
-			fixture.Fatal(err)
-		}
-
-		if version > latestAudit {
-			continue
-		}
-
-		content, err := os.ReadFile(directory + "/" + entry.Name())
-
-		if err != nil {
-			fixture.Fatal(err)
-		}
-
-		files[entry.Name()] = &fstest.MapFile{Data: content}
-	}
 
 	fixture.execute("DROP SCHEMA public CASCADE")
 	fixture.execute("CREATE SCHEMA public")
 
-	connection := stdlib.OpenDBFromPool(fixture.pool)
-
-	fixture.Cleanup(func() {
-		_ = connection.Close()
-	})
-
-	provider, err := goose.NewProvider(goose.DialectPostgres, connection, files)
-
-	if err != nil {
-		fixture.Fatal(err)
-	}
-
-	return provider
-}
-
-func (fixture *fixture) move(provider *goose.Provider, version int64, up bool) {
-	fixture.Helper()
-
-	var err error
-
-	if up {
-		_, err = provider.UpTo(fixture.Context(), version)
-	} else {
-		_, err = provider.DownTo(fixture.Context(), version)
-	}
-
-	// Connections remember types and plans of the previous tables.
-	fixture.pool.Reset()
-
-	if err != nil {
-		fixture.Fatalf("move to version %d: %v", version, err)
-	}
+	return databasetest.Migrations(fixture, fixture.pool, latestAudit)
 }
 
 // populate writes records of every kind of actor in several workspaces and in the installation, as version 20 did.
@@ -150,16 +83,16 @@ func (fixture *fixture) digest() string {
 
 func TestMigrationsKeepAndSealExistingRecords(t *testing.T) {
 	f := &fixture{T: t, pool: databasetest.Open(t), logs: &journal{}}
-	provider := f.migrate()
+	move := f.migrate()
 	workspaces := []uuid.UUID{uuid.New(), uuid.New()}
 	chains := append(slices.Clone(workspaces), installation)
 
-	f.move(provider, beforeAudit, true)
+	move(beforeAudit, true)
 	f.populate(workspaces)
 
 	original := f.digest()
 
-	f.move(provider, firstAudit, true)
+	move(firstAudit, true)
 
 	const unqueued = `
 		SELECT count(*) FROM audits a FULL JOIN audit_queue q ON q.audit_id = a.id AND q.transaction = a.transaction
@@ -170,7 +103,7 @@ func TestMigrationsKeepAndSealExistingRecords(t *testing.T) {
 		t.Fatal("the backfill does not match the records")
 	}
 
-	f.move(provider, latestAudit, true)
+	move(latestAudit, true)
 
 	f.sealer = f.server(1)
 
@@ -183,7 +116,7 @@ func TestMigrationsKeepAndSealExistingRecords(t *testing.T) {
 	}
 
 	// Going back leaves exactly what version 30 wrote, and forward again keeps the chains without a break.
-	f.move(provider, firstAudit, false)
+	move(firstAudit, false)
 
 	if f.digest() != original || f.count("SELECT count(*) FROM audit_seals") != 1800 {
 		t.Fatal("the down step changed records or seals")
@@ -194,7 +127,7 @@ func TestMigrationsKeepAndSealExistingRecords(t *testing.T) {
 		t.Error("the down step left tables behind")
 	}
 
-	f.move(provider, latestAudit, true)
+	move(latestAudit, true)
 
 	f.sealer = f.server(1)
 
@@ -227,7 +160,7 @@ func TestMigrationsKeepAndSealExistingRecords(t *testing.T) {
 	// The first audit migration can be undone and applied again. It forgets the seals and never the records.
 	complete := f.digest()
 
-	f.move(provider, beforeAudit, false)
+	move(beforeAudit, false)
 
 	if f.digest() != complete {
 		t.Fatal("undoing the audit migration changed records")
@@ -237,7 +170,7 @@ func TestMigrationsKeepAndSealExistingRecords(t *testing.T) {
 		t.Error("records can be changed after the down step")
 	}
 
-	f.move(provider, latestAudit, true)
+	move(latestAudit, true)
 
 	f.sealer = f.server(1)
 
@@ -254,9 +187,9 @@ func TestMigrationsKeepAndSealExistingRecords(t *testing.T) {
 // account of its breaks is gone.
 func TestDownStepOfARestartedChain(t *testing.T) {
 	f := &fixture{T: t, pool: databasetest.Open(t), logs: &journal{}}
-	provider := f.migrate()
+	move := f.migrate()
 
-	f.move(provider, latestAudit, true)
+	move(latestAudit, true)
 
 	f.sealer = f.server(1)
 
@@ -278,14 +211,14 @@ func TestDownStepOfARestartedChain(t *testing.T) {
 
 	kept := f.count("SELECT count(*) FROM audit_checkpoints WHERE key_id <> 'older'")
 
-	f.move(provider, firstAudit, false)
+	move(firstAudit, false)
 
 	if f.count("SELECT count(*) FROM audit_checkpoints WHERE key_id <> 'older'") != kept ||
 		f.count("SELECT count(*) FROM audit_checkpoints") != kept {
 		t.Error("the down step kept the wrong signatures")
 	}
 
-	f.move(provider, latestAudit, true)
+	move(latestAudit, true)
 
 	f.sealer = f.server(1)
 

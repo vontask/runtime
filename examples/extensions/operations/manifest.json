@@ -1,0 +1,38 @@
+{
+  "api": "v0alpha1",
+  "id": "examples/operations",
+  "name": "Operations watch",
+  "version": "1.0.0",
+  "kind": "plugin",
+  "runtime": ">=0.1.0 <0.2.0",
+  "publisher": {"name": "Vontask Runtime examples"},
+  "description": "Records workspace events, runs a scheduled health check against an approved outbound host with a secret token, and shows an operations status page.",
+  "license": "MIT",
+  "backend": "backend/plugin.wasm",
+  "dashboard": {
+    "extensionPoints": [
+      {"id": "operations-page", "type": "workspace.page", "title": "Operations watch", "entry": "dashboard/index.html", "navigation": "Operations", "icon": "activity"}
+    ]
+  },
+  "requests": {
+    "outboundHosts": ["status.example.com"],
+    "events": [
+      "deployment.finished",
+      "deployment.failed",
+      "attention.raised",
+      "attention.resolved",
+      "agent.offline",
+      "agent.online",
+      "operation.updated"
+    ],
+    "schedules": [{"name": "health-check", "cron": "*/15 * * * *", "timeZone": "UTC"}],
+    "storage": {"bytes": 131072},
+    "memoryBytes": 67108864,
+    "deadlineSeconds": 15
+  },
+  "settings": {
+    "apiToken": {"type": "string", "label": "Status API token", "description": "Bearer token for the approved status endpoint.", "secret": true, "required": true},
+    "statusURL": {"type": "string", "label": "Status URL", "description": "HTTPS address on an approved outbound host.", "default": "https://status.example.com/api/health"},
+    "alertOnDeployments": {"type": "boolean", "label": "Alert on deployments", "description": "Count failed deployments as operations alerts.", "default": true}
+  }
+}

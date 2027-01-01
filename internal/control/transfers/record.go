@@ -372,7 +372,7 @@ func (handler *Handler) Begin(ctx context.Context, tx pgx.Tx, draft Draft) (*Tra
 		VALUES ($1, $2, $3, $4, $5, $6, nullif($7, ''), $8, $9, $10, $11)`
 
 	ends := []*End{&draft.Source, &draft.Target}
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	exempt := draft.Internal && author.Kind == access.KindSystem
 
 	for _, end := range ends {

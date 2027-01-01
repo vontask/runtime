@@ -428,6 +428,33 @@ func TestBackupBytesReserveRestoresAndReleaseFailures(t *testing.T) {
 	}
 }
 
+func TestPluginCreationCountsAgainstCallerQuota(t *testing.T) {
+	found := seed(t)
+	found.quota(t, found.root, "user", &found.alice, quotas.ResourceGroups, 1)
+	caller := access.Principal{Kind: access.KindUser, ID: found.alice, Name: "Alice"}
+	plugin := access.NewPluginPrincipal(uuid.New(), "acme/status", "1.0.0", found.workspace, caller)
+	ctx := access.Attach(t.Context(), plugin)
+	author := access.Author(ctx)
+
+	if author.Kind != access.KindUser || author.ID != found.alice {
+		t.Fatalf("plugin author = %+v, want caller", author)
+	}
+
+	_, err := found.pool.Exec(t.Context(), `
+		INSERT INTO scopes (id, workspace_id, parent_id, kind, slug, name, lineage, creator_kind, creator_id)
+		SELECT $1::uuid, $2::uuid, $3::uuid, 'group', 'made', 'made', parent.lineage || ARRAY[$1::uuid], $4, $5
+		FROM scopes parent WHERE parent.id = $3`,
+		uuid.New(), found.workspace, found.root, author.Kind, author.ID)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	exceeded(t, quotas.Check(user(access.KindUser, found.alice), found.pool, quotas.Request{
+		Workspace: found.workspace, Resource: quotas.ResourceGroups, Scope: found.root, Amount: 1,
+	}), quotas.ResourceGroups, 1, 1, found.root)
+}
+
 func TestSystemPrincipalIsExemptFromQuotas(t *testing.T) {
 	found := seed(t)
 	found.quota(t, found.root, "", nil, quotas.ResourceGroups, 0)

@@ -47,7 +47,7 @@ type authorRecord struct {
 }
 
 func currentAuthor(ctx context.Context) authorRecord {
-	principal := access.Current(ctx)
+	principal := access.Author(ctx)
 	author := authorRecord{kind: principal.Kind, id: principal.Identifier(), name: principal.Name}
 
 	if principal.Owner != uuid.Nil {
@@ -78,8 +78,12 @@ func (author authorRecord) principal(workspace uuid.UUID) access.Principal {
 		principal.OwnerName = *author.ownerName
 	}
 
-	if author.kind == access.KindToken {
+	if author.kind == access.KindToken || author.kind == access.KindPlugin {
 		principal.Workspace = workspace
+	}
+
+	if author.kind == access.KindPlugin {
+		principal.Activation = principal.ID
 	}
 
 	return principal

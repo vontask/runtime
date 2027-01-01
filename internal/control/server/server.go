@@ -36,6 +36,7 @@ import (
 	"github.com/vontask/runtime/internal/control/discovery"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/extensions"
+	"github.com/vontask/runtime/internal/control/extensions/dispatch"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/governance"
@@ -112,6 +113,7 @@ func New(
 	closing := make(chan struct{})
 	hub := events.NewHub(pool)
 	journal := audit.NewJournal(pool, logger)
+	registry := telemetry.NewRegistry()
 
 	ring, err := keyring.New(pool, settings.Masters, logger)
 
@@ -168,6 +170,7 @@ func New(
 		vault.Holding(pool, identity.AuthenticatorKeys, logger),
 		vault.Holding(pool, panelimports.CredentialShelf, logger),
 		vault.Holding(pool, storage.ImportCredentials, logger),
+		vault.Holding(pool, extensions.ActivationSettings, logger),
 		sealer.Holding(),
 	)
 	sealer.Protect(delivery.Guard)
@@ -352,9 +355,17 @@ func New(
 		Networks: settings.Networks, Roots: settings.Roots,
 	})
 
+	extensionDispatch, err := dispatch.New(pool, dispatch.Options{
+		Disabled: settings.ExtensionsDisabled, Logger: logger, Vault: vault, Registry: registry,
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
 	extensionHandler := extensions.NewHandler(pool, extensions.Options{
 		Version: cmp.Or(settings.Updates.Version, build.Version()), Origin: settings.Origin.String(),
-		Disabled: settings.ExtensionsDisabled,
+		Disabled: settings.ExtensionsDisabled, Gate: gate, Vault: vault, Lifecycle: extensionDispatch,
 	})
 
 	domains := handlers{
@@ -364,6 +375,7 @@ func New(
 		auditHandler:      records,
 		eventsHandler:     events.NewHandler(pool, hub, closing, verify),
 		extensionsHandler: extensionHandler,
+		dispatchHandler:   extensionDispatch,
 		configHandler:     drafts,
 		secretsHandler:    secrets.NewHandler(pool, vault, ring),
 		datastoresHandler: datastores.NewHandler(pool, datastores.Options{
@@ -421,6 +433,7 @@ func New(
 	router.HandleFunc("GET /extensions/{digest}/{path...}", extensionHandler.ServePackageFile)
 	router.HandleFunc("/extensions/", missing)
 	router.HandleFunc("/extensions", missing)
+	extensionDispatch.SetAPI(router)
 	router.Handle("/agent/", agents.Gateway())
 	router.HandleFunc("GET "+sessions.PathReplica, exchange.ServeReplica)
 	router.HandleFunc("PUT "+transfers.PathReplica+"/{id}/parts/{offset}", carrier.ServeReplica)
@@ -453,15 +466,14 @@ func New(
 		})
 	}
 
-	registry := telemetry.NewRegistry()
 	requests := metrics.NewRequests(registry)
 
 	registry.MustRegister(metrics.NewInventory(pool, logger))
 
 	loops := []func(context.Context){
 		hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, agents.RunLive, content.Run, prune,
-		exchange.Run, sessionHandler.RunJobs, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run, archives.Run,
-		panelImports.Run, copies.Run, live.Run, inventories.Run, software.Run,
+		exchange.Run, sessionHandler.RunJobs, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run,
+		archives.Run, panelImports.Run, copies.Run, live.Run, inventories.Run, software.Run, extensionDispatch.Run,
 	}
 
 	var gateway *sftp.Server

@@ -8,6 +8,7 @@ Extensions are packages that add a theme or a plugin to one installation of Runt
 - [Vocabulary and boundaries](#vocabulary-and-boundaries) - **Mandatory:** Packages, themes, plugins, branding, and the trust boundaries between them.
 - [Rejected alternatives](#rejected-alternatives) - **Reference:** Why backends run as WebAssembly, dashboard parts run in sandboxed frames, and packages live in PostgreSQL.
 - [Package format](#package-format) - **Mandatory:** The archive, its manifest, identity, signatures, and dependency rules.
+- [Example packages and scaffolding](#example-packages-and-scaffolding) - **Reference:** Working examples, their build and tests, and `runtime extension new`.
 - [Backend sandbox](#backend-sandbox) - **Mandatory:** The WebAssembly runtime, ABI, host calls, limits, and circuit behaviour.
 - [Plugin principals and permissions](#plugin-principals-and-permissions) - **Mandatory:** How a plugin acts, how its authority intersects with a person's, and how both are audited.
 - [Dashboard isolation and bridge](#dashboard-isolation-and-bridge) - **Mandatory:** Sandboxed frames, headers, messages, extension points, and failure cards.
@@ -129,6 +130,33 @@ untrusted key, needs explicit confirmation for each installation unless the inst
 case it is refused. Dependency resolution picks the highest version that satisfies every range and explains conflicts
 with their paths. Removal or update that would break a dependant is refused with the list of dependants.
 
+## Example packages and scaffolding
+
+`examples/extensions/` holds three working packages that use only the public SDKs and permissions:
+
+| Package | Kind | Contract exercised |
+| --- | --- | --- |
+| `aurora` | theme | Light and dark tokens, a local stylesheet and a local SVG preview. |
+| `maintenance-notes` | plugin | A Go WebAssembly backend and all five dashboard extension points. The backend uses storage, logging, settings, the person's principal and an `instance.read` API request; the dashboard uses backend calls, navigation and theme tokens. |
+| `operations` | plugin | Lifecycle hooks, exact event subscriptions, a cron schedule, a secret setting and a guarded outbound fetch with a bearer token, plus a dashboard page for status and acknowledgement. |
+
+`node examples/extensions/scripts/build.mjs`, also exposed as `task examples:build`, rebuilds the dashboard SDK, copies
+the built `runtime-extension.js` and `runtime-extension.css` into each plugin's dashboard folder, builds each backend
+with `GOOS=wasip1 GOARCH=wasm go build -trimpath -buildmode=c-shared`, and packs every example into
+`examples/extensions/dist/` with the ordinary `runtime extension pack` command. Build output and compiled modules are
+not committed. The backend tests in each example use `plugin.FakeHost` and run with the ordinary Go test command; Go
+tests in `internal/command` pack copies of every example, inspect and open the resulting archives, and check that the
+committed SDK copies match the built SDK.
+
+`runtime extension new <publisher/name> --kind theme|backend|dashboard|plugin` creates a package from an embedded
+template in the named directory, or in a directory named after the package's name part when `--dir` is absent. `theme`
+produces tokens and a stylesheet, `backend` a Go module and a backend with a `/health` route, `dashboard` a plugin with a
+workspace page and no backend, and `plugin` both together. The command refuses a directory that already exists and is
+not empty, and validates the identifier and kind before writing. The embedded dashboard files are the same built SDK
+assets. When a Runtime repository root is found above the target or the working directory, a generated backend module
+records it in a `replace` directive so it builds against that checkout; otherwise its `go.mod` names the module without
+a replacement.
+
 ## Backend sandbox
 
 Guests are WASI preview 1 reactors built for example with `GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared`.
@@ -156,7 +184,9 @@ Host calls are `{"method", "params"}`:
 A module is refused before compilation when its source exceeds 16 MiB or its declared shape exceeds the bounds in
 [Limits and recovery](#limits-and-recovery). Each table's maximum is lowered to 65,536 entries, so `table.grow` cannot
 reserve host memory outside the guest memory budget. Compilation runs with more than one wazero worker so that it
-observes cancellation, under a 10-second compile deadline. The guest memory limits of all running calls together,
+observes cancellation, under a 10-second compile deadline. At most two modules compile at once for a server, calls
+that arrive together for the same digest share one compilation, and a refused or timed-out compilation counts as a
+backend failure. The guest memory limits of all running calls together,
 including 512 KiB for each module with a table, may not exceed 1 GiB by default and 4 GiB at most; a further call waits
 in the global queue and is refused with `busy` when the queue is full or when one call needs more than the whole budget.
 
@@ -206,7 +236,10 @@ Representation extends the existing access model:
 - `audit.Write` records the plugin as actor: `actor_kind` is `plugin`, `actor_id` is the activation UUID, and
   `actor_name` is the package ID. When a person triggered the call, `owner_id` and `owner_name` name that person, so both
   appear on one record. Details add `activationId`, `packageId` and, when present, `callerKind` and `callerName`. A
-  background call has no owner. The package version in details keeps a change traceable across updates.
+  background call has no owner. The package version in details keeps a change traceable across updates. Resources,
+  drafts, proposals and decisions record the calling principal as their author when a person or token triggered the
+  call, and the plugin activation for background work, so quotas, ownership and authorship checks use that identity.
+  Audit records still name the plugin itself.
 
 ## Dashboard isolation and bridge
 
@@ -270,6 +303,25 @@ The v0alpha1 extension points are `workspace.page` with a navigation entry, `wor
 `group.page.panel`, `application.page.panel` and `instance.page.panel`. An activation applies at its scope and every
 descendant scope through the existing scope lineage; a more specific activation of the same plugin shadows an ancestor.
 
+Workspace plugin management lives at `/<workspace>/extensions`. It lists every activation in the workspace with its
+state, scope and any degradation reason, and links to one page per activation at `/<workspace>/extensions/<activationId>`.
+Someone who may manage the workspace root also sees the installed, compatible plugins from
+`GET /workspaces/{workspaceId}/extensions/available` and can request activation at any scope they may manage. The
+activation page shows the requests grouped by decision state with plain explanations, settings and recent logs. Secret
+settings are write-only: the dashboard shows only whether a value is stored, never the value, and saving a new value
+replaces it. Owners with `scope.manage` at the activation scope see the controls for approval decisions, updates,
+rollback, retry, deactivation, reactivation and removal, including the explicit confirmation before stored data is
+deleted. Settings and approvals read-only states remain visible to people with `config.read`. Plugins are marked as
+experimental wherever they appear.
+
+Placement reads `GET /workspaces/{workspaceId}/extensions/activations?scopeId=...` for workspace, group and application
+pages and `?instanceId=...` for instance pages, and places only activations whose state is `active`. A workspace page adds
+its navigation entry to the shell and renders at `/<workspace>/plugin-pages/<activationId>/<pointId>`. Widgets
+follow the overview content and panels follow group, application and instance page content. With no placements a page
+renders exactly as before, with no empty section and no blocking query. In safe mode or while extensions are switched
+off, no placement query or frame is loaded. Each placed frame receives the existing error card with a link to its
+activation page if it fails, so the surrounding page and its own content keep working.
+
 ## Themes and safe mode
 
 A theme package holds design tokens for light and dark, optional CSS, and local images and fonts. CSS is parsed with a
@@ -281,7 +333,14 @@ installation administrator. A preview applies only in the previewing person's br
 unless they activate it. Editing custom CSS in the dashboard creates an immutable version of the generated package
 `local/custom-theme` from the previous styles and tokens, and any installed theme can be exported as a `.vrpkg`. The
 dashboard reads the public `GET /api/v1/extensions/theme/active` response and applies the theme without server-side
-page templates.
+page templates. The active theme and every listed theme carry `cssUrl`, the immutable `/extensions/<digest>/<path>`
+address of the theme's validated stylesheet, which the dashboard loads as a link after the product stylesheet; theme
+tokens are applied in a root style sheet so a configured branding accent, which is inline on the root, still wins.
+
+`POST /extensions/themes/validate` runs the same CSS checks as creation on unsaved editor CSS and returns the rewritten
+CSS for a preview or line-numbered problems. It changes nothing. Because a non-GET operation must name an audit action,
+it records `theme.validation_requested` with only the validity, problem count and input size, never the stylesheet
+text; a preview that keeps failing validation is still only an administrator reading their own draft.
 
 Safe mode works through every entry point without depending on a theme to render recovery controls:
 
@@ -358,8 +417,10 @@ through these states:
 Activation stores the running version and history in `extension_activation_versions`. An update whose requests are
 already approved switches versions in one transaction and keeps the previous version as the rollback target. Rollback
 switches back to a previously approved version without new approval and records the exchange; it is refused when the
-target is removed or no longer compatible with the server or dependencies. Removal needs `deleteStorage=true` to
-discard storage; otherwise storage stays for a future activation of the same package and scope. Reactivation reuses
+target is removed or no longer compatible with the server or dependencies. Starting or replacing the running version
+calls the backend `activate` lifecycle handler, and disabling calls `deactivate`; a failed handler is logged and never
+fails the change. Removal needs `deleteStorage=true` to discard storage; otherwise storage stays for a future activation
+of the same package and scope. Reactivation reuses
 approved rows and checks them against the current version.
 
 ## Public interface
@@ -384,6 +445,7 @@ administration requires `access.Principal.Administrator`; its audit records have
 | `POST /extensions/themes/{versionId}/activate` | Administrator | `theme.activated` | installation |
 | `DELETE /extensions/themes/active` | Administrator | `theme.deactivated` | installation |
 | `POST /extensions/themes/custom` | Administrator | `theme.customised` | installation |
+| `POST /extensions/themes/validate` | Administrator | `theme.validation_requested` | installation |
 | `GET /extensions/themes/{versionId}/export` | Administrator | none | installation |
 | `GET /extensions/theme/active` | public | none | installation |
 | `GET /extensions/state` | Administrator | none | installation |

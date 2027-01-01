@@ -98,6 +98,11 @@ func (handler *Handler) loadTheme(
 		theme.PreviewURL = &preview
 	}
 
+	if manifest.Theme != nil && manifest.Theme.CSS != "" {
+		cssURL := "/extensions/" + digest + "/" + manifest.Theme.CSS
+		theme.CSSURL = &cssURL
+	}
+
 	return theme, nil
 }
 
@@ -589,6 +594,62 @@ func (handler *Handler) CreateCustomTheme(w http.ResponseWriter, r *http.Request
 	httpapi.Respond(w, r, http.StatusCreated, created)
 }
 
+// ValidateCustomTheme checks custom theme CSS without storing a version, so a live preview never applies CSS that the
+// server would refuse when saving. It changes nothing; the audit record holds only the outcome and problem count.
+func (handler *Handler) ValidateCustomTheme(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+
+	if err := requireAdministrator(ctx); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	var body generated.ExtensionCustomTheme
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	cssSource := ""
+	if body.CSS != nil {
+		cssSource = *body.CSS
+	}
+
+	paths := []string{extension.ManifestPath, "theme.css"}
+	rewritten, cssProblems := extension.ValidateCSS([]byte(cssSource), paths, "/")
+	problems := make([]generated.ExtensionCSSProblem, 0, len(cssProblems))
+
+	for _, problem := range cssProblems {
+		problems = append(problems, generated.ExtensionCSSProblem{Line: problem.Line, Message: problem.Message})
+	}
+
+	result := generated.ExtensionThemeValidation{Valid: len(problems) == 0, Problems: problems}
+
+	if result.Valid {
+		css := string(rewritten)
+		result.CSS = &css
+	}
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		details := map[string]any{
+			"valid": result.Valid, "problemCount": len(problems), "cssBytes": len(cssSource),
+		}
+
+		return writeAudit(ctx, tx, "theme.validation_requested", "theme", uuid.Nil, details)
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, result)
+}
+
 // ExportExtensionTheme returns the archive of an installed theme version.
 func (handler *Handler) ExportExtensionTheme(w http.ResponseWriter, r *http.Request, versionID uuid.UUID) {
 	ctx := r.Context()
@@ -730,6 +791,11 @@ func (handler *Handler) GetActiveTheme(w http.ResponseWriter, r *http.Request) {
 	if manifest.Theme != nil && manifest.Theme.Preview != "" {
 		preview := "/extensions/" + digest + "/" + manifest.Theme.Preview
 		active.PreviewURL = &preview
+	}
+
+	if manifest.Theme != nil && manifest.Theme.CSS != "" {
+		cssURL := "/extensions/" + digest + "/" + manifest.Theme.CSS
+		active.CSSURL = &cssURL
 	}
 
 	sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%s:%d", versionID.String(), digest, revision)))

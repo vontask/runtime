@@ -233,7 +233,7 @@ func add(
 		}
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	number := found.LatestVersion + 1
 
 	stored, err := collect(

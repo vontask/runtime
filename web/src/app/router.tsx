@@ -37,6 +37,10 @@ import {ReleasePage} from "@/features/releases/release-page";
 import {ScopePage} from "@/features/scopes/scope-page";
 import {CredentialProvider} from "@/features/secrets/credential-gate";
 import {SecretsPage} from "@/features/secrets/secrets-page";
+import {ActivationDetailPage} from "@/features/extensions/activations/activation-detail-page";
+import {PluginManagementPage} from "@/features/extensions/activations/plugin-management-page";
+import {PluginPageRoute} from "@/features/extensions/placement/plugin-slot";
+import {SafeModeBanner} from "@/features/extensions/safe-mode-banner";
 import {InstancePage} from "@/features/sessions/instance-page";
 import {SettingsPage} from "@/features/settings/settings-page";
 import {ApplyPage} from "@/features/templates/apply-page";
@@ -127,7 +131,12 @@ function WorkspaceLayout(): ReactElement | null {
     const {data, error, refetch} = useQuery(principalQuery);
 
     if (error !== null && data === undefined) {
-        return <main className="p-6"><Failure error={error} subject="your account" retry={refetch} /></main>;
+        return (
+            <div className="flex min-h-dvh flex-col bg-ground">
+                <SafeModeBanner />
+                <main className="p-6"><Failure error={error} subject="your account" retry={refetch} /></main>
+            </div>
+        );
     }
 
     if (data === undefined) {
@@ -151,15 +160,23 @@ function WorkspaceLayout(): ReactElement | null {
 
 function Missing({subject = "this page"}: {readonly subject?: string}): ReactElement {
     return (
-        <main className="p-6">
-            <Failure error={new ApiError("not_found", "", 404)} subject={subject} />
-            <Link to="/" className={buttonClass()}>Go to your workspace</Link>
-        </main>
+        <div className="flex min-h-dvh flex-col bg-ground">
+            <SafeModeBanner />
+            <main className="p-6">
+                <Failure error={new ApiError("not_found", "", 404)} subject={subject} />
+                <Link to="/" className={buttonClass()}>Go to your workspace</Link>
+            </main>
+        </div>
     );
 }
 
 function Crash({error, reset}: ErrorComponentProps): ReactElement {
-    return <main className="p-6"><Failure error={error} subject="this page" retry={reset} /></main>;
+    return (
+        <div className="flex min-h-dvh flex-col bg-ground">
+            <SafeModeBanner />
+            <main className="p-6"><Failure error={error} subject="this page" retry={reset} /></main>
+        </div>
+    );
 }
 
 const root = createRootRoute({component: Outlet, notFoundComponent: () => <Missing />});
@@ -247,6 +264,9 @@ const pages = [
     createRoute({getParentRoute, path: "/activity/$view", component: ActivityPage}),
     createRoute({getParentRoute, path: "/access", component: AccessPage}),
     createRoute({getParentRoute, path: "/access/$view", component: AccessPage}),
+    createRoute({getParentRoute, path: "/extensions", component: PluginManagementPage}),
+    createRoute({getParentRoute, path: "/extensions/$activationId", component: ActivationDetailPage}),
+    createRoute({getParentRoute, path: "/plugin-pages/$activationId/$pointId", component: PluginPageRoute}),
     createRoute({getParentRoute, path: "/settings", component: SettingsPage}),
     createRoute({getParentRoute, path: "/settings/$section", component: SettingsPage}),
     createRoute({getParentRoute, path: "/updates/$runId", component: RunPage}),

@@ -87,7 +87,7 @@ func (handler *Handler) ListProposals(
 		limit = min(limit, examinedLimit)
 	}
 
-	subject := access.Subject(ctx)
+	subject := access.Author(ctx).ID
 	readers := access.Allowed(ctx, access.ConfigRead)
 	reviewers := access.Allowed(ctx, access.ProposalReview)
 
@@ -304,7 +304,7 @@ func (handler *Handler) submitProposal(
 		}
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		if body.DraftID != nil {
@@ -935,7 +935,7 @@ func (handler *Handler) examineProposal(
 	}
 
 	// The submitter could make the change when they proposed it. A reviewer need not be able to.
-	change, err := handler.rehearseChange(access.Attach(ctx, found.submitter()), workspace, *found.Change)
+	change, err := handler.rehearseChange(access.Attach(ctx, found.submitter(workspace)), workspace, *found.Change)
 
 	var refused *fault.Error
 
@@ -1062,7 +1062,7 @@ func readableProposal(ctx context.Context, first int) string {
 func (handler *Handler) findProposal(ctx context.Context, workspace uuid.UUID, id uuid.UUID) (record, error) {
 	statement := describeProposal + " AND p.id = $2 AND " + readableProposal(ctx, 3)
 
-	subject := access.Subject(ctx)
+	subject := access.Author(ctx).ID
 	readers := access.Allowed(ctx, access.ConfigRead)
 	reviewers := access.Allowed(ctx, access.ProposalReview)
 
@@ -1112,13 +1112,18 @@ func scanProposal(row pgx.CollectableRow) (record, error) {
 	return found, err
 }
 
-func (record record) submitter() access.Principal {
+func (record record) submitter(workspace uuid.UUID) access.Principal {
 	principal := access.Principal{
 		Kind: string(record.Submitter.Kind), ID: *record.Submitter.ID, Name: record.Submitter.Name,
 	}
 
-	if principal.Kind == access.KindToken {
+	if principal.Kind == access.KindToken || principal.Kind == access.KindPlugin {
 		principal.Owner = record.person
+	}
+
+	if principal.Kind == access.KindPlugin {
+		principal.Activation = principal.ID
+		principal.Workspace = workspace
 	}
 
 	return principal
@@ -1176,17 +1181,18 @@ func readPlaces(ctx context.Context, tx pgx.Tx, matter matter) ([]access.Place, 
 
 // requireSubmitter allows the person who submitted the proposal, with any of their tokens, and the draft's author.
 func requireSubmitter(ctx context.Context, tx pgx.Tx, found record) error {
-	const statement = "SELECT EXISTS (SELECT 1 FROM drafts WHERE id = $1 AND author_id = $2)"
+	const statement = "SELECT EXISTS (SELECT 1 FROM drafts WHERE id = $1 AND author_kind = $2 AND author_id = $3)"
 
-	principal := access.Current(ctx)
+	principal := access.Author(ctx)
 
-	if found.person != uuid.Nil && principal.Person() == found.person {
+	if found.person != uuid.Nil && (principal.Kind == access.KindUser || principal.Kind == access.KindToken) &&
+		principal.Person() == found.person {
 		return nil
 	}
 
 	var author bool
 
-	if err := tx.QueryRow(ctx, statement, found.DraftID, principal.ID).Scan(&author); err != nil {
+	if err := tx.QueryRow(ctx, statement, found.DraftID, principal.Kind, principal.ID).Scan(&author); err != nil {
 		return fmt.Errorf("read draft author: %w", err)
 	}
 

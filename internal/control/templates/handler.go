@@ -499,7 +499,7 @@ func create(
 		return wanted, fmt.Errorf("create template ID: %w", err)
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	found, err := collect(
 		ctx, tx, scanTemplate, statement, id, workspace, wanted.ScopeID, wanted.Name, wanted.Description,
 		author.Kind, author.Identifier(),

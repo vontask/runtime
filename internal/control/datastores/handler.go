@@ -284,7 +284,7 @@ func (handler *Handler) create(
 		return generated.Datastore{}, err
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	if err := quotas.Check(ctx, tx, quotas.Request{
 		Workspace: workspace, Resource: quotas.ResourceDatastores, Scope: body.ScopeID, Amount: 1,
@@ -1015,7 +1015,7 @@ func (handler *Handler) storeSecretVersion(
 		return fmt.Errorf("create secret version ID: %w", err)
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	_, err = tx.Exec(ctx, `
 		INSERT INTO secret_versions (id, workspace_id, secret_id, version, ciphertext, nonce, wrapped_key, key_nonce,
@@ -1102,7 +1102,7 @@ func (handler *Handler) rotateDriverCredential(
 		failure = fault.Conflict(code, message)
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO datastore_operations (id, workspace_id, datastore_id, driver, action, state, database_name,

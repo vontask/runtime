@@ -6,6 +6,10 @@ import type {ReactElement} from "react";
 import {BrandLogo, BrandMark} from "@/features/branding/brand-image";
 import {useBranding} from "@/features/branding/branding";
 import {DraftBar} from "@/features/drafts/draft-bar";
+import {usePluginPageEntries} from "@/features/extensions/placement/plugin-slot";
+import {pointIcon} from "@/features/extensions/placement/placement-text";
+import {SafeModeBanner} from "@/features/extensions/safe-mode-banner";
+import {PreviewBar} from "@/features/extensions/theme/preview-bar";
 import {useUndecided, writeCount, type Undecided} from "@/features/loop/loop-use";
 import {Button} from "@/ui/button";
 import {Icon} from "@/ui/icon";
@@ -27,8 +31,9 @@ interface NavigationProps {
 }
 
 function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
-    const {slug, holds} = useWorkspace();
+    const {slug, holds, tree} = useWorkspace();
     const undecided: Undecided | undefined = useUndecided();
+    const pluginPages = usePluginPageEntries(tree.root?.scope.id);
     const page: string = useRouterState({select: ({location}) => location.pathname.split("/")[2] ?? ""});
 
     const shape: string = wide
@@ -54,6 +59,24 @@ function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
                     {area.label === "Loop" && undecided !== undefined && undecided.count > 0 && (
                         <CountBadge undecided={undecided} wide={wide} />
                     )}
+                </Link>
+            ))}
+            {pluginPages.map(({placement, label}) => (
+                <Link
+                    key={`${placement.activation.id}:${placement.point.id}`}
+                    to="/$workspace/plugin-pages/$activationId/$pointId"
+                    params={{
+                        workspace: slug,
+                        activationId: placement.activation.id,
+                        pointId: placement.point.id,
+                    }}
+                    search={previous => ({env: previous.env})}
+                    onClick={onOpen}
+                    aria-label={`${label} (plugin ${placement.activation.manifest.name})`}
+                    className={`${shape} text-rail-mute -outline-offset-2 outline-rail-ink hover:text-rail-ink data-[status=active]:bg-rail-lift data-[status=active]:text-rail-ink`}
+                >
+                    <Icon name={pointIcon(placement.point.icon)} size={wide ? 16 : 18} />
+                    <span className="max-w-full truncate">{label}</span>
                 </Link>
             ))}
         </nav>
@@ -159,58 +182,62 @@ export function Shell(): ReactElement {
     }, []);
 
     return (
-        <div className="grid h-dvh grid-cols-1 bg-ground md:grid-cols-[76px_minmax(13rem,17rem)_minmax(0,1fr)]">
-            <a
-                href="#content"
-                className="sr-only z-60 rounded-sm bg-raised px-3 py-2 shadow-float focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-            >
-                Skip to content
-            </a>
-            <div className="hidden min-h-0 flex-col bg-rail pb-2 text-rail-ink md:flex">
-                <span className="grid min-h-14 shrink-0 place-items-center px-1 py-2">
-                    <BrandLogo size="rail" />
-                </span>
-                <Navigation />
-            </div>
-            <aside aria-label="Applications" className="hidden min-h-0 flex-col md:flex">
-                <div className="flex h-14 items-center"><WorkspaceMenu /></div>
-                <ScopeTree />
-            </aside>
-            <div className="flex min-h-0 min-w-0 flex-col">
-                <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-4 md:h-14 md:flex-nowrap">
-                    <div className="flex w-full items-center py-2 pl-2 md:hidden">
-                        <Drawer />
-                        <span className="min-w-0 flex-1"><WorkspaceMenu /></span>
-                        <Button
-                            tone="quiet"
-                            icon="search"
-                            aria-label="Search"
-                            onClick={() => setPaletteOpen(true)}
-                        />
-                        <FeedStatus />
-                        <AccountMenu />
-                    </div>
-                    {layered ? <EnvironmentTabs /> : <span />}
-                    <div className="hidden h-full shrink-0 items-center gap-1 pr-4 md:flex">
-                        <FeedStatus />
-                        <Button tone="quiet" icon="search" onClick={() => setPaletteOpen(true)}>
-                            Search
-                            <kbd className="ml-1 font-mono text-tiny text-ink-mute">Ctrl K</kbd>
-                        </Button>
-                        <AccountMenu />
-                    </div>
-                </div>
-                <main
-                    ref={sheet}
-                    id="content"
-                    tabIndex={-1}
-                    className="relative min-h-0 flex-1 overflow-y-auto border-t border-rule bg-sheet outline-none md:border-l"
+        <div className="flex h-dvh flex-col bg-ground">
+            <SafeModeBanner />
+            <PreviewBar />
+            <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[76px_minmax(13rem,17rem)_minmax(0,1fr)]">
+                <a
+                    href="#content"
+                    className="sr-only z-60 rounded-sm bg-raised px-3 py-2 shadow-float focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
                 >
-                    {tree.root === undefined ? <Ungranted /> : <Outlet />}
-                </main>
-                <DraftBar />
+                    Skip to content
+                </a>
+                <div className="hidden min-h-0 flex-col bg-rail pb-2 text-rail-ink md:flex">
+                    <span className="grid min-h-14 shrink-0 place-items-center px-1 py-2">
+                        <BrandLogo size="rail" />
+                    </span>
+                    <Navigation />
+                </div>
+                <aside aria-label="Applications" className="hidden min-h-0 flex-col md:flex">
+                    <div className="flex h-14 items-center"><WorkspaceMenu /></div>
+                    <ScopeTree />
+                </aside>
+                <div className="flex min-h-0 min-w-0 flex-col">
+                    <div className="flex shrink-0 flex-wrap items-end justify-between gap-x-4 md:h-14 md:flex-nowrap">
+                        <div className="flex w-full items-center py-2 pl-2 md:hidden">
+                            <Drawer />
+                            <span className="min-w-0 flex-1"><WorkspaceMenu /></span>
+                            <Button
+                                tone="quiet"
+                                icon="search"
+                                aria-label="Search"
+                                onClick={() => setPaletteOpen(true)}
+                            />
+                            <FeedStatus />
+                            <AccountMenu />
+                        </div>
+                        {layered ? <EnvironmentTabs /> : <span />}
+                        <div className="hidden h-full shrink-0 items-center gap-1 pr-4 md:flex">
+                            <FeedStatus />
+                            <Button tone="quiet" icon="search" onClick={() => setPaletteOpen(true)}>
+                                Search
+                                <kbd className="ml-1 font-mono text-tiny text-ink-mute">Ctrl K</kbd>
+                            </Button>
+                            <AccountMenu />
+                        </div>
+                    </div>
+                    <main
+                        ref={sheet}
+                        id="content"
+                        tabIndex={-1}
+                        className="relative min-h-0 flex-1 overflow-y-auto border-t border-rule bg-sheet outline-none md:border-l"
+                    >
+                        {tree.root === undefined ? <Ungranted /> : <Outlet />}
+                    </main>
+                    <DraftBar />
+                </div>
+                <CommandPalette open={palette} onChange={setPaletteOpen} />
             </div>
-            <CommandPalette open={palette} onChange={setPaletteOpen} />
         </div>
     );
 }

@@ -64,6 +64,10 @@ func TestConsoleGivesUpReconnecting(test *testing.T) {
 
 func TestFileFetchSendsTheAddressAndDestination(test *testing.T) {
 	stub := newFake(test, func(received call) reply {
+		if received.route.Operation.OperationID == "startFileJob" {
+			return reply{status: http.StatusAccepted, body: fileJob("succeeded")}
+		}
+
 		return automatic(received)
 	})
 	digest := strings.Repeat("a", 64)
@@ -79,12 +83,12 @@ func TestFileFetchSendsTheAddressAndDestination(test *testing.T) {
 	var sent call
 
 	for _, received := range stub.recorded() {
-		if received.route.Operation.OperationID == "fetchFile" {
+		if received.route.Operation.OperationID == "startFileJob" {
 			sent = received
 		}
 	}
 
-	if sent.method != http.MethodPost || sent.route.Operation.OperationID != "fetchFile" {
+	if sent.method != http.MethodPost || sent.route.Operation.OperationID != "startFileJob" {
 		test.Fatalf("fetch request was not sent: %+v", stub.recorded())
 	}
 
@@ -93,8 +97,8 @@ func TestFileFetchSendsTheAddressAndDestination(test *testing.T) {
 		test.Fatal(err)
 	}
 
-	if body["url"] != "https://example.com/file.jar" || body["path"] != "plugins/file.jar" ||
-		body["replace"] != true || body["managed"] != true || body["digest"] != digest {
+	if body["action"] != "fetch" || body["url"] != "https://example.com/file.jar" ||
+		body["path"] != "plugins/file.jar" || body["replace"] != true || body["managed"] != true || body["digest"] != digest {
 		test.Errorf("fetch body = %v", body)
 	}
 }

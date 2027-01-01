@@ -1,0 +1,229 @@
+/* Styles for the maintenance-notes parts. Every colour follows the dashboard theme tokens. */
+
+main {
+    display: grid;
+    gap: 1rem;
+}
+
+.notes-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.notes-header p {
+    margin: 0;
+    color: var(--ink-mute);
+}
+
+.notes-form {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.75rem;
+    background: var(--sheet);
+}
+
+.notes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.75rem;
+}
+
+.notes-form label {
+    display: grid;
+    gap: 0.25rem;
+    color: var(--ink-soft);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.notes-form input,
+.notes-form select,
+.notes-form textarea {
+    width: 100%;
+    padding: 0.5rem 0.625rem;
+    border: 1px solid var(--edge);
+    border-radius: 0.5rem;
+    background: var(--raised);
+    color: var(--ink);
+    font: inherit;
+}
+
+.notes-form textarea {
+    min-height: 4.5rem;
+    resize: vertical;
+}
+
+.notes-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.notes-status {
+    margin: 0;
+    color: var(--ink-mute);
+    font-size: 0.8125rem;
+}
+
+.note-list {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.note {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--rule);
+    border-left-width: 4px;
+    border-radius: 0.75rem;
+    background: var(--sheet);
+}
+
+.note-info {
+    border-left-color: var(--gain);
+}
+
+.note-warn {
+    border-left-color: var(--warn);
+}
+
+.note-critical {
+    border-left-color: var(--fail);
+}
+
+.note header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.note h3 {
+    margin: 0;
+    font-size: 0.9375rem;
+}
+
+.note p {
+    margin: 0;
+    color: var(--ink-soft);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.note footer {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ink-mute);
+    font-size: 0.75rem;
+}
+
+.note-delete {
+    margin-left: auto;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--rule);
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.note-delete:hover {
+    border-color: var(--fail);
+    color: var(--fail);
+}
+
+.badge {
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.badge-info {
+    background: var(--gain-wash);
+    color: var(--gain);
+}
+
+.badge-warn {
+    background: var(--warn-wash);
+    color: var(--warn);
+}
+
+.badge-critical {
+    background: var(--fail-wash);
+    color: var(--fail);
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.stats div {
+    padding: 0.625rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.625rem;
+    background: var(--sunk);
+}
+
+.stats dt {
+    color: var(--ink-mute);
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.stats dd {
+    margin: 0.125rem 0 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.overview-latest {
+    margin: 0.75rem 0 0;
+    color: var(--ink-soft);
+    font-size: 0.8125rem;
+}
+
+.filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+}
+
+.filter label {
+    display: grid;
+    gap: 0.25rem;
+    color: var(--ink-soft);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.filter select {
+    padding: 0.375rem 0.5rem;
+    border: 1px solid var(--edge);
+    border-radius: 0.5rem;
+    background: var(--raised);
+    color: var(--ink);
+    font: inherit;
+}
+
+.empty {
+    padding: 1rem;
+    border: 1px dashed var(--rule);
+    border-radius: 0.75rem;
+    color: var(--ink-mute);
+    text-align: center;
+}

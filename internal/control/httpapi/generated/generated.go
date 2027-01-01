@@ -1615,6 +1615,123 @@ func (e EntryKind) Valid() bool {
 	}
 }
 
+// Defines values for ExtensionActivationState.
+const (
+	ExtensionActivationStateActive          ExtensionActivationState = "active"
+	ExtensionActivationStateDegraded        ExtensionActivationState = "degraded"
+	ExtensionActivationStateDisabled        ExtensionActivationState = "disabled"
+	ExtensionActivationStatePendingApproval ExtensionActivationState = "pending_approval"
+	ExtensionActivationStateUpdatePending   ExtensionActivationState = "update_pending"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionActivationState enum.
+func (e ExtensionActivationState) Valid() bool {
+	switch e {
+	case ExtensionActivationStateActive:
+		return true
+	case ExtensionActivationStateDegraded:
+		return true
+	case ExtensionActivationStateDisabled:
+		return true
+	case ExtensionActivationStatePendingApproval:
+		return true
+	case ExtensionActivationStateUpdatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionActivationTargetState.
+const (
+	ExtensionActivationTargetStateActive   ExtensionActivationTargetState = "active"
+	ExtensionActivationTargetStateDisabled ExtensionActivationTargetState = "disabled"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionActivationTargetState enum.
+func (e ExtensionActivationTargetState) Valid() bool {
+	switch e {
+	case ExtensionActivationTargetStateActive:
+		return true
+	case ExtensionActivationTargetStateDisabled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionApprovalDecisionValue.
+const (
+	Approve  ExtensionApprovalDecisionValue = "approve"
+	Reject   ExtensionApprovalDecisionValue = "reject"
+	Withdraw ExtensionApprovalDecisionValue = "withdraw"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionApprovalDecisionValue enum.
+func (e ExtensionApprovalDecisionValue) Valid() bool {
+	switch e {
+	case Approve:
+		return true
+	case Reject:
+		return true
+	case Withdraw:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionApprovalKind.
+const (
+	ExtensionApprovalKindEvent        ExtensionApprovalKind = "event"
+	ExtensionApprovalKindOutboundHost ExtensionApprovalKind = "outbound_host"
+	ExtensionApprovalKindPermission   ExtensionApprovalKind = "permission"
+	ExtensionApprovalKindSchedule     ExtensionApprovalKind = "schedule"
+	ExtensionApprovalKindStorage      ExtensionApprovalKind = "storage"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionApprovalKind enum.
+func (e ExtensionApprovalKind) Valid() bool {
+	switch e {
+	case ExtensionApprovalKindEvent:
+		return true
+	case ExtensionApprovalKindOutboundHost:
+		return true
+	case ExtensionApprovalKindPermission:
+		return true
+	case ExtensionApprovalKindSchedule:
+		return true
+	case ExtensionApprovalKindStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionApprovalState.
+const (
+	ExtensionApprovalStateApproved  ExtensionApprovalState = "approved"
+	ExtensionApprovalStatePending   ExtensionApprovalState = "pending"
+	ExtensionApprovalStateRejected  ExtensionApprovalState = "rejected"
+	ExtensionApprovalStateWithdrawn ExtensionApprovalState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionApprovalState enum.
+func (e ExtensionApprovalState) Valid() bool {
+	switch e {
+	case ExtensionApprovalStateApproved:
+		return true
+	case ExtensionApprovalStatePending:
+		return true
+	case ExtensionApprovalStateRejected:
+		return true
+	case ExtensionApprovalStateWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExtensionKind.
 const (
 	ExtensionKindPlugin ExtensionKind = "plugin"
@@ -1627,6 +1744,30 @@ func (e ExtensionKind) Valid() bool {
 	case ExtensionKindPlugin:
 		return true
 	case ExtensionKindTheme:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExtensionLogLevel.
+const (
+	ExtensionLogLevelDebug ExtensionLogLevel = "debug"
+	ExtensionLogLevelError ExtensionLogLevel = "error"
+	ExtensionLogLevelInfo  ExtensionLogLevel = "info"
+	ExtensionLogLevelWarn  ExtensionLogLevel = "warn"
+)
+
+// Valid indicates whether the value is a known member of the ExtensionLogLevel enum.
+func (e ExtensionLogLevel) Valid() bool {
+	switch e {
+	case ExtensionLogLevelDebug:
+		return true
+	case ExtensionLogLevelError:
+		return true
+	case ExtensionLogLevelInfo:
+		return true
+	case ExtensionLogLevelWarn:
 		return true
 	default:
 		return false
@@ -8127,9 +8268,124 @@ type Event struct {
 	Type string `json:"type"`
 }
 
+// ExtensionActivation defines model for ExtensionActivation.
+type ExtensionActivation struct {
+	CircuitUntil *time.Time `json:"circuitUntil,omitempty"`
+	CreatedAt    time.Time  `json:"createdAt"`
+
+	// CreatedBy Who performed an action. The name is the one recorded at the time.
+	CreatedBy      *Actor             `json:"createdBy,omitempty"`
+	DegradedReason *string            `json:"degradedReason,omitempty"`
+	FailureCount   int                `json:"failureCount"`
+	ID             openapi_types.UUID `json:"id"`
+	Manifest       ExtensionManifest  `json:"manifest"`
+	PackageID      string             `json:"packageId"`
+
+	// PendingApprovals Requests waiting for a person's decision.
+	PendingApprovals int `json:"pendingApprovals"`
+
+	// PendingVersion The requested version waiting in update_pending.
+	PendingVersion   *string             `json:"pendingVersion,omitempty"`
+	PendingVersionID *openapi_types.UUID `json:"pendingVersionId,omitempty"`
+
+	// PreviousVersion The version a rollback would return to unless another is named.
+	PreviousVersion   *string             `json:"previousVersion,omitempty"`
+	PreviousVersionID *openapi_types.UUID `json:"previousVersionId,omitempty"`
+
+	// Revision The revision to send with the next change.
+	Revision int64              `json:"revision"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
+
+	// Settings Non-secret settings of the running version. Secret values never appear here.
+	Settings  map[string]any           `json:"settings"`
+	State     ExtensionActivationState `json:"state"`
+	UpdatedAt time.Time                `json:"updatedAt"`
+
+	// Version The running package version.
+	Version   string             `json:"version"`
+	VersionID openapi_types.UUID `json:"versionId"`
+}
+
+// ExtensionActivationCreate defines model for ExtensionActivationCreate.
+type ExtensionActivationCreate struct {
+	// PackageID The installed plugin identity, such as `acme/server-status`.
+	PackageID string `json:"packageId"`
+
+	// ScopeID The scope where the plugin applies, defaulting to the workspace root.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// Version An installed version; absent selects the highest compatible installed version.
+	Version *string `json:"version,omitempty"`
+}
+
+// ExtensionActivationPage defines model for ExtensionActivationPage.
+type ExtensionActivationPage struct {
+	Items      []ExtensionActivation `json:"items"`
+	NextCursor *string               `json:"nextCursor,omitempty"`
+}
+
+// ExtensionActivationRetry defines model for ExtensionActivationRetry.
+type ExtensionActivationRetry struct {
+	Revision int64 `json:"revision"`
+}
+
+// ExtensionActivationRollback defines model for ExtensionActivationRollback.
+type ExtensionActivationRollback struct {
+	Revision int64 `json:"revision"`
+
+	// Version A version this activation previously ran; absent means the previous version.
+	Version *string `json:"version,omitempty"`
+}
+
+// ExtensionActivationSettings defines model for ExtensionActivationSettings.
+type ExtensionActivationSettings struct {
+	ActivationID openapi_types.UUID `json:"activationId"`
+	Revision     int64              `json:"revision"`
+
+	// SecretSet For each secret setting, whether a value is stored.
+	SecretSet map[string]bool `json:"secretSet"`
+
+	// Values Non-secret values, with manifest defaults applied.
+	Values map[string]any `json:"values"`
+}
+
+// ExtensionActivationSettingsPut defines model for ExtensionActivationSettingsPut.
+type ExtensionActivationSettingsPut struct {
+	Revision int64 `json:"revision"`
+
+	// Values Typed setting values to change. Omitted keys remain, and `null` removes a key.
+	Values map[string]any `json:"values"`
+}
+
+// ExtensionActivationState defines model for ExtensionActivationState.
+type ExtensionActivationState string
+
+// ExtensionActivationTargetState defines model for ExtensionActivationTargetState.
+type ExtensionActivationTargetState string
+
+// ExtensionActivationUpdate defines model for ExtensionActivationUpdate.
+type ExtensionActivationUpdate struct {
+	Revision int64 `json:"revision"`
+
+	// Settings Typed setting values to change, validated like the settings endpoint. `null` removes a key.
+	Settings *map[string]any                 `json:"settings,omitempty"`
+	State    *ExtensionActivationTargetState `json:"state,omitempty"`
+}
+
+// ExtensionActivationVersionUpdate defines model for ExtensionActivationVersionUpdate.
+type ExtensionActivationVersionUpdate struct {
+	Revision int64 `json:"revision"`
+
+	// Version An installed version; absent selects the highest compatible installed version.
+	Version *string `json:"version,omitempty"`
+}
+
 // ExtensionActiveTheme defines model for ExtensionActiveTheme.
 type ExtensionActiveTheme struct {
-	CSS        *string            `json:"css,omitempty"`
+	CSS *string `json:"css,omitempty"`
+
+	// CSSURL The validated stylesheet at the package's immutable address, when it has one.
+	CSSURL     *string            `json:"cssUrl,omitempty"`
 	Dark       map[string]string  `json:"dark"`
 	Digest     string             `json:"digest"`
 	Light      map[string]string  `json:"light"`
@@ -8140,6 +8396,63 @@ type ExtensionActiveTheme struct {
 	VersionID  openapi_types.UUID `json:"versionId"`
 }
 
+// ExtensionApproval defines model for ExtensionApproval.
+type ExtensionApproval struct {
+	ActivationID openapi_types.UUID `json:"activationId"`
+	DecidedAt    *time.Time         `json:"decidedAt,omitempty"`
+
+	// DecidedBy Who performed an action. The name is the one recorded at the time.
+	DecidedBy          *Actor                 `json:"decidedBy,omitempty"`
+	ID                 openapi_types.UUID     `json:"id"`
+	Kind               ExtensionApprovalKind  `json:"kind"`
+	Reason             *string                `json:"reason,omitempty"`
+	RequestedAt        time.Time              `json:"requestedAt"`
+	RequestedVersion   string                 `json:"requestedVersion"`
+	RequestedVersionID openapi_types.UUID     `json:"requestedVersionId"`
+	State              ExtensionApprovalState `json:"state"`
+
+	// Value A permission name, host, event pattern, schedule JSON, or storage byte count.
+	Value string `json:"value"`
+}
+
+// ExtensionApprovalDecision defines model for ExtensionApprovalDecision.
+type ExtensionApprovalDecision struct {
+	Decision ExtensionApprovalDecisionValue `json:"decision"`
+	Reason   *string                        `json:"reason,omitempty"`
+	Revision int64                          `json:"revision"`
+}
+
+// ExtensionApprovalDecisionValue defines model for ExtensionApprovalDecisionValue.
+type ExtensionApprovalDecisionValue string
+
+// ExtensionApprovalKind defines model for ExtensionApprovalKind.
+type ExtensionApprovalKind string
+
+// ExtensionApprovalList defines model for ExtensionApprovalList.
+type ExtensionApprovalList struct {
+	Items []ExtensionApproval `json:"items"`
+}
+
+// ExtensionApprovalState defines model for ExtensionApprovalState.
+type ExtensionApprovalState string
+
+// ExtensionAvailablePlugin defines model for ExtensionAvailablePlugin.
+type ExtensionAvailablePlugin struct {
+	Compatible  bool                    `json:"compatible"`
+	Description string                  `json:"description"`
+	Manifest    ExtensionManifest       `json:"manifest"`
+	Name        string                  `json:"name"`
+	PackageID   string                  `json:"packageId"`
+	Requests    ExtensionRequestSummary `json:"requests"`
+	Version     string                  `json:"version"`
+	VersionID   openapi_types.UUID      `json:"versionId"`
+}
+
+// ExtensionAvailablePluginList defines model for ExtensionAvailablePluginList.
+type ExtensionAvailablePluginList struct {
+	Items []ExtensionAvailablePlugin `json:"items"`
+}
+
 // ExtensionBlocker defines model for ExtensionBlocker.
 type ExtensionBlocker struct {
 	// Code Stable, such as `unsigned_confirmation_required`, `signature_required`, `runtime_incompatible`, `dependency_missing`, `dependency_conflict`, or `version_immutable`.
@@ -8148,6 +8461,12 @@ type ExtensionBlocker struct {
 	Field      *string                `json:"field,omitempty"`
 	Message    string                 `json:"message"`
 	Uses       *[]ExtensionVersionUse `json:"uses,omitempty"`
+}
+
+// ExtensionCSSProblem defines model for ExtensionCSSProblem.
+type ExtensionCSSProblem struct {
+	Line    int    `json:"line"`
+	Message string `json:"message"`
 }
 
 // ExtensionCompatibility defines model for ExtensionCompatibility.
@@ -8219,6 +8538,24 @@ type ExtensionInspection struct {
 // ExtensionKind defines model for ExtensionKind.
 type ExtensionKind string
 
+// ExtensionLog defines model for ExtensionLog.
+type ExtensionLog struct {
+	At           time.Time           `json:"at"`
+	ID           int64               `json:"id"`
+	InvocationID *openapi_types.UUID `json:"invocationId,omitempty"`
+	Level        ExtensionLogLevel   `json:"level"`
+	Message      string              `json:"message"`
+}
+
+// ExtensionLogLevel defines model for ExtensionLogLevel.
+type ExtensionLogLevel string
+
+// ExtensionLogPage defines model for ExtensionLogPage.
+type ExtensionLogPage struct {
+	Items      []ExtensionLog `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
+}
+
 // ExtensionManifest defines model for ExtensionManifest.
 type ExtensionManifest struct {
 	API          string                        `json:"api"`
@@ -8262,7 +8599,9 @@ type ExtensionPackagePage struct {
 
 // ExtensionPackageVersion defines model for ExtensionPackageVersion.
 type ExtensionPackageVersion struct {
-	CreatedAt time.Time `json:"createdAt"`
+	// Compatibility Whether this server accepts the version's runtime range.
+	Compatibility *ExtensionCompatibility `json:"compatibility,omitempty"`
+	CreatedAt     time.Time               `json:"createdAt"`
 
 	// CreatedBy Who performed an action. The name is the one recorded at the time.
 	CreatedBy     *Actor                       `json:"createdBy,omitempty"`
@@ -8318,6 +8657,24 @@ type ExtensionPublisherKeyCreate struct {
 type ExtensionPublisherKeyPage struct {
 	Items      []ExtensionPublisherKey `json:"items"`
 	NextCursor *string                 `json:"nextCursor,omitempty"`
+}
+
+// ExtensionRequest Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body.
+type ExtensionRequest struct {
+	// Body The JSON body of the dispatched operation or backend call.
+	Body        any             `json:"body,omitempty"`
+	Method      *string         `json:"method,omitempty"`
+	OperationID *string         `json:"operationId,omitempty"`
+	Parameters  *map[string]any `json:"parameters,omitempty"`
+
+	// Params Backend method parameters.
+	Params any `json:"params,omitempty"`
+}
+
+// ExtensionRequestReply defines model for ExtensionRequestReply.
+type ExtensionRequestReply struct {
+	// Result The JSON result returned by the plugin backend or dispatched operation.
+	Result any `json:"result"`
 }
 
 // ExtensionRequestSummary defines model for ExtensionRequestSummary.
@@ -8429,6 +8786,9 @@ type ExtensionTheme struct {
 	// CSS Validated CSS with package references rewritten to the package path.
 	CSS *string `json:"css,omitempty"`
 
+	// CSSURL The validated stylesheet at the package's immutable address, when it has one.
+	CSSURL *string `json:"cssUrl,omitempty"`
+
 	// Custom Whether this version belongs to local/custom-theme.
 	Custom      bool              `json:"custom"`
 	Dark        map[string]string `json:"dark"`
@@ -8470,6 +8830,14 @@ type ExtensionThemeTokens struct {
 	Light map[string]string `json:"light"`
 }
 
+// ExtensionThemeValidation defines model for ExtensionThemeValidation.
+type ExtensionThemeValidation struct {
+	// CSS Rewritten CSS that a preview may use, present when the CSS is valid.
+	CSS      *string               `json:"css,omitempty"`
+	Problems []ExtensionCSSProblem `json:"problems"`
+	Valid    bool                  `json:"valid"`
+}
+
 // ExtensionVersionUse defines model for ExtensionVersionUse.
 type ExtensionVersionUse struct {
 	Detail *string             `json:"detail,omitempty"`
@@ -8478,6 +8846,9 @@ type ExtensionVersionUse struct {
 	// Kind Such as `activation`, `dependency`, or `active_theme`.
 	Kind string `json:"kind"`
 	Name string `json:"name"`
+
+	// Version The package version this use refers to, when known.
+	Version *string `json:"version,omitempty"`
 }
 
 // FileChange The result of a change to live files. Every change needs `file.write` and is audited with its paths before the agent receives it. A change to a file that the active release owns fails with `path_managed` unless the request sets `managed`. That also needs `config.write`, fails with `approval_required` where a policy demands an approval, and is reported as drift until a deployment replaces it. A change waits up to 5 seconds for a running deployment and then fails with `instance_busy`.
@@ -15451,6 +15822,34 @@ type StreamEventsParams struct {
 	LastEventID *string `json:"Last-Event-ID,omitempty"`
 }
 
+// ListExtensionActivationsParams defines parameters for ListExtensionActivations.
+type ListExtensionActivationsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Return only activations that apply at this scope or, with instanceId, at its instance.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// InstanceID Return only activations that apply at this instance's application scope.
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+}
+
+// RemoveExtensionActivationParams defines parameters for RemoveExtensionActivation.
+type RemoveExtensionActivationParams struct {
+	DeleteStorage *bool `form:"deleteStorage,omitempty" json:"deleteStorage,omitempty"`
+	Revision      int   `form:"revision" json:"revision"`
+}
+
+// ListExtensionLogsParams defines parameters for ListExtensionLogs.
+type ListExtensionLogsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListFileJobsParams defines parameters for ListFileJobs.
 type ListFileJobsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -16401,6 +16800,9 @@ type SetExtensionStateJSONRequestBody = ExtensionStatePut
 // CreateCustomThemeJSONRequestBody defines body for CreateCustomTheme for application/json ContentType.
 type CreateCustomThemeJSONRequestBody = ExtensionCustomTheme
 
+// ValidateCustomThemeJSONRequestBody defines body for ValidateCustomTheme for application/json ContentType.
+type ValidateCustomThemeJSONRequestBody = ExtensionCustomTheme
+
 // ActivateExtensionThemeJSONRequestBody defines body for ActivateExtensionTheme for application/json ContentType.
 type ActivateExtensionThemeJSONRequestBody = ExtensionThemeActivate
 
@@ -16607,6 +17009,30 @@ type CreateEnvironmentJSONRequestBody = EnvironmentCreate
 
 // UpdateEnvironmentJSONRequestBody defines body for UpdateEnvironment for application/json ContentType.
 type UpdateEnvironmentJSONRequestBody = EnvironmentUpdate
+
+// CreateExtensionActivationJSONRequestBody defines body for CreateExtensionActivation for application/json ContentType.
+type CreateExtensionActivationJSONRequestBody = ExtensionActivationCreate
+
+// UpdateExtensionActivationJSONRequestBody defines body for UpdateExtensionActivation for application/json ContentType.
+type UpdateExtensionActivationJSONRequestBody = ExtensionActivationUpdate
+
+// DecideExtensionApprovalJSONRequestBody defines body for DecideExtensionApproval for application/json ContentType.
+type DecideExtensionApprovalJSONRequestBody = ExtensionApprovalDecision
+
+// CreateExtensionActivationRequestJSONRequestBody defines body for CreateExtensionActivationRequest for application/json ContentType.
+type CreateExtensionActivationRequestJSONRequestBody = ExtensionRequest
+
+// RetryExtensionActivationJSONRequestBody defines body for RetryExtensionActivation for application/json ContentType.
+type RetryExtensionActivationJSONRequestBody = ExtensionActivationRetry
+
+// RollbackExtensionActivationJSONRequestBody defines body for RollbackExtensionActivation for application/json ContentType.
+type RollbackExtensionActivationJSONRequestBody = ExtensionActivationRollback
+
+// PutExtensionActivationSettingsJSONRequestBody defines body for PutExtensionActivationSettings for application/json ContentType.
+type PutExtensionActivationSettingsJSONRequestBody = ExtensionActivationSettingsPut
+
+// UpdateExtensionActivationVersionJSONRequestBody defines body for UpdateExtensionActivationVersion for application/json ContentType.
+type UpdateExtensionActivationVersionJSONRequestBody = ExtensionActivationVersionUpdate
 
 // CreateGrantJSONRequestBody defines body for CreateGrant for application/json ContentType.
 type CreateGrantJSONRequestBody = GrantCreate
@@ -16986,6 +17412,9 @@ type ServerInterface interface {
 	// CreateCustomTheme Create an immutable version of the local custom theme.
 	// (POST /extensions/themes/custom)
 	CreateCustomTheme(w http.ResponseWriter, r *http.Request)
+	// ValidateCustomTheme Validate custom theme CSS without saving it.
+	// (POST /extensions/themes/validate)
+	ValidateCustomTheme(w http.ResponseWriter, r *http.Request)
 	// ActivateExtensionTheme Make one installed theme version active for the installation.
 	// (POST /extensions/themes/{versionId}/activate)
 	ActivateExtensionTheme(w http.ResponseWriter, r *http.Request, versionID openapi_types.UUID)
@@ -17571,6 +18000,51 @@ type ServerInterface interface {
 	// StreamEvents Stream changes as server-sent events.
 	// (GET /workspaces/{workspaceId}/events)
 	StreamEvents(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params StreamEventsParams)
+	// ListExtensionActivations List plugin activations in the workspace, or those that apply at a scope or instance.
+	// (GET /workspaces/{workspaceId}/extensions/activations)
+	ListExtensionActivations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListExtensionActivationsParams)
+	// CreateExtensionActivation Activate an installed plugin in the workspace.
+	// (POST /workspaces/{workspaceId}/extensions/activations)
+	CreateExtensionActivation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// RemoveExtensionActivation Remove an activation, keeping or discarding its plugin storage.
+	// (DELETE /workspaces/{workspaceId}/extensions/activations/{activationId})
+	RemoveExtensionActivation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID, params RemoveExtensionActivationParams)
+	// GetExtensionActivation Read one activation with its running manifest and state.
+	// (GET /workspaces/{workspaceId}/extensions/activations/{activationId})
+	GetExtensionActivation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
+	// UpdateExtensionActivation Update activation settings or configuration, including deactivation and reactivation.
+	// (PATCH /workspaces/{workspaceId}/extensions/activations/{activationId})
+	UpdateExtensionActivation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
+	// ListExtensionApprovals List every requested permission, host, event, schedule, and storage amount of an activation.
+	// (GET /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals)
+	ListExtensionApprovals(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
+	// DecideExtensionApproval Approve, reject, or withdraw one request of an activation.
+	// (POST /workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId})
+	DecideExtensionApproval(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID, approvalID openapi_types.UUID)
+	// ListExtensionLogs Read an activation's recent log lines, newest first.
+	// (GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs)
+	ListExtensionLogs(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID, params ListExtensionLogsParams)
+	// CreateExtensionActivationRequest Call a plugin backend or a public API operation for an activation.
+	// (POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests)
+	CreateExtensionActivationRequest(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
+	// RetryExtensionActivation Close a degraded activation's circuit and let it run again.
+	// (POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry)
+	RetryExtensionActivation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
+	// RollbackExtensionActivation Return an activation to a previously approved version.
+	// (POST /workspaces/{workspaceId}/extensions/activations/{activationId}/rollback)
+	RollbackExtensionActivation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
+	// GetExtensionActivationSettings Read an activation's settings without secret values.
+	// (GET /workspaces/{workspaceId}/extensions/activations/{activationId}/settings)
+	GetExtensionActivationSettings(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
+	// PutExtensionActivationSettings Validate and store an activation's settings.
+	// (PUT /workspaces/{workspaceId}/extensions/activations/{activationId}/settings)
+	PutExtensionActivationSettings(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
+	// UpdateExtensionActivationVersion Switch an activation to another installed version of its plugin.
+	// (POST /workspaces/{workspaceId}/extensions/activations/{activationId}/update)
+	UpdateExtensionActivationVersion(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
+	// ListAvailablePlugins List installed plugins that the workspace can activate.
+	// (GET /workspaces/{workspaceId}/extensions/available)
+	ListAvailablePlugins(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// ListFileJobs List file jobs, newest first.
 	// (GET /workspaces/{workspaceId}/file-jobs)
 	ListFileJobs(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListFileJobsParams)
@@ -19395,6 +19869,20 @@ func (siw *ServerInterfaceWrapper) CreateCustomTheme(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateCustomTheme(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ValidateCustomTheme operation middleware
+func (siw *ServerInterfaceWrapper) ValidateCustomTheme(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ValidateCustomTheme(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27470,6 +27958,626 @@ func (siw *ServerInterfaceWrapper) StreamEvents(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StreamEvents(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExtensionActivations operation middleware
+func (siw *ServerInterfaceWrapper) ListExtensionActivations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListExtensionActivationsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExtensionActivations(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateExtensionActivation operation middleware
+func (siw *ServerInterfaceWrapper) CreateExtensionActivation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateExtensionActivation(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveExtensionActivation operation middleware
+func (siw *ServerInterfaceWrapper) RemoveExtensionActivation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveExtensionActivationParams
+
+	// ------------- Optional query parameter "deleteStorage" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "deleteStorage", r.URL.Query(), &params.DeleteStorage, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "deleteStorage"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deleteStorage", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "revision" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "revision", r.URL.Query(), &params.Revision, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "revision"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "revision", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveExtensionActivation(w, r, workspaceID, activationID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetExtensionActivation operation middleware
+func (siw *ServerInterfaceWrapper) GetExtensionActivation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetExtensionActivation(w, r, workspaceID, activationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateExtensionActivation operation middleware
+func (siw *ServerInterfaceWrapper) UpdateExtensionActivation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateExtensionActivation(w, r, workspaceID, activationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExtensionApprovals operation middleware
+func (siw *ServerInterfaceWrapper) ListExtensionApprovals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExtensionApprovals(w, r, workspaceID, activationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideExtensionApproval operation middleware
+func (siw *ServerInterfaceWrapper) DecideExtensionApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "approvalId" -------------
+	var approvalID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "approvalId", r.PathValue("approvalId"), &approvalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "approvalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideExtensionApproval(w, r, workspaceID, activationID, approvalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListExtensionLogs operation middleware
+func (siw *ServerInterfaceWrapper) ListExtensionLogs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListExtensionLogsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListExtensionLogs(w, r, workspaceID, activationID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateExtensionActivationRequest operation middleware
+func (siw *ServerInterfaceWrapper) CreateExtensionActivationRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateExtensionActivationRequest(w, r, workspaceID, activationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryExtensionActivation operation middleware
+func (siw *ServerInterfaceWrapper) RetryExtensionActivation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryExtensionActivation(w, r, workspaceID, activationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RollbackExtensionActivation operation middleware
+func (siw *ServerInterfaceWrapper) RollbackExtensionActivation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RollbackExtensionActivation(w, r, workspaceID, activationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetExtensionActivationSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetExtensionActivationSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetExtensionActivationSettings(w, r, workspaceID, activationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutExtensionActivationSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutExtensionActivationSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutExtensionActivationSettings(w, r, workspaceID, activationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateExtensionActivationVersion operation middleware
+func (siw *ServerInterfaceWrapper) UpdateExtensionActivationVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateExtensionActivationVersion(w, r, workspaceID, activationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAvailablePlugins operation middleware
+func (siw *ServerInterfaceWrapper) ListAvailablePlugins(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAvailablePlugins(w, r, workspaceID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39975,12 +41083,28 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/extensions/publisher-keys/{keyId}", wrapper.RemoveExtensionPublisherKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/themes", wrapper.ListExtensionThemes)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/extensions/themes/active", wrapper.DeactivateExtensionTheme)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/themes/validate", wrapper.ValidateCustomTheme)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/themes/{versionId}/activate", wrapper.ActivateExtensionTheme)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/extensions/themes/custom", wrapper.CreateCustomTheme)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/themes/{versionId}/export", wrapper.ExportExtensionTheme)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/theme/active", wrapper.GetActiveTheme)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/state", wrapper.GetExtensionState)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/extensions/state", wrapper.SetExtensionState)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/available", wrapper.ListAvailablePlugins)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations", wrapper.ListExtensionActivations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations", wrapper.CreateExtensionActivation)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}", wrapper.RemoveExtensionActivation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}", wrapper.GetExtensionActivation)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}", wrapper.UpdateExtensionActivation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/update", wrapper.UpdateExtensionActivationVersion)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/rollback", wrapper.RollbackExtensionActivation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/retry", wrapper.RetryExtensionActivation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/approvals", wrapper.ListExtensionApprovals)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId}", wrapper.DecideExtensionApproval)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/settings", wrapper.GetExtensionActivationSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/settings", wrapper.PutExtensionActivationSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/logs", wrapper.ListExtensionLogs)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/requests", wrapper.CreateExtensionActivationRequest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files", wrapper.ListDiscoveredFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files/{fileId}/content", wrapper.GetDiscoveredContent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/inventories", wrapper.ListInventories)

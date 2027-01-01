@@ -1,6 +1,7 @@
 import type {Page, Route} from "@playwright/test";
 
 import {accessOverview, accessSelf, accessSummary} from "./access-fixtures";
+import * as ext from "./extension-fixtures";
 import * as data from "./fixtures";
 import {uuid} from "./fixtures";
 import {importProfiles, importSources, importTest} from "./import-fixtures";
@@ -78,6 +79,11 @@ const INSTALLATION: Readonly<Record<string, unknown>> = {
     "identity-providers": {items: data.providers},
     users: page(data.accounts),
     "master-keys": data.masterKeys,
+    "extensions/theme/active": refuse(404, "not_found", "No theme is active."),
+    "extensions/packages": page([]),
+    "extensions/themes": page([]),
+    "extensions/publisher-keys": page([]),
+    "extensions/state": ext.EXTENSION_STATE,
     ...UPDATE_ENDPOINTS,
 };
 
@@ -530,6 +536,12 @@ export async function serve(target: Page, overrides: Overrides = {}): Promise<vo
     if (!Object.keys(overrides).some(key => key.endsWith("/console/stream"))) {
         await openConsole(target);
     }
+
+    await target.route("**/extensions/*/theme.css", route => route.fulfill({
+        status: 200,
+        contentType: "text/css",
+        body: "",
+    }));
 
     await target.route("**/api/v1/**", async route => {
         const address = new URL(route.request().url());
