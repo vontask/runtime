@@ -216,12 +216,6 @@ func (handler *Handler) CreateDataImport(
 		return
 	}
 
-	if err := checkIntake(body); err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
 	var created intakeRecord
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
@@ -292,6 +286,11 @@ func (handler *Handler) openIntake(
 	machine := access.Request{Workspace: workspace, Permission: access.AgentManage}
 
 	if err := access.Require(ctx, tx, machine); err != nil {
+		return intakeRecord{}, err
+	}
+
+	// What the request contains is judged only for somebody who may import into the instance.
+	if err := checkIntake(body); err != nil {
 		return intakeRecord{}, err
 	}
 
@@ -527,7 +526,7 @@ func (handler *Handler) CopyDataImport(
 	workspaceID generated.WorkspaceID,
 	importID generated.DataImportPath,
 ) {
-	handler.continueImport(w, r, workspaceID, importID, protocol.PassCopy)
+	handler.continueImport(w, r, workspaceID, importID, protocol.PassCopy, true)
 }
 
 func (handler *Handler) FinishDataImport(
@@ -544,24 +543,18 @@ func (handler *Handler) FinishDataImport(
 		return
 	}
 
-	if !body.SourceStopped {
-		httpapi.Fail(w, r, fault.Unprocessable(
-			"source_unconfirmed", "Confirm that nothing uses the source any more. Runtime cannot check that by itself.",
-		))
-
-		return
-	}
-
-	handler.continueImport(w, r, workspaceID, importID, protocol.PassFinal)
+	handler.continueImport(w, r, workspaceID, importID, protocol.PassFinal, body.SourceStopped)
 }
 
-// continueImport queues another pass. Asking for the pass that is already under way changes nothing.
+// continueImport queues another pass. Asking for the pass that is already under way changes nothing. An unconfirmed pass
+// is refused, but only once the caller is known to have access to the import.
 func (handler *Handler) continueImport(
 	w http.ResponseWriter,
 	r *http.Request,
 	workspace uuid.UUID,
 	id uuid.UUID,
 	pass protocol.Pass,
+	confirmed bool,
 ) {
 	ctx := r.Context()
 	state, action := generated.DataImportStateCopying, "instance.import_continued"
@@ -579,6 +572,13 @@ func (handler *Handler) continueImport(
 
 		if err != nil {
 			return err
+		}
+
+		if !confirmed {
+			return fault.Unprocessable(
+				"source_unconfirmed",
+				"Confirm that nothing uses the source any more. Runtime cannot check that by itself.",
+			)
 		}
 
 		result = found

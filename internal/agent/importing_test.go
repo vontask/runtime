@@ -293,6 +293,32 @@ func TestImportRootsAreChecked(t *testing.T) {
 	}
 }
 
+func TestImportRefusesAnOwnerItCannotAssign(t *testing.T) {
+	for _, test := range []struct {
+		user      string
+		requested bool
+		refused   bool
+	}{
+		{"0", false, false}, {"0:0", false, false}, {"1001", false, false}, {"1001:5", false, false},
+		{"1000:1000", false, true}, {"1001", true, false}, {"1001:121", true, false}, {"1001:5", true, true},
+		{"0:0", true, true}, {"1000", true, true},
+	} {
+		if err := checkOwner(test.user, test.requested, 1001, 121); (err != nil) != test.refused {
+			t.Errorf("user %s, requested %v: %v", test.user, test.requested, err)
+		}
+	}
+	if os.Geteuid() <= 0 {
+		return
+	}
+	r, source, _ := prepareImport(t)
+	other := func(request *protocol.Import) { request.Owner = fmt.Sprint(os.Geteuid() + 1) }
+	if result := r.settle(source.request("b1", protocol.PassCopy, other)); result.Code != codeUnassignable {
+		t.Errorf("import for another user = %+v", result)
+	}
+	// The refusal came before anything was blocked.
+	succeed(t, r.settle(protocol.Operation{ID: "b2", Kind: protocol.KindStart, Running: true}))
+}
+
 // A real container works on data that was copied while another system still wrote it.
 func TestDockerRunsOnImportedData(t *testing.T) {
 	source := newForeign(t)
@@ -300,12 +326,17 @@ func TestDockerRunsOnImportedData(t *testing.T) {
 	s.stop()
 	s.imports = []string{source.root}
 	s.launch()
+	// Only an agent that runs as root can give the copy to another user.
+	user := "1000:1000"
+	if self := os.Geteuid(); self > 0 {
+		user = fmt.Sprintf("%d:%d", self, os.Getegid())
+	}
 	// The application runs as an ordinary user, reads what was imported, and writes beside it.
 	const script = "sha256sum /data/world/level.dat /data/world/region/* /data/world/players/* >/data/world/sums && " +
 		"echo changed >>/data/world/level.dat; exec sleep 600"
 	deploy := protocol.Operation{
 		ID: "o1", InstanceID: s.instance, Kind: protocol.KindDeploy,
-		Release: s.script("r1", script, func(workload *release.Workload) { workload.User = "1000:1000" }),
+		Release: s.script("r1", script, func(workload *release.Workload) { workload.User = user }),
 	}
 	settle := func(operation protocol.Operation) protocol.Result {
 		t.Helper()

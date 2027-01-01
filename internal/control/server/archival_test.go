@@ -293,6 +293,9 @@ func TestScopeArchivalMigrationMovesBothWays(t *testing.T) {
 	succeed(t, yard.root, 204, remove, yard.erase(first, "arcade"), nil)
 	yard.archive(yard.group("Arcade", nil), object{})
 
+	// The workers of a running server lock the same tables in another order, which can end a migration in a deadlock.
+	yard.control.Stop()
+
 	move := openMigrations(t, yard.control.Pool)
 
 	move(before, false)
@@ -305,7 +308,9 @@ func TestScopeArchivalMigrationMovesBothWays(t *testing.T) {
 
 	move(after, true)
 
-	if found := yard.paths(""); len(found) != 4 {
-		t.Errorf("after another upgrade the scopes are %q", found)
+	const active = "SELECT count(*) FROM scopes WHERE parent_id IS NOT NULL AND archived_at IS NULL"
+
+	if found := count(t, yard.control, active); found != 4 {
+		t.Errorf("after another upgrade %d scopes are active, want 4", found)
 	}
 }

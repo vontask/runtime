@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +34,8 @@ const (
 	codeCrowded = "data_occupied"
 
 	codeOwnerless = "owner_unknown"
+
+	codeUnassignable = "owner_unassignable"
 
 	codeReceived = "import_completed"
 
@@ -431,9 +434,12 @@ func checkVacancy(location string, claims map[string]bool, replace bool) error {
 }
 
 // identify returns the user that the application runs as, in the form that the tree expects. It is empty for an agent
-// that cannot assign owners.
+// that cannot assign owners, which only accepts an application that can use the agent's own files.
 func (task *errand) identify(request *protocol.Import, workload release.Workload, location string) (string, error) {
-	if os.Geteuid() != 0 {
+	self := os.Geteuid()
+
+	// The user is negative on Windows, where files have no numeric owner.
+	if self < 0 {
 		return "", nil
 	}
 
@@ -470,12 +476,34 @@ func (task *errand) identify(request *protocol.Import, workload release.Workload
 		))
 	}
 
+	if self > 0 {
+		return "", checkOwner(user, request.Owner != "", self, os.Getegid())
+	}
+
 	// Docker runs a bare user number in the root group unless the image lists another one.
 	if !strings.Contains(user, ":") {
 		user += ":0"
 	}
 
 	return user, nil
+}
+
+// checkOwner refuses a copy whose application could not write to it, because an agent without root leaves every file to
+// itself. A container that runs as root can use them too. An owner that the request names has to match exactly.
+func checkOwner(user string, requested bool, self int, circle int) error {
+	name, group, grouped := strings.Cut(user, ":")
+
+	if !requested && isRoot(user) {
+		return nil
+	}
+
+	if name == strconv.Itoa(self) && (!requested || !grouped || group == strconv.Itoa(circle)) {
+		return nil
+	}
+
+	return fail(codeUnassignable, fmt.Errorf(
+		"the agent runs as user %d and only root can give files to %s, so run the agent as root", self, user,
+	))
 }
 
 // sieve decides which entries of the source stay behind.
