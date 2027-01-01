@@ -19,6 +19,7 @@ interface Area {
         | "/$workspace/backups"
         | "/$workspace/transfers"
         | "/$workspace/activity"
+        | "/$workspace/extensions"
         | "/$workspace/access"
         | "/$workspace/settings";
     readonly icon: IconName;
@@ -65,6 +66,7 @@ export const AREAS: readonly Area[] = [
     {to: "/$workspace/backups", icon: "archive", label: "Backups", needs: "backup.read"},
     {to: "/$workspace/transfers", icon: "transfer", label: "Transfers"},
     {to: "/$workspace/activity", icon: "activity", label: "Activity", needs: "audit.read"},
+    {to: "/$workspace/extensions", icon: "template", label: "Plugins", needs: "config.read", pages: ["extensions"]},
     {to: "/$workspace/access", icon: "member", label: "Access", needsAny: ["access.manage", "audit.read"]},
     {
         to: "/$workspace/settings", icon: "settings", label: "Settings",

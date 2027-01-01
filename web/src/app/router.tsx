@@ -37,6 +37,9 @@ import {ReleasePage} from "@/features/releases/release-page";
 import {ScopePage} from "@/features/scopes/scope-page";
 import {CredentialProvider} from "@/features/secrets/credential-gate";
 import {SecretsPage} from "@/features/secrets/secrets-page";
+import {ActivationDetailPage} from "@/features/extensions/activations/activation-detail-page";
+import {PluginManagementPage} from "@/features/extensions/activations/plugin-management-page";
+import {PluginPageRoute} from "@/features/extensions/placement/plugin-slot";
 import {SafeModeBanner} from "@/features/extensions/safe-mode-banner";
 import {InstancePage} from "@/features/sessions/instance-page";
 import {SettingsPage} from "@/features/settings/settings-page";
@@ -261,6 +264,9 @@ const pages = [
     createRoute({getParentRoute, path: "/activity/$view", component: ActivityPage}),
     createRoute({getParentRoute, path: "/access", component: AccessPage}),
     createRoute({getParentRoute, path: "/access/$view", component: AccessPage}),
+    createRoute({getParentRoute, path: "/extensions", component: PluginManagementPage}),
+    createRoute({getParentRoute, path: "/extensions/$activationId", component: ActivationDetailPage}),
+    createRoute({getParentRoute, path: "/extensions/pages/$activationId/$pointId", component: PluginPageRoute}),
     createRoute({getParentRoute, path: "/settings", component: SettingsPage}),
     createRoute({getParentRoute, path: "/settings/$section", component: SettingsPage}),
     createRoute({getParentRoute, path: "/updates/$runId", component: RunPage}),

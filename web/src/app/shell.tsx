@@ -6,6 +6,8 @@ import type {ReactElement} from "react";
 import {BrandLogo, BrandMark} from "@/features/branding/brand-image";
 import {useBranding} from "@/features/branding/branding";
 import {DraftBar} from "@/features/drafts/draft-bar";
+import {usePluginPageEntries} from "@/features/extensions/placement/plugin-slot";
+import {pointIcon} from "@/features/extensions/placement/placement-text";
 import {SafeModeBanner} from "@/features/extensions/safe-mode-banner";
 import {PreviewBar} from "@/features/extensions/theme/preview-bar";
 import {useUndecided, writeCount, type Undecided} from "@/features/loop/loop-use";
@@ -29,8 +31,9 @@ interface NavigationProps {
 }
 
 function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
-    const {slug, holds} = useWorkspace();
+    const {slug, holds, tree} = useWorkspace();
     const undecided: Undecided | undefined = useUndecided();
+    const pluginPages = usePluginPageEntries(tree.root?.scope.id);
     const page: string = useRouterState({select: ({location}) => location.pathname.split("/")[2] ?? ""});
 
     const shape: string = wide
@@ -56,6 +59,24 @@ function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
                     {area.label === "Loop" && undecided !== undefined && undecided.count > 0 && (
                         <CountBadge undecided={undecided} wide={wide} />
                     )}
+                </Link>
+            ))}
+            {pluginPages.map(({placement, label}) => (
+                <Link
+                    key={`${placement.activation.id}:${placement.point.id}`}
+                    to="/$workspace/extensions/pages/$activationId/$pointId"
+                    params={{
+                        workspace: slug,
+                        activationId: placement.activation.id,
+                        pointId: placement.point.id,
+                    }}
+                    search={previous => ({env: previous.env})}
+                    onClick={onOpen}
+                    aria-label={`${label} (plugin ${placement.activation.manifest.name})`}
+                    className={`${shape} text-rail-mute -outline-offset-2 outline-rail-ink hover:text-rail-ink data-[status=active]:bg-rail-lift data-[status=active]:text-rail-ink`}
+                >
+                    <Icon name={pointIcon(placement.point.icon)} size={wide ? 16 : 18} />
+                    <span className="max-w-full truncate">{label}</span>
                 </Link>
             ))}
         </nav>
