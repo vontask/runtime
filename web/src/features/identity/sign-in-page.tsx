@@ -6,6 +6,7 @@ import type {ReactElement} from "react";
 import {api, isCode, unwrap, type Schema} from "@/api/client";
 import {challengeQuery, methodsQuery, principalQuery, setupQuery} from "@/api/queries";
 import {useBranding} from "@/features/branding/branding";
+import {useThemePreview} from "@/features/extensions/theme/theme-provider";
 import {Button} from "@/ui/button";
 import {Field, Input} from "@/ui/field";
 import {Failure, Refusal} from "@/ui/notice";
@@ -15,6 +16,7 @@ import {clearDeparture, explainArrival, readDeparture, readDestination, storeDep
 import {Frame} from "./frame";
 
 export function SignInPage(): ReactElement | null {
+    const {endPreview} = useThemePreview();
     const setup = useQuery(setupQuery);
     const methods = useQuery(methodsQuery);
     const {applicationName, signInMessage} = useBranding();
@@ -34,6 +36,10 @@ export function SignInPage(): ReactElement | null {
     const navigate = useNavigate();
     const pending: Schema<"SignInChallenge"> | undefined = challenge ?? (abandoned ? undefined : owed.data);
     const arrived: boolean = returning && principal.isSuccess;
+
+    useEffect(() => {
+        endPreview();
+    }, [endPreview]);
 
     function finish(): void {
         const destination: string = readDestination(departure ?? next);

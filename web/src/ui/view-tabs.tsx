@@ -1,5 +1,6 @@
 import {Link} from "@tanstack/react-router";
 import type {LinkProps} from "@tanstack/react-router";
+import {useEffect, useRef} from "react";
 import type {ReactElement} from "react";
 
 interface ViewTab {
@@ -16,8 +17,30 @@ interface TabsProps {
 
 /** Moves between the pages of one subject. These are links, so each page has an address. */
 export function ViewTabs({label, tabs}: TabsProps): ReactElement {
+    const navigation = useRef<HTMLElement>(null);
+    const selectedKey: string = tabs.find(tab => tab.selected)?.key ?? "";
+
+    useEffect(() => {
+        const container: HTMLElement | null = navigation.current;
+
+        const active: HTMLElement | null | undefined =
+            container?.querySelector<HTMLElement>('[aria-current="page"]');
+
+        if (container === null || active === undefined || active === null) {
+            return;
+        }
+
+        const centred: number = active.offsetLeft - (container.clientWidth - active.offsetWidth) / 2;
+
+        container.scrollLeft = Math.max(0, centred);
+    }, [selectedKey]);
+
     return (
-        <nav aria-label={label} className="mt-4 flex gap-6 overflow-x-auto border-b border-rule [scrollbar-width:none]">
+        <nav
+            ref={navigation}
+            aria-label={label}
+            className="mt-4 flex gap-6 overflow-x-auto border-b border-rule [scrollbar-width:none]"
+        >
             {tabs.map(({key, label: text, selected, link}) => (
                 <Link
                     key={key}
