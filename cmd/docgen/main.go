@@ -1,4 +1,5 @@
-// Command docgen renders the command-line reference from the cobra command definitions.
+// Command docgen renders the reference pages whose content has a source in the code: the command line from the cobra
+// command definitions, and permissions from the roles that the server uses.
 package main
 
 import (
@@ -21,10 +22,11 @@ const basePath = "/docs/runtime/reference/cli"
 func main() {
 	output := flag.String("out", "", "directory for the generated Markdown pages")
 	manifest := flag.String("manifest", "", "file for the command and flag manifest used by the checks")
+	reference := flag.String("reference", "", "directory for the other generated reference pages")
 	flag.Parse()
 
-	if *output == "" || *manifest == "" {
-		fmt.Fprintln(os.Stderr, "docgen: both -out and -manifest are required")
+	if *output == "" || *manifest == "" || *reference == "" {
+		fmt.Fprintln(os.Stderr, "docgen: -out, -manifest, and -reference are required")
 		os.Exit(2)
 	}
 
@@ -48,6 +50,10 @@ func main() {
 	}
 
 	if err := os.WriteFile(filepath.Join(*output, "index.md"), []byte(pages.String()), 0o644); err != nil {
+		fail(err)
+	}
+
+	if err := writePermissions(*reference); err != nil {
 		fail(err)
 	}
 

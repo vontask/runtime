@@ -31,6 +31,8 @@ run(
         "docs/src/content/docs/reference/cli",
         "-manifest",
         "docs/.generated/cli.json",
+        "-reference",
+        "docs/src/content/docs/reference",
     ],
     repoRoot,
 );

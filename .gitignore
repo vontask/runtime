@@ -21,5 +21,6 @@ node_modules/
 /docs/.astro/
 /docs/.generated/
 /docs/src/content/docs/reference/cli/
+/docs/src/content/docs/reference/permissions.md
 /docs/test-results/
 /docs/playwright-report/
