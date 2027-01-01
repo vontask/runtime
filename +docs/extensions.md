@@ -280,7 +280,10 @@ Every bridge message is `{"v": 1, "id": "<uuid>", "type": "<name>", ...}`. Host 
 `message`); and `error` with `code`, `message` and optional `retryable`. Frame to host messages are `ready`; `resize`
 with `height` from 120 to 4,000 pixels; `navigate` with a path beginning `/` that stays inside the dashboard; `toast`
 with `level` (`info`, `success`, `warning`, `error`) and bounded `message`; and `request` with `requestId`, either
-`operationId` with `parameters` and `body` or backend `method` and `params`, and an optional `idempotencyKey`.
+`operationId` with `parameters` and `body` or backend `method` and `params`, and an optional `idempotencyKey`. For a
+backend call, `method` names the HTTP method and path, such as `POST /notes`, and `params` is passed whole as the JSON
+body, or URL-encoded as the query for GET and DELETE; backend parameters are never interpreted as controls. Explicit
+`parameters` and `body` remain for public API operations.
 Navigation is normalised through repeated percent-decoding and URL resolution, and refused when it is protocol-relative,
 contains a backslash or control character, resolves to `/api` or `/extensions` in any letter case or after any
 encoded traversal, or exceeds 2,048 characters. The dashboard prefixes every toast with `Plugin <packageId>: ` so it
@@ -460,7 +463,10 @@ extensions are disabled or no theme is active. Package files are served only whi
 
 Workspace extension paths use the activation scope, which is the workspace root or a chosen scope inside it. Reads need
 `config.read` at that scope; management needs `scope.manage` at that scope; approving also requires the approver to
-hold every requested Runtime permission there.
+hold every requested Runtime permission there. Each activation response carries the running version's `digest`, which
+addresses its files, and `approvedPermissions`, the permissions approved for the running version rather than the
+manifest's requested list. The activation list also carries `extensionsEnabled` for every workspace member so plugin
+frames are not loaded while extensions are switched off.
 
 | Method and path | Permission | Audit action | Scope |
 | --- | --- | --- | --- |

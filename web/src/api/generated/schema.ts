@@ -16526,16 +16526,16 @@ export interface components {
             changedAt?: string;
             changedBy?: components["schemas"]["Actor"];
         };
-        /** @description Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body. */
+        /** @description Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. For a backend call, `method` names the HTTP method and path, such as `POST /notes`, and `params` is sent whole as the JSON body, or URL-encoded as the query for GET and DELETE. Backend parameters are never interpreted as request controls. */
         ExtensionRequest: {
             operationId?: string;
             parameters?: {
                 [key: string]: unknown;
             };
-            /** @description The JSON body of the dispatched operation or backend call. */
+            /** @description The JSON body of the dispatched API operation. */
             body?: unknown;
             method?: string;
-            /** @description Backend method parameters. */
+            /** @description Backend parameters, sent whole as the JSON body or query. */
             params?: unknown;
         };
         ExtensionRequestReply: {
@@ -16564,6 +16564,8 @@ export interface components {
             version: string;
             /** Format: uuid */
             versionId: string;
+            /** @description The digest of the running package version, for addressing its files. */
+            digest: string;
             /** @description The version a rollback would return to unless another is named. */
             previousVersion?: string;
             /** Format: uuid */
@@ -16587,6 +16589,8 @@ export interface components {
             circuitUntil?: string;
             degradedReason?: string;
             manifest: components["schemas"]["ExtensionManifest"];
+            /** @description Runtime permissions approved for the running version. */
+            approvedPermissions: string[];
             /** @description Requests waiting for a person's decision. */
             pendingApprovals: number;
             createdBy?: components["schemas"]["Actor"];
@@ -16598,6 +16602,8 @@ export interface components {
         ExtensionActivationPage: {
             items: components["schemas"]["ExtensionActivation"][];
             nextCursor?: string;
+            /** @description Whether extensions are effectively enabled for this server, so workspace members can avoid loading plugin frames while they are off. */
+            extensionsEnabled: boolean;
         };
         ExtensionActivationCreate: {
             /** @description The installed plugin identity, such as `acme/server-status`. */
