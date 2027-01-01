@@ -538,15 +538,13 @@ func explainUnmet(unmet []generated.Requirement) string {
 		return "Somebody who did not approve this must carry it out."
 	}
 
-	noun := "approvals"
+	wanted := "approvals that count"
 
 	if requirement.Approvals == 1 {
-		noun = "approval"
+		wanted = "approval that counts"
 	}
 
-	return fmt.Sprintf(
-		"This needs %d %s that count and has %d.", requirement.Approvals, noun, requirement.Received,
-	)
+	return fmt.Sprintf("This needs %d %s and has %d.", requirement.Approvals, wanted, requirement.Received)
 }
 
 // explainHold says what is missing and why an approval that was given no longer counts. Reviewers' names are part of the

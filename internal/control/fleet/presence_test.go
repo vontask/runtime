@@ -9,7 +9,7 @@ import (
 
 func TestSilentAgentsAreAnnouncedOnce(t *testing.T) {
 	world := newWorld(t)
-	tenant := world.tenant(t, "main")
+	tenant := world.tenant(t, "presence")
 	agent := tenant.enrol(t, "one", 1<<30)
 	revoked := tenant.enrol(t, "two", 1<<30)
 

@@ -62,6 +62,9 @@ func TestArchivingRetiresInstancesAndDeletingKeepsHistory(t *testing.T) {
 	succeed(t, yard.root, 200, put, draft+"/changes", object{
 		"scopeId": yard.near, "kind": "file", "path": "a.txt", "file": object{"text": "a"},
 	})
+	succeed(t, yard.root, 200, put, draft+"/changes", object{
+		"scopeId": yard.near, "kind": "workload", "path": "workload", "workload": object{"image": "app:1"},
+	})
 	succeed(t, yard.root, 201, post, draft+"/publish", object{})
 
 	release := create[generated.Release](t, yard.root, yard.prefix+"/releases", object{

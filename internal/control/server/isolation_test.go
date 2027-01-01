@@ -468,6 +468,9 @@ func (estate *estate) populate(t *testing.T, environment uuid.UUID) {
 	succeed(t, root, 200, put, prefix+"/drafts/"+draft.ID.String()+"/changes", object{
 		"scopeId": estate.near, "kind": "variable", "path": "hidden.variable", "variable": object{"literal": "hidden"},
 	})
+	succeed(t, root, 200, put, prefix+"/drafts/"+draft.ID.String()+"/changes", object{
+		"scopeId": estate.near, "kind": "workload", "path": "workload", "workload": object{"image": "app:1"},
+	})
 	succeed(t, root, 201, post, prefix+"/drafts/"+draft.ID.String()+"/publish", object{})
 
 	entries := read[generated.EntryPage](t, root, prefix+"/scopes/"+estate.near.String()+"/entries")
