@@ -90,6 +90,9 @@ A relocation never lets two machines run the same instance.
 7. The destination receives the `deploy` operation with the new generation, renders the release over the committed
    files and volumes, starts the application if it should run, and reports the result.
 
+The instance keeps its UUID and its [server UUID](domain-model.md#server-uuid). Values that depend on the machine, such
+as its address, location, and time zone, are resolved again by the deployment at the destination.
+
 Cancelling before the switch returns the source. The server cancels the active transfer, ends queued work, and if the
 stop had been queued, restores `desired_running` and queues a `start` operation at the unchanged source placement. A
 start clears the durable hold. An instance that an administrative hold reached meanwhile returns without that start and
@@ -204,6 +207,9 @@ quiesce or snapshot yet.
   reservations, and placement 1 on the destination agent. The target's replica count rises by one so the reconciler
   treats the clone as a replica; while a clone is open its destination deployment is held back from ordinary
   reconciliation until the copy is complete.
+- The clone does not inherit the source's [server UUID](domain-model.md#server-uuid), because both run at once. Its
+  application sees the clone's own UUID. Data that is keyed by the source's UUID, such as a folder with that name, has to
+  be renamed by hand, and a licence for it does not cover the clone.
 - Another `releaseId` must be a release of the same application and environment, and the caller needs the permission
   and approval that deploying it would need.
 - A hold that reaches the clone before its deployment fails the clone with `instance_held`.

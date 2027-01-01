@@ -13,6 +13,7 @@ import {readDrafts, writeDrafts, type WorkloadDrafts} from "./workload-drafts";
 import {useInheritance} from "./workload-inheritance";
 import {isFields, resolveWorkload, type Contribution, type Fields} from "./workload-layers";
 import {LimitsSection} from "./workload-limits";
+import {PanelSection} from "./workload-panel";
 import {ProcedureSection} from "./workload-procedure";
 import {StopSection} from "./workload-stop";
 import {VolumesSection} from "./workload-volumes";
@@ -28,7 +29,8 @@ const STARTER: Fields = {
 
 const FIELDS: readonly string[] = [
     "image", "command", "user", "environment", "ports", "mount", "resources", "readiness", "stopSeconds", "live",
-    "hooks", "rollout", "limits", "volumes", "crash", "install", "upgrade", "stop", "settings", "template",
+    "hooks", "rollout", "limits", "volumes", "crash", "install", "upgrade", "stop", "settings", "panelVariables",
+    "template",
 ];
 
 function parseObject(text: string): Fields | string {
@@ -172,6 +174,16 @@ function LayerForm({body, inherited}: LayerProps): ReactElement {
                             inherited={inherited}
                             onChange={draft => updatePart("stop", draft)}
                             onWait={wait => updatePart("stopSeconds", wait)}
+                        />
+                    </FormSection>
+                    <FormSection
+                        title="Panel compatibility"
+                        note="For applications and images made for Pterodactyl or Pelican."
+                    >
+                        <PanelSection
+                            draft={drafts.panelVariables}
+                            inherited={inherited}
+                            onChange={draft => updatePart("panelVariables", draft)}
                         />
                     </FormSection>
                     <FormSection

@@ -21,6 +21,8 @@ in [`capability-matrix.md`](capability-matrix.md#sources). The provider contract
 - [Removal](#removal) - **Mandatory:** Keeping data that the panel would delete.
 - [Panel backups](#panel-backups) - **Reference:** Where panels keep archives and what they record about them.
 - [Workload differences](#workload-differences) - **Mandatory:** Definitions a panel cannot represent.
+- [Variables and placeholders](#variables-and-placeholders) - **Reference:** What both panels supply to applications, with
+  units and special values, and how Runtime differs.
 - [Records and observation](#records-and-observation) - **Mandatory:** What the agent stores, and how it detects
   changes.
 - [Version differences](#version-differences) - **Reference:** Pterodactyl 1.x, Pterodactyl 2.x, and Pelican.
@@ -373,6 +375,63 @@ to `${runtime.port.<name>}` is told its port, so it may get any free allocation.
 same node need this.
 
 Wings writes the environment to the installation log, so a secret variable would also reach that file.
+
+Wings sets the variables of the [next section](#variables-and-placeholders) itself, and a variable of the server cannot
+replace them. A workload may name one only with the value that Wings would give it, which is what `panelVariables`
+produces. Another value is refused, because the application would silently receive a different one. The port in such a
+value is the allocation, since a panel does not translate ports.
+
+## Variables and placeholders
+
+Images and Eggs rely on values that the panels provide without any declaration. Runtime supplies the same ones to a
+workload that sets `panelVariables`, as [Panel variables](application-templates.md#panel-variables) defines. This section
+records what the panels do and where Runtime differs. Evidence is from the revisions in
+[`capability-matrix.md`](capability-matrix.md#sources), and no variable differs between Wings 1.13.6 and the later
+commit.
+
+Both products give the same environment to the application and to its installation container. Wings writes every name
+in capitals. Its own five values come first and win over a variable with the same name (`W:server/server.go`,
+`LW:server/server.go`).
+
+| Variable | Pterodactyl | Pelican | Runtime |
+| --- | --- | --- | --- |
+| `TZ` | The time zone in the configuration of Wings | The server's `SERVER_TIMEZONE` if it is valid, otherwise as Pterodactyl | `TZ` in the agent's environment, otherwise the time zone of the machine, otherwise `UTC`. An imported Egg with a default for `SERVER_TIMEZONE` uses that variable |
+| `STARTUP` | The command with its `{{VARIABLE}}` placeholders, which the image evaluates | The command after Wings has replaced them | As in Pterodactyl. Without an Egg, the workload's `command` quoted for a shell, or nothing |
+| `SERVER_MEMORY` | The memory limit in MiB, without the overhead that Wings adds to the container. Zero means unlimited | The same | The memory limit, or else the reservation, in MiB. Zero means unlimited |
+| `SERVER_IP` | The address of the default allocation. `127.0.0.1` becomes the address of the Docker network | The same, and `127.0.0.1` without an allocation | Always `0.0.0.0`, because the machine's address does not exist inside the container |
+| `SERVER_PORT` | The port of the default allocation | The same, and `0` without an allocation | The container port of the primary workload port, or `0` without ports |
+| `P_SERVER_UUID` | The server's UUID | The same | The instance's [server UUID](domain-model.md#server-uuid) |
+| `P_SERVER_LOCATION` | The short name of the node's location | Not set | The agent's label `location`, or empty |
+| `P_SERVER_ALLOCATION_LIMIT` | How many allocations the user may add | Not set | `0`, because ports are part of the workload. An import keeps a limit above zero |
+
+The primary port is the workload port named `primary`, or else the first one. Neither product has a variable for the
+processor or disk limit, or for additional allocations. Pterodactyl sends `P_SERVER_ALLOCATION_LIMIT` as a number, which
+Wings prints with six decimal places. Runtime writes a whole number. Wings also uses the server's UUID as the container's
+host name, which Runtime leaves to the container engine.
+
+Before each start, Wings replaces these placeholders in the files of the Egg's `config.files`. Pelican renamed several
+of them and converts the older names when it imports an Egg. In the importer both spellings have one meaning:
+
+| Placeholder | Meaning | Runtime |
+| --- | --- | --- |
+| `server.build.default.ip`, `.port`, or `server.allocations.default.ip`, `.port` | The default allocation | As `SERVER_IP` and `SERVER_PORT` |
+| `server.build.memory`, or `server.build.memory_limit` | Memory in MiB. Zero means unlimited | `runtime.panel.memory` |
+| `server.build.swap` | Swap in MiB. Zero allows none, and `-1` sets no limit | `runtime.panel.swap` |
+| `server.build.disk`, or `server.build.disk_space` | Disk in MiB. Zero means unlimited | `runtime.panel.disk` |
+| `server.build.cpu`, or `server.build.cpu_limit` | Processor time in percent of one core. Zero means unlimited | `runtime.panel.cpu` |
+| `server.build.io`, or `server.build.io_weight` | Share of disk time from 10 to 1000, by default 500 | `runtime.panel.io` |
+| `server.build.env.NAME`, `server.environment.NAME`, `env.NAME` | A variable of the environment | The same variable |
+| `server.uuid`, `server.meta.name` | The identity and name of the server | The server UUID and the instance's name |
+| `config.docker.interface`, or `config.docker.network.interface` | The machine's address on the Docker network | `runtime.machine.address` |
+
+Any other placeholder becomes empty text in the panels. The import reports it instead and leaves the value alone. Wings
+writes text that looks like a whole number as a number, and Runtime does so for the limits and the port above. The value
+of any other variable stays text in YAML, JSON, and TOML files.
+
+Two details concern an import. `allocation` of a server in the application API is the **ID** of its default allocation
+and not its port (`P1:app/Transformers/Api/Application/ServerTransformer.php`). Pelican can be configured to count
+memory and disk in decimal megabytes (`use_binary_prefix`), and then sends Wings fewer MiB than its API shows. The API
+does not reveal that setting, so an import treats every size as MiB.
 
 ## Records and observation
 

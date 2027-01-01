@@ -13,6 +13,21 @@ import (
 	"github.com/vontask/runtime/internal/template"
 )
 
+// measures maps the placeholders of configuration files that no variable in the environment expresses. Pelican renamed
+// some of them and still reads the older names.
+var measures = map[string]string{
+	"server.build.cpu":                resolve.PanelProcessor,
+	"server.build.cpu_limit":          resolve.PanelProcessor,
+	"server.build.disk":               resolve.PanelDisk,
+	"server.build.disk_space":         resolve.PanelDisk,
+	"server.build.io":                 resolve.PanelWeight,
+	"server.build.io_weight":          resolve.PanelWeight,
+	"server.build.swap":               resolve.PanelSwap,
+	"server.meta.name":                resolve.InstanceName,
+	"config.docker.interface":         resolve.MachineAddress,
+	"config.docker.network.interface": resolve.MachineAddress,
+}
+
 // section returns a part of the configuration, which older versions store as JSON text inside the Egg.
 func (converter *converter) section(name string) *object {
 	value := converter.source.find("config", name)
@@ -276,6 +291,7 @@ func (converter *converter) overlaps(setting release.Setting) bool {
 
 // fits checks settings together with the variables they name.
 func (converter *converter) fits(part release.Workload) bool {
+	part.Ports = converter.workload.Ports
 	part.Resources = converter.workload.Resources
 
 	content, err := json.Marshal(part)
@@ -364,7 +380,12 @@ func (converter *converter) assign(format string, key string, value any) (patch.
 
 // express returns the text that stands for a placeholder in a setting, or why there is none.
 func (converter *converter) express(key string) (string, string) {
-	name, known := converter.translate(key)
+	if measure, found := measures[key]; found {
+		return "${" + measure + "}", ""
+	}
+
+	environment := converter.workload.Environment
+	name, known := translateKey(key, environment)
 
 	if !known {
 		return "", "Runtime has no value for {{" + key + "}}, so this value is not set."
@@ -373,7 +394,11 @@ func (converter *converter) express(key string) (string, string) {
 	variable, declared := converter.variables[name]
 
 	if !declared {
-		return converter.workload.Environment[name], ""
+		if value, present := environment[name]; present {
+			return value, ""
+		}
+
+		return resolve.PanelEnvironment()[name], ""
 	}
 
 	if variable.Kind == template.KindSecret {

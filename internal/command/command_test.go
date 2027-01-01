@@ -83,6 +83,7 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"access-request", "approve", id, otherID}, {"access-request", "approve", "--all"},
 		{"access-request", "reject", "--group", id, "--grant", id},
 		{"instance", "label", id, "region=asia,tier=gold"}, {"instance", "label", id, ""},
+		{"instance", "server-uuid", id, otherID}, {"instance", "server-uuid", id, ""},
 		{"hold", "list", "--scope", id, "--instance", id, "--active"},
 		{"hold", "apply", "--scope", id, "--reason", "maintenance", "--expires-at", "2026-12-31T00:00:00Z"},
 		{"hold", "apply", "--instance", id, "--reason", "maintenance"},

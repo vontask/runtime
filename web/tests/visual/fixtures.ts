@@ -300,8 +300,14 @@ function instance(shape: Shape, index: number): Schema<"Instance"> {
     const lost = host === "mel-01";
     const placed = host !== "";
 
+    const id = uuid(`instance/${app}/${place.slug}/${index}`);
+
     const base: Schema<"Instance"> = {
-        id: uuid(`instance/${app}/${place.slug}/${index}`),
+        id,
+        // One server came from a panel, and somebody has just changed the UUID of another.
+        serverUuid: app === "north" && place === production && index < 2
+            ? {value: uuid(`server/${app}/${index}`), chosen: true, pending: index === 1}
+            : {value: id, chosen: false, pending: false},
         name: `${apps[app].slug}-${place.slug}-${index}`,
         applicationId: apps[app].id,
         environmentId: place.id,

@@ -121,7 +121,8 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 		UPDATE operations o SET state = 'leased', attempt = o.attempt + 1, lease_expires_at = $2,
 			started_at = coalesce(o.started_at, $3)
 		FROM instances i WHERE o.id = $1 AND i.id = o.instance_id
-		RETURNING o.id::text, o.attempt, o.kind, i.id::text, o.placement, i.name, i.ordinal, i.provider, o.running,
+		RETURNING o.id::text, o.attempt, o.kind, i.id::text, o.placement, i.name, i.ordinal, coalesce(i.server_uuid::text, ''),
+			i.provider, o.running,
 			o.release_id, o.release_digest, o.takeover, o.erase, o.restore, o.quiesce, o.hook_selection,
 			coalesce((SELECT d.change_hooks FROM deployments d WHERE d.id = o.deployment_id), ''), ` + liveOperation
 
@@ -209,6 +210,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 			&message.Placement,
 			&message.Name,
 			&message.Ordinal,
+			&message.ServerUUID,
 			&message.Provider,
 			&message.Running,
 			&taken.release,

@@ -10,6 +10,7 @@ that follows, from the preview to the release, works as it does for configuratio
 - [Definitions](#definitions) - **Mandatory:** The workload, files, and typed variables of a version.
 - [Pinning a version](#pinning-a-version) - **Mandatory:** How a template takes part in resolution, and how to upgrade.
 - [Importing Eggs](#importing-eggs) - **Mandatory:** What is converted, what changes, and what is refused.
+- [Panel variables](#panel-variables) - **Mandatory:** The environment of the panels for any workload, and when it changes.
 - [Shipped templates](#shipped-templates) - **Reference:** The definitions in this repository.
 
 ## Versions and ownership
@@ -140,7 +141,8 @@ Every part of the Egg appears in the report with one of three outcomes. `convert
 | --- | --- |
 | Images | The first becomes the workload's image. The others are listed in the report |
 | Startup command | The `STARTUP` environment value, which images made for either panel evaluate |
-| Variables | Variables in lower case with hyphens, such as `server-jarfile`, and an environment value under the original name |
+| Variables that the panels supply | `panelVariables`, which the [next section](#panel-variables) defines. A declaration of one of them in the Egg is left out |
+| Variables | Variables in lower case with hyphens, such as `server-jarfile`, and an environment value under the original name in capitals, as Wings writes it |
 | Validation rules | A type and its limits, as far as RE2 and the types above can express them |
 | Variables whose names suggest a secret | The type `secret`. The default is dropped, because every user of the Egg would share it |
 | Installation script | The `install` procedure with the Egg's own image, container and entry point as its command, in `/mnt/server` as root. Each mapping and any installation setting without an equivalent is reported. An Egg cannot name a procedure CPU limit, so it inherits the workload's limits. A numeric `user` or `user:group` installation setting is kept; any other value leaves it as root |
@@ -179,6 +181,44 @@ to the template's `files`, or to an application's configuration, when its comple
 
 An Egg does not say which port its application uses. The import assumes 25565 for TCP and UDP unless the request names
 another. It also reserves 1 GiB of memory, which is a starting point rather than a recommendation.
+
+The same Egg can become a different template after an upgrade of Runtime that converts more of it. Importing it again
+then adds a version. Existing versions never change, so an application receives the improvement only when it pins the new
+one.
+
+## Panel variables
+
+A workload with `"panelVariables": true` gives its application, and its installation and upgrade procedures, the
+variables that Pterodactyl and Pelican set for every server. An imported Egg sets it. Any other template or workload can
+do so as well, for example to run an image that was made for a panel. It is off by default, so no existing environment
+changes.
+
+The resolver expands the choice when it builds a release. The manifest therefore lists each variable in `environment` and
+does not contain `panelVariables`. A variable that any layer sets keeps that value, including an empty one. None of the
+supplied values is a secret.
+
+| Variable | Value in the manifest | Takes effect after a change of |
+| --- | --- | --- |
+| `SERVER_PORT` | `${runtime.panel.port}` | The workload's ports: a new release and its deployment. An allocation of a panel: the next deployment |
+| `SERVER_IP` | `0.0.0.0` | Never changes, including after a relocation |
+| `SERVER_MEMORY` | `${runtime.panel.memory}` | The workload's limits: a new release and its deployment |
+| `P_SERVER_UUID` | `${runtime.panel.uuid}` | The instance's server UUID: the next deployment |
+| `P_SERVER_LOCATION` | `${runtime.panel.location}` | The agent's label or a relocation: the next deployment |
+| `TZ` | `${runtime.panel.timezone}` | The machine's time zone, after the agent has restarted, or a relocation: the next deployment |
+| `P_SERVER_ALLOCATION_LIMIT` | `0` | Never changes |
+| `STARTUP` | The `command`, quoted for a shell. Left out when there is none | The workload: a new release and its deployment |
+
+A relocation deploys the release at its destination, so these values are correct there without another step. **A restart
+alone applies none of these changes**, because the agent resolves the values while it stages a deployment.
+
+`${runtime.panel.swap}`, `${runtime.panel.disk}`, `${runtime.panel.cpu}`, and `${runtime.panel.io}` exist for
+configuration files. All of these names can be used in any workload, with or without `panelVariables`.
+[Variables and placeholders](panel-providers.md#variables-and-placeholders) defines the units and compares them with the
+panels. In a setting, a value that consists of one numeric reference, such as `"${runtime.panel.port}"`, is written as a
+number unless the file has the properties format.
+
+A manifest that refers to `runtime.panel.` uses a newer format, so an agent that does not know these values refuses the
+release before it changes anything.
 
 ## Shipped templates
 

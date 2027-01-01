@@ -540,6 +540,12 @@ func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ende
 		}
 	}
 
+	if about.kind == protocol.KindDeploy && succeeded {
+		if err := runStatement(ctx, tx, "settle server UUID", settleServer, about.instance, operation); err != nil {
+			return err
+		}
+	}
+
 	if about.kind == protocol.KindRemove && succeeded {
 		if err := runStatement(ctx, tx, "remove instance", removeStatement, about.instance, now); err != nil {
 			return err

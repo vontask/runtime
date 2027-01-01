@@ -28,6 +28,11 @@ const FormatHooks = 3
 // manifest may also have everything that earlier formats add.
 const FormatChanges = 8
 
+// FormatPanel refers to the values of an instance in the units of Pterodactyl and Pelican, which an agent that does not
+// supply them must refuse before anything is downloaded. Such a manifest may also have everything that earlier formats
+// add.
+const FormatPanel = 9
+
 // ErrPath reports a path that cannot be written safely on every supported filesystem.
 var ErrPath = errors.New("invalid path")
 
@@ -85,6 +90,10 @@ type Workload struct {
 	User string `json:"user,omitempty"`
 
 	Environment map[string]string `json:"environment,omitempty"`
+
+	// PanelVariables adds the environment variables that Pterodactyl and Pelican give to every server. Resolving a
+	// release writes them into the environments and clears this field, so that no manifest contains it.
+	PanelVariables bool `json:"panelVariables,omitempty"`
 
 	Ports []Port `json:"ports,omitempty"`
 

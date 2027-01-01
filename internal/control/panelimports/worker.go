@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,6 +35,8 @@ const (
 	importTimeout = 10 * time.Minute
 
 	lockDuration = 2 * time.Minute
+
+	allocationLimit = "P_SERVER_ALLOCATION_LIMIT"
 )
 
 type job struct {
@@ -517,6 +520,10 @@ func (handler *Handler) importTemplates(
 				info.message = "The Egg could not be converted into a template."
 			} else {
 				info.conversion = converted
+
+				// The same Egg becomes another template when Runtime converts it differently than before.
+				info.fingerprint = hashBytes(slices.Concat(exported, converted.Definition.Workload))
+
 				for _, variable := range converted.Definition.Variables {
 					info.variables[variable.Name] = variable
 				}
@@ -701,21 +708,9 @@ func (handler *Handler) importServer(
 	}
 
 	node := nodeByID(panel.Nodes, server.NodeID)
-	primaryPort := server.Allocation
-	allocations := server.Allocations
-	if len(allocations) == 0 && node != nil {
-		for _, allocation := range node.Allocations {
-			if allocation.ServerID != nil && *allocation.ServerID == server.ID {
-				allocations = append(allocations, allocation)
-			}
-		}
-	}
-	if primaryPort == 0 && len(allocations) > 0 {
-		primaryPort = allocations[0].Port
-	}
-	if primaryPort == 0 {
-		primaryPort = egg.DefaultPort
-	}
+	allocations := orderAllocations(server, node)
+	ports := allocationPorts(allocations)
+	primaryPort := ports[0]
 
 	appID, _, appMapped, mapErr := handler.mapping(ctx, handler.pool, found.Connection, "application", appSource)
 	if mapErr != nil {
@@ -782,7 +777,8 @@ func (handler *Handler) importServer(
 		return true
 	}
 
-	fingerprint := serverFingerprint(server, info, primaryPort, variables, found)
+	fingerprint := serverFingerprint(server, info, ports, variables, found)
+	serverMessage := ""
 
 	targetID, _, targetMapped, _ := handler.mapping(ctx, handler.pool, found.Connection, "target", appSource)
 	instanceID, _, instanceMapped, _ := handler.mapping(ctx, handler.pool, found.Connection, "instance", appSource)
@@ -829,12 +825,21 @@ func (handler *Handler) importServer(
 
 			instanceID = &foundInstance
 
+			// Somebody may have changed the UUID since an earlier import, so only the first one sets it.
+			if !instanceMapped {
+				serverMessage, err = handler.keepServer(ctx, tx, found, server, *appID, foundInstance)
+
+				if err != nil {
+					return err
+				}
+			}
+
 			return handler.saveMapping(ctx, tx, found.Workspace, found.Connection, "instance", appSource, instanceID, "")
 		}); err != nil {
 			failed = true
 		}
 
-		changes, err := handler.changesFor(*appID, found.Environment, server, info, primaryPort, variables)
+		changes, err := handler.changesFor(*appID, found.Environment, server, info, ports, variables)
 		if err != nil {
 			failed = true
 			record(itemSpec{
@@ -910,17 +915,25 @@ func (handler *Handler) importServer(
 		Message: itemMessage(serverStatus(unchanged, found.DryRun, targetID != nil), "The target uses the server's node and allocation labels."),
 		Details: map[string]any{
 			"provider": found.Provider, "replicas": 1, "environmentId": found.Environment, "labels": targetLabels,
-			"memoryMiB": server.Memory, "cpuPercent": server.CPULimit,
+			"memoryMiB": server.Memory, "swapMiB": server.Swap, "cpuPercent": server.CPULimit, "diskMiB": server.Disk,
 		},
 	})
+
+	if serverMessage == "" {
+		serverMessage = itemMessage(
+			serverStatus(unchanged, found.DryRun, instanceID != nil),
+			"One instance is created with the server's UUID and waits for an eligible agent.",
+		)
+	}
 
 	record(itemSpec{
 		Kind: generated.PanelImportItemKindInstance, SourceID: appSource, SourceName: server.Name,
 		Action:     serverAction(instanceMapped, unchanged, instanceID != nil),
 		Status:     serverStatus(unchanged, found.DryRun, instanceID != nil),
-		TargetKind: "instance", TargetID: instanceID,
-		Message: itemMessage(serverStatus(unchanged, found.DryRun, instanceID != nil), "One instance is created and waits for an eligible agent."),
-		Details: map[string]any{"environmentId": found.Environment, "provider": found.Provider},
+		TargetKind: "instance", TargetID: instanceID, Message: serverMessage,
+		Details: map[string]any{
+			"environmentId": found.Environment, "provider": found.Provider, "serverUuid": server.UUID,
+		},
 	})
 
 	releaseAction := generated.PanelImportItemActionCreate
@@ -932,14 +945,24 @@ func (handler *Handler) importServer(
 
 	releaseStatus := serverStatus(unchanged, found.DryRun, releaseID != nil)
 
+	releaseDetails := map[string]any{
+		"template": info.egg.Name, "templateVersion": info.version, "port": primaryPort, "ports": ports,
+		"variables": len(variables), "secrets": countSecrets(variables), "fingerprint": shortHash(fingerprint),
+	}
+
+	if _, unknown := serverStartup(server, info); len(unknown) > 0 {
+		releaseDetails["emptyPlaceholders"] = unknown
+	}
+
+	if server.Swap < 0 {
+		releaseDetails["unsupported"] = []string{"unlimited swap"}
+	}
+
 	record(itemSpec{
 		Kind: generated.PanelImportItemKindRelease, SourceID: appSource, SourceName: server.Name,
 		Action: releaseAction, Status: releaseStatus, TargetKind: "release", TargetID: releaseID,
-		Message: itemMessage(releaseStatus, "The release pins the template, variables, secrets, and allocation port."),
-		Details: map[string]any{
-			"template": info.egg.Name, "templateVersion": info.version, "port": primaryPort,
-			"variables": len(variables), "secrets": countSecrets(variables), "fingerprint": shortHash(fingerprint),
-		},
+		Message: itemMessage(releaseStatus, "The release pins the template, variables, secrets, limits, and allocation ports."),
+		Details: releaseDetails,
 	})
 
 	handler.recordVariables(ctx, found, appSource, server, info, variables, unchanged, record, &failed)
@@ -1322,43 +1345,145 @@ func (handler *Handler) recordVariables(
 	}
 }
 
+// keepServer gives the instance the identity that its application had in the panel. It returns what to report when it
+// could not.
+func (handler *Handler) keepServer(
+	ctx context.Context,
+	tx pgx.Tx,
+	found job,
+	server *Server,
+	appID uuid.UUID,
+	instance uuid.UUID,
+) (string, error) {
+	original, err := uuid.Parse(server.UUID)
+
+	if usable := err == nil && original != uuid.Nil; !usable {
+		return "The panel returned no usable server UUID, so the instance uses its own.", nil
+	}
+
+	kept, err := handler.fleet.KeepServer(ctx, tx, found.Workspace, instance, original)
+
+	if err != nil {
+		return "", err
+	}
+
+	if !kept {
+		return "Another instance of this workspace already has this server UUID, so this one uses its own.", nil
+	}
+
+	environment := found.Environment
+
+	return "", audit.Write(ctx, tx, audit.Record{
+		Workspace: found.Workspace, Action: "instance.server_uuid_changed", Kind: "instance", Resource: instance,
+		Scope: appID, Environment: &environment, Details: map[string]any{"serverUuid": original, "import": found.ID},
+	})
+}
+
+// workloadPorts publishes every allocation for both protocols, as the panels do. The number names an additional one, so
+// that it keeps its name when another is added or removed.
+func workloadPorts(ports []int) []map[string]any {
+	published := make([]map[string]any, 0, 2*len(ports))
+
+	for index, port := range ports {
+		name := "primary"
+
+		if index > 0 {
+			name = "port-" + strconv.Itoa(port)
+		}
+
+		published = append(
+			published,
+			map[string]any{"name": name, "container": port, "host": port, "protocol": "tcp"},
+			map[string]any{"name": name + "-udp", "container": port, "host": port, "protocol": "udp"},
+		)
+	}
+
+	return published
+}
+
+// serverStartup returns the server's own startup command when it differs from the Egg's, and the placeholders in it that
+// have no value.
+func serverStartup(server *Server, info *eggInfo) (string, []string) {
+	if strings.TrimSpace(server.Startup) == "" || server.Startup == info.egg.Startup {
+		return "", nil
+	}
+
+	return info.conversion.ConvertStartup(server.Startup)
+}
+
+func serverEnvironment(server *Server, info *eggInfo) map[string]string {
+	environment := map[string]string{}
+
+	if startup, _ := serverStartup(server, info); startup != "" {
+		environment["STARTUP"] = startup
+	}
+
+	// Pterodactyl alone sets this, and only a server with a limit differs from what Runtime supplies.
+	if limit, err := strconv.Atoi(server.Environment[allocationLimit]); err == nil && limit > 0 {
+		environment[allocationLimit] = strconv.Itoa(limit)
+	}
+
+	return environment
+}
+
+// serverLimits converts the limits of the panel, where zero means that there is none. The template reserves memory, so
+// a server without a limit has to remove that.
+func serverLimits(server *Server) (map[string]any, map[string]any) {
+	const mebibyte = 1 << 20
+
+	resources := map[string]any{"memoryBytes": nil}
+	limits := map[string]any{}
+
+	if server.Memory > 0 {
+		resources["memoryBytes"] = server.Memory * mebibyte
+	}
+
+	if server.Memory > 0 && server.Swap > 0 {
+		limits["memoryBytes"] = server.Memory * mebibyte
+		limits["swapBytes"] = server.Swap * mebibyte
+	}
+
+	if server.CPULimit > 0 {
+		resources["cpuMillis"] = server.CPULimit * 10
+	}
+
+	if server.Disk > 0 {
+		limits["diskBytes"] = server.Disk * mebibyte
+	}
+
+	return resources, limits
+}
+
 func (handler *Handler) changesFor(
 	appID uuid.UUID,
 	environment uuid.UUID,
 	server *Server,
 	info *eggInfo,
-	port int,
+	ports []int,
 	variables []variableOutcome,
 ) ([]generated.ChangePut, error) {
 	if info.templateID == nil {
 		return nil, errors.New("the template is missing")
 	}
 
+	resources, limits := serverLimits(server)
+
 	workload := map[string]any{
-		"template": map[string]any{"id": info.templateID.String(), "version": info.version},
-		"ports": []map[string]any{
-			{"name": "primary", "container": port, "host": port, "protocol": "tcp"},
-			{"name": "primary-udp", "container": port, "host": port, "protocol": "udp"},
-		},
-		"environment": map[string]string{
-			"SERVER_PORT": strconv.Itoa(port),
-			"SERVER_IP":   "0.0.0.0",
-		},
+		"template":  map[string]any{"id": info.templateID.String(), "version": info.version},
+		"ports":     workloadPorts(ports),
+		"resources": resources,
+	}
+
+	if own := serverEnvironment(server, info); len(own) > 0 {
+		workload["environment"] = own
+	}
+
+	if len(limits) > 0 {
+		workload["limits"] = limits
 	}
 
 	if server.Image != "" {
 		workload["image"] = server.Image
-	}
-
-	resources := map[string]any{}
-	if server.Memory > 0 {
-		resources["memoryBytes"] = server.Memory * 1024 * 1024
-	}
-	if server.CPULimit > 0 {
-		resources["cpuMillis"] = server.CPULimit * 10
-	}
-	if len(resources) > 0 {
-		workload["resources"] = resources
 	}
 
 	encoded, err := json.Marshal(workload)
@@ -1641,6 +1766,54 @@ func nodeByID(nodes []Node, id int) *Node {
 	return nil
 }
 
+// orderAllocations returns the allocations of a server with the default one first. The panels name that one by its ID.
+func orderAllocations(server *Server, node *Node) []Allocation {
+	ordered := slices.Clone(server.Allocations)
+
+	if node != nil {
+		for _, allocation := range node.Allocations {
+			belongs := allocation.ServerID != nil && *allocation.ServerID == server.ID
+
+			known := slices.ContainsFunc(ordered, func(other Allocation) bool { return other.ID == allocation.ID })
+
+			if !known && (belongs || allocation.ID == server.Allocation) {
+				ordered = append(ordered, allocation)
+			}
+		}
+	}
+
+	ordered = slices.DeleteFunc(ordered, func(allocation Allocation) bool {
+		return allocation.Port < 1 || allocation.Port > 65535
+	})
+
+	position := slices.IndexFunc(ordered, func(allocation Allocation) bool { return allocation.ID == server.Allocation })
+
+	if position > 0 {
+		primary := ordered[position]
+		ordered = slices.Insert(slices.Delete(ordered, position, position+1), 0, primary)
+	}
+
+	return ordered
+}
+
+// allocationPorts returns each port once, because Runtime publishes a port on every address of the machine. A server
+// without an allocation gets the default port.
+func allocationPorts(allocations []Allocation) []int {
+	ports := make([]int, 0, len(allocations)+1)
+
+	for _, allocation := range allocations {
+		if !slices.Contains(ports, allocation.Port) {
+			ports = append(ports, allocation.Port)
+		}
+	}
+
+	if len(ports) == 0 {
+		ports = append(ports, egg.DefaultPort)
+	}
+
+	return ports
+}
+
 func serverSlug(server *Server) string {
 	value := strings.ToLower(strings.ReplaceAll(server.UUID, "-", ""))
 	if value == "" {
@@ -1697,7 +1870,7 @@ func serverLabels(server *Server, node *Node, allocations []Allocation) map[stri
 		"panel.name":    trimLabel(server.Name),
 		"panel.node":    strconv.Itoa(server.NodeID),
 		"panel.egg":     strconv.Itoa(server.EggID),
-		"panel.primary": strconv.Itoa(serverAllocationPort(server, allocations)),
+		"panel.primary": strconv.Itoa(allocationPorts(allocations)[0]),
 	}
 
 	if node != nil {
@@ -1719,18 +1892,6 @@ func serverLabels(server *Server, node *Node, allocations []Allocation) map[stri
 	return labels
 }
 
-func serverAllocationPort(server *Server, allocations []Allocation) int {
-	if server.Allocation != 0 {
-		return server.Allocation
-	}
-
-	if len(allocations) > 0 {
-		return allocations[0].Port
-	}
-
-	return 0
-}
-
 func trimLabel(text string) string {
 	if len(text) > 250 {
 		return text[:250]
@@ -1742,7 +1903,7 @@ func trimLabel(text string) string {
 func serverFingerprint(
 	server *Server,
 	info *eggInfo,
-	port int,
+	ports []int,
 	variables []variableOutcome,
 	_ job,
 ) string {
@@ -1759,8 +1920,9 @@ func serverFingerprint(
 
 	document := map[string]any{
 		"name": server.Name, "uuid": server.UUID, "node": server.NodeID, "egg": server.EggID,
-		"template": info.fingerprint, "port": port, "image": server.Image,
+		"template": info.fingerprint, "ports": ports, "image": server.Image,
 		"memory": server.Memory, "cpu": server.CPULimit, "variables": variableValues,
+		"swap": server.Swap, "disk": server.Disk, "environment": serverEnvironment(server, info),
 	}
 
 	return hashValue(document)

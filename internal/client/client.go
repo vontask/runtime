@@ -8025,6 +8025,9 @@ type Instance struct {
 	// Permissions What the caller may do with this instance, including through a group. Only reading a single instance returns it.
 	Permissions *[]Permission `json:"permissions,omitempty"`
 
+	// ServerUUID The identity that an application made for Pterodactyl or Pelican sees.
+	ServerUUID InstanceServerUUID `json:"serverUuid"`
+
 	// Unenforced The action for prolonged noncompliance that the instance's `loop` policy asks for and its provider cannot carry out. Saving such a policy and placing such an instance are refused, so this appears only after something else changed, such as the home of the application or the capabilities of the agent.
 	Unenforced *UnenforcedAction `json:"unenforced,omitempty"`
 }
@@ -8320,6 +8323,22 @@ type InstancePage struct {
 type InstanceRefusal struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+}
+
+// InstanceServerUUID The identity that an application made for Pterodactyl or Pelican sees.
+type InstanceServerUUID struct {
+	// Chosen Whether an import or a person chose it. Otherwise it is the instance's own ID.
+	Chosen bool `json:"chosen"`
+
+	// Pending Whether it changed since the last successful deployment, so that the application may still see the former value.
+	Pending bool               `json:"pending"`
+	Value   openapi_types.UUID `json:"value"`
+}
+
+// InstanceServerUUIDPut defines model for InstanceServerUuidPut.
+type InstanceServerUUIDPut struct {
+	// ServerUUID Leave it out to use the instance's own ID again.
+	ServerUUID *openapi_types.UUID `json:"serverUuid,omitempty"`
 }
 
 // InstanceState `pending` has no agent, `unknown` has no recent report, and every other value came from the agent.
@@ -13821,6 +13840,9 @@ type BeginFileTransferJSONRequestBody = FileTransferCreate
 // SetInstanceLabelsJSONRequestBody defines body for SetInstanceLabels for application/json ContentType.
 type SetInstanceLabelsJSONRequestBody = InstanceLabels
 
+// SetInstanceServerUUIDJSONRequestBody defines body for SetInstanceServerUUID for application/json ContentType.
+type SetInstanceServerUUIDJSONRequestBody = InstanceServerUUIDPut
+
 // TakeVolumeJSONRequestBody defines body for TakeVolume for application/json ContentType.
 type TakeVolumeJSONRequestBody = VolumeTakeover
 
@@ -16528,6 +16550,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/protected-paths (the `ListInstanceProtectedPaths` operationId).
 	ListInstanceProtectedPaths(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetInstanceServerUUIDWithBody Choose the server UUID that an instance's application sees.
+	//
+	// Needs `instance.read` and `target.write`. Applications made for Pterodactyl and Pelican read this UUID from `P_SERVER_UUID`, for example to check a licence. Another instance of the workspace that is not removed must not have it, otherwise the request fails with `server_uuid_taken`. A deployed instance keeps the former value until its next deployment succeeds; a restart does not change it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/server-uuid (the `SetInstanceServerUUID` operationId).
+	SetInstanceServerUUIDWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetInstanceServerUUID Choose the server UUID that an instance's application sees.
+	//
+	// Needs `instance.read` and `target.write`. Applications made for Pterodactyl and Pelican read this UUID from `P_SERVER_UUID`, for example to check a licence. Another instance of the workspace that is not removed must not have it, otherwise the request fails with `server_uuid_taken`. A deployed instance keeps the former value until its next deployment succeeds; a restart does not change it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/server-uuid (the `SetInstanceServerUUID` operationId).
+	SetInstanceServerUUID(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceServerUUIDJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	//
@@ -23928,6 +23968,44 @@ func (c *Client) GetInstanceMetrics(ctx context.Context, workspaceID WorkspaceID
 // Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/protected-paths (the `ListInstanceProtectedPaths` operationId).
 func (c *Client) ListInstanceProtectedPaths(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListInstanceProtectedPathsRequest(c.Server, workspaceID, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetInstanceServerUUIDWithBody Choose the server UUID that an instance's application sees.
+//
+// Needs `instance.read` and `target.write`. Applications made for Pterodactyl and Pelican read this UUID from `P_SERVER_UUID`, for example to check a licence. Another instance of the workspace that is not removed must not have it, otherwise the request fails with `server_uuid_taken`. A deployed instance keeps the former value until its next deployment succeeds; a restart does not change it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/server-uuid (the `SetInstanceServerUUID` operationId).
+func (c *Client) SetInstanceServerUUIDWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetInstanceServerUUIDRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetInstanceServerUUID Choose the server UUID that an instance's application sees.
+//
+// Needs `instance.read` and `target.write`. Applications made for Pterodactyl and Pelican read this UUID from `P_SERVER_UUID`, for example to check a licence. Another instance of the workspace that is not removed must not have it, otherwise the request fails with `server_uuid_taken`. A deployed instance keeps the former value until its next deployment succeeds; a restart does not change it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/server-uuid (the `SetInstanceServerUUID` operationId).
+func (c *Client) SetInstanceServerUUID(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceServerUUIDJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetInstanceServerUUIDRequest(c.Server, workspaceID, instanceID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -41815,6 +41893,60 @@ func NewListInstanceProtectedPathsRequest(server string, workspaceID WorkspaceID
 	return req, nil
 }
 
+// NewSetInstanceServerUUIDRequest calls the generic SetInstanceServerUUID builder with application/json body
+func NewSetInstanceServerUUIDRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceServerUUIDJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetInstanceServerUUIDRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+}
+
+// NewSetInstanceServerUUIDRequestWithBody constructs an http.Request for the SetInstanceServerUUID method, with any body, and a specified content type
+func NewSetInstanceServerUUIDRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/server-uuid"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetInstanceUsageRequest constructs an http.Request for the GetInstanceUsage method
 func NewGetInstanceUsageRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *GetInstanceUsageParams) (*http.Request, error) {
 	var err error
@@ -54789,6 +54921,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/protected-paths (the `ListInstanceProtectedPaths` operationId).
 	ListInstanceProtectedPathsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListInstanceProtectedPathsResponse, error)
+
+	// SetInstanceServerUUIDWithBodyWithResponse Choose the server UUID that an instance's application sees.
+	//
+	// Needs `instance.read` and `target.write`. Applications made for Pterodactyl and Pelican read this UUID from `P_SERVER_UUID`, for example to check a licence. Another instance of the workspace that is not removed must not have it, otherwise the request fails with `server_uuid_taken`. A deployed instance keeps the former value until its next deployment succeeds; a restart does not change it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/server-uuid (the `SetInstanceServerUUID` operationId).
+	SetInstanceServerUUIDWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstanceServerUUIDResponse, error)
+
+	// SetInstanceServerUUIDWithResponse Choose the server UUID that an instance's application sees.
+	//
+	// Needs `instance.read` and `target.write`. Applications made for Pterodactyl and Pelican read this UUID from `P_SERVER_UUID`, for example to check a licence. Another instance of the workspace that is not removed must not have it, otherwise the request fails with `server_uuid_taken`. A deployed instance keeps the former value until its next deployment succeeds; a restart does not change it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/server-uuid (the `SetInstanceServerUUID` operationId).
+	SetInstanceServerUUIDWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceServerUUIDJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstanceServerUUIDResponse, error)
 
 	// GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 	//
@@ -68016,6 +68166,54 @@ func (r ListInstanceProtectedPathsResponse) ContentType() string {
 	return ""
 }
 
+type SetInstanceServerUUIDResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Instance
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetInstanceServerUUIDResponse) GetJSON200() *Instance {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetInstanceServerUUIDResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetInstanceServerUUIDResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetInstanceServerUUIDResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetInstanceServerUUIDResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetInstanceServerUUIDResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInstanceUsageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -80634,6 +80832,36 @@ func (c *ClientWithResponses) ListInstanceProtectedPathsWithResponse(ctx context
 	return ParseListInstanceProtectedPathsResponse(rsp)
 }
 
+// SetInstanceServerUUIDWithBodyWithResponse Choose the server UUID that an instance's application sees.
+//
+// Needs `instance.read` and `target.write`. Applications made for Pterodactyl and Pelican read this UUID from `P_SERVER_UUID`, for example to check a licence. Another instance of the workspace that is not removed must not have it, otherwise the request fails with `server_uuid_taken`. A deployed instance keeps the former value until its next deployment succeeds; a restart does not change it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/server-uuid (the `SetInstanceServerUUID` operationId).
+func (c *ClientWithResponses) SetInstanceServerUUIDWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstanceServerUUIDResponse, error) {
+	rsp, err := c.SetInstanceServerUUIDWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetInstanceServerUUIDResponse(rsp)
+}
+
+// SetInstanceServerUUIDWithResponse Choose the server UUID that an instance's application sees.
+//
+// Needs `instance.read` and `target.write`. Applications made for Pterodactyl and Pelican read this UUID from `P_SERVER_UUID`, for example to check a licence. Another instance of the workspace that is not removed must not have it, otherwise the request fails with `server_uuid_taken`. A deployed instance keeps the former value until its next deployment succeeds; a restart does not change it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/server-uuid (the `SetInstanceServerUUID` operationId).
+func (c *ClientWithResponses) SetInstanceServerUUIDWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceServerUUIDJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstanceServerUUIDResponse, error) {
+	rsp, err := c.SetInstanceServerUUID(ctx, workspaceID, instanceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetInstanceServerUUIDResponse(rsp)
+}
+
 // GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 //
 // Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and the kept five-minute points summarized over the chosen range. A value that was not measured is absent and named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
@@ -91703,6 +91931,39 @@ func ParseListInstanceProtectedPathsResponse(rsp *http.Response) (*ListInstanceP
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest EffectiveProtectedPathList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetInstanceServerUUIDResponse parses an HTTP response from a SetInstanceServerUUIDWithResponse call
+func ParseSetInstanceServerUUIDResponse(rsp *http.Response) (*SetInstanceServerUUIDResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetInstanceServerUUIDResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Instance
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -4061,6 +4061,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instances/{instanceId}/server-uuid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the server UUID that an instance's application sees.
+         * @description Needs `instance.read` and `target.write`. Applications made for Pterodactyl and Pelican read this UUID from `P_SERVER_UUID`, for example to check a licence. Another instance of the workspace that is not removed must not have it, otherwise the request fails with `server_uuid_taken`. A deployed instance keeps the former value until its next deployment succeeds; a restart does not change it.
+         */
+        put: operations["setInstanceServerUuid"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/instances/{instanceId}/crashes": {
         parameters: {
             query?: never;
@@ -10056,12 +10079,29 @@ export interface components {
             deviation?: components["schemas"]["InstanceDeviation"];
             unenforced?: components["schemas"]["UnenforcedAction"];
             labels: components["schemas"]["Labels"];
+            serverUuid: components["schemas"]["InstanceServerUuid"];
             /** @description Every administrative hold that currently applies to this instance, including those inherited from a scope or group. */
             holds?: components["schemas"]["Hold"][];
             /** @description What the caller may do with this instance, including through a group. Only reading a single instance returns it. */
             permissions?: components["schemas"]["Permission"][];
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description The identity that an application made for Pterodactyl or Pelican sees. */
+        InstanceServerUuid: {
+            /** Format: uuid */
+            value: string;
+            /** @description Whether an import or a person chose it. Otherwise it is the instance's own ID. */
+            chosen: boolean;
+            /** @description Whether it changed since the last successful deployment, so that the application may still see the former value. */
+            pending: boolean;
+        };
+        InstanceServerUuidPut: {
+            /**
+             * Format: uuid
+             * @description Leave it out to use the instance's own ID again.
+             */
+            serverUuid?: string;
         };
         /** @enum {string} */
         HoldState: "active" | "released" | "expired";
@@ -20324,6 +20364,34 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["InstanceLabels"];
+            };
+        };
+        responses: {
+            /** @description Instance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instance"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setInstanceServerUuid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceServerUuidPut"];
             };
         };
         responses: {

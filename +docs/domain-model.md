@@ -5,6 +5,7 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 ## Annotated Contents
 
 - [Concepts](#concepts) - **Mandatory:** The vocabulary used in code, the API, and the dashboard.
+- [Server UUID](#server-uuid) - **Mandatory:** The identity that an application from a panel sees, and who keeps it.
 - [Desired and observed state](#desired-and-observed-state) - **Mandatory:** Two records that must never overwrite each other.
 - [Scopes](#scopes) - **Mandatory:** The tree that carries both inheritance and permissions.
 - [Archiving and deleting](#archiving-and-deleting) - **Mandatory:** Taking a scope out of use, restoring it, and what remains of it.
@@ -44,6 +45,29 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 
 An environment is not a machine: one agent may host several environments. A deployment is an attempt to change state,
 whereas an instance's release is what the agent last confirmed.
+
+## Server UUID
+
+Applications made for Pterodactyl or Pelican can derive licences, data paths, or file names from the UUID of their
+server, which they read from `P_SERVER_UUID`. An instance therefore has a server UUID that the application sees. It is
+the instance's own ID unless somebody chose another one. Runtime itself never identifies an instance by it.
+
+| Event | Server UUID |
+| --- | --- |
+| Import from a panel | The UUID of the server, as [panel-imports.md](panel-imports.md#ports-limits-and-identity) defines |
+| Relocation, redeployment, rollback | Unchanged, because the instance is the same |
+| Clone, further replica | The new instance's own ID, never that of its source |
+| Removal | A chosen UUID becomes free for another instance |
+
+Two present instances of a workspace can never have the same one. A chosen UUID that is another instance's server UUID
+or ID is refused with `server_uuid_taken`. Other workspaces are not checked, since a refusal would reveal what exists
+there.
+
+`PUT /workspaces/{workspaceId}/instances/{instanceId}/server-uuid` changes the value and needs `instance.read` and
+`target.write`. Leaving `serverUuid` out returns to the instance's own ID. The change is audited as
+`instance.server_uuid_changed`. It reaches the application with the next deployment, and the instance reports it as
+`pending` until a deployment that began after the change has succeeded. A restart does not apply it, as
+[application-templates.md](application-templates.md#panel-variables) explains.
 
 ## Desired and observed state
 

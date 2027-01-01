@@ -167,6 +167,9 @@ type Agent struct {
 	// testifying allows one evidence request at a time.
 	testifying sync.Mutex
 
+	// zone is the time zone of the machine.
+	zone string
+
 	// severed asks for the reconnection order to be repeated.
 	severed chan struct{}
 
@@ -252,6 +255,7 @@ func New(settings Settings) (*Agent, error) {
 		scraper:   newScraper(),
 		supplies:  &supplies{asked: make(chan struct{}, 1)},
 		tally:     newTally(),
+		zone:      detectTimezone("/"),
 		severed:   make(chan struct{}, 1),
 		changed:   make(chan struct{}, 1),
 		finished:  make(chan struct{}, 1),

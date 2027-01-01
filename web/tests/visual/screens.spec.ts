@@ -710,6 +710,14 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "instance-server-uuid",
+        path: PEER,
+        act: async page => {
+            await page.getByRole("button", {name: "Change", exact: true}).click();
+            await page.getByRole("dialog").getByLabel("Server UUID").fill("1f0c9a52-6f0e-4c0b-9a5e-2d7b1c3e4f50");
+        },
+    },
+    {
         name: "instance-deviation",
         path: PEER,
         overrides: {[SESSION]: DEVIATING},
@@ -872,6 +880,15 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("already covers this path")).toBeVisible();
             await page.getByText("Limit restarts").click();
             await page.getByText("After a crash", {exact: true}).last().scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "edit-workload-panel",
+        path: WORKLOAD,
+        act: async page => {
+            await editWorkload(page);
+            await page.getByText("Panel compatibility", {exact: true}).last().click();
+            await page.getByText("Panel compatibility", {exact: true}).last().scrollIntoViewIfNeeded();
         },
     },
     {

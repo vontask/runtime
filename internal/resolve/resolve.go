@@ -692,6 +692,10 @@ func (resolver *resolver) finish() Result {
 		result.Manifest.Format = release.FormatChanges
 	}
 
+	if refersToPanel(references) {
+		result.Manifest.Format = release.FormatPanel
+	}
+
 	if path, volume := result.Manifest.FindHidden(); path != "" {
 		message := "The volume " + volume + " is mounted over this file, so the application could never see it."
 
@@ -779,7 +783,7 @@ func (resolver *resolver) validate() release.Workload {
 		resolver.report(Violation{Code: CodeWorkload, Path: WorkloadPath, Message: message})
 	}
 
-	return workload
+	return addPanelVariables(workload)
 }
 
 // bind returns the referenced variables in name order and reports references that nothing defines. The agent supplies

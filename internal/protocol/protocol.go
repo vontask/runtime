@@ -293,6 +293,9 @@ type Operation struct {
 	// Ordinal numbers the instance within its application and environment, from zero.
 	Ordinal int `json:"ordinal"`
 
+	// ServerUUID is the identity that the application should see instead of InstanceID. Empty chooses none.
+	ServerUUID string `json:"serverUuid,omitempty"`
+
 	Provider string `json:"provider"`
 
 	// Running is whether the application should be running when the operation finishes.

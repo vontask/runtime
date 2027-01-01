@@ -21,7 +21,8 @@ import (
 func describeInstances(holdNow int) string {
 	return fmt.Sprintf(`
 		SELECT i.id, i.name, i.application_id, i.environment_id, i.agent_id, i.desired_running, i.desired_removed,
-			i.desired_release_id, i.created_at, i.labels,
+			i.desired_release_id, i.created_at, i.labels, coalesce(i.server_uuid, i.id), i.server_uuid IS NOT NULL,
+			i.server_uuid_changed_at IS NOT NULL,
 			CASE WHEN i.agent_id IS NULL THEN 'pending' WHEN `+trustCondition(1)+` THEN o.state ELSE 'unknown' END,
 			coalesce(o.ready AND `+trustCondition(1)+`, false), o.release_id, o.message, o.started_at,
 			o.reported_at, coalesce(o.ports, '[]'), coalesce(o.drifted, '{}'),
@@ -318,6 +319,9 @@ func scanInstance(row pgx.CollectableRow) (generated.Instance, error) {
 		&desired.ReleaseID,
 		&instance.CreatedAt,
 		&instance.Labels,
+		&instance.ServerUUID.Value,
+		&instance.ServerUUID.Chosen,
+		&instance.ServerUUID.Pending,
 		&observed.State,
 		&observed.Ready,
 		&observed.ReleaseID,

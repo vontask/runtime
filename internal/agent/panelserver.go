@@ -238,11 +238,32 @@ func (egg panelEgg) defaults() map[string]string {
 	return values
 }
 
+// checkSupplied refuses another value for a variable that Wings sets itself. It needs the release as written, because a
+// rendered one no longer shows where a value came from.
+func (egg panelEgg) checkSupplied(workload release.Workload) error {
+	known := egg.defaults()
+
+	for name, usual := range resolve.PanelEnvironment() {
+		value, set := workload.Environment[name]
+
+		if _, exists := known[name]; set && !exists && value != usual {
+			return fmt.Errorf("%w: the panel sets the environment variable %s itself", ErrWorkload, name)
+		}
+	}
+
+	return nil
+}
+
 // admits refuses a release that this egg would change or drop without saying so.
 func (egg panelEgg) admits(manifest release.Manifest) error {
 	known := egg.defaults()
+	supplied := resolve.PanelEnvironment()
 
 	for _, name := range slices.Sorted(maps.Keys(manifest.Workload.Environment)) {
+		if _, exists := supplied[name]; exists {
+			continue
+		}
+
 		if _, exists := known[name]; !exists {
 			return fmt.Errorf("%w: the egg does not define the environment variable %s", ErrWorkload, name)
 		}
@@ -272,7 +293,12 @@ func (egg panelEgg) admits(manifest release.Manifest) error {
 func (egg panelEgg) fit(workload release.Workload, places []place) fitting {
 	environment := egg.defaults()
 
-	maps.Copy(environment, workload.Environment)
+	for name, value := range workload.Environment {
+		// What the egg does not define is a variable that Wings sets itself.
+		if _, exists := environment[name]; exists {
+			environment[name] = value
+		}
+	}
 
 	wanted := fitting{
 		Image:       workload.Image,
@@ -359,9 +385,11 @@ func checkSecrets(manifest release.Manifest) error {
 
 // learnsPort reports whether the application is told its port, so that the port may differ from the one it usually has.
 func learnsPort(workload release.Workload, port string) bool {
+	primary := resolve.PrimaryPort(workload.Ports).Name == port
+
 	for _, text := range workload.Environment {
 		for _, reference := range resolve.Scan([]byte(text)) {
-			if reference.Name == resolve.PortPrefix+port {
+			if reference.Name == resolve.PortPrefix+port || (primary && reference.Name == resolve.PanelPort) {
 				return true
 			}
 		}

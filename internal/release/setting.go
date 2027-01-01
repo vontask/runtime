@@ -4,10 +4,21 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"path"
+	"regexp"
+	"strings"
 )
 
 // SettingLimit bounds the settings of one workload.
 const SettingLimit = 50
+
+var (
+	// quantity matches text that is nothing but one reference to a whole number that the agent supplies for the panels.
+	quantity = regexp.MustCompile(`^\$\{runtime\.panel\.(?:port|memory|swap|disk|cpu|io)\}$`)
+
+	// digits matches what such a reference becomes.
+	digits = regexp.MustCompile(`^-?[0-9]+$`)
+)
 
 // Setting changes values in a live file that belongs to the application, each time Runtime is about to start it. The
 // rest of the file stays as the application left it. A file that does not exist is created. A bounded wildcard path
@@ -23,7 +34,9 @@ type Setting struct {
 	Patch json.RawMessage `json:"patch"`
 }
 
-// Expand returns a copy in which replace has rewritten every text in the values of the patch.
+// Expand returns a copy in which replace has rewritten every text in the values of the patch. Text that consists of one
+// reference to a limit or port of the panels becomes a number, as their own parsers write it, except in a properties
+// file, which holds only text.
 func (setting Setting) Expand(replace func(text string) (string, error)) (Setting, error) {
 	var document struct {
 		Operations []map[string]json.RawMessage `json:"operations"`
@@ -33,6 +46,22 @@ func (setting Setting) Expand(replace func(text string) (string, error)) (Settin
 		return setting, fmt.Errorf("decode setting: %w", err)
 	}
 
+	format := setting.Format
+
+	if format == "" {
+		format = strings.ToLower(strings.TrimPrefix(path.Ext(setting.Path), "."))
+	}
+
+	convert := func(text string) (any, error) {
+		expanded, err := replace(text)
+
+		if err == nil && format != "properties" && quantity.MatchString(text) && digits.MatchString(expanded) {
+			return json.Number(expanded), nil
+		}
+
+		return expanded, err
+	}
+
 	for _, operation := range document.Operations {
 		content, present := operation["value"]
 
@@ -40,7 +69,7 @@ func (setting Setting) Expand(replace func(text string) (string, error)) (Settin
 			continue
 		}
 
-		expanded, err := expandValue(content, replace)
+		expanded, err := expandValue(content, convert)
 
 		if err != nil {
 			return setting, err
@@ -60,7 +89,7 @@ func (setting Setting) Expand(replace func(text string) (string, error)) (Settin
 	return setting, nil
 }
 
-func expandValue(content json.RawMessage, replace func(text string) (string, error)) (json.RawMessage, error) {
+func expandValue(content json.RawMessage, replace func(text string) (any, error)) (json.RawMessage, error) {
 	var value any
 
 	decoder := json.NewDecoder(bytes.NewReader(content))
@@ -81,7 +110,7 @@ func expandValue(content json.RawMessage, replace func(text string) (string, err
 	return json.Marshal(value)
 }
 
-func expandText(value any, replace func(text string) (string, error)) (any, error) {
+func expandText(value any, replace func(text string) (any, error)) (any, error) {
 	var err error
 
 	switch current := value.(type) {

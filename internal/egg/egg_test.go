@@ -56,7 +56,7 @@ func TestEveryVersionConverts(t *testing.T) {
 			workload.Stop.Input+workload.Stop.Signal != want.stop || workload.Readiness.Pattern != want.pattern {
 			t.Errorf("%s: %q %q %+v", name, found.Version, found.Name, workload)
 		}
-		if workload.Mount != "/home/container" || workload.Environment["SERVER_PORT"] != "25565" {
+		if workload.Mount != "/home/container" || !workload.PanelVariables || workload.Ports[0].Container != 25565 {
 			t.Errorf("%s: %+v", name, workload)
 		}
 	}
@@ -68,7 +68,7 @@ func TestReportNamesWhatChanged(t *testing.T) {
 		{Outcome: Changed, Field: "docker_images.Alpha 17"}, {Outcome: Unsupported, Field: "features"}, {Outcome: Unsupported, Field: "file_denylist"},
 		{Outcome: Unsupported, Field: "meta.update_url"}, {Outcome: Unsupported, Field: "startup"}, {Outcome: Unsupported, Field: "config.files.game.cfg"},
 		{Outcome: Unsupported, Field: "config.files.config.yml.listeners[0].host"}, {Outcome: Unsupported, Field: "config.files.config.yml.servers.*.address"},
-		{Outcome: Unsupported, Field: "config.files.config.yml.address"}, {Outcome: Unsupported, Field: "config.files.config.yml.proxy"},
+		{Outcome: Unsupported, Field: "config.files.config.yml.address"}, {Outcome: Converted, Field: "environment"},
 		{Outcome: Unsupported, Field: "config.files.server.properties.rcon.password"}, {Outcome: Converted, Field: "config.files.server.properties"},
 		{Outcome: Changed, Field: "variables.RCON_PASSWORD"}, {Outcome: Changed, Field: "variables.GAME_VERSION"}, {Outcome: Unsupported, Field: "variables.BACKWARDS"},
 		{Outcome: Changed, Field: "variables.QUERY"}, {Outcome: Changed, Field: "variables.SERVER_PORT"},
@@ -100,7 +100,7 @@ func TestReportNamesWhatChanged(t *testing.T) {
 	if len(variables) != 6 || len(workload.Settings) != 3 {
 		t.Fatalf("%d variables, settings %+v", len(variables), workload.Settings)
 	}
-	if patch := string(workload.Settings[0].Patch); !strings.Contains(patch, `"value":"25565"`) || strings.Contains(patch, "rcon") {
+	if patch := string(workload.Settings[0].Patch); !strings.Contains(patch, `"value":"${runtime.panel.port}"`) || strings.Contains(patch, "rcon") {
 		t.Errorf("properties: %s", patch)
 	}
 	if patch := string(workload.Settings[1].Patch); !strings.Contains(patch, `["a","b.c"]`) || !strings.Contains(patch, `"value":25565`) {
@@ -249,13 +249,13 @@ func TestSemanticFormatsWildcardTargetsAndUnsupportedFiles(t *testing.T) {
 		t.Error("an unsupported format reached the workload")
 	}
 
-	if patch := string(workload.Settings[0].Patch); !strings.Contains(patch, `"value":25565`) ||
+	if patch := string(workload.Settings[0].Patch); !strings.Contains(patch, `"value":"${runtime.panel.port}"`) ||
 		!strings.Contains(patch, `"value":true`) || !strings.Contains(patch, `"value":"${worker-name}"`) ||
 		!strings.Contains(patch, `["a","b~c"]`) {
 		t.Errorf("toml patch: %s", patch)
 	}
 
-	if patch := string(workload.Settings[1].Patch); !strings.Contains(patch, `"value":"25565"`) ||
+	if patch := string(workload.Settings[1].Patch); !strings.Contains(patch, `"value":"${runtime.panel.port}"`) ||
 		!strings.Contains(patch, `"value":"${worker-name}"`) {
 		t.Errorf("properties wildcard patch: %s", patch)
 	}

@@ -76,7 +76,9 @@ type Undefined struct {
 // ReservedVariableNames returns every name the agent supplies for any workload, in sorted order. It also supplies one
 // below PortPrefix for each port the workload declares, and MemoryLimit when the workload limits memory.
 func ReservedVariableNames() []string {
-	return []string{AgentID, AgentName, InstanceID, InstanceName, InstanceOrdinal, MachineAddress}
+	return slices.Concat(
+		[]string{AgentID, AgentName, InstanceID, InstanceName, InstanceOrdinal, MachineAddress}, panelNames,
+	)
 }
 
 // ValidVariableName reports whether a name can be referenced: segments of lowercase letters, digits, and hyphens,

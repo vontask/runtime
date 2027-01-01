@@ -84,10 +84,11 @@ type Server struct {
 	UserID      int
 	NodeID      int
 	EggID       int
-	Allocation  int
+	Allocation  int // The ID of the default allocation, not its port.
 	Memory      int64
 	CPULimit    int64
 	Disk        int64
+	Swap        int64
 	Image       string
 	Startup     string
 	Environment map[string]string
@@ -435,6 +436,7 @@ func parseServer(item map[string]any) Server {
 		server.Memory = number64(limits["memory"])
 		server.CPULimit = number64(limits["cpu"])
 		server.Disk = number64(limits["disk"])
+		server.Swap = number64(limits["swap"])
 	}
 
 	if container := mapObject(item["container"]); container != nil {

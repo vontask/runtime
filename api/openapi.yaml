@@ -3773,6 +3773,27 @@ paths:
         '200': {description: Instance, content: {application/json: {schema: {$ref: '#/components/schemas/Instance'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/instances/{instanceId}/server-uuid:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    put:
+      operationId: setInstanceServerUuid
+      x-audit: instance.server_uuid_changed
+      tags: [fleet]
+      summary: Choose the server UUID that an instance's application sees.
+      description: >-
+        Needs `instance.read` and `target.write`. Applications made for Pterodactyl and Pelican read this UUID from
+        `P_SERVER_UUID`, for example to check a licence. Another instance of the workspace that is not removed must not
+        have it, otherwise the request fails with `server_uuid_taken`. A deployed instance keeps the former value until
+        its next deployment succeeds; a restart does not change it.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InstanceServerUuidPut'}}}
+      responses:
+        '200': {description: Instance, content: {application/json: {schema: {$ref: '#/components/schemas/Instance'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/instances/{instanceId}/crashes:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -9763,7 +9784,7 @@ components:
     Instance:
       type: object
       x-bounded: What one workload declares, and each permission at most once.
-      required: [id, name, applicationId, environmentId, labels, desired, observed, createdAt]
+      required: [id, name, applicationId, environmentId, labels, serverUuid, desired, observed, createdAt]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
@@ -9776,6 +9797,7 @@ components:
         deviation: {$ref: '#/components/schemas/InstanceDeviation'}
         unenforced: {$ref: '#/components/schemas/UnenforcedAction'}
         labels: {$ref: '#/components/schemas/Labels'}
+        serverUuid: {$ref: '#/components/schemas/InstanceServerUuid'}
         holds:
           type: array
           description: Every administrative hold that currently applies to this instance, including those inherited from a scope or group.
@@ -9786,6 +9808,25 @@ components:
             What the caller may do with this instance, including through a group. Only reading a single instance returns it.
           items: {$ref: '#/components/schemas/Permission'}
         createdAt: {type: string, format: date-time}
+    InstanceServerUuid:
+      type: object
+      description: The identity that an application made for Pterodactyl or Pelican sees.
+      required: [value, chosen, pending]
+      properties:
+        value: {type: string, format: uuid}
+        chosen:
+          type: boolean
+          description: Whether an import or a person chose it. Otherwise it is the instance's own ID.
+        pending:
+          type: boolean
+          description: Whether it changed since the last successful deployment, so that the application may still see the former value.
+    InstanceServerUuidPut:
+      type: object
+      properties:
+        serverUuid:
+          type: string
+          format: uuid
+          description: Leave it out to use the instance's own ID again.
     HoldState:
       type: string
       enum: [active, released, expired]

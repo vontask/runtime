@@ -347,7 +347,27 @@ func (task *errand) supply(source release.Workload) (map[string]string, map[stri
 		}
 	}
 
+	task.describePanel(source, allocation, values)
+
 	return values, allocation, nil
+}
+
+// describePanel adds the values that applications for Pterodactyl and Pelican expect.
+func (task *errand) describePanel(source release.Workload, allocation map[string]int, values map[string]string) {
+	maps.Copy(values, resolve.PanelValues(source))
+
+	values[resolve.PanelUUID] = cmp.Or(task.operation.ServerUUID, task.operation.InstanceID)
+	values[resolve.PanelLocation] = task.agent.settings.Labels["location"]
+	values[resolve.PanelTimezone] = task.agent.zone
+
+	// A panel does not translate ports, so the application listens on its allocation.
+	if _, able := task.provider.(Supplier); able {
+		port := resolve.PrimaryPort(source.Ports)
+
+		if number := cmp.Or(port.Host, allocation[port.Name]); number != 0 {
+			values[resolve.PanelPort] = strconv.Itoa(number)
+		}
+	}
 }
 
 // locate returns the configured address of this machine, or the one it uses to reach the control plane. Connecting a

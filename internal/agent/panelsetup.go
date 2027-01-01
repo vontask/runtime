@@ -63,6 +63,10 @@ func (panel *Panel) Provision(
 		return nil, err
 	}
 
+	if err := egg.checkSupplied(manifest.Workload); err != nil {
+		return nil, err
+	}
+
 	if err := egg.admits(manifest); err != nil {
 		return nil, err
 	}
@@ -227,8 +231,10 @@ func (panel *Panel) draft(
 	environment := egg.defaults()
 
 	for key, value := range workload.Environment {
+		_, known := environment[key]
+
 		// References have no value yet. Ensure sends every final setting before the first start.
-		if len(resolve.Scan([]byte(value))) == 0 {
+		if known && len(resolve.Scan([]byte(value))) == 0 {
 			environment[key] = value
 		}
 	}

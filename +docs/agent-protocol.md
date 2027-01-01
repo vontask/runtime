@@ -148,6 +148,14 @@ environment value, refers to them like any variable, for example `${runtime.port
 | `runtime.machine.address` | The configured address of the machine, or the one it uses to reach the control plane |
 | `runtime.port.<name>` | The port on the machine for the workload port with that name |
 | `runtime.memory.limit` | The memory the application may use, in whole MiB. It is defined only if the workload limits or reserves memory |
+| `runtime.panel.uuid` | `serverUuid` of the operation, or else the instance's UUID |
+| `runtime.panel.port` | The container port of the primary workload port, or `0`. With a panel provider it is the allocation |
+| `runtime.panel.memory`, `.swap`, `.disk`, `.cpu`, `.io` | The limits in the units of Pterodactyl and Pelican |
+| `runtime.panel.timezone` | The time zone of the machine, which the agent reads when it starts |
+| `runtime.panel.location` | The agent's label `location`, or empty text |
+
+[Panel variables](application-templates.md#panel-variables) defines the last five rows. A `deploy` operation carries
+`serverUuid` only when one was chosen for the instance.
 
 The release holds only the reference, so its digest is the same for every instance. More names may be added below
 `runtime.`, which no user variable may use. `configuration-resolution.md` defines the errors.

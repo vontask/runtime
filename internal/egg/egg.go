@@ -34,6 +34,8 @@ const (
 
 	portName = "primary"
 
+	startupName = "STARTUP"
+
 	// patience replaces the default readiness timeout, because neither panel has one.
 	patience = 900
 
@@ -81,6 +83,8 @@ type Conversion struct {
 	Variables map[string]string
 
 	Findings []Finding
+
+	environment map[string]string
 }
 
 // converter collects the parts of a template.
@@ -168,6 +172,7 @@ func Convert(content []byte, port int) (Conversion, error) {
 		Definition:  definition,
 		Variables:   converter.names,
 		Findings:    converter.findings,
+		environment: converter.workload.Environment,
 	}, err
 }
 
@@ -227,17 +232,23 @@ func (converter *converter) furnish() {
 		{Name: portName + "-udp", Container: converter.port, Protocol: "udp"},
 	}
 
-	converter.workload.Environment = map[string]string{
-		"TZ":            "UTC",
-		"SERVER_IP":     "0.0.0.0",
-		"SERVER_PORT":   fmt.Sprint(converter.port),
-		"SERVER_MEMORY": "${" + resolve.MemoryLimit + "}",
-		"P_SERVER_UUID": "${" + resolve.InstanceID + "}",
-	}
+	converter.workload.PanelVariables = true
+	converter.workload.Environment = map[string]string{}
 
 	for _, name := range converter.order {
 		converter.workload.Environment[name] = "${" + converter.variables[name].Name + "}"
 	}
+
+	// Without a default, the variable may stay empty, and the machine's time zone is the better answer.
+	if zone, declared := converter.variables[zoneName]; declared && zone.Default != nil {
+		converter.workload.Environment["TZ"] = converter.workload.Environment[zoneName]
+	}
+
+	converter.report(
+		Converted, "environment",
+		"The application receives the variables that the panels set for every server, such as SERVER_PORT, "+
+			"SERVER_MEMORY, and P_SERVER_UUID. They follow the limits, the ports, and the identity of each instance.",
+	)
 
 	converter.report(
 		Changed, "ports",
@@ -319,21 +330,13 @@ func (converter *converter) launch() {
 		return
 	}
 
-	startup = placeholder.ReplaceAllStringFunc(startup, func(found string) string {
-		key := placeholder.FindStringSubmatch(found)[1]
-		name, known := converter.translate(key)
+	command, unknown := convertStartup(startup, converter.workload.Environment)
 
-		if !known {
-			converter.report(Unsupported, field, "Runtime has no value for {{%s}}, which stays empty.", key)
+	for _, key := range unknown {
+		converter.report(Unsupported, field, "Runtime has no value for {{%s}}, which stays empty.", key)
+	}
 
-			return ""
-		}
-
-		return "{{" + name + "}}"
-	})
-
-	// What is written like a reference is meant for the shell of the image.
-	converter.workload.Environment["STARTUP"] = strings.ReplaceAll(startup, "${", "$${")
+	converter.workload.Environment[startupName] = command
 
 	converter.report(
 		Converted, field,
@@ -342,8 +345,34 @@ func (converter *converter) launch() {
 	)
 }
 
-// translate returns the name in the environment that a placeholder stands for.
-func (converter *converter) translate(key string) (string, bool) {
+// ConvertStartup converts the startup command of one server of this Egg. It also returns the placeholders that have no
+// value here and stay empty.
+func (conversion Conversion) ConvertStartup(startup string) (string, []string) {
+	return convertStartup(startup, conversion.environment)
+}
+
+func convertStartup(startup string, environment map[string]string) (string, []string) {
+	var unknown []string
+
+	command := placeholder.ReplaceAllStringFunc(startup, func(found string) string {
+		key := placeholder.FindStringSubmatch(found)[1]
+		name, known := translateKey(key, environment)
+
+		if !known {
+			unknown = append(unknown, key)
+
+			return ""
+		}
+
+		return "{{" + name + "}}"
+	})
+
+	// What is written like a reference is meant for the shell of the image.
+	return strings.ReplaceAll(command, "${", "$${"), unknown
+}
+
+// translateKey returns the name in the environment that a placeholder stands for.
+func translateKey(key string, environment map[string]string) (string, bool) {
 	switch key {
 	case "server.build.default.port", "server.allocations.default.port":
 		return "SERVER_PORT", true
@@ -363,9 +392,15 @@ func (converter *converter) translate(key string) (string, bool) {
 		}
 	}
 
-	_, known := converter.workload.Environment[key]
+	name := strings.ToUpper(key)
 
-	return key, known
+	if _, declared := environment[name]; declared {
+		return name, true
+	}
+
+	_, known := resolve.PanelEnvironment()[name]
+
+	return name, known
 }
 
 func (converter *converter) install() {

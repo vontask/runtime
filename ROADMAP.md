@@ -730,10 +730,14 @@ Depends on phases B and C and on the Pterodactyl and Pelican providers in milest
   releases, history, and permissions, and moving its data with one writer at all times
 - [ ] **Partial:** Import of nodes, instances, templates, startup settings, limits, and port allocations. Definition
   import turns Eggs into template versions, servers into applications, targets, instances, and releases, and nodes and
-  allocations into target labels and fixed workload ports. Panel memories and CPU limits become workload resources.
-  Nodes do not become enrolled agents, and a server's startup and stop behaviour comes from its Egg rather than a
-  per-server override. **Verified:** the panel import tests cover Pterodactyl 2.x, Pterodactyl 1.x nests, Pelican,
-  pagination, rate limits, and idempotent re-import
+  allocations into target labels and fixed workload ports. Memory, swap, disk, and CPU limits, additional allocations,
+  and a server's own startup command are converted. Nodes do not become enrolled agents, and a server's stop behaviour
+  comes from its Egg. **Verified:** the panel import tests cover Pterodactyl 2.x, Pterodactyl 1.x nests, Pelican,
+  pagination, rate limits, idempotent re-import, and `internal/control/panelimports/compatibility_test.go`
+- [ ] **Partial:** The environment of both panels for imported Eggs, and by choice for any workload, with the server UUID
+  kept through import and relocation. **Verified:** `internal/resolve/panel_test.go`, `internal/egg/panel_test.go`,
+  `internal/agent/panel_values_test.go`, and `internal/control/fleet/identity_test.go`. Not yet compared with a real
+  server of either panel
 - [ ] **Partial:** Import of variables and secrets without exposing their values. Secret-named Egg variables are stored
   as encrypted secrets and literal variables as configuration entries; reports, responses, logs, and the scanned tables
   contain no values. Secret classification is by Egg name convention, and there is no review UI for changing a class

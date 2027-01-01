@@ -28,6 +28,7 @@ import {Status, type StatusTone} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
 import {CrashList} from "./crash-list";
+import {IdentitySection} from "./identity-section";
 import {MetricSection} from "./metric-section";
 import {useTerms, type SessionTerms} from "./session-access";
 import {followUsage} from "./usage-stream";
@@ -49,6 +50,7 @@ export function OverviewView({instance}: {readonly instance: Instance}): ReactEl
             <MetricSection instance={instance} />
             <MigrationSection instance={instance} />
             <PortSection instance={instance} terms={terms} />
+            <IdentitySection instance={instance} />
             <Section title="Volumes" note="Directories that no release changes and that outlive this instance.">
                 {pending && error === null && <Pending rows={1} label="Loading volumes" />}
                 {error !== null && <Failure error={error} subject="this instance's release" retry={retry} />}

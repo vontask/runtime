@@ -44,6 +44,10 @@ If the result suits you, repeat the command without `--preview`. In the dashboar
   unremarkable name becomes an ordinary variable that everybody with access to the configuration can read.
 - **Memory.** An Egg does not say how much the application needs. The template reserves 1 GiB, which you can replace in
   each application.
+- **Variables that the panel sets.** The application still receives `SERVER_PORT`, `SERVER_MEMORY`, `P_SERVER_UUID`, and
+  the others, which follow the ports and limits of its workload.
+  [Variables of Pterodactyl and Pelican](/docs/runtime/configuration/variables#variables-of-pterodactyl-and-pelican)
+  lists them.
 - **Images.** A template has one image, the first of the Egg. The report lists the others.
 - **Changes to configuration files.** Changes to YAML, JSON, and properties files become
   [settings](/docs/runtime/configuration/patches#files-that-the-application-owns) of the workload. Changes to other kinds

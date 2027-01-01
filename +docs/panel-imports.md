@@ -64,7 +64,7 @@ not survey.
 | Panel object | Runtime result | Notes |
 | --- | --- | --- |
 | Node | Target labels and allocation ports | A node has no Runtime enrolment credential. Its identity and maintenance state become labels on the targets it serves. Enrol the machine as an agent separately. |
-| Allocation | Target label and fixed host port on the server's workload | The server's primary allocation becomes the fixed host port of its workload, for TCP and UDP. Every allocation is listed on the plan with its address, port, and assignment. |
+| Allocation | Target label and fixed host port on the server's workload | Each of the server's allocations becomes a fixed host port of its workload, for TCP and UDP. Every allocation is listed on the plan with its address, port, and assignment. |
 | Egg | Template version | Converted through the existing [Egg import](application-templates.md#importing-eggs). Its report is carried on the template version and the plan. |
 | Egg variable | Typed template variable | Names that suggest a secret become `secret` variables. Other validation rules become template rules where RE2 can express them. |
 | Server | Application scope, target, instance, and release in the chosen environment | The application is created beneath the chosen destination scope. Its slug is derived from the panel UUID so a later import finds the same application. |
@@ -73,12 +73,32 @@ not survey.
 | Schedule | Unsupported item | Schedules are listed with their names and are not converted. Create a Runtime workflow schedule instead. |
 | Database | Unsupported item | The panel's database records and credentials are not imported. Register a datastore and grant its outputs instead. |
 | Backup record | Unsupported item | Panel backup archives and their metadata are not moved by a definition import. They remain in the source panel. |
-| Startup, limits, image, stop, and readiness | Template workload | Taken from the Egg and the server's own allocation and memory limit where the panel records it. Differences are reported as changed findings. |
+| Startup, limits, image, stop, and readiness | Template workload | Taken from the Egg, and from the server's own startup command, image, allocations, and limits where the panel records them. Differences are reported as changed findings. |
 
 Nodes, allocations, and their address details are imported as metadata. A node does not become a connected agent,
 because an agent credential can only come from enrolment. A server's instance is created with the chosen provider,
 default `docker`, and remains unplaced until an eligible enrolled agent exists. Its release is created but no
 deployment is started, so importing definitions does not run or stop any application.
+
+### Ports, limits, and identity
+
+- **Ports.** The default allocation becomes the workload ports `primary` and `primary-udp`, and each further one
+  `port-<number>` and `port-<number>-udp`. Container and host port are equal. Runtime publishes a port on every address
+  of the machine, so allocations that share a number on several addresses become one port. A server without any
+  allocation gets 25565.
+- **Limits.** Memory, swap, disk, and processor limits are converted from MiB and percent. Zero means unlimited in the
+  panels, so the workload then has no such limit, and no memory reservation either. Unlimited swap beside a memory limit
+  has no equivalent and is listed in the details of the release.
+- **Startup.** A startup command that differs from the Egg's becomes `STARTUP` in the environment of the workload.
+  Placeholders without a value stay empty and are listed in the details of the release.
+- **Identity.** The first import of a server gives its instance the server's UUID as its
+  [server UUID](domain-model.md#server-uuid), so that licences, data paths, and file names that depend on it stay valid.
+  If another instance of the workspace already has that UUID, the instance uses its own and the plan item says so. Later
+  imports do not touch the value, which somebody may have changed since. Instances from imports before this feature keep
+  their own UUID until somebody sets it.
+- **Other variables of the panels.** The Egg's template sets [`panelVariables`](application-templates.md#panel-variables),
+  so `SERVER_PORT`, `SERVER_MEMORY`, and the others follow the workload. An allocation limit above zero becomes an
+  explicit `P_SERVER_ALLOCATION_LIMIT`.
 
 ## Differences and unsupported items
 
@@ -109,8 +129,8 @@ nothing more. `POST .../retry` requeues a failed import and resumes from the sam
 idempotent mappings, so work already applied is not repeated.
 
 Mappings are kept per connection and source object. Re-importing an unchanged server finds its application, template,
-target, instance, release, and secrets and changes nothing. When a server's variables, allocation, or egg differ, the
-next import updates the affected secrets, publishes a new revision, and creates a new release. The replica count,
+target, instance, release, and secrets and changes nothing. When a server's variables, allocations, limits, startup
+command, or egg differ, or a newer version of Runtime converts the egg differently, the next import updates the affected secrets, publishes a new revision, and creates a new release. The replica count,
 labels, and allowance of an existing target belong to its members, so later imports leave them alone. Repeated imports
 never change the source panel.
 

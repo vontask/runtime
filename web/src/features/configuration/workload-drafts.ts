@@ -331,6 +331,16 @@ export function writeCrash(draft: CrashDraft, stored: unknown, inherited: unknow
     };
 }
 
+export type PanelMode = "inherit" | "supplied" | "absent";
+
+export function readPanel(value: unknown): PanelMode {
+    return typeof value === "boolean" ? (value ? "supplied" : "absent") : "inherit";
+}
+
+function writePanel(draft: PanelMode): Written {
+    return {value: draft === "inherit" ? undefined : draft === "supplied", problems: {}};
+}
+
 /** Everything the form edits. A new section adds its part here, in `readDrafts`, and in `writeDrafts`. */
 export interface WorkloadDrafts {
     readonly limits: LimitsDraft;
@@ -341,6 +351,7 @@ export interface WorkloadDrafts {
     readonly stop: StopDraft;
     /** Empty text inherits the time to stop. */
     readonly stopSeconds: string;
+    readonly panelVariables: PanelMode;
 }
 
 export function readDrafts(layer: Fields, inherited: Fields): WorkloadDrafts {
@@ -352,6 +363,7 @@ export function readDrafts(layer: Fields, inherited: Fields): WorkloadDrafts {
         upgrade: readProcedure(layer["upgrade"], inherited["upgrade"]),
         stop: readStop(layer["stop"], inherited["stop"]),
         stopSeconds: readText(layer["stopSeconds"], writePeriod),
+        panelVariables: readPanel(layer["panelVariables"]),
     };
 }
 
@@ -384,6 +396,7 @@ export function writeDrafts(layer: Fields, drafts: WorkloadDrafts, inherited: Fi
         }),
         stop: writeStop(drafts.stop, inherited["stop"]),
         stopSeconds: writeWait(drafts.stopSeconds),
+        panelVariables: writePanel(drafts.panelVariables),
     };
 
     const values = new Map<string, unknown>(Object.entries(layer));
@@ -406,6 +419,7 @@ export function writeDrafts(layer: Fields, drafts: WorkloadDrafts, inherited: Fi
             upgrade: parts.upgrade.problems,
             stop: parts.stop.problems,
             stopSeconds: parts.stopSeconds.problems,
+            panelVariables: parts.panelVariables.problems,
         },
         valid: Object.values(parts).every(({problems}) => Object.keys(problems).length === 0),
     };

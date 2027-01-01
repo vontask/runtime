@@ -14,8 +14,8 @@ import (
 
 var environmentName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,99}$`)
 
-// supplied lists the names that Runtime sets itself. Both panels also refuse them.
-var supplied = []string{"SERVER_IP", "SERVER_PORT", "SERVER_MEMORY", "P_SERVER_UUID", "STARTUP"}
+// zoneName is the variable from which Pelican takes the time zone of a server.
+const zoneName = "SERVER_TIMEZONE"
 
 // confidential lists the parts of a name that mark a value nobody should read in a configuration.
 var confidential = []string{"PASSWORD", "PASS", "PASSWD", "TOKEN", "SECRET", "KEY", "APIKEY", "CREDENTIALS"}
@@ -35,8 +35,11 @@ func (converter *converter) declare() {
 
 	for index, item := range asList(converter.source.find("variables")) {
 		source := asObject(item)
-		name := strings.TrimSpace(asText(source.find("env_variable")))
-		field := "variables." + name
+		declared := strings.TrimSpace(asText(source.find("env_variable")))
+		field := "variables." + declared
+
+		// Wings writes every name in capitals, whatever the Egg says.
+		name := strings.ToUpper(declared)
 
 		if !environmentName.MatchString(name) {
 			converter.report(
@@ -52,7 +55,7 @@ func (converter *converter) declare() {
 			continue
 		}
 
-		if slices.Contains(supplied, name) {
+		if supplies(name) {
 			converter.report(Changed, field, "Runtime supplies this value, so the template does not declare it.")
 
 			continue
@@ -80,12 +83,19 @@ func (converter *converter) declare() {
 
 		converter.order = append(converter.order, name)
 		converter.variables[name] = variable
-		converter.names[name] = variable.Name
+		converter.names[declared] = variable.Name
 
 		converter.report(
 			Converted, field, "It is the variable %s of type %s.", variable.Name, variable.Kind,
 		)
 	}
+}
+
+// supplies reports whether the panels set a variable themselves, so that no Egg can. Only the time zone may differ.
+func supplies(name string) bool {
+	_, found := resolve.PanelEnvironment()[name]
+
+	return name == startupName || found && name != "TZ"
 }
 
 func denied(flag any) bool {

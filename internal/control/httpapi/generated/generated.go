@@ -8022,6 +8022,9 @@ type Instance struct {
 	// Permissions What the caller may do with this instance, including through a group. Only reading a single instance returns it.
 	Permissions *[]Permission `json:"permissions,omitempty"`
 
+	// ServerUUID The identity that an application made for Pterodactyl or Pelican sees.
+	ServerUUID InstanceServerUUID `json:"serverUuid"`
+
 	// Unenforced The action for prolonged noncompliance that the instance's `loop` policy asks for and its provider cannot carry out. Saving such a policy and placing such an instance are refused, so this appears only after something else changed, such as the home of the application or the capabilities of the agent.
 	Unenforced *UnenforcedAction `json:"unenforced,omitempty"`
 }
@@ -8317,6 +8320,22 @@ type InstancePage struct {
 type InstanceRefusal struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+}
+
+// InstanceServerUUID The identity that an application made for Pterodactyl or Pelican sees.
+type InstanceServerUUID struct {
+	// Chosen Whether an import or a person chose it. Otherwise it is the instance's own ID.
+	Chosen bool `json:"chosen"`
+
+	// Pending Whether it changed since the last successful deployment, so that the application may still see the former value.
+	Pending bool               `json:"pending"`
+	Value   openapi_types.UUID `json:"value"`
+}
+
+// InstanceServerUUIDPut defines model for InstanceServerUuidPut.
+type InstanceServerUUIDPut struct {
+	// ServerUUID Leave it out to use the instance's own ID again.
+	ServerUUID *openapi_types.UUID `json:"serverUuid,omitempty"`
 }
 
 // InstanceState `pending` has no agent, `unknown` has no recent report, and every other value came from the agent.
@@ -13818,6 +13837,9 @@ type BeginFileTransferJSONRequestBody = FileTransferCreate
 // SetInstanceLabelsJSONRequestBody defines body for SetInstanceLabels for application/json ContentType.
 type SetInstanceLabelsJSONRequestBody = InstanceLabels
 
+// SetInstanceServerUUIDJSONRequestBody defines body for SetInstanceServerUUID for application/json ContentType.
+type SetInstanceServerUUIDJSONRequestBody = InstanceServerUUIDPut
+
 // TakeVolumeJSONRequestBody defines body for TakeVolume for application/json ContentType.
 type TakeVolumeJSONRequestBody = VolumeTakeover
 
@@ -14702,6 +14724,9 @@ type ServerInterface interface {
 	// ListInstanceProtectedPaths List the protected paths that apply to one instance.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/protected-paths)
 	ListInstanceProtectedPaths(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID)
+	// SetInstanceServerUUID Choose the server UUID that an instance's application sees.
+	// (PUT /workspaces/{workspaceId}/instances/{instanceId}/server-uuid)
+	SetInstanceServerUUID(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/usage)
 	GetInstanceUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID, params GetInstanceUsageParams)
@@ -25855,6 +25880,41 @@ func (siw *ServerInterfaceWrapper) ListInstanceProtectedPaths(w http.ResponseWri
 	handler.ServeHTTP(w, r)
 }
 
+// SetInstanceServerUUID operation middleware
+func (siw *ServerInterfaceWrapper) SetInstanceServerUUID(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetInstanceServerUUID(w, r, workspaceID, instanceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInstanceUsage operation middleware
 func (siw *ServerInterfaceWrapper) GetInstanceUsage(w http.ResponseWriter, r *http.Request) {
 
@@ -34277,6 +34337,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}", wrapper.GetInstance)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/commands", wrapper.CommandInstance)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/labels", wrapper.SetInstanceLabels)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/server-uuid", wrapper.SetInstanceServerUUID)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/crashes", wrapper.ListCrashes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover", wrapper.TakeVolume)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-migrations", wrapper.ListInstanceMigrations)

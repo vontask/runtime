@@ -53,6 +53,12 @@ func explainInstance(item client.Instance) string {
 			strings.Join(found.Missing, ", ")))
 	}
 
+	if found := item.ServerUUID; found.Pending {
+		notes = append(notes, fmt.Sprintf("the server UUID %s takes effect with the next deployment", found.Value))
+	} else if found.Chosen {
+		notes = append(notes, fmt.Sprintf("its server UUID is %s", found.Value))
+	}
+
 	return strings.Join(notes, "; ")
 }
 
@@ -343,19 +349,56 @@ func (cli *console) instances() *cobra.Command {
 	crashed := cli.crashList(&app, &env)
 
 	label := cli.labelling(&app, &env)
+	identify := cli.identifying(&app, &env)
 	metrics := cli.instanceMetrics(&app, &env)
 	guarded := cli.instanceProtection(&app, &env)
 	used := cli.instanceUsage(&app, &env)
 
 	for _, cmd := range []*cobra.Command{
-		list, get, label, start, stop, restart, reinstall, reload, crashed, metrics, guarded, used,
+		list, get, label, identify, start, stop, restart, reinstall, reload, crashed, metrics, guarded, used,
 	} {
 		cmd.Flags().StringVar(&app, "app", "", "only instances of this application")
 		cmd.Flags().StringVar(&env, "env", "", "only instances in this environment")
 	}
 
-	return group("instance", "Inspect and control instances.", list, get, label, start, stop, restart, reinstall,
-		reload, crashed, metrics, guarded, used)
+	return group("instance", "Inspect and control instances.", list, get, label, identify, start, stop, restart,
+		reinstall, reload, crashed, metrics, guarded, used)
+}
+
+func (cli *console) identifying(app, env *string) *cobra.Command {
+	cmd := shown(cli, "server-uuid <instance> <uuid>", "Change the server UUID that the application of an instance sees.", 2,
+		instances, func(ctx context.Context, arguments []string) (*http.Response, error) {
+			var body client.InstanceServerUUIDPut
+
+			if arguments[1] != "" {
+				chosen, err := uuid.Parse(arguments[1])
+
+				if err != nil {
+					return nil, usage(`Write the server UUID in full, or "" for the instance's own ID.`)
+				}
+
+				body.ServerUUID = &chosen
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			found, err := cli.instance(ctx, space, arguments[0], *app, *env)
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.SetInstanceServerUUID(ctx, space, found, body)
+		})
+
+	cmd.Long = "Change the server UUID that the application of an instance sees in P_SERVER_UUID.\n\n" +
+		"The value \"\" returns to the instance's own ID. The application receives the change with its next deployment."
+
+	return cmd
 }
 
 func (cli *console) labelling(app, env *string) *cobra.Command {
