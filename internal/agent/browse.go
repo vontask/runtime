@@ -549,11 +549,18 @@ func (agent *Agent) occupy(ctx context.Context, item *instance, session protocol
 	item.mutex.Lock()
 	sound := item.recovered
 	held := item.settled.Held
+	importing := item.settled.Importing != ""
 	item.mutex.Unlock()
 
 	if held {
 		return &files.Refusal{
 			Code: "instance_moving", Message: "The instance is moving between machines. Try again after the move.",
+		}
+	}
+
+	if importing {
+		return &files.Refusal{
+			Code: codeImporting, Message: "Data is being imported into the instance. Finish or cancel the import first.",
 		}
 	}
 

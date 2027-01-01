@@ -949,6 +949,36 @@ func (e CredentialFindingConfidence) Valid() bool {
 	}
 }
 
+// Defines values for DataImportState.
+const (
+	DataImportStateCancelled  DataImportState = "cancelled"
+	DataImportStateCancelling DataImportState = "cancelling"
+	DataImportStateCompleted  DataImportState = "completed"
+	DataImportStateCopying    DataImportState = "copying"
+	DataImportStateFinishing  DataImportState = "finishing"
+	DataImportStateWaiting    DataImportState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DataImportState enum.
+func (e DataImportState) Valid() bool {
+	switch e {
+	case DataImportStateCancelled:
+		return true
+	case DataImportStateCancelling:
+		return true
+	case DataImportStateCompleted:
+		return true
+	case DataImportStateCopying:
+		return true
+	case DataImportStateFinishing:
+		return true
+	case DataImportStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatastoreBindingItemKind.
 const (
 	DatastoreBindingItemKindFile     DatastoreBindingItemKind = "file"
@@ -2621,6 +2651,7 @@ func (e OperationAttemptState) Valid() bool {
 const (
 	OperationKindDeploy    OperationKind = "deploy"
 	OperationKindErase     OperationKind = "erase"
+	OperationKindImport    OperationKind = "import"
 	OperationKindReinstall OperationKind = "reinstall"
 	OperationKindRemove    OperationKind = "remove"
 	OperationKindRestart   OperationKind = "restart"
@@ -2636,6 +2667,8 @@ func (e OperationKind) Valid() bool {
 	case OperationKindDeploy:
 		return true
 	case OperationKindErase:
+		return true
+	case OperationKindImport:
 		return true
 	case OperationKindReinstall:
 		return true
@@ -6150,6 +6183,87 @@ type CredentialReport struct {
 	Extracted []CredentialExtraction `json:"extracted"`
 	Warnings  []CredentialFinding    `json:"warnings"`
 }
+
+// DataImport defines model for DataImport.
+type DataImport struct {
+	AgentID openapi_types.UUID `json:"agentId"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Bytes The size of all listed files.
+	Bytes *int64 `json:"bytes,omitempty"`
+
+	// Code Why the last pass failed.
+	Code *string `json:"code,omitempty"`
+
+	// Copied The bytes that the last successful pass had to copy.
+	Copied    *int64    `json:"copied,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Entries The entries that the last successful pass listed.
+	Entries    *int64             `json:"entries,omitempty"`
+	Exclude    []string           `json:"exclude"`
+	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	ID         openapi_types.UUID `json:"id"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+
+	// ListDigest The digest of the verified tree. Only a completed import has one.
+	ListDigest *string `json:"listDigest,omitempty"`
+	Message    *string `json:"message,omitempty"`
+
+	// OperationID The latest pass, whose events show its progress.
+	OperationID *openapi_types.UUID `json:"operationId,omitempty"`
+	Owner       *string             `json:"owner,omitempty"`
+
+	// Passes How many passes over the directory were requested.
+	Passes  int             `json:"passes"`
+	Path    string          `json:"path"`
+	Replace bool            `json:"replace"`
+	State   DataImportState `json:"state"`
+
+	// Unsettled The entries that changed during the last pass and were left to a later one.
+	Unsettled   *int64             `json:"unsettled,omitempty"`
+	UpdatedAt   time.Time          `json:"updatedAt"`
+	Volume      *string            `json:"volume,omitempty"`
+	WorkspaceID openapi_types.UUID `json:"workspaceId"`
+}
+
+// DataImportCreate defines model for DataImportCreate.
+type DataImportCreate struct {
+	// Exclude Patterns of paths, relative to the directory, that stay behind, such as `logs/**`.
+	Exclude *[]string `json:"exclude,omitempty"`
+
+	// InstanceID The stopped instance that receives the data.
+	InstanceID openapi_types.UUID `json:"instanceId"`
+
+	// Owner The numeric user, and optionally group, that the copy belongs to, such as `1000:1000`. The default is the user that the application runs as.
+	Owner *string `json:"owner,omitempty"`
+
+	// Path The absolute directory on the instance's machine, beneath a root that the agent's configuration lists.
+	Path string `json:"path"`
+
+	// Replace Whether the copy may replace data that the instance already has. That data is deleted once the copy is in place.
+	Replace *bool `json:"replace,omitempty"`
+
+	// Volume The declared volume that receives the data. The default is the instance's live files.
+	Volume *string `json:"volume,omitempty"`
+}
+
+// DataImportFinish defines model for DataImportFinish.
+type DataImportFinish struct {
+	// SourceStopped Confirms that nothing uses the directory any more. Anything but `true` is refused.
+	SourceStopped bool `json:"sourceStopped"`
+}
+
+// DataImportPage defines model for DataImportPage.
+type DataImportPage struct {
+	Items      []DataImport `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// DataImportState defines model for DataImportState.
+type DataImportState string
 
 // Datastore defines model for Datastore.
 type Datastore struct {
@@ -12185,6 +12299,9 @@ type BulkPath = openapi_types.UUID
 // Cursor defines model for Cursor.
 type Cursor = string
 
+// DataImportPath defines model for DataImportPath.
+type DataImportPath = openapi_types.UUID
+
 // DatastoreBindingPath defines model for DatastoreBindingPath.
 type DatastoreBindingPath = openapi_types.UUID
 
@@ -12670,6 +12787,21 @@ type ListBulkResultsParams struct {
 
 // RetryBulkOperationParams defines parameters for RetryBulkOperation.
 type RetryBulkOperationParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListDataImportsParams defines parameters for ListDataImports.
+type ListDataImportsParams struct {
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit      *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	State      *DataImportState    `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// CreateDataImportParams defines parameters for CreateDataImport.
+type CreateDataImportParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
@@ -13840,6 +13972,12 @@ type CreateBulkOperationJSONRequestBody = BulkOperationCreate
 
 // PreviewBulkOperationJSONRequestBody defines body for PreviewBulkOperation for application/json ContentType.
 type PreviewBulkOperationJSONRequestBody = BulkPreviewCreate
+
+// CreateDataImportJSONRequestBody defines body for CreateDataImport for application/json ContentType.
+type CreateDataImportJSONRequestBody = DataImportCreate
+
+// FinishDataImportJSONRequestBody defines body for FinishDataImport for application/json ContentType.
+type FinishDataImportJSONRequestBody = DataImportFinish
 
 // CreateDatastoreJSONRequestBody defines body for CreateDatastore for application/json ContentType.
 type CreateDatastoreJSONRequestBody = DatastoreCreate
@@ -15491,6 +15629,66 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/capacity (the `GetCapacity` operationId).
 	GetCapacity(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDataImports List imports of data that already lay on a machine.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/data-imports (the `ListDataImports` operationId).
+	ListDataImports(ctx context.Context, workspaceID WorkspaceID, params *ListDataImportsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDataImportWithBody Import a directory of the instance's machine into the instance.
+	//
+	// The first pass begins at once and may run while another system still uses the directory. It copies beside the instance's own data, which stays as it is until `finishDataImport` succeeds. The instance cannot start until then, or until the import is cancelled. The directory must lie beneath a root that the machine's administrator lists in the agent's configuration, and it is only ever read. The instance must be stopped, and must either never have started or be on administrative hold. Needs `instance.control` and `file.write` at the instance, and `agent.manage` at the workspace, because the directory may hold anybody's data.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports (the `CreateDataImport` operationId).
+	CreateDataImportWithBody(ctx context.Context, workspaceID WorkspaceID, params *CreateDataImportParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDataImport Import a directory of the instance's machine into the instance.
+	//
+	// The first pass begins at once and may run while another system still uses the directory. It copies beside the instance's own data, which stays as it is until `finishDataImport` succeeds. The instance cannot start until then, or until the import is cancelled. The directory must lie beneath a root that the machine's administrator lists in the agent's configuration, and it is only ever read. The instance must be stopped, and must either never have started or be on administrative hold. Needs `instance.control` and `file.write` at the instance, and `agent.manage` at the workspace, because the directory may hold anybody's data.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports (the `CreateDataImport` operationId).
+	CreateDataImport(ctx context.Context, workspaceID WorkspaceID, params *CreateDataImportParams, body CreateDataImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDataImport Read one import.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/data-imports/{importId} (the `GetDataImport` operationId).
+	GetDataImport(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelDataImport Stop an import and delete its copy.
+	//
+	// The instance keeps its own data and can start once the agent has deleted the copy. An import whose verified copy had already taken its place completes instead. Needs `instance.control` and `file.write`.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/cancel (the `CancelDataImport` operationId).
+	CancelDataImport(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CopyDataImport Copy what has changed since the last pass.
+	//
+	// Another pass shortens the final one. It may run while the source is in use. A failed pass is repeated the same way. Needs `instance.control` and `file.write`.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/copy (the `CopyDataImport` operationId).
+	CopyDataImport(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishDataImportWithBody Copy the last changes, verify everything, and put the copy in place.
+	//
+	// Runtime cannot see whether another system has stopped using the directory, so the caller has to confirm it. The pass compares the content of every file, carries deletions, and fails with `source_changed` if anything in the directory changes before it ends. A failure leaves the instance's own data in place, and the pass can be repeated. Needs `instance.control` and `file.write`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/finish (the `FinishDataImport` operationId).
+	FinishDataImportWithBody(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishDataImport Copy the last changes, verify everything, and put the copy in place.
+	//
+	// Runtime cannot see whether another system has stopped using the directory, so the caller has to confirm it. The pass compares the content of every file, carries deletions, and fails with `source_changed` if anything in the directory changes before it ends. A failure leaves the instance's own data in place, and the pass can be repeated. Needs `instance.control` and `file.write`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/finish (the `FinishDataImport` operationId).
+	FinishDataImport(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, body FinishDataImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDatastores List the datastores whose registry entry the caller may use.
 	//
@@ -21354,6 +21552,146 @@ func (c *Client) RetryBulkOperation(ctx context.Context, workspaceID WorkspaceID
 // Corresponds with GET /workspaces/{workspaceId}/capacity (the `GetCapacity` operationId).
 func (c *Client) GetCapacity(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCapacityRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDataImports List imports of data that already lay on a machine.
+//
+// Corresponds with GET /workspaces/{workspaceId}/data-imports (the `ListDataImports` operationId).
+func (c *Client) ListDataImports(ctx context.Context, workspaceID WorkspaceID, params *ListDataImportsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDataImportsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDataImportWithBody Import a directory of the instance's machine into the instance.
+//
+// The first pass begins at once and may run while another system still uses the directory. It copies beside the instance's own data, which stays as it is until `finishDataImport` succeeds. The instance cannot start until then, or until the import is cancelled. The directory must lie beneath a root that the machine's administrator lists in the agent's configuration, and it is only ever read. The instance must be stopped, and must either never have started or be on administrative hold. Needs `instance.control` and `file.write` at the instance, and `agent.manage` at the workspace, because the directory may hold anybody's data.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports (the `CreateDataImport` operationId).
+func (c *Client) CreateDataImportWithBody(ctx context.Context, workspaceID WorkspaceID, params *CreateDataImportParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDataImportRequestWithBody(c.Server, workspaceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDataImport Import a directory of the instance's machine into the instance.
+//
+// The first pass begins at once and may run while another system still uses the directory. It copies beside the instance's own data, which stays as it is until `finishDataImport` succeeds. The instance cannot start until then, or until the import is cancelled. The directory must lie beneath a root that the machine's administrator lists in the agent's configuration, and it is only ever read. The instance must be stopped, and must either never have started or be on administrative hold. Needs `instance.control` and `file.write` at the instance, and `agent.manage` at the workspace, because the directory may hold anybody's data.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports (the `CreateDataImport` operationId).
+func (c *Client) CreateDataImport(ctx context.Context, workspaceID WorkspaceID, params *CreateDataImportParams, body CreateDataImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDataImportRequest(c.Server, workspaceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDataImport Read one import.
+//
+// Corresponds with GET /workspaces/{workspaceId}/data-imports/{importId} (the `GetDataImport` operationId).
+func (c *Client) GetDataImport(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDataImportRequest(c.Server, workspaceID, importID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelDataImport Stop an import and delete its copy.
+//
+// The instance keeps its own data and can start once the agent has deleted the copy. An import whose verified copy had already taken its place completes instead. Needs `instance.control` and `file.write`.
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/cancel (the `CancelDataImport` operationId).
+func (c *Client) CancelDataImport(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelDataImportRequest(c.Server, workspaceID, importID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CopyDataImport Copy what has changed since the last pass.
+//
+// Another pass shortens the final one. It may run while the source is in use. A failed pass is repeated the same way. Needs `instance.control` and `file.write`.
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/copy (the `CopyDataImport` operationId).
+func (c *Client) CopyDataImport(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyDataImportRequest(c.Server, workspaceID, importID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishDataImportWithBody Copy the last changes, verify everything, and put the copy in place.
+//
+// Runtime cannot see whether another system has stopped using the directory, so the caller has to confirm it. The pass compares the content of every file, carries deletions, and fails with `source_changed` if anything in the directory changes before it ends. A failure leaves the instance's own data in place, and the pass can be repeated. Needs `instance.control` and `file.write`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/finish (the `FinishDataImport` operationId).
+func (c *Client) FinishDataImportWithBody(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishDataImportRequestWithBody(c.Server, workspaceID, importID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishDataImport Copy the last changes, verify everything, and put the copy in place.
+//
+// Runtime cannot see whether another system has stopped using the directory, so the caller has to confirm it. The pass compares the content of every file, carries deletions, and fails with `source_changed` if anything in the directory changes before it ends. A failure leaves the instance's own data in place, and the pass can be repeated. Needs `instance.control` and `file.write`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/finish (the `FinishDataImport` operationId).
+func (c *Client) FinishDataImport(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, body FinishDataImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishDataImportRequest(c.Server, workspaceID, importID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -35002,6 +35340,342 @@ func NewGetCapacityRequest(server string, workspaceID WorkspaceID) (*http.Reques
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListDataImportsRequest constructs an http.Request for the ListDataImports method
+func NewListDataImportsRequest(server string, workspaceID WorkspaceID, params *ListDataImportsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/data-imports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateDataImportRequest calls the generic CreateDataImport builder with application/json body
+func NewCreateDataImportRequest(server string, workspaceID WorkspaceID, params *CreateDataImportParams, body CreateDataImportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDataImportRequestWithBody(server, workspaceID, params, "application/json", bodyReader)
+}
+
+// NewCreateDataImportRequestWithBody constructs an http.Request for the CreateDataImport method, with any body, and a specified content type
+func NewCreateDataImportRequestWithBody(server string, workspaceID WorkspaceID, params *CreateDataImportParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/data-imports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewGetDataImportRequest constructs an http.Request for the GetDataImport method
+func NewGetDataImportRequest(server string, workspaceID WorkspaceID, importID DataImportPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "importId", importID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/data-imports/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCancelDataImportRequest constructs an http.Request for the CancelDataImport method
+func NewCancelDataImportRequest(server string, workspaceID WorkspaceID, importID DataImportPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "importId", importID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/data-imports/" + pathParam1 + "/cancel"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCopyDataImportRequest constructs an http.Request for the CopyDataImport method
+func NewCopyDataImportRequest(server string, workspaceID WorkspaceID, importID DataImportPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "importId", importID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/data-imports/" + pathParam1 + "/copy"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewFinishDataImportRequest calls the generic FinishDataImport builder with application/json body
+func NewFinishDataImportRequest(server string, workspaceID WorkspaceID, importID DataImportPath, body FinishDataImportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFinishDataImportRequestWithBody(server, workspaceID, importID, "application/json", bodyReader)
+}
+
+// NewFinishDataImportRequestWithBody constructs an http.Request for the FinishDataImport method, with any body, and a specified content type
+func NewFinishDataImportRequestWithBody(server string, workspaceID WorkspaceID, importID DataImportPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "importId", importID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/data-imports/" + pathParam1 + "/finish"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -53980,6 +54654,74 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/capacity (the `GetCapacity` operationId).
 	GetCapacityWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetCapacityResponse, error)
 
+	// ListDataImportsWithResponse List imports of data that already lay on a machine.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/data-imports (the `ListDataImports` operationId).
+	ListDataImportsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListDataImportsParams, reqEditors ...RequestEditorFn) (*ListDataImportsResponse, error)
+
+	// CreateDataImportWithBodyWithResponse Import a directory of the instance's machine into the instance.
+	//
+	// The first pass begins at once and may run while another system still uses the directory. It copies beside the instance's own data, which stays as it is until `finishDataImport` succeeds. The instance cannot start until then, or until the import is cancelled. The directory must lie beneath a root that the machine's administrator lists in the agent's configuration, and it is only ever read. The instance must be stopped, and must either never have started or be on administrative hold. Needs `instance.control` and `file.write` at the instance, and `agent.manage` at the workspace, because the directory may hold anybody's data.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports (the `CreateDataImport` operationId).
+	CreateDataImportWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateDataImportParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDataImportResponse, error)
+
+	// CreateDataImportWithResponse Import a directory of the instance's machine into the instance.
+	//
+	// The first pass begins at once and may run while another system still uses the directory. It copies beside the instance's own data, which stays as it is until `finishDataImport` succeeds. The instance cannot start until then, or until the import is cancelled. The directory must lie beneath a root that the machine's administrator lists in the agent's configuration, and it is only ever read. The instance must be stopped, and must either never have started or be on administrative hold. Needs `instance.control` and `file.write` at the instance, and `agent.manage` at the workspace, because the directory may hold anybody's data.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports (the `CreateDataImport` operationId).
+	CreateDataImportWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateDataImportParams, body CreateDataImportJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDataImportResponse, error)
+
+	// GetDataImportWithResponse Read one import.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/data-imports/{importId} (the `GetDataImport` operationId).
+	GetDataImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*GetDataImportResponse, error)
+
+	// CancelDataImportWithResponse Stop an import and delete its copy.
+	//
+	// The instance keeps its own data and can start once the agent has deleted the copy. An import whose verified copy had already taken its place completes instead. Needs `instance.control` and `file.write`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/cancel (the `CancelDataImport` operationId).
+	CancelDataImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*CancelDataImportResponse, error)
+
+	// CopyDataImportWithResponse Copy what has changed since the last pass.
+	//
+	// Another pass shortens the final one. It may run while the source is in use. A failed pass is repeated the same way. Needs `instance.control` and `file.write`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/copy (the `CopyDataImport` operationId).
+	CopyDataImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*CopyDataImportResponse, error)
+
+	// FinishDataImportWithBodyWithResponse Copy the last changes, verify everything, and put the copy in place.
+	//
+	// Runtime cannot see whether another system has stopped using the directory, so the caller has to confirm it. The pass compares the content of every file, carries deletions, and fails with `source_changed` if anything in the directory changes before it ends. A failure leaves the instance's own data in place, and the pass can be repeated. Needs `instance.control` and `file.write`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/finish (the `FinishDataImport` operationId).
+	FinishDataImportWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FinishDataImportResponse, error)
+
+	// FinishDataImportWithResponse Copy the last changes, verify everything, and put the copy in place.
+	//
+	// Runtime cannot see whether another system has stopped using the directory, so the caller has to confirm it. The pass compares the content of every file, carries deletions, and fails with `source_changed` if anything in the directory changes before it ends. A failure leaves the instance's own data in place, and the pass can be repeated. Needs `instance.control` and `file.write`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/finish (the `FinishDataImport` operationId).
+	FinishDataImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, body FinishDataImportJSONRequestBody, reqEditors ...RequestEditorFn) (*FinishDataImportResponse, error)
+
 	// ListDatastoresWithResponse List the datastores whose registry entry the caller may use.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -63331,6 +64073,294 @@ func (r GetCapacityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetCapacityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDataImportsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataImportPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDataImportsResponse) GetJSON200() *DataImportPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListDataImportsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDataImportsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDataImportsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDataImportsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDataImportsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateDataImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *DataImport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r CreateDataImportResponse) GetJSON202() *DataImport {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateDataImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDataImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDataImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDataImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDataImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDataImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataImport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDataImportResponse) GetJSON200() *DataImport {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDataImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDataImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDataImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDataImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDataImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelDataImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *DataImport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r CancelDataImportResponse) GetJSON202() *DataImport {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelDataImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelDataImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelDataImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelDataImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelDataImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CopyDataImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *DataImport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r CopyDataImportResponse) GetJSON202() *DataImport {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CopyDataImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CopyDataImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CopyDataImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CopyDataImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CopyDataImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FinishDataImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *DataImport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r FinishDataImportResponse) GetJSON202() *DataImport {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FinishDataImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FinishDataImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FinishDataImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FinishDataImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FinishDataImportResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -79065,6 +80095,122 @@ func (c *ClientWithResponses) GetCapacityWithResponse(ctx context.Context, works
 	return ParseGetCapacityResponse(rsp)
 }
 
+// ListDataImportsWithResponse List imports of data that already lay on a machine.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/data-imports (the `ListDataImports` operationId).
+func (c *ClientWithResponses) ListDataImportsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListDataImportsParams, reqEditors ...RequestEditorFn) (*ListDataImportsResponse, error) {
+	rsp, err := c.ListDataImports(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDataImportsResponse(rsp)
+}
+
+// CreateDataImportWithBodyWithResponse Import a directory of the instance's machine into the instance.
+//
+// The first pass begins at once and may run while another system still uses the directory. It copies beside the instance's own data, which stays as it is until `finishDataImport` succeeds. The instance cannot start until then, or until the import is cancelled. The directory must lie beneath a root that the machine's administrator lists in the agent's configuration, and it is only ever read. The instance must be stopped, and must either never have started or be on administrative hold. Needs `instance.control` and `file.write` at the instance, and `agent.manage` at the workspace, because the directory may hold anybody's data.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports (the `CreateDataImport` operationId).
+func (c *ClientWithResponses) CreateDataImportWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateDataImportParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDataImportResponse, error) {
+	rsp, err := c.CreateDataImportWithBody(ctx, workspaceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDataImportResponse(rsp)
+}
+
+// CreateDataImportWithResponse Import a directory of the instance's machine into the instance.
+//
+// The first pass begins at once and may run while another system still uses the directory. It copies beside the instance's own data, which stays as it is until `finishDataImport` succeeds. The instance cannot start until then, or until the import is cancelled. The directory must lie beneath a root that the machine's administrator lists in the agent's configuration, and it is only ever read. The instance must be stopped, and must either never have started or be on administrative hold. Needs `instance.control` and `file.write` at the instance, and `agent.manage` at the workspace, because the directory may hold anybody's data.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports (the `CreateDataImport` operationId).
+func (c *ClientWithResponses) CreateDataImportWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateDataImportParams, body CreateDataImportJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDataImportResponse, error) {
+	rsp, err := c.CreateDataImport(ctx, workspaceID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDataImportResponse(rsp)
+}
+
+// GetDataImportWithResponse Read one import.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/data-imports/{importId} (the `GetDataImport` operationId).
+func (c *ClientWithResponses) GetDataImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*GetDataImportResponse, error) {
+	rsp, err := c.GetDataImport(ctx, workspaceID, importID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDataImportResponse(rsp)
+}
+
+// CancelDataImportWithResponse Stop an import and delete its copy.
+//
+// The instance keeps its own data and can start once the agent has deleted the copy. An import whose verified copy had already taken its place completes instead. Needs `instance.control` and `file.write`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/cancel (the `CancelDataImport` operationId).
+func (c *ClientWithResponses) CancelDataImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*CancelDataImportResponse, error) {
+	rsp, err := c.CancelDataImport(ctx, workspaceID, importID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelDataImportResponse(rsp)
+}
+
+// CopyDataImportWithResponse Copy what has changed since the last pass.
+//
+// Another pass shortens the final one. It may run while the source is in use. A failed pass is repeated the same way. Needs `instance.control` and `file.write`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/copy (the `CopyDataImport` operationId).
+func (c *ClientWithResponses) CopyDataImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, reqEditors ...RequestEditorFn) (*CopyDataImportResponse, error) {
+	rsp, err := c.CopyDataImport(ctx, workspaceID, importID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyDataImportResponse(rsp)
+}
+
+// FinishDataImportWithBodyWithResponse Copy the last changes, verify everything, and put the copy in place.
+//
+// Runtime cannot see whether another system has stopped using the directory, so the caller has to confirm it. The pass compares the content of every file, carries deletions, and fails with `source_changed` if anything in the directory changes before it ends. A failure leaves the instance's own data in place, and the pass can be repeated. Needs `instance.control` and `file.write`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/finish (the `FinishDataImport` operationId).
+func (c *ClientWithResponses) FinishDataImportWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FinishDataImportResponse, error) {
+	rsp, err := c.FinishDataImportWithBody(ctx, workspaceID, importID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishDataImportResponse(rsp)
+}
+
+// FinishDataImportWithResponse Copy the last changes, verify everything, and put the copy in place.
+//
+// Runtime cannot see whether another system has stopped using the directory, so the caller has to confirm it. The pass compares the content of every file, carries deletions, and fails with `source_changed` if anything in the directory changes before it ends. A failure leaves the instance's own data in place, and the pass can be repeated. Needs `instance.control` and `file.write`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/data-imports/{importId}/finish (the `FinishDataImport` operationId).
+func (c *ClientWithResponses) FinishDataImportWithResponse(ctx context.Context, workspaceID WorkspaceID, importID DataImportPath, body FinishDataImportJSONRequestBody, reqEditors ...RequestEditorFn) (*FinishDataImportResponse, error) {
+	rsp, err := c.FinishDataImport(ctx, workspaceID, importID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishDataImportResponse(rsp)
+}
+
 // ListDatastoresWithResponse List the datastores whose registry entry the caller may use.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -88870,6 +90016,204 @@ func ParseGetCapacityResponse(rsp *http.Response) (*GetCapacityResponse, error) 
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDataImportsResponse parses an HTTP response from a ListDataImportsWithResponse call
+func ParseListDataImportsResponse(rsp *http.Response) (*ListDataImportsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDataImportsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataImportPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateDataImportResponse parses an HTTP response from a CreateDataImportWithResponse call
+func ParseCreateDataImportResponse(rsp *http.Response) (*CreateDataImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDataImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest DataImport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDataImportResponse parses an HTTP response from a GetDataImportWithResponse call
+func ParseGetDataImportResponse(rsp *http.Response) (*GetDataImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDataImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataImport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelDataImportResponse parses an HTTP response from a CancelDataImportWithResponse call
+func ParseCancelDataImportResponse(rsp *http.Response) (*CancelDataImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelDataImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest DataImport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCopyDataImportResponse parses an HTTP response from a CopyDataImportWithResponse call
+func ParseCopyDataImportResponse(rsp *http.Response) (*CopyDataImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CopyDataImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest DataImport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFinishDataImportResponse parses an HTTP response from a FinishDataImportWithResponse call
+func ParseFinishDataImportResponse(rsp *http.Response) (*FinishDataImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FinishDataImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest DataImport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

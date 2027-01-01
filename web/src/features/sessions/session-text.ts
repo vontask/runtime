@@ -100,6 +100,11 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
         detail: "Its files are being synchronized with another machine, so this change was refused. Try again after "
             + "the move has finished or been cancelled.",
     },
+    instance_importing: {
+        title: "Data is being imported",
+        detail: "The instance is receiving data from its machine, so this change was refused. Try again after the "
+            + "import has finished or been cancelled.",
+    },
     instance_stopped: {
         title: "The application is not running",
         detail: "It can receive commands again once it has started.",

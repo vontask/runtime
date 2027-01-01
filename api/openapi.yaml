@@ -3935,6 +3935,107 @@ paths:
         '200': {description: Migration, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigration'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/data-imports:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listDataImports
+      tags: [fleet]
+      summary: List imports of data that already lay on a machine.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/DataImportState'}}
+      responses:
+        '200': {description: Imports, content: {application/json: {schema: {$ref: '#/components/schemas/DataImportPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createDataImport
+      x-audit: instance.import_requested
+      tags: [fleet]
+      summary: Import a directory of the instance's machine into the instance.
+      description: >-
+        The first pass begins at once and may run while another system still uses the directory. It copies beside the
+        instance's own data, which stays as it is until `finishDataImport` succeeds. The instance cannot start until
+        then, or until the import is cancelled. The directory must lie beneath a root that the machine's administrator
+        lists in the agent's configuration, and it is only ever read. The instance must be stopped, and must either never
+        have started or be on administrative hold. Needs `instance.control` and `file.write` at the instance, and
+        `agent.manage` at the workspace, because the directory may hold anybody's data.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DataImportCreate'}}}
+      responses:
+        '202': {description: The first pass is queued, content: {application/json: {schema: {$ref: '#/components/schemas/DataImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/data-imports/{importId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DataImportPath'
+    get:
+      operationId: getDataImport
+      tags: [fleet]
+      summary: Read one import.
+      responses:
+        '200': {description: Import, content: {application/json: {schema: {$ref: '#/components/schemas/DataImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/data-imports/{importId}/copy:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DataImportPath'
+    post:
+      operationId: copyDataImport
+      x-audit: instance.import_continued
+      tags: [fleet]
+      summary: Copy what has changed since the last pass.
+      description: >-
+        Another pass shortens the final one. It may run while the source is in use. A failed pass is repeated the same
+        way. Needs `instance.control` and `file.write`.
+      responses:
+        '202': {description: The pass is queued, content: {application/json: {schema: {$ref: '#/components/schemas/DataImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/data-imports/{importId}/finish:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DataImportPath'
+    post:
+      operationId: finishDataImport
+      x-audit: instance.import_finish_requested
+      tags: [fleet]
+      summary: Copy the last changes, verify everything, and put the copy in place.
+      description: >-
+        Runtime cannot see whether another system has stopped using the directory, so the caller has to confirm it. The
+        pass compares the content of every file, carries deletions, and fails with `source_changed` if anything in the
+        directory changes before it ends. A failure leaves the instance's own data in place, and the pass can be
+        repeated. Needs `instance.control` and `file.write`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DataImportFinish'}}}
+      responses:
+        '202': {description: The final pass is queued, content: {application/json: {schema: {$ref: '#/components/schemas/DataImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/data-imports/{importId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DataImportPath'
+    post:
+      operationId: cancelDataImport
+      x-audit: instance.import_cancelled
+      tags: [fleet]
+      summary: Stop an import and delete its copy.
+      description: >-
+        The instance keeps its own data and can start once the agent has deleted the copy. An import whose verified copy
+        had already taken its place completes instead. Needs `instance.control` and `file.write`.
+      responses:
+        '202': {description: The import is being cancelled, content: {application/json: {schema: {$ref: '#/components/schemas/DataImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/retained-data:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -6450,6 +6551,7 @@ components:
     PolicyPath: {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
     ProposalPath: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
     InstancePath: {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
+    DataImportPath: {name: importId, in: path, required: true, schema: {type: string, format: uuid}}
     MigrationPath: {name: migrationId, in: path, required: true, schema: {type: string, format: uuid}}
     RegistryHost:
       name: host
@@ -10796,7 +10898,7 @@ components:
         enrolment: {$ref: '#/components/schemas/Enrolment'}
         token: {type: string, x-secret: true}
 
-    OperationKind: {type: string, enum: [deploy, start, stop, restart, reinstall, takeover, remove, erase, run-hooks]}
+    OperationKind: {type: string, enum: [deploy, start, stop, restart, reinstall, takeover, remove, erase, run-hooks, import]}
     Crash:
       type: object
       required: [id, at, exitCode, memoryExhausted, restarted]
@@ -10934,6 +11036,57 @@ components:
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/InstanceMigration'}}
+        nextCursor: {type: string}
+    DataImportState:
+      type: string
+      enum: [copying, waiting, finishing, completed, cancelling, cancelled]
+    DataImportCreate:
+      type: object
+      required: [instanceId, path]
+      properties:
+        instanceId: {type: string, format: uuid, description: The stopped instance that receives the data.}
+        path: {type: string, minLength: 1, maxLength: 4096, description: 'The absolute directory on the instance''s machine, beneath a root that the agent''s configuration lists.'}
+        volume: {type: string, maxLength: 63, description: The declared volume that receives the data. The default is the instance's live files.}
+        exclude: {type: array, maxItems: 100, items: {type: string, minLength: 1, maxLength: 1024}, description: 'Patterns of paths, relative to the directory, that stay behind, such as `logs/**`.'}
+        owner: {type: string, maxLength: 32, description: 'The numeric user, and optionally group, that the copy belongs to, such as `1000:1000`. The default is the user that the application runs as.'}
+        replace: {type: boolean, default: false, description: Whether the copy may replace data that the instance already has. That data is deleted once the copy is in place.}
+    DataImportFinish:
+      type: object
+      required: [sourceStopped]
+      properties:
+        sourceStopped: {type: boolean, description: 'Confirms that nothing uses the directory any more. Anything but `true` is refused.'}
+    DataImport:
+      type: object
+      required: [id, workspaceId, instanceId, agentId, path, exclude, replace, state, passes, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        workspaceId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        path: {type: string}
+        volume: {type: string}
+        exclude: {type: array, items: {type: string}}
+        owner: {type: string}
+        replace: {type: boolean}
+        state: {$ref: '#/components/schemas/DataImportState'}
+        operationId: {type: string, format: uuid, description: 'The latest pass, whose events show its progress.'}
+        passes: {type: integer, description: How many passes over the directory were requested.}
+        entries: {type: integer, format: int64, description: The entries that the last successful pass listed.}
+        bytes: {type: integer, format: int64, description: The size of all listed files.}
+        copied: {type: integer, format: int64, description: The bytes that the last successful pass had to copy.}
+        unsettled: {type: integer, format: int64, description: The entries that changed during the last pass and were left to a later one.}
+        listDigest: {type: string, description: The digest of the verified tree. Only a completed import has one.}
+        code: {type: string, description: Why the last pass failed.}
+        message: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    DataImportPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/DataImport'}}
         nextCursor: {type: string}
     DatastoreEndpoint:
       type: object

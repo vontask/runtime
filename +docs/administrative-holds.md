@@ -39,6 +39,8 @@ The hold and every stop decision commit together with the audit record and event
 
 A hold also refuses relocations and clones, and ends an open one before its switch with `instance_held`. The instance keeps its placement and stays stopped.
 
+A hold does not stop an [import of data from the machine](instance-migration.md#importing-data-of-another-system). An instance that has run before even needs one, because an import runs nothing and the hold shows that somebody keeps the instance stopped on purpose. Releasing the hold during an import leaves the instance blocked until the import ends.
+
 ## Interfaces
 
 | Operation | Meaning |

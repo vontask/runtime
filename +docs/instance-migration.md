@@ -20,6 +20,8 @@ the steps, the data left at the source, and the permissions.
 - [Failure and recovery](#failure-and-recovery) - **Mandatory:** What every failed step leaves behind.
 - [Permissions, governance, and auditing](#permissions-governance-and-auditing) - **Mandatory:** Who may act, what is
   recorded, and where policies apply.
+- [Importing data of another system](#importing-data-of-another-system) - **Mandatory:** Bringing a directory of the
+  machine into an instance, its passes, and the way back.
 - [Workspace, group, and instance](#workspace-group-and-instance) - **Mandatory:** The three levels of fleet
   management.
 - [Limits and gaps](#limits-and-gaps) - **Reference:** What this first implementation deliberately leaves out.
@@ -269,6 +271,103 @@ subjected to approval policies. A relocation or clone is an operational action l
 no configuration revision and needs no deployment approval. The audit log records the migration and instance IDs and
 agent IDs, never file contents or secrets. The transfer's own audit records follow the transfer purpose rules.
 
+## Importing data of another system
+
+An import brings a directory that already lies on an instance's machine into the instance, such as the server directory
+that another panel's daemon manages there. Nothing crosses the network. It uses the manifest, the reuse of earlier
+passes, and the verification of a [tree transfer](file-transfers.md#directory-trees), but copies file by file instead of
+packing a stream, because a stream would need the space a third time and fails whenever a source in use changes.
+
+### What the machine allows
+
+`RUNTIME_IMPORT_ROOTS` in the agent's own configuration lists absolute directories, separated by commas. Without it, the
+agent imports nothing and does not report the capability `data_import`. The control plane can name only a directory
+strictly beneath a root, so it never gains a way to read other data on the machine. An agent refuses to start with a root
+that overlaps its data directory.
+
+The agent opens the source through the root, which confines every lookup, and never writes to it. A pass fails with
+`source_refused` if the source holds a link that leads outside it, directly or through other links, or a socket, pipe, or
+device. Excluding the entry is the way past it. Links within the source are kept as they are. A hard link becomes a file
+of its own.
+
+### Passes
+
+| State | Meaning | Next |
+| --- | --- | --- |
+| `copying` | A pass copies what is missing. The source may be in use | `waiting` |
+| `waiting` | No pass runs. `code` and `message` say why the last one failed, if it did | `copying`, `finishing`, `cancelling` |
+| `finishing` | The final pass runs | `completed`, `waiting` |
+| `completed` | The verified copy is the instance's data | |
+| `cancelling` | The agent ends the pass and deletes the copy | `cancelled`, `completed` |
+| `cancelled` | The instance has the data it had before | |
+
+A copy pass trusts size and modification time. It leaves out whatever changes under it and reports the number as
+`unsettled`. The final pass reads every file on both sides, copies what differs, deletes what the source no longer has,
+writes everything to disk, verifies the whole tree, and then lists the source once more. If anything was written, created,
+or deleted since the pass began, even with its size and time put back, it fails with `source_changed`. The comparison
+includes the inode and its change time on Linux. On other systems it relies on size, mode, and modification time.
+
+Runtime cannot know whether another system has stopped writing. The request for the final pass therefore has to carry
+`sourceStopped: true`, and the audit log records who confirmed it.
+
+### One consistent state
+
+The copy is built in `<data>/instances/<instance-id>/imports/<import-id>`, and the instance keeps its own data until the
+final pass has verified the copy. The exchange then uses the journal of a [backup restore](backups.md), so an agent that
+is interrupted finishes or reverts it before anything else happens to the instance. The data that was replaced is deleted
+last.
+
+From the first pass until the import is completed or cancelled, the agent's own record blocks the instance. Starts,
+deployments, and file changes fail with `instance_importing` on the agent and on the server, even after a hold has been
+released or the agent has restarted. A rollout waits for the import. Stopping and removing stay possible, and removal
+deletes the copy.
+
+Files of the release stay Runtime's: the import skips them in the source, and the current ones are carried into the copy.
+A source that has a folder where the release has a file, or the reverse, fails with `path_obstructed`.
+
+Modes are kept. Every entry is given to the user that the application runs as: `owner` of the request, or `user` of the
+workload, or the numeric user that the image names. An image that names its user by name needs `owner`, and the pass
+fails with `owner_unknown` without it. An agent that does not run as root cannot assign owners and leaves the copy to
+itself.
+
+### Which instances can receive data
+
+The instance runs in native Docker, has a release, is stopped, and has no other work. It must never have started, or be
+on [administrative hold](administrative-holds.md), so that nobody imports over an application in service by accident.
+Data it already has is refused with `data_occupied` unless the request sets `replace`. The target is the live directory
+or one volume that the release declares. The workload's `diskBytes`, the volume's size, and the machine's free space are
+checked before a pass writes.
+
+### Failure, retry, and cancellation
+
+An interrupted or failed pass leaves the import in `waiting` and its copy in place, so the next one continues from there.
+A repeated final pass whose first result was lost returns the same result. Cancelling ends a running pass, deletes the
+copy, and unblocks the instance. If the verified copy had already taken its place, the import completes instead. An
+import whose agent was revoked, or whose instance has left the machine, is cancelled in the record alone, because nothing
+can reach the copy.
+
+### Permissions and audit
+
+Every change needs `instance.control` and `file.write` at the instance. Creating an import also needs `agent.manage` at
+the workspace root, because the directory belongs to the machine and may hold anybody's data. Reading needs
+`instance.read`. The audit log and the event stream record `instance.import_requested` with the path, patterns, and owner,
+`instance.import_continued`, `instance.import_finish_requested`, `instance.import_cancelled`, and
+`instance.import_completed` with the digest of the verified list. Each pass is an operation of kind `import` with its own
+evidence, and its events show how far it has come.
+
+### Limits
+
+- An import takes one instance. No bulk mechanism starts imports, because each needs its own path.
+- A pass occupies one of the agent's concurrent operations for as long as it runs.
+- The machine needs room for a second copy, and with `replace` for the instance's old data until the end.
+- The final pass reads the whole source and the whole copy, whatever the earlier passes did.
+- Extended attributes, access control lists, and hard links are not kept.
+- The dashboard shows an import only as an operation of the instance.
+
+Tests cover the passes, the boundaries of the roots, injected interruptions, and ownership:
+`internal/tree/mirror_test.go`, `internal/agent/importing_test.go`, `internal/control/fleet/intake_test.go`, and
+`internal/control/relocation/import_test.go`. `TestDockerRunsOnImportedData` runs a container on the result.
+
 ## Workspace, group, and instance
 
 - **Instance.** Every operation, listing, acceptance, cancellation, deletion, and retention decision is available on
@@ -339,6 +438,12 @@ All public requests are below `/api/v1/workspaces/{workspaceId}`.
 | `GET /instance-migrations/{migrationId}` | Read one record and its progress |
 | `POST /instance-migrations/{migrationId}/cancel` | Cancel before the switch |
 | `POST /instance-migrations/{migrationId}/accept` | Accept a relocation after the destination has started |
+| `GET /data-imports` | List imports, filtered by `instanceId`, `state`, cursor, and limit |
+| `POST /data-imports` | Import a directory of the machine and begin the first pass; idempotency key supported |
+| `GET /data-imports/{importId}` | Read one import and the result of its last pass |
+| `POST /data-imports/{importId}/copy` | Run another copy pass |
+| `POST /data-imports/{importId}/finish` | Run the final pass, with `sourceStopped: true` |
+| `POST /data-imports/{importId}/cancel` | Delete the copy and unblock the instance |
 | `GET /retained-data` | Removed-instance data in `items` and moved data in `moved` |
 | `DELETE /retained-data/{instanceId}?agentId=&placement=&confirm=` | Delete data of a former placement |
 | `GET /retained-data/retention`, `PUT /retained-data/retention` | Read or change the moved-data retention rule |
@@ -346,7 +451,8 @@ All public requests are below `/api/v1/workspaces/{workspaceId}`.
 
 On the command line these are `runtime data relocate`, `runtime data clone`, `runtime data migrations`,
 `runtime data migration`, `runtime data accept`, `runtime data cancel`, `runtime data retention get|set|preview`, and
-`runtime data delete` with `--agent`, `--placement`, and `--confirm`. The dashboard uses the same requests on the
+`runtime data delete` with `--agent`, `--placement`, and `--confirm`. Imports are
+`runtime data import start|copy|finish|cancel|list|get`. The dashboard uses the same requests on the
 instance page and the retained-data page.
 
 Agents receive no new request paths. A relocation or clone transfer is an ordinary transfer with purpose `relocate`

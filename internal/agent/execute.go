@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -167,6 +168,9 @@ type errand struct {
 
 	// deed is what earlier attempts at this operation already did.
 	deed deed
+
+	// imported is what a pass of an import found.
+	imported *protocol.Imported
 
 	// begun is true once the operation was announced in the journal.
 	begun bool
@@ -347,6 +351,7 @@ func (task *errand) conclude(err error) protocol.Result {
 	}
 
 	result.Events = task.journey.all()
+	result.Imported = task.imported
 	result.Hooks = task.deed.Applied.outcomes()
 
 	if task.item != nil && (!task.departing() || err != nil) {
@@ -458,6 +463,12 @@ func (task *errand) accept() error {
 	settled.Placement = placement
 	settled.Fenced = 0
 	settled.Held = false
+	settled.Importing = ""
+
+	// A copy for a placement that has ended belongs to nobody.
+	if err := os.RemoveAll(filepath.Join(task.item.directory, importsDirectory)); err != nil {
+		return fail(codeInternal, err)
+	}
 
 	// An instance without files has nothing to protect yet. Deploying to it stores the placement.
 	if _, err := os.Stat(task.item.directory); errors.Is(err, fs.ErrNotExist) {
@@ -578,12 +589,20 @@ func (task *errand) perform() error {
 		return fail(codeUnsupported, fmt.Errorf("the instance belongs to provider %q", settled.Provider))
 	}
 
+	if settled.Importing != "" && !endures(task.operation.Kind) {
+		return fail(codeImporting, errors.New("data is being imported into the instance, so it cannot start or change"))
+	}
+
 	if err := task.provision(); err != nil {
 		return err
 	}
 
 	if task.operation.Kind == protocol.KindRestore {
 		return task.restoreBackup()
+	}
+
+	if task.operation.Kind == protocol.KindImport {
+		return task.importData()
 	}
 
 	engine, err := task.agent.open(task.item)

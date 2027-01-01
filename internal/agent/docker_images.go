@@ -51,6 +51,21 @@ func (docker *Docker) Catalogue(path string) {
 	docker.shelf.path = path
 }
 
+// Identify returns the user that the image names for its processes, which may be a name that only the image can resolve.
+func (docker *Docker) Identify(ctx context.Context, image string) (string, error) {
+	found, err := docker.engine.ImageInspect(ctx, image)
+
+	if err != nil {
+		return "", fmt.Errorf("inspect image %s: %w", image, err)
+	}
+
+	if found.Config == nil {
+		return "", nil
+	}
+
+	return found.Config.User, nil
+}
+
 // acquire pulls the image when it is absent. The record is written after the pull, so an interruption in between leaves
 // an image that is never removed instead of one that might not be Runtime's.
 func (docker *Docker) acquire(ctx context.Context, spec Spec, image string) error {

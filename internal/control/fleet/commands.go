@@ -152,6 +152,10 @@ func (handler *Handler) queueCommand(
 	}
 
 	if action != generated.InstanceCommandActionStop {
+		if err := checkImport(ctx, tx, instance); err != nil {
+			return generated.Operation{}, err
+		}
+
 		held, err := heldAt(ctx, tx, workspace, instance, now)
 		if err != nil {
 			return generated.Operation{}, err
@@ -266,7 +270,8 @@ func movingMigration(ctx context.Context, source database.Source, instance uuid.
 	return moving, nil
 }
 
-// CheckMoving refuses an action while an instance is between machines or its files are still being copied to it.
+// CheckMoving refuses an action while an instance is between machines, its files are still being copied to it, or an
+// import into it is unfinished.
 func CheckMoving(ctx context.Context, source database.Source, instance uuid.UUID) error {
 	moving, err := movingMigration(ctx, source, instance)
 
@@ -278,7 +283,7 @@ func CheckMoving(ctx context.Context, source database.Source, instance uuid.UUID
 		return fault.Conflict("instance_moving", "The instance is moving between machines. Try again after the move.")
 	}
 
-	return nil
+	return checkImport(ctx, source, instance)
 }
 
 func checkCommand(found subject) error {

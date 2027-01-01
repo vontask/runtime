@@ -309,6 +309,7 @@ const VERBS: Readonly<Record<Schema<"OperationKind">, string>> = {
     takeover: "Take over a volume for",
     remove: "Remove",
     erase: "Erase data of",
+    import: "Import data into",
     "run-hooks": "Run hooks on",
 };
 

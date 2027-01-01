@@ -331,6 +331,9 @@ type Operation struct {
 	// Restore is present only for KindRestore.
 	Restore *Restore `json:"restore,omitempty"`
 
+	// Import is present only for KindImport.
+	Import *Import `json:"import,omitempty"`
+
 	// Quiesce asks a stop to keep the application stopped until a later operation or placement may start it.
 	Quiesce bool `json:"quiesce,omitempty"`
 }
@@ -455,6 +458,9 @@ type Result struct {
 
 	// Hooks lists the change hooks that matched the files, or that a command selected, and what became of each.
 	Hooks []HookOutcome `json:"hooks,omitempty"`
+
+	// Imported is what a pass of an import found and copied.
+	Imported *Imported `json:"imported,omitempty"`
 
 	// Instance is the state observed after the operation, when known.
 	Instance *Instance `json:"instance,omitempty"`

@@ -27,7 +27,7 @@ func (r *rig) start() func() {
 	agent, err := New(Settings{
 		Address: r.plane.server.URL, Token: "token", Directory: r.directory, Name: "host", Build: "test", Transport: tagged(run),
 		Providers: []Provider{r.supplied(), Files{}}, Substitute: resolve.Substitute, Clock: r.clock, Concurrency: 2, Evidence: smallest, fault: r.trip, Location: r.location,
-		Commands: r.commands, Destinations: r.destinations, Metrics: r.metrics, booted: r.booted, mandate: r.mandate,
+		Commands: r.commands, Destinations: r.destinations, Metrics: r.metrics, Imports: r.imports, booted: r.booted, mandate: r.mandate,
 		fetch: r.fetch,
 		started: func() {
 			select {

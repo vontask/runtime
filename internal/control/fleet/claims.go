@@ -35,6 +35,7 @@ const (
 	// sustainable holds unless operation o has to keep an application running and agent a would restart it, or agent a
 	// does not know how to carry it out. An instance without a release has nothing running.
 	sustainable = `
+		(o.kind <> 'import' OR o.import ->> 'pass' = 'discard' OR 'data_import' = ANY (a.capabilities)) AND
 		(o.kind <> 'run-hooks' OR 'change_hooks' = ANY (a.capabilities)) AND
 		(o.kind <> 'restore' OR o.restore ->> 'accept' = 'true' OR 'restore_undo' = ANY (a.capabilities)) AND
 		('live' = ANY (a.capabilities) OR NOT ` + liveOperation + `
@@ -123,7 +124,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 		FROM instances i WHERE o.id = $1 AND i.id = o.instance_id
 		RETURNING o.id::text, o.attempt, o.kind, i.id::text, o.placement, i.name, i.ordinal, coalesce(i.server_uuid::text, ''),
 			i.provider, o.running,
-			o.release_id, o.release_digest, o.takeover, o.erase, o.restore, o.quiesce, o.hook_selection,
+			o.release_id, o.release_digest, o.takeover, o.erase, o.restore, o.import, o.quiesce, o.hook_selection,
 			coalesce((SELECT d.change_hooks FROM deployments d WHERE d.id = o.deployment_id), ''), ` + liveOperation
 
 	const record = `
@@ -154,7 +155,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 		}
 
 		if kind != string(protocol.KindStop) && kind != string(protocol.KindRemove) &&
-			kind != string(protocol.KindErase) {
+			kind != string(protocol.KindErase) && kind != string(protocol.KindImport) {
 			now, err := handler.clock(ctx, tx)
 			if err != nil {
 				return err
@@ -218,6 +219,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 			&message.Takeover,
 			&message.Erase,
 			&message.Restore,
+			&message.Import,
 			&message.Quiesce,
 			&message.Selection,
 			&message.ChangeHooks,

@@ -274,6 +274,9 @@ type fixture struct {
 	stopDest  func()
 
 	instance uuid.UUID
+
+	// imports lists the directories that agents may import from.
+	imports []string
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -332,7 +335,7 @@ func (found *fixture) startAgent(name, token, directory string, provider *memory
 	process, err := agent.New(agent.Settings{
 		Address: found.control.URL, Token: token, Directory: directory, Name: name,
 		Providers: []agent.Provider{provider}, Substitute: resolve.Substitute, Grace: time.Second,
-		Concurrency: 4, Transfers: 4,
+		Concurrency: 4, Transfers: 4, Imports: found.imports,
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 

@@ -190,14 +190,14 @@ func (pass *pass) advance(ctx context.Context) error {
 			break
 		}
 
-		// The step waits for the move and then starts on the machine that has the instance.
-		moving, err := movingMigration(ctx, pass.tx, item.id)
+		// The step waits for a move, and then starts on the machine that has the instance, or for an import.
+		blocked, err := blockedData(ctx, pass.tx, item.id)
 
 		if err != nil {
 			return err
 		}
 
-		if moving {
+		if blocked {
 			continue
 		}
 

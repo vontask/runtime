@@ -198,6 +198,10 @@ func (handler *Handler) finishOperation(
 			return err
 		}
 
+		if err := storeImported(ctx, tx, operation, result.Imported, now); err != nil {
+			return err
+		}
+
 		if err := concludeOperation(ctx, tx, operation, ended, now); err != nil {
 			return err
 		}
@@ -552,6 +556,16 @@ func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ende
 		}
 
 		if err := runStatement(ctx, tx, "forget observation", forget, about.instance); err != nil {
+			return err
+		}
+
+		if err := abandonImports(ctx, tx, about.instance, now); err != nil {
+			return err
+		}
+	}
+
+	if about.kind == protocol.KindImport {
+		if err := settleImport(ctx, tx, operation, ended, about, now); err != nil {
 			return err
 		}
 	}

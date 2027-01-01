@@ -395,6 +395,10 @@ func hashFile(ctx context.Context, name string) (string, error) {
 
 	defer file.Close()
 
+	return hashReader(ctx, file)
+}
+
+func hashReader(ctx context.Context, reader io.Reader) (string, error) {
 	hash := sha256.New()
 	buffer := make([]byte, 256<<10)
 
@@ -403,7 +407,7 @@ func hashFile(ctx context.Context, name string) (string, error) {
 			return "", err
 		}
 
-		count, readErr := file.Read(buffer)
+		count, readErr := reader.Read(buffer)
 
 		if count > 0 {
 			hash.Write(buffer[:count])
@@ -593,19 +597,7 @@ func UnpackPass(ctx context.Context, spool string, destination string, increment
 
 			directories = append(directories, entry)
 		case "symlink":
-			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-				return Header{}, err
-			}
-
-			if err := removeExisting(target); err != nil {
-				return Header{}, err
-			}
-
-			if err := os.Symlink(entry.Link, target); err != nil {
-				return Header{}, err
-			}
-
-			if err := Assign(target, entry.Owner); err != nil {
+			if err := placeLink(target, entry); err != nil {
 				return Header{}, err
 			}
 		case "file":
@@ -621,17 +613,7 @@ func UnpackPass(ctx context.Context, spool string, destination string, increment
 				return Header{}, err
 			}
 
-			if err := Assign(target, entry.Owner); err != nil {
-				return Header{}, err
-			}
-
-			if err := os.Chmod(target, fs.FileMode(entry.Mode)); err != nil {
-				return Header{}, err
-			}
-
-			when := time.Unix(0, entry.ModTime)
-
-			if err := os.Chtimes(target, when, when); err != nil {
+			if err := settleEntry(target, entry); err != nil {
 				return Header{}, err
 			}
 		default:
@@ -646,30 +628,58 @@ func UnpackPass(ctx context.Context, spool string, destination string, increment
 		return Header{}, fmt.Errorf("%w: extra content", ErrInvalid)
 	}
 
-	for index := len(directories) - 1; index >= 0; index-- {
-		entry := directories[index]
-		target := filepath.Join(destination, filepath.FromSlash(entry.Path))
-
-		if err := Assign(target, entry.Owner); err != nil {
-			return Header{}, err
-		}
-
-		if err := os.Chmod(target, fs.FileMode(entry.Mode)); err != nil {
-			return Header{}, err
-		}
-
-		when := time.Unix(0, entry.ModTime)
-
-		if err := os.Chtimes(target, when, when); err != nil {
-			return Header{}, err
-		}
+	if err := settleDirectories(destination, directories); err != nil {
+		return Header{}, err
 	}
 
-	if err := verifyTree(ctx, destination, header); err != nil {
+	if err := verifyTree(ctx, destination, header, nil); err != nil {
 		return Header{}, err
 	}
 
 	return header, nil
+}
+
+func placeLink(target string, entry Entry) error {
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		return err
+	}
+
+	if err := removeExisting(target); err != nil {
+		return err
+	}
+
+	if err := os.Symlink(entry.Link, target); err != nil {
+		return err
+	}
+
+	return Assign(target, entry.Owner)
+}
+
+// settleEntry gives a file or directory its owner, mode, and time, in the order in which none undoes another.
+func settleEntry(target string, entry Entry) error {
+	if err := Assign(target, entry.Owner); err != nil {
+		return err
+	}
+
+	if err := os.Chmod(target, fs.FileMode(entry.Mode)); err != nil {
+		return err
+	}
+
+	when := time.Unix(0, entry.ModTime)
+
+	return os.Chtimes(target, when, when)
+}
+
+// settleDirectories runs last, because writing an entry changes the time of the directory above it and a mode may
+// forbid writing. The innermost come first.
+func settleDirectories(destination string, directories []Entry) error {
+	for _, entry := range slices.Backward(directories) {
+		if err := settleEntry(filepath.Join(destination, filepath.FromSlash(entry.Path)), entry); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func validateLayout(header Header) error {
@@ -823,8 +833,9 @@ func verifyExistingFile(ctx context.Context, target string, entry Entry) error {
 	return nil
 }
 
-// verifyTree lists the destination again, hashes every file, and compares the result with the manifest.
-func verifyTree(ctx context.Context, destination string, header Header) error {
+// verifyTree lists the destination again, hashes every file, and compares the result with the manifest. Files in proven
+// were already read back and compared during the same pass, so only their description is checked.
+func verifyTree(ctx context.Context, destination string, header Header, proven map[string]bool) error {
 	expected := make(map[string]Entry, len(header.Entries))
 
 	for _, entry := range header.Entries {
@@ -894,14 +905,16 @@ func verifyTree(ctx context.Context, destination string, header Header) error {
 				return fmt.Errorf("%w: file differs for %s", ErrChanged, entryPath)
 			}
 
-			digest, err := hashFile(ctx, name)
+			if !proven[entryPath] {
+				digest, err := hashFile(ctx, name)
 
-			if err != nil {
-				return err
-			}
+				if err != nil {
+					return err
+				}
 
-			if digest != wanted.Digest {
-				return fmt.Errorf("%w: digest differs for %s", ErrChanged, entryPath)
+				if digest != wanted.Digest {
+					return fmt.Errorf("%w: digest differs for %s", ErrChanged, entryPath)
+				}
 			}
 
 			if runtime.GOOS != "windows" && uint32(info.Mode().Perm()) != wanted.Mode {
@@ -928,6 +941,25 @@ func verifyTree(ctx context.Context, destination string, header Header) error {
 }
 
 func unpackFile(ctx context.Context, reader io.Reader, target string, entry Entry) error {
+	return storeFile(ctx, reader, target, entry, true, func(digest string) error {
+		if digest != entry.Digest {
+			return ErrChanged
+		}
+
+		return nil
+	})
+}
+
+// storeFile writes the next bytes of the reader beside the target and renames them into place once accept agrees with
+// their digest. A durable file has reached the disk before it gets its name.
+func storeFile(
+	ctx context.Context,
+	reader io.Reader,
+	target string,
+	entry Entry,
+	durable bool,
+	accept func(digest string) error,
+) error {
 	temporary, err := os.CreateTemp(filepath.Dir(target), ".tree-*")
 
 	if err != nil {
@@ -977,16 +1009,18 @@ func unpackFile(ctx context.Context, reader io.Reader, target string, entry Entr
 		}
 	}
 
-	if hex.EncodeToString(hash.Sum(nil)) != entry.Digest {
-		cleanup()
-
-		return ErrChanged
-	}
-
-	if err := file.Sync(); err != nil {
+	if err := accept(hex.EncodeToString(hash.Sum(nil))); err != nil {
 		cleanup()
 
 		return err
+	}
+
+	if durable {
+		if err := file.Sync(); err != nil {
+			cleanup()
+
+			return err
+		}
 	}
 
 	if err := file.Close(); err != nil {

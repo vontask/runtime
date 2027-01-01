@@ -2,6 +2,7 @@ package main
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ func TestParsePrefersFlagsToEnvironment(t *testing.T) {
 		"RUNTIME_SERVER_URL": "https://environment", "RUNTIME_AGENT_LABELS": "region=au, disk = ssd",
 		"RUNTIME_PROVIDERS": "files", "RUNTIME_CAPACITY_CPU_MILLIS": "1500", "RUNTIME_ENROLMENT_TOKEN": "token",
 		"RUNTIME_SECRET_RETENTION": "never", "RUNTIME_IMAGE_RETENTION": "24h", "RUNTIME_PORT_RANGE": "3000-3010", "RUNTIME_NETWORK_RANGES": "192.168.64.0/20",
+		"RUNTIME_IMPORT_ROOTS": "/var/lib/pterodactyl/volumes, /srv/games,",
 	}
 	settings, chosen, err := parse([]string{"-server", "https://flag"}, func(name string) string { return environment[name] })
 	if err != nil {
@@ -27,6 +29,9 @@ func TestParsePrefersFlagsToEnvironment(t *testing.T) {
 	}
 	if settings.Retention != 30*24*time.Hour || settings.Exposure >= 0 || settings.Ports != (agent.Range{First: 3000, Last: 3010}) || settings.Location != "" {
 		t.Fatalf("settings = %+v", settings)
+	}
+	if !slices.Equal(settings.Imports, []string{"/var/lib/pterodactyl/volumes", "/srv/games"}) {
+		t.Fatalf("import roots = %v", settings.Imports)
 	}
 	if settings.Idle != 24*time.Hour {
 		t.Fatalf("images are kept for %v", settings.Idle)

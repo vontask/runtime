@@ -101,6 +101,10 @@ type Settings struct {
 	// default, because the control plane must not gain a way to run programs on the machine.
 	Commands map[string]string
 
+	// Imports lists the absolute directories whose contents may be imported into instances. None may by default, because
+	// the control plane must not gain a way to read other data on the machine.
+	Imports []string
+
 	// Destinations lists guarded addresses that HTTP hooks may reach, such as a load balancer on this machine.
 	Destinations []Destination
 
@@ -224,6 +228,10 @@ func New(settings Settings) (*Agent, error) {
 	}
 
 	if err := checkCommands(settings.Commands); err != nil {
+		return nil, err
+	}
+
+	if err := checkImports(settings.Imports, directory); err != nil {
 		return nil, err
 	}
 

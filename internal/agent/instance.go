@@ -87,6 +87,13 @@ type settlement struct {
 	// Exchanged is the operation whose takeover finished last.
 	Exchanged string `json:"exchanged,omitempty"`
 
+	// Importing is the import whose copy is not verified and in place yet. Until it is, or is discarded, the application
+	// stays stopped and its files unwritable.
+	Importing string `json:"importing,omitempty"`
+
+	// Received is the import that finished last.
+	Received received `json:"received,omitzero"`
+
 	// Crashes holds the times of exits that still count against the crash policy.
 	Crashes []time.Time `json:"crashes,omitempty"`
 

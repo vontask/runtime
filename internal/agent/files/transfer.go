@@ -314,7 +314,12 @@ func (tree *Tree) Matches(name string, digest string) (bool, error) {
 
 // Available returns how much may be written without using up what the application needs.
 func (tree *Tree) Available() (int64, error) {
-	free, err := freeSpace(tree.root.Name())
+	return Spare(tree.root.Name())
+}
+
+// Spare does the same for any directory.
+func Spare(directory string) (int64, error) {
+	free, err := freeSpace(directory)
 
 	return max(free-headroom, 0), err
 }

@@ -501,6 +501,17 @@ func (handler *Handler) checkReceiver(
 		return fault.Conflict("instance_running", "Stop the instance first. A volume may have only one writer.")
 	}
 
+	return handler.checkDeclared(ctx, tx, workspace, found, volume)
+}
+
+// checkDeclared refuses a volume that the instance's release does not mount.
+func (handler *Handler) checkDeclared(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	found subject,
+	volume string,
+) error {
 	manifest, _, err := handler.loader(ctx, tx, workspace, *found.release)
 
 	if err != nil {

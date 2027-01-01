@@ -54,6 +54,8 @@ An agent does set limits of its own, which the server cannot change:
 - Programs outside of containers run only if an administrator of the machine has allowed the exact file by name, in
   `RUNTIME_HOOK_COMMANDS`.
 - Hooks may send HTTP requests only to destinations in `RUNTIME_HOOK_DESTINATIONS`.
+- Data that already lies on the machine can be [imported](/docs/runtime/fleet/importing-data) only from beneath the
+  directories in `RUNTIME_IMPORT_ROOTS`. There are none by default.
 - The agent accepts [rules for live files](/docs/runtime/loop/policies) only with the signature of the installation that
   it joined.
 
