@@ -228,6 +228,9 @@ validation is `held` with the violations. Independent changes continue.
 The changes of one application and environment that have settled form one draft, authored by Loop with the people in the
 origins as further authors. The revision records the origin `loop`, the instances, the base release, and the paths.
 
+Where a policy asks for an approval, Loop proposes that draft. While the proposal is open, its changes and files stay
+attached to the proposed draft, including after a direct publication of them was refused for the approval.
+
 ## Amending patches
 
 A live edit says something about the keys that changed and nothing about the rest of the file. Loop therefore stores

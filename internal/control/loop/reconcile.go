@@ -732,7 +732,7 @@ func (handler *Handler) publishDirect(ctx context.Context, claim claim, items []
 
 	// The open draft stays and is used again, for the proposal or by the next attempt.
 	if errors.As(err, &refused) && refused.Code == "approval_required" {
-		return items, nil
+		return items, handler.rejoinProposal(ctx, claim, draft)
 	}
 
 	if !permanent(err) {
@@ -757,6 +757,30 @@ func (handler *Handler) publishDirect(ctx context.Context, claim claim, items []
 	}
 
 	return unapproved, nil
+}
+
+// rejoinProposal returns what Loop's proposal already holds from the open draft that publication refused. Left there,
+// publishing the proposal would not be recorded for it.
+func (handler *Handler) rejoinProposal(ctx context.Context, claim claim, refused uuid.UUID) error {
+	const statement = "UPDATE loop_changes SET draft_id = $2 WHERE draft_id = $1 AND state = 'proposed'"
+
+	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := claim.hold(ctx, tx); err != nil {
+			return err
+		}
+
+		draft, _, err := findOwn(ctx, tx, claim.target, generated.Submitted)
+
+		if err != nil || draft == uuid.Nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, statement, refused, draft); err != nil {
+			return fmt.Errorf("return live changes to their proposal: %w", err)
+		}
+
+		return inventories.ReturnOffers(ctx, tx, refused, draft)
+	})
 }
 
 // permanent reports whether an error says that a change can never be made as it is, and not that the moment was wrong.

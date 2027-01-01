@@ -124,6 +124,18 @@ func TestApprovalPolicyTurnsPublicationIntoProposal(t *testing.T) {
 		t.Errorf("proposals %s and %s", other.ProposalID, change.ProposalID)
 	}
 
+	// Looking at the target again changes nothing, although the policy first tries to publish without approval.
+	f.touch(t)
+	f.settled(t)
+
+	draft := query[uuid.UUID](t, f, "SELECT draft_id FROM proposals WHERE id = $1", *change.ProposalID)
+
+	for _, id := range []uuid.UUID{change.ID, other.ID} {
+		if found := f.change(t, id); found.State != generated.LoopProposed || found.DraftID == nil || *found.DraftID != draft {
+			t.Fatalf("change %s is %s in draft %v, want proposed in %s", found.Path, found.State, found.DraftID, draft)
+		}
+	}
+
 	readiness := expect[generated.Proposal](t, ada, 200, get, proposal, nil).Readiness
 	digests := object{"content": *readiness.Content, "impact": *readiness.Impact}
 
@@ -137,6 +149,10 @@ func TestApprovalPolicyTurnsPublicationIntoProposal(t *testing.T) {
 
 	if files := f.build(t); files["notes.txt"] != edited {
 		t.Errorf("published %q", files["notes.txt"])
+	}
+
+	if published.DraftID == nil {
+		t.Fatalf("the published change names no draft: %+v", published)
 	}
 
 	provenance := query[string](t, f, "SELECT provenance::text FROM drafts WHERE id = $1", *published.DraftID)

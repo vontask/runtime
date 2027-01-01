@@ -322,6 +322,19 @@ func AssignOffers(
 	return true, recordEach(ctx, tx, "discovered_file.imported", spots, map[string]any{"draftId": draft})
 }
 
+// ReturnOffers moves the proposed files of one draft back to another. The target must be locked.
+func ReturnOffers(ctx context.Context, tx pgx.Tx, from, to uuid.UUID) error {
+	const statement = `
+		UPDATE discovery_files SET draft_id = $2, adoption_draft_id = $2
+		WHERE adoption_draft_id = $1 AND adoption = 'proposed'`
+
+	if _, err := tx.Exec(ctx, statement, from, to); err != nil {
+		return fmt.Errorf("return files to their proposal: %w", err)
+	}
+
+	return nil
+}
+
 // AbsorbDrafts carries the result of Loop's drafts over to the files in them. The target must be locked.
 func AbsorbDrafts(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, target configuration.Destination) error {
 	const statement = `
