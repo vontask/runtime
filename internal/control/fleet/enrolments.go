@@ -113,7 +113,9 @@ func (handler *Handler) CreateEnrolment(w http.ResponseWriter, r *http.Request, 
 
 	w.Header().Set("Cache-Control", "no-store")
 
-	httpapi.Respond(w, r, http.StatusCreated, generated.EnrolmentCreated{Enrolment: enrolment, Token: value})
+	httpapi.Respond(w, r, http.StatusCreated, generated.EnrolmentCreated{
+		Enrolment: enrolment, Token: value, ServerURL: handler.address,
+	})
 }
 
 func (handler *Handler) storeEnrolment(

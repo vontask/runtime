@@ -56,6 +56,11 @@ type Limits struct {
 
 	Size int64
 
+	// Part is the preferred size of a part, and Request the largest body that a proxy in front accepts, or 0.
+	Part int64
+
+	Request int64
+
 	Parts int
 
 	Slots int
@@ -69,7 +74,7 @@ type Limits struct {
 
 // Defaults returns the limits that apply unless the operator chooses others.
 func Defaults() Limits {
-	return Limits{Direct: true, Storage: true, Parts: 4, Slots: 32, Expiry: 24 * time.Hour, Workspace: 100}
+	return Limits{Direct: true, Storage: true, Part: partFloor, Parts: 4, Slots: 32, Expiry: 24 * time.Hour, Workspace: 100}
 }
 
 // Publisher owns the objects that transfers of one purpose write to storage.

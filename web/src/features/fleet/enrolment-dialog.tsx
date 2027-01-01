@@ -21,7 +21,7 @@ function isLoopback(hostname: string): boolean {
  * Mirrors the agent in `deploy/compose.yaml`. Root manages files that containers create as other users, and host
  * networking lets readiness checks reach the ports applications publish.
  */
-function composeCommand(token: string, image: string): string {
+function composeCommand(server: string, token: string, image: string): string {
     return [
         "sudo install -d -m 0700 /var/lib/vontask-agent",
         "",
@@ -30,7 +30,7 @@ function composeCommand(token: string, image: string): string {
         "  --security-opt no-new-privileges:true \\",
         "  -v /var/run/docker.sock:/var/run/docker.sock \\",
         "  -v /var/lib/vontask-agent:/var/lib/vontask-agent \\",
-        `  -e RUNTIME_SERVER_URL=${location.origin} \\`,
+        `  -e RUNTIME_SERVER_URL=${server} \\`,
         `  -e RUNTIME_ENROLMENT_TOKEN=${token} \\`,
         "  -e RUNTIME_DATA_DIRECTORY=/var/lib/vontask-agent \\",
         "  -e RUNTIME_PROBE_ADDRESS=127.0.0.1 \\",
@@ -120,10 +120,10 @@ function EnrolmentCommand({created, onClose}: CommandProps): ReactElement {
             onClose={onClose}
         >
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto px-5 pt-1 pb-5">
-                <Snippet value={composeCommand(created.token, image)} label="Copy command" />
-                {isLoopback(location.hostname) && (
+                <Snippet value={composeCommand(created.serverUrl, created.token, image)} label="Copy command" />
+                {isLoopback(new URL(created.serverUrl).hostname) && (
                     <p className="text-warn">
-                        The address {location.origin} works only on this machine. For any other, replace it with an
+                        The address {created.serverUrl} works only on this machine. For any other, replace it with an
                         address that machine can reach.
                     </p>
                 )}

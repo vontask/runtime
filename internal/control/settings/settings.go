@@ -31,6 +31,9 @@ type Settings struct {
 	// Origin is the public URL's scheme and host. Browser requests must come from it.
 	Origin *url.URL
 
+	// Agents is the address that agents use where it differs from Origin, and otherwise nil.
+	Agents *url.URL
+
 	// Masters returns the master keys, which encrypt stored secrets and sign the audit log. It reads the file again on
 	// every call, so a key can be added while the server runs.
 	Masters func() ([][]byte, error)
@@ -215,6 +218,16 @@ func Load(lookup func(string) string) (Settings, error) {
 	settings.Assets = assets
 	settings.Storage = storage
 	settings.Origin = origin
+
+	if address := lookup("RUNTIME_AGENT_URL"); address != "" {
+		agents, err := locate(address)
+
+		if err != nil {
+			problems = append(problems, errors.New("RUNTIME_AGENT_URL must be an http or https address without a path"))
+		}
+
+		settings.Agents = agents
+	}
 
 	return settings, errors.Join(problems...)
 }

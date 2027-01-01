@@ -38,6 +38,8 @@ func loadTransfers(lookup func(string) string) (transfers.Limits, sessions.Archi
 	const unlimited = 1<<63 - 1
 
 	read("RUNTIME_TRANSFER_LIMIT_BYTES", unlimited, func(number int64) { limits.Size = number })
+	read("RUNTIME_TRANSFER_PART_BYTES", transfers.PartLimit, func(number int64) { limits.Part = number })
+	read("RUNTIME_TRANSFER_REQUEST_BYTES", unlimited, func(number int64) { limits.Request = number })
 	read("RUNTIME_TRANSFER_RATE_BYTES", 1<<40, func(number int64) { limits.Rate = number })
 	read("RUNTIME_TRANSFER_PARTS", 64, func(number int64) { limits.Parts = int(number) })
 	read("RUNTIME_TRANSFER_SLOTS", 10_000, func(number int64) { limits.Slots = int(number) })
@@ -45,6 +47,17 @@ func loadTransfers(lookup func(string) string) (transfers.Limits, sessions.Archi
 
 	read("RUNTIME_ARCHIVE_ENTRIES", 10_000_000, func(number int64) { archives.Entries = int(number) })
 	read("RUNTIME_ARCHIVE_BYTES", unlimited, func(number int64) { archives.Bytes = number })
+
+	// Some stores refuse a smaller part before the last one.
+	const least = 5 << 20
+
+	if limits.Part < least {
+		problems = append(problems, fmt.Errorf("RUNTIME_TRANSFER_PART_BYTES must be at least %d", least))
+	}
+
+	if limits.Request != 0 && limits.Request < least {
+		problems = append(problems, fmt.Errorf("RUNTIME_TRANSFER_REQUEST_BYTES must be at least %d", least))
+	}
 
 	if text := lookup("RUNTIME_TRANSFER_ROUTES"); text != "" {
 		limits.Direct, limits.Storage = false, false

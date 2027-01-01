@@ -38,6 +38,15 @@ export function readFailure(body: unknown, status: number): ApiError {
         }
     }
 
+    if (status === 413) {
+        return new ApiError(
+            "request_too_large",
+            "A proxy in front of Runtime refused the request as too large. The operator can set "
+                + "RUNTIME_TRANSFER_REQUEST_BYTES to the proxy's limit. Start the transfer again afterwards.",
+            status,
+        );
+    }
+
     // A proxy in front of a stopped server answers with its own body.
     if (status >= 500) {
         return new ApiError("unreachable", "The Runtime server is not responding.", status);
