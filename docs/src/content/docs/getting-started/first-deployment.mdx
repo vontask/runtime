@@ -343,7 +343,8 @@ runtime target scale storefront/web 0 --env production
 
 The application, its configuration, and its releases remain, and scaling back to one starts it again. **The new
 instance begins empty**, so do not use this to pause an application that keeps data: `runtime instance stop` leaves
-everything in place. Applications cannot be deleted yet.
+everything in place. To remove the application from view as well, archive it with
+`runtime scope archive storefront/web`.
 
 ## Next steps
 

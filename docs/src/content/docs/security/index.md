@@ -1,55 +1,49 @@
 ---
 title: Security
-description: Sign-in, permissions, approvals, the audit log, and the agents that carry out work.
+description: What Runtime protects, where its protection ends, and which page describes each control.
 status: experimental
 ---
 
-Runtime controls who may change what, keeps a record of every attempt, and carries out work through agents that hold
-only the authority for the task in front of them. This section explains how those controls fit together and how to
-operate them day to day.
+Runtime can replace the files and programs of everything it manages, so access to Runtime amounts to access to your
+applications. The controls in this section decide who may use that power, which changes need a second person, and what
+can be established afterwards. Most of them do nothing until you configure them, apart from permissions, which apply
+from the first sign-in, and the audit log, which cannot be switched off.
 
-## Sign-in and permissions
+| Question | Page |
+| --- | --- |
+| How do people sign in, and what happens if they lose access? | [Sign-in and accounts](/docs/runtime/security/sign-in) |
+| How do I use the accounts of our identity provider? | [Identity providers](/docs/runtime/security/identity-providers) |
+| Who may do what, and where? | [Permissions and group access](/docs/runtime/security/permissions) |
+| Who can learn a credential? | [Protecting secrets](/docs/runtime/security/protecting-secrets) |
+| How do I require a second person for important changes? | [Approvals](/docs/runtime/security/approvals) |
+| Who did what, and can I trust the record? | [Audit log](/docs/runtime/security/audit-log) |
+| What does a compromised machine or server expose? | [Agents and trust](/docs/runtime/security/agent-trust) |
+| What is still enforced without a connection? | [Disconnected operation](/docs/runtime/security/offline-enforcement) |
 
-The first administrator is created during setup. Password sign-in uses revocable sessions, and accounts can add a second
-factor, recover a lost password or factor, and sign in through an OpenID Connect provider. API tokens carry scoped
-grants, are shown once, can be limited to chosen network addresses, and can be revoked. Authentication and expensive
-requests are rate limited.
+## Three boundaries to plan around
 
-Permissions come from roles granted at any scope, optionally limited to one environment. Custom roles give separate
-control over mandatory configuration. Authorisation for shared configuration weighs the impact of a change, workspace
-isolation is enforced by queries and by database constraints, and grants on a group reach what it includes. Every public
-endpoint is tested from another workspace, from an out-of-scope member, and from a revoked principal.
+Some limits follow from what Runtime does, and no setting removes them. They should shape how you divide access.
 
-## Approvals and governance
+**Whoever controls a program can read its secrets.** An application needs its credentials in a readable form. A person
+who may publish its configuration, replace its files, or type into its console can therefore obtain them, even without
+the permission to reveal secrets. Runtime shows a warning when you grant a role with such a permission.
 
-Policies are inherited, versioned, and may set mandatory floors. A change to governed configuration can be proposed
-with its diff, impact, reasons, and ticket reference. Reviewer requirements and separation of duties decide who may
-approve it, an approval becomes invalid when the proposal changes, and deployment can require separate approval. External
-approvals arrive through the API, events, and webhooks, and there is an audited emergency override.
+**Whoever controls a machine controls what runs there.** An agent has the same power as root on its machine, and the
+secrets of the applications on it are stored there. Keep applications on separate machines if their owners do not trust
+each other. Containers are not a sufficient boundary for that.
 
-## The audit log
+**Whoever holds the database and the master key holds everything.** The key decrypts all stored secrets and signs the
+audit log. Keep it apart from the database's backups, and send copies of the audit log to a place that the operators of
+the server cannot change.
 
-Audit records are append-only, carry an outcome, a correlation ID, and honest attribution, and are written for denied
-and failed actions as well. A governed change is refused when its audit record cannot be written. Records are sealed in
-a hash chain with signed checkpoints that can be verified, filtered, and exported, and an auditor role can read them
-without the right to change anything.
+## A sensible starting point
 
-## Agents
-
-An agent enrols once with a single-use token and always connects out to the server. Operations are durable, authorised
-for one agent, instance, attempt, and release digest, and replay is refused. Reissued operations are proven free of
-duplicate destructive effects, credentials are protected with each platform's own facilities, and retired instance data
-and rendered secrets are erased on a defined schedule.
-
-## Planned capabilities
-
-The roadmap lists several related capabilities that do not work yet: an overview of all people, tokens, roles, and
-grants with effective permissions; inspection from both directions and bulk changes to grants; signed policy bundles
-that agents retain with freshness limits; and enforcement after a disconnection through expired leases and withdrawn
-approvals. The planned pages are [Effective permissions](/docs/runtime/security/effective-permissions) and
-[Offline enforcement](/docs/runtime/security/offline-enforcement).
-
-## Documents in this section
-
-The pages that follow cover sign-in and second factors, roles and permissions, policies and approvals, the audit log
-and its export, agent trust and credentials, and disconnected operation.
+1. Give every person an account of their own, and have at least the administrators add a
+   [second factor](/docs/runtime/security/sign-in#adding-a-second-factor).
+2. Grant roles on the groups that people work on instead of the whole workspace. Two people should hold the role
+   `admin`, so that one can help when the other loses access.
+3. Give automated systems [tokens](/docs/runtime/security/permissions#api-tokens) with the smallest role that works, an
+   expiry date, and the networks they are used from.
+4. Require an [approval](/docs/runtime/security/approvals) for changes to production once more than one person works on
+   it.
+5. [Send the audit log](/docs/runtime/security/audit-log#keeping-a-copy-elsewhere) to storage outside the server.

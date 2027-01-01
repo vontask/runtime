@@ -55,6 +55,7 @@ var recognised = map[string]bool{
 	"provider_failed":      true,
 	"ports_exhausted":      true,
 	"restore_failed":       true,
+	"settings_failed":      true,
 	"start_failed":         true,
 	"superseded":           true,
 	"unsupported":          true,

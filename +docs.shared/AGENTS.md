@@ -47,7 +47,9 @@ The mandatory `execution-discipline.md`, `agent-workflow.md`, `code-style.md`, `
   [Editorial Research](editorial-research.md) discusses the supporting evidence.
   [Editorial Cases](editorial-cases.md) illustrates how to review a complete product page.
 * **COMMITS:** `commit-messages.md`, in full, before creating a commit or writing or proposing any commit message. Every completed checkpoint handback must include a ready-to-use commit message, even when no commit was requested or created, so this applies to every task.
+* **UNATTENDED:** When the user requests unattended work or indicates they will be unavailable while work continues, load the `unattended` skill where the harness provides it in addition to `execution-discipline.md` and `harness-execution.md`.
 * **TOOLS:** `tool-selection.md` for selecting and using tools during investigation, implementation, documentation or verification.
+* **HARNESS EXECUTION:** `harness-execution.md` for background completion and continuation rules, with per-harness guides in `harness/opencode.md`, `harness/claude.md` and `harness/codex.md`. Provisioning loads the active harness guide automatically; consult the routing guide or the active guide when not already loaded.
 * **DOCUMENTATION:** `docs-workflow.md` for creating or modifying documentation, or changing a documented system.
 * **PERFORMANCE:** `performance-investigation.md` for performance investigation, benchmarking or performance claims.
 * **JAVA CODE:** `code-style.md` and `java/code-style.md` for writing, modifying, refactoring or reviewing Java.

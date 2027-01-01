@@ -648,7 +648,8 @@ capabilities they describe, so this milestone advances with every other one.
 
 - [x] API reference generated from `api/openapi.yaml`
 - [x] CLI reference generated from the command definitions
-- [ ] Reference for configuration schemas, permissions, events, metrics, limits, and error codes from their sources
+- [ ] Reference for configuration schemas, permissions, events, metrics, limits, and error codes from their sources.
+  **Implemented:** permissions and error codes
 - [x] Examples of configuration, requests, and commands checked against their schemas
 - [ ] Checks for links, anchors, descriptions, and accessibility in continuous integration. **Implemented:** `task
   docs:check` passes locally and the `docs` job runs it; the job has not run in continuous integration yet
@@ -660,17 +661,17 @@ capabilities they describe, so this milestone advances with every other one.
   platforms
 - [x] Concepts: workspaces, groups, applications, instances, environments, inheritance, revisions, and releases
 - [x] Configuration: files, patches, variables, secrets, assets, templates, resolution, and provenance
-- [ ] Explain protected paths, masked previews, role warnings and the limits of redaction in the public access guide
-- [ ] Deployment: releases, rollouts, readiness, hooks, rollback, recovery, and each provider
-- [ ] Applications: limits, networking, console, files, and native hosting
+- [x] Explain protected paths, masked previews, role warnings and the limits of redaction in the public access guide
+- [x] Deployment: releases, rollouts, readiness, hooks, rollback, recovery, and each provider
+- [x] Applications: limits, networking, console, files, and native hosting
 - [ ] Loop: policies, ownership, conflicts, safeguards, discovery, and worked examples
 - [ ] Fleet: placement, moving and cloning, backups, workflows, datastores, and monitoring
-- [ ] Security: sign-in, permissions, approvals, the audit log, agent trust, and disconnected operation
-- [ ] Secret permissions, migration of custom roles, and the limits of redaction when applications run arbitrary code
-- [ ] Integrations: continuous integration, webhooks, object storage, panels, and MCP
-- [ ] Troubleshooting by symptom, with every error code that people can meet
-- [ ] **Partial:** Complete examples for a web service, a worker, a chat bot, a scheduled job, and a game server. The
-  web service, scheduled job, and game server have pages
+- [x] Security: sign-in, permissions, approvals, the audit log, agent trust, and disconnected operation
+- [x] Secret permissions, migration of custom roles, and the limits of redaction when applications run arbitrary code
+- [x] Integrations: continuous integration, webhooks, object storage, panels, and MCP
+- [x] Troubleshooting by symptom, with every error code that people can meet
+- [ ] **Partial:** Complete examples for a web service, a worker, a chat bot, a scheduled job, and a game server. All
+  have pages and were run, but the chat bot only up to its sign-in, because that needs a real token
 
 **Developer experience**
 
