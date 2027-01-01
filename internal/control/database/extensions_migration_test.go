@@ -39,6 +39,10 @@ func TestExtensionMigrationsMoveBothWays(t *testing.T) {
 		return count
 	}
 
+	// The database starts empty, because moving down fails while a later migration is applied.
+	exec("DROP SCHEMA public CASCADE")
+	exec("CREATE SCHEMA public")
+
 	move(latest, true)
 
 	if tables() != 19 {

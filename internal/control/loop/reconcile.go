@@ -461,6 +461,10 @@ func (handler *Handler) absorbDrafts(ctx context.Context, tx pgx.Tx, target targ
 		if err := handler.absorbDraft(ctx, tx, target, outcome); err != nil {
 			return err
 		}
+
+		if err := handler.discardDraft(ctx, tx, target, outcome); err != nil {
+			return err
+		}
 	}
 
 	return inventories.AbsorbDrafts(ctx, tx, target.workspace, target.destination())
@@ -472,6 +476,12 @@ func (handler *Handler) absorbDraft(ctx context.Context, tx pgx.Tx, target targe
 		ORDER BY c.id`
 
 	changes, err := readChanges(ctx, tx, statement, target.application, target.environment, outcome.draft)
+
+	if err != nil {
+		return err
+	}
+
+	remainders, err := readRemainders(ctx, tx, outcome.draft)
 
 	if err != nil {
 		return err
@@ -490,18 +500,19 @@ func (handler *Handler) absorbDraft(ctx context.Context, tx pgx.Tx, target targe
 			continue
 		}
 
-		next, changed := outcome.describe(change, rules[change.ID])
+		held := outcome.restore(change, remainders)
+		next, changed := outcome.describe(held, rules[change.ID])
 
 		if !changed {
 			continue
 		}
 
-		next.remains = next.state == generated.LoopPublished && len(change.Conflicts) > 0 && change.Current
+		next.remains = next.state == generated.LoopPublished && len(held.Conflicts) > 0 && change.Current
 		moves = append(moves, move{change: change, verdict: next})
 
 		// The keys that were left out are still undecided, so the change goes on as a conflict about them.
 		if next.remains {
-			moves = append(moves, change.continueWith(next, deref(change.Reason), change.Conflicts))
+			moves = append(moves, change.continueWith(next, deref(held.Reason), held.Conflicts))
 		}
 	}
 
@@ -522,6 +533,110 @@ func (change change) continueWith(published verdict, reason string, places []str
 	return move{change: change, verdict: inspection{}.conflict(
 		places, "The source changed in the same place since the release.",
 	).verdict}
+}
+
+// discardDraft ends a person's draft that a server wrote for their decision and did not get to use. One that its author has
+// edited since, or that had a proposal, is theirs.
+func (handler *Handler) discardDraft(ctx context.Context, tx pgx.Tx, target target, outcome outcome) error {
+	const release = "UPDATE loop_changes SET draft_id = NULL WHERE draft_id = $1"
+
+	if outcome.own || outcome.state != generated.Open || outcome.proposal != nil {
+		return nil
+	}
+
+	discarded, err := handler.drafts.DiscardUnused(ctx, tx, target.workspace, outcome.draft)
+
+	if err != nil || !discarded {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, release, outcome.draft); err != nil {
+		return fmt.Errorf("release live changes: %w", err)
+	}
+
+	return nil
+}
+
+// remainder is what a draft leaves undecided in one change.
+type remainder struct {
+	reason *string
+
+	message *string
+
+	conflicts []string
+}
+
+// recordRemainders stores what a draft leaves undecided in the changes that it was just made from.
+func recordRemainders(ctx context.Context, tx pgx.Tx, draft uuid.UUID, moves []move) error {
+	const clear = "DELETE FROM loop_draft_changes WHERE draft_id = $1"
+
+	const record = `
+		INSERT INTO loop_draft_changes (workspace_id, draft_id, change_id, reason, message, conflicts)
+		VALUES ($1, $2, $3, nullif($4, ''), nullif($5, ''), coalesce($6::text[], '{}'))`
+
+	if _, err := tx.Exec(ctx, clear, draft); err != nil {
+		return fmt.Errorf("clear undecided keys of draft: %w", err)
+	}
+
+	for _, move := range moves {
+		_, err := tx.Exec(
+			ctx, record, move.change.Workspace, draft, move.change.ID, move.verdict.reason, move.verdict.message,
+			move.verdict.conflicts,
+		)
+
+		if err != nil {
+			return fmt.Errorf("record undecided keys of draft: %w", err)
+		}
+	}
+
+	return nil
+}
+
+func readRemainders(ctx context.Context, tx pgx.Tx, draft uuid.UUID) (map[uuid.UUID]remainder, error) {
+	const statement = "SELECT change_id, reason, message, conflicts FROM loop_draft_changes WHERE draft_id = $1"
+
+	rows, err := tx.Query(ctx, statement, draft)
+
+	if err != nil {
+		return nil, fmt.Errorf("read undecided keys of draft: %w", err)
+	}
+
+	remainders := map[uuid.UUID]remainder{}
+
+	var change uuid.UUID
+	var found remainder
+
+	_, err = pgx.ForEachRow(rows, []any{&change, &found.reason, &found.message, &found.conflicts}, func() error {
+		remainders[change] = found
+
+		return nil
+	})
+
+	if err != nil {
+		return nil, fmt.Errorf("read undecided keys of draft: %w", err)
+	}
+
+	return remainders, nil
+}
+
+// restore returns a change as it stands in the draft. The row itself may not say yet what the draft leaves undecided, or
+// say it about another draft. Drafts of earlier versions have no record, so the row counts for them.
+func (outcome outcome) restore(change change, remainders map[uuid.UUID]remainder) change {
+	found, recorded := remainders[change.ID]
+
+	if !recorded {
+		return change
+	}
+
+	// Once the change is in the proposal, its message is the reason that somebody gave.
+	if change.State != generated.LoopProposed || !equalPointers(change.Proposal, outcome.proposal) {
+		change.Message = found.message
+	}
+
+	change.Reason = found.reason
+	change.Conflicts = found.conflicts
+
+	return change
 }
 
 // concerns reports whether the outcome can alter a change that somebody or something has settled already.
@@ -1062,7 +1177,13 @@ func (handler *Handler) composeItems(
 			return err
 		}
 
-		if err := handler.moveAll(ctx, tx, placeItems(items, draft)); err != nil {
+		moves := placeItems(items, draft)
+
+		if err := recordRemainders(ctx, tx, draft, moves); err != nil {
+			return err
+		}
+
+		if err := handler.moveAll(ctx, tx, moves); err != nil {
 			return err
 		}
 

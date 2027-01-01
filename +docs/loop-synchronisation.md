@@ -245,6 +245,14 @@ fail temporarily, between any two of them. What was committed by then is enough 
   so its approvals still count.
 - **A claim that expired** belonged to a server that stopped, and makes its target due. This also completes a person's
   decision whose draft was written, published, or proposed before the server stopped.
+- **What a draft leaves undecided** is stored with the draft, in the same transaction: the keys that hold a credential
+  or a contested value, by name only. Once the draft is published or proposed, any server can keep exactly these keys
+  open. They stay withheld, and a person can still decide about each of them.
+- **A decision about a credential** counts as carried out once its draft was published or proposed. If the proposal was
+  rejected before the result was recorded, the decision is not repeated.
+- **A draft written for a person's decision** is discarded if it was never used: it is still open, it never had a
+  proposal, and its author has not edited it. Otherwise it belongs to its author and stays, while the change is free
+  for another decision.
 - **When a server starts, and every hour,** targets become due that hold `pending` changes or waiting files although
   nothing would look at them again. Earlier versions could leave such rows behind.
 

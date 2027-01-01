@@ -118,7 +118,8 @@ func (handler *Handler) ComposeDraft(
 	id uuid.UUID,
 	composition Composition,
 ) (uuid.UUID, error) {
-	const describe = "UPDATE drafts SET provenance = $2, base_revision = $3, title = $4 WHERE id = $1"
+	const describe = `
+		UPDATE drafts SET provenance = $2, base_revision = $3, title = $4, composed_at = updated_at WHERE id = $1`
 
 	const release = "UPDATE secret_stages SET draft_id = NULL WHERE draft_id = $1"
 
@@ -214,6 +215,41 @@ func (handler *Handler) AbandonDraft(ctx context.Context, tx pgx.Tx, workspace u
 	}
 
 	return recordDraft(ctx, tx, workspace, id, "draft.discarded", nil)
+}
+
+// DiscardUnused discards a draft that ComposeDraft wrote for a person if nobody has used it, and reports whether it did. A
+// composed draft names the time of its composition, every later edit advances the time of the update, and a draft that was
+// ever under review has a proposal. Any other draft stays as it is.
+func (handler *Handler) DiscardUnused(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+) (bool, error) {
+	const lock = "SELECT 1 FROM drafts WHERE workspace_id = $1 AND id = $2 FOR UPDATE"
+
+	const statement = `
+		UPDATE drafts d SET state = 'discarded', updated_at = clock_timestamp()
+		WHERE d.workspace_id = $1 AND d.id = $2 AND d.state = 'open'
+			AND d.loop_application_id IS NULL AND d.updated_at = d.composed_at
+			AND NOT EXISTS (SELECT 1 FROM proposals p WHERE p.draft_id = d.id)`
+
+	// Whoever edits, proposes, or publishes a draft locks it first. The statement after the lock sees what they committed.
+	if _, err := tx.Exec(ctx, lock, workspace, id); err != nil {
+		return false, fmt.Errorf("lock unused draft: %w", err)
+	}
+
+	discarded, err := tx.Exec(ctx, statement, workspace, id)
+
+	if err != nil {
+		return false, fmt.Errorf("discard unused draft: %w", err)
+	}
+
+	if discarded.RowsAffected() == 0 {
+		return false, nil
+	}
+
+	return true, recordDraft(ctx, tx, workspace, id, "draft.discarded", nil)
 }
 
 // storeContents stores every file in digest order, as StoreBlob requires.

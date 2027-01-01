@@ -1,6 +1,9 @@
 package loop_test
 
 import (
+	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -8,6 +11,7 @@ import (
 
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/protocol"
 )
 
 // refuseUpdates makes the database refuse updates of a table that meet a condition, so that the transaction with them is lost
@@ -374,5 +378,194 @@ func TestReplacedContentLeavesTheProposal(t *testing.T) {
 
 	if found := f.change(t, first.ID); found.State != generated.LoopSuperseded {
 		t.Errorf("the replaced change is %s", found.State)
+	}
+}
+
+// partial reports an edit of one file with two credentials, both of which stay on the machine, and an ordinary key.
+func (f *fixture) partial(t *testing.T) generated.LoopChange {
+	t.Helper()
+
+	operations := strings.NewReplacer("ONE", "${config.mail.password}", "TWO", "${config.token}").Replace(
+		`{"op":"set","path":["mail"],"value":{"password":"ONE"}},{"op":"set","path":["motd"],"value":"live"},` +
+			`{"op":"set","path":["token"],"value":"TWO"}`)
+
+	return f.observe(t, 0, protocol.Change{
+		Path: "config.yml", Form: protocol.FormPatch, Template: true,
+		Patch: json.RawMessage(`{"operations":[` + operations + `]}`),
+		Findings: []protocol.Finding{
+			{Kind: "name", Confidence: "likely", Key: []string{"mail", "password"}, Reference: "config.mail.password", Line: 1},
+			{Kind: "name", Confidence: "likely", Key: []string{"token"}, Reference: "config.token", Line: 2},
+		},
+	})
+}
+
+// interruptDecision makes a decision whose result no server can record in the changes.
+func (f *fixture) interruptDecision(t *testing.T, state generated.LoopState, path string, body object) {
+	t.Helper()
+
+	f.settled(t)
+	f.refuseUpdates(t, "loop_changes", "NEW.state = '"+string(state)+"'")
+
+	if response := f.root.Send(t, post, f.prefix+path, body); response.Status != 500 {
+		t.Fatalf("status %d: %s", response.Status, response.Body)
+	}
+
+	f.fail(t)
+}
+
+// The credentials that a person has not decided about stay open when the server stops after it published the rest.
+func TestInterruptedPublicationKeepsCredentialsOpen(t *testing.T) {
+	for _, mapped := range []bool{false, true} {
+		t.Run(map[bool]string{false: "file", true: "credential"}[mapped], func(t *testing.T) {
+			f := newFixture(t)
+
+			f.policy(t, generated.LoopObserve)
+
+			known := expect[generated.Secret](t, f.root, 201, post, f.prefix+"/secrets",
+				object{"scopeId": f.app, "name": "known", "value": planted})
+			change := f.partial(t)
+			path, body := "/loop/decisions", object{"action": "publish", "changeIds": []uuid.UUID{change.ID}, "reason": "Because"}
+			open := []string{"mail.password", "token"}
+
+			if mapped {
+				path, open = "/loop/credentials/decisions", []string{"token"}
+				body = object{"action": "publish", "reason": "Because", "items": []object{
+					pick(f.credentials(t, f.root, change.ID), 0, "map", object{"secretId": known.ID}),
+				}}
+			}
+
+			f.interruptDecision(t, generated.LoopPublished, path, body)
+			f.halt(t, "loop_changes")
+			f.restart(t)
+
+			for range 200 {
+				if query[int](t, f, "SELECT count(*) FROM loop_events WHERE change_id = $1 AND state = 'published'", change.ID) > 0 {
+					break
+				}
+
+				time.Sleep(50 * time.Millisecond)
+			}
+
+			f.settled(t)
+
+			if found := f.change(t, change.ID); found.State == generated.LoopPublished {
+				t.Fatal("the change is closed although a credential is undecided")
+			}
+
+			content := f.build(t)["config.yml"]
+
+			if !strings.Contains(content, "motd: live") || strings.Contains(content, "token") ||
+				strings.Contains(content, "password") != mapped {
+				t.Errorf("content %s", content)
+			}
+
+			if f.stages(t) != 0 || f.revisions(t) != 1 {
+				t.Errorf("%d stages, %d revisions", f.stages(t), f.revisions(t))
+			}
+
+			// Each of them can still be decided about.
+			list := f.credentials(t, f.root, change.ID)
+			items := []object{}
+
+			for index, item := range list.Items {
+				if slices.Contains(open, strings.Join(item.Key, ".")) {
+					items = append(items, pick(list, index, "map", object{"secretId": known.ID}))
+				}
+			}
+
+			if len(items) != len(open) {
+				t.Fatalf("%d credentials can be decided about, want %d", len(items), len(open))
+			}
+
+			f.answers(t, f.root, "done", "publish", items...)
+			f.reach(t, change.ID, generated.LoopPublished, "")
+			f.conceals(t, planted)
+		})
+	}
+}
+
+// A decision about a credential whose proposal was rejected before another server recorded it is not carried out again.
+func TestRejectedDecisionIsNotRepeated(t *testing.T) {
+	f := newFixture(t)
+
+	f.policy(t, generated.LoopObserve)
+
+	known := expect[generated.Secret](t, f.root, 201, post, f.prefix+"/secrets",
+		object{"scopeId": f.app, "name": "known", "value": planted})
+	change := f.credential(t, 0, "config.yml", login, "mail", "password")
+
+	f.interruptDecision(t, generated.LoopProposed, "/loop/credentials/decisions", object{
+		"action": "propose", "reason": "Because", "items": []object{
+			pick(f.credentials(t, f.root, change.ID), 0, "map", object{"secretId": known.ID}),
+		},
+	})
+
+	proposal := query[uuid.UUID](t, f, "SELECT id FROM proposals")
+
+	expect[any](t, f.root, 200, post, f.prefix+"/proposals/"+proposal.String()+"/reject", object{"comment": "No"})
+	f.halt(t, "loop_changes")
+	f.restart(t)
+	f.reach(t, change.ID, generated.LoopRejected, "proposal_rejected")
+	f.settled(t)
+
+	if count := query[int](t, f, "SELECT count(*) FROM proposals"); count != 1 {
+		t.Errorf("%d proposals", count)
+	}
+
+	if outcome := f.concluded(t, change.ID); outcome.State != "done" || outcome.ProposalID == nil || *outcome.ProposalID != proposal {
+		t.Errorf("outcome %+v", outcome)
+	}
+
+	if found := f.change(t, change.ID); found.State != generated.LoopRejected {
+		t.Errorf("change %+v", found)
+	}
+}
+
+// A draft that was written for a decision and never used ends with the recovery, unless its author has made it their own.
+func TestUnusedDraftOfADecisionEnds(t *testing.T) {
+	for _, adopted := range []bool{false, true} {
+		t.Run(map[bool]string{false: "unused", true: "edited"}[adopted], func(t *testing.T) {
+			f := newFixture(t)
+
+			f.policy(t, generated.LoopObserve)
+
+			change := f.edit(t, 0, "notes.txt", edited)
+
+			f.settled(t)
+			f.refuseUpdates(t, "drafts", "NEW.state IN ('published', 'discarded')")
+
+			response := f.root.Send(t, post, f.prefix+"/loop/decisions",
+				object{"action": "publish", "changeIds": []uuid.UUID{change.ID}, "reason": "Because"})
+
+			if response.Status != 500 {
+				t.Fatalf("status %d: %s", response.Status, response.Body)
+			}
+
+			draft := query[uuid.UUID](t, f, "SELECT draft_id FROM loop_changes WHERE id = $1", change.ID)
+			want := "discarded"
+
+			if adopted {
+				want = "open"
+
+				expect[any](t, f.root, 200, put, f.prefix+"/drafts/"+draft.String()+"/changes", file(f.app, "mine.txt", "mine\n"))
+			}
+
+			f.halt(t, "drafts")
+			f.restart(t)
+			f.settled(t)
+
+			if state := query[string](t, f, "SELECT state FROM drafts WHERE id = $1", draft); state != want {
+				t.Errorf("the draft is %s, want %s", state, want)
+			}
+
+			if found := f.change(t, change.ID); found.State != generated.LoopObserved || found.DraftID != nil {
+				t.Errorf("change %+v", found)
+			}
+
+			// The change is free for another decision.
+			if verdict := f.decide(t, f.root, "publish", change.ID)[0]; !verdict.Accepted {
+				t.Errorf("verdict %+v", verdict)
+			}
+		})
 	}
 }

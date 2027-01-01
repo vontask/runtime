@@ -544,7 +544,19 @@ func (handler *Handler) assignDraft(ctx context.Context, claim claim, items []it
 
 		draft, err = handler.composeDraft(ctx, tx, uuid.Nil, claim.target, items)
 
-		return err
+		if err != nil {
+			return err
+		}
+
+		moves := []move{}
+
+		for _, item := range items {
+			for _, change := range item.changes {
+				moves = append(moves, move{change: change, verdict: item.waiting().narrow(item)})
+			}
+		}
+
+		return recordRemainders(ctx, tx, draft, moves)
 	})
 
 	return draft, err

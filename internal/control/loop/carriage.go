@@ -153,15 +153,20 @@ func (handler *Handler) advanceChoices(
 	return waiting, next, nil
 }
 
-// recoverChoices completes what a server that stopped after creating a draft did not record.
+// recoverChoices completes what a server that stopped after creating a draft did not record. A decision was carried out once
+// its draft was published or proposed, whatever became of the proposal. A rejection reopens the draft, so its state alone
+// does not tell.
 func recoverChoices(ctx context.Context, tx pgx.Tx, target target) error {
 	const statement = `
 		UPDATE credential_decisions d SET
-			state = CASE WHEN f.state IN ('published', 'submitted') THEN 'done' ELSE d.state END,
-			draft_id = CASE WHEN f.state IN ('published', 'submitted') THEN d.draft_id END,
-			revision = f.revision,
-			proposal_id = (SELECT p.id FROM proposals p WHERE p.draft_id = f.id ORDER BY p.id DESC LIMIT 1)
-		FROM drafts f, loop_changes c
+			state = CASE WHEN f.used THEN 'done' ELSE d.state END,
+			draft_id = CASE WHEN f.used THEN d.draft_id END, revision = f.revision, proposal_id = f.proposal_id
+		FROM (
+			SELECT f.id, f.revision, p.id AS proposal_id, f.state = 'published' OR p.id IS NOT NULL AS used
+			FROM drafts f LEFT JOIN LATERAL (
+				SELECT p.id FROM proposals p WHERE p.draft_id = f.id ORDER BY p.id DESC LIMIT 1
+			) p ON true
+		) f, loop_changes c
 		WHERE f.id = d.draft_id AND c.id = d.change_id AND d.state = 'waiting' AND c.application_id = $1
 			AND c.environment_id = $2`
 
