@@ -13,7 +13,8 @@ export const BRANDING_SCREENS: readonly Screen[] = [
         act: async (page: Page): Promise<void> => {
             await expect(page.getByRole("img", {name: /Preview of the application shell/})).toHaveCount(2);
             await expect(page.getByLabel("Pick the light accent colour")).toBeVisible();
-            await expect(page.getByText(/Adjusted for the (light|dark) theme/).first()).toBeVisible();
+            await expect(page.getByText("Button text").first()).toBeVisible();
+            await expect(page.getByText("Link contrast").first()).toBeVisible();
         },
     },
 ];
