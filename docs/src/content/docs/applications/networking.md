@@ -36,8 +36,24 @@ Whether to set `host`, the port on the machine, depends on who has to know it:
 
 Keep fixed ports out of the range that the agent uses for its own choice.
 
+### Publishing on one address
+
+A port is published on every address of the machine. If the machine has several, `address` limits it to one of them:
+
+```yaml
+ports:
+  - name: game
+    container: 25565
+    host: 25565
+    address: 203.0.113.7
+```
+
+Another program can then use the same port number on a different address. The address has to belong to the machine on
+which the instance runs, so combine it with [labels](/docs/runtime/fleet) that lead to that machine. A
+private address keeps the port away from the internet.
+
 :::caution[Published ports are open on every address of the machine]
-Docker opens them past most host firewalls, including `ufw`. If a port should not be reachable from the internet, block
+Unless a port has an `address`, Docker opens it on all of them. Docker opens them past most host firewalls, including `ufw`. If a port should not be reachable from the internet, block
 it in front of the machine, for example in the firewall of your hosting provider.
 :::
 
@@ -68,7 +84,7 @@ through published ports, also on the same machine:
 
 [A web service with a worker](/docs/runtime/configuration/examples/web-service-with-worker) is a complete example.
 
-Because the port is open on every address of the machine, **protect such a service with a password**, and restrict the
+Because the port is open on every address of the machine unless you set `address`, **protect such a service with a password**, and restrict the
 port to your private network in front of the machine. The separation between instances does not protect published ports.
 Other applications on the machine can reach them as well.
 
