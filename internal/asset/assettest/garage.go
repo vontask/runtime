@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"io"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/moby/moby/api/types/container"
@@ -47,17 +48,14 @@ type Garage struct {
 	container testcontainers.Container
 
 	endpoint string
+
+	buckets map[string]string
 }
 
-// StartGarage serves until the test ends, and skips the test in short mode.
-func StartGarage(t testing.TB) *Garage {
-	t.Helper()
-
-	if testing.Short() {
-		t.Skip("needs an S3-compatible server in Docker, which -short leaves out")
-	}
-
-	ctx, cancel := context.WithTimeout(t.Context(), startTimeout)
+// garageServer is shared by every test in one go test command. Each test receives its own buckets, and the reaper
+// removes the server when the last test binary exits.
+var garageServer = sync.OnceValues(func() (*Garage, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), startTimeout)
 
 	defer cancel()
 
@@ -72,34 +70,58 @@ func StartGarage(t testing.TB) *Garage {
 		testcontainers.WithHostConfigModifier(func(host *container.HostConfig) {
 			host.Tmpfs = map[string]string{"/var/lib/garage": ""}
 		}),
+		testcontainers.WithReuseByName("vontask-runtime-garage-"+testcontainers.SessionID()),
 		testcontainers.WithWaitStrategy(wait.ForHTTP("/health").WithPort(healthPort)),
 	)
 
-	testcontainers.CleanupContainer(t, started)
-
 	if err != nil {
-		t.Fatalf("start Garage: %v", err)
+		return nil, err
 	}
 
 	endpoint, err := started.PortEndpoint(ctx, garagePort, "http")
 
 	if err != nil {
-		t.Fatalf("locate Garage: %v", err)
+		return nil, err
 	}
 
-	return &Garage{container: started, endpoint: endpoint}
+	return &Garage{container: started, endpoint: endpoint}, nil
+})
+
+// StartGarage serves the test with its own buckets on a running server, and skips the test in short mode.
+func StartGarage(t testing.TB) *Garage {
+	t.Helper()
+
+	if testing.Short() {
+		t.Skip("needs an S3-compatible server in Docker, which -short leaves out")
+	}
+
+	shared, err := garageServer()
+
+	if err != nil {
+		t.Fatalf("start Garage: %v", err)
+	}
+
+	return &Garage{container: shared.container, endpoint: shared.endpoint, buckets: map[string]string{}}
 }
 
-// Bucket creates an empty bucket.
+// Bucket creates an empty bucket. The name labels the bucket for this test, which receives a bucket of its own.
 func (garage *Garage) Bucket(t testing.TB, name string) {
 	t.Helper()
 
-	garage.run(t, "bucket", "create", name)
+	actual := unique(name)
+
+	garage.buckets[name] = actual
+
+	garage.run(t, "bucket", "create", actual)
 }
 
 // Key creates a key that reaches one bucket. The permissions are read and write.
 func (garage *Garage) Key(t testing.TB, bucket string, permissions ...string) asset.Access {
 	t.Helper()
+
+	if actual, ok := garage.buckets[bucket]; ok {
+		bucket = actual
+	}
 
 	access := asset.Access{
 		Bucket: bucket, Endpoint: garage.endpoint, Region: garageRegion, Identifier: "GK" + random(12),
@@ -133,6 +155,15 @@ func (garage *Garage) run(t testing.TB, arguments ...string) {
 
 		t.Fatalf("garage %s %s exited %d: %s", arguments[0], arguments[1], code, content)
 	}
+}
+
+// unique returns a bucket name with a random suffix, short enough for every store.
+func unique(name string) string {
+	if len(name) > 50 {
+		name = name[:50]
+	}
+
+	return name + "-" + random(4)
 }
 
 func random(size int) string {

@@ -212,7 +212,7 @@ func TestMovedProfileIsUsedOnlyOnceAccepted(t *testing.T) {
 	listed := controltest.Expect[generated.StorageProfileList](t, moved.root, 200, get, "/storage", nil)
 
 	if len(listed.Items) != 1 || listed.Items[0].State != generated.Moved ||
-		*listed.Items[0].Recorded.Bucket != before.Bucket || *listed.Items[0].Location.Bucket != "moved" {
+		*listed.Items[0].Recorded.Bucket != before.Bucket || *listed.Items[0].Location.Bucket != after.Bucket {
 		t.Errorf("listed = %+v", listed.Items)
 	}
 
