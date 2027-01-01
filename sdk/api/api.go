@@ -11855,6 +11855,8 @@ type PolicyVersionPage struct {
 
 // Port defines model for Port.
 type Port struct {
+	// Address The only IPv4 address of the machine that publishes the port. Every address of the machine does when this is missing.
+	Address   *string `json:"address,omitempty"`
 	Container int     `json:"container"`
 	Host      *int    `json:"host,omitempty"`
 	Name      string  `json:"name"`

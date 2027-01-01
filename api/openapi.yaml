@@ -9983,6 +9983,11 @@ components:
         name: {type: string}
         container: {type: integer}
         host: {type: integer}
+        address:
+          type: string
+          description: >-
+            The only IPv4 address of the machine that publishes the port. Every address of the machine does when this is
+            missing.
         protocol: {type: string}
     Resources:
       type: object

@@ -51,3 +51,17 @@ func TestAdoptNeedsAnInstanceAndAnIdentity(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestSplitResolversAcceptsOnlyAddresses(t *testing.T) {
+	if resolvers, err := splitResolvers(" 10.0.0.53, ,fd00::53"); err != nil || len(resolvers) != 2 || resolvers[1].String() != "fd00::53" {
+		t.Fatalf("resolvers = %v, %v", resolvers, err)
+	}
+	if resolvers, err := splitResolvers(""); err != nil || resolvers != nil {
+		t.Fatalf("resolvers = %v, %v", resolvers, err)
+	}
+	for _, text := range []string{"dns.example", "10.0.0.53:53", "0.0.0.0", "10.0.0.0/8"} {
+		if _, err := splitResolvers(text); err == nil {
+			t.Errorf("%q was accepted", text)
+		}
+	}
+}
