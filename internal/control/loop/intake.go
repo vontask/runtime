@@ -432,7 +432,7 @@ func (handler *Handler) storeChange(
 	// The person behind a session is the actor. Otherwise nobody is, and the agent only reported it.
 	err = recordTransition(access.Attach(ctx, row.author()), tx, row, first, report.agent)
 
-	return row.open() && row.State != generated.LoopWithheld, err
+	return row.open() && (row.State != generated.LoopWithheld || rule.adopts()), err
 }
 
 // initialState says what an observation leads to before anything was compared.

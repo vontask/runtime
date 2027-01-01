@@ -5201,6 +5201,7 @@ components:
         revision: {type: integer, format: int64, description: The revision that wrote this version.}
         file: {$ref: '#/components/schemas/FileContent'}
         patch: {$ref: '#/components/schemas/PatchDocument'}
+        template: {type: boolean, description: 'For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.'}
         variable: {$ref: '#/components/schemas/VariableSource'}
         workload: {$ref: '#/components/schemas/WorkloadDocument'}
         asset: {$ref: '#/components/schemas/AssetReference'}
@@ -5829,6 +5830,7 @@ components:
         delete: {type: boolean}
         file: {$ref: '#/components/schemas/FileContent'}
         patch: {$ref: '#/components/schemas/PatchDocument'}
+        template: {type: boolean, description: 'For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.'}
         variable: {$ref: '#/components/schemas/VariableSource'}
         workload: {$ref: '#/components/schemas/WorkloadDocument'}
         asset: {$ref: '#/components/schemas/AssetReference'}
@@ -5862,6 +5864,7 @@ components:
         delete: {type: boolean, default: false}
         file: {$ref: '#/components/schemas/FileInput'}
         patch: {$ref: '#/components/schemas/PatchDocument'}
+        template: {type: boolean, description: 'For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first.'}
         variable: {$ref: '#/components/schemas/VariableSource'}
         workload: {$ref: '#/components/schemas/WorkloadDocument'}
         asset: {$ref: '#/components/schemas/AssetReference'}

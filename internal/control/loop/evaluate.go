@@ -37,6 +37,9 @@ type item struct {
 	// protected names the keys whose new value is a credential that stayed on the machine.
 	protected []string
 
+	// adoptions are the credentials that become versions of secrets with the item.
+	adoptions []adoption
+
 	// expected is the source that the path must have afterwards, or nil if it must have none.
 	expected *text
 
@@ -117,6 +120,20 @@ type evaluator struct {
 
 	// forced is true when a person chose the change, which decides everything that is not a rule for people as well.
 	forced bool
+
+	vault Vault
+
+	// stages holds the requests for credentials by change and reference.
+	stages map[uuid.UUID]map[string]stage
+
+	// known holds the credentials that agents delivered, by path.
+	known map[string][]credential
+
+	// refusals says by path why a credential was not adopted.
+	refusals map[string]verdict
+
+	// taken holds the names that other files of the same reconciliation use.
+	taken map[string]bool
 }
 
 func openEvaluator(ctx context.Context, source database.Source, target target, forced bool) (*evaluator, error) {
@@ -128,6 +145,7 @@ func openEvaluator(ctx context.Context, source database.Source, target target, f
 
 	return &evaluator{
 		source: source, target: target, bench: bench, files: map[uuid.UUID]map[string]release.File{}, forced: forced,
+		known: map[string][]credential{}, refusals: map[string]verdict{}, taken: map[string]bool{},
 	}, nil
 }
 
@@ -196,10 +214,20 @@ func (evaluator *evaluator) readBase(ctx context.Context, change change, release
 		return released, nil
 	}
 
-	wanted, err := applyChange(former, *released)
+	origin := *released
+
+	if former.Template {
+		origin = origin.lift()
+	}
+
+	wanted, err := applyChange(former, origin)
 
 	if err == nil {
-		wanted, _, err = withholdCredentials(former, *released, wanted)
+		wanted, _, err = withholdCredentials(former, origin, wanted)
+	}
+
+	if !released.template {
+		wanted = wanted.lower()
 	}
 
 	var failure *patch.Error
@@ -267,7 +295,20 @@ func (evaluator *evaluator) inspectChange(
 	}
 
 	present := text{content: file.Content, executable: file.Executable, template: file.Template}
-	wanted, err := applyChange(latest, *released)
+	known := evaluator.known[latest.Path]
+
+	if len(known) == 1 && known[0].reference == "" {
+		return evaluator.inspectDedicated(ctx, found, place, own, present)
+	}
+
+	origin := *released
+
+	// An agent that left out a credential has escaped everything else that looks like a reference.
+	if latest.Template {
+		origin = origin.lift()
+	}
+
+	original, err := applyChange(latest, origin)
 
 	var failure *patch.Error
 
@@ -279,7 +320,7 @@ func (evaluator *evaluator) inspectChange(
 		return found, err
 	}
 
-	wanted, protected, err := withholdCredentials(latest, *released, wanted)
+	wanted, protected, err := withholdCredentials(latest, origin, original)
 
 	if errors.As(err, &failure) {
 		return found.refuse(failure), nil
@@ -287,6 +328,10 @@ func (evaluator *evaluator) inspectChange(
 
 	if err != nil {
 		return found, err
+	}
+
+	if len(known) == 0 && !released.template {
+		wanted = wanted.lower()
 	}
 
 	if destroys(latest.Path, released.content, wanted.content) && !evaluator.forced {
@@ -295,7 +340,20 @@ func (evaluator *evaluator) inspectChange(
 		return found.hold("destructive", "More than half of the file would be removed. A person has to decide."), nil
 	}
 
-	merged, conflicts, err := evaluator.combine(latest.Path, *found.base, present, wanted)
+	base, current := *found.base, present
+	converted := present.template && latest.Ancestor != nil
+
+	// Either this change or an earlier one makes a template of the file, so its versions are compared as templates.
+	if !released.template && (wanted.template || converted) {
+		wanted, base, current = wanted.lift(), base.lift(), current.lift()
+	}
+
+	merged, conflicts, err := evaluator.combine(latest.Path, base, current, wanted)
+
+	if err == nil && len(known) > 0 {
+		versions := comparison{original: original, base: base, present: current, merged: merged}
+		merged, protected, err = evaluator.adoptKeys(ctx, &found.item, place, versions, protected)
+	}
 
 	if errors.As(err, &failure) {
 		return found.refuse(failure), nil
@@ -305,17 +363,26 @@ func (evaluator *evaluator) inspectChange(
 		return found, err
 	}
 
+	// Without a new reference, nothing makes a template of the file.
+	if len(known) > 0 && merged.template && !present.template && len(found.item.adoptions) == 0 {
+		delete(evaluator.known, latest.Path)
+
+		return evaluator.inspectChange(ctx, changes, route)
+	}
+
 	found.merged = &merged
 	found.item.result = digestText(merged)
 	found.item.expected = &merged
 
-	if merged.executable == present.executable && sameContent(latest.Path, present.content, merged.content) {
+	same := merged.executable == present.executable && sameContent(latest.Path, current.content, merged.content)
+
+	if same && len(found.item.adoptions) == 0 {
 		if len(conflicts) > 0 {
 			return found.conflict(conflicts, "The source changed in the same place since the release."), nil
 		}
 
 		if len(protected) > 0 {
-			return found.protect(protected), nil
+			return evaluator.protect(found, protected), nil
 		}
 
 		return found.converge(file.Revision), nil
@@ -330,7 +397,11 @@ func (evaluator *evaluator) inspectChange(
 		), nil
 	}
 
-	entries, err := evaluator.amendLayers(ctx, &found.item, place, own, present, merged, route.whole)
+	entries := []generated.ChangePut{}
+
+	if !same {
+		entries, err = evaluator.amendLayers(ctx, &found.item, place, own, present, merged, route.whole)
+	}
 
 	if errors.As(err, &failure) {
 		return found.refuse(failure), nil
@@ -346,12 +417,15 @@ func (evaluator *evaluator) inspectChange(
 		return found, err
 	}
 
+	for _, adopted := range found.item.adoptions {
+		entries = append(entries, adopted.entry)
+	}
+
 	return evaluator.chooseEntries(ctx, found, [][]generated.ChangePut{entries})
 }
 
 // withholdCredentials undoes the keys of an edit that hold a credential, and returns their names. The rest of the edit
-// goes on. This is the one place between a settled change and its entries where a credential could become a secret, and
-// its reference would then stay.
+// goes on. Credentials that the vault holds return as references to secrets afterwards, through adoptKeys.
 func withholdCredentials(change change, released text, wanted text) (text, []string, error) {
 	references := []string{}
 
@@ -402,6 +476,11 @@ func (evaluator *evaluator) amendLayers(
 ) ([]generated.ChangePut, error) {
 	entries := []generated.ChangePut{}
 	removed := []generated.ChangePut{}
+	published := present
+
+	if wanted.template {
+		present = present.lift()
+	}
 
 	if place.EnvironmentID == nil {
 		above, err := evaluator.bench.ReadEntry(ctx, evaluator.source, &evaluator.target.environment, place.Path)
@@ -435,7 +514,7 @@ func (evaluator *evaluator) amendLayers(
 			removed = append(removed, removal(upper, above))
 
 			if !sameText(place.Path, present, decided) {
-				inherited, err := evaluator.readWithout(ctx, place.Path, present, removed)
+				inherited, err := evaluator.readWithout(ctx, place.Path, published, removed)
 
 				if err != nil {
 					return nil, err
@@ -464,7 +543,7 @@ func (evaluator *evaluator) amendLayers(
 		removed = append(removed, removal(place, own))
 	}
 
-	inherited, err := evaluator.readWithout(ctx, place.Path, present, removed)
+	inherited, err := evaluator.readWithout(ctx, place.Path, published, removed)
 
 	if err != nil {
 		return nil, err
@@ -570,21 +649,21 @@ func (evaluator *evaluator) readWithout(
 	path string,
 	present text,
 	removals []generated.ChangePut,
-) ([]byte, error) {
+) (text, error) {
 	if len(removals) == 0 {
-		return present.content, nil
+		return present, nil
 	}
 
 	trial, err := evaluator.bench.TryChanges(ctx, evaluator.source, removals)
 
 	if err != nil {
-		return nil, err
+		return text{}, err
 	}
 
 	// Without the application's own file, nothing may be left to inherit.
 	file, _ := trial.ReadFile(path)
 
-	return file.Content, nil
+	return text{content: file.Content, executable: file.Executable, template: file.Template}, nil
 }
 
 // inspectAbsence handles a file that is gone. The destination's own entry is removed, which brings an inherited file back.
@@ -767,6 +846,8 @@ func (found inspection) violate(violations []generated.Violation) inspection {
 type plan struct {
 	moves []move
 
+	requests []request
+
 	direct []item
 
 	proposed []item
@@ -802,11 +883,13 @@ func (handler *Handler) planTarget(
 	groups := map[string][]change{}
 
 	for _, change := range changes {
-		if change.Form == generated.LoopFormWithheld {
+		rule := rules[change.ID]
+
+		if change.Form == generated.LoopFormWithheld && (!rule.adopts() || len(listCredentials(change)) == 0) {
+			planned.returnWithheld(change)
+
 			continue
 		}
-
-		rule := rules[change.ID]
 
 		if !rule.eligible() {
 			planned.moves = append(planned.moves, move{change: change, verdict: verdict{state: generated.LoopObserved}})
@@ -824,6 +907,12 @@ func (handler *Handler) planTarget(
 	evaluator, err := openEvaluator(ctx, source, target, false)
 
 	if err != nil {
+		return planned, err
+	}
+
+	evaluator.vault = handler.vault
+
+	if err := evaluator.readStages(ctx, changes); err != nil {
 		return planned, err
 	}
 
@@ -856,6 +945,17 @@ func (handler *Handler) planTarget(
 	}
 
 	return planned, nil
+}
+
+// returnWithheld gives a change without content its first state again, for example when policy stopped adopting.
+func (plan *plan) returnWithheld(change change) {
+	if change.State == generated.LoopWithheld {
+		return
+	}
+
+	plan.moves = append(plan.moves, move{change: change, verdict: verdict{
+		state: generated.LoopWithheld, reason: change.Withheld[0].Reason,
+	}})
 }
 
 // planPath returns the item that the changes of one path lead to, or nil when they lead to a verdict or must wait.
@@ -902,8 +1002,14 @@ func (handler *Handler) planPath(
 		return nil, nil
 	}
 
+	withheld := changes[0].Form == generated.LoopFormWithheld
+
 	for _, change := range changes[1:] {
-		if change.Payload != changes[0].Payload {
+		// Machines key the digests of files with credentials, so only the values themselves can be compared.
+		hidden := withheld && change.Form == generated.LoopFormWithheld &&
+			slices.EqualFunc(listCredentials(change), listCredentials(changes[0]), credential.matches)
+
+		if change.Payload != changes[0].Payload && !hidden {
 			decide(verdict{
 				state: generated.LoopConflict, reason: "instances_diverge",
 				message: "Instances hold different content. Choose one of them or restore them all.",
@@ -911,6 +1017,44 @@ func (handler *Handler) planPath(
 
 			return nil, nil
 		}
+	}
+
+	adopting := !slices.ContainsFunc(changes, func(change change) bool { return !rules[change.ID].adopts() })
+
+	if adopting {
+		divergent, complete, err := evaluator.gatherCredentials(ctx, planned, changes, now)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if !complete {
+			planned.settling = true
+
+			decide(verdict{
+				state: generated.LoopPending, reason: credentialRequested,
+				message: "The agent was asked for the credentials in this file.",
+			})
+
+			return nil, nil
+		}
+
+		if len(divergent) > 0 {
+			decide(verdict{
+				state: generated.LoopConflict, reason: "instances_diverge", conflicts: divergent,
+				message: "Instances hold different credentials. Choose one of them or restore them all.",
+			})
+
+			return nil, nil
+		}
+	}
+
+	if withheld && len(evaluator.known[changes[0].Path]) == 0 {
+		for _, change := range changes {
+			planned.returnWithheld(change)
+		}
+
+		return nil, nil
 	}
 
 	rule := rules[changes[0].ID]
@@ -1077,6 +1221,11 @@ func digestItems(items []item) string {
 
 	for _, item := range items {
 		parts = append(parts, string(encode(item.entries)), fmt.Sprint(item.owners, item.contested, item.protected))
+
+		// A new value for the same secret needs another review.
+		for _, adopted := range item.adoptions {
+			parts = append(parts, adopted.stage.String())
+		}
 
 		for _, change := range item.changes {
 			parts = append(parts, change.ID.String())

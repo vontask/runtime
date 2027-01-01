@@ -593,10 +593,11 @@ func (record record) exactSecret() *release.Secret {
 		return nil
 	}
 
-	exact := &release.Secret{ID: record.secret.String()}
+	exact := &release.Secret{ID: record.secret.String(), Version: 1}
 
 	if record.latest != nil {
-		exact.Version = *record.latest
+		// A secret that only its draft can see gets its first version by the publication.
+		exact.Version = max(1, *record.latest)
 	}
 
 	if record.version != nil {

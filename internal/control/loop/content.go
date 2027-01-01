@@ -9,6 +9,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/patch"
 	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/resolve"
 )
 
 // text is a source file, whose references have not been replaced.
@@ -25,8 +26,37 @@ type text struct {
 	asset bool
 }
 
+// lift returns the same file as a template. Whatever only looks like a reference is escaped.
+func (source text) lift() text {
+	if !source.template {
+		source.content = resolve.Escape(source.content)
+		source.template = true
+	}
+
+	return source
+}
+
+// lower undoes lift. A file with references stays a template.
+func (source text) lower() text {
+	if !source.template {
+		return source
+	}
+
+	if content, err := resolve.Substitute(source.content, nil); err == nil {
+		source.content = content
+		source.template = false
+	}
+
+	return source
+}
+
 // applyChange returns what the live file would be as source, starting from the released source.
 func applyChange(change change, released text) (text, error) {
+	// Only credentials changed, which the content does not show.
+	if change.Form == generated.LoopFormWithheld {
+		return released, nil
+	}
+
 	if change.Form == generated.LoopFormContent {
 		return text{
 			content: change.Content, executable: change.Executable, template: change.Template || released.template,
@@ -204,30 +234,45 @@ type layer struct {
 	own *configuration.OwnedEntry
 
 	// inherited is the file without the layer's own patch.
-	inherited []byte
+	inherited text
+}
+
+// describe returns the place of the layer's entry. Whoever limited or fixed the entry meant it for its new content as
+// well.
+func (layer layer) describe() generated.ChangePut {
+	place, own := layer.place, layer.own
+
+	if own == nil {
+		return place
+	}
+
+	place.Mandatory = &own.Mandatory
+
+	if len(own.Include) > 0 {
+		place.Include = &own.Include
+	}
+
+	if len(own.Exclude) > 0 {
+		place.Exclude = &own.Exclude
+	}
+
+	return place
 }
 
 // amend returns the entry that turns the present file into the wanted one, or nil when the layer needs none. In a format
 // with semantic patches, a file replaces what it inherits only if it already did so, or if whole is true.
 func (layer layer) amend(present text, wanted text, whole bool) (*generated.ChangePut, error) {
-	place, own := layer.place, layer.own
-
-	if own != nil {
-		// Whoever limited or fixed the entry meant it for its present content as well.
-		place.Mandatory = &own.Mandatory
-
-		if len(own.Include) > 0 {
-			place.Include = &own.Include
-		}
-
-		if len(own.Exclude) > 0 {
-			place.Exclude = &own.Exclude
-		}
-	}
+	place, own := layer.describe(), layer.own
 
 	if own != nil && own.Kind == generated.EntryKindFile {
+		former := text{content: own.Content, template: own.Template}
+
+		if wanted.template {
+			former = former.lift()
+		}
+
 		content, conflicts, err := mergeContent(
-			place.Path, present.content, own.Content, wanted.content, patch.SideLeft,
+			place.Path, present.content, former.content, wanted.content, patch.SideLeft,
 		)
 
 		if err == nil && len(conflicts) > 0 {
@@ -255,15 +300,30 @@ func (layer layer) amend(present text, wanted text, whole bool) (*generated.Chan
 
 	var existing patch.Patch
 
+	inherited := layer.inherited
+	converts := wanted.template && !inherited.template
+
+	if converts {
+		inherited = inherited.lift()
+		place.Template = &converts
+	}
+
 	if own != nil && own.Kind == generated.EntryKindPatch {
-		existing, err = patch.ParsePatch(own.Patch)
+		operations := own.Patch
+
+		// The syntax of JSON has nothing that looks like a reference, so this changes only names and values.
+		if converts && !own.Template {
+			operations = resolve.Escape(operations)
+		}
+
+		existing, err = patch.ParsePatch(operations)
 
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	amended, err := patch.AmendPatch(format, layer.inherited, existing, present.content, wanted.content)
+	amended, err := patch.AmendPatch(format, inherited.content, existing, present.content, wanted.content)
 
 	if err != nil {
 		return nil, err
@@ -276,7 +336,7 @@ func (layer layer) amend(present text, wanted text, whole bool) (*generated.Chan
 			return nil, nil
 		}
 
-		place.Mandatory, place.Include, place.Exclude = nil, nil, nil
+		place.Mandatory, place.Include, place.Exclude, place.Template = nil, nil, nil, nil
 		place.Delete = new(true)
 
 		return &place, nil

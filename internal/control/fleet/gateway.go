@@ -59,6 +59,7 @@ func (handler *Handler) Gateway() http.Handler {
 	router.HandleFunc("POST "+protocol.PathEvidence, handler.authenticated(handler.serveEvidence))
 	router.HandleFunc("POST "+protocol.PathInventories, handler.authenticated(handler.serveInventory))
 	router.HandleFunc("POST "+protocol.PathObservations, handler.authenticated(handler.serveObservations))
+	router.HandleFunc("POST "+protocol.PathSecrets, handler.authenticated(handler.serveSecrets))
 	router.HandleFunc("GET "+protocol.PathPolicies, handler.authenticated(handler.servePolicies))
 	router.HandleFunc("GET "+protocol.PathSessions, handler.authenticated(handler.serveSessions))
 	router.HandleFunc("GET "+protocol.PathBlobs+"/{digest}", handler.authenticated(handler.serveBlob))

@@ -18,7 +18,7 @@ type Transfers interface {
 	ServeAgent(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error
 }
 
-// Observations stores the live changes that an authenticated agent reports.
+// Observations stores the live changes, or the credentials, that an authenticated agent sends.
 type Observations func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error
 
 func (handler *Handler) serveObservations(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {
@@ -27,6 +27,14 @@ func (handler *Handler) serveObservations(w http.ResponseWriter, r *http.Request
 	}
 
 	return handler.observations(w, r, caller.id, caller.workspace)
+}
+
+func (handler *Handler) serveSecrets(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {
+	if handler.deliveries == nil {
+		return fault.Missing("endpoint")
+	}
+
+	return handler.deliveries(w, r, caller.id, caller.workspace)
 }
 
 func (handler *Handler) serveTransfers(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {

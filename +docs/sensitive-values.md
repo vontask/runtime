@@ -101,7 +101,8 @@ What stays excluded by default is state: the files in which a database stores it
 The `credentials` setting of a `loop` policy decides what happens to credentials that Loop finds:
 
 - `protect`, the default, withholds each one with the reason `credential`. All other changes of the file continue. A
-  person can still adopt, map, or except it.
+  person handles it in configuration, for example by creating the secret and the reference. Decisions that adopt, map,
+  or except a withheld credential directly are not built yet.
 - `adopt` lets Loop turn them into secrets without a person. Whoever creates or changes such a policy needs
   `secret.write` at its place. The policy must be limited to an environment or one instance, as for `adopt` in
   discovery.
@@ -110,10 +111,19 @@ Loop applies `adopt` only to `likely` and `certain` findings that address exactl
 withheld and needs a review. Values are requested by exact path, digest, and key in the signed policy bundle. The agent
 sends them to `/agent/v1/secrets` only if its rule allows it, the file still matches, and the request is current.
 
+While a value is awaited, its change is `pending` with the reason `credential_requested`. An agent that has not answered
+after one minute delays nothing further: the change continues without the credential, which stays withheld. A later
+answer is still used. The server accepts an answer only from the agent that holds the instance in the same placement,
+for a change that is still current, and while policy still adopts. Repeating an answer has no effect.
+
 - **Structured files.** The value becomes a secret and a variable that refers to it. The patch or file receives
   `${name}`, and other text that looks like a reference is escaped. The file becomes a template if it was none. A value
   that is not text, such as a number, is replaced in YAML only. An operation whose place in the live file cannot be
-  named exactly, for example in a list without identities, is left out and reported as withheld.
+  named exactly, for example in a list without identities, is left out and reported as withheld. Inheritance stays: an
+  entry that is a patch receives `template: true`, which makes a template of the file and escapes inherited text. Loop
+  renders the result before it uses a reference. A value with a backslash or a doubled quotation mark depends on its
+  quotation marks, so outside JSON it is held with `credential_unsupported`. Credentials in text without keys stay
+  withheld, unless the file is a dedicated one.
 - **Dedicated files.** A text file that consists of credentials becomes a template that contains nothing but one
   reference. The secret holds the whole text, up to 64 KiB. Binary key stores are listed and need a person.
 - **Names.** The variable is named after the file and key, for example `plugins.essentials.config.database.password`, in
@@ -125,11 +135,14 @@ sends them to `/agent/v1/secrets` only if its rule allows it, the file still mat
   values of different applications are never joined.
 - **Existing references stay.** If a key already refers to a secret, a changed value becomes a new version of that
   secret, provided that it is held at the destination and nothing else refers to it. If others use the secret, the
-  change is held with `secret_shared`, and a person chooses between a new version for all of them and a secret for this
-  application.
+  change is held with `secret_shared`, and a person decides between a new version for all of them and a secret for this
+  application. A second reference to the same variable also counts as other use. A variable that is fixed to one version
+  is held with `secret_pinned`. A value that the newest version already has needs nothing.
 - **Nothing takes effect early.** Until the change is published, the value is a staged version: encrypted like any
   other, included in key rotation, invisible to releases, and erased when the change is rejected or superseded.
-  Publication turns it into a version in the same transaction as the revision.
+  Publication turns it into a version in the same transaction as the revision. Until then a new secret has no name that
+  others could collide with, appears in no list, and can be used only by its own draft. An approval covers the exact
+  staged value, so a newer one needs another approval. Whoever may publish the draft needs no `secret.use` for it.
 
 Instances are compared after the values have been received, inside the vault. Different values for one key are a
 `conflict` that names the key and nothing more. In a `proposal` reviewers see that a secret was added or replaced.

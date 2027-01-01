@@ -62,6 +62,9 @@ type rule struct {
 
 	churn generated.LoopChurn
 
+	// adopt lets credentials become secrets without a person.
+	adopt bool
+
 	loss generated.LoopLoss
 }
 
@@ -104,8 +107,10 @@ func describeRule(found governance.LoopRule, mode generated.LoopMode) rule {
 		representation: fill(settings.Representation, generated.RepresentationPatch),
 		settle:         fill(settings.SettleSeconds, 3),
 		freshness:      fill(settings.FreshnessHours, 24),
-		churn:          fill(settings.Churn, generated.LoopChurn{Changes: 5, WindowMinutes: 60, QuietMinutes: 30}),
-		loss:           fill(settings.Loss, generated.LoopLoss{Files: 5, Percent: 50}),
+		adopt:          fill(settings.Credentials, generated.CredentialsProtect) == generated.CredentialsAdopt,
+
+		churn: fill(settings.Churn, generated.LoopChurn{Changes: 5, WindowMinutes: 60, QuietMinutes: 30}),
+		loss:  fill(settings.Loss, generated.LoopLoss{Files: 5, Percent: 50}),
 	}
 
 	if found.ID != uuid.Nil {
@@ -129,6 +134,10 @@ func (rule rule) eligible() bool {
 	return rule.mode == generated.LoopDirect || rule.mode == generated.LoopProposal
 }
 
+func (rule rule) adopts() bool {
+	return rule.adopt && rule.eligible()
+}
+
 // mandate is Loop's authority over one target. It allows exactly what current policy says at the instances that a
 // change came from.
 type mandate struct {
@@ -138,6 +147,9 @@ type mandate struct {
 
 	// instances holds the contributors by path.
 	instances map[string][]uuid.UUID
+
+	// variables holds the path whose credential each variable gives to a secret.
+	variables map[string]string
 }
 
 func (mandate mandate) Target() (uuid.UUID, uuid.UUID) {
@@ -171,15 +183,21 @@ func (mandate mandate) AdmitPlaces(
 	requests := make([]reach, 0, len(places))
 
 	for _, place := range places {
-		contributors := mandate.instances[place.Path]
+		path := place.Path
+
+		if place.Family == "variable" {
+			path = mandate.variables[place.Path]
+		}
+
+		contributors := mandate.instances[path]
 		elsewhere := place.Environment != nil && *place.Environment != target.environment
 
-		if place.Scope != target.application || elsewhere || place.Family != "content" || len(contributors) == 0 {
+		if place.Scope != target.application || elsewhere || place.Family == "workload" || len(contributors) == 0 {
 			return fault.Forbidden("Loop may change only what its policy covers.")
 		}
 
 		requests = append(requests, reach{
-			path: place.Path, instances: contributors, everywhere: place.Environment == nil,
+			path: path, instances: contributors, everywhere: place.Environment == nil,
 		})
 	}
 

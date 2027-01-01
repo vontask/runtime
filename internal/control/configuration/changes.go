@@ -189,6 +189,8 @@ func putChange(
 		return record{}, err
 	}
 
+	change.draft = draft
+
 	err = editDraft(ctx, tx, workspace, draft, func() (_ record, err error) {
 		if err := admitChange(ctx, tx, workspace, change); err != nil {
 			return record{}, err
@@ -234,6 +236,10 @@ func parseChange(body generated.ChangePut) (record, []byte, error) {
 		return record{}, nil, err
 	}
 
+	if body.Template != nil && (change.deleted || change.kind != generated.EntryKindPatch) {
+		return record{}, nil, fault.Invalid("Only a patch has the template property. A file has its own.")
+	}
+
 	if change.deleted {
 		return change, nil, nil
 	}
@@ -269,6 +275,7 @@ func parseChange(body generated.ChangePut) (record, []byte, error) {
 		return change, content, nil
 	case generated.EntryKindPatch:
 		change.patch = *body.Patch
+		change.template = body.Template != nil && *body.Template
 
 		return change, nil, checkPatch(change.path, change.patch)
 	case generated.EntryKindVariable:
@@ -528,7 +535,8 @@ func (record record) keyFamily() string {
 }
 
 // checkSecrets confirms that each referenced secret belongs to the entry's scope or an ancestor and to no narrower
-// environment, and that the caller may use it at its own scope. The application will receive the value, so inheriting
+// environment, and that the caller may use it at its own scope. A secret with a staged value for the draft is part of what
+// the draft proposes, so whoever may publish the draft may use it there. The application will receive the value, so inheriting
 // the scope is not enough: a developer of one application must not obtain a secret shared by others.
 func checkSecrets(ctx context.Context, source database.Source, workspace uuid.UUID, changes []record) error {
 	usable, err := usableSecrets(ctx, source, workspace, changes)
@@ -556,18 +564,21 @@ func usableSecrets(
 	changes []record,
 ) ([]bool, error) {
 	statement := `
-		SELECT wanted.position FROM unnest($2::uuid[], $3::uuid[], $4::uuid[], $5::int[], $8::int[])
-			AS wanted (secret, scope, environment, version, position)
+		SELECT wanted.position FROM unnest($2::uuid[], $3::uuid[], $4::uuid[], $5::int[], $8::int[], $9::uuid[])
+			AS wanted (secret, scope, environment, version, position, draft)
 		JOIN secrets n ON n.workspace_id = $1 AND n.id = wanted.secret
 		JOIN scopes s ON s.workspace_id = $1 AND s.id = wanted.scope
 		WHERE n.scope_id = ANY (s.lineage)
 			AND (n.environment_id IS NULL OR n.environment_id = wanted.environment)
 			AND (wanted.version IS NULL OR wanted.version <= n.latest_version)
-			AND ` + access.Clause("n.scope_id", "n.environment_id", 6)
+			AND ((n.latest_version > 0 AND ` + access.Clause("n.scope_id", "n.environment_id", 6) + `) OR EXISTS (
+				SELECT 1 FROM secret_stages g WHERE g.secret_id = n.id AND g.draft_id = wanted.draft
+			))`
 
 	var secrets, scopes, environments []*uuid.UUID
 	var versions []*int
 	var positions []int
+	var drafts []uuid.UUID
 
 	usable := make([]bool, len(changes))
 
@@ -583,6 +594,7 @@ func usableSecrets(
 		environments = append(environments, change.environment)
 		versions = append(versions, change.version)
 		positions = append(positions, index)
+		drafts = append(drafts, change.draft)
 	}
 
 	if len(secrets) == 0 {
@@ -593,7 +605,7 @@ func usableSecrets(
 	roles := access.Roles(access.SecretUse)
 
 	rows, err := source.Query(
-		ctx, statement, workspace, secrets, scopes, environments, versions, subject, roles, positions,
+		ctx, statement, workspace, secrets, scopes, environments, versions, subject, roles, positions, drafts,
 	)
 
 	if err != nil {

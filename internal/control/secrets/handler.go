@@ -46,7 +46,7 @@ func (handler *Handler) ListSecrets(
 ) {
 	statement := `
 		SELECT ` + secretColumns + ` FROM secrets s
-		WHERE s.workspace_id = $1 AND ($2::uuid IS NULL OR s.id > $2) AND ($3::uuid IS NULL OR s.scope_id = $3)
+		WHERE s.workspace_id = $1 AND s.latest_version > 0 AND ($2::uuid IS NULL OR s.id > $2) AND ($3::uuid IS NULL OR s.scope_id = $3)
 			AND NOT EXISTS (SELECT 1 FROM scopes held WHERE held.id = s.scope_id AND held.deleted_at IS NOT NULL)
 			AND ` + access.Clause("s.scope_id", "s.environment_id", 4) + `
 		ORDER BY s.id LIMIT $6`
@@ -408,7 +408,9 @@ func findSecret(
 	id uuid.UUID,
 	permission access.Permission,
 ) (generated.Secret, error) {
-	const statement = "SELECT " + secretColumns + " FROM secrets s WHERE s.workspace_id = $1 AND s.id = $2"
+	// A secret without a version belongs to a live change that has not been published.
+	const statement = "SELECT " + secretColumns +
+		" FROM secrets s WHERE s.workspace_id = $1 AND s.id = $2 AND s.latest_version > 0"
 
 	rows, err := source.Query(ctx, statement, workspace, id)
 

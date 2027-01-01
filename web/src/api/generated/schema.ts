@@ -5468,6 +5468,8 @@ export interface components {
             revision: number;
             file?: components["schemas"]["FileContent"];
             patch?: components["schemas"]["PatchDocument"];
+            /** @description For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first. */
+            template?: boolean;
             variable?: components["schemas"]["VariableSource"];
             workload?: components["schemas"]["WorkloadDocument"];
             asset?: components["schemas"]["AssetReference"];
@@ -6169,6 +6171,8 @@ export interface components {
             delete: boolean;
             file?: components["schemas"]["FileContent"];
             patch?: components["schemas"]["PatchDocument"];
+            /** @description For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first. */
+            template?: boolean;
             variable?: components["schemas"]["VariableSource"];
             workload?: components["schemas"]["WorkloadDocument"];
             asset?: components["schemas"]["AssetReference"];
@@ -6201,6 +6205,8 @@ export interface components {
             delete?: boolean;
             file?: components["schemas"]["FileInput"];
             patch?: components["schemas"]["PatchDocument"];
+            /** @description For a patch, whether it makes a template of a file that is none. Inherited text that looks like a reference is escaped first. */
+            template?: boolean;
             variable?: components["schemas"]["VariableSource"];
             workload?: components["schemas"]["WorkloadDocument"];
             asset?: components["schemas"]["AssetReference"];

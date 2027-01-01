@@ -18,6 +18,7 @@ import (
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/credential"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/settings"
 	semantic "github.com/vontask/runtime/internal/patch"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
@@ -64,10 +65,10 @@ type policy struct {
 
 const inherited = "motd: hi\nport: 1\nlimits:\n  cpu: 1\n  memory: 2\nservers:\n  - id: a\n    port: 1\n  - id: b\n    port: 2\n"
 
-func newFixture(t *testing.T) *fixture {
+func newFixture(t *testing.T, options ...func(*settings.Settings)) *fixture {
 	t.Helper()
 
-	control := controltest.Start(t)
+	control := controltest.Start(t, options...)
 	f := &fixture{control: control, root: &person{Caller: control.Setup(t)}}
 	f.root.id = expect[generated.Principal](t, f.root, 200, get, "/me", nil).ID
 

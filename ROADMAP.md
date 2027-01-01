@@ -286,16 +286,13 @@ placed using only public interfaces.
   reported change, and the drift actions of agents work. The public pages do not describe all of it yet
 - [x] Baselines and change detection on the agent, with restoration that backs up the live file first
 - [x] Inbound application of published configuration without a restart
-- [ ] **Partial:** Live edits returned as scoped patches with provenance. The control plane accepts observations and
-  publishes or proposes them as patches that keep inheritance, and agents send observations. Both sides are tested
-  separately, not together
+- [x] Live edits returned as scoped patches with provenance
 - [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
-  and secrets are withheld. The control plane examines what it receives once more. Both sides are tested separately, not
-  together
+  and secrets are withheld. The control plane examines what it receives once more. No test of both covers every format
 - [ ] **Partial:** Ownership when several instances edit one resource. Equal edits count once and different ones are a
-  conflict. This is tested without real agents
+  conflict. No test with several running agents exists yet
 - [ ] **Partial:** Conflict, churn, oscillation, and destructive-change protection. All of it works in the control plane
-  and suspends live application as well. This is tested without real agents
+  and suspends live application as well. No test with a running agent exists yet
 - [ ] **Partial:** Observable decisions and deferred changes. The API, CLI, MCP server, events, and metrics show them and
   people can decide. The dashboard lists changes, explains them by key, takes decisions for one or many, and ends
   suspensions
@@ -308,7 +305,9 @@ placed using only public interfaces.
 - [ ] Automatic adoption of new files where policy asks for it
 - [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works, agents offer the files that their
   policy bundle asks for, and the import of a discovered file requests an upload. No Loop change does
-- [ ] Adoption of detected credentials as secrets, with references left in the configuration
+- [ ] **Partial:** Adoption of detected credentials as secrets, with references left in the configuration. Policies with
+  `credentials: adopt` do it for structured and dedicated files, from a running agent to the published revision. People
+  cannot yet adopt, map, or except a single withheld credential
 
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or
 recorded as intentionally different, and simulated concurrent edits converge without publishing a secret.
