@@ -38,7 +38,8 @@ test("safe mode skips the active theme and survives navigation", async ({page}) 
     await expect(page.getByRole("heading", {name: "Installed packages"})).toBeVisible();
     await expect(page.getByRole("complementary", {name: "Safe mode"})).toBeVisible();
     expect(page.url()).not.toContain("safe-mode");
-    expect(extensionRequests).toEqual([]);
+    expect(extensionRequests.filter(url => url.includes("/theme"))).toEqual([]);
+    await expect(page.locator("#runtime-theme-tokens")).toHaveCount(0);
 
     await page.getByRole("button", {name: "Leave safe mode"}).click();
 

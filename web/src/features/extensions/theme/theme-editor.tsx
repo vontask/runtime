@@ -190,7 +190,7 @@ function ThemeEditorForm({initial}: {readonly initial: Schema<"ExtensionTheme"> 
     const draft = {light, dark};
 
     return (
-        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] xl:items-start">
+        <div className="grid gap-8 2xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] 2xl:items-start">
             <div className="min-w-0">
                 <Section
                     title="Theme editor"
@@ -270,7 +270,11 @@ function ThemeEditorForm({initial}: {readonly initial: Schema<"ExtensionTheme"> 
                 </div>
             </div>
 
-            <div className="grid min-w-0 gap-6 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto xl:pr-1">
+            <div
+                tabIndex={0}
+                aria-label="Live preview and contrast feedback"
+                className="grid min-w-0 gap-6 2xl:sticky 2xl:top-4 2xl:max-h-[calc(100dvh-2rem)] 2xl:overflow-y-auto 2xl:pr-1"
+            >
                 <Section title="Live preview" note="Both modes update as you edit, in this browser only.">
                     <ThemePreview theme={draft} />
                 </Section>
@@ -279,7 +283,7 @@ function ThemeEditorForm({initial}: {readonly initial: Schema<"ExtensionTheme"> 
                     note={"WCAG AA needs at least 4.5 : 1 for ordinary text and 3 : 1 for large text and interface "
                         + "parts."}
                 >
-                    <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+                    <div className="grid gap-6 sm:grid-cols-2 2xl:grid-cols-1">
                         {(["light", "dark"] as const).map(mode => (
                             <ContrastColumn key={mode} mode={mode} tokens={mode === "light" ? light : dark} />
                         ))}
