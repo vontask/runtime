@@ -79,7 +79,8 @@ A complete plugin manifest is:
   "dashboard": {
     "entry": "dashboard/index.html",
     "extensionPoints": [
-      {"id": "overview", "type": "workspace.overview.widget", "title": "Server status", "entry": "dashboard/overview.html"},
+      {"id": "overview", "type": "workspace.overview.widget", "title": "Server status", "entry": "dashboard/overview.html", "icon": "activity"},
+      {"id": "servers", "type": "workspace.page", "title": "Servers", "entry": "dashboard/servers.html", "navigation": "Servers"},
       {"id": "instance", "type": "instance.page.panel", "title": "Server status", "entry": "dashboard/instance.html"}
     ]
   },
@@ -88,11 +89,15 @@ A complete plugin manifest is:
     "outboundHosts": ["status.example.com"],
     "events": ["deployment.*"],
     "schedules": [{"name": "refresh", "cron": "*/5 * * * *", "timeZone": "UTC"}],
-    "storage": {"bytes": 1048576}
+    "storage": {"bytes": 1048576},
+    "memoryBytes": 134217728,
+    "deadlineSeconds": 30
   },
   "settings": {
-    "apiToken": {"type": "string", "secret": true, "required": true},
-    "refreshSeconds": {"type": "integer", "default": 30, "minimum": 5, "maximum": 300}}
+    "apiToken": {"type": "string", "label": "API token", "description": "Token for the status API.",
+                 "secret": true, "required": true},
+    "refreshSeconds": {"type": "integer", "label": "Refresh interval", "description": "Seconds between refreshes.",
+                       "default": 30, "minimum": 5, "maximum": 300}}
 }
 ```
 
@@ -107,14 +112,15 @@ A complete plugin manifest is:
 | `publisher` | Both | Required `name`; optional `url` and `email`. |
 | `dependencies` | Both | Optional object from package ID to version range. |
 | `backend` | Plugin | Optional path to one `.wasm` file. Without it the plugin has no backend. |
-| `dashboard` | Plugin | Optional `entry` and `extensionPoints`. Each point has a unique `id`, one supported `type`, a `title`, and an `entry` path inside the archive. |
+| `dashboard` | Plugin | Optional `entry` and `extensionPoints`. Each point has a unique `id`, one supported `type`, a `title`, an `entry` path inside the archive, and an optional `icon` from the fixed list in `api/extension-manifest.schema.json`. A `workspace.page` point may carry a `navigation` label. |
 | `requests.permissions` | Plugin | Existing Runtime permission names. Empty or absent requests nothing. |
 | `requests.outboundHosts` | Plugin | Host names without scheme, port, path or wildcard. At most 32. |
 | `requests.events` | Plugin | Event types or prefixes such as `deployment.*`, at most 64. |
 | `requests.schedules` | Plugin | Named five-field cron expressions with an IANA time zone, at most 16. |
 | `requests.storage` | Plugin | Optional `bytes`, at most the storage limit. |
-| `settings` | Plugin | Object of at most 64 named typed settings: `string`, `integer`, `boolean` or `number`, with optional `required`, `default`, `minimum`, `maximum`, `enum` and `secret`. Secret settings hold values and are never returned. |
-| `theme` | Theme | Required object with `tokens.light` and `tokens.dark` maps of CSS custom properties to values, optional `css` path, and optional images and fonts under `assets/`. A theme has no backend, dashboard section, settings or requests. |
+| `requests.memoryBytes`, `requests.deadlineSeconds` | Plugin | Optional backend memory in bytes (default 64 MiB, at most 256 MiB) and call deadline in seconds (default 10, at most 60). Only allowed with a `backend`. |
+| `settings` | Plugin | Object of at most 64 named typed settings: `string`, `integer`, `boolean` or `number`, with optional `label`, `description`, `required`, `default`, `minimum`, `maximum`, `enum` and `secret`. Secret settings hold values and are never returned. |
+| `theme` | Theme | Required object with `tokens.light` and `tokens.dark` maps of CSS custom properties to values, optional `css` path, optional `preview` image path, and optional images and fonts under `assets/`. A theme has no backend, dashboard section, settings or requests. |
 
 Signed packages carry `signature.json` at the archive root with an Ed25519 signature over the sorted list of every path
 and its SHA-256 digest. Administrators trust publisher keys by publisher name. An unsigned package, or one signed by an

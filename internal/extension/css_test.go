@@ -137,6 +137,7 @@ func TestCSSTokenisesEscapesCommentsAndLines(t *testing.T) {
 		{"escaped import", "@\\69 mport \"other.css\";", 1, "@import"},
 		{"import on later line", "body {}\n.card {}\n@import \"x.css\";", 3, "@import"},
 		{"crlf line", "body {}\r\n.card {}\r\n@import \"x.css\";", 3, "@import"},
+		{"formfeed and carriage return lines", "\f\r\"unterminated", 3, "string"},
 		{"escaped url function refused", `body { background: \75 rl(assets/bg.png); }`, 1, "escaped"},
 		{"remote url", `body { background: url(https://example.com/bg.png); }`, 1, "scheme"},
 		{"protocol relative", `body { background: url(//example.com/bg.png); }`, 1, "remote"},

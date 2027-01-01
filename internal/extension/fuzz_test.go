@@ -100,15 +100,22 @@ func FuzzValidateCSS(fuzz *testing.F) {
 
 		maxLine := 1
 
-		for _, symbol := range source {
-			if symbol == '\n' {
+		for index := 0; index < len(source); index++ {
+			switch source[index] {
+			case '\r':
+				if index+1 < len(source) && source[index+1] == '\n' {
+					index++
+				}
+
+				maxLine++
+			case '\n', '\f':
 				maxLine++
 			}
 		}
 
 		for _, problem := range problems {
-			if problem.Line < 1 || problem.Line > maxLine+1 {
-				t.Fatalf("line %d outside 1..%d: %+v", problem.Line, maxLine+1, problem)
+			if problem.Line < 1 || problem.Line > maxLine {
+				t.Fatalf("line %d outside 1..%d: %+v", problem.Line, maxLine, problem)
 			}
 
 			if problem.Message == "" {
