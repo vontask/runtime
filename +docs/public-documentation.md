@@ -91,10 +91,15 @@ The shared editorial standard applies in full.
 
 ## Generated reference
 
-The API reference comes from `api/openapi.yaml`, and the CLI reference from the command definitions. Configuration
-schemas and tables of limits and permissions are generated where a source for them exists. Generated pages are created
+The API reference comes from `api/openapi.yaml`, and the CLI reference from the command definitions. The table of
+permissions comes from the roles that authorise requests, and the error codes from the places in the server that create
+them. Other tables, such as limits and events, are generated once a source for them exists. Generated pages are created
 during the build and not committed. An explanation that is missing there is added to its source, so that `--help` and
 the dashboard benefit as well.
+
+Permissions and the codes of operations and violations are explained in `cmd/docgen`. The build fails while one of them
+has no explanation there, or when an explained one no longer exists. A code that the server passes through a variable
+cannot be found by the search and belongs in the table `indirect` of `cmd/docgen/codes.go`.
 
 ## Checks
 

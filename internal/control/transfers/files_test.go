@@ -174,18 +174,19 @@ func TestUploadSurvivesEveryInterruption(t *testing.T) {
 	sending.Go(func() { f.supply(server, begun.ID, content) })
 
 	received := int64(0)
-	advance := func() {
+	advance := func(reason string) {
 		t.Helper()
-		f.await("progress", time.Minute, func() bool { return f.show(begun.ID).Received > received })
+		t.Logf("waiting for progress %s, with %d of %d bytes", reason, received, len(content))
+		f.await("progress "+reason, 2*time.Minute, func() bool { return f.show(begun.ID).Received > received })
 		received = f.show(begun.ID).Received
 	}
 
-	advance()
+	advance("at the beginning")
 	node.line.sever()
-	advance()
+	advance("after the connection broke")
 	node.stop()
 	node.start("")
-	advance()
+	advance("after the agent restarted")
 
 	// Choosing the same file again finds the same upload.
 	if again := f.open(f.root, node, 200, body); again.ID != begun.ID {

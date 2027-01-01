@@ -1,45 +1,39 @@
 ---
 title: Fleet
-description: Managing machines, placement, moving instances, backups, schedules, datastores, and monitoring across a fleet.
+description: Keeping an overview of many machines and instances, and acting on them together.
 status: experimental
 ---
 
-A fleet is every machine and instance a workspace manages. Working on one instance at a time stops scaling long before a
-thousand instances. This section is about acting on many instances at once and keeping an overview of what is running
-where.
+Looking after each instance by itself works for five of them, but not for five hundred. This section is about the tasks
+that concern a whole region, environment, or kind of application.
+
+## Organising instances
+
+Groups are the tool for this. Every application lives in one group, from which it inherits configuration, and can in
+addition be included in any number of others. A group such as `sydney` can thus contain everything that runs in Sydney,
+no matter where it is configured, and can collect new instances by a rule. [Groups](/docs/runtime/concepts/groups)
+explains both forms, and [Permissions](/docs/runtime/security/permissions) how access is given through them.
 
 ## What you can do today
 
-- **Enrol machines and place instances.** Each agent enrols once with a single-use token and connects out to the server.
-  Placement uses labels and reserved resources, reconciles desired replica counts, and reports why a machine is not
-  eligible when demand cannot be met.
-- **Recover orphaned instances.** Runtime detects instances that exist on a machine without being managed and can adopt
-  them safely.
-- **Act on many instances.** A bulk operation takes a fixed list of targets, runs in batches, stops at a failure limit,
-  records a result for each instance, and can retry those that failed. A bulk operation that covers a group acts on each
-  included instance once.
-- **Organise with groups.** Groups can include applications and instances by reference and by rule, nest to any depth,
-  and grant access automatically to what they include. Moves that change inherited configuration publish a revision.
-- **See machine health.** Prometheus metrics cover the control plane and agents. Capacity, reservations, pending demand,
-  and each reason an agent is ineligible are available to external provisioners.
+| Task | Read |
+| --- | --- |
+| Restart, stop, or start many instances at once | [Many instances at once](/docs/runtime/fleet/bulk-operations) |
+| Add machines, describe them with labels, and remove them | [Add a machine](/docs/runtime/getting-started/add-a-machine) |
+| Understand how Runtime chooses a machine | [Applications and instances](/docs/runtime/concepts/applications-and-instances#how-a-machine-is-chosen) |
+| See what is free, and why an instance is not placed | [Resources and limits](/docs/runtime/applications/limits#when-an-instance-is-not-placed) |
+| Watch machines, instances, and your own numbers | [Monitoring](/docs/runtime/integrations/monitoring) |
+| Find out what happened in a group | [Audit log](/docs/runtime/security/audit-log) |
 
-## Planned capabilities
+If you create machines automatically, your software can read from the API how many instances wait for room, which
+resources they need, and why each machine is unsuitable. Runtime itself does not create machines.
 
-A workspace overview that starts with what needs attention, server-side filtering and saved filters, policies shared
-by many instances, and monitoring that combines the health of a group are planned. Backups with schedules, verification,
-and restoration, workflows that run steps across a group, and datastores with drivers are also planned. Moving and
-cloning instances depends on the large-file transfer subsystem and is not complete.
+## What is planned
 
-## Documents in this section
-
-The pages that follow cover machines and agents, placement, groups in operation, and bulk operations. The planned pages
-are:
+These pages describe what is planned and does not work yet:
 
 - [Moving and cloning instances](/docs/runtime/fleet/moving-instances)
 - [Backups](/docs/runtime/fleet/backups)
 - [Workflows and schedules](/docs/runtime/fleet/workflows)
 - [Datastores](/docs/runtime/fleet/datastores)
 - [Fleet monitoring](/docs/runtime/fleet/monitoring)
-
-The planned scope is listed under [Fleet management](https://github.com/vontask/runtime/blob/main/ROADMAP.md#fleet-management)
-and the related parts of the native execution milestone in the roadmap.
