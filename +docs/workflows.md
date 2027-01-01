@@ -82,6 +82,10 @@ A power or deployment step records the operation or deployment ID on its instanc
 created. Creation uses a deterministic key derived from the run, step, instance or application and environment, and
 attempt, so a server that resumes a run adopts the work it already created instead of creating a second one.
 
+A console command has no such key, because the agent writes it to the console and keeps no record of it. If a server
+stops while a command is being sent, the run does not send it again: that instance's result fails with
+`command_unconfirmed`, and a person decides whether to retry.
+
 ## Schedules
 
 A schedule belongs to one workflow. Its expression has five cron fields: minute, hour, day of month, month, and day of

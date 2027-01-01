@@ -574,7 +574,12 @@ func (handler *Handler) pumpRestore(ctx context.Context, workspace, restoreID uu
 			}
 		}
 
-		if err := handler.verifyObject(ctx, store, key, digest, size); err != nil {
+		release := handler.holdRestoreClaim(ctx, workspace, restoreID)
+		err = handler.verifyObject(ctx, store, key, digest, size)
+
+		release()
+
+		if err != nil {
 			handler.cancelTransfer(ctx, workspace, transferID)
 			handler.failRestore(ctx, workspace, restoreID, restoreCode(err))
 
@@ -675,7 +680,10 @@ func (handler *Handler) pumpDerivedManifest(
 		return
 	}
 
+	release := handler.holdRestoreClaim(ctx, workspace, restore.ID)
 	scan, err := rescanPanelArchive(ctx, store, value(backup.ArchiveKey), archiveLimits{Entries: handler.entries, Bytes: handler.bytes})
+
+	release()
 
 	if err != nil {
 		handler.failRestore(ctx, workspace, restore.ID, restoreCode(err))
@@ -722,6 +730,35 @@ func (handler *Handler) renewRestoreClaim(ctx context.Context, workspace, id uui
 		workspace, id, restoreClaim)
 
 	return err
+}
+
+// holdRestoreClaim keeps a restore claimed while a long read makes no other progress, until the returned
+// function is called.
+func (handler *Handler) holdRestoreClaim(ctx context.Context, workspace, id uuid.UUID) func() {
+	held, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		ticker := time.NewTicker(restoreClaim / 3)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-held.Done():
+				return
+			case <-ticker.C:
+				_ = handler.renewRestoreClaim(held, workspace, id)
+			}
+		}
+	}()
+
+	return func() {
+		cancel()
+
+		<-done
+	}
 }
 
 func (handler *Handler) verifyObject(ctx context.Context, store asset.Store, key, digest string, size int64) error {

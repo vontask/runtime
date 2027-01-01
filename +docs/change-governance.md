@@ -188,7 +188,7 @@ A move also publishes a revision, so its approvals cover an impact as those of a
 the scope would receive in each environment. A publication that alters this outcome invalidates them, and a violation
 that appears in the meantime blocks the proposal.
 
-Renames, new members without grants, tokens, and archiving an environment are not covered. Neither are secret values and
+Renames, new members without grants, tokens, quotas, holds, and archiving an environment are not covered. Neither are secret values and
 the access to image registries, which decide how an approved release is fetched and not what it contains. A new token has no permission
 until it receives a grant. Creating or deleting an unused role changes nobody's access and is not covered either. The
 access that a provider's groups give at sign-in is not asked about again, because the mapping was.

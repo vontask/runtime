@@ -678,6 +678,21 @@ func (handler *Handler) prepareStep(ctx context.Context, claim *runClaim, step r
 			return fmt.Errorf("start run step: %w", err)
 		}
 
+		// A console command has no key an agent could recognise, so sending it again might run it twice.
+		if step.kind == generated.WorkflowStepKindCommand {
+			const settle = `
+				UPDATE workflow_instance_results SET state = 'failed', code = 'command_unconfirmed',
+					message = 'The server stopped while sending the command, so it may or may not have run.',
+					finished_at = clock_timestamp()
+				WHERE run_id = $1 AND position = $2 AND state = 'running'`
+
+			if _, err := tx.Exec(ctx, settle, claim.id, step.position); err != nil {
+				return fmt.Errorf("settle interrupted commands: %w", err)
+			}
+
+			return nil
+		}
+
 		// A server that died mid-attempt left results running; the next attempt adopts the same work by key.
 		const reset = `
 			UPDATE workflow_instance_results SET state = 'pending', code = NULL, message = NULL

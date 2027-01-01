@@ -487,6 +487,54 @@ func TestRestartDuringRunResumesWithoutDuplicatingWork(t *testing.T) {
 	}
 }
 
+func TestRestartNeverRepeatsAnUnconfirmedCommand(t *testing.T) {
+	pool := databasetest.Open(t)
+	tenant := seedTenant(t, pool)
+	actions := newFakeActions()
+	sent := make(chan struct{}, 4)
+	actions.commandHook = func(ctx context.Context, _ workflows.CommandRequest) error {
+		sent <- struct{}{}
+
+		<-ctx.Done()
+
+		return ctx.Err()
+	}
+
+	first, stopFirst := startHandler(t, pool, actions, func(options *workflows.Options) {
+		options.ClaimDuration = 300 * time.Millisecond
+	})
+	server := serveHTTP(t, pool, first)
+	workflow := createWorkflow(t, server, tenant, map[string]any{
+		"scopeId": tenant.appTwo, "name": "restart",
+		"steps":   []any{map[string]any{"kind": "command", "command": "give", "retries": 2, "timeoutSeconds": 30}},
+		"targets": []any{map[string]any{"kind": "scope", "id": tenant.appTwo}},
+	})
+	run := createRun(t, server, tenant, workflow, map[string]any{})
+
+	select {
+	case <-sent:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first server never sent the command")
+	}
+
+	stopFirst()
+	startHandler(t, pool, actions, func(options *workflows.Options) {
+		options.ClaimDuration = 300 * time.Millisecond
+	})
+
+	waitRun(t, pool, run, "failed")
+
+	if repeated := len(sent); repeated != 0 {
+		t.Errorf("the command was sent %d more times after the restart", repeated)
+	}
+
+	result := (*readRun(t, server, tenant, run).Results)[0]
+
+	if result.State != generated.WorkflowResultStateFailed || result.Code == nil || *result.Code != "command_unconfirmed" {
+		t.Errorf("result = %s %v, want failed with command_unconfirmed", result.State, result.Code)
+	}
+}
+
 func TestTwoServersExecuteRunWithoutDuplicates(t *testing.T) {
 	pool := databasetest.Open(t)
 	tenant := seedTenant(t, pool)
