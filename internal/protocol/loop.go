@@ -116,7 +116,24 @@ type Mandate struct {
 	// Suspended stops every restoration.
 	Suspended bool `json:"suspended,omitempty"`
 
+	// Loss stops every restoration as well once that many files are missing, until the server has judged the report.
+	// It is absent while the server knows of such a loss and lets the instance go on.
+	Loss *LossLimit `json:"loss,omitempty"`
+
 	Discovery *Discovery `json:"discovery,omitempty"`
+}
+
+// LossLimit says how many missing files are too many to be routine.
+type LossLimit struct {
+	Files int `json:"files"`
+
+	// Percent is the share of the managed files that must be missing as well.
+	Percent int `json:"percent"`
+}
+
+// Reached reports whether both parts of the limit are met.
+func (limit LossLimit) Reached(missing int, managed int) bool {
+	return missing >= limit.Files && missing*100 >= limit.Percent*managed
 }
 
 type Noncompliance struct {

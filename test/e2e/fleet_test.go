@@ -59,6 +59,9 @@ func newFleet(t *testing.T, agents int) *fleet {
 
 	stack.administer()
 
+	// Every agent of a fleet has a journal under its own name.
+	delete(stack.journals, "agent")
+
 	fleet := &fleet{
 		stack: stack, workspace: "/workspaces/" + stack.must("", "workspace", "get").text("id"),
 		environment: stack.must("", "environment", "create", environment, "--name", "Harbour trial").text("id"),

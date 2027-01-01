@@ -293,6 +293,11 @@ counts too. The comparison uses the last healthy state, which a damaged one neve
 the application is published, and the agent restores nothing. A person releases the suspension with a reason, once or
 for good, and a verified deployment ends it as well.
 
+An agent whose policy restores files does not put so many back by itself either, because the volume may be damaged or
+only partly mounted. If both limits are reached when it looks, it restores nothing for the instance until the server has
+judged the report, and therefore not while it is disconnected. Its mandate carries the limits, except while the server
+knows of such a loss and has not suspended the application.
+
 **Destruction.** A change that would remove more than half of the keys or lines of a file is `held` with `destructive`
 even in `direct` mode, until a person decides.
 

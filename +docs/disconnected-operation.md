@@ -117,6 +117,7 @@ another, and a mandatory policy caps what descendants may choose.
 | --- | --- |
 | Current | Apply the bundle |
 | Stale, past the limit | Mandatory restoration continues. Restoration that is not mandatory stops, and drift is only recorded |
+| Current or stale, after a [loss](loop-synchronisation.md#safeguards) | Restore nothing until the server has judged it |
 | Missing or unverifiable | Change nothing. Drift is still counted on the instance, but its changes are not captured |
 
 An operation carries its own authorisation from the server's gate, so the agent performs it whatever the state of the

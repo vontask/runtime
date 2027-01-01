@@ -32,6 +32,11 @@ type Decision struct {
 	// Suspended stops every restoration.
 	Suspended bool
 
+	// Missing and Managed count the files of the latest report.
+	Missing int
+
+	Managed int
+
 	// Request changes when somebody asks for another search.
 	Request int64
 }

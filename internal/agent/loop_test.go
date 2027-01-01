@@ -583,6 +583,33 @@ func TestSuspensionAndWipePreventRestoration(t *testing.T) {
 	}
 }
 
+// RC-GRD-01: the agent does not answer a large loss by itself, and restores the files once the server lets it.
+func TestLargeLossAwaitsControlPlane(t *testing.T) {
+	r := newRig(t)
+	guarded := ruled(rule(protocol.LoopAuthoritative, protocol.DriftRestore))
+	guarded.Loss = &protocol.LossLimit{Files: 1, Percent: 50}
+	r.begin(guarded)
+	if err := os.Remove(r.path("app.yml")); err != nil {
+		t.Fatal(err)
+	}
+	r.until("the loss is reported", func() bool { return r.latestMissing() == 1 })
+	r.pass(5 * time.Minute)
+	if _, err := os.Stat(r.path("app.yml")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the file was restored before the server had judged the loss")
+	}
+	r.issue(2, ruled(rule(protocol.LoopAuthoritative, protocol.DriftRestore)))
+	r.until("the file is restored", func() bool { return r.live("i1", "app.yml") == base })
+	r.until("the loss is over", func() bool { return r.latestMissing() == 0 })
+}
+
+// latestMissing returns how many files were missing in the last observation.
+func (r *rig) latestMissing() int {
+	missing := 0
+	r.observed(func(_ protocol.ObservationBatch, item protocol.Observation) { missing = item.Missing })
+
+	return missing
+}
+
 // An application that rewrites a file is not fought, and that is visible.
 func TestContestedFileIsRestoredLessOften(t *testing.T) {
 	r := newRig(t)

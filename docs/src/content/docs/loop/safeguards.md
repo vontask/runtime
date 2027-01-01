@@ -14,7 +14,7 @@ reason in the dashboard, the CLI, and the API.
 | A file changes very often | Publishes only the latest content now and then, and names the keys that change most |
 | A file keeps returning to earlier content | Stops using its changes until it has been quiet. Two writers are probably fighting over it |
 | A change removes more than half of a file | Holds the change until somebody decides |
-| Many managed files disappear from an instance | Suspends Loop for the application in that environment until somebody ends the suspension or a deployment succeeds |
+| Many managed files disappear from an instance | Suspends Loop for the application in that environment until somebody ends the suspension or a deployment succeeds. Until then, no file is restored either |
 | An application overwrites a restored file again | The agent waits longer before each further restoration |
 
 ## Secrets

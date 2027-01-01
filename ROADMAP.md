@@ -284,26 +284,23 @@ placed using only public interfaces.
 ## 13. Loop and discovery
 
 - [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. All of
-  them work and can be managed through the API, CLI, and dashboard. Only `observe` has run from an edited live file to a
-  published revision with a real agent
+  them work and can be managed through the API, CLI, and dashboard. Every mode except `disabled`, and every drift action
+  except `escalate`, has run with real agents
 - [x] Baselines and change detection on the agent, with restoration that backs up the live file first
 - [x] Inbound application of published configuration without a restart
 - [x] Live edits returned as scoped patches with provenance
 - [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
   and secrets are withheld. The control plane examines what it receives once more. No test of both covers every format
-- [ ] **Partial:** Ownership when several instances edit one resource. Equal edits count once and different ones are a
-  conflict. No test with several running agents exists yet
+- [x] Ownership when several instances edit one resource. Equal edits count once, and different ones are a conflict until
+  a person chooses
 - [ ] **Partial:** Conflict, churn, oscillation, and destructive-change protection. All of it works in the control plane
-  and suspends live application as well. No test with a running agent exists yet
+  and suspends live application as well. Conflicts and large losses are tested with running agents, and the others are not
 - [ ] **Partial:** Observable decisions and deferred changes. The API, CLI, MCP server, events, and metrics show them and
   people can decide. The dashboard lists changes, explains them by key, takes decisions for one or many, and ends
   suspensions
-- [ ] **Partial:** Discovery of unmanaged files with metadata, limits, and sensitive-file detection. The search, intake,
-  storage, API, CLI, and MCP tools work, and agents search as their policy bundle asks. The dashboard lists files and
-  searches, previews text, and imports or dismisses files in bulk. Both sides are tested separately, not together
-- [ ] **Partial:** Reviewed adoption of discovered files. An import creates a draft for an application, a group, or the
-  workspace, and a release resolves it. A binary is requested for asset storage first. Files with credentials are
-  refused. The whole path has not run with a real agent yet
+- [x] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
+- [x] Reviewed adoption of discovered files, from the search of an agent to a release that owns them. A binary is requested
+  for asset storage first, and files with credentials are refused
 - [ ] Automatic adoption of new files where policy asks for it
 - [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works, agents offer the files that their
   policy bundle asks for, and the import of a discovered file requests an upload. No Loop change does

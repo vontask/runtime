@@ -80,7 +80,7 @@ type group struct {
 func (view *view) act(ctx context.Context) error {
 	watch := view.watch
 	stale := view.mandate.lapsed(view.agent.tenure.state()) > 0
-	barred := !view.marked || view.mandate.Suspended || watch.header.Rebuilding
+	barred := !view.marked || view.mandate.Suspended || view.depleted() || watch.header.Rebuilding
 	batches := make(map[group][]string)
 
 	for _, path := range watch.list() {
@@ -130,6 +130,12 @@ func (view *view) act(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// depleted reports whether so many files are missing that the control plane has to judge the loss first. Files must not be
+// written into a volume that is damaged or only partly mounted.
+func (view *view) depleted() bool {
+	return view.mandate.Loss != nil && view.mandate.Loss.Reached(view.missing, view.managed)
 }
 
 // patience returns the reading before which a contested file is left alone.
@@ -311,6 +317,10 @@ func (view *view) finish(track *track) error {
 	delete(view.watch.known, path)
 	delete(view.watch.unsteady, path)
 	delete(view.watch.notices, path)
+
+	if track.Change.Form == protocol.FormMissing {
+		view.missing--
+	}
 
 	track.Active = false
 	track.Attempted = false

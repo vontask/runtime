@@ -102,7 +102,10 @@ func TestLoopImport(t *testing.T) {
 		"notes.txt": "imported", "extras/lamps.yml": "imported", "plugins/crane.jar": "imported",
 		"login.yml": "candidate", "ships.db": "candidate", "scratch.txt": "dismissed",
 	})
-	yard.post(http.StatusOK, "/drafts/"+draft+"/publish", object{})
+	yard.wait("the server to verify the upload", func() (bool, error) {
+		return len(yard.get(yard.workspace+"/drafts/"+draft+"/preview").list("pendingAssets")) == 0, nil
+	})
+	yard.post(http.StatusCreated, "/drafts/"+draft+"/publish", object{})
 
 	release := yard.roll().text("releaseId")
 	manifest := map[string]string{}

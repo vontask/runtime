@@ -29,12 +29,17 @@ type health struct {
 	losing *time.Time
 
 	exempt bool
+
+	missing int
+
+	managed int
 }
 
 // recordHealth stores the totals of a report and suspends the target when too many files are gone. A damaged state
 // never becomes the one that later losses are measured from.
 func (handler *Handler) recordHealth(ctx context.Context, tx pgx.Tx, report report) error {
-	const find = "SELECT release_id, healthy, losing_since, exempt FROM loop_instances WHERE instance_id = $1"
+	const find = `
+		SELECT release_id, healthy, losing_since, exempt, missing, managed FROM loop_instances WHERE instance_id = $1`
 
 	const store = `
 		INSERT INTO loop_instances (instance_id, workspace_id, placement, release_id, policy_version, managed, missing,
@@ -49,7 +54,9 @@ func (handler *Handler) recordHealth(ctx context.Context, tx pgx.Tx, report repo
 	var known health
 
 	row := tx.QueryRow(ctx, find, report.instance)
-	err := row.Scan(&known.release, &known.healthy, &known.losing, &known.exempt)
+	err := row.Scan(
+		&known.release, &known.healthy, &known.losing, &known.exempt, &known.missing, &known.managed,
+	)
 
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("read health of instance: %w", err)
@@ -106,7 +113,14 @@ func (handler *Handler) recordHealth(ctx context.Context, tx pgx.Tx, report repo
 	}
 
 	if !damaged && !unmarked {
-		return nil
+		limit := protocol.LossLimit{Files: rule.loss.Files, Percent: rule.loss.Percent}
+
+		// The agent waits for an answer once the loss looks large to it, and has to be watchful again afterwards.
+		if limit.Reached(report.Missing, report.Managed) == limit.Reached(known.missing, known.managed) {
+			return nil
+		}
+
+		return handler.informTarget(ctx, tx, report.target)
 	}
 
 	found := generated.LoopSuspension{

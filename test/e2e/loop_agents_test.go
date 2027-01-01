@@ -219,7 +219,7 @@ func reviewProposals(t *testing.T, fleet *fleet) {
 	})
 	app.post(http.StatusOK, proposal+"/publish", object{})
 	app.reaches(0, "restored.yml", "published", "")
-	app.wrote(start, whole("restored.yml", "level: 2\n"))
+	app.wrote(start, entry{path: "restored.yml", kind: "patch", content: set("level", "2")})
 	app.roll()
 
 	start = app.head()
@@ -451,14 +451,27 @@ func interruptLoop(t *testing.T, fleet *fleet) {
 	guard.backed(0, "without a server\n")
 
 	edge.serve()
-	edge.latest(map[string]string{"service.yml": "published", "login.yml": "withheld"})
+	edge.latest(map[string]string{"service.yml": "published", "login.yml": "held"})
 	guard.latest(map[string]string{"first.txt": "restored", "second.txt": "restored"})
 
-	edge.wrote(start, whole("service.yml", "endpoint: west\ntoken: ${token}\nretries: 3\n"))
+	edge.reasons("login.yml", "credential")
+	edge.wrote(start, entry{path: "service.yml", kind: "patch", content: set("endpoint", `"west"`)})
 	guard.wrote(start)
 
 	if edits, restorations := len(edge.changes()), len(guard.changes()); edits != 3 || restorations != 2 {
 		t.Errorf("three edits and two restorations were recorded as %d and %d changes", edits, restorations)
+	}
+}
+
+// reasons requires the newest change of a file to be explained in a certain way.
+func (outlet *outlet) reasons(path, reason string) {
+	outlet.t.Helper()
+
+	changes := outlet.changes()
+	at := slices.IndexFunc(changes, func(change document) bool { return change.text("path") == path })
+
+	if at < 0 || changes[at].text("reason") != reason {
+		outlet.t.Errorf("the changes %v do not explain %s with %s", changes, path, reason)
 	}
 }
 
