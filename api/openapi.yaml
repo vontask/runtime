@@ -11833,6 +11833,7 @@ components:
         seconds: {type: integer, format: int64, minimum: 1}
     FileSearchPreferences:
       type: object
+      x-bounded: At most one entry for each limit.
       required: [options, defaults, maxima, lowered]
       properties:
         options: {$ref: '#/components/schemas/FileSearchOptions'}
