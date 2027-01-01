@@ -160,6 +160,18 @@ func TestCSSTokenisesEscapesCommentsAndLines(t *testing.T) {
 		{"escaped name in url", `body { background: url(assets/bg\` + "\n.png); }", 1, "url()"},
 		{"image set missing file", "body {\n background: image-set(\"assets/missing.png\" 1x);\n}", 2, "not a file"},
 		{"src nested format string not url", `@font-face { src: src("assets/font.woff2" format("bad https://x")); }`, 1, ""},
+		{
+			"image set var fallback remote",
+			`body { background-image: image-set(var(--bg, ` + `"https://example.com/bg.png") 1x); }`, 1, "var()",
+		},
+		{
+			"image set var custom property",
+			`body { --bg: "https://example.com/bg.png"; background-image: image-set(var(--bg) 1x); }`, 1, "var()",
+		},
+		{
+			"image set env fallback remote",
+			`body { background-image: image-set(env(--bg, ` + `"https://example.com/bg.png") 1x); }`, 1, "env()",
+		},
 	}
 
 	for _, testCase := range cases {

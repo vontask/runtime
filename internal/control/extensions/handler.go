@@ -153,6 +153,18 @@ func actorOf(kind *string, id *uuid.UUID, name *string) *generated.Actor {
 	return &generated.Actor{Kind: generated.ActorKind(*kind), ID: id, Name: *name}
 }
 
+const packageGraphLock = "SELECT pg_advisory_xact_lock(hashtextextended('extension-packages', 0))"
+
+// lockPackageGraph serialises package installation, removal, and activation so uses and dependencies are checked
+// against the same committed package state.
+func lockPackageGraph(ctx context.Context, tx pgx.Tx) error {
+	if _, err := tx.Exec(ctx, packageGraphLock); err != nil {
+		return fmt.Errorf("lock extension packages: %w", err)
+	}
+
+	return nil
+}
+
 func writeAudit(
 	ctx context.Context,
 	tx pgx.Tx,

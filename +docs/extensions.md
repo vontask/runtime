@@ -59,7 +59,8 @@ An archive is a ZIP file of at most 32 MiB compressed, 96 MiB expanded and 2,000
 contain no `..`, empty, `.` or absolute segments, links, duplicate entries, case collisions or reserved Windows names.
 Identity is `publisher/name` in lowercase ASCII, a semantic version, and content digest equal to the SHA-256 of the
 archive. A version is immutable: another archive with the same identity and version but another digest is refused.
-The digest is shown before installation and recorded in the audit log.
+The digest is shown before installation and recorded in the audit log. Manifest and signature JSON are parsed with
+bounded nesting depth and value count, so a small archive cannot exhaust the server through pathological JSON.
 
 A complete plugin manifest is:
 
@@ -275,9 +276,10 @@ descendant scope through the existing scope lineage; a more specific activation 
 
 A theme package holds design tokens for light and dark, optional CSS, and local images and fonts. CSS is parsed with a
 real tokeniser at installation and refused when it contains `@import` or a URL that is neither a file of the package
-nor an allowed `data:` image or font. References are rewritten to the package path; the policy above is the second
-barrier and is never widened to remote origins. One theme is active for the installation, chosen by an installation
-administrator. A preview applies only in the previewing person's browser and expires after 30 minutes or on sign-out
+nor an allowed `data:` image or font. `var()` and `env()` are refused inside functions that accept URL strings, so a
+substituted fallback cannot bypass URL validation. References are rewritten to the package path; the policy above is
+the second barrier and is never widened to remote origins. One theme is active for the installation, chosen by an
+installation administrator. A preview applies only in the previewing person's browser and expires after 30 minutes or on sign-out
 unless they activate it. Editing custom CSS in the dashboard creates an immutable version of the generated package
 `local/custom-theme` from the previous styles and tokens, and any installed theme can be exported as a `.vrpkg`. The
 dashboard reads the public `GET /api/v1/extensions/theme/active` response and applies the theme without server-side
@@ -341,7 +343,9 @@ crash after a call only leaves an occurrence to its retry rule.
 A package identity holds immutable versions. Installing creates a version in `installed`; updates install another
 version. Removal marks a version `removed` only when no activation, dependency, active theme or other user references
 it, and otherwise lists the dependants and activations that refuse it. The row remains as a tombstone so the version can
-never return with another digest, while its archive is deleted. `deleteStorage` deletes storage whose activation has
+never return with another digest, while its archive is deleted. Installation, removal, and theme activation and
+deactivation share an installation-wide transaction lock, so dependency and use checks cannot race a concurrent
+mutation. `deleteStorage` deletes storage whose activation has
 already been removed; storage of a remaining activation stays. Audit records are never deleted. An activation moves
 through these states:
 

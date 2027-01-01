@@ -16521,7 +16521,7 @@ export interface components {
             nextCursor?: string;
         };
         ExtensionActivationCreate: {
-            /** @description The installed plugin identity */
+            /** @description The installed plugin identity, such as `acme/server-status`. */
             packageId: string;
             /** @description An installed version; absent selects the highest compatible installed version. */
             version?: string;
@@ -16595,11 +16595,11 @@ export interface components {
             activationId: string;
             /** Format: int64 */
             revision: number;
-            /** @description Non-secret values */
+            /** @description Non-secret values, with manifest defaults applied. */
             values: {
                 [key: string]: unknown;
             };
-            /** @description For each secret setting */
+            /** @description For each secret setting, whether a value is stored. */
             secretSet: {
                 [key: string]: boolean;
             };
@@ -26958,7 +26958,7 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
-                /** @description Return only activations that apply at this scope or */
+                /** @description Return only activations that apply at this scope or, with instanceId, at its instance. */
                 scopeId?: string;
                 /** @description Return only activations that apply at this instance's application scope. */
                 instanceId?: string;

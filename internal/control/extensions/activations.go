@@ -116,6 +116,12 @@ func (handler *Handler) ListExtensionActivations(
 	var result generated.ExtensionActivationPage
 
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := access.Require(ctx, tx, access.Request{
+			Workspace: workspaceID, Permission: access.ConfigRead,
+		}); err != nil {
+			return err
+		}
+
 		if _, err := tx.Exec(ctx, `UPDATE extension_activations
 			SET state = 'active', failure_count = 0, failure_window_at = NULL, circuit_until = NULL,
 				degraded_reason = NULL, updated_at = now()
@@ -126,7 +132,7 @@ func (handler *Handler) ListExtensionActivations(
 
 		clause := access.ScopedClause(ctx, "a.scope_id", "NULL::uuid", 4)
 
-		query := `SELECT ` + activationColumns + ` FROM extension_activations a
+		query := `SELECT ` + activationAliasedColumns + ` FROM extension_activations a
 			WHERE a.workspace_id = $1
 				AND ($2::timestamptz IS NULL OR (a.created_at, a.id) < ($2::timestamptz, $3::uuid))
 				AND ` + clause + `
@@ -206,14 +212,6 @@ func (handler *Handler) listEffectiveActivations(
 	var result generated.ExtensionActivationPage
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `UPDATE extension_activations
-			SET state = 'active', failure_count = 0, failure_window_at = NULL, circuit_until = NULL,
-				degraded_reason = NULL, updated_at = now()
-			WHERE workspace_id = $1 AND state = 'degraded' AND circuit_until IS NOT NULL AND circuit_until <= now()`,
-			workspaceID); err != nil {
-			return fmt.Errorf("settle expired circuits: %w", err)
-		}
-
 		target := uuid.Nil
 
 		if params.InstanceID != nil {
@@ -234,7 +232,15 @@ func (handler *Handler) listEffectiveActivations(
 			return err
 		}
 
-		query := `SELECT ` + activationColumns + `, array_position(s.lineage, a.scope_id) AS depth
+		if _, err := tx.Exec(ctx, `UPDATE extension_activations
+			SET state = 'active', failure_count = 0, failure_window_at = NULL, circuit_until = NULL,
+				degraded_reason = NULL, updated_at = now()
+			WHERE workspace_id = $1 AND state = 'degraded' AND circuit_until IS NOT NULL AND circuit_until <= now()`,
+			workspaceID); err != nil {
+			return fmt.Errorf("settle expired circuits: %w", err)
+		}
+
+		query := `SELECT ` + activationAliasedColumns + `, array_position(s.lineage, a.scope_id) AS depth
 			FROM extension_activations a
 			JOIN scopes s ON s.workspace_id = a.workspace_id AND s.id = $2
 			WHERE a.workspace_id = $1 AND a.scope_id = ANY (s.lineage)
