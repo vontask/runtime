@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/vontask/runtime/internal/control/mirrors"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -97,6 +98,23 @@ var gauges = []counted{
 		name: "runtime_webhook_messages_pending", help: "Messages that enabled webhooks have not accepted yet.",
 		query: `SELECT '', count(*) FROM webhook_deliveries d JOIN webhooks w ON w.id = d.webhook_id
 			WHERE d.state = 'pending' AND w.enabled`,
+	},
+	{
+		name: "runtime_mirrors", help: "Git mirrors by state.", label: "state",
+		values: []string{"disabled", "pending", "current", "failing", "diverged", "credential_required"},
+		query: "SELECT " + mirrors.StateClause + `, count(*)
+			FROM mirrors m JOIN workspaces w ON w.id = m.workspace_id GROUP BY 1`,
+	},
+	{
+		name: "runtime_mirror_revisions_pending", help: "Revisions that the repositories of enabled mirrors lack.",
+		query: `SELECT '', coalesce(sum(greatest(w.revision - m.revision, 0)), 0)
+			FROM mirrors m JOIN workspaces w ON w.id = m.workspace_id WHERE m.enabled`,
+	},
+	{
+		name: "runtime_mirror_lag_seconds", help: "Age of the oldest revision that an enabled mirror lacks.",
+		query: `SELECT '', coalesce(extract(epoch FROM now() - min(r.created_at)), 0)
+			FROM mirrors m JOIN revisions r ON r.workspace_id = m.workspace_id AND r.number = m.revision + 1
+			WHERE m.enabled`,
 	},
 	{
 		name: "runtime_loop_changes", help: "Undecided live changes by state.", label: "state",

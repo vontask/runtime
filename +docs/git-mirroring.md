@@ -42,8 +42,10 @@ Workspaces never share a branch, because its first commit binds it to one of the
 - **Storage.** The credential is encrypted under the master key as a holding of the [key ring](key-rotation.md). It is
   never returned, logged, or part of an error. Whatever a host answers is reduced to a code, since its text can quote a
   credential or an address.
-- **Another address.** A token has to be sent again when the address changes, because it would otherwise reach a host
-  for which it was never meant. An SSH key may stay, but another host needs its own host keys.
+- **Another address.** Runtime discards a stored token when the address changes, because it would otherwise reach a host
+  for which it was never meant. Without a new token in the same request, the mirror waits as `credential_required` and
+  connects to nobody. An SSH key stays when both addresses use SSH, because it only signs and never leaves Runtime.
+  Another host needs its own host keys.
 
 Git runs inside the server process. There is no `git` program, no child process, and no working copy on disk, so a
 credential cannot appear in an argument, an environment variable, or a file.
@@ -149,7 +151,12 @@ scopes/                         the root of the workspace
 - **Encoded names.** Git refuses some names and gives others a meaning. In a path segment that begins with `.git` in any
   case, or that Git could take for one on another filesystem, the first character is written as `%` and two hexadecimal
   digits. A `%` is always written as `%25`. Everything else is unchanged.
-- Deleted scopes appear in no commit. An archived scope is copied with its entries and marked.
+- **Collisions.** Some filesystems treat two paths as one, for example if they differ only in case. The content of the
+  second is then stored as `content/<id>` beside the entries, and `entries.json` names it.
+- **Order.** Members keep the order that they have in Runtime inside patches, workloads, and templates, because it can
+  matter there.
+- Deleted scopes appear in no commit, and neither does anything beneath them. An archived scope is copied with its
+  entries and marked.
 
 ## Copying
 
@@ -177,12 +184,14 @@ history again, whether or not it had been there before.
 ## Divergence
 
 **Runtime never forces a push.** If the branch ends with a commit that Runtime neither confirmed nor was about to push,
-the mirror becomes `diverged` and waits for a person. Publication continues, and the lag grows visibly.
+the mirror becomes `diverged` and waits for a person. Publication continues, and the lag grows visibly. Runtime looks at
+the branch again every 15 minutes and after `POST /mirror/sync`, and continues by itself once the branch ends with the
+expected commit again.
 
 | Code | Meaning | Can be accepted |
 | --- | --- | --- |
 | `foreign_commits` | Somebody added commits on top of the mirror | Yes |
-| `history_rewritten` | The expected commit is no longer part of the branch | Yes |
+| `history_rewritten` | The expected commit is not among the last 1,000 of the branch | Yes |
 | `revision_ahead` | The repository has revisions that the database lacks, as after restoring a backup of it | Yes |
 | `other_workspace` | The branch mirrors another workspace | Only after a [recovery](#recovery) from it |
 | `foreign_repository` | The branch holds something that is no mirror | No |
@@ -209,6 +218,7 @@ commit, the latest failure, and the time of the next attempt.
 | `current` | The repository has every revision |
 | `failing` | The latest attempt failed, and another follows |
 | `diverged` | A person has to decide |
+| `credential_required` | The mirror was redirected and waits for the credential of its new address |
 
 | Code | Cause |
 | --- | --- |
@@ -218,7 +228,11 @@ commit, the latest failure, and the time of the next attempt.
 | `repository_missing` | The host knows no such repository, or hides it from this credential |
 | `push_refused` | The host refused the commits, for example because of a protected branch or a limit on size |
 | `protocol_failed` | The answer of the host could not be understood |
+| `credential_required` | The mirror has no credential for its address |
 | `credential_unreadable` | The stored credential cannot be decrypted |
+| `commit_missing` | The repository does not have the commit, or the host does not hand it out |
+| `repository_too_large` | The repository is larger than Runtime downloads |
+| `internal_error` | Something unexpected happened, and the log of the server has more about it |
 
 `POST /mirror/test` checks the connection, the host key, the sign-in, and the permissions to read and write without
 pushing anything. A rule that protects the branch shows only when Runtime pushes.
@@ -276,15 +290,20 @@ the new workspace, whose revision numbers begin again.
 
 The worker of a recovery checks the permissions of its author again, as for [panel imports](panel-imports.md).
 
-An `administration` policy governs enabling, disabling, redirecting, and deleting a mirror, and `includeAllowed`. Create it
-disabled, then propose to enable it with `mirror.update`. A new credential for the same repository needs no approval. A
-proposal never holds a credential.
+An `administration` policy governs enabling, disabling, redirecting, and deleting a mirror, its host keys, and
+`includeAllowed`. Create it disabled, then propose to enable it with `mirror.update`.
+
+A proposal never holds a credential. One that redirects a mirror covers the address, the branch, and the host keys.
+Applying it discards a stored token as described under [another address](#mirror-and-repository), and the mirror becomes
+`credential_required`. Sending the credential for the approved address then needs the ordinary permission and a recent
+sign-in, but no second proposal. The same applies to replacing a credential for an unchanged address.
 
 - **Audit.** Each change is recorded as `mirror.created`, `mirror.updated`, `mirror.deleted`, `mirror.sync_requested`,
-  or `mirror.divergence_accepted`, and each step of a recovery as `mirror_recovery.created`, `.executed`, `.resumed`,
-  `.cancelled`, `.completed`, or `.failed`. A record names the host, the branch, and the commit. By `system`, the third
-  failure in a row is recorded as `mirror.failed`, the next success as `mirror.recovered`, and a divergence as
-  `mirror.diverged`. Ordinary pushes are not recorded, because each revision already is.
+  or `mirror.divergence_accepted`, each conversation that a person starts as `mirror.host_scanned` or `mirror.tested`,
+  and each step of a recovery as `mirror_recovery.created`, `.executed`, `.resumed`, `.cancelled`, `.completed`, or
+  `.failed`. A record names the host, the branch, and the commit. By `system`, the third failure in a row is recorded
+  as `mirror.failed`, the next success as `mirror.recovered`, and a divergence as `mirror.diverged`. Ordinary pushes
+  are not recorded, because each revision already is.
 - **Events.** The same names are announced, and `mirror.advanced` after a push. A webhook for `mirror.failed` and
   `mirror.diverged` is enough to learn that the copy has stopped.
 - **Metrics.** `runtime_mirrors` counts mirrors by `state`. `runtime_mirror_revisions_pending` and

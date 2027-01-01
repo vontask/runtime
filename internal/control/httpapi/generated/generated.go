@@ -2697,16 +2697,19 @@ func (e MirrorRecoveryState) Valid() bool {
 
 // Defines values for MirrorState.
 const (
-	MirrorCurrent  MirrorState = "current"
-	MirrorDisabled MirrorState = "disabled"
-	MirrorDiverged MirrorState = "diverged"
-	MirrorFailing  MirrorState = "failing"
-	MirrorPending  MirrorState = "pending"
+	MirrorCredentialRequired MirrorState = "credential_required"
+	MirrorCurrent            MirrorState = "current"
+	MirrorDisabled           MirrorState = "disabled"
+	MirrorDiverged           MirrorState = "diverged"
+	MirrorFailing            MirrorState = "failing"
+	MirrorPending            MirrorState = "pending"
 )
 
 // Valid indicates whether the value is a known member of the MirrorState enum.
 func (e MirrorState) Valid() bool {
 	switch e {
+	case MirrorCredentialRequired:
+		return true
 	case MirrorCurrent:
 		return true
 	case MirrorDisabled:
@@ -9592,8 +9595,8 @@ type Mirror struct {
 	Commit    *string   `json:"commit,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Credential What can be shown of the stored credential.
-	Credential   MirrorCredential  `json:"credential"`
+	// Credential Absent after a redirection that discarded it, until another one is sent.
+	Credential   *MirrorCredential `json:"credential,omitempty"`
 	Divergence   *MirrorDivergence `json:"divergence,omitempty"`
 	Enabled      bool              `json:"enabled"`
 	FailingSince *time.Time        `json:"failingSince,omitempty"`
@@ -9621,7 +9624,7 @@ type Mirror struct {
 	// PublishedRevision The latest revision of the workspace.
 	PublishedRevision int64 `json:"publishedRevision"`
 
-	// State `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects.
+	// State `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its new address, and continues as soon as that is sent.
 	State     MirrorState `json:"state"`
 	UpdatedAt time.Time   `json:"updatedAt"`
 	URL       string      `json:"url"`
@@ -9919,7 +9922,7 @@ type MirrorRecoverySource struct {
 // MirrorRecoveryState A `waiting` recovery needs secrets or assets. One that `succeeded` has a draft, or a plan if it is a dry run.
 type MirrorRecoveryState string
 
-// MirrorState `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects.
+// MirrorState `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its new address, and continues as soon as that is sent.
 type MirrorState string
 
 // MirrorTest defines model for MirrorTest.

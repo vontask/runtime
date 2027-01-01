@@ -6473,7 +6473,9 @@ paths:
       summary: Enable, disable, or redirect the mirror, or replace its credential.
       description: >-
         Another address or branch starts the copy again from the first revision and leaves the earlier one as it is.
-        Another address needs the credential again, unless that is an SSH key, and the keys of an SSH host. Requires
+        Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the
+        keys of an SSH host. Without a new credential in the same request, the mirror waits in the state
+        `credential_required`. A credential alone never needs an approval. Requires
         `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
       requestBody:
         required: true
@@ -6499,6 +6501,7 @@ paths:
     post:
       operationId: scanMirrorHost
       x-read-only: true
+      x-audit: mirror.host_scanned
       x-rate-limit: expensive
       tags: [mirrors]
       summary: Ask an SSH host for its keys without trusting them.
@@ -6518,6 +6521,7 @@ paths:
     post:
       operationId: testMirror
       x-read-only: true
+      x-audit: mirror.tested
       x-rate-limit: expensive
       tags: [mirrors]
       summary: Check the repository of the mirror without writing to it.
@@ -13637,9 +13641,10 @@ components:
       description: >-
         `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the
         latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end
-        with the commit that Runtime expects.
-      enum: [disabled, pending, current, failing, diverged]
-      x-enum-varnames: [MirrorDisabled, MirrorPending, MirrorCurrent, MirrorFailing, MirrorDiverged]
+        with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its
+        new address, and continues as soon as that is sent.
+      enum: [disabled, pending, current, failing, diverged, credential_required]
+      x-enum-varnames: [MirrorDisabled, MirrorPending, MirrorCurrent, MirrorFailing, MirrorDiverged, MirrorCredentialRequired]
     MirrorCredentialKind:
       type: string
       enum: [token, ssh_key]
@@ -13710,14 +13715,16 @@ components:
     Mirror:
       type: object
       x-bounded: At most 10 host keys.
-      required: [id, url, branch, enabled, state, credential, hostKeys, includeAllowed, publishedRevision, mirroredRevision, pendingRevisions, withheldEntries, attempts, author, createdAt, updatedAt]
+      required: [id, url, branch, enabled, state, hostKeys, includeAllowed, publishedRevision, mirroredRevision, pendingRevisions, withheldEntries, attempts, author, createdAt, updatedAt]
       properties:
         id: {type: string, format: uuid}
         url: {type: string}
         branch: {type: string}
         enabled: {type: boolean}
         state: {$ref: '#/components/schemas/MirrorState'}
-        credential: {$ref: '#/components/schemas/MirrorCredential'}
+        credential:
+          allOf: [{$ref: '#/components/schemas/MirrorCredential'}]
+          description: Absent after a redirection that discarded it, until another one is sent.
         hostKeys: {type: array, description: Empty for an HTTPS address., items: {$ref: '#/components/schemas/MirrorHostKey'}}
         includeAllowed: {type: boolean, description: 'Whether content with a detected credential is copied where somebody allowed it.'}
         publishedRevision: {type: integer, format: int64, description: The latest revision of the workspace.}

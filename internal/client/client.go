@@ -2700,16 +2700,19 @@ func (e MirrorRecoveryState) Valid() bool {
 
 // Defines values for MirrorState.
 const (
-	MirrorCurrent  MirrorState = "current"
-	MirrorDisabled MirrorState = "disabled"
-	MirrorDiverged MirrorState = "diverged"
-	MirrorFailing  MirrorState = "failing"
-	MirrorPending  MirrorState = "pending"
+	MirrorCredentialRequired MirrorState = "credential_required"
+	MirrorCurrent            MirrorState = "current"
+	MirrorDisabled           MirrorState = "disabled"
+	MirrorDiverged           MirrorState = "diverged"
+	MirrorFailing            MirrorState = "failing"
+	MirrorPending            MirrorState = "pending"
 )
 
 // Valid indicates whether the value is a known member of the MirrorState enum.
 func (e MirrorState) Valid() bool {
 	switch e {
+	case MirrorCredentialRequired:
+		return true
 	case MirrorCurrent:
 		return true
 	case MirrorDisabled:
@@ -9595,8 +9598,8 @@ type Mirror struct {
 	Commit    *string   `json:"commit,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Credential What can be shown of the stored credential.
-	Credential   MirrorCredential  `json:"credential"`
+	// Credential Absent after a redirection that discarded it, until another one is sent.
+	Credential   *MirrorCredential `json:"credential,omitempty"`
 	Divergence   *MirrorDivergence `json:"divergence,omitempty"`
 	Enabled      bool              `json:"enabled"`
 	FailingSince *time.Time        `json:"failingSince,omitempty"`
@@ -9624,7 +9627,7 @@ type Mirror struct {
 	// PublishedRevision The latest revision of the workspace.
 	PublishedRevision int64 `json:"publishedRevision"`
 
-	// State `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects.
+	// State `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its new address, and continues as soon as that is sent.
 	State     MirrorState `json:"state"`
 	UpdatedAt time.Time   `json:"updatedAt"`
 	URL       string      `json:"url"`
@@ -9922,7 +9925,7 @@ type MirrorRecoverySource struct {
 // MirrorRecoveryState A `waiting` recovery needs secrets or assets. One that `succeeded` has a draft, or a plan if it is a dry run.
 type MirrorRecoveryState string
 
-// MirrorState `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects.
+// MirrorState `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its new address, and continues as soon as that is sent.
 type MirrorState string
 
 // MirrorTest defines model for MirrorTest.
@@ -17652,7 +17655,7 @@ type ClientInterface interface {
 
 	// UpdateMirrorWithBody Enable, disable, or redirect the mirror, or replace its credential.
 	//
-	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address needs the credential again, unless that is an SSH key, and the keys of an SSH host. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -17661,7 +17664,7 @@ type ClientInterface interface {
 
 	// UpdateMirror Enable, disable, or redirect the mirror, or replace its credential.
 	//
-	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address needs the credential again, unless that is an SSH key, and the keys of an SSH host. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -25562,7 +25565,7 @@ func (c *Client) GetMirror(ctx context.Context, workspaceID WorkspaceID, reqEdit
 
 // UpdateMirrorWithBody Enable, disable, or redirect the mirror, or replace its credential.
 //
-// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address needs the credential again, unless that is an SSH key, and the keys of an SSH host. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
 //
 // Takes any type of body and a specified content type.
 //
@@ -25581,7 +25584,7 @@ func (c *Client) UpdateMirrorWithBody(ctx context.Context, workspaceID Workspace
 
 // UpdateMirror Enable, disable, or redirect the mirror, or replace its credential.
 //
-// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address needs the credential again, unless that is an SSH key, and the keys of an SSH host. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -57668,7 +57671,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateMirrorWithBodyWithResponse Enable, disable, or redirect the mirror, or replace its credential.
 	//
-	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address needs the credential again, unless that is an SSH key, and the keys of an SSH host. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -57677,7 +57680,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateMirrorWithResponse Enable, disable, or redirect the mirror, or replace its credential.
 	//
-	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address needs the credential again, unless that is an SSH key, and the keys of an SSH host. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+	// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -84828,7 +84831,7 @@ func (c *ClientWithResponses) GetMirrorWithResponse(ctx context.Context, workspa
 
 // UpdateMirrorWithBodyWithResponse Enable, disable, or redirect the mirror, or replace its credential.
 //
-// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address needs the credential again, unless that is an SSH key, and the keys of an SSH host. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -84843,7 +84846,7 @@ func (c *ClientWithResponses) UpdateMirrorWithBodyWithResponse(ctx context.Conte
 
 // UpdateMirrorWithResponse Enable, disable, or redirect the mirror, or replace its credential.
 //
-// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address needs the credential again, unless that is an SSH key, and the keys of an SSH host. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+// Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
