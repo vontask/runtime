@@ -106,8 +106,9 @@ backup and lose everything changed since it was made.
 ## When an update fails
 
 Without migrations, or with the automatic copy, the updater restores the previous version by itself. The dashboard then
-reports that the update failed and that the previous version is running. When a person is needed, the failed update shows
-the steps to take, in order, with commands to copy. The updater also writes them to its status directory, so you can read
+reports that the update failed and that the previous version is running. The failed update shows the steps to take, in
+order, including what to do before you try again. The reason for the failure is in the log of the updater, which also
+keeps the last output of a container that failed. The updater also writes them to its status directory, so you can read
 them on the machine while the server is down.
 
 While the server is being replaced, the dashboard cannot reach it for a short time. That is expected, and the progress

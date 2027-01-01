@@ -379,6 +379,10 @@ func TestFaultyVersionIsRestored(t *testing.T) {
 				t.Fatalf("result = %+v, remedy %+v", result, result.Remedy)
 			}
 
+			if steps := result.Remedy.Instructions; len(steps) != 2 || !strings.Contains(steps[1].Text, newer) {
+				t.Errorf("the result does not say what to do next: %+v", steps)
+			}
+
 			if _, err := os.Stat(machine.driver.home(newer)); !errors.Is(err, os.ErrNotExist) {
 				t.Error("the faulty version was kept")
 			}

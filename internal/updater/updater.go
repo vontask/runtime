@@ -714,19 +714,12 @@ func (updater *Updater) conclude(
 	}
 
 	remedy := &update.Remedy{
-		Automatic: true, Message: "Version " + replacement.From + " runs again.", Instructions: []update.Instruction{},
+		Automatic: true, Message: "Version " + replacement.From + " runs again.",
+		Instructions: proceed(updater.options.Component, replacement),
 	}
 
 	if replacement.Migrated {
 		remedy.Message += " The database is the one from before the update."
-	}
-
-	if replacement.Code == "snapshot_failed" {
-		remedy.Instructions = append(remedy.Instructions, update.Instruction{
-			Text: "Read the reason in the log of the updater. The machine of the database needs free space for the copy, " +
-				"and no other program may be connected to the database. You can also take a backup yourself and choose an " +
-				"external one.",
-		})
 	}
 
 	if !updater.confirm(ctx, replacement) {
@@ -740,6 +733,31 @@ func (updater *Updater) conclude(
 	}
 
 	return remedy, update.StateRestored
+}
+
+// proceed tells a person what to do after the previous version has returned.
+func proceed(component update.Component, replacement *update.Replacement) []update.Instruction {
+	switch replacement.Code {
+	case "snapshot_failed":
+		return []update.Instruction{
+			{Text: "Read the reason in the log of the updater. The machine of the database needs free space for the copy, " +
+				"its access rules have to allow connections to the copy, and no other program may be connected to the " +
+				"database. You can also take a backup yourself and choose an external one."},
+			{Text: "Start the update to version " + replacement.Version + " again."},
+		}
+	case "interrupted":
+		return []update.Instruction{
+			{Text: "Find out why the updater stopped, for example because its machine was restarted."},
+			{Text: "Start the update to version " + replacement.Version + " again."},
+		}
+	}
+
+	return []update.Instruction{
+		{Text: "Read the log of the updater on the machine of the " + string(component) + ". It shows why version " +
+			replacement.Version + " failed."},
+		{Text: "Correct the cause and start the update again, or keep version " + replacement.From + " and update to a " +
+			"later release. An automatic run does not try version " + replacement.Version + " again."},
+	}
 }
 
 func (updater *Updater) confirm(ctx context.Context, replacement *update.Replacement) bool {

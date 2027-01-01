@@ -356,7 +356,8 @@ recorded as intentionally different, and simulated concurrent edits converge wit
 - [ ] Runtime deploys Oceanias game servers through Pterodactyl
 - [ ] **Partial:** Runtime updates its own components with an independent recovery path. The server and agents are
   updated by channel, pin, policy, and maintenance window, from the dashboard, API, and CLI. The real server was replaced
-  on PostgreSQL and returned to its database after a failed migration. Missing are a run with a published release, and
+  on PostgreSQL, as a program and through its updater in `deploy/compose.yaml`. Its version and database returned after
+  a failed migration and after a version that never became healthy. Missing are a run with a published release, and
   updates of the updater and CLI themselves, which are done by hand
 
 **Complete when** the selected production workloads have run on Runtime through deployment, rollback, machine failure,

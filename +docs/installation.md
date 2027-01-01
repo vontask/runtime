@@ -30,10 +30,10 @@ chmod 0444 master.key
 ```
 
 Set the installation values in a local `.env` or your deployment environment. The version must name a published
-pre-release; no `latest` image is published.
+pre-release, without the `v` of its tag; no `latest` image is published.
 
 ```sh
-export RUNTIME_VERSION=v0.1.0-alpha.1
+export RUNTIME_VERSION=0.1.0-alpha.1
 export RUNTIME_PUBLIC_URL=https://runtime.example.com
 export RUNTIME_DATABASE_PASSWORD='replace-with-a-safe-password'
 export RUNTIME_SETUP_TOKEN="$(openssl rand -hex 24)"

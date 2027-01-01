@@ -33,6 +33,13 @@ const (
 	newer = "1.1.0"
 	wrong = "1.2.0"
 
+	// The first migration exists only in new versions, and the second one fails after it.
+	trialMigration = "internal/control/database/migrations/90001_trial.sql"
+	faultMigration = "internal/control/database/migrations/90002_fault.sql"
+
+	addition = "-- +goose Up\nCREATE TABLE update_trial (id int);\n"
+	failure  = "-- +goose Up\nSELECT 1 / 0;\n"
+
 	// patience bounds one wait, and is long because other suites can use the same machine.
 	patience = 3 * time.Minute
 )
@@ -59,8 +66,8 @@ func (transcript *transcript) String() string {
 	return transcript.content.String()
 }
 
-// build compiles a program of Runtime as a certain version. Extra migrations exist only in the result.
-func build(t *testing.T, target, system, name, version string, migrations map[string]string) {
+// source returns the root of the repository.
+func source(t *testing.T) string {
 	t.Helper()
 
 	root, err := filepath.Abs(filepath.Join("..", ".."))
@@ -69,17 +76,26 @@ func build(t *testing.T, target, system, name, version string, migrations map[st
 		t.Fatal(err)
 	}
 
+	return root
+}
+
+// build compiles a program of Runtime as a certain version. Files that are added or changed by their path in the
+// repository exist only in the result.
+func build(t *testing.T, target, system, name, version string, files map[string]string) {
+	t.Helper()
+
+	root := source(t)
 	replaced := map[string]string{}
 	hidden := t.TempDir()
 
-	for file, content := range migrations {
-		path := filepath.Join(hidden, file)
+	for file, content := range files {
+		path := filepath.Join(hidden, strings.ReplaceAll(file, "/", "-"))
 
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
 
-		replaced[filepath.Join(root, "internal", "control", "database", "migrations", file)] = path
+		replaced[filepath.Join(root, filepath.FromSlash(file))] = path
 	}
 
 	overlay, err := json.Marshal(map[string]any{"Replace": replaced})
@@ -171,16 +187,13 @@ func TestServerReplacesItsDatabaseSafely(t *testing.T) {
 		program += ".exe"
 	}
 
-	const addition = "-- +goose Up\nCREATE TABLE update_trial (id int);\n"
-	const fault = "-- +goose Up\nSELECT 1 / 0;\n"
-
 	seed := t.TempDir()
 
 	build(t, filepath.Join(seed, program), runtime.GOOS, "runtime-server", older, nil)
 
 	for version, migrations := range map[string]map[string]string{
-		newer: {"90001_trial.sql": addition},
-		wrong: {"90001_trial.sql": addition, "90002_fault.sql": fault},
+		newer: {trialMigration: addition},
+		wrong: {trialMigration: addition, faultMigration: failure},
 	} {
 		path := filepath.Join(t.TempDir(), program)
 

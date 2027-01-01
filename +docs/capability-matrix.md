@@ -221,7 +221,7 @@ neither fits, these are the choices for the console, files, and hosting:
 | Themes | `P2:routes/api-admin.php` | **Excluded** | Presentation for hosting resellers, with a maintenance cost on every interface change |
 | Translated interface | `LP:lang/en/activity.php` | **Excluded** | Reconsider when the interface text is stable |
 | Health checks | `LP:app/Checks` | **Planned** | Pelican only. [12](../ROADMAP.md#12-telemetry-and-external-automation) |
-| Update the panel and daemon | `LW:cmd/selfupdate.go` | **Partial** | Signed releases, restoration after a failure, and agents in batches, as [runtime-updates.md](runtime-updates.md) defines. Not yet run with a published release. The updater and the CLI are updated by hand. `internal/updater/release_test.go` |
+| Update the panel and daemon | `LW:cmd/selfupdate.go` | **Partial** | Signed releases, restoration after a failure, and agents in batches, as [runtime-updates.md](runtime-updates.md) defines. Not yet run with a published release. The updater and the CLI are updated by hand. `internal/updater/release_test.go`, `internal/updater/compose_test.go` |
 | Usage telemetry sent to the project | `P2:app/Actions/Telemetry/SendTelemetry.php` | **Excluded** | A self-hosted installation sends nothing about itself. It only reads the list of releases from GitHub |
 
 ## Required additions
