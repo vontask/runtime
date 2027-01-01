@@ -174,6 +174,9 @@ Above each placed part is a line showing the plugin name and version, **Experime
 link to the activation page. A part does not appear for a **Degraded** or **Inactive** activation, in safe mode, or
 while extensions are switched off for the installation. A frame that does not become ready within five seconds is
 replaced by an error card with a link to the plugin's management page, and the surrounding page continues to work.
+Because a dashboard part runs in a frame that allows scripts only, the browser blocks native form submission inside it.
+Plugin authors should use a `type="button"` control with a click handler, or the equivalent keyboard action, and send
+the request through the dashboard bridge instead of a `<form>` submit handler.
 
 ### Review permissions and outbound hosts
 

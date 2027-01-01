@@ -141,6 +141,11 @@ read or change the dashboard's session, cookies, storage, or DOM, and the dashbo
 so the frame cannot navigate itself to another origin. Its navigation is also limited to paths inside the dashboard.
 The frame receives only validated bridge messages and one server endpoint for its activation.
 
+Because the frame is sandboxed with `allow-scripts` alone, the browser blocks native form submission. Do not use a
+`<form>` submit button or submit handler in a dashboard part. Use a `type="button"` control and handle its click event,
+or the equivalent keyboard activation, then send the action through the bridge with `client.backend`, `client.api`, or
+`client.request`.
+
 The built dashboard SDK is one ES module, `dist/runtime-extension.js`, with an optional stylesheet
 `dist/runtime-extension.css`. Copy both into the plugin's dashboard folder beside the part's HTML and module script, as
 the examples and scaffold do:
