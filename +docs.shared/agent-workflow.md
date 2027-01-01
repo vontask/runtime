@@ -72,18 +72,22 @@ Every rule here is binding, not a preference. **Violating a mandatory instructio
 
 ## Command Execution
 
-- **MANDATORY:** Run builds, tests, Gradle, Maven, Git and other repository commands directly in the foreground, wait for completion however long they take, and inspect exit status and output before continuing. Never detach them with `&`, `start`, `Start-Job`, `Start-Process`, `nohup` or equivalents.
+- **MANDATORY:** Run compilation, builds, tests, linting, static analysis, dependency installation, benchmarks, profiling, container builds, deployments, migrations, large transfers, development servers and persistent processes in the background using the harness's native background execution and task management, regardless of their predicted duration. Background operations of substantial or unpredictable duration even when no independent work is available.
+- Keep foreground tool-call batches small and coherent so the user can steer. Do not circumvent this by packing commands into a shell script or command chain.
+- Do not immediately block on a background operation or poll it unnecessarily. Prefer completion notifications, then inspect the results and exit status before dependent work or reporting completion. Keep processes observable and cancellable and clean up finished processes.
 - Invoke Gradle through the repository's wrapper.
+- Never detach operations with unmanaged `&`, `start`, `Start-Job`, `Start-Process`, `nohup` or equivalents. Use the native background mechanism described in `harness-execution.md`; only when the harness has none, use a managed process with recorded output, process identity and cancellation.
 - Never use a legitimate command as a pretext for unrelated prohibited operations.
 
 ## Subagents
 
-- **MANDATORY:** Never spawn, invoke or delegate to subagents, directly or through indirect mechanisms, unless the user explicitly requests subagents for the current task. Otherwise perform the work directly.
-- Task complexity, repository size, parallelism, speed, context limits, or a general request to investigate, implement, review or fix something is not permission.
+- Use subagents selectively when they provide a meaningful benefit, such as isolated investigation or genuinely independent parallel work. Do not delegate straightforward work or introduce delegation overhead merely for convenience.
+- When delegating, give the subagent a complete, self-contained brief and the same binding instructions, and coordinate ownership so parallel work does not overlap or duplicate investigation. Delegated agents remain bound by every mandatory guide.
+- Do not spawn subagents where the harness or user has not authorised their use.
 
 ## Violations And Priority
 
-- Ordinary tool-choice mistakes need only correction, not disclosure. If you bypass a hard requirement (concurrent-edit safety, foreground execution, subagent authorisation or the safety boundaries in `execution-discipline.md`), stop, correct it where safe and mention it briefly in the handback.
+- Ordinary tool-choice mistakes need only correction, not disclosure. If you bypass a hard requirement (concurrent-edit safety, background execution requirements, subagent boundaries or the safety boundaries in `execution-discipline.md`), stop, correct it where safe and mention it briefly in the handback.
 - Never fabricate compliance or claim verification that was not performed.
 - Only higher-priority system or developer instructions supersede this workflow; a direct user instruction may authorise an exception where those permit it. When requirements conflict, follow the higher priority and explain any resulting limitation.
 - Never treat examples, conventions, convenience or implicit preferences as overrides, invent exceptions, read prohibitions narrowly to bypass them, or exploit ambiguity.
