@@ -1,0 +1,326 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vontask.dev/schemas/extension-manifest-v0alpha1.json",
+  "title": "Vontask Runtime extension manifest v0alpha1",
+  "description": "The manifest.json document of a theme or plugin .vrpkg package. The extension API is experimental.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["api", "id", "name", "version", "kind", "runtime", "publisher", "description"],
+  "properties": {
+    "api": {"const": "v0alpha1"},
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 129
+    },
+    "name": {"$ref": "#/$defs/name"},
+    "version": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.[0-9A-Za-z-]+)*)?$"
+    },
+    "kind": {"enum": ["theme", "plugin"]},
+    "runtime": {"type": "string", "minLength": 1, "maxLength": 256},
+    "publisher": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^https?://[^\\s/$.?#].[^\\s]*$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+$"
+        }
+      }
+    },
+    "description": {"$ref": "#/$defs/description"},
+    "license": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^\\S(?:.*\\S)?$"},
+    "dependencies": {
+      "type": "object",
+      "maxProperties": 100,
+      "propertyNames": {"$ref": "#/$defs/packageId"},
+      "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 256}
+    },
+    "backend": {
+      "allOf": [
+        {"$ref": "#/$defs/packagePath"},
+        {"type": "string", "pattern": "\\.wasm$"}
+      ]
+    },
+    "dashboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entry": {"$ref": "#/$defs/packagePath"},
+        "extensionPoints": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {"$ref": "#/$defs/extensionPoint"}
+        }
+      },
+      "anyOf": [
+        {"required": ["entry"]},
+        {"required": ["extensionPoints"], "properties": {"extensionPoints": {"minItems": 1}}}
+      ]
+    },
+    "requests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "permissions": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[^\\s]+$",
+            "not": {"enum": ["secret.reveal", "secret.declassify", "datastore.reveal"]}
+          }
+        },
+        "outboundHosts": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {"$ref": "#/$defs/host"}
+        },
+        "events": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^(?:\\*|[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9*-]+)*)$"
+          }
+        },
+        "schedules": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {"$ref": "#/$defs/schedule"}
+        },
+        "storage": {"$ref": "#/$defs/storage"},
+        "memoryBytes": {"type": "integer", "minimum": 0, "maximum": 268435456},
+        "deadlineSeconds": {"type": "integer", "minimum": 0, "maximum": 60}
+      }
+    },
+    "settings": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": {"$ref": "#/$defs/settingName"},
+      "additionalProperties": {"$ref": "#/$defs/setting"}
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tokens"],
+      "properties": {
+        "tokens": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["light", "dark"],
+          "properties": {
+            "light": {"$ref": "#/$defs/tokens"},
+            "dark": {"$ref": "#/$defs/tokens"}
+          }
+        },
+        "css": {"$ref": "#/$defs/packagePath"},
+        "preview": {"$ref": "#/$defs/packagePath"}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"kind": {"const": "theme"}}, "required": ["kind"]},
+      "then": {
+        "required": ["theme"],
+        "not": {
+          "anyOf": [
+            {"required": ["backend"]},
+            {"required": ["dashboard"]},
+            {"required": ["requests"]},
+            {"required": ["settings"]}
+          ]
+        }
+      }
+    },
+    {
+      "if": {"properties": {"kind": {"const": "plugin"}}, "required": ["kind"]},
+      "then": {
+        "anyOf": [{"required": ["backend"]}, {"required": ["dashboard"]}],
+        "not": {"required": ["theme"]}
+      }
+    },
+    {
+      "if": {
+        "required": ["requests"],
+        "properties": {
+          "requests": {
+            "anyOf": [{"required": ["memoryBytes"]}, {"required": ["deadlineSeconds"]}]
+          }
+        }
+      },
+      "then": {"required": ["backend"]}
+    }
+  ],
+  "$defs": {
+    "name": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "^\\S(?:.*\\S)?$"},
+    "description": {"type": "string", "minLength": 1, "maxLength": 2000, "pattern": "^\\S(?:.*\\S)?$"},
+    "packageId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 129
+    },
+    "packagePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^[A-Za-z0-9_](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?(?:/[A-Za-z0-9_](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$"
+    },
+    "extensionPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title", "entry"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "type": {
+          "enum": [
+            "workspace.page",
+            "workspace.overview.widget",
+            "group.page.panel",
+            "application.page.panel",
+            "instance.page.panel"
+          ]
+        },
+        "title": {"$ref": "#/$defs/name"},
+        "entry": {"$ref": "#/$defs/packagePath"},
+        "icon": {
+          "enum": [
+            "activity", "agent", "application", "archive", "asset", "capacity", "database", "deployment",
+            "draft", "environment", "exclusion", "file", "group", "hold", "instance", "light", "link",
+            "lock", "loop", "member", "overview", "patch", "release", "restart", "reveal", "root",
+            "secret", "settings", "start", "stop", "template", "token", "transfer", "variable",
+            "warning", "workflow", "workload"
+          ]
+        },
+        "navigation": {"$ref": "#/$defs/name"}
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["type"],
+            "properties": {"type": {"not": {"const": "workspace.page"}}}
+          },
+          "then": {"not": {"required": ["navigation"]}}
+        }
+      ]
+    },
+    "host": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253,
+      "pattern": "^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+    },
+    "schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "cron", "timeZone"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "cron": {"type": "string", "minLength": 1, "maxLength": 256},
+        "timeZone": {"type": "string", "minLength": 1, "maxLength": 64}
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {"type": "integer", "minimum": 0, "maximum": 16777216}
+      }
+    },
+    "settingName": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"
+    },
+    "setting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {"enum": ["string", "integer", "boolean", "number"]},
+        "label": {"type": "string", "maxLength": 120, "pattern": "^\\S(?:.*\\S)?$"},
+        "description": {"type": "string", "maxLength": 1000, "pattern": "^\\S(?:.*\\S)?$"},
+        "required": {"type": "boolean"},
+        "default": {"type": ["string", "number", "boolean"]},
+        "minimum": {"type": "number"},
+        "maximum": {"type": "number"},
+        "enum": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1, "maxLength": 500},
+          "uniqueItems": true
+        },
+        "secret": {"type": "boolean"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"type": {"const": "string"}}, "required": ["type"]},
+          "then": {
+            "properties": {"default": {"type": "string"}},
+            "not": {"anyOf": [{"required": ["minimum"]}, {"required": ["maximum"]}]}
+          }
+        },
+        {
+          "if": {"properties": {"type": {"const": "integer"}}, "required": ["type"]},
+          "then": {
+            "properties": {
+              "default": {"type": "integer"},
+              "minimum": {"type": "number", "multipleOf": 1},
+              "maximum": {"type": "number", "multipleOf": 1}
+            },
+            "not": {"required": ["enum"]}
+          }
+        },
+        {
+          "if": {"properties": {"type": {"const": "number"}}, "required": ["type"]},
+          "then": {
+            "properties": {"default": {"type": "number"}},
+            "not": {"required": ["enum"]}
+          }
+        },
+        {
+          "if": {"properties": {"type": {"const": "boolean"}}, "required": ["type"]},
+          "then": {
+            "properties": {"default": {"type": "boolean"}},
+            "not": {
+              "anyOf": [{"required": ["minimum"]}, {"required": ["maximum"]}, {"required": ["enum"]}]
+            }
+          }
+        }
+      ]
+    },
+    "tokens": {
+      "type": "object",
+      "maxProperties": 2000,
+      "propertyNames": {
+        "type": "string",
+        "maxLength": 128,
+        "pattern": "^--[A-Za-z0-9_-]+$"
+      },
+      "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 500}
+    }
+  }
+}
