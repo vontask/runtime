@@ -301,14 +301,15 @@ func (handler *Handler) PutBackupPolicySchedule(
 		} else {
 			id = existing.ID
 			action = "backup.schedule_updated"
+			author := access.Current(ctx)
 			const update = `
 				UPDATE backup_schedules SET cron = $3, time_zone = $4, enabled = $5, missed_run = $6, overlap = $7,
-					next_run_at = $8, updated_at = $9
+					next_run_at = $8, updated_at = $9, author_kind = $10, author_id = $11, author_name = $12
 				WHERE workspace_id = $1 AND id = $2`
 
 			if _, err := tx.Exec(
 				ctx, update, workspace, id, body.Cron, body.TimeZone, enabled, string(missedRun), string(overlap),
-				next, now,
+				next, now, author.Kind, author.ID, author.Name,
 			); err != nil {
 				return err
 			}

@@ -110,6 +110,15 @@ type excerpt struct {
 	contextual
 
 	io.Seeker
+
+	file interface{ Stat() (fs.FileInfo, error) }
+}
+
+// altered reports whether the file no longer matches what was listed of it.
+func (subject excerpt) altered(listed PackedFile) bool {
+	info, err := subject.file.Stat()
+
+	return err != nil || info.Size() != listed.Size || !info.ModTime().Equal(listed.ModifiedAt)
 }
 
 func newPacker(name string, writer io.Writer) (packer, error) {
@@ -342,7 +351,9 @@ func (collection *collection) include(parent *os.Root, name string, label string
 
 	content := io.NewSectionReader(file, 0, info.Size())
 
-	return collection.packer.add(archiveName, info, excerpt{contextual{collection.ctx, content}, content}, listed)
+	source := excerpt{contextual: contextual{collection.ctx, content}, Seeker: content, file: file}
+
+	return collection.packer.add(archiveName, info, source, listed)
 }
 
 // excluded reports whether a path matches one of the collection's patterns. A pattern naming a folder excludes

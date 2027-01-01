@@ -181,10 +181,10 @@ func (handler *Handler) fireSchedule(
 	}
 
 	author := access.Principal{
-		Kind: policy.AuthorKind, ID: policy.AuthorID, Name: policy.AuthorName,
+		Kind: item.AuthorKind, ID: item.AuthorID, Name: item.AuthorName,
 	}
 
-	if policy.AuthorKind == access.KindToken {
+	if item.AuthorKind == access.KindToken {
 		author.Workspace = item.Workspace
 	}
 
@@ -632,6 +632,15 @@ func (handler *Handler) processOccurrence(ctx context.Context, run *scheduleRunR
 	if err != nil {
 		code := failureCode(err)
 
+		// The workspace has too many unfinished backups. The occurrence waits for its turn instead of being lost.
+		if code == "backup_limit" {
+			_, err := handler.pool.Exec(ctx, `
+				UPDATE backup_schedule_runs SET claimed_until = clock_timestamp() + $3::interval, updated_at = now()
+				WHERE workspace_id = $1 AND id = $2 AND state = 'running'`, run.Workspace, run.ID, batchClaim)
+
+			return err
+		}
+
 		state := "failed"
 
 		if code == "policy_inactive" || code == "instance_held" {
@@ -666,7 +675,7 @@ func ensureAuthorActive(
 	}
 
 	if !active {
-		return fault.Forbidden("The schedule author's token has been revoked or has expired.")
+		return fault.Forbidden("The author's token has been revoked or has expired.")
 	}
 
 	return nil

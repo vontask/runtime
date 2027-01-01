@@ -58,26 +58,31 @@ the same row, operation results, and transfer state as the first attempt, so res
 A relocation never lets two machines run the same instance.
 
 1. The request requires the source instance to be placed, reachable, not removed, and free of other open operations.
+   An unfinished restore refuses it with `instance_busy`, an administrative hold with `instance_held`, and an instance
+   that Pterodactyl or Pelican runs with `provider_unsupported`, because its files belong to the panel. A relocation
+   keeps the instance's release, so it refuses a different `releaseId`.
 2. In `copying`, the source agent surveys and packs the live files and every volume while the source keeps running
    and writable. The destination receives and verifies the stream into its own staging directory for this job. It
    does not place the staging directory into the destination instance paths yet. Changes after or during this pass
    are not authority for the destination.
-3. When the initial pass is verified, the server enters `stopping`, sets the instance's desired state to stopped and
-   queues an ordinary `stop` operation with `quiesce` on the source agent. The agent records a durable `held` mark
-   before stopping, so a restart cannot start the application and file sessions cannot write it. From this moment
-   until the switch, commands, deployments, removals, and file changes for the instance fail with `instance_moving`
-   or `instance_busy`. Only after the stop operation succeeds does `settling` begin.
+3. When the initial pass is verified, the server checks holds and the destination's capacity again and waits for work
+   that is still open on the instance. Only then does it read the instance's release and whether it runs, so a
+   deployment finished during the copy is not undone by the move. It then enters `stopping`, sets the instance's desired
+   state to stopped and queues an ordinary `stop` operation with `quiesce` on the source agent. The agent records a
+   durable `held` mark before stopping, so a restart cannot start the application and file sessions cannot write it.
+   From this moment until the switch, commands, deployments, removals, and file changes for the instance fail with
+   `instance_moving` or `instance_busy`. Only after the stop operation succeeds does `settling` begin.
 4. In `settling`, the server creates the final transfer with a deadline, 30 minutes by default and configurable with
    `RUNTIME_SETTLE_TIMEOUT`. The source lists everything anew, reuses content already verified by the destination,
    and carries only changed, new, or missing files. The destination applies changes inside the same staging tree,
    deletes entries absent from the final list only within that tree, restores modes and times, verifies every file
    and the complete manifest, and only then may commit. The final transfer has priority over earlier passes, and no
    new operation is created for the source.
-5. After the verified final pass is complete, one transaction checks that the instance is still on the source agent
-   at the same placement, checks the destination's capacity, changes the assignment to the destination and raises the
-   placement generation. It creates the deployment operation at the new generation, copies the verified list digest,
-   entry count, and byte count into the record and audit log, and records one `moved_data` row for the old placement.
-   No other transaction can observe the instance owned by both.
+5. After the verified final pass is complete, one transaction checks that the instance is still on the source agent at
+   the same placement, is not held, and has no other open work, checks the destination's capacity, changes the
+   assignment to the destination and raises the placement generation. It creates the deployment operation at the new
+   generation, copies the verified list digest, entry count, and byte count into the record and audit log, and records
+   one `moved_data` row for the old placement. No other transaction can observe the instance owned by both.
 6. The old agent learns of the new generation in its next report verdict. The fence carries `retain` for a
    relocation: the agent stops the application, records that it is fenced, and sets the old files and volumes aside
    under `moved/<instance>/<old placement>/`. It can never start or change that instance again without an operation
@@ -87,7 +92,8 @@ A relocation never lets two machines run the same instance.
 
 Cancelling before the switch returns the source. The server cancels the active transfer, ends queued work, and if the
 stop had been queued, restores `desired_running` and queues a `start` operation at the unchanged source placement. A
-start clears the durable hold. Cancelling during the initial pass before any stop leaves the running source alone and
+start clears the durable hold. An instance that an administrative hold reached meanwhile returns without that start and
+stays stopped. Cancelling during the initial pass before any stop leaves the running source alone and
 creates no extra start. Cancelling after the switch is refused with `migration_switched`. The source is usable again.
 
 ## Transfer passes and the bounded first implementation
@@ -123,12 +129,13 @@ Each relocation uses two passes of the same tree job, named by the migration ID.
   cancels the final transfer, marks the migration failed with `settling_timeout` or the transfer's code, clears the
   source stop desire, and queues a start at the unchanged source placement. The destination never receives the
   placement generation, and any staged data at the destination is not live.
-- **One writer and placement.** Staging stays under the destination agent's transfer directory. Only a successful
-  final pass (or a successful clone pass) commits by renaming the staged `files` directory and each staged volume into
-  the destination instance paths, under the transfer's placement permission and before the destination starts. A
-  destination that already holds files or a volume for the instance fails with `destination_exists` instead of
-  overwriting them. The split between initial staging and final commit prevents the destination from writing live
-  instance paths while the source still runs.
+- **One writer and placement.** Staging stays under the destination agent's transfer directory. Only a successful final
+  pass (or a successful clone pass) commits by renaming the staged `files` directory and each staged volume into the
+  destination instance paths, under the transfer's placement permission and before the destination starts. A destination
+  that already holds files or a volume for the instance fails with `destination_exists` instead of overwriting them.
+  Data that an abandoned move of the same instance placed there is the exception: a marker beside it records that no
+  deployment has adopted it, and a later move may replace it. The split between initial staging and final commit
+  prevents the destination from writing live instance paths while the source still runs.
 - **Resume and source_changed.** The packed stream for each pass is written under a temporary name and renamed only
   when complete. The transfer core resumes parts after a client, server, or agent restart. A restarted source agent
   reuses the finished spool and its manifest for the job; a restarted destination resumes its received stream and
@@ -166,7 +173,9 @@ machine cannot collide with or overwrite them.
   `moved/<instance>/<placement>/` of the placement that ended, never live data. Repeating a request while its erasure
   is open returns the same operation. The erasure operation is still an ordinary operation with a lease, attempt,
   results and evidence; it differs only in not requiring the instance to remain assigned to that agent, because a
-  relocation has already moved it away.
+  relocation has already moved it away. While the agent has not yet set the placement aside, the erasure fails with
+  `moved_data_unsettled`, and the retention rule tries again after 15 seconds. It repeats any other
+  failed erasure after five minutes.
 - **Retention rule.** A workspace can set one whole number of days, from 1 to 3650, in `moved_data_retention`.
   There is no rule by default and no data expires automatically on the agent. The period counts from `accepted_at`
   of the move, so data of a move that was never accepted is never deleted by a rule. `GET` and `PUT`
@@ -190,6 +199,9 @@ quiesce or snapshot yet.
   reservations, and placement 1 on the destination agent. The target's replica count rises by one so the reconciler
   treats the clone as a replica; while a clone is open its destination deployment is held back from ordinary
   reconciliation until the copy is complete.
+- Another `releaseId` must be a release of the same application and environment, and the caller needs the permission
+  and approval that deploying it would need.
+- A hold that reaches the clone before its deployment fails the clone with `instance_held`.
 - The source's `desired_running` decides by default whether the clone should start; `targetRunning` overrides it.
 - Once the verified copy is placed, the server queues an ordinary `deploy` operation for the clone at its
   destination. The clone reaches `accepted` when that deployment succeeds. Its completion audit record names both
@@ -208,7 +220,8 @@ quiesce or snapshot yet.
 | Source cannot be stopped or stop operation fails | `failed` with the operation's code; a start operation is queued if the source should run | Source becomes usable at its unchanged placement; the durable hold is cleared by the start |
 | Final pass fails, is cancelled, or exceeds the settling deadline | `failed` with the transfer's code or `settling_timeout`; the final transfer is cancelled and staged destination data is not live; source is restarted when it should run | Source is usable at its unchanged placement; no split ownership |
 | Server restarts during any step | The open row is advanced again from operation, transfer, and held state | The source stays stopped while settling if it was already stopped; the final pass resumes from its transfer state and eventually succeeds or returns it |
-| Destination capacity is insufficient at switch | `failed` before any switch; source is restarted | Source is usable; no split ownership |
+| Destination capacity is insufficient | `failed` with `insufficient_capacity`, before the source stops where that is already known, otherwise before the switch | Source keeps running or is restarted; no split ownership |
+| A hold reaches the instance before the switch | `failed` with `instance_held` | Source keeps its placement and stays stopped until the hold is released |
 | Switch transaction fails | Rolled back completely; same as a failed final pass | Source is usable |
 | Destination deployment fails after switch | `failed`; the instance belongs to the destination and stays stopped there; data at the source is retained | Destination data was copied; move it back with another relocation, or remove and recreate from a backup. The source's retained data is not live |
 | Destination finishes starting | `started` for a relocation until accepted; `accepted` for a clone | Source retains its old data until deleted or the retention rule deletes it |
@@ -254,10 +267,8 @@ agent IDs, never file contents or secrets. The transfer's own audit records foll
   retention rule is a workspace setting. A relocation or clone is authorised per instance; belonging to a group or
   workspace gives nobody permission by itself.
 - **Policies.** The only shared policy added here is the optional moved-data retention rule. It is a workspace
-  setting, not a per-group policy; there is no exemption model yet because there is no policy object yet. Holds and
-  protection from deletion that apply to an instance should refuse a relocation request; the current implementation
-  checks open operations, placement, and capacity, and does not yet consult future hold policies. This is a gap to
-  close when holds exist.
+  setting, not a per-group policy; there is no exemption model yet because there is no policy object yet.
+  [Administrative holds](administrative-holds.md) refuse a request and end an open move before its switch.
 - **Counts.** Moved data totals are shown per entry and summed by the dashboard where shown; unknown sizes stay
   "not measured" and are never counted as zero. Migrations are counted per state for the records the caller can see.
 - **Filters and indexes.** `GET /instance-migrations` filters by instance, kind, state, and cursor; the indexes

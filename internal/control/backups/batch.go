@@ -302,6 +302,7 @@ func (handler *Handler) preflightTarget(
 
 	return access.Require(ctx, handler.pool, access.Request{
 		Workspace: workspace, Permission: permission, Scope: item.Application, Environment: &item.Environment,
+		Instance: item.ID,
 	})
 }
 
@@ -369,33 +370,60 @@ func (handler *Handler) getBatch(ctx context.Context, workspace, id uuid.UUID) (
 		return nil, err
 	}
 
-	if err := access.Require(ctx, handler.pool, access.Request{
-		Workspace: workspace, Permission: access.BackupRead, Scope: uuid.Nil,
-	}); err != nil {
-		// A caller with a grant on any target may see the batch if it can read the batch's workspace view.
-		if !isCode(err, "forbidden") && !isCode(err, "not_found") {
-			return nil, err
+	// A caller sees the targets they may read, and no others.
+	visible := make([]BatchItem, 0, len(batch.Items))
+	readable := map[[2]uuid.UUID]bool{}
+
+	for _, item := range batch.Items {
+		place := [2]uuid.UUID{item.Application, item.Environment}
+		allowed, known := readable[place]
+
+		if !known {
+			if allowed, err = handler.readsItem(ctx, workspace, item, uuid.Nil); err != nil {
+				return nil, err
+			}
+
+			readable[place] = allowed
 		}
 
-		// Fall back to checking any item they can read.
-		visible := false
-
-		for _, item := range batch.Items {
-			if access.Require(ctx, handler.pool, access.Request{
-				Workspace: workspace, Permission: access.BackupRead, Scope: item.Application, Environment: &item.Environment,
-			}) == nil {
-				visible = true
-
-				break
+		if !allowed {
+			if allowed, err = handler.readsItem(ctx, workspace, item, item.InstanceID); err != nil {
+				return nil, err
 			}
 		}
 
-		if !visible {
-			return nil, err
+		if allowed {
+			visible = append(visible, item)
 		}
 	}
 
+	if len(visible) == 0 {
+		return nil, fault.Missing("backup batch")
+	}
+
+	batch.Items = visible
+
 	return batch, nil
+}
+
+// readsItem reports whether the caller may read one target, through its application or, when an instance is named,
+// through that instance alone.
+func (handler *Handler) readsItem(
+	ctx context.Context,
+	workspace uuid.UUID,
+	item BatchItem,
+	instance uuid.UUID,
+) (bool, error) {
+	err := access.Require(ctx, handler.pool, access.Request{
+		Workspace: workspace, Permission: access.BackupRead, Scope: item.Application,
+		Environment: &item.Environment, Instance: instance,
+	})
+
+	if isCode(err, "forbidden") || isCode(err, "not_found") {
+		return false, nil
+	}
+
+	return err == nil, err
 }
 
 func (handler *Handler) listBatches(ctx context.Context, workspace uuid.UUID) ([]*Batch, error) {
@@ -427,8 +455,13 @@ func (handler *Handler) listBatches(ctx context.Context, workspace uuid.UUID) ([
 	return out, nil
 }
 
+// retryBatch runs the unfinished targets again in the caller's name, so the caller needs the permission at each of them.
 func (handler *Handler) retryBatch(ctx context.Context, workspace, id uuid.UUID) (*Batch, error) {
-	batch, err := handler.getBatch(ctx, workspace, id)
+	if _, err := handler.getBatch(ctx, workspace, id); err != nil {
+		return nil, err
+	}
+
+	batch, err := handler.loadBatch(ctx, handler.pool, workspace, id)
 
 	if err != nil {
 		return nil, err
@@ -440,21 +473,34 @@ func (handler *Handler) retryBatch(ctx context.Context, workspace, id uuid.UUID)
 		permission = access.BackupRestore
 	}
 
-	if err := access.Anywhere(ctx, handler.pool, workspace, permission); err != nil {
-		return nil, err
+	for _, item := range batch.Items {
+		if item.State == "succeeded" || item.State == "skipped" {
+			continue
+		}
+
+		if err := access.Require(ctx, handler.pool, access.Request{
+			Workspace: workspace, Permission: permission, Scope: item.Application, Environment: &item.Environment,
+			Instance: item.InstanceID,
+		}); err != nil {
+			return nil, err
+		}
 	}
+
+	author := access.Current(ctx)
 
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
-			UPDATE backup_batch_items SET state = 'pending', code = NULL, message = NULL, updated_at = now()
+			UPDATE backup_batch_items SET state = 'pending', code = NULL, message = NULL, backup_id = NULL,
+				restore_id = NULL, updated_at = now()
 			WHERE workspace_id = $1 AND batch_id = $2 AND state IN ('failed', 'refused', 'cancelled')`,
 			workspace, id); err != nil {
 			return err
 		}
 
 		if _, err := tx.Exec(ctx, `
-			UPDATE backup_batches SET state = 'running', finished_at = NULL, claimed_until = NULL
-			WHERE workspace_id = $1 AND id = $2`, workspace, id); err != nil {
+			UPDATE backup_batches SET state = 'running', finished_at = NULL, claimed_until = NULL,
+				author_kind = $3, author_id = $4, author_name = $5
+			WHERE workspace_id = $1 AND id = $2`, workspace, id, author.Kind, author.ID, author.Name); err != nil {
 			return err
 		}
 
@@ -469,7 +515,7 @@ func (handler *Handler) retryBatch(ctx context.Context, workspace, id uuid.UUID)
 
 	handler.wake()
 
-	return handler.loadBatch(ctx, handler.pool, workspace, id)
+	return handler.getBatch(ctx, workspace, id)
 }
 
 func (handler *Handler) progressBatches(ctx context.Context) error {
@@ -482,7 +528,7 @@ func (handler *Handler) progressBatches(ctx context.Context) error {
 				WHERE b.id = (
 					SELECT id FROM backup_batches WHERE state = 'running'
 						AND (claimed_until IS NULL OR claimed_until < clock_timestamp())
-					ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED
+					ORDER BY claimed_until NULLS FIRST, created_at LIMIT 1 FOR UPDATE SKIP LOCKED
 				)
 				RETURNING b.id, b.workspace_id`
 
@@ -530,14 +576,21 @@ func (handler *Handler) processBatch(ctx context.Context, batch *Batch) error {
 		Kind: batch.AuthorKind, ID: batch.AuthorID, Name: batch.AuthorName, Workspace: workspace,
 	})
 
+	// A long batch gives up its claim well before the claim expires, and continues after the others have had a turn.
+	deadline := time.Now().Add(batchClaim / 2)
+
 	for _, item := range batch.Items {
-		switch item.State {
-		case "pending":
-			if err := handler.startBatchItem(ctx, author, workspace, batch, item); err != nil {
+		if time.Now().After(deadline) {
+			break
+		}
+
+		switch {
+		case item.State == "running" && (item.BackupID != nil || item.RestoreID != nil):
+			if err := handler.refreshBatchItem(ctx, workspace, batch, item); err != nil {
 				return err
 			}
-		case "running":
-			if err := handler.refreshBatchItem(ctx, workspace, batch, item); err != nil {
+		case item.State == "pending" || item.State == "running":
+			if err := handler.startBatchItem(ctx, author, workspace, batch, item); err != nil {
 				return err
 			}
 		}
@@ -564,7 +617,10 @@ func (handler *Handler) processBatch(ctx context.Context, batch *Batch) error {
 	}
 
 	if open > 0 {
-		_, err = handler.pool.Exec(ctx, "UPDATE backup_batches SET claimed_until = NULL WHERE id = $1", batch.ID)
+		// The claim ends now and keeps its time, so the batch that waited longest is claimed next.
+		_, err = handler.pool.Exec(
+			ctx, "UPDATE backup_batches SET claimed_until = clock_timestamp() WHERE id = $1", batch.ID,
+		)
 
 		return err
 	}
@@ -612,61 +668,78 @@ func (handler *Handler) startBatchItem(
 		return handler.markItem(ctx, workspace, batch.ID, item.InstanceID, "skipped", "instance_removed", "")
 	}
 
-	_, err = handler.pool.Exec(ctx, `
-		UPDATE backup_batch_items SET state = 'running', updated_at = now()
-		WHERE workspace_id = $1 AND batch_id = $2 AND instance_id = $3 AND state = 'pending'`,
-		workspace, batch.ID, item.InstanceID)
-
-	if err != nil {
-		return err
+	if err := ensureAuthorActive(ctx, handler.pool, workspace, access.Current(author)); err != nil {
+		return handler.refuseItem(ctx, workspace, batch.ID, item.InstanceID, err)
 	}
 
 	switch batch.Action {
 	case "backup":
-		row, err := handler.createBackup(author, workspace, item.InstanceID, CreateBackupInput{})
-
-		if err != nil {
-			state := "failed"
-
-			if isCode(err, "forbidden") || isCode(err, "not_found") {
-				state = "refused"
-			}
-
-			return handler.markItem(ctx, workspace, batch.ID, item.InstanceID, state, codeOf(err), "")
-		}
-
-		_, err = handler.pool.Exec(ctx, `
-			UPDATE backup_batch_items SET backup_id = $4, updated_at = now()
-			WHERE workspace_id = $1 AND batch_id = $2 AND instance_id = $3`,
-			workspace, batch.ID, item.InstanceID, row.ID)
-
-		return err
+		_, err = handler.createBackup(author, workspace, item.InstanceID, CreateBackupInput{batchID: &batch.ID})
 	case "restore":
 		if batch.BackupID == nil {
 			return handler.markItem(ctx, workspace, batch.ID, item.InstanceID, "failed", "backup_missing", "")
 		}
 
-		row, err := handler.createRestore(author, workspace, *batch.BackupID, &item.InstanceID, false)
-
-		if err != nil {
-			state := "failed"
-
-			if isCode(err, "forbidden") || isCode(err, "not_found") {
-				state = "refused"
-			}
-
-			return handler.markItem(ctx, workspace, batch.ID, item.InstanceID, state, codeOf(err), "")
-		}
-
-		_, err = handler.pool.Exec(ctx, `
-			UPDATE backup_batch_items SET restore_id = $4, updated_at = now()
-			WHERE workspace_id = $1 AND batch_id = $2 AND instance_id = $3`,
-			workspace, batch.ID, item.InstanceID, row.ID)
-
-		return err
+		_, err = handler.createRestore(author, workspace, *batch.BackupID, &item.InstanceID, false, &batch.ID)
 	default:
 		return handler.markItem(ctx, workspace, batch.ID, item.InstanceID, "failed", "invalid_action", "")
 	}
+
+	if err != nil {
+		return handler.refuseItem(ctx, workspace, batch.ID, item.InstanceID, err)
+	}
+
+	return nil
+}
+
+// linkItem records the work a batch item started, in the transaction that creates the work. A server that stops
+// between the two can therefore neither lose the work nor start it twice.
+func linkItem(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace, batch, instance uuid.UUID,
+	column string,
+	work uuid.UUID,
+) error {
+	tag, err := tx.Exec(ctx, `
+		UPDATE backup_batch_items SET state = 'running', `+column+` = $4, updated_at = now()
+		WHERE workspace_id = $1 AND batch_id = $2 AND instance_id = $3 AND state IN ('pending', 'running')
+			AND backup_id IS NULL AND restore_id IS NULL`, workspace, batch, instance, work)
+
+	if err != nil {
+		return err
+	}
+
+	if tag.RowsAffected() == 0 {
+		return fault.Conflict("batch_item_started", "Another server already started this target.")
+	}
+
+	return nil
+}
+
+// refuseItem records why a target could not be started. A full workspace is no reason to fail, so the target waits.
+func (handler *Handler) refuseItem(
+	ctx context.Context,
+	workspace, batch, instance uuid.UUID,
+	cause error,
+) error {
+	if isCode(cause, "backup_limit") || isCode(cause, "batch_item_started") {
+		return nil
+	}
+
+	state := "failed"
+
+	if isCode(cause, "forbidden") || isCode(cause, "not_found") {
+		state = "refused"
+	}
+
+	_, err := handler.pool.Exec(ctx, `
+		UPDATE backup_batch_items SET state = $4, code = nullif($5, ''), message = NULL, updated_at = now()
+		WHERE workspace_id = $1 AND batch_id = $2 AND instance_id = $3 AND state IN ('pending', 'running')
+			AND backup_id IS NULL AND restore_id IS NULL`,
+		workspace, batch, instance, state, codeOf(cause))
+
+	return err
 }
 
 func (handler *Handler) refreshBatchItem(

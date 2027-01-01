@@ -26,7 +26,15 @@ const (
 
 	removalDelay = 30 * time.Second
 
+	// stopDelay is how long a held instance that could not be stopped waits for the next attempt.
+	stopDelay = time.Minute
+
 	removalCeiling = time.Hour
+
+	// erasureDelay is how long the retention rule waits after moved data could not be erased.
+	erasureDelay = 5 * time.Minute
+
+	unsettledDelay = 15 * time.Second
 )
 
 // pass brings one locked target's instances towards what is desired. It decides from what it loaded, queues its writes,
@@ -88,7 +96,11 @@ func (handler *Handler) ReconcileTargets(ctx context.Context) error {
 				WHERE i.application_id = t.application_id AND i.environment_id = t.environment_id
 					AND i.removed_at IS NULL AND (i.desired_running OR EXISTS (
 						SELECT 1 FROM operations w WHERE w.instance_id = i.id AND w.state IN ` + openStates + `
-							AND w.kind NOT IN ('stop', 'remove', 'takeover', 'erase')))
+							AND w.kind NOT IN ('stop', 'remove', 'takeover', 'erase'))
+						OR (EXISTS (SELECT 1 FROM instance_observations o
+								WHERE o.instance_id = i.id AND o.state IN ('running', 'starting'))
+							AND NOT EXISTS (SELECT 1 FROM operations w
+								WHERE w.instance_id = i.id AND w.kind = 'stop' AND w.state IN ` + openStates + `)))
 					AND EXISTS (
 						SELECT 1 FROM administrative_holds h
 						WHERE h.workspace_id = i.workspace_id AND h.released_at IS NULL
@@ -336,7 +348,9 @@ func (pass *pass) holds(ctx context.Context) error {
 		}
 
 		hasStop := slices.ContainsFunc(item.open, func(errand errand) bool { return errand.kind == protocol.KindStop })
-		if !hasStop && item.agent != nil && !item.severed && (wasRunning || item.observedRunning) {
+		waiting := item.unstopped != nil && pass.now.Before(item.unstopped.Add(stopDelay))
+
+		if !hasStop && !waiting && item.agent != nil && !item.severed && (wasRunning || item.observedRunning) {
 			if err := pass.enqueue(ctx, item, protocol.KindStop, nil, nil); err != nil {
 				return err
 			}
@@ -553,7 +567,8 @@ func (item *replica) retry() time.Time {
 	return item.failed.Add(min(delay, removalCeiling))
 }
 
-// enqueue adds an operation behind any that is still open for the instance.
+// enqueue adds an operation behind any that is still open for the instance. It adds nothing while the instance moves
+// between machines, so callers must not rely on an open operation afterwards.
 func (pass *pass) enqueue(
 	ctx context.Context,
 	item *replica,
@@ -818,6 +833,16 @@ func (pass *pass) converge(ctx context.Context) error {
 				pass.queue(aim, item.id, active)
 			}
 
+			continue
+		}
+
+		moving, err := movingMigration(ctx, pass.tx, item.id)
+
+		if err != nil {
+			return err
+		}
+
+		if moving {
 			continue
 		}
 

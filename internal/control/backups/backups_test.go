@@ -708,3 +708,70 @@ func TestRetentionKeepsNewestAndProtected(t *testing.T) {
 		t.Fatalf("newest backup was removed: %d", response.Status)
 	}
 }
+
+func TestBackupBatchRecoversAndRetriesAsCaller(t *testing.T) {
+	s := startSite(t)
+	token := controltest.Expect[generated.TokenCreated](t, s.root, 201, "POST", s.prefix+"/tokens",
+		object{"name": "nightly"})
+
+	member := controltest.Expect[generated.Member](t, s.root, 201, "POST", s.prefix+"/members",
+		object{"email": "viewer@example.com", "name": "Viewer", "password": controltest.Password})
+	s.expect(201, "POST", "/grants",
+		object{"subjectId": member.UserID, "subjectKind": "user", "role": "viewer", "scopeId": s.scope})
+	outsider := s.Enter(t, "viewer@example.com")
+
+	// Hold the batch while its author's token ends and a stopped server leaves the item running without a backup.
+	batch := uuid.New()
+
+	if _, err := s.Pool.Exec(s.Context(), `
+		INSERT INTO backup_batches (id, workspace_id, action, author_kind, author_id, author_name, claimed_until)
+		VALUES ($1, $2, 'backup', 'token', $3, 'nightly', now() + interval '1 hour')`,
+		batch, s.workspace, token.Token.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Pool.Exec(s.Context(), `
+		INSERT INTO backup_batch_items (batch_id, instance_id, workspace_id, position, application_id, environment_id,
+			state)
+		SELECT $1, id, workspace_id, 0, application_id, environment_id, 'running' FROM instances WHERE id = $2`,
+		batch, s.instance); err != nil {
+		t.Fatal(err)
+	}
+
+	s.expect(204, "DELETE", "/tokens/"+token.Token.ID.String(), nil)
+
+	if _, err := s.Pool.Exec(s.Context(), "UPDATE backup_batches SET claimed_until = NULL WHERE id = $1", batch); err != nil {
+		t.Fatal(err)
+	}
+
+	path := s.prefix + "/backup-batches/" + batch.String()
+
+	finish := func() generated.BackupBatch {
+		var found generated.BackupBatch
+
+		s.waitFor("batch completion", 30*time.Second, func() bool {
+			found = controltest.Expect[generated.BackupBatch](t, s.root, 200, "GET", path, nil)
+
+			return found.State != generated.BackupBatchStateRunning
+		})
+
+		return found
+	}
+
+	refused := finish()
+
+	if item := refused.Items[0]; item.State != generated.BackupBatchItemStateRefused || item.Code == nil ||
+		*item.Code != "forbidden" {
+		t.Fatalf("item of a revoked token = %+v", item)
+	}
+
+	if response := outsider.Send(t, "POST", path+"/retry", nil); response.Status != 403 && response.Status != 404 {
+		t.Fatalf("retry without the permission returned %d %s", response.Status, response.Body)
+	}
+
+	controltest.Expect[generated.BackupBatch](t, s.root, 200, "POST", path+"/retry", nil)
+
+	if done := finish(); done.Items[0].State != generated.BackupBatchItemStateSucceeded || done.Items[0].BackupID == nil {
+		t.Fatalf("retried batch = %+v", done)
+	}
+}

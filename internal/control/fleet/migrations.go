@@ -1,6 +1,7 @@
 package fleet
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -253,6 +254,24 @@ func (handler *Handler) CreateInstanceMigration(
 			return fault.Conflict("instance_busy", "The instance has an unfinished operation. Let it finish first.")
 		}
 
+		var restoring bool
+
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS (SELECT 1 FROM backup_restores WHERE workspace_id = $1 AND instance_id = $2
+				AND state IN ('staging', 'manifest', 'queued', 'restoring', 'accepting'))`,
+			workspaceID, body.InstanceID,
+		).Scan(&restoring); err != nil {
+			return fmt.Errorf("read unfinished restores: %w", err)
+		}
+
+		if restoring {
+			return fault.Conflict("instance_busy", "A backup is being restored to the instance. Let it finish first.")
+		}
+
+		if err := handler.checkMigrationHold(ctx, tx, workspaceID, body, found); err != nil {
+			return err
+		}
+
 		sourceAgent := *found.agent
 		targetAgent := body.TargetAgentID
 
@@ -283,9 +302,24 @@ func (handler *Handler) CreateInstanceMigration(
 			return fmt.Errorf("read instance: %w", err)
 		}
 
+		// The panel's own daemon keeps these files outside the directories a migration copies.
+		if provider == "pterodactyl" || provider == "pelican" {
+			return fault.Unprocessable(
+				"provider_unsupported", "Instances that a panel runs cannot be relocated or cloned yet.",
+			)
+		}
+
 		releaseID := found.release
 
-		if body.ReleaseID != nil {
+		if body.ReleaseID != nil && (releaseID == nil || *body.ReleaseID != *releaseID) {
+			if body.Kind == generated.Relocate {
+				return fault.Invalid("A relocation keeps the release of the instance. Deploy another one before or after it.")
+			}
+
+			if err := handler.admitRelease(ctx, tx, workspaceID, found, *body.ReleaseID); err != nil {
+				return err
+			}
+
 			releaseID = body.ReleaseID
 		}
 
@@ -450,6 +484,100 @@ func (handler *Handler) CreateInstanceMigration(
 	httpapi.Respond(w, r, http.StatusCreated, created)
 }
 
+// checkMigrationHold refuses a migration that a hold would stop halfway. A clone joins the application of its source,
+// so a hold on the application covers the clone as well.
+func (handler *Handler) checkMigrationHold(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	body generated.InstanceMigrationCreate,
+	found subject,
+) error {
+	now, err := handler.clock(ctx, tx)
+
+	if err != nil {
+		return err
+	}
+
+	held, err := heldAt(ctx, tx, workspace, body.InstanceID, now)
+
+	if err == nil && !held && body.Kind == generated.Clone {
+		held, err = targetHeld(ctx, tx, workspace, found.application, found.environment, now)
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if held {
+		return fault.Conflict("instance_held", holdMessage)
+	}
+
+	return nil
+}
+
+// admitRelease decides whether a clone may run another release than its source. No rollout brings that release, so it
+// must have reached this target through one before, and the gate must still allow that deployment.
+func (handler *Handler) admitRelease(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	source subject,
+	release uuid.UUID,
+) error {
+	const find = `
+		SELECT d.id FROM deployments d JOIN releases r ON r.id = d.release_id AND r.expired_at IS NULL
+		WHERE d.workspace_id = $1 AND d.application_id = $2 AND d.environment_id = $3 AND d.release_id = $4
+			AND EXISTS (SELECT 1 FROM operations o
+				WHERE o.deployment_id = d.id AND o.kind = 'deploy' AND o.state = 'succeeded')
+		ORDER BY d.id DESC LIMIT 1`
+
+	request := access.Request{
+		Workspace: workspace, Permission: access.DeploymentCreate, Scope: source.application,
+		Environment: &source.environment,
+	}
+
+	if err := requireResource(ctx, tx, request, "release"); err != nil {
+		return err
+	}
+
+	var deployment uuid.UUID
+
+	err := tx.QueryRow(ctx, find, workspace, source.application, source.environment, release).Scan(&deployment)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fault.Conflict(
+			"release_not_deployed",
+			"A clone can only run a release that was deployed to this application and environment before.",
+		)
+	}
+
+	if err != nil {
+		return fmt.Errorf("find deployment of release: %w", err)
+	}
+
+	candidate, _, _, err := loadCandidate(ctx, tx, workspace, deployment)
+
+	if err != nil {
+		return err
+	}
+
+	ruling, err := handler.judgeCandidate(ctx, tx, candidate)
+
+	if err != nil {
+		return err
+	}
+
+	if ruling.Decision != DecisionAllow {
+		return fault.New(
+			http.StatusForbidden, cmp.Or(ruling.Code, "approval_required"),
+			cmp.Or(ruling.Message, "The policy no longer allows this release. Deploy it first."),
+		)
+	}
+
+	return nil
+}
+
 func nullableID(id uuid.UUID) *uuid.UUID {
 	if id == uuid.Nil {
 		return nil
@@ -549,23 +677,8 @@ func (handler *Handler) CancelInstanceMigration(
 		}
 
 		if found.Kind == generated.Relocate {
-			if found.StopOperationID != nil && found.SourceRunning {
-				if _, err := tx.Exec(ctx,
-					"UPDATE instances SET desired_running = true WHERE id = $1 AND agent_id = $2 AND placement = $3",
-					found.InstanceID, found.SourceAgentID, found.SourcePlacement,
-				); err != nil {
-					return fmt.Errorf("restore source: %w", err)
-				}
-
-				if err := handler.queueCommandAt(ctx, tx, found, found.InstanceID, found.SourceAgentID,
-					protocol.KindStart, true, now); err != nil {
-					return err
-				}
-			} else if found.StopOperationID != nil {
-				if err := handler.queueCommandAt(ctx, tx, found, found.InstanceID, found.SourceAgentID,
-					protocol.KindStop, false, now); err != nil {
-					return err
-				}
+			if err := handler.restoreSource(ctx, tx, found, now); err != nil {
+				return err
 			}
 		} else {
 			_, err = tx.Exec(ctx, `
@@ -1019,6 +1132,17 @@ func (handler *Handler) copyingMigration(ctx context.Context, workspace, id uuid
 // stopForMigration queues the source stop after the initial pass and keeps new work off the instance until switch.
 func (handler *Handler) stopForMigration(ctx context.Context, workspace, id uuid.UUID) error {
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		found, err := readMigration(ctx, tx, workspace, id, false)
+
+		if err != nil {
+			return err
+		}
+
+		// Commands, rollouts, and restores take the same lock before they queue work.
+		if _, err := lockTarget(ctx, tx, found.targetFor(ctx, tx), false); err != nil {
+			return err
+		}
+
 		locked, err := readMigration(ctx, tx, workspace, id, true)
 
 		if err != nil || locked.State != generated.InstanceMigrationStateCopying {
@@ -1029,6 +1153,46 @@ func (handler *Handler) stopForMigration(ctx context.Context, workspace, id uuid
 
 		if err != nil {
 			return err
+		}
+
+		held, err := heldAt(ctx, tx, workspace, locked.InstanceID, now)
+
+		if err != nil {
+			return err
+		}
+
+		if held {
+			return handler.failMigration(ctx, tx, locked, "instance_held", holdMessage, false)
+		}
+
+		// Whatever somebody asked of the source during the first copy finishes before it is stopped.
+		open, err := hasOpenWork(ctx, tx, locked.InstanceID)
+
+		if err != nil || open {
+			return err
+		}
+
+		current, err := findSubject(ctx, tx, workspace, locked.InstanceID)
+
+		if err != nil {
+			return err
+		}
+
+		if current.removed || current.agent == nil || *current.agent != locked.SourceAgentID || current.release == nil {
+			return handler.failMigration(
+				ctx, tx, locked, "instance_moved", "The instance changed during the first copy.", false,
+			)
+		}
+
+		// Checking now avoids stopping the source for a machine that cannot take it.
+		if ended, err := handler.reserveAt(ctx, tx, locked); err != nil || ended {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, `
+			UPDATE instance_migrations SET release_id = $3, source_running = $4, target_running = $4
+			WHERE workspace_id = $1 AND id = $2`, workspace, id, *current.release, current.running); err != nil {
+			return fmt.Errorf("read the source again: %w", err)
 		}
 
 		operation, err := uuid.NewV7()
@@ -1067,6 +1231,20 @@ func (handler *Handler) stopForMigration(ctx context.Context, workspace, id uuid
 	})
 }
 
+func hasOpenWork(ctx context.Context, source database.Source, instance uuid.UUID) (bool, error) {
+	const statement = `
+		SELECT EXISTS (SELECT 1 FROM operations
+			WHERE instance_id = $1 AND NOT detached AND state IN ` + openStates + `)`
+
+	var open bool
+
+	if err := source.QueryRow(ctx, statement, instance).Scan(&open); err != nil {
+		return false, fmt.Errorf("read open operations: %w", err)
+	}
+
+	return open, nil
+}
+
 func (handler *Handler) startClone(ctx context.Context, workspace, id uuid.UUID) error {
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		locked, err := readMigration(ctx, tx, workspace, id, true)
@@ -1079,6 +1257,16 @@ func (handler *Handler) startClone(ctx context.Context, workspace, id uuid.UUID)
 
 		if err != nil {
 			return err
+		}
+
+		held, err := heldAt(ctx, tx, workspace, locked.TargetInstanceID, now)
+
+		if err != nil {
+			return err
+		}
+
+		if held {
+			return handler.failMigration(ctx, tx, locked, "instance_held", holdMessage, false)
 		}
 
 		operation, err := uuid.NewV7()
@@ -1220,7 +1408,30 @@ func (handler *Handler) switchMigration(ctx context.Context, workspace, id uuid.
 			return fmt.Errorf("lock source instance: %w", err)
 		}
 
-		if err := handler.reserveAt(ctx, tx, locked); err != nil {
+		held, err := heldSince(ctx, tx, workspace, locked.InstanceID, locked.StopOperationID, now)
+
+		if err != nil {
+			return err
+		}
+
+		if held {
+			return handler.failMigration(ctx, tx, locked, "instance_held", holdMessage, true)
+		}
+
+		// Work that reached the source after its last copy would be lost with the switch.
+		open, err := hasOpenWork(ctx, tx, locked.InstanceID)
+
+		if err != nil {
+			return err
+		}
+
+		if open {
+			return handler.failMigration(
+				ctx, tx, locked, "instance_busy", "The source received other work before the switch.", true,
+			)
+		}
+
+		if ended, err := handler.reserveAt(ctx, tx, locked); err != nil || ended {
 			return err
 		}
 
@@ -1310,8 +1521,9 @@ func (handler *Handler) switchMigration(ctx context.Context, workspace, id uuid.
 	})
 }
 
-// reserveAt checks that the destination agent has room for the instance's reservations.
-func (handler *Handler) reserveAt(ctx context.Context, tx pgx.Tx, found migration) error {
+// reserveAt checks that the destination agent has room for the instance's reservations. It ends the migration when it
+// has not, and reports that, so the caller stops there.
+func (handler *Handler) reserveAt(ctx context.Context, tx pgx.Tx, found migration) (bool, error) {
 	var memory, cpu, usedMemory, usedCPU int64
 
 	err := tx.QueryRow(ctx, `
@@ -1320,18 +1532,20 @@ func (handler *Handler) reserveAt(ctx context.Context, tx pgx.Tx, found migratio
 		found.WorkspaceID, found.TargetAgentID).Scan(&memory, &cpu)
 
 	if errors.Is(err, pgx.ErrNoRows) {
-		return handler.failMigration(ctx, tx, found, "agent_missing", "The destination agent is not available.", true)
+		return true, handler.failMigration(
+			ctx, tx, found, "agent_missing", "The destination agent is not available.", true,
+		)
 	}
 
 	if err != nil {
-		return fmt.Errorf("read destination capacity: %w", err)
+		return false, fmt.Errorf("read destination capacity: %w", err)
 	}
 
 	if err := tx.QueryRow(ctx, `
 		SELECT coalesce(sum(reserved_memory_bytes), 0), coalesce(sum(reserved_cpu_millis), 0)
 		FROM instances WHERE agent_id = $1 AND removed_at IS NULL AND id <> $2`,
 		found.TargetAgentID, found.InstanceID).Scan(&usedMemory, &usedCPU); err != nil {
-		return fmt.Errorf("read used capacity: %w", err)
+		return false, fmt.Errorf("read used capacity: %w", err)
 	}
 
 	var wantedMemory, wantedCPU int64
@@ -1339,15 +1553,15 @@ func (handler *Handler) reserveAt(ctx context.Context, tx pgx.Tx, found migratio
 	if err := tx.QueryRow(ctx, `
 		SELECT reserved_memory_bytes, reserved_cpu_millis FROM instances WHERE id = $1`,
 		found.InstanceID).Scan(&wantedMemory, &wantedCPU); err != nil {
-		return fmt.Errorf("read reservation: %w", err)
+		return false, fmt.Errorf("read reservation: %w", err)
 	}
 
 	if memory > 0 && usedMemory+wantedMemory > memory || cpu > 0 && usedCPU+wantedCPU > cpu {
-		return handler.failMigration(ctx, tx, found, "insufficient_capacity",
+		return true, handler.failMigration(ctx, tx, found, "insufficient_capacity",
 			"The destination machine does not have enough capacity.", true)
 	}
 
-	return nil
+	return false, nil
 }
 
 func (handler *Handler) startingMigration(ctx context.Context, workspace, id uuid.UUID) error {
@@ -1432,6 +1646,41 @@ func (handler *Handler) startingMigration(ctx context.Context, workspace, id uui
 	return nil
 }
 
+// restoreSource lifts the fence of a stopped source and returns it to the state it had. An administrative hold that
+// was placed since then wins, so the source stays stopped.
+func (handler *Handler) restoreSource(ctx context.Context, tx pgx.Tx, found migration, now time.Time) error {
+	if found.StopOperationID == nil {
+		return nil
+	}
+
+	running := found.SourceRunning
+
+	if running {
+		held, err := heldSince(ctx, tx, found.WorkspaceID, found.InstanceID, found.StopOperationID, now)
+
+		if err != nil {
+			return err
+		}
+
+		running = !held
+	}
+
+	if !running {
+		return handler.queueCommandAt(
+			ctx, tx, found, found.InstanceID, found.SourceAgentID, protocol.KindStop, false, now,
+		)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE instances SET desired_running = true
+		WHERE id = $1 AND agent_id = $2 AND placement = $3 AND removed_at IS NULL`,
+		found.InstanceID, found.SourceAgentID, found.SourcePlacement); err != nil {
+		return fmt.Errorf("restore source: %w", err)
+	}
+
+	return handler.queueCommandAt(ctx, tx, found, found.InstanceID, found.SourceAgentID, protocol.KindStart, true, now)
+}
+
 // failMigration ends a migration without success. When recoverSource is true, a relocation puts the source back as it
 // was, because the placement never switched.
 func (handler *Handler) failMigration(
@@ -1460,21 +1709,8 @@ func (handler *Handler) failMigration(
 		}
 	}
 
-	if recoverSource && found.Kind == generated.Relocate && found.SwitchedAt == nil && found.StopOperationID != nil {
-		if found.SourceRunning {
-			if _, err := tx.Exec(ctx, `
-				UPDATE instances SET desired_running = true
-				WHERE id = $1 AND agent_id = $2 AND placement = $3 AND removed_at IS NULL`,
-				found.InstanceID, found.SourceAgentID, found.SourcePlacement); err != nil {
-				return fmt.Errorf("restore source: %w", err)
-			}
-
-			if err := handler.queueCommandAt(ctx, tx, found, found.InstanceID, found.SourceAgentID,
-				protocol.KindStart, true, now); err != nil {
-				return err
-			}
-		} else if err := handler.queueCommandAt(ctx, tx, found, found.InstanceID, found.SourceAgentID,
-			protocol.KindStop, false, now); err != nil {
+	if recoverSource && found.Kind == generated.Relocate && found.SwitchedAt == nil {
+		if err := handler.restoreSource(ctx, tx, found, now); err != nil {
 			return err
 		}
 	}
@@ -1720,6 +1956,24 @@ func (handler *Handler) dueMovedData(
 	return items, nil
 }
 
+// erasureFailed reports whether the last attempt to erase moved data failed too recently to try again. An agent sets the
+// data aside within a few reports, so an erasure that came before then is repeated sooner.
+func erasureFailed(ctx context.Context, source database.Source, moved uuid.UUID, now time.Time) (bool, error) {
+	const statement = `
+		SELECT EXISTS (SELECT 1 FROM moved_data d JOIN operations o ON o.id = d.erase_operation_id
+			WHERE d.id = $1 AND o.state = 'failed'
+				AND o.finished_at > CASE o.code WHEN 'moved_data_unsettled' THEN $2::timestamptz ELSE $3 END)`
+
+	var failed bool
+
+	if err := source.QueryRow(ctx, statement, moved, now.Add(-unsettledDelay), now.Add(-erasureDelay)).
+		Scan(&failed); err != nil {
+		return false, fmt.Errorf("read failed erasure: %w", err)
+	}
+
+	return failed, nil
+}
+
 // expireMovedData queues the deletion of data of accepted moves whose retention period has ended.
 func (handler *Handler) expireMovedData(ctx context.Context) error {
 	const rules = "SELECT workspace_id, days FROM moved_data_retention"
@@ -1766,6 +2020,16 @@ func (handler *Handler) expireMovedData(ctx context.Context) error {
 
 		err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 			for _, moved := range due {
+				recent, err := erasureFailed(ctx, tx, moved.ID, now)
+
+				if err != nil {
+					return err
+				}
+
+				if recent {
+					continue
+				}
+
 				if _, err := handler.queueMovedErasure(ctx, tx, item.workspace, moved, access.System, now, false); err != nil {
 					return err
 				}

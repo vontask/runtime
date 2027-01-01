@@ -125,7 +125,7 @@ workflow backup is an ordinary backup: it is visible, protected, retained, resto
 path. A workflow step supplies a deterministic idempotency key derived from its run, step, instance, and attempt, so a
 resumed run adopts the backup it already created and never creates a second one. The step waits until the backup reaches
 `available` or `failed`, records the backup ID on its instance result, and fails with the backup's stable code when it
-fails. It runs in the workflow author's name under the workflow authorisation rules in
+fails. It runs in the run author's name under the workflow authorisation rules in
 [workflows.md](workflows.md#permission-and-governance).
 
 ## Scheduled backups
@@ -162,9 +162,11 @@ overlap rule, and next-run preview, using the same model as workflow schedules i
 - Scheduled backups use the ordinary creation path for each target instance. Their content exclusions and protection
   are the effective settings of the policies that reach the instance, their `source` is `policy`, their `policyId` is
   the schedule's policy, and their occurrence is recorded. Retention treats them like every other runtime backup.
-- Every occurrence runs in the policy author's name. If that author's token has been revoked or expired, or the author
+- Every occurrence runs in the name of whoever last changed the schedule or its policy, so an edit never borrows the
+  permissions of an earlier author. If that author's token has been revoked or expired, or the author
   has lost `backup.create` for the instance, the occurrence fails with `forbidden`; background work never gains
-  permission from the schedule or policy.
+  permission from the schedule or policy. While the workspace is at its limit of unfinished backups, an occurrence waits
+  instead of failing.
 
 ## Restoring
 
@@ -205,6 +207,14 @@ extracting again, and a completion marker prevents a second swap. Until the rest
 Accepting deletes them, the completion marker, the journal, any leftover staging for that restore, and the staged archive
 and list. If the machine lacks space while staging, the restore fails before anything is replaced; the failure is
 reported as `archive_invalid` when the archive write fails.
+
+A restore that fails after its swap began puts the original data back and starts an application that was running. If a
+deployment created the live directory again meanwhile, the original stays in its replaced directory instead of
+overwriting it. A failed restore can be accepted as well, which removes what it left on the machine; the agent refuses
+with `restore_unfinished` while the journal still describes an unfinished swap.
+
+A restore and a relocation exclude each other until the relocation has switched: the one that comes second is refused
+with `instance_moving` or `instance_busy`. A backup that makes no progress for 24 hours fails with `backup_stalled`.
 
 ## Retention
 
@@ -269,11 +279,13 @@ list or batch response records the resolved sets at the moment of the request, a
   instance's effective policies. Leaving stops it; backups already created remain with the instance and are subject to
   the remaining applicable policies. An exemption belongs to one policy and one instance and ends when the instance
   leaves, because the policy no longer applies.
-- **Bulk backup and restore.** A batch fixes its targets at creation: explicit instance IDs, a scope (workspace, group, or
-  application) resolved once, or both. Each instance is authorised by itself; a caller lacking permission for one gets a
-  `refused` item for it while the others proceed unless `allOrNothing` is set. Work runs in bounded parallel batches.
-  Every item ends `succeeded`, `failed`, `refused`, `skipped`, or `cancelled`. A failed item can be retried without
-  repeating successful ones. The batch survives restarts.
+- **Bulk backup and restore.** A batch fixes its targets at creation: explicit instance IDs, a scope (workspace, group,
+  or application) resolved once, or both. Each instance is authorised by itself; a caller lacking permission for one
+  gets a `refused` item for it while the others proceed unless `allOrNothing` is set. Running batches take turns, so one
+  that cannot finish does not delay the others. Every item ends `succeeded`, `failed`, `refused`, `skipped`, or
+  `cancelled`. A failed item can be retried without repeating successful ones. A retry runs in the caller's name and
+  needs the permission at every unfinished target. An item records its backup or restore in the transaction that creates
+  it, so the batch survives restarts. A caller sees only the targets they may read.
 - **Preview.** Before saving a policy, a preview reports the instances that gain or lose it, taking existing exemptions
   and other policies into account. Updating a policy shows the same difference.
 

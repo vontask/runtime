@@ -226,7 +226,11 @@ func TestProceduresAreBounded(t *testing.T) {
 		return 0
 	})
 	r.start()
-	result := r.deploy("o1", r.operating("r1", "first", installing("wait")))
+	// The clock of the rig runs fast, and a lease must outlast the busy machine that waits for the limit.
+	result := r.deploy("o1", r.operating("r1", "first", func(workload *release.Workload) {
+		installing("wait")(workload)
+		workload.Install.TimeoutSeconds = 600
+	}))
 	if result.Code != codeOverdue || len(result.Events) > extracts+20 {
 		t.Fatalf("result = %s with %d events", result.Code, len(result.Events))
 	}

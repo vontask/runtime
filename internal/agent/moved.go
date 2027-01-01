@@ -45,7 +45,10 @@ func (agent *Agent) retainMoved(ctx context.Context, item *instance, settled set
 	ended := settled.Placement
 	root := agent.movedRoot(item.id, ended)
 
-	if _, err := os.Stat(filepath.Join(root, "meta.json")); err == nil {
+	_, described := os.Stat(filepath.Join(root, "meta.json"))
+	_, live := os.Stat(item.directory)
+
+	if described == nil && errors.Is(live, fs.ErrNotExist) {
 		agent.ports.release(item.id)
 		agent.forget(item)
 
@@ -64,17 +67,6 @@ func (agent *Agent) retainMoved(ctx context.Context, item *instance, settled set
 		}
 
 		instanceDir := filepath.Join(root, "instance")
-
-		if _, err := os.Stat(item.directory); err == nil {
-			if err := os.RemoveAll(instanceDir); err != nil {
-				return err
-			}
-
-			if err := os.Rename(item.directory, instanceDir); err != nil {
-				return fmt.Errorf("retain instance data: %w", err)
-			}
-		}
-
 		volumesDir := filepath.Join(root, "volumes")
 		source := agent.storage(item.id)
 
@@ -89,7 +81,7 @@ func (agent *Agent) retainMoved(ctx context.Context, item *instance, settled set
 		}
 
 		meta := movedMeta{InstanceID: item.id, Placement: ended, MeasuredAt: agent.clock.Now().UTC()}
-		instanceFiles := filepath.Join(instanceDir, "files")
+		instanceFiles := filepath.Join(item.directory, "files")
 
 		if info, err := os.Stat(instanceFiles); err == nil && info.IsDir() {
 			meta.Files = true
@@ -120,6 +112,17 @@ func (agent *Agent) retainMoved(ctx context.Context, item *instance, settled set
 
 		if err := writeRecord(filepath.Join(root, "meta.json"), meta); err != nil {
 			return fmt.Errorf("store moved data: %w", err)
+		}
+
+		// The instance directory goes last. As long as it is here, a restarted agent finds the instance and continues.
+		if _, err := os.Stat(item.directory); err == nil {
+			if err := os.RemoveAll(instanceDir); err != nil {
+				return err
+			}
+
+			if err := os.Rename(item.directory, instanceDir); err != nil {
+				return fmt.Errorf("retain instance data: %w", err)
+			}
 		}
 
 		agent.ports.release(item.id)
@@ -215,6 +218,16 @@ func (task *errand) eraseMoved() error {
 		return fail(codeInvalid, errors.New("the operation does not name moved data"))
 	}
 
+	_, err := os.Stat(task.item.directory)
+	present := err == nil
+	settled := task.item.settlement()
+
+	// An agent that was away during the switch has not set the data aside yet. Reporting success now would leave it
+	// behind for good, so the deletion waits until the next report has fenced the old placement.
+	if present && settled.Placement > 0 && settled.Placement <= request.Placement {
+		return fail(codeUnsettled, errors.New("the former placement has not been set aside yet"))
+	}
+
 	if err := task.begin(); err != nil {
 		return err
 	}
@@ -222,7 +235,7 @@ func (task *errand) eraseMoved() error {
 	root := task.agent.movedRoot(task.item.id, request.Placement)
 	record := protocol.Record{Action: protocol.ActionMovedErase, InstanceID: task.item.id}
 
-	err := task.agent.witness(record, codeInternal, func() error {
+	err = task.agent.witness(record, codeInternal, func() error {
 		if err := task.agent.trip("moved:erase"); err != nil {
 			return err
 		}
@@ -245,7 +258,10 @@ func (task *errand) eraseMoved() error {
 		return fail(codeInternal, err)
 	}
 
-	task.agent.forget(task.item)
+	// The instance may have moved back here, and then this agent still runs it.
+	if !present {
+		task.agent.forget(task.item)
+	}
 
 	return nil
 }

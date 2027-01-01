@@ -443,57 +443,105 @@ func hashFile(ctx context.Context, name string) (string, error) {
 	}
 }
 
+// arrival names the directories a transfer placed for an instance that has not run here yet. An abandoned move leaves
+// them behind, and the next one may then replace them.
+type arrival struct {
+	Tree string `json:"tree"`
+
+	Volumes []string `json:"volumes,omitempty"`
+}
+
+func arrivalPath(instance string) string {
+	return filepath.Join(instance, "arrival.json")
+}
+
 func (target *treeTarget) commit(ctx context.Context, instance string, job string, staging string, digest string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 
 	instanceDir := filepath.Join(target.ends.agent.settings.Directory, "instances", instance)
+	storage := filepath.Join(target.ends.agent.settings.Directory, "volumes", instance)
 	files := filepath.Join(instanceDir, "files")
+	stagedFiles := filepath.Join(staging, "files")
+	stagedVolumes := filepath.Join(staging, "volumes")
+	incoming := arrival{Tree: job}
 
-	if _, err := os.Stat(files); err == nil {
-		return &transfer.Fault{Code: "destination_exists", Cause: errors.New("the destination already holds files")}
+	if entries, err := os.ReadDir(stagedVolumes); err == nil {
+		for _, entry := range entries {
+			if entry.IsDir() && release.ValidVolume(entry.Name()) {
+				incoming.Volumes = append(incoming.Volumes, entry.Name())
+			}
+		}
 	}
 
-	stagedFiles := filepath.Join(staging, "files")
+	var earlier arrival
 
-	if _, err := os.Stat(stagedFiles); errors.Is(err, fs.ErrNotExist) {
+	err := readRecord(arrivalPath(instanceDir), &earlier)
+	resuming := err == nil && earlier.Tree == job
+
+	switch {
+	case resuming:
+	case err == nil:
+		leftovers := []string{files}
+
+		for _, name := range earlier.Volumes {
+			if release.ValidVolume(name) {
+				leftovers = append(leftovers, filepath.Join(storage, name))
+			}
+		}
+
+		for _, location := range leftovers {
+			if err := os.RemoveAll(location); err != nil {
+				return err
+			}
+		}
+	case !errors.Is(err, fs.ErrNotExist):
+		return err
+	}
+
+	if !resuming {
+		if _, err := os.Stat(files); err == nil {
+			return &transfer.Fault{Code: "destination_exists", Cause: errors.New("the destination already holds files")}
+		}
+
+		for _, name := range incoming.Volumes {
+			if _, err := os.Stat(filepath.Join(storage, name)); err == nil {
+				return &transfer.Fault{
+					Code: "destination_exists", Cause: errors.New("the destination already holds a volume"),
+				}
+			}
+		}
+
+		if err := os.MkdirAll(instanceDir, 0o700); err != nil {
+			return err
+		}
+
 		if err := os.MkdirAll(stagedFiles, 0o700); err != nil {
 			return err
 		}
-	}
 
-	if err := os.MkdirAll(instanceDir, 0o700); err != nil {
-		return err
-	}
-
-	if err := os.Rename(stagedFiles, files); err != nil {
-		return err
-	}
-
-	stagedVolumes := filepath.Join(staging, "volumes")
-
-	if entries, err := os.ReadDir(stagedVolumes); err == nil {
-		parent := filepath.Join(target.ends.agent.settings.Directory, "volumes", instance)
-
-		if err := os.MkdirAll(parent, 0o700); err != nil {
+		if err := writeRecord(arrivalPath(instanceDir), incoming); err != nil {
 			return err
 		}
+	}
 
-		for _, entry := range entries {
-			if !entry.IsDir() || !release.ValidVolume(entry.Name()) {
-				continue
-			}
+	// A resumed commit finds some directories in place and the others still staged.
+	if _, err := os.Stat(stagedFiles); err == nil {
+		if err := os.Rename(stagedFiles, files); err != nil {
+			return err
+		}
+	}
 
-			destination := filepath.Join(parent, entry.Name())
+	if len(incoming.Volumes) > 0 {
+		if err := os.MkdirAll(storage, 0o700); err != nil {
+			return err
+		}
+	}
 
-			if _, err := os.Stat(destination); err == nil {
-				return &transfer.Fault{Code: "destination_exists", Cause: errors.New("the destination already holds a volume")}
-			}
-
-			if err := os.Rename(filepath.Join(stagedVolumes, entry.Name()), destination); err != nil {
-				return err
-			}
+	for _, name := range incoming.Volumes {
+		if err := os.Rename(filepath.Join(stagedVolumes, name), filepath.Join(storage, name)); err != nil {
+			return err
 		}
 	}
 

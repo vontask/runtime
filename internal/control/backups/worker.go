@@ -31,6 +31,8 @@ const (
 	batchClaim = 30 * time.Second
 
 	failedRetention = 30 * 24 * time.Hour
+
+	stalledBackup = 24 * time.Hour
 )
 
 func (handler *Handler) wake() {
@@ -85,9 +87,14 @@ func (handler *Handler) Run(ctx context.Context) {
 func (handler *Handler) progressBackups(ctx context.Context) error {
 	const statement = `
 		SELECT ` + backupColumns + ` FROM backups b
+		LEFT JOIN transfers a ON a.id = b.archive_transfer_id
+		LEFT JOIN transfers m ON m.id = b.manifest_transfer_id
 		WHERE b.state IN ('creating', 'uploading', 'verifying') AND b.owner = 'runtime'
 			AND b.archive_transfer_id IS NOT NULL
-		ORDER BY b.id LIMIT 30`
+			AND (a.id IS NULL OR a.state IN ('succeeded', 'failed', 'cancelled', 'expired'))
+			AND (b.manifest_transfer_id IS NULL OR m.id IS NULL
+				OR m.state IN ('succeeded', 'failed', 'cancelled', 'expired'))
+		ORDER BY b.updated_at, b.id LIMIT 30`
 
 	rows, err := collect(ctx, handler.pool, scanBackup, statement)
 
@@ -98,10 +105,27 @@ func (handler *Handler) progressBackups(ctx context.Context) error {
 	for _, backup := range rows {
 		if err := handler.progressBackup(ctx, backup); err != nil {
 			handler.logger.WarnContext(ctx, "A backup waits.", "backup", backup.ID, "error", err)
+
+			if err := handler.postponeBackup(ctx, backup); err != nil {
+				return err
+			}
 		}
 	}
 
 	return nil
+}
+
+// postponeBackup lets other backups go first, and fails one that has been unable to continue for too long.
+func (handler *Handler) postponeBackup(ctx context.Context, backup *backupRow) error {
+	if time.Since(backup.CreatedAt) > stalledBackup {
+		return handler.failBackup(ctx, backup.Workspace, backup.ID, "backup_stalled")
+	}
+
+	_, err := handler.pool.Exec(
+		ctx, "UPDATE backups SET updated_at = now() WHERE workspace_id = $1 AND id = $2", backup.Workspace, backup.ID,
+	)
+
+	return err
 }
 
 func (handler *Handler) progressBackup(ctx context.Context, backup *backupRow) error {

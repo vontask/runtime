@@ -333,6 +333,45 @@ func link(t *testing.T, target string, path string) {
 	}
 }
 
+func TestExcerptsNoticeChangedFiles(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "region")
+
+	if err := os.WriteFile(name, []byte("before"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	file, err := os.Open(name)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer file.Close()
+
+	info, err := file.Stat()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	source := excerpt{file: file}
+	listed := PackedFile{Size: info.Size(), ModifiedAt: info.ModTime().UTC()}
+
+	if source.altered(listed) {
+		t.Fatal("an untouched file counts as changed")
+	}
+
+	later := info.ModTime().Add(time.Second)
+
+	if err := os.Chtimes(name, later, later); err != nil {
+		t.Fatal(err)
+	}
+
+	if !source.altered(listed) {
+		t.Fatal("a file written while it was packed does not count as changed")
+	}
+}
+
 func TestTransfersNeverFollowLinksOutside(t *testing.T) {
 	outside := t.TempDir()
 	put(t, outside, "file", "OUTSIDE")

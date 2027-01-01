@@ -585,6 +585,10 @@ func (packing *Packing) add(name string, info fs.FileInfo, content io.Reader, fi
 		}
 	}
 
+	if source, ok := content.(excerpt); ok {
+		current.File.Changed = source.altered(current.File)
+	}
+
 	if err := packing.finish(); err != nil {
 		return err
 	}

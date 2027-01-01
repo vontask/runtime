@@ -351,3 +351,51 @@ func TestSwapRestoreRollsBackAndResumes(t *testing.T) {
 		}
 	}
 }
+
+// A restarted agent recreates missing directories before it continues a swap that was interrupted between the renames.
+func TestSwapRestoreKeepsOriginalBesideRecreatedTarget(t *testing.T) {
+	for name, interrupted := range map[string]func(entry swapEntry) error{
+		"continued":   placeEntry,
+		"rolled back": rollbackEntry,
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			entry := swapEntry{
+				Target: filepath.Join(root, "files"), Staging: filepath.Join(root, "staged"),
+				Replaced: filepath.Join(root, "replaced"), HadTarget: true,
+			}
+
+			for location, content := range map[string]string{entry.Staging: "restored", entry.Replaced: "original"} {
+				if err := os.MkdirAll(location, 0o700); err != nil {
+					t.Fatal(err)
+				}
+
+				if err := os.WriteFile(filepath.Join(location, "data"), []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if err := os.Mkdir(entry.Target, 0o700); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := interrupted(entry); err != nil {
+				t.Fatal(err)
+			}
+
+			want := map[string]string{entry.Target: "restored", entry.Replaced: "original"}
+
+			if name == "rolled back" {
+				want = map[string]string{entry.Target: "original"}
+			}
+
+			for location, content := range want {
+				found, err := os.ReadFile(filepath.Join(location, "data"))
+
+				if err != nil || string(found) != content {
+					t.Fatalf("%s holds %q, %v, want %q", filepath.Base(location), found, err, content)
+				}
+			}
+		})
+	}
+}

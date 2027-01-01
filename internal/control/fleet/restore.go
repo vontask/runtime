@@ -52,6 +52,11 @@ func (handler *Handler) QueueRestore(
 		return uuid.Nil, err
 	}
 
+	// A restore would start the source again while its data is being copied for the last time.
+	if err := CheckMoving(ctx, tx, instance); err != nil {
+		return uuid.Nil, err
+	}
+
 	now, err := handler.clock(ctx, tx)
 	if err != nil {
 		return uuid.Nil, err

@@ -153,6 +153,11 @@ func (handler *Handler) queueTakeover(
 		return generated.Operation{}, err
 	}
 
+	// A volume that arrived after the last copy would stay behind on the old machine.
+	if err := CheckMoving(ctx, tx, instance); err != nil {
+		return generated.Operation{}, err
+	}
+
 	if err := handler.checkReceiver(ctx, tx, workspace, found, takeover.Name); err != nil {
 		return generated.Operation{}, err
 	}

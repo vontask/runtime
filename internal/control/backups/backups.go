@@ -657,6 +657,7 @@ func requireInstance(
 ) error {
 	return access.Require(ctx, source, access.Request{
 		Workspace: workspace, Permission: permission, Scope: instance.Application, Environment: &instance.Environment,
+		Instance: instance.ID,
 	})
 }
 
@@ -669,6 +670,7 @@ func requireBackup(
 ) error {
 	return access.Require(ctx, source, access.Request{
 		Workspace: backup.Workspace, Permission: permission, Scope: backup.Application, Environment: &backup.Environment,
+		Instance: backup.Instance,
 	})
 }
 

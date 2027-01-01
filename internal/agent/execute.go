@@ -77,6 +77,8 @@ const (
 
 	codeFenced = "placement_superseded"
 
+	codeUnsettled = "moved_data_unsettled"
+
 	codeForeign = "adoption_required"
 
 	codeConflict = "port_conflict"
@@ -429,6 +431,11 @@ func (task *errand) accept() error {
 
 	if placement < known {
 		return fail(codeFenced, errFenced)
+	}
+
+	// From here on the directories belong to the instance and no longer to the transfer that brought them.
+	if err := os.Remove(arrivalPath(task.item.directory)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fail(codeInternal, err)
 	}
 
 	if placement == settled.Placement && settled.Fenced == 0 {

@@ -119,6 +119,9 @@ type replica struct {
 	// failures counts removals that failed, and failed is when the last one did.
 	failures int
 
+	// unstopped is when a stop last failed. A held instance that keeps running is not stopped again at once.
+	unstopped *time.Time
+
 	failed *time.Time
 
 	open []errand
@@ -237,6 +240,8 @@ func loadReplicas(ctx context.Context, tx pgx.Tx, owner *target, now time.Time) 
 				AND (w.attempt > 0 OR w.state IN ` + openStates + `)),
 			(SELECT count(*) FROM operations w WHERE w.instance_id = i.id AND w.kind = 'remove' AND w.state = 'failed'),
 			(SELECT max(w.finished_at) FROM operations w WHERE w.instance_id = i.id AND w.kind = 'remove'),
+			(SELECT max(w.finished_at) FROM operations w
+				WHERE w.instance_id = i.id AND w.kind = 'stop' AND w.state = 'failed'),
 			EXISTS (
 				WITH RECURSIVE related(id) AS (
 					SELECT m.group_id FROM group_matches m WHERE m.instance_id = i.id
@@ -275,6 +280,7 @@ func loadReplicas(ctx context.Context, tx pgx.Tx, owner *target, now time.Time) 
 			&item.tried,
 			&item.failures,
 			&item.failed,
+			&item.unstopped,
 			&item.heldBy,
 			&item.observedRunning,
 		)

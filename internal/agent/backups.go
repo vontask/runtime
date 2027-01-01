@@ -389,7 +389,13 @@ func (task *errand) restoreBackup() error {
 	if _, err := os.Stat(marker); err == nil {
 		task.journey.record("restore", "The restore had already been swapped.")
 
-		return nil
+		// The agent may have stopped between the swap and the start.
+		return task.startRestored(item)
+	}
+
+	// Between its last copy and the switch, a relocated source must neither change nor run.
+	if item.settlement().Held {
+		return fail("instance_moving", errors.New("the instance is being moved to another machine"))
 	}
 
 	location, err := task.agent.location(item, "")
@@ -418,7 +424,9 @@ func (task *errand) restoreBackup() error {
 			_ = os.Remove(archive)
 			_ = os.Remove(manifest)
 
-			return fail(codeInternal, errors.New("the interrupted restore was rolled back"))
+			return fail(codeInternal, errors.Join(
+				errors.New("the interrupted restore was rolled back"), task.startRestored(item),
+			))
 		}
 
 		if err := task.stopForRestore(item); err != nil {
@@ -429,7 +437,7 @@ func (task *errand) restoreBackup() error {
 			_ = os.Remove(archive)
 			_ = os.Remove(manifest)
 
-			return fail(codeInternal, err)
+			return task.giveUpRestore(item, journal, err)
 		}
 
 		return task.finishRestore(item, marker, journal, archive, manifest)
@@ -543,7 +551,7 @@ func (task *errand) restoreBackup() error {
 		_ = os.Remove(archive)
 		_ = os.Remove(manifest)
 
-		return fail(codeInternal, err)
+		return task.giveUpRestore(item, journal, err)
 	}
 
 	return task.finishRestore(item, marker, journal, archive, manifest)
@@ -587,28 +595,45 @@ func (task *errand) finishRestore(
 	_ = os.Remove(archive)
 	_ = os.Remove(manifest)
 
-	if task.operation.Running && task.controlled() {
-		engine, err := task.agent.open(item)
-
-		if err != nil {
-			return fail(codeInternal, err)
-		}
-
-		err = task.start(engine, false)
-		_ = engine.Close()
-
-		if err != nil {
-			return err
-		}
-	}
-
 	task.journey.record("restore", "Replaced the live data with the verified backup.")
 
-	return nil
+	return task.startRestored(item)
+}
+
+// startRestored starts the application that the restore stopped, when it should run.
+func (task *errand) startRestored(item *instance) error {
+	if !task.operation.Running || !task.controlled() {
+		return nil
+	}
+
+	engine, err := task.agent.open(item)
+
+	if err != nil {
+		return fail(codeInternal, err)
+	}
+
+	defer engine.Close()
+
+	return task.start(engine, false)
+}
+
+// giveUpRestore starts the application again with its original data. Data that could not be put back keeps its journal
+// and the application stays stopped.
+func (task *errand) giveUpRestore(item *instance, journal string, cause error) error {
+	if _, err := os.Stat(journal); err == nil {
+		return fail(codeInternal, cause)
+	}
+
+	return fail(codeInternal, errors.Join(cause, task.startRestored(item)))
 }
 
 // acceptRestore removes the replaced data and staging of an accepted restore, including replaced volumes.
 func (task *errand) acceptRestore(payload *protocol.Restore, item *instance, restores string) error {
+	// An unfinished journal means that the replaced data may be the only original.
+	if _, err := os.Stat(filepath.Join(restores, payload.RestoreID+".journal")); err == nil {
+		return fail("restore_unfinished", errors.New("the restore has not put its data in place or back"))
+	}
+
 	location, err := task.agent.location(item, "")
 
 	if err != nil {
@@ -641,7 +666,6 @@ func (task *errand) acceptRestore(payload *protocol.Restore, item *instance, res
 	}
 
 	_ = os.Remove(filepath.Join(restores, payload.RestoreID+".done"))
-	_ = os.Remove(filepath.Join(restores, payload.RestoreID+".journal"))
 	_ = os.Remove(filepath.Join(restores, payload.ArchiveTransferID+".archive"))
 	_ = os.Remove(filepath.Join(restores, payload.ManifestTransferID+".manifest"))
 
@@ -701,7 +725,25 @@ func placeEntry(entry swapEntry) error {
 		return err
 	}
 
-	if _, err := os.Lstat(entry.Target); err == nil {
+	target, err := pathExists(entry.Target)
+
+	if err != nil {
+		return err
+	}
+
+	replaced, err := pathExists(entry.Replaced)
+
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case target && replaced && entry.HadTarget:
+		// The original was moved aside before an interruption. Whatever is at its place now was created afterwards.
+		if err := os.RemoveAll(entry.Target); err != nil {
+			return err
+		}
+	case target:
 		if err := os.RemoveAll(entry.Replaced); err != nil {
 			return err
 		}
@@ -709,8 +751,6 @@ func placeEntry(entry swapEntry) error {
 		if err := os.Rename(entry.Target, entry.Replaced); err != nil {
 			return err
 		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return err
 	}
 
 	return os.Rename(entry.Staging, entry.Target)
@@ -750,6 +790,17 @@ func rollbackEntry(entry swapEntry) error {
 
 	switch {
 	case staged && target:
+		// An original that was moved aside still wins over a directory created in its place since.
+		if entry.HadTarget && replaced {
+			if err := os.RemoveAll(entry.Target); err != nil {
+				return err
+			}
+
+			if err := os.Rename(entry.Replaced, entry.Target); err != nil {
+				return err
+			}
+		}
+
 		return os.RemoveAll(entry.Staging)
 	case staged && !target:
 		if entry.HadTarget && replaced {

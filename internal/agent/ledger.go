@@ -153,7 +153,10 @@ func (ledger *ledger) enter(operation protocol.Operation) (deed, error) {
 		return deed{}, errRepeated
 	}
 
-	if operation.Placement < current.Placement {
+	// Erasing moved data concerns a former placement, so a newer one on the same machine does not supersede it.
+	former := operation.Kind == protocol.KindErase && operation.Erase != nil
+
+	if operation.Placement < current.Placement && !former {
 		return deed{}, errFenced
 	}
 

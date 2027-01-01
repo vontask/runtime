@@ -34,7 +34,9 @@ A hold records its author, a reason of 1 to 500 characters, and an optional expi
 
 An expired hold is inactive even before its row records the expiry. Creating a new hold for the same target first records any expired hold as released with the system actor and reason `expired`. Releasing marks an active hold released with the releasing principal, time, and optional reason; releasing one that is already released or expired fails with `hold_inactive`. Release does not start an instance; a person starts it again when ready.
 
-The hold and every stop decision commit together with the audit record and event. Every boundary that can run or change an instance checks the effective holds again in the transaction that takes the instance's target lock or starts a session, so a concurrent hold and start cannot both win. A restart of the server or agent changes nothing: holds live in the database, the reconciler keeps held instances stopped and does not start new members, and agents receive only operations that were permitted when queued or claimed.
+The hold and every stop decision commit together with the audit record and event. Every boundary that can run or change an instance checks the effective holds again in the transaction that takes the instance's target lock or starts a session, so a concurrent hold and start cannot both win. A restart of the server or agent changes nothing: holds live in the database, the reconciler keeps held instances stopped and does not start new members, and agents receive only operations that were permitted when queued or claimed. A held instance that still runs, because its stop failed or its agent was away, is stopped again a minute after the last attempt ended.
+
+A hold also refuses relocations and clones, and ends an open one before its switch with `instance_held`. The instance keeps its placement and stays stopped.
 
 ## Interfaces
 

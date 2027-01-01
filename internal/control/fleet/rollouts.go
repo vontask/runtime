@@ -190,6 +190,17 @@ func (pass *pass) advance(ctx context.Context) error {
 			break
 		}
 
+		// The step waits for the move and then starts on the machine that has the instance.
+		moving, err := movingMigration(ctx, pass.tx, item.id)
+
+		if err != nil {
+			return err
+		}
+
+		if moving {
+			continue
+		}
+
 		problem, err := pass.begin(ctx, item)
 
 		if err != nil {

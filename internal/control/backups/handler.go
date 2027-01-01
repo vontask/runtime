@@ -672,7 +672,9 @@ func (handler *Handler) RestoreBackup(
 		}
 	}
 
-	created, err := handler.createRestore(r.Context(), workspace, backupID, (*uuid.UUID)(body.InstanceID), boolValue(body.ConfirmUnverified))
+	created, err := handler.createRestore(
+		r.Context(), workspace, backupID, (*uuid.UUID)(body.InstanceID), boolValue(body.ConfirmUnverified), nil,
+	)
 
 	if err != nil {
 		httpapi.Fail(w, r, err)

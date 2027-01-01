@@ -40,6 +40,9 @@ type CreateBackupInput struct {
 	scheduledFor *time.Time
 
 	idempotencyKey *string
+
+	// The batch whose item this backup belongs to. The item records the backup in the same transaction.
+	batchID *uuid.UUID
 }
 
 func (handler *Handler) createBackup(
@@ -214,6 +217,12 @@ func (handler *Handler) createBackup(
 		}
 
 		inserted = true
+
+		if input.batchID != nil {
+			if err := linkItem(ctx, tx, workspace, *input.batchID, instanceID, "backup_id", id); err != nil {
+				return err
+			}
+		}
 
 		var archiveKey string
 
@@ -668,6 +677,7 @@ func (handler *Handler) createRestore(
 	workspace, backupID uuid.UUID,
 	targetInstance *uuid.UUID,
 	confirmUnverified bool,
+	batch *uuid.UUID,
 ) (*restoreRow, error) {
 	if handler.core == nil {
 		return nil, fault.Unavailable("transfer_unavailable", "Transfers are not available.", nil)
@@ -735,6 +745,20 @@ func (handler *Handler) createRestore(
 			return fault.Conflict("instance_unplaced", "The instance cannot receive a restore now.")
 		}
 
+		var relocating bool
+
+		// The archive is staged on the machine that has the instance now.
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS (SELECT 1 FROM instance_migrations WHERE instance_id = $1 AND kind = 'relocate'
+				AND switched_at IS NULL AND finished_at IS NULL)`, instanceID,
+		).Scan(&relocating); err != nil {
+			return err
+		}
+
+		if relocating {
+			return fault.Conflict("instance_moving", "The instance is moving between machines. Try again after the move.")
+		}
+
 		var busy bool
 
 		if err := tx.QueryRow(ctx, `
@@ -792,6 +816,12 @@ func (handler *Handler) createRestore(
 
 		if err != nil {
 			return err
+		}
+
+		if batch != nil {
+			if err := linkItem(ctx, tx, workspace, *batch, instanceID, "restore_id", id); err != nil {
+				return err
+			}
 		}
 
 		created, err = findRestore(ctx, tx, workspace, id, false)
@@ -890,7 +920,8 @@ func (handler *Handler) acceptRestore(ctx context.Context, workspace, id uuid.UU
 			return nil
 		}
 
-		if restore.State != "restored" {
+		// A restore that failed after its swap still keeps the replaced data, which only an acceptance removes.
+		if restore.State != "restored" && (restore.State != "failed" || restore.Operation == nil) {
 			return fault.Conflict("restore_not_ready", "Only a completed restore can be accepted.")
 		}
 

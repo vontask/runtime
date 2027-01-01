@@ -474,16 +474,28 @@ func (handler *Handler) updatePolicy(ctx context.Context, workspace, id uuid.UUI
 		return nil, err
 	}
 
+	author := access.Current(ctx)
+
 	var updated *policyRow
 
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `
 			UPDATE backup_policies SET scope_id = $3, instance_id = $4, name = $5, enabled = $6,
-				retention_days = $7, retention_count = $8, exclude = $9, protect = $10, updated_at = now()
+				retention_days = $7, retention_count = $8, exclude = $9, protect = $10, author_kind = $11, author_id = $12,
+				author_name = $13, updated_at = now()
 			WHERE workspace_id = $1 AND id = $2`,
 			workspace, id, scope, instance, input.Name, input.Enabled, input.RetentionDays, input.RetentionCount,
-			normaliseExcludes(input.Exclude), input.Protect,
+			normaliseExcludes(input.Exclude), input.Protect, author.Kind, author.ID, author.Name,
 		)
+
+		if err != nil {
+			return err
+		}
+
+		// Scheduled backups run in the name of whoever decided last what they cover, never in another person's.
+		_, err = tx.Exec(ctx, `
+			UPDATE backup_schedules SET author_kind = $3, author_id = $4, author_name = $5, updated_at = now()
+			WHERE workspace_id = $1 AND policy_id = $2`, workspace, id, author.Kind, author.ID, author.Name)
 
 		if err != nil {
 			return err
@@ -632,6 +644,12 @@ func (handler *Handler) previewPolicy(
 		existing, err := findPolicy(ctx, handler.pool, workspace, *id)
 
 		if err != nil {
+			return nil, err
+		}
+
+		if err := requirePolicyTarget(
+			ctx, handler.pool, workspace, existing.Scope, existing.Instance, access.ScheduleManage,
+		); err != nil {
 			return nil, err
 		}
 

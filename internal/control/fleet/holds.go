@@ -52,6 +52,21 @@ const (
 				AND (h.instance_id = $2 OR h.scope_id IN (SELECT id FROM related))
 		)`
 
+	// The last parameter is when the instance was stopped for the move.
+	heldSinceStatement = `
+		WITH RECURSIVE related(id) AS (
+			SELECT m.group_id FROM group_matches m WHERE m.instance_id = $2
+			UNION
+			SELECT e.parent_id FROM related r JOIN group_edges e ON e.child_id = r.id
+		)
+		SELECT EXISTS (
+			SELECT 1 FROM administrative_holds h
+			WHERE h.workspace_id = $1
+				AND (h.created_at >= (SELECT o.created_at FROM operations o WHERE o.id = $4)
+					OR (h.released_at IS NULL AND (h.expires_at IS NULL OR h.expires_at > $3)))
+				AND (h.instance_id = $2 OR h.scope_id IN (SELECT id FROM related))
+		)`
+
 	targetHeldStatement = `
 		WITH RECURSIVE related(id) AS (
 			SELECT $2::uuid
@@ -157,6 +172,24 @@ func CheckHeld(
 
 func heldAt(ctx context.Context, source database.Source, workspace, instance uuid.UUID, at time.Time) (bool, error) {
 	return Held(ctx, source, workspace, instance, at)
+}
+
+// heldSince reports whether a hold applies now or was placed after the given stop was queued. Such a hold ended the
+// wish to run, even when it has been released in the meantime.
+func heldSince(
+	ctx context.Context,
+	source database.Source,
+	workspace, instance uuid.UUID,
+	stop *uuid.UUID,
+	at time.Time,
+) (bool, error) {
+	var held bool
+
+	if err := source.QueryRow(ctx, heldSinceStatement, workspace, instance, at, stop).Scan(&held); err != nil {
+		return false, fmt.Errorf("read holds: %w", err)
+	}
+
+	return held, nil
 }
 
 func targetHeld(
