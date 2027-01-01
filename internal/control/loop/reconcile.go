@@ -77,7 +77,8 @@ func (handler *Handler) ReconcileNext(ctx context.Context) (bool, error) {
 }
 
 // claimTarget takes a due target, or the given one whether it is due or not. It returns nil when there is none or
-// another server has it.
+// another server has it. Every server ends its own claims, so one that expired belonged to a server that stopped in the
+// middle of its work, and makes the target due.
 func (handler *Handler) claimTarget(ctx context.Context, wanted *target) (*claim, error) {
 	statement := `
 		WITH chosen AS (
@@ -85,7 +86,7 @@ func (handler *Handler) claimTarget(ctx context.Context, wanted *target) (*claim
 			FROM loop_targets t JOIN workspaces w ON w.id = t.workspace_id
 			WHERE (t.claimed_until IS NULL OR t.claimed_until < now())
 				AND CASE WHEN $1::uuid IS NOT NULL THEN t.application_id = $1 AND t.environment_id = $2
-					ELSE t.due_at <= now() OR (t.attempts = 0 AND (
+					ELSE t.due_at <= now() OR t.claimed_until IS NOT NULL OR (t.attempts = 0 AND (
 						((t.revision <> w.revision OR t.policies <> ` + policyStamp + `) AND EXISTS (
 							SELECT 1 FROM loop_changes c WHERE c.application_id = t.application_id
 								AND c.environment_id = t.environment_id AND c.current AND c.state IN ('observed', 'pending',
@@ -412,6 +413,17 @@ type outcome struct {
 	decision *generated.ProposalState
 }
 
+// absorbable selects the changes c that the result of their draft can still alter. Replaced content only learns that it was
+// published after all. A change that was kept or rejected counts when a person's later decision put it into another draft
+// than the one it was rejected with.
+const absorbable = `(
+	c.state IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'suppressed', 'withheld')
+	OR (c.state = 'superseded' AND c.updated_at > now() - interval '30 days')
+	OR (c.state IN ('rejected', 'kept') AND NOT EXISTS (
+		SELECT 1 FROM proposals q WHERE q.id = c.proposal_id AND q.draft_id = c.draft_id
+	))
+)`
+
 // absorbDrafts carries the result of every draft over to the changes and files in it. It also completes what a server that
 // stopped after creating or publishing a draft did not record.
 func (handler *Handler) absorbDrafts(ctx context.Context, tx pgx.Tx, target target) error {
@@ -422,10 +434,12 @@ func (handler *Handler) absorbDrafts(ctx context.Context, tx pgx.Tx, target targ
 		) p ON true
 		WHERE d.id IN (
 			SELECT c.draft_id FROM loop_changes c WHERE c.application_id = $1 AND c.environment_id = $2
-				AND c.draft_id IS NOT NULL
-				AND c.state IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'suppressed', 'superseded')
-				AND c.updated_at > now() - interval '30 days'
+				AND c.draft_id IS NOT NULL AND ` + absorbable + `
 		)`
+
+	if err := rejoinProposal(ctx, tx, target); err != nil {
+		return err
+	}
 
 	rows, err := tx.Query(ctx, statement, target.application, target.environment)
 
@@ -454,8 +468,7 @@ func (handler *Handler) absorbDrafts(ctx context.Context, tx pgx.Tx, target targ
 
 func (handler *Handler) absorbDraft(ctx context.Context, tx pgx.Tx, target target, outcome outcome) error {
 	statement := selectChanges(false) + `
-		WHERE c.application_id = $1 AND c.environment_id = $2 AND c.draft_id = $3
-			AND c.state IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'suppressed', 'superseded')
+		WHERE c.application_id = $1 AND c.environment_id = $2 AND c.draft_id = $3 AND ` + absorbable + `
 		ORDER BY c.id`
 
 	changes, err := readChanges(ctx, tx, statement, target.application, target.environment, outcome.draft)
@@ -473,8 +486,7 @@ func (handler *Handler) absorbDraft(ctx context.Context, tx pgx.Tx, target targe
 	moves := make([]move, 0, len(changes))
 
 	for _, change := range changes {
-		// Replaced content only learns that it was published after all.
-		if change.State == generated.LoopSuperseded && outcome.state != generated.Published {
+		if !outcome.concerns(change) {
 			continue
 		}
 
@@ -512,9 +524,26 @@ func (change change) continueWith(published verdict, reason string, places []str
 	).verdict}
 }
 
+// concerns reports whether the outcome can alter a change that somebody or something has settled already.
+func (outcome outcome) concerns(change change) bool {
+	switch change.State {
+	case generated.LoopSuperseded:
+		return outcome.state == generated.Published
+	case generated.LoopRejected, generated.LoopKept:
+		return outcome.state == generated.Published || deref(outcome.decision) == generated.ProposalOpen
+	}
+
+	return true
+}
+
 // describe returns what a change of the draft becomes, and false when it stays as it is.
 func (outcome outcome) describe(change change, rule rule) (verdict, bool) {
 	undecided := verdict{state: generated.LoopPending}
+
+	// Without its content, a change has nothing to wait for.
+	if change.State == generated.LoopWithheld {
+		undecided = verdict{state: change.State, reason: deref(change.Reason)}
+	}
 
 	switch {
 	case outcome.state == generated.Published:
@@ -732,7 +761,7 @@ func (handler *Handler) publishDirect(ctx context.Context, claim claim, items []
 
 	// The open draft stays and is used again, for the proposal or by the next attempt.
 	if errors.As(err, &refused) && refused.Code == "approval_required" {
-		return items, handler.rejoinProposal(ctx, claim, draft)
+		return items, handler.returnItems(ctx, claim)
 	}
 
 	if !permanent(err) {
@@ -759,28 +788,31 @@ func (handler *Handler) publishDirect(ctx context.Context, claim claim, items []
 	return unapproved, nil
 }
 
-// rejoinProposal returns what Loop's proposal already holds from the open draft that publication refused. Left there,
-// publishing the proposal would not be recorded for it.
-func (handler *Handler) rejoinProposal(ctx context.Context, claim claim, refused uuid.UUID) error {
-	const statement = "UPDATE loop_changes SET draft_id = $2 WHERE draft_id = $1 AND state = 'proposed'"
-
+// returnItems takes what Loop's proposal already holds out of the open draft that publication refused.
+func (handler *Handler) returnItems(ctx context.Context, claim claim) error {
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		if err := claim.hold(ctx, tx); err != nil {
 			return err
 		}
 
-		draft, _, err := findOwn(ctx, tx, claim.target, generated.Submitted)
-
-		if err != nil || draft == uuid.Nil {
-			return err
-		}
-
-		if _, err := tx.Exec(ctx, statement, refused, draft); err != nil {
-			return fmt.Errorf("return live changes to their proposal: %w", err)
-		}
-
-		return inventories.ReturnOffers(ctx, tx, refused, draft)
+		return rejoinProposal(ctx, tx, claim.target)
 	})
+}
+
+// rejoinProposal returns proposed changes and files from an open draft of Loop, where an attempt to publish them had put
+// them, to the draft of their proposal. Left there, no decision about the proposal would reach them. It does not matter
+// whether the proposal is still open. The target must be locked.
+func rejoinProposal(ctx context.Context, tx pgx.Tx, target target) error {
+	const statement = `
+		UPDATE loop_changes c SET draft_id = p.draft_id FROM proposals p, drafts d
+		WHERE c.application_id = $1 AND c.environment_id = $2 AND c.state = 'proposed' AND p.id = c.proposal_id
+			AND d.id = c.draft_id AND d.id <> p.draft_id AND d.loop_application_id IS NOT NULL AND d.state <> 'published'`
+
+	if _, err := tx.Exec(ctx, statement, target.application, target.environment); err != nil {
+		return fmt.Errorf("return live changes to their proposal: %w", err)
+	}
+
+	return inventories.ReturnOffers(ctx, tx, target.workspace, target.destination())
 }
 
 // permanent reports whether an error says that a change can never be made as it is, and not that the moment was wrong.
@@ -804,7 +836,10 @@ func (handler *Handler) refuseItems(ctx context.Context, claim claim, items []it
 			return err
 		}
 
-		statement := selectChanges(false) + " WHERE c.id = ANY ($1) AND c.current AND c.state IN ('pending', 'proposed')"
+		// A change that was refused before it reached a draft still has the state that it was read with.
+		statement := selectChanges(false) + `
+			WHERE c.id = ANY ($1) AND c.current
+				AND c.state IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'suppressed', 'withheld')`
 		changes, err := readChanges(ctx, tx, statement, listIDs(listChanges(items)))
 
 		if err != nil {
@@ -845,8 +880,12 @@ func (handler *Handler) proposeRest(ctx context.Context, claim claim, items []it
 		return err
 	}
 
+	if draft != uuid.Nil && digest == digestItems(items) {
+		return handler.attachItems(ctx, claim, items, draft)
+	}
+
 	// Newer content may be about to replace what the proposal holds. Changing it once spares its reviewers.
-	if draft != uuid.Nil && (settling || digest == digestItems(items)) {
+	if draft != uuid.Nil && settling {
 		return nil
 	}
 
@@ -890,6 +929,93 @@ func (handler *Handler) proposeRest(ctx context.Context, claim claim, items []it
 	return handler.settleDrafts(ctx, claim)
 }
 
+// attachItems records that Loop's proposal holds the items when its draft was made from exactly these, but they do not say
+// so. The content under review stays the same, so approvals still count.
+func (handler *Handler) attachItems(ctx context.Context, claim claim, items []item, draft uuid.UUID) error {
+	target, changes, offers := claim.target, listChanges(items), slices.Clone(listOffers(items))
+
+	detached := slices.ContainsFunc(changes, func(change change) bool {
+		return change.State != generated.LoopProposed
+	}) || slices.ContainsFunc(offers, func(offer inventories.Offer) bool {
+		return offer.Adoption.State != generated.AdoptionProposed
+	})
+
+	if !detached {
+		return nil
+	}
+
+	// The proposal imported these files before, so this is no other import.
+	for index := range offers {
+		offers[index].Adoption.Draft = draft
+	}
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := claim.hold(ctx, tx); err != nil {
+			return err
+		}
+
+		present, err := confirmChanges(ctx, tx, changes)
+
+		if err != nil {
+			return err
+		}
+
+		current, _, err := findOwn(ctx, tx, target, generated.Submitted)
+
+		if err != nil {
+			return err
+		}
+
+		if len(present) < len(changes) || current != draft {
+			return errOvertaken
+		}
+
+		if err := handler.moveAll(ctx, tx, placeItems(items, draft)); err != nil {
+			return err
+		}
+
+		assigned, err := inventories.AssignOffers(ctx, tx, target.workspace, target.destination(), draft, offers)
+
+		if err != nil {
+			return err
+		}
+
+		if !assigned {
+			return errOvertaken
+		}
+
+		return handler.absorbDrafts(ctx, tx, target)
+	})
+
+	if errors.Is(err, errOvertaken) {
+		return handler.repeatTarget(ctx, claim)
+	}
+
+	return err
+}
+
+// placeItems returns the moves that put the changes of the items into a draft.
+func placeItems(items []item, draft uuid.UUID) []move {
+	moves := []move{}
+
+	for _, item := range items {
+		for _, change := range item.changes {
+			waiting := item.waiting()
+			waiting.draft = &draft
+
+			if change.State == generated.LoopProposed {
+				waiting.state = change.State
+				waiting.proposal = change.Proposal
+				waiting.ruling = deref(change.Ruling)
+			}
+
+			moves = append(moves, move{change: change, verdict: waiting})
+		}
+	}
+
+	return moves
+}
+
 // composeItems writes the items to Loop's draft in a state, and creates an open one if there is none. It returns zero
 // when a change or file was overtaken.
 func (handler *Handler) composeItems(
@@ -924,30 +1050,19 @@ func (handler *Handler) composeItems(
 			return nil
 		}
 
+		if existing != uuid.Nil {
+			if err := vacateDraft(ctx, tx, target, existing, items); err != nil {
+				return err
+			}
+		}
+
 		draft, err = handler.composeDraft(ctx, tx, existing, target, items)
 
 		if err != nil {
 			return err
 		}
 
-		moves := make([]move, 0, len(changes))
-
-		for _, item := range items {
-			for _, change := range item.changes {
-				waiting := item.waiting()
-				waiting.draft = &draft
-
-				if change.State == generated.LoopProposed {
-					waiting.state = change.State
-					waiting.proposal = change.Proposal
-					waiting.ruling = deref(change.Ruling)
-				}
-
-				moves = append(moves, move{change: change, verdict: waiting})
-			}
-		}
-
-		if err := handler.moveAll(ctx, tx, moves); err != nil {
+		if err := handler.moveAll(ctx, tx, placeItems(items, draft)); err != nil {
 			return err
 		}
 
@@ -1004,6 +1119,23 @@ func (handler *Handler) composeItems(
 	return draft, nil
 }
 
+// vacateDraft takes everything but the items out of a draft of Loop that is about to hold only these. Otherwise, whatever
+// else the draft held before would count as published with it.
+func vacateDraft(ctx context.Context, tx pgx.Tx, target target, draft uuid.UUID, items []item) error {
+	const statement = `
+		UPDATE loop_changes SET draft_id = NULL WHERE draft_id = $1 AND state <> 'proposed' AND id <> ALL ($2)`
+
+	if err := rejoinProposal(ctx, tx, target); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, statement, draft, listIDs(listChanges(items))); err != nil {
+		return fmt.Errorf("release live changes from draft: %w", err)
+	}
+
+	return inventories.ReleaseOffers(ctx, tx, draft, listOffers(items))
+}
+
 // repeatTarget makes a target due again at once, after something changed that nobody reports to Loop.
 func (handler *Handler) repeatTarget(ctx context.Context, claim claim) error {
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
@@ -1015,6 +1147,7 @@ func (handler *Handler) repeatTarget(ctx context.Context, claim claim) error {
 	})
 }
 
+// composeDraft writes the items to a draft, or to a new one, and names it on their changes.
 func (handler *Handler) composeDraft(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -1022,7 +1155,7 @@ func (handler *Handler) composeDraft(
 	target target,
 	items []item,
 ) (uuid.UUID, error) {
-	const record = "UPDATE loop_changes SET result = nullif($2, '') WHERE id = ANY ($1)"
+	const record = "UPDATE loop_changes SET result = nullif($2, ''), draft_id = $3 WHERE id = ANY ($1)"
 
 	const name = `
 		SELECT s.name || ' (' || e.name || ')' FROM scopes s, environments e WHERE s.id = $1 AND e.id = $2`
@@ -1053,8 +1186,8 @@ func (handler *Handler) composeDraft(
 	}
 
 	for _, item := range items {
-		if _, err := tx.Exec(ctx, record, listIDs(item.changes), item.result); err != nil {
-			return uuid.Nil, fmt.Errorf("record result of live change: %w", err)
+		if _, err := tx.Exec(ctx, record, listIDs(item.changes), item.result, draft); err != nil {
+			return uuid.Nil, fmt.Errorf("record draft of live change: %w", err)
 		}
 	}
 
@@ -1111,6 +1244,37 @@ func (handler *Handler) PruneChanges(ctx context.Context) error {
 		if _, err := handler.pool.Exec(ctx, statement); err != nil {
 			return fmt.Errorf("prune live changes: %w", err)
 		}
+	}
+
+	return nil
+}
+
+// ResumeChanges makes targets due whose changes or files wait although nothing would look at them again. An interrupted
+// publication of an earlier version could leave them like this. Any number of servers may call it.
+func (handler *Handler) ResumeChanges(ctx context.Context) error {
+	const statement = `
+		WITH stranded AS (
+			SELECT t.application_id, t.environment_id FROM loop_targets t
+			WHERE t.due_at IS NULL AND t.claim_id IS NULL AND (EXISTS (
+				SELECT 1 FROM loop_changes c WHERE c.application_id = t.application_id
+					AND c.environment_id = t.environment_id AND c.current AND c.state = 'pending'
+			) OR EXISTS (
+				SELECT 1 FROM loop_changes c JOIN proposals p ON p.id = c.proposal_id
+				WHERE c.application_id = t.application_id AND c.environment_id = t.environment_id
+					AND c.state = 'proposed' AND c.draft_id <> p.draft_id
+			) OR EXISTS (
+				SELECT 1 FROM instances i JOIN discovery_files f ON f.instance_id = i.id
+				WHERE i.application_id = t.application_id AND i.environment_id = t.environment_id
+					AND i.removed_at IS NULL AND (f.adoption = 'waiting' OR (f.adoption = 'proposed' AND NOT EXISTS (
+						SELECT 1 FROM proposals p WHERE p.draft_id = f.adoption_draft_id
+					)))
+			)) FOR UPDATE OF t SKIP LOCKED
+		)
+		UPDATE loop_targets t SET due_at = now(), touched = touched + 1 FROM stranded s
+		WHERE t.application_id = s.application_id AND t.environment_id = s.environment_id`
+
+	if _, err := handler.pool.Exec(ctx, statement); err != nil {
+		return fmt.Errorf("resume stranded live changes: %w", err)
 	}
 
 	return nil

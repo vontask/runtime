@@ -13,7 +13,7 @@
                 <h2>Maintenance notes</h2>
                 <p id="scope-name"></p>
             </div>
-            <form id="note-form" class="notes-form">
+            <div id="note-form" class="notes-form">
                 <div class="notes-grid">
                     <label>
                         Title
@@ -33,10 +33,10 @@
                     <textarea id="body" name="body" maxlength="2000" required></textarea>
                 </label>
                 <div class="notes-actions">
-                    <button type="submit">Add note</button>
+                    <button id="add-note" type="button">Add note</button>
                     <p id="status" class="notes-status" role="status" aria-live="polite"></p>
                 </div>
-            </form>
+            </div>
             <section id="notes" class="note-list" aria-live="polite"></section>
         </main>
         <script type="module" src="./panel.js"></script>

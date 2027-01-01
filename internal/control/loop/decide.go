@@ -523,8 +523,6 @@ func (handler *Handler) carryChanges(
 // assignDraft composes the caller's draft and names it on the changes, so that a server that stops now leaves nothing
 // that another one cannot complete.
 func (handler *Handler) assignDraft(ctx context.Context, claim claim, items []item) (uuid.UUID, error) {
-	const assign = "UPDATE loop_changes SET draft_id = $2 WHERE id = ANY ($1)"
-
 	var draft uuid.UUID
 
 	chosen := listChanges(items)
@@ -546,15 +544,7 @@ func (handler *Handler) assignDraft(ctx context.Context, claim claim, items []it
 
 		draft, err = handler.composeDraft(ctx, tx, uuid.Nil, claim.target, items)
 
-		if err != nil {
-			return err
-		}
-
-		if _, err := tx.Exec(ctx, assign, listIDs(chosen), draft); err != nil {
-			return fmt.Errorf("assign draft to live changes: %w", err)
-		}
-
-		return nil
+		return err
 	})
 
 	return draft, err

@@ -472,8 +472,8 @@ func TestExtensions(t *testing.T) {
 	session := stack.extensionSession()
 
 	// With nothing installed there is no active theme and extensions are enabled.
-	if status, _, _ := session.public("/api/v1/extensions/theme/active", nil); status != http.StatusNotFound {
-		t.Fatalf("active theme with nothing installed: %d", status)
+	if status, body, _ := session.public("/api/v1/extensions/theme/active", nil); status != http.StatusNoContent || len(body) != 0 {
+		t.Fatalf("active theme with nothing installed: %d %s", status, body)
 	}
 
 	dist := buildExamples(t, stack.root)
@@ -567,11 +567,8 @@ func TestExtensions(t *testing.T) {
 		t.Fatalf("health result: %d %v", healthStatus, health)
 	}
 
-	status, reply, body = session.callBackend(t, workspace, notesID, "POST", map[string]any{
-		"path": "/notes",
-		"body": map[string]any{
-			"scopeKind": "workspace", "scopeId": workspace, "title": "First note", "body": "Kept across updates",
-		},
+	status, reply, body = session.callBackend(t, workspace, notesID, "POST /notes", map[string]any{
+		"scopeKind": "workspace", "scopeId": workspace, "title": "First note", "body": "Kept across updates",
 	})
 
 	if status != http.StatusOK {
@@ -655,7 +652,7 @@ func TestExtensions(t *testing.T) {
 			return
 		}
 
-		if themeStatus != http.StatusNotFound || fileStatus != http.StatusNotFound ||
+		if themeStatus != http.StatusNoContent || fileStatus != http.StatusNotFound ||
 			pluginStatus != http.StatusServiceUnavailable || !strings.Contains(string(pluginBody), "extension_disabled") {
 			t.Fatalf("disabled theme=%d file=%d plugin=%d %s", themeStatus, fileStatus, pluginStatus, pluginBody)
 		}

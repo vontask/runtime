@@ -6157,8 +6157,8 @@ paths:
       x-experimental: true
       summary: Read the active theme for the dashboard.
       description: >-
-        Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme
-        is active or extensions are disabled. Revalidates with an entity tag.
+        Experimental and public. Answers with the active theme's tokens and rewritten CSS, or an empty `204` when no
+        theme is active or extensions are disabled. An active theme revalidates with an entity tag.
       security: []
       responses:
         '200':
@@ -6166,6 +6166,7 @@ paths:
           headers:
             ETag: {schema: {type: string}}
           content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionActiveTheme'}}}
+        '204': {description: No theme is active or extensions are disabled}
         '304': {description: The theme still has the entity tag in `If-None-Match`}
         default: {$ref: '#/components/responses/Error'}
 

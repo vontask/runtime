@@ -260,9 +260,11 @@ frame-ancestors https://<origin>; sandbox allow-scripts
 The handler removes the server's global `X-Frame-Options: DENY` for these responses because `frame-ancestors` replaces
 it. `contentPolicy` in `internal/control/server/dashboard.go` keeps `frame-src 'self'`, which also stops navigation to
 another origin. The dashboard mounts the frame with `sandbox="allow-scripts"`, `referrerpolicy="no-referrer"` and a
-`title`, with no `allow` features. A frame that misses the 5-second ready deadline is closed and replaced by an error
-card linking to the plugin management page; the surrounding page keeps its flow in the loading, error and degraded
-states and is never blocked.
+`title`, with no `allow` features. Because the sandbox allows scripts only and its policy sets `form-action 'none'`,
+the browser blocks native form submission in a frame; parts handle a click on a `type="button"` control, or the
+equivalent keyboard activation, and send the request through the bridge. A frame that misses the 5-second ready
+deadline is closed and replaced by an error card linking to the plugin management page; the surrounding page keeps its
+flow in the loading, error and degraded states and is never blocked.
 
 The handshake uses one `MessageChannel`. The page posts `ready` to its parent. The dashboard accepts only a valid
 `ready` whose `event.source` is that frame's `contentWindow`, without relying on `event.origin`, which is `null` for an
@@ -458,8 +460,8 @@ administration requires `access.Principal.Administrator`; its audit records have
 In paths whose parameter is a package identity, the slash between publisher and name is percent-encoded as `%2F`.
 `GET /extensions/state` reports the stored `enabled` setting, `effectiveEnabled`, and `environmentDisabled`, so a server
 started with `RUNTIME_EXTENSIONS=off` shows why it behaves as disabled without changing the database. The public active
-theme answer is cached and revalidated with an entity tag; it returns `not_found` while extensions are disabled or no
-theme is active. Package files are served only while extensions are enabled.
+theme answer is cached and revalidated with an entity tag while a theme is active; it returns `204 No Content` while
+extensions are disabled or no theme is active. Package files are served only while extensions are enabled.
 
 Workspace extension paths use the activation scope, which is the workspace root or a chosen scope inside it. Reads need
 `config.read` at that scope; management needs `scope.manage` at that scope; approving also requires the approver to

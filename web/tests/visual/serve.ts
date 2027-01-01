@@ -79,7 +79,7 @@ const INSTALLATION: Readonly<Record<string, unknown>> = {
     "identity-providers": {items: data.providers},
     users: page(data.accounts),
     "master-keys": data.masterKeys,
-    "extensions/theme/active": refuse(404, "not_found", "No theme is active."),
+    "extensions/theme/active": new Status(204, undefined),
     "extensions/packages": page([]),
     "extensions/themes": page([]),
     "extensions/publisher-keys": page([]),
@@ -474,7 +474,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 
 async function answer(route: Route, result: unknown): Promise<void> {
     if (result instanceof Status) {
-        await route.fulfill({status: result.status, json: result.body});
+        if (result.status === 204) {
+            await route.fulfill({status: 204});
+        } else {
+            await route.fulfill({status: result.status, json: result.body});
+        }
     } else if (typeof result === "string") {
         await route.fulfill({contentType: "application/octet-stream", body: result});
     } else {

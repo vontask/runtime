@@ -281,7 +281,7 @@ func (service *Service) deliverEvents(ctx context.Context) error {
 
 	for range 10 {
 		if ctx.Err() != nil {
-			return nil
+			return ctx.Err()
 		}
 
 		row, err := service.claimDelivery(ctx)

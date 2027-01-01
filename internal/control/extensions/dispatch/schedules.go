@@ -33,9 +33,9 @@ func (service *Service) ensureApprovedSchedules(ctx context.Context) error {
 	}
 
 	type approvedSchedule struct {
-		workspace uuid.UUID
+		workspace  uuid.UUID
 		activation uuid.UUID
-		value     string
+		value      string
 	}
 
 	var items []approvedSchedule
@@ -212,12 +212,12 @@ func (service *Service) planSchedules(ctx context.Context) error {
 }
 
 type occurrenceRow struct {
-	id          uuid.UUID
-	workspace   uuid.UUID
-	schedule    uuid.UUID
-	scheduled   time.Time
-	attempts    int
-	lease       uuid.UUID
+	id        uuid.UUID
+	workspace uuid.UUID
+	schedule  uuid.UUID
+	scheduled time.Time
+	attempts  int
+	lease     uuid.UUID
 }
 
 func (service *Service) claimOccurrence(ctx context.Context) (*occurrenceRow, error) {
@@ -262,7 +262,7 @@ func (service *Service) runSchedules(ctx context.Context) error {
 
 	for range 10 {
 		if ctx.Err() != nil {
-			return nil
+			return ctx.Err()
 		}
 
 		row, err := service.claimOccurrence(ctx)

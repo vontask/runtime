@@ -322,14 +322,43 @@ func AssignOffers(
 	return true, recordEach(ctx, tx, "discovered_file.imported", spots, map[string]any{"draftId": draft})
 }
 
-// ReturnOffers moves the proposed files of one draft back to another. The target must be locked.
-func ReturnOffers(ctx context.Context, tx pgx.Tx, from, to uuid.UUID) error {
-	const statement = `
-		UPDATE discovery_files SET draft_id = $2, adoption_draft_id = $2
-		WHERE adoption_draft_id = $1 AND adoption = 'proposed'`
+// ReturnOffers moves proposed files of a target from an open draft of Loop that has no proposal back to the draft of their
+// own. Loop makes no other proposal before it has returned them, so theirs is its latest. The target must be locked.
+func ReturnOffers(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, target configuration.Destination) error {
+	const latest = `coalesce((
+		SELECT p.draft_id FROM proposals p JOIN drafts l ON l.id = p.draft_id
+		WHERE l.loop_application_id = $2 AND l.loop_environment_id = $3 ORDER BY p.id DESC LIMIT 1
+	), d.id)`
 
-	if _, err := tx.Exec(ctx, statement, from, to); err != nil {
+	const statement = `
+		UPDATE discovery_files f SET draft_id = ` + latest + `, adoption_draft_id = ` + latest + `
+		FROM instances i, drafts d
+		WHERE i.id = f.instance_id AND i.workspace_id = $1 AND i.application_id = $2 AND i.environment_id = $3
+			AND f.adoption = 'proposed' AND d.id = f.adoption_draft_id AND d.loop_application_id IS NOT NULL
+			AND d.state <> 'published' AND NOT EXISTS (SELECT 1 FROM proposals o WHERE o.draft_id = d.id)`
+
+	if _, err := tx.Exec(ctx, statement, workspace, target.Application, target.Environment); err != nil {
 		return fmt.Errorf("return files to their proposal: %w", err)
+	}
+
+	return nil
+}
+
+// ReleaseOffers takes every file but the given ones out of a draft that is about to hold only these. Proposed files stay
+// with their proposal. The target must be locked.
+func ReleaseOffers(ctx context.Context, tx pgx.Tx, draft uuid.UUID, kept []Offer) error {
+	const statement = `
+		UPDATE discovery_files SET adoption_draft_id = NULL
+		WHERE adoption_draft_id = $1 AND adoption <> 'proposed' AND id <> ALL ($2)`
+
+	ids := make([]uuid.UUID, len(kept))
+
+	for index, offer := range kept {
+		ids[index] = offer.ID
+	}
+
+	if _, err := tx.Exec(ctx, statement, draft, ids); err != nil {
+		return fmt.Errorf("release files from draft: %w", err)
 	}
 
 	return nil

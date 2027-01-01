@@ -17702,7 +17702,7 @@ type ClientInterface interface {
 
 	// GetActiveTheme Read the active theme for the dashboard.
 	//
-	// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+	// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or an empty `204` when no theme is active or extensions are disabled. An active theme revalidates with an entity tag.
 	//
 	// Corresponds with GET /extensions/theme/active (the `GetActiveTheme` operationId).
 	GetActiveTheme(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -23107,7 +23107,7 @@ func (c *Client) SetExtensionState(ctx context.Context, body SetExtensionStateJS
 
 // GetActiveTheme Read the active theme for the dashboard.
 //
-// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or an empty `204` when no theme is active or extensions are disabled. An active theme revalidates with an entity tag.
 //
 // Corresponds with GET /extensions/theme/active (the `GetActiveTheme` operationId).
 func (c *Client) GetActiveTheme(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -63017,7 +63017,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetActiveThemeWithResponse Read the active theme for the dashboard.
 	//
-	// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+	// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or an empty `204` when no theme is active or extensions are disabled. An active theme revalidates with an entity tag.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -92093,7 +92093,7 @@ func (c *ClientWithResponses) SetExtensionStateWithResponse(ctx context.Context,
 
 // GetActiveThemeWithResponse Read the active theme for the dashboard.
 //
-// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or `not_found` when no theme is active or extensions are disabled. Revalidates with an entity tag.
+// Experimental and public. Answers with the active theme's tokens and rewritten CSS, or an empty `204` when no theme is active or extensions are disabled. An active theme revalidates with an entity tag.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -102150,6 +102150,9 @@ func ParseGetActiveThemeResponse(rsp *http.Response) (*GetActiveThemeResponse, e
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case rsp.StatusCode == 304:
 		break // No content-type

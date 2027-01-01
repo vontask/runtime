@@ -255,6 +255,69 @@ func (service *Service) ensureRunnable(
 	source database.Source,
 	act activation,
 ) (activation, error) {
+	runnable, err := service.ensureRunnableState(ctx, source, act)
+	if err != nil {
+		return runnable, err
+	}
+
+	if err := service.checkDependencies(ctx, source, runnable); err != nil {
+		return runnable, err
+	}
+
+	return runnable, nil
+}
+
+func (service *Service) checkDependencies(ctx context.Context, source database.Source, act activation) error {
+	for dependency, dependencyRange := range act.Manifest.Dependencies {
+		const query = `SELECT v.version, a.state
+			FROM extension_activations a
+			JOIN scopes s ON s.workspace_id = a.workspace_id AND s.id = $3
+			JOIN extension_package_versions v ON v.id = a.version_id
+			WHERE a.workspace_id = $1 AND a.package_id = $2 AND a.scope_id = ANY (s.lineage)
+			ORDER BY array_position(s.lineage, a.scope_id) DESC LIMIT 1`
+
+		var versionText string
+		var state string
+
+		err := source.QueryRow(ctx, query, act.Workspace, dependency, act.Scope).Scan(&versionText, &state)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fault.Conflict(
+				"dependency_unsatisfied",
+				"Plugin "+act.Manifest.ID+" needs "+dependency+" "+dependencyRange+" active here, but it is not.",
+			).Detailed(map[string]any{"dependency": dependency, "range": dependencyRange})
+		}
+
+		if err != nil {
+			return fmt.Errorf("read dependency activation: %w", err)
+		}
+
+		if state != "active" && state != "update_pending" && state != "degraded" {
+			return fault.Conflict(
+				"dependency_unsatisfied",
+				"Plugin "+act.Manifest.ID+" needs "+dependency+" "+dependencyRange+" active here, but it is not.",
+			).Detailed(map[string]any{"dependency": dependency, "range": dependencyRange})
+		}
+
+		parsedRange, rangeErr := extension.ParseRange(dependencyRange)
+		parsedVersion, versionErr := extension.ParseVersion(versionText)
+
+		if rangeErr != nil || versionErr != nil || !parsedRange.Matches(parsedVersion) {
+			return fault.Conflict(
+				"dependency_unsatisfied",
+				"Plugin "+act.Manifest.ID+" needs "+dependency+" "+dependencyRange+", but "+versionText+
+					" is active here.",
+			).Detailed(map[string]any{"dependency": dependency, "range": dependencyRange})
+		}
+	}
+
+	return nil
+}
+
+func (service *Service) ensureRunnableState(
+	ctx context.Context,
+	source database.Source,
+	act activation,
+) (activation, error) {
 	switch act.State {
 	case "active", "update_pending":
 		return act, nil
@@ -411,9 +474,4 @@ func truncateUTF8(value string, limit int) string {
 	}
 
 	return value[:cut]
-}
-
-// WriteLogView is used by tests to inspect the bounded message representation without exposing internal types.
-func truncateLogLine(value string, limit int) string {
-	return truncateUTF8(value, limit)
 }

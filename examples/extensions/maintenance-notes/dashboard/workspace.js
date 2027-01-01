@@ -6,7 +6,7 @@ applyDefaultStyles();
 applyTheme(client);
 
 const workspaceId = client.context.workspaceId;
-const form = document.querySelector("#note-form");
+const addButton = document.querySelector("#add-note");
 const status = document.querySelector("#status");
 const list = document.querySelector("#notes");
 const titleInput = document.querySelector("#title");
@@ -76,8 +76,16 @@ async function loadNotes() {
     }
 }
 
-form.addEventListener("submit", async event => {
-    event.preventDefault();
+function clearFields() {
+    titleInput.value = "";
+    bodyInput.value = "";
+    severityInput.value = "info";
+    if (client.context.scope.kind === "workspace") {
+        scopeIdInput.value = client.context.scope.id;
+    }
+}
+
+addButton.addEventListener("click", async () => {
     const payload = {
         title: titleInput.value.trim(),
         body: bodyInput.value.trim(),
@@ -86,13 +94,14 @@ form.addEventListener("submit", async event => {
         scopeId: scopeIdInput.value.trim(),
     };
 
+    if (payload.title.length === 0 || payload.body.length === 0 || payload.scopeId.length === 0) {
+        setStatus("Title, note and scope identifier are required.");
+        return;
+    }
+
     try {
         await client.backend("POST /notes", {params: payload});
-        form.reset();
-        if (client.context.scope.kind === "workspace") {
-            scopeIdInput.value = client.context.scope.id;
-        }
-
+        clearFields();
         setStatus("Note added.");
         await loadNotes();
     } catch (error) {
