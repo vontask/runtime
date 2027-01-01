@@ -19,6 +19,9 @@ import (
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/fleet"
+	"github.com/vontask/runtime/internal/control/protections"
+	"github.com/vontask/runtime/internal/protection"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/protocol/channel"
 	"github.com/vontask/runtime/internal/release"
@@ -113,7 +116,27 @@ type visit struct {
 	// reveal allows access to files that may hold secrets.
 	reveal bool
 
-	protected protocol.Protection
+	// guard holds the rules that bind the caller, and lifted those that bind other people only.
+	guard *protection.Set
+
+	lifted *protection.Set
+}
+
+// files reports whether the visit is for files. A console reaches no path.
+func (admitted visit) files() bool {
+	return slices.Contains(admitted.permissions, access.FileRead) ||
+		slices.Contains(admitted.permissions, access.FileWrite)
+}
+
+// visible reports whether a listing or search may show a path, and whether it is protected from other people.
+func (admitted visit) visible(volume string, name string) (bool, bool) {
+	if _, covered := admitted.guard.Match(volume, name); covered {
+		return false, true
+	}
+
+	_, covered := admitted.lifted.Match(volume, name)
+
+	return true, covered
 }
 
 // admit authorises the caller for every permission at the instance's application and environment.
@@ -147,15 +170,30 @@ func (handler *Handler) admit(
 		return visit{}, err
 	}
 
+	if err := fleet.CheckHeld(ctx, handler.pool, workspace, instance, time.Now().UTC()); err != nil {
+		return visit{}, err
+	}
+
 	if admitted.agent == uuid.Nil {
 		return visit{}, fault.Conflict("instance_unplaced", "The instance has not been placed on an agent yet.")
 	}
 
-	if slices.Contains(permissions, access.FileRead) || slices.Contains(permissions, access.FileWrite) {
-		admitted.protected, admitted.reveal, err = FileAccess(ctx, handler.pool, workspace, instance)
+	if admitted.files() {
+		permitted, err := protections.Permit(ctx, handler.pool, workspace, instance)
 
 		if err != nil {
 			return visit{}, err
+		}
+
+		admitted.reveal = permitted.Reveal
+		admitted.guard, err = protection.New(permitted.Rules)
+
+		if err == nil {
+			admitted.lifted, err = protection.New(permitted.Lifted)
+		}
+
+		if err != nil {
+			return visit{}, fmt.Errorf("compile protected paths: %w", err)
 		}
 	}
 
@@ -232,6 +270,10 @@ func (handler *Handler) record(ctx context.Context, admitted visit, entry audit.
 	entry.Environment = admitted.place.Environment
 	entry.Details["sessionId"] = admitted.id
 
+	if transport := transportOf(ctx); transport != "" {
+		entry.Details["transport"] = transport
+	}
+
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		return audit.Write(ctx, tx, entry)
 	})
@@ -257,8 +299,10 @@ func (handler *Handler) open(
 	lifetime time.Duration,
 	session protocol.Session,
 ) (*passage, error) {
-	if session.File != nil && admitted.protected.Refuses(*session.File) {
-		return nil, Protected()
+	if session.File != nil {
+		if name, rule, covered := session.File.Protects(admitted.guard); covered {
+			return nil, protections.Refuse(session.File.Volume, name, rule)
+		}
 	}
 
 	person := access.Current(r.Context()).Person()
@@ -275,7 +319,7 @@ func (handler *Handler) open(
 	session.Placement = admitted.placement
 	session.ExpiresAt = time.Now().Add(lifetime)
 	session.Reveal = admitted.reveal
-	session.Protected = admitted.protected
+	session.Protected = admitted.guard.Rules()
 
 	limited, stop := context.WithDeadlineCause(r.Context(), session.ExpiresAt, expired())
 	ctx, cancel := context.WithCancelCause(limited)
@@ -370,21 +414,31 @@ func (handler *Handler) recheck(r *http.Request, admitted visit) error {
 
 	var placed bool
 
-	err := handler.Verify(r.WithContext(ctx))
+	var err error
+
+	if verify, _ := ctx.Value(verifierKey{}).(Verifier); verify != nil {
+		err = verify(ctx)
+	} else if internal, _ := r.Context().Value(internalSessionKey{}).(bool); !internal && handler.Verify != nil {
+		err = handler.Verify(r.WithContext(ctx))
+	}
 
 	if err == nil {
 		err = handler.authorise(ctx, admitted)
 	}
 
-	if err == nil && admitted.protected != nil {
-		var paths protocol.Protection
-		var reveal bool
+	if err == nil && admitted.files() {
+		var permitted protections.Access
 
-		paths, reveal, err = FileAccess(ctx, handler.pool, admitted.workspace, admitted.instance)
+		permitted, err = protections.Permit(ctx, handler.pool, admitted.workspace, admitted.instance)
 
-		if err == nil && (!slices.Equal(paths, admitted.protected) || (admitted.reveal && !reveal)) {
-			return Protected()
+		if err == nil &&
+			(!protection.Same(permitted.Rules, admitted.guard.Rules()) || (admitted.reveal && !permitted.Reveal)) {
+			return protections.Changed()
 		}
+	}
+
+	if err == nil {
+		err = fleet.CheckHeld(ctx, handler.pool, admitted.workspace, admitted.instance, time.Now().UTC())
 	}
 
 	if err == nil {

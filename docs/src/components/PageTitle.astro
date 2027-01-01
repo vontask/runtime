@@ -1,13 +1,17 @@
 ---
 const PAGE_TITLE_ID = "_top";
-const data = Astro.locals.starlightRoute.entry.data;
+const { entry, id } = Astro.locals.starlightRoute;
+const data = entry.data;
 const status = data.status ?? "available";
 const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+
+// A guide explains a subject, so a search lists it before the API operations that mention it. Headings weigh 7 otherwise.
+const weight = id.startsWith("reference/api/") ? "2" : undefined;
 ---
 
 <div class="page-heading">
     <p class="page-status" data-status={status}>{statusLabel}</p>
-    <h1 id={PAGE_TITLE_ID}>{data.title}</h1>
+    <h1 id={PAGE_TITLE_ID} data-pagefind-weight={weight}>{data.title}</h1>
 </div>
 
 <style>

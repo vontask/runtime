@@ -74,6 +74,10 @@ export function assessInstance(instance: Schema<"Instance">): Condition {
         return {tone: "moving", label: "Removing"};
     }
 
+    if ((instance.holds?.length ?? 0) > 0) {
+        return {tone: "warning", label: "On hold"};
+    }
+
     switch (instance.observed.state) {
         case "pending":
             return {tone: "warning", label: "Waiting for an agent"};

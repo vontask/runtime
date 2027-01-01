@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -20,10 +22,12 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/backups"
 	"github.com/vontask/runtime/internal/control/bulk"
 	"github.com/vontask/runtime/internal/control/bundles"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/datastores"
 	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/discovery"
 	"github.com/vontask/runtime/internal/control/events"
@@ -39,16 +43,22 @@ import (
 	"github.com/vontask/runtime/internal/control/loop"
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/metrics"
+	"github.com/vontask/runtime/internal/control/panelimports"
+	"github.com/vontask/runtime/internal/control/protections"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/registries"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/control/sftp"
 	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/templates"
 	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/control/webhooks"
+	"github.com/vontask/runtime/internal/control/workflows"
 	"github.com/vontask/runtime/internal/control/workspace"
+	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/telemetry"
 )
@@ -76,6 +86,8 @@ type Server struct {
 	registry *prometheus.Registry
 
 	exchange *sessions.Exchange
+
+	sftp *sftp.Server
 }
 
 // New wires every domain. It starts nothing.
@@ -128,6 +140,7 @@ func New(
 		vault.Holding(pool, discovery.Contents, logger),
 		vault.Holding(pool, identity.ClientSecrets, logger),
 		vault.Holding(pool, identity.AuthenticatorKeys, logger),
+		vault.Holding(pool, panelimports.CredentialShelf, logger),
 		sealer.Holding(),
 	)
 	sealer.Protect(delivery.Guard)
@@ -139,7 +152,9 @@ func New(
 
 	depot, err := storage.New(pool, storage.Options{
 		Assets: settings.Assets, Storage: settings.Storage, Origin: settings.Origin.String(),
-		Holdings: map[asset.Purpose]storage.Holding{asset.PurposeAssets: assets.Holding},
+		Holdings: map[asset.Purpose]storage.Holding{
+			asset.PurposeAssets: assets.Holding, asset.PurposeBackups: backups.Holding,
+		},
 	}, logger)
 
 	if err != nil {
@@ -147,8 +162,8 @@ func New(
 	}
 
 	carrier := transfers.NewHandler(pool, transfers.Options{
-		Limits: settings.Transfers, Gate: gate, Archives: settings.Archives, Address: settings.Replica, Masters: settings.Masters, Roots: settings.Roots,
-		Closing: closing, Logger: logger,
+		Limits: settings.Transfers, Gate: gate, Archives: settings.Archives,
+		Address: settings.Replica, Masters: settings.Masters, Roots: settings.Roots, Closing: closing, Logger: logger,
 	})
 
 	// Each domain gets only the shelf of its own purpose.
@@ -218,8 +233,20 @@ func New(
 		Deliveries: func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error {
 			return live.ServeSecrets(w, r, agent, workspace)
 		},
-
 		Obligations: governance.ResolveObligations,
+		Settling:    settings.Settling,
+		Policy:      gate,
+		Verify:      verify,
+	})
+
+	archives := backups.NewHandler(pool, backups.Options{
+		Shelf: depot.Shelf(asset.PurposeBackups), Sources: depot.Shelf(asset.PurposeImports),
+		Transfers: carrier, Entries: settings.Archives.Entries, Bytes: settings.Archives.Bytes, Logger: logger,
+		QueueRestore: func(
+			ctx context.Context, tx pgx.Tx, workspace, instance uuid.UUID, payload protocol.Restore, running bool,
+		) (uuid.UUID, error) {
+			return agents.QueueRestore(ctx, tx, workspace, instance, payload, running)
+		},
 	})
 
 	scopes := workspace.NewHandler(pool, gate, agents)
@@ -242,6 +269,28 @@ func New(
 
 	inventories.Notify(live)
 
+	sessionHandler := sessions.NewHandler(pool, exchange, sessions.Options{
+		Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Limit: settings.Transfers.Size,
+		Archives: settings.Archives,
+	})
+	workflowHandler := workflows.NewHandler(pool, workflows.Options{
+		Actions: &workflowActions{fleet: agents, commands: sessionHandler, backups: archives, pool: pool},
+		Logger:  logger,
+	})
+
+	drivers, err := datastoreDrivers(settings)
+
+	if err != nil {
+		return nil, err
+	}
+
+	templateHandler := templates.NewHandler(pool, vault, governance.Intake{})
+	panelImports := panelimports.NewHandler(pool, panelimports.Options{
+		Vault: vault, Config: drafts, Templates: templateHandler, Scopes: scopes, Fleet: agents,
+		Releases: releases.NewHandler(pool), Members: members, Gate: gate, Logger: logger,
+		Networks: settings.Networks, Roots: settings.Roots,
+	})
+
 	domains := handlers{
 		identityHandler:   identities,
 		membershipHandler: members,
@@ -250,25 +299,30 @@ func New(
 		eventsHandler:     events.NewHandler(pool, hub, closing, verify),
 		configHandler:     drafts,
 		secretsHandler:    secrets.NewHandler(pool, vault, ring),
-		releasesHandler:   releases.NewHandler(pool),
-		fleetHandler:      agents,
-		governanceHandler: rulers,
-		deliveryHandler:   destinations,
-		assetsHandler:     content,
-		webhooksHandler:   listeners,
-		registriesHandler: shelves,
-		templatesHandler:  templates.NewHandler(pool, vault, governance.Intake{}),
-		storageHandler:    storage.NewHandler(depot),
-		sessionsHandler: sessions.NewHandler(pool, exchange, sessions.Options{
-			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Limit: settings.Transfers.Size,
-			Archives: settings.Archives,
+		datastoresHandler: datastores.NewHandler(pool, datastores.Options{
+			Vault: vault, Gate: gate, Drivers: drivers,
 		}),
-		transfersHandler: carrier,
-		importsHandler:   intake,
-		groupsHandler:    collections,
-		bulkHandler:      batches,
-		discoveryHandler: inventories,
-		loopHandler:      live,
+		releasesHandler:     releases.NewHandler(pool),
+		fleetHandler:        agents,
+		governanceHandler:   rulers,
+		deliveryHandler:     destinations,
+		assetsHandler:       content,
+		backupsHandler:      archives,
+		webhooksHandler:     listeners,
+		registriesHandler:   shelves,
+		templatesHandler:    templateHandler,
+		storageHandler:      storage.NewHandler(depot),
+		sessionsHandler:     sessionHandler,
+		transfersHandler:    carrier,
+		importsHandler:      intake,
+		groupsHandler:       collections,
+		bulkHandler:         batches,
+		discoveryHandler:    inventories,
+		loopHandler:         live,
+		workflowsHandler:    workflowHandler,
+		panelImportsHandler: panelImports,
+		quotasHandler:       quotas.NewHandler(pool),
+		protectionsHandler:  protections.NewHandler(pool),
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)
@@ -329,18 +383,45 @@ func New(
 
 	registry.MustRegister(metrics.NewInventory(pool, logger))
 
+	loops := []func(context.Context){
+		hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, agents.RunLive, content.Run, prune,
+		exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run, archives.Run,
+		panelImports.Run, live.Run, inventories.Run,
+	}
+
+	var gateway *sftp.Server
+
+	if settings.SFTP.Enabled() {
+		gateway, err = sftp.NewServer(sftp.Options{
+			Config: settings.SFTP, Pool: pool, Identity: identities, Sessions: sessionHandler,
+			Limit: settings.Transfers.Size, Logger: logger,
+		})
+
+		if err != nil {
+			return nil, fmt.Errorf("sftp: %w", err)
+		}
+
+		loops = append(loops, gateway.Run)
+	}
+
 	return &Server{
 		handler:  locate(settings.Proxies, observe(logger, requests, heaviest(settings.Transfers), router)),
 		logger:   logger,
 		registry: registry,
 		exchange: exchange,
-		loops: []func(context.Context){
-			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, agents.RunLive, content.Run, prune,
-			exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run,
-			live.Run, inventories.Run,
-		},
-		closing: closing,
+		sftp:     gateway,
+		loops:    loops,
+		closing:  closing,
 	}, nil
+}
+
+// SFTPAddress returns the SFTP listener address while one is configured and bound, or an empty string.
+func (server *Server) SFTPAddress() string {
+	if server.sftp == nil {
+		return ""
+	}
+
+	return server.sftp.Address()
 }
 
 // Handler returns the complete HTTP surface for tests that supply their own listener.
@@ -495,4 +576,27 @@ func repeat(ctx context.Context, interval time.Duration, work func()) {
 		case <-ticker.C:
 		}
 	}
+}
+
+// datastoreDrivers builds the optional registry of external HTTP datastore driver services.
+func datastoreDrivers(configured settings.Settings) (*datastores.Drivers, error) {
+	drivers := datastores.NewDrivers()
+
+	for _, name := range slices.Sorted(maps.Keys(configured.Drivers)) {
+		service := configured.Drivers[name]
+
+		driver, err := datastores.NewHTTPDriver(datastores.HTTPOptions{
+			Name: service.Name, Endpoint: service.Endpoint, Secret: service.Secret,
+			Timeout: service.Timeout, Attempts: service.Attempts, AllowHTTP: service.AllowHTTP,
+			Networks: service.Networks, Roots: configured.Roots,
+		})
+
+		if err != nil {
+			return nil, fmt.Errorf("datastore driver %s: %w", name, err)
+		}
+
+		drivers.Register(driver)
+	}
+
+	return drivers, nil
 }

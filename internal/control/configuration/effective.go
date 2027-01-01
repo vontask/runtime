@@ -19,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/protection"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
 )
@@ -80,6 +81,39 @@ func ResolveRevision(
 	}
 
 	return Resolution{Revision: revision, Result: focused.after.result}, nil
+}
+
+// ResolveProtected returns the paths that the template of an application protects in the published configuration. Other
+// violations do not change them, but a template that cannot be read is an error.
+func ResolveProtected(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	application uuid.UUID,
+	environment uuid.UUID,
+) ([]protection.Rule, error) {
+	revision, err := chooseRevision(ctx, source, workspace, nil)
+
+	if err != nil || revision == 0 {
+		return nil, err
+	}
+
+	chosen := target{scope: application, environment: environment}
+	focused, err := focusTarget(ctx, source, workspace, chosen, revision, nil)
+
+	if err != nil {
+		return nil, err
+	}
+
+	focused.after.violations = slices.DeleteFunc(focused.after.violations, func(violation resolve.Violation) bool {
+		return violation.Code != resolve.CodeTemplate
+	})
+
+	if err := focused.rejectViolations(); err != nil {
+		return nil, err
+	}
+
+	return focused.after.result.Protected, nil
 }
 
 func (handler *Handler) GetEffective(

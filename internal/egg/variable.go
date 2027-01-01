@@ -80,6 +80,7 @@ func (converter *converter) declare() {
 
 		converter.order = append(converter.order, name)
 		converter.variables[name] = variable
+		converter.names[name] = variable.Name
 
 		converter.report(
 			Converted, field, "It is the variable %s of type %s.", variable.Name, variable.Kind,

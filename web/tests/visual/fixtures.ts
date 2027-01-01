@@ -54,6 +54,9 @@ const ALL: Schema<"Permission">[] = [
     "config.publish", "release.create", "deployment.create", "target.write", "instance.control", "secret.write",
     "secret.reveal", "access.manage", "token.manage", "workspace.manage", "environment.manage", "agent.manage",
     "scope.manage", "audit.read", "proposal.review", "policy.manage", "governance.override",
+    "config.enforce", "console.read", "console.write", "file.read", "file.write",
+    "backup.read", "backup.create", "backup.restore", "backup.delete", "schedule.manage",
+    "datastore.use", "datastore.reveal", "datastore.create", "datastore.destroy",
     "config.enforce", "console.read", "console.write", "file.read", "file.write", "group.manage",
     "secret.use", "secret.declassify",
 ];
@@ -362,6 +365,25 @@ function instance(shape: Shape, index: number): Schema<"Instance"> {
 export const instances: Schema<"Instance">[] = shapes.flatMap(shape =>
     Array.from({length: shape.count}, (_, index) => instance(shape, index + 1)));
 
+export const hold: Schema<"Hold"> = {
+    id: uuid("hold/north-production-1"),
+    instanceId: uuid("instance/north/production/1"),
+    reason: "Investigating a corrupted world",
+    state: "active",
+    author: mira,
+    createdAt: ago(30),
+    expiresAt: ago(-120),
+};
+
+const heldBase = instances.find(item => item.id === uuid("instance/north/production/1"))!;
+
+export const heldInstance: Schema<"Instance"> = {
+    ...heldBase,
+    holds: [hold],
+    desired: {...heldBase.desired, running: false},
+    observed: {...heldBase.observed, state: "stopped", ready: false},
+};
+
 export const targets: Schema<"Target">[] = shapes.map(({app, place, number, count}): Schema<"Target"> => {
     const own = instances.filter(item => item.applicationId === apps[app].id && item.environmentId === place.id);
 
@@ -582,6 +604,40 @@ export const drained: Schema<"Operation"> = {
             message: "The proxy has no server of that name.",
             at: ago(60 * 24 * 6),
             hook: {phase: "drain", kind: "http", state: "failed", code: "hook_failed", try: 2, milliseconds: 1240},
+        },
+    ],
+};
+
+export const takenOperation: Schema<"Operation"> = {
+    ...operation,
+    id: uuid("operation/takeover"),
+    kind: "takeover",
+    state: "succeeded",
+    attempt: 1,
+    attempts: [],
+    takenVolumes: [{
+        volume: "world",
+        sourceVolume: "world",
+        capturedAt: ago(24),
+        verification: "verified",
+        verifiedAt: ago(22),
+        source: {
+            instanceId: uuid("retained/south"),
+            instanceName: "southmere-production-3",
+            applicationId: apps.south.id,
+            environmentId: production.id,
+            agentId: uuid("syd-02"),
+            placement: 2,
+            provider: "docker",
+        },
+    }],
+    events: [
+        {
+            attempt: 1,
+            sequence: 1,
+            stage: "takeover",
+            message: "Taking over the volume of the removed instance.",
+            at: ago(23),
         },
     ],
 };
@@ -1160,6 +1216,19 @@ export const challenge: Schema<"SignInChallenge"> = {
     expiresAt: ago(-5),
 };
 
+export const sshKeys: Schema<"SshKey">[] = [
+    {
+        id: uuid("ssh-key"),
+        name: "Workstation",
+        algorithm: "ssh-ed25519",
+        fingerprint: "SHA256:exampleFingerprintForFixturesOnly000000000000000",
+        publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleOnly",
+        comment: "mira@workstation",
+        createdAt: ago(60 * 24 * 20),
+        lastUsedAt: ago(60 * 3),
+    },
+];
+
 export const security: Schema<"AccountSecurity"> = {
     password: true,
     passkeysAvailable: true,
@@ -1639,6 +1708,7 @@ function liveEntry(name: string, extra: Partial<Schema<"FileEntry">> = {}): Sche
         size: 2048,
         modifiedAt: ago(60 * 26),
         executable: false,
+        mode: 0o644,
         managed: false,
         drifted: false,
         rendered: false,
@@ -1680,11 +1750,90 @@ export function fileText(path: string, content = texts[path] ?? ""): Schema<"Fil
     return {path, content, digest: content.length.toString(16).padStart(64, "0"), entry: found ?? liveEntry(path)};
 }
 
+export const protectedPaths: Schema<"EffectiveProtectedPathList"> = {
+    items: [
+        {
+            volume: "",
+            path: "secret/config.yml",
+            source: `template ${uuid("template/guarded")} version 2`,
+            lifted: false,
+        },
+        {
+            volume: "worlds",
+            path: "level.dat",
+            source: `policy ${uuid("rule/level")}`,
+            policyId: uuid("rule/level"),
+            lifted: true,
+        },
+    ],
+};
+
 export const fileChange: Schema<"FileChange"> = {
     sessionId: uuid("session/change"),
     changed: 1,
     skipped: 0,
     digest: "f".repeat(64),
+};
+
+function usagePoint(minutesAgo: number, values: Partial<Schema<"Usage">>): Schema<"Usage"> {
+    return {
+        source: "docker",
+        measuredAt: ago(minutesAgo),
+        fresh: minutesAgo < 0.5,
+        unknown: [],
+        ...values,
+    };
+}
+
+function usageSample(
+    minutes: number,
+    cpu: number,
+    memory: number | null,
+    disk: number | null,
+    received: number | null,
+    sent: number | null,
+): Schema<"Usage"> {
+    const unknown: Schema<"UsageMetric">[] = [];
+    const values: Partial<Schema<"Usage">> = {cpuMillis: cpu};
+
+    if (memory === null) {
+        unknown.push("memory");
+    } else {
+        values.memoryBytes = memory * GIB;
+    }
+
+    if (disk === null) {
+        unknown.push("disk");
+    } else {
+        values.diskBytes = disk * GIB;
+    }
+
+    if (received === null || sent === null) {
+        unknown.push("network");
+    } else {
+        values.receivedBytesPerSecond = received;
+        values.sentBytesPerSecond = sent;
+    }
+
+    return usagePoint(minutes, {...values, unknown});
+}
+
+export const fileSearch: Schema<"FileSearchResult"> = {
+    path: "",
+    matches: [
+        {
+            path: "notes.txt",
+            entry: liveEntry("notes.txt", {size: NOTES.length}),
+            lines: [{number: 2, text: "Ask Jonas about the market feed."}],
+        },
+        {
+            path: "logs",
+            entry: liveEntry("logs", {kind: "folder", size: 0, mode: 0o755}),
+        },
+    ],
+    truncated: false,
+    skipped: 0,
+    scanned: 7,
 };
 
 export const usage: Schema<"UsageHistory"> = {
@@ -1699,7 +1848,138 @@ export const usage: Schema<"UsageHistory"> = {
         receivedBytesPerSecond: 48_200,
         sentBytesPerSecond: 312_000,
     },
-    points: [],
+    points: [
+        usageSample(1_440, 540, 6.2, 38.1, 18_000, 41_000),
+        usageSample(1_320, 610, 6.8, null, null, null),
+        usageSample(1_200, 720, 7.4, 38.8, 22_400, 68_000),
+        usageSample(1_080, 840, 8.1, 39.2, 31_900, 92_000),
+        usageSample(960, 930, 8.6, 39.8, 29_500, 121_000),
+        usageSample(840, 1_070, 9.2, 40.2, 41_000, 168_000),
+        usageSample(720, 1_190, 9.8, 40.6, 52_300, 204_000),
+        usageSample(600, 1_340, 10.4, null, null, null),
+        usageSample(480, 1_150, 10.7, 41.0, 44_100, 236_000),
+        usageSample(360, 1_280, 11.0, 41.2, 50_800, 274_000),
+        usageSample(240, 1_410, 11.2, 41.4, 58_600, 302_000),
+        usageSample(120, 1_320, 11.0, 41.5, 51_300, 289_000),
+        usageSample(0.4, 1_240, 11.1, 41.6, 48_200, 312_000),
+    ],
+    from: ago(1_440),
+    to: NOW,
+    bucketSeconds: 3_600,
+    aggregation: "avg",
+    retentionSeconds: 86_400,
+    freshnessDeadlineSeconds: 90,
+};
+
+export const usageStream = `id: ${usage.current.measuredAt}\nevent: usage\ndata: ${JSON.stringify(usage.current)}\n\n`;
+
+const monitoredInstances = instances.slice(0, 5);
+
+function monitoredMember(
+    index: number,
+    health: Schema<"MonitoringHealth">,
+    memberUsage: Schema<"Usage">,
+    concern?: Schema<"MonitoringConcern">,
+): Schema<"MonitoringMember"> {
+    const instance = monitoredInstances[index] ?? instances[0]!;
+
+    return {
+        instanceId: instance.id,
+        name: instance.name,
+        applicationId: instance.applicationId,
+        environmentId: instance.environmentId,
+        agentId: instance.agentId,
+        provider: "docker",
+        labels: instance.labels,
+        state: instance.observed.state,
+        health,
+        ...(concern === undefined ? {} : {concern}),
+        usage: memberUsage,
+    };
+}
+
+const staleUse: Schema<"Usage"> = {
+    source: "docker",
+    measuredAt: ago(9),
+    fresh: false,
+    unknown: ["disk", "network"],
+    cpuMillis: 610,
+    memoryBytes: 4.2 * GIB,
+};
+
+const partialUse: Schema<"Usage"> = {
+    source: "docker",
+    measuredAt: ago(0.6),
+    fresh: true,
+    unknown: ["memory", "network"],
+    cpuMillis: 820,
+    diskBytes: 12.4 * GIB,
+};
+
+export const monitoringMembers: Schema<"MonitoringMember">[] = [
+    monitoredMember(0, "failed", usage.current, {
+        code: "failed",
+        severity: "critical",
+        message: "The instance is in a failed state.",
+    }),
+    monitoredMember(1, "unreachable", staleUse, {
+        code: "unreachable",
+        severity: "critical",
+        message: "The agent that holds the instance is not reporting, or its provider is unavailable.",
+    }),
+    monitoredMember(2, "running", staleUse, {
+        code: "stale",
+        severity: "warning",
+        message: "The latest measurement is out of date.",
+    }),
+    monitoredMember(3, "running", partialUse),
+    monitoredMember(4, "stopped", {
+        source: "docker",
+        measuredAt: ago(0.2),
+        fresh: true,
+        unknown: [],
+        diskBytes: 4.8 * GIB,
+    }),
+];
+
+export const monitoring: Schema<"MonitoringOverview"> = {
+    scope: {id: uuid("root"), kind: "root", name: "Tidewater", path: "/"},
+    generatedAt: NOW,
+    incomplete: false,
+    retentionSeconds: 86_400,
+    freshnessDeadlineSeconds: 90,
+    counts: {
+        total: 5,
+        running: 2,
+        stopped: 1,
+        managed: 0,
+        failed: 1,
+        transitional: 0,
+        pending: 0,
+        unreachable: 1,
+        unknown: 0,
+        fresh: 3,
+        stale: 2,
+        neverMeasured: 0,
+    },
+    usage: {
+        cpu: {aggregation: "sum", value: 3_600, known: 4, unknown: 1},
+        memory: {aggregation: "sum", value: 15.3 * GIB, known: 2, unknown: 3},
+        disk: {aggregation: "sum", value: 54 * GIB, known: 3, unknown: 2},
+        received: {aggregation: "sum", value: 48_200, known: 1, unknown: 4},
+        sent: {aggregation: "sum", value: 312_000, known: 1, unknown: 4},
+    },
+    attention: monitoringMembers.filter(member => member.concern !== undefined).map(member => ({
+        instanceId: member.instanceId,
+        name: member.name,
+        applicationId: member.applicationId,
+        environmentId: member.environmentId,
+        ...member.agentId === undefined ? {} : {agentId: member.agentId},
+        code: member.concern!.code,
+        severity: member.concern!.severity,
+        message: member.concern!.message,
+    })),
+    members: monitoringMembers,
 };
 
 const measuredInstance = {
@@ -1896,8 +2176,561 @@ function erasure(name: string, state: Schema<"OperationState">): Schema<"Operati
 
 export const erasures: Schema<"Operation">[] = [erasure("arena", "leased"), erasure("lobby", "failed")];
 
+const movedOne = instances.find(item => item.id === uuid("instance/north/production/1"))!;
+const movedTwo = instances.find(item => item.id === uuid("instance/north/production/2"))!;
+
+export const moved: Schema<"MovedData">[] = [
+    {
+        id: uuid("moved/north-1"),
+        instanceId: movedOne.id,
+        instanceName: movedOne.name,
+        applicationId: movedOne.applicationId,
+        environmentId: movedOne.environmentId,
+        agentId: uuid("syd-01"),
+        placement: 1,
+        migrationId: uuid("migration/north"),
+        files: true,
+        volumes: [{name: "world", bytes: 912_680_960}],
+        filesBytes: 2_576_980_378,
+        measuredAt: ago(120),
+        reportedAt: ago(120),
+        acceptedAt: ago(115),
+        createdAt: ago(125),
+    },
+    {
+        id: uuid("moved/north-2"),
+        instanceId: movedTwo.id,
+        instanceName: movedTwo.name,
+        applicationId: movedTwo.applicationId,
+        environmentId: movedTwo.environmentId,
+        agentId: uuid("syd-01"),
+        placement: 1,
+        migrationId: uuid("migration/north-2"),
+        files: true,
+        volumes: [{name: "world", bytes: 624_951_296}],
+        filesBytes: 1_288_490_189,
+        measuredAt: ago(8),
+        reportedAt: ago(8),
+        createdAt: ago(10),
+    },
+];
+
+export const movedRetention: Schema<"MovedDataRetention"> = {days: 14, updatedAt: ago(60 * 24 * 3)};
+
+export const movedRetentionPreview: Schema<"MovedDataRetentionPreview"> = {
+    days: 7,
+    count: 1,
+    bytes: 3_489_660_338,
+    items: [moved[0]!],
+};
+
+export const instanceMigrations: Schema<"InstanceMigration">[] = [
+    {
+        id: uuid("migration/north"),
+        workspaceId: workspace.id,
+        kind: "relocate",
+        state: "started",
+        instanceId: movedOne.id,
+        targetInstanceId: movedOne.id,
+        sourceAgentId: uuid("syd-01"),
+        sourcePlacement: 1,
+        targetAgentId: uuid("syd-02"),
+        releaseId: movedOne.desired.releaseId,
+        transferId: uuid("transfer/migration-north"),
+        stopOperationId: uuid("operation/migration-stop"),
+        deployOperationId: uuid("operation/migration-deploy"),
+        sourceRunning: true,
+        targetRunning: true,
+        cancelling: false,
+        author: mira,
+        createdAt: ago(125),
+        updatedAt: ago(5),
+        switchedAt: ago(12),
+    },
+    {
+        id: uuid("migration/north-2"),
+        workspaceId: workspace.id,
+        kind: "relocate",
+        state: "failed",
+        instanceId: movedTwo.id,
+        targetInstanceId: movedTwo.id,
+        sourceAgentId: uuid("syd-01"),
+        sourcePlacement: 1,
+        targetAgentId: uuid("syd-02"),
+        releaseId: movedTwo.desired.releaseId,
+        sourceRunning: true,
+        targetRunning: true,
+        cancelling: false,
+        code: "source_changed",
+        message: "The data could not be copied.",
+        author: mira,
+        createdAt: ago(10),
+        updatedAt: ago(9),
+        finishedAt: ago(9),
+    },
+    {
+        id: uuid("migration/clone-north"),
+        workspaceId: workspace.id,
+        kind: "clone",
+        state: "accepted",
+        instanceId: movedOne.id,
+        targetInstanceId: uuid("instance/north/production/clone"),
+        sourceAgentId: uuid("syd-02"),
+        sourcePlacement: 2,
+        targetAgentId: uuid("syd-01"),
+        releaseId: movedOne.desired.releaseId,
+        sourceRunning: true,
+        targetRunning: true,
+        cancelling: false,
+        author: mira,
+        createdAt: ago(300),
+        updatedAt: ago(290),
+        acceptedAt: ago(290),
+        finishedAt: ago(290),
+    },
+];
+
 export const registries: Schema<"Registry">[] = [
     {host: "docker.io", username: "tidewater", updatedAt: ago(60 * 24 * 120)},
     {host: "ghcr.io", username: "tidewater-deploy", updatedAt: ago(60 * 24 * 6)},
     {host: "registry.tidewater.example:5000", username: "runtime", updatedAt: ago(90)},
+];
+
+const mainDatabase = uuid("datastore/main");
+const analyticsDatabase = uuid("datastore/analytics");
+
+export const datastores: Schema<"Datastore">[] = [
+    {
+        id: mainDatabase,
+        scopeId: root.id,
+        ownerId: uuid("mira"),
+        ownerName: "Mira Okafor",
+        name: "main-db",
+        description: "Primary PostgreSQL cluster for the bots and the website.",
+        engine: "postgres",
+        endpoint: {host: "db.tidewater.internal", port: 5432, database: "tidewater", options: {sslmode: "require"}},
+        driver: "fake",
+        scopeIds: [root.id, bots.id, web.id],
+        createdAt: ago(60 * 24 * 45),
+        updatedAt: ago(60 * 24 * 3),
+    },
+    {
+        id: analyticsDatabase,
+        scopeId: games.id,
+        ownerId: uuid("jonas"),
+        ownerName: "Jonas Lindqvist",
+        name: "survival-analytics",
+        description: "Read replica that only the game servers may query.",
+        engine: "mariadb",
+        endpoint: {host: "analytics.tidewater.internal", port: 3306, database: "stats"},
+        driver: "external",
+        scopeIds: [games.id, survival.id],
+        createdAt: ago(60 * 24 * 20),
+        updatedAt: ago(60 * 24 * 20),
+    },
+];
+
+export const datastoreOutputs: Record<string, Schema<"DatastoreOutput">[]> = {
+    [mainDatabase]: [
+        {
+            name: "host", description: "Reachable database host name.", secret: false, latestVersion: 1,
+            value: "db.tidewater.internal", createdAt: ago(60 * 24 * 45), updatedAt: ago(60 * 24 * 45),
+        },
+        {
+            name: "port", description: "Database port.", secret: false, latestVersion: 1,
+            value: "5432", createdAt: ago(60 * 24 * 45), updatedAt: ago(60 * 24 * 45),
+        },
+        {
+            name: "password", description: "Application account password, rotated monthly.", secret: true,
+            latestVersion: 3,
+            createdAt: ago(60 * 24 * 45), updatedAt: ago(60 * 24 * 3),
+        },
+    ],
+    [analyticsDatabase]: [
+        {
+            name: "host", description: "Read replica host.", secret: false, latestVersion: 1,
+            value: "analytics.tidewater.internal", createdAt: ago(60 * 24 * 20), updatedAt: ago(60 * 24 * 20),
+        },
+    ],
+};
+
+export const datastoreBindings: Record<string, Schema<"DatastoreBinding">[]> = {
+    [mainDatabase]: [
+        {
+            id: uuid("binding/bots"),
+            datastoreId: mainDatabase,
+            scopeId: bots.id,
+            environmentId: production.id,
+            items: [
+                {output: "host", kind: "variable", path: "database.host", pinnedVersion: 1, source: "literal"},
+                {output: "port", kind: "variable", path: "database.port", pinnedVersion: 1, source: "literal"},
+                {output: "password", kind: "variable", path: "database.password", pinnedVersion: 3, source: "secret"},
+                {
+                    output: "password", kind: "file", path: "secrets/database-password", pinnedVersion: 3,
+                    source: "secret",
+                },
+            ],
+            createdAt: ago(60 * 24 * 30),
+            updatedAt: ago(60 * 24 * 3),
+        },
+        {
+            id: uuid("binding/web"),
+            datastoreId: mainDatabase,
+            scopeId: web.id,
+            items: [
+                {output: "host", kind: "variable", path: "database.host", pinnedVersion: 1, source: "literal"},
+                {
+                    output: "password", kind: "variable", path: "database.password", pinnedVersion: 2, source: "secret",
+                },
+            ],
+            createdAt: ago(60 * 24 * 15),
+            updatedAt: ago(60 * 24 * 15),
+        },
+    ],
+    [analyticsDatabase]: [],
+};
+
+export const datastoreOperations: Record<string, Schema<"DatastoreOperation">[]> = {
+    [mainDatabase]: [
+        {
+            id: uuid("datastore-operation/1"),
+            datastoreId: mainDatabase,
+            driver: "fake",
+            action: "create",
+            state: "succeeded",
+            database: "tidewater",
+            account: "tidewater_app",
+            result: {database: "tidewater", account: "tidewater_app", state: "created"},
+            author: mira,
+            createdAt: ago(60 * 24 * 45),
+            completedAt: ago(60 * 24 * 45),
+        },
+        {
+            id: uuid("datastore-operation/2"),
+            datastoreId: mainDatabase,
+            driver: "fake",
+            action: "archive",
+            state: "failed",
+            database: "tidewater_old",
+            account: "",
+            failureCode: "driver_failed",
+            failureMessage: "database \"tidewater_old\" does not exist",
+            author: jonas,
+            createdAt: ago(60 * 24 * 4),
+            completedAt: ago(60 * 24 * 4),
+        },
+    ],
+    [analyticsDatabase]: [],
+};
+
+export const revealedDatastoreOutput = {name: "password", version: 3, value: "rotated-password-value"};
+
+const backupDigest = (name: string): string => digest(`backup/${name}`);
+
+const northOne = uuid("instance/north/production/1");
+const northTwo = uuid("instance/north/production/2");
+const arenaOne = uuid("instance/arena/production/1");
+
+export const backupSummary: Schema<"BackupSummary"> = {
+    instances: dataInstancesCount(),
+    covered: 3,
+    withoutBackup: 5,
+    available: 5,
+    failed: 1,
+    inProgress: 1,
+    protected: 3,
+    storageBytes: 2_819_513_344,
+};
+
+function dataInstancesCount(): number {
+    return 8;
+}
+
+export const backupPolicies: Schema<"BackupPolicy">[] = [
+    {
+        id: uuid("backup-policy/games"),
+        scopeId: uuid("games"),
+        name: "Game worlds nightly",
+        enabled: true,
+        retentionDays: 30,
+        retentionCount: 14,
+        exclude: ["logs/**", "cache/**"],
+        protect: false,
+        schedule: {
+            id: uuid("backup-schedule/games"),
+            policyId: uuid("backup-policy/games"),
+            cron: "0 3 * * *",
+            timeZone: "Australia/Brisbane",
+            enabled: true,
+            missedRun: "skip",
+            overlap: "skip",
+            nextRunAt: "2026-12-01T17:00:00Z",
+            lastRunAt: ago(9),
+            lastBackupId: uuid("backup/north/1"),
+            author: mira,
+            createdAt: ago(60 * 24 * 44),
+            updatedAt: ago(60 * 24 * 3),
+        },
+        author: mira,
+        createdAt: ago(60 * 24 * 45),
+        updatedAt: ago(60 * 24 * 3),
+    },
+    {
+        id: uuid("backup-policy/production"),
+        scopeId: uuid("root"),
+        name: "Production retention",
+        enabled: true,
+        retentionDays: 90,
+        retentionCount: 30,
+        exclude: [],
+        protect: true,
+        author: jonas,
+        createdAt: ago(60 * 24 * 20),
+        updatedAt: ago(60 * 24 * 2),
+    },
+];
+
+export const backups: Schema<"Backup">[] = [
+    {
+        id: uuid("backup/north/1"),
+        workspaceId: workspace.id,
+        instanceId: northOne,
+        applicationId: uuid("northreach"),
+        environmentId: uuid("production"),
+        policyId: uuid("backup-policy/games"),
+        source: "policy",
+        owner: "runtime",
+        label: "Before Paper update",
+        protected: true,
+        protectedAt: ago(60 * 24 * 2),
+        protectedBy: "Mira Okafor",
+        state: "available",
+        running: true,
+        archiveTransferId: uuid("backup-transfer/north/1/archive"),
+        manifestTransferId: uuid("backup-transfer/north/1/manifest"),
+        archiveDigest: backupDigest("north/1/archive"),
+        archiveSize: 1_288_490_188,
+        archiveProfile: "local",
+        manifestDigest: backupDigest("north/1/manifest"),
+        manifestSize: 48_120,
+        manifestProfile: "local",
+        author: mira,
+        createdAt: ago(60 * 24 * 5),
+        updatedAt: ago(60 * 24 * 5),
+        completedAt: ago(60 * 24 * 5 - 4),
+    },
+    {
+        id: uuid("backup/north/2"),
+        workspaceId: workspace.id,
+        instanceId: northOne,
+        applicationId: uuid("northreach"),
+        environmentId: uuid("production"),
+        source: "manual",
+        owner: "runtime",
+        label: "After plugin change",
+        protected: false,
+        state: "available",
+        running: false,
+        archiveTransferId: uuid("backup-transfer/north/2/archive"),
+        manifestTransferId: uuid("backup-transfer/north/2/manifest"),
+        archiveDigest: backupDigest("north/2/archive"),
+        archiveSize: 1_302_883_328,
+        archiveProfile: "local",
+        manifestDigest: backupDigest("north/2/manifest"),
+        manifestSize: 49_882,
+        manifestProfile: "local",
+        author: mira,
+        createdAt: ago(60 * 24 * 2),
+        updatedAt: ago(60 * 24 * 2),
+        completedAt: ago(60 * 24 * 2 - 3),
+    },
+    {
+        id: uuid("backup/north/3"),
+        workspaceId: workspace.id,
+        instanceId: northTwo,
+        applicationId: uuid("northreach"),
+        environmentId: uuid("production"),
+        policyId: uuid("backup-policy/games"),
+        source: "policy",
+        owner: "runtime",
+        protected: false,
+        state: "failed",
+        code: "digest_mismatch",
+        running: true,
+        archiveTransferId: uuid("backup-transfer/north/3/archive"),
+        archiveDigest: backupDigest("north/3/archive"),
+        archiveSize: 987_340_800,
+        archiveProfile: "local",
+        author: pipeline,
+        createdAt: ago(60 * 24 * 1),
+        updatedAt: ago(60 * 24 * 1),
+    },
+    {
+        id: uuid("backup/arena/1"),
+        workspaceId: workspace.id,
+        instanceId: arenaOne,
+        applicationId: uuid("arena"),
+        environmentId: uuid("production"),
+        source: "manual",
+        owner: "runtime",
+        label: "Tournament reset",
+        protected: false,
+        state: "available",
+        running: true,
+        archiveTransferId: uuid("backup-transfer/arena/1/archive"),
+        manifestTransferId: uuid("backup-transfer/arena/1/manifest"),
+        archiveDigest: backupDigest("arena/1/archive"),
+        archiveSize: 138_412_032,
+        archiveProfile: "local",
+        manifestDigest: backupDigest("arena/1/manifest"),
+        manifestSize: 9_814,
+        manifestProfile: "local",
+        author: jonas,
+        createdAt: ago(60 * 8),
+        updatedAt: ago(60 * 8),
+        completedAt: ago(60 * 8 - 2),
+    },
+    {
+        id: uuid("backup/arena/2"),
+        workspaceId: workspace.id,
+        instanceId: arenaOne,
+        applicationId: uuid("arena"),
+        environmentId: uuid("production"),
+        source: "manual",
+        owner: "runtime",
+        protected: true,
+        state: "uploading",
+        running: true,
+        archiveTransferId: uuid("backup-transfer/arena/2/archive"),
+        archiveProfile: "local",
+        author: mira,
+        createdAt: ago(2),
+        updatedAt: ago(1),
+    },
+    {
+        id: uuid("backup/panel/north"),
+        workspaceId: workspace.id,
+        instanceId: northOne,
+        applicationId: uuid("northreach"),
+        environmentId: uuid("production"),
+        source: "import",
+        owner: "external",
+        label: "Before migration",
+        protected: true,
+        state: "available",
+        running: false,
+        archiveDigest: backupDigest("panel/north/archive"),
+        archiveSize: 764_411_904,
+        archiveProfile: "previous-panel",
+        manifestDigest: backupDigest("panel/north/manifest"),
+        manifestSize: 31_240,
+        externalPanel: "pterodactyl",
+        externalBackupId: uuid("panel-backup/north"),
+        externalServerId: uuid("panel-server/north"),
+        externalName: "Before migration",
+        externalChecksum: `sha1:${backupDigest("panel/north/checksum").slice(0, 40)}`,
+        externalSize: 764_411_904,
+        externalLocked: true,
+        externalCompletedAt: ago(60 * 24 * 9),
+        externalIgnoredFiles: ["logs/**"],
+        externalVerifiedAt: ago(60 * 24 * 8),
+        author: mira,
+        createdAt: ago(60 * 24 * 8),
+        updatedAt: ago(60 * 24 * 8),
+        completedAt: ago(60 * 24 * 8),
+    },
+    {
+        id: uuid("backup/panel/arena"),
+        workspaceId: workspace.id,
+        instanceId: arenaOne,
+        applicationId: uuid("arena"),
+        environmentId: uuid("production"),
+        source: "import",
+        owner: "external",
+        label: "Old arena snapshot",
+        protected: false,
+        state: "missing",
+        code: "backup_missing",
+        running: false,
+        archiveProfile: "previous-panel",
+        externalPanel: "pelican",
+        externalBackupId: uuid("panel-backup/arena"),
+        externalServerId: uuid("panel-server/arena"),
+        externalName: "Old arena snapshot",
+        externalSize: 512_000_000,
+        externalLocked: false,
+        externalCompletedAt: ago(60 * 24 * 20),
+        externalIgnoredFiles: [],
+        author: mira,
+        createdAt: ago(60 * 24 * 19),
+        updatedAt: ago(60 * 24 * 18),
+    },
+];
+
+export const backupExemptions: Schema<"BackupExemption">[] = [
+    {
+        id: uuid("backup-exemption/arena"),
+        policyId: uuid("backup-policy/games"),
+        instanceId: arenaOne,
+        instanceName: "Arena",
+        reason: "Tournament weekend resets would lose the snapshot",
+        endsAt: "2026-12-05T00:00:00Z",
+        author: mira,
+        createdAt: ago(60 * 24 * 4),
+    },
+];
+
+export const backupRestores: Schema<"BackupRestore">[] = [
+    {
+        id: uuid("restore/north"),
+        workspaceId: workspace.id,
+        backupId: uuid("backup/north/1"),
+        instanceId: northOne,
+        applicationId: uuid("northreach"),
+        environmentId: uuid("production"),
+        archiveTransferId: uuid("restore-transfer/north/archive"),
+        manifestTransferId: uuid("restore-transfer/north/manifest"),
+        operationId: uuid("restore-operation/north"),
+        state: "restored",
+        running: true,
+        author: mira,
+        createdAt: ago(40),
+        updatedAt: ago(35),
+        finishedAt: ago(35),
+    },
+    {
+        id: uuid("restore/arena"),
+        workspaceId: workspace.id,
+        backupId: uuid("backup/arena/1"),
+        instanceId: arenaOne,
+        applicationId: uuid("arena"),
+        environmentId: uuid("production"),
+        state: "failed",
+        code: "insufficient_space",
+        running: true,
+        author: jonas,
+        createdAt: ago(60 * 5),
+        updatedAt: ago(60 * 5),
+        finishedAt: ago(60 * 5),
+    },
+];
+
+export const backupBatches: Schema<"BackupBatch">[] = [
+    {
+        id: uuid("backup-batch/games"),
+        action: "backup",
+        state: "failed",
+        allOrNothing: false,
+        author: mira,
+        createdAt: ago(60 * 24 * 1),
+        finishedAt: ago(60 * 24 * 1 - 8),
+        items: [
+            {instanceId: northOne, applicationId: uuid("northreach"), environmentId: uuid("production"), position: 0,
+                state: "succeeded", backupId: uuid("backup/north/2")},
+            {instanceId: northTwo, applicationId: uuid("northreach"), environmentId: uuid("production"), position: 1,
+                state: "failed", code: "digest_mismatch", backupId: uuid("backup/north/3")},
+            {instanceId: arenaOne, applicationId: uuid("arena"), environmentId: uuid("production"), position: 2,
+                state: "refused", code: "forbidden"},
+        ],
+    },
 ];

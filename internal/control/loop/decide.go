@@ -21,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/protections"
 )
 
 const (
@@ -171,7 +172,7 @@ func (handler *Handler) decideChanges(
 			}
 
 			if hidden {
-				decided.refuse(change.ID, "secret_protected", "A policy protects this file, and you may not read it.")
+				decided.refuse(change.ID, protections.CodeProtected, "The file is protected, and you may not read it.")
 
 				continue
 			}

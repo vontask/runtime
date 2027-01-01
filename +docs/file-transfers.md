@@ -167,6 +167,11 @@ An agent accepts connections only if its administrator sets `RUNTIME_TRANSFER_LI
 `RUNTIME_TRANSFER_ADDRESS` for others to use. An agent without them can still take part, because it is enough if either
 of the two listens. Whichever can reach the other connects, and reads or writes parts depending on which end it is.
 
+**Protected paths.** A transfer of a file or folder is refused with `path_protected` if a rule that binds its author
+covers a path it would read or replace, as `instance-sessions.md#protected-paths` defines. The rules are checked again
+whenever the author is authorised again, and a transfer that began under other rules ends. Backups, relocation, clones,
+and other system transfers are Runtime's own work and not limited by protected paths.
+
 **Identity.** Each agent creates a key and a self-signed certificate for transfers in its protected data directory and
 reports the certificate's SHA-256 fingerprint through its authenticated connection. Both agents present a certificate,
 and each accepts only the fingerprint that the control plane has named for this transfer. Nothing is sent before that
@@ -231,44 +236,50 @@ not been acknowledged and journals where each one began, so a restart continues 
 - A file that grows while it is packed is included with the size it had when its turn came. If it becomes shorter, or
   a restart finds that the part already packed has changed, the transfer fails with `source_changed`. Stop the
   application for an archive whose files belong to one moment.
-- Beside the sections the agent keeps a list with the path, size, mode, time of change, and SHA-256 digest of every
+- Beside the sections the agent keeps a list with the path, size, mode, owner, time of change, and SHA-256 digest of every
   file. Backups send the same list with their archive.
 
 ## Directory trees
 
-A tree is moved in passes, first while the application runs and then once more after it has stopped. Each pass has two
-steps.
+A tree is moved in passes, first while the application runs and then once more after it has stopped. In the present
+implementation each pass is one verified stream carried by the transfer core; a future per-file survey exchange can
+replace the manifest inside the same job without changing the record or the final verification.
 
-1. **Survey.** The source lists every entry with its path, kind, size, mode, owner, identity, and times of change. The
-   list is itself sent as a verified file. The destination compares it with what it already holds and answers with the
-   files it needs.
-2. **Content.** The source sends the needed files one after the other as a single stream, divided into parts like any
-   file. Many small files therefore cost no more requests than a large one. After each file follows its digest,
-   calculated from the bytes that were sent. The destination accepts a file once it has calculated the same digest and
-   flushed the file, and notes both in its journal.
+1. **Manifest and content in one stream.** The source walks the tree and writes a manifest with every entry's path,
+   kind, size, mode, owner, modification time, and SHA-256 digest for files, and link target for symbolic links. The manifest
+   carries a list digest and the whole stream is one transfer with parts, offsets, retries, relay, and verification.
+   The content follows in path order and the destination accepts each file only after calculating the same digest and
+   flushing it.
+2. **Reuse between passes.** In a later pass the source compares each file's path, kind, size, and digest with the
+   previous verified manifest and marks equal entries `reuse`, leaving their content out of the stream while still
+   listing them in the full final manifest. Changed, new, and missing files carry their content. The list digest does
+   not include the transport reuse flag.
+3. **Safe application.** A full pass is unpacked into an empty staging tree. An incremental pass applies to the
+   verified staging tree from the earlier pass: entries absent from the new manifest are deleted only inside that
+   staging root, changed files are written to a temporary file and renamed, reused files are read back and hashed,
+   and metadata is restored. The destination then lists its own tree, hashes every file, and compares the result with
+   the manifest before committing it to live instance paths.
 
-If a file changes while it is read, the source marks it in the stream. The destination discards it, and the next pass
-sends it again. The passes stop when the remaining data is expected to take less than a minute, when a pass no longer
-reduces it, or after five passes. A tree is received in a directory beside its destination, on the same filesystem.
+If a file changes while it is hashed or read, the transfer fails with `source_changed`; before the stop the running
+source is left alone, and after the stop the migration restores the source. A tree is received in a directory beside
+its destination, on the same filesystem, and hidden staging never becomes live until the final verified commit.
 
 ### Final pass
 
-The last pass begins only after the application has stopped and the source agent has made a durable note not to start it
-again. It lists everything anew. A file is considered unchanged only if its size, identity, and both times of change
-equal those of an earlier pass, and it had last changed more than two seconds before it was read then. The delay covers
-filesystems whose clock is too coarse to show a second change. On a filesystem that lacks an identity or a reliable time
-of change, every file is hashed. `full` requests that everywhere, at the cost of a longer interruption.
+The final pass begins only after the application has stopped and the source agent has made a durable note not to start
+it again. It lists everything anew and hashes every file; the present implementation does not yet use filesystem
+identity and times to skip hashing unchanged files, and does not have a `full` switch. The final manifest has a digest
+for every file. The destination:
 
-The final list then contains a digest for every file. The destination:
+1. deletes whatever is not in the final list, only within the staging tree;
+2. applies owners, modes, and times, and creates links and folders;
+3. reads and hashes its own tree;
+4. compares its own list and digests with the source's manifest.
 
-1. deletes whatever is not in the list;
-2. applies modes, owners, and times, and creates links and empty folders;
-3. lists its own tree with the digests that it calculated while receiving;
-4. compares the digest of its own list with that of the source's list.
-
-Only equal lists complete the transfer. Otherwise it returns to the differing files. The digest of the list, the number
-of entries, and the total size go into the record and the audit log. The lists themselves stay on the agents, because a
-tree can have millions of entries.
+Only equal lists complete the transfer. A missing or damaged reused file fails with `tree_invalid` instead of
+completing a partial result. The digest of the list, the number of entries, and the total size go into the transfer,
+migration record, and audit log. The lists themselves stay on the agents, because a tree can have millions of entries.
+Hidden staging job directories abandoned without a final pass are removed by the agent after seven days.
 
 ### Contents
 
@@ -521,7 +532,8 @@ A backup is a `.tar.gz` archive of an instance's data, and a list like that of a
 each file. Both are objects of the `backups` purpose. The archive is written while it is sent, in sections as described
 [above](#files-of-an-instance), so a machine needs no space for a complete copy, and an interrupted backup continues.
 Its size is unknown at the start, so the part size follows from the size of the data and some reserve. If that is not
-enough, the backup starts again with larger parts.
+enough, the backup starts again with larger parts. Persistent volumes travel in the same archive and list, with their
+paths, identities, exclusions, and restore handling defined by [backups.md](backups.md#content).
 
 Rendered files are left out and named in the list. A restore renders them from a release. A file that changed while it
 was read is marked in the list, and the backup is shown as taken from a running application.
@@ -536,23 +548,39 @@ arrives, still without replacing anything before it has been verified.
 A backup made by Pterodactyl or Pelican can be imported without copying it. The import creates a record whose `owner` is
 `external`, and which refers to the original archive. `panel-providers.md` describes where panels store them.
 
-- **Import.** The agent of the panel provider reads the list from the panel's client API: UUID, name, size, checksum,
-  time, lock, and ignored files. The API does not tell where an archive is. The server looks for the key in the chosen
-  import profile. If it is not there, the agent looks in the directory of Wings on its machine. A backup found in
-  neither place is imported as `missing`. Repeating the import updates the records and creates none twice.
-- **Reading.** An archive in storage is read with the read-only credentials, by the server or through an address given
-  to an agent. One stored by Wings is read by the agent on that machine and sent like any other file. An archive in a
-  storage class that has to be requested first is shown as `archived`, and somebody must request it from the store.
+- **Import.** `POST /backups/imports` names the instance, the panel (`pterodactyl` or `pelican`), the backup and server
+  UUIDs, the recorded name, size, checksum, completion time, lock, ignored files, and the import profile and key of the
+  archive. The profile must have `imports` credentials and is only listed and read. The same panel backup imported
+  again updates the same record and creates none twice. An archive the profile does not hold is imported as `missing`
+  with `backup_missing`; it can be imported again once the archive is present. An archive in a storage class that has
+  to be requested first fails with the store's error until the store can read it, and an existing `archived` record
+  cannot be restored.
 - **Verification.** Panels record SHA-1 with the prefix `sha1:`, or `sha256:` for old records. The first complete read
-  verifies the recorded checksum and size and stores the SHA-256 digest as well. A restore checks both before it
-  replaces anything. A backup without a known checksum can be restored only with an explicit confirmation.
-- **Restoring.** The archive is unpacked like Runtime's own. Pelican stores the server's settings in an entry named
-  `.pelicanconfig`, which is neither unpacked nor shown, since it may contain secrets. Panels leave out empty folders.
-- **Deletion.** Retention ignores external backups, and deleting a record deletes only the record. A handover to Runtime
-  is a separate request that names the backups. It needs `backup.delete` and a profile that has credentials for
-  `backups`, is audited, and leaves the archive where it is. A locked backup stays protected afterwards.
-- **The panel** can still delete its archives, for example when a server exceeds its limit of backups. The next check
-  shows such a backup as `missing`. Only a copy into the `backups` profile protects against that.
+  verifies the recorded checksum and size, calculates the archive's SHA-256 digest, and derives a Runtime file list from
+  the archive's regular files. `.pelicanconfig` is ignored. Links, special files, unsafe or repeated paths and damaged
+  archives are refused with `archive_invalid`; a wrong checksum fails with `digest_mismatch`; a wrong size fails with
+  `size_mismatch`. The read is bounded by the operator's archive entry and size limits (`archive_limit`). A backup with
+  no recorded checksum can be imported, but restoring it requires `confirmUnverified: true`, otherwise it is refused
+  with `backup_unverified`.
+- **Restoring.** The restore reads the original archive directly from its import profile with the read-only
+  credentials, so nothing is copied first and nothing is written to that profile. The archive's digest and size are
+  verified before staging, and the Runtime file list is derived again from the archive and compared with the digest
+  stored at import. The archive is then unpacked like Runtime's own. `.pelicanconfig` is neither unpacked nor shown,
+  since it may contain secrets, and panels leave out empty folders, which the restore creates for the files they hold.
+- **Handover.** `POST /backups/{backupId}/handover` copies a verified external backup into Runtime's `backups` profile,
+  either the assigned one or the profile named in the request. It needs `backup.delete` and a profile with credentials
+  for `backups`. Runtime writes a new archive object and a new manifest object, verifies both against the verified
+  digests and sizes, and then changes the record to `owner: runtime` in one transaction. The original archive stays
+  where it is and its profile is kept as `originalProfile`. A locked backup stays protected afterwards. If the source
+  changes during the copy, the request fails with `backup_changed` and removes the partial copies.
+- **Deletion.** Retention ignores external backups, and deleting an external record deletes only the record. The
+  panel's original archive is never removed. After a handover, retention applies to the Runtime copy, and deleting it
+  removes Runtime's archive and manifest objects while the panel's original archive stays where it is.
+- **The panel** can still delete its archives, for example when a server exceeds its limit of backups. Importing it
+  again then records it as `missing`. Only a handover into the `backups` profile protects against that.
+- **Limits.** Importing by reference requires an S3-compatible `imports` profile; listing a panel's backups through
+  its API and finding archives in a Wings machine's local backup directory are not implemented. Archives containing
+  links, hard links, special files, or paths outside the archive cannot be verified and are refused.
 
 ## DVC imports
 
@@ -622,7 +650,7 @@ archives with each request. An agent applies the lower one if it has its own.
 
 | Setting | Where | Default |
 | --- | --- | --- |
-| `RUNTIME_TRANSFER_LIMIT_BYTES` | Server | None. The largest file or tree |
+| `RUNTIME_TRANSFER_LIMIT_BYTES` | Server | None. The largest file or tree, and the largest file that a remote fetch may store |
 | `RUNTIME_ASSET_LIMIT_BYTES` | Server | 20 GiB. The largest asset |
 | `RUNTIME_TRANSFER_ROUTES` | Server | `direct,storage,relay`. The relay is always allowed |
 | `RUNTIME_TRANSFER_PARTS` | Server | 4 parts in flight for each transfer |
@@ -633,6 +661,7 @@ archives with each request. An agent applies the lower one if it has its own.
 | `RUNTIME_ARCHIVE_ENTRIES` | Server and agent | 50,000 |
 | `RUNTIME_ARCHIVE_BYTES` | Server and agent | 16 GiB unpacked |
 | `RUNTIME_TRANSFER_ACTIVE` | Agent | 4 transfers at once |
+| `RUNTIME_SETTLE_TIMEOUT` | Server | `30m`. The deadline for a relocation's final incremental pass |
 
 Free disk space limits every transfer in addition, whatever the settings say. The index of a ZIP archive is read within
 a fixed amount of memory that grows with the limit of entries.
@@ -706,8 +735,8 @@ the permission at any of its scopes. It is recorded as `import.created`, and as 
 with the number of files. Whoever may import can read every object of a profile for `imports` whose digest they know.
 Give such a profile only to storage that all workspaces of the installation may read.
 
-SFTP is a separate interface for people and their tools. It signs in Runtime identities, follows the permissions and
-rules of `instance-sessions.md`, and records each file. Runtime itself never uses it to move anything.
+[SFTP](sftp.md) is a separate interface for people and their tools. It signs in Runtime identities, follows the
+permissions and rules of `instance-sessions.md`, and records each file. Runtime itself never uses it to move anything.
 
 ## Losing contact
 
@@ -817,3 +846,11 @@ A code without a status appears only as the reason why a transfer failed.
 | `storage_missing`, `storage_moved`, `storage_foreign`, `storage_unavailable` | 503 | The purpose has no usable profile |
 | `storage_unmoved`, `storage_incomplete`, `storage_changed` | 409 | The new location of a profile was not accepted |
 | `backup_archived`, `backup_missing` | 409 | An external archive cannot be read at present |
+| `backup_unverified` | 409 | An external backup has no recorded checksum and the restore was not confirmed |
+| `backup_unavailable` | 409 | A backup is not verified or lacks the metadata needed for the request |
+| `backup_protected` | 409 | A protected backup cannot be deleted |
+| `backup_not_external` | 409 | Only an external backup can be handed over |
+| `backup_changed` | 409 | The external archive changed while it was being handed over |
+| `size_mismatch` | 422 | The archive size differs from the panel's recorded size |
+| `archive_invalid` | 422 | An archive is damaged or holds a path, link, or special file that cannot be verified |
+| `archive_limit` | 413 | An archive exceeds the operator's archive entry or size limit |

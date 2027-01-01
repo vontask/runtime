@@ -58,6 +58,11 @@ func rename(_ *os.Root, source folder, name string, destination folder, target s
 	return err
 }
 
+// applyMode changes the mode of an open file, so replacing its path meanwhile cannot redirect it.
+func applyMode(_ *os.Root, _ string, file *os.File, mode fs.FileMode) error {
+	return file.Chmod(mode)
+}
+
 func freeSpace(directory string) (int64, error) {
 	var status unix.Statfs_t
 

@@ -156,14 +156,16 @@ func (cli *console) root() *cobra.Command {
 		cli.version(), cli.contract(), cli.setup(), cli.login(), cli.logout(), cli.me(), cli.password(), cli.account(), cli.contexts(),
 		cli.users(), cli.providers(),
 		cli.workspaces(), cli.members(), cli.roles(), cli.grants(), cli.mappings(), cli.tokens(), cli.environments(), cli.scopes(),
-		cli.groups(), cli.instanceGrants(), cli.accessRequests(), cli.bulks(),
+		cli.groups(), cli.instanceGrants(), cli.accessRequests(), cli.bulks(), cli.access(),
 		cli.applications(), cli.entries(), cli.variables(), cli.drafts(), cli.apply(), cli.revisions(), cli.effective(),
 		cli.templates(), cli.assets(), cli.uploads(), cli.imports(), cli.transfers(),
 		cli.retention(), cli.storage(),
-		cli.secrets(), cli.releases(), cli.targets(), cli.deploy(), cli.deployments(), cli.rollback(), cli.restart(),
-		cli.instances(), cli.agents(), cli.enrolments(), cli.operations(), cli.capacity(), cli.audit(), cli.masterKeys(),
-		cli.webhooks(), cli.consoles(), cli.files(), cli.registries(), cli.retained(), cli.metrics(), cli.discovery(),
-		cli.policies(), cli.proposals(), cli.loops(), cli.events(), cli.protocol(),
+		cli.secrets(), cli.datastoresCommand(), cli.releases(), cli.targets(), cli.deploy(), cli.deployments(),
+		cli.rollback(), cli.restart(), cli.instances(), cli.holds(), cli.quotas(), cli.agents(), cli.enrolments(),
+		cli.operations(), cli.capacity(), cli.audit(), cli.masterKeys(), cli.webhooks(), cli.consoles(), cli.files(),
+		cli.registries(), cli.retained(), cli.backups(), cli.metrics(), cli.discovery(), cli.policies(),
+		cli.proposals(), cli.loops(), cli.events(), cli.protocol(), cli.workflows(), cli.monitoringCommand(),
+		cli.panels(),
 	)
 
 	return root

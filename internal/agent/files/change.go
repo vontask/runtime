@@ -38,6 +38,11 @@ type Staged struct {
 	Size   int64
 }
 
+// Path returns the destination path of the staged content.
+func (staged *Staged) Path() string {
+	return path.Join(staged.parent.path, staged.name)
+}
+
 // Discard deletes what was not put in place.
 func (staged *Staged) Discard() {
 	if staged.temporary != "" {
@@ -300,6 +305,10 @@ func (tree *Tree) Create(name string) error {
 		return err
 	}
 
+	if err := tree.blocked(name); err != nil {
+		return err
+	}
+
 	if err := tree.obstruct(name); err != nil {
 		return err
 	}
@@ -317,7 +326,7 @@ func (tree *Tree) Create(name string) error {
 
 // obstruct refuses a folder at the path of an owned file, which the next deployment could not replace.
 func (tree *Tree) obstruct(name string) error {
-	if err := tree.Check(name, false); err != nil {
+	if err := tree.blocked(name); err != nil {
 		return err
 	}
 
@@ -353,6 +362,14 @@ func (tree *Tree) Move(name string, target string, replace bool) error {
 	}
 
 	if err := tree.admit(name, target); err != nil {
+		return err
+	}
+
+	if err := tree.overlaps(name); err != nil {
+		return err
+	}
+
+	if err := tree.overlaps(target); err != nil {
 		return err
 	}
 
@@ -439,6 +456,12 @@ func (tree *Tree) Delete(names []string) (int, func() error, error) {
 	}
 
 	for _, name := range names {
+		if err := tree.overlaps(name); err != nil {
+			return 0, erase, err
+		}
+	}
+
+	for _, name := range names {
 		staged, err := tree.withdraw(name)
 
 		if err != nil {
@@ -503,7 +526,7 @@ func Sweep(location string, name string) error {
 
 // Entry describes a path as it is now.
 func (tree *Tree) Entry(name string) (protocol.FileEntry, error) {
-	if err := tree.Check(name, false); err != nil {
+	if err := tree.blocked(name); err != nil {
 		return protocol.FileEntry{}, err
 	}
 

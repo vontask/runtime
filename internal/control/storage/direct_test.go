@@ -2,15 +2,18 @@ package storage_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/md5"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"net/http/httputil"
 	"net/url"
 	"slices"
@@ -214,7 +217,16 @@ func (site *site) invite(t *testing.T, id uuid.UUID, content []byte, offsets ...
 func deliver(t *testing.T, address generated.TransferAddress, content []byte) int {
 	t.Helper()
 
-	request, err := http.NewRequestWithContext(t.Context(), put, address.URL, bytes.NewReader(content))
+	// A store that refuses content may leave it unread without closing the connection, and then nobody answers.
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	sent := false
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		WroteRequest: func(httptrace.WroteRequestInfo) { sent = true },
+	})
+
+	request, err := http.NewRequestWithContext(ctx, put, address.URL, bytes.NewReader(content))
 	check(t, err)
 
 	for name, value := range address.Headers {
@@ -227,6 +239,8 @@ func deliver(t *testing.T, address generated.TransferAddress, content []byte) in
 
 	// A store may close the connection before it has read content that it refuses.
 	if err != nil {
+		t.Logf("storage gave no answer, although all content was sent = %t: %v", sent, errors.Unwrap(err))
+
 		return 0
 	}
 
@@ -635,6 +649,10 @@ func TestCancelledDirectUploadLeavesNothing(t *testing.T) {
 
 		if status := deliver(t, issued.Items[1], piece(content, directPart)); status == 200 {
 			t.Error("the address still works")
+		}
+
+		if found := leftovers(t, access); len(found) != 0 {
+			t.Errorf("storage holds %v after the refused part", found)
 		}
 	})
 }

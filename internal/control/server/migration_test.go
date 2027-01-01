@@ -203,8 +203,6 @@ func TestSecretPermissionMigration(t *testing.T) {
 	workspace, prefix := controltest.Tenant(t, root, "main")
 	move := openMigrations(t, control.Pool)
 
-	move(189, false)
-
 	member, id := addMember(t, control, root, prefix, "reader")
 	role := create[generated.RoleDefinition](t, root, prefix+"/roles", object{
 		"name": "Reader", "permissions": []string{"secret.read", "secret.reveal", "config.read", "policy.manage"},
@@ -214,6 +212,8 @@ func TestSecretPermissionMigration(t *testing.T) {
 	award["roleId"] = role.ID
 
 	create[generated.Grant](t, root, prefix+"/grants", award)
+	// The server needs the current schema, so it stores the grant before the older one returns.
+	move(189, false)
 	move(goose.MaxVersion, true)
 
 	permissions := read[generated.Principal](t, member, "/me").Workspaces[0].Grants[0].Permissions

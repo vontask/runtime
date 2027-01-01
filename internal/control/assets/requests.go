@@ -19,9 +19,10 @@ import (
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
-	"github.com/vontask/runtime/internal/control/sessions"
+	"github.com/vontask/runtime/internal/control/protections"
 	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/transfers"
+	"github.com/vontask/runtime/internal/protection"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -845,23 +846,29 @@ func (errand Errand) admit(ctx context.Context, source database.Source, origin o
 
 // protect returns the paths that the author may not reach, and refuses a request for one of them. A transfer has to
 // record them, because it ends when they change.
-func (errand Errand) protect(ctx context.Context, source database.Source) (protocol.Protection, error) {
+func (errand Errand) protect(ctx context.Context, source database.Source) ([]protection.Rule, error) {
 	if errand.author.Kind == access.KindSystem {
 		return nil, nil
 	}
 
 	ctx = access.Attach(ctx, errand.author)
-	paths, _, err := sessions.FileAccess(ctx, source, errand.Workspace, errand.Instance)
+	permitted, err := protections.Permit(ctx, source, errand.Workspace, errand.Instance)
 
 	if err != nil {
 		return nil, err
 	}
 
-	if paths.Blocks(errand.Path, false) {
-		return nil, sessions.Protected()
+	guard, err := protection.New(permitted.Rules)
+
+	if err != nil {
+		return nil, fmt.Errorf("compile protected paths: %w", err)
 	}
 
-	return paths, nil
+	if rule, covered := guard.Match("", errand.Path); covered {
+		return nil, protections.Refuse("", errand.Path, rule)
+	}
+
+	return permitted.Rules, nil
 }
 
 func (handler *Handler) fail(ctx context.Context, tx pgx.Tx, errand Errand, code string) error {

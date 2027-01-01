@@ -8,6 +8,8 @@ It lives in `internal/mcp` and is built on the official Go SDK, `github.com/mode
 - [Boundary](#boundary) - **Mandatory:** What the server may use and do.
 - [Tools](#tools) - **Reference:** The tool set.
 - [Results and errors](#results-and-errors) - **Mandatory:** Bounds, untrusted text, secrets, and refusals.
+- [Monitoring and usage](#monitoring-and-usage) - **Mandatory:** Overview, history, bounded live sampling, and permissions.
+- [Delegated quotas](#delegated-quotas) - **Mandatory:** Listing, previewing, and managing quota limits with permission and visibility rules.
 - [Setup](#setup) - **Reference:** Connecting common clients.
 
 ## Boundary
@@ -30,19 +32,25 @@ its own.
 
 | Tool | Changes | Purpose |
 | --- | --- | --- |
-| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, assets, discovered files, and searches, or summarise application metrics |
-| `inspect` | No | One resource, with an application's targets, an instance's application metrics, a draft's changes, or what a waiting deployment needs |
+| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, assets, discovered files, searches, backups, backup policies, workflows, workflow runs, datastores, instance migrations, and bulk operations, or summarise application metrics |
+| `inspect` | No | One resource, with an application's targets, an instance's application metrics, a draft's changes, a workflow's schedules, a datastore's outputs, a bulk operation's results, or what a waiting deployment needs |
 | `read_configuration` | No | Effective files, variables, and workload with their origins, or one file's content |
 | `preview_draft` | No | Changes, affected applications, violations, conflicts, readiness, and one application's diff |
 | `preview_conversion` | No | What converting variables between plaintext and secrets affects, and the confirmation that exposing needs |
+| `preview_bulk` | No | Resolve bulk operation targets and return the digest needed to start one |
 | `inspect_proposal` | No | A proposal, its digests and requirements, changes, and decisions |
 | `read_policies` | No | Policies, or those that apply at one place |
-| `follow` | No | Wait for a deployment or operation, with progress |
+| `read_quotas` | No | Delegated quotas at visible scopes, optionally filtered by scope, principal, or resource |
+| `preview_quotas` | No | Effective limits, current use, and remaining room at a scope for one principal |
+| `follow` | No | Wait for a deployment, operation, backup, restore, or workflow run, with progress |
 | `read_console` | No | Read or search an instance's recent console output |
 | `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
 | `inspect_group` | No | What a group contains and why, its members or instances, the groups that include something, and members that wait for access |
 | `read_discovered_file` | No | The collected text of a file that no release owns, with references for recognised credentials |
 | `read_live_changes` | No | Live changes that Loop recorded, one of them with its difference, or its credentials with the decisions that are open |
+| `read_monitoring` | No | Combined health, current use, attention, and members of a workspace, group, or application, with server filters and paging |
+| `read_usage` | No | One instance's current measurement and 24-hour history, with explicit range, bucket, and aggregation |
+| `sample_usage` | No | A bounded live sample of one instance's measurement stream, resumable from the last event ID |
 | `search_audit`, `verify_audit` | No | Audit history of a workspace, a group, or an instance, and the integrity of the workspace's log |
 | `preview_group` | No | What a change to a group's members or rule would add, remove, and refuse |
 | `create_draft` | Adds | Start a draft |
@@ -58,6 +66,10 @@ its own.
 | `deploy`, `rollback` | Destructive | Roll out a release, or return to an earlier one |
 | `change_group` | Destructive | Include or remove members, or change the rule, at the version of the group that was previewed |
 | `control` | Destructive | Start or cancel a deployment, start, stop, or restart one or several instances, or restart an application within its limits |
+| `manage_backup` | Destructive | Create, restore, delete, protect or unprotect a backup, or accept a completed restore |
+| `manage_bulk` | Destructive | Start, pause, resume, cancel, or retry a bulk operation |
+| `manage_quotas` | Destructive | Create a delegated quota, change its limit, or remove it |
+| `manage_workflow` | Destructive | Start a workflow run, or cancel or retry a run |
 
 Each tool declares input and output schemas and read-only and destructive annotations. Annotations are hints for the
 client. The server's permission checks are the control.
@@ -94,6 +106,60 @@ where it has them.
 - A failed call returns `{"error": {"code", "message", "nextStep", "requestId"}}`. A publication that needs approval
   fails with `approval_required` and names the proposal route. A deployment that needs approval is created as
   `awaiting_approval` and says who has to act.
+
+## Monitoring and usage
+
+The monitoring tools are clients of the public overview, usage, and usage-stream endpoints. They use the caller's
+credential for every request and never read the database or resolve members outside the server's permission checks.
+
+- `read_monitoring` accepts a workspace, an optional group or application `scope`, and the same `application`,
+  `environment`, `provider`, and `label` filters as the CLI. It pages members with `limit` and `cursor`; the default is
+  25 and the maximum is 100. It returns the server's overview unchanged apart from the ordinary result bounds, so
+  `attention`, `counts`, `usage`, `members`, `nextCursor`, and `incomplete` keep their meaning. An overview whose target
+  also matches instances the credential cannot read has `incomplete: true`; those instances are not named, counted, or
+  summed in the result.
+- `read_usage` needs an instance ID from `find`. It returns `current` and `points` from the instance history endpoint,
+  optionally with `from`, `to`, `bucket` (`5m`, `15m`, or `1h`), and `aggregate` (`last`, `avg`, or `max`). Times are
+  RFC 3339; the server clamps them to the 24-hour retention window and refuses a range that starts after it ends.
+  Points longer than the ordinary 200-item bound are cut and marked; choose a coarser bucket for a full day.
+- `sample_usage` opens the instance usage stream for a bounded wait. MCP over standard input and output answers each
+  call with one result and offers no server-pushed notifications, so this tool does not follow indefinitely. The wait
+  defaults to 5 seconds and is capped at 30 seconds, the call limit also applies, and at most 50 events are returned. The
+  result contains `events`, the latest complete `usage` measurement when one arrived, and `lastEventId`. Passing that
+  value as `after` resumes without duplicates. For continuous live output use `runtime instance usage --follow`; a
+  stream that ends because access or the credential was withdrawn returns a structured error carrying the server's
+  end code instead of a result.
+- Freshness and unknown values are passed through as the server reports them. A stale measurement keeps
+  `fresh: false` and its time; a value that could not be measured stays absent and named in `unknown`. Neither is ever
+  replaced with zero, and sums are never recalculated on the client.
+- `read_monitoring` needs `instance.read` somewhere the target reaches. `read_usage` and `sample_usage` need
+  `instance.read` on that instance, and the open stream repeats the check every five seconds. All three are read-only
+  tools and remain available with `--read-only`; a refusal still follows the server's permission decision.
+
+## Delegated quotas
+
+The quota tools are clients of the public quota endpoints. They use the caller's credential and never read the
+database or resolve members outside the server's permission checks. [administrative-holds.md](administrative-holds.md)
+defines resources, units, inheritance, enforcement, and the safe fields of a refusal.
+
+- `read_quotas` lists quota definitions newest first, optionally filtered by a scope path or ID, a principal kind and
+  ID, or a resource. It pages with `limit` and `cursor`; the default is 25 and the maximum is 100. The server returns
+  only quotas at scopes where the caller holds `policy.manage`, so hidden scopes are absent rather than blanked.
+- `preview_quotas` previews a scope and principal, defaulting to the workspace root and caller. It returns every
+  resource with the applicable limits the caller may manage, including each limit's source scope, source principal,
+  limit, current use, and remaining room. Limits on scopes where the caller lacks `policy.manage` are absent from the
+  preview while still enforcing the limit; neither those limits nor their usage are exposed.
+- `manage_quotas` with action `set` creates a quota from a scope, resource, non-negative limit, and optional principal;
+  `update` changes a limit by quota ID; `delete` removes a quota by quota ID. Removing a quota stops future enforcement
+  and leaves existing resources in place. The server requires `policy.manage` at the quota's scope and records
+  `quota.created`, `quota.updated`, and `quota.deleted` under the credential's actor.
+- A principal requires both `principalKind` (`user` or `token`) and a UUID `principalId`, and must belong to the
+  workspace; the server refuses an unknown principal. Resources, principal kinds, scope references, quota IDs, and
+  limits are validated before the quota request is sent. Limits are non-negative integers, and zero refuses all new
+  use of the resource.
+- `read_quotas` and `preview_quotas` are read-only tools and remain available with `--read-only`; `manage_quotas` is
+  a destructive management tool and is not registered with `--read-only`. Every refusal follows the server's
+  permission decision.
 
 ## Setup
 

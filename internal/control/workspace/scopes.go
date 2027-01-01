@@ -18,6 +18,7 @@ import (
 	"github.com/vontask/runtime/internal/control/groups"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/quotas"
 )
 
 const scopeColumns = `
@@ -193,8 +194,8 @@ func createScope(
 	body generated.ScopeCreate,
 ) (generated.Scope, error) {
 	const insertScope = `
-		INSERT INTO scopes (id, workspace_id, parent_id, kind, slug, name, lineage)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`
+		INSERT INTO scopes (id, workspace_id, parent_id, kind, slug, name, lineage, creator_kind, creator_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
 
 	scopeID, err := uuid.NewV7()
 
@@ -216,8 +217,20 @@ func createScope(
 	}
 
 	lineage := append(slices.Clone(parentScope.lineage), scopeID)
+	resource := quotas.ResourceApplications
+	if body.Kind == generated.ScopeCreateKindGroup {
+		resource = quotas.ResourceGroups
+	}
 
-	_, err = tx.Exec(ctx, insertScope, scopeID, workspace, body.ParentID, body.Kind, body.Slug, body.Name, lineage)
+	if err := quotas.Check(ctx, tx, quotas.Request{
+		Workspace: workspace, Resource: resource, Scope: body.ParentID, Amount: 1,
+	}); err != nil {
+		return generated.Scope{}, err
+	}
+
+	author := access.Current(ctx)
+	_, err = tx.Exec(ctx, insertScope, scopeID, workspace, body.ParentID, body.Kind, body.Slug, body.Name, lineage,
+		author.Kind, author.Identifier())
 
 	if err != nil {
 		return generated.Scope{}, translateSlug(err, "create scope")

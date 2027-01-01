@@ -256,6 +256,11 @@ func (stream *Stream) explain(err error) error {
 
 // End stops both directions and tells the peer why.
 func (stream *Stream) End(code string, message string) {
+	stream.EndDetailed(code, message, nil)
+}
+
+// EndDetailed ends a stream with a refusal that carries safe machine-readable details.
+func (stream *Stream) EndDetailed(code string, message string, details map[string]any) {
 	stream.mutex.Lock()
 
 	if stream.closed {
@@ -275,14 +280,14 @@ func (stream *Stream) End(code string, message string) {
 	stream.mutex.Unlock()
 
 	release()
-	stream.fail(&Fault{Code: code, Message: message})
+	stream.fail(&Fault{Code: code, Message: message, Details: details})
 	stream.link.forget(stream.id)
 
 	if settled {
 		return
 	}
 
-	content, err := json.Marshal(Fault{Code: code, Message: message})
+	content, err := json.Marshal(Fault{Code: code, Message: message, Details: details})
 
 	if err == nil {
 		_ = stream.link.send(frameEnd, stream.id, content)

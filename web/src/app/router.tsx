@@ -5,7 +5,10 @@ import type {ReactElement} from "react";
 
 import {ApiError} from "@/api/client";
 import {principalQuery} from "@/api/queries";
+import {AccessPage} from "@/features/access/access-page";
 import {AssetsPage} from "@/features/assets/assets-page";
+import {BackupsPage} from "@/features/backups/backups-page";
+import {DatastoresPage} from "@/features/datastores/datastores-page";
 import {BulkPage, BulksPage} from "@/features/bulk/bulk-pages";
 import {ChangesPage} from "@/features/drafts/changes-page";
 import {DraftPage} from "@/features/drafts/draft-page";
@@ -17,6 +20,7 @@ import {InstancesPage} from "@/features/fleet/instances-page";
 import {RetainedPage} from "@/features/fleet/retained-page";
 import {EditorPage} from "@/features/governance/editor-page";
 import {ProposalPage} from "@/features/governance/proposal-page";
+import {MonitoringPage} from "@/features/monitoring/monitoring-page";
 import {ActivityPage} from "@/features/history/activity-page";
 import {AccountPage} from "@/features/identity/account-page";
 import {ResetPage} from "@/features/identity/reset-page";
@@ -26,6 +30,8 @@ import {WelcomePage} from "@/features/identity/welcome-page";
 import {ChangePage} from "@/features/loop/change-page";
 import {LoopPage} from "@/features/loop/loop-page";
 import {OverviewPage} from "@/features/overview/overview-page";
+import {PanelImportPage} from "@/features/panels/import-page";
+import {PanelsPage} from "@/features/panels/panels-page";
 import {ReleasePage} from "@/features/releases/release-page";
 import {ScopePage} from "@/features/scopes/scope-page";
 import {CredentialProvider} from "@/features/secrets/credential-gate";
@@ -38,6 +44,8 @@ import {ImportPage} from "@/features/templates/import-page";
 import {ListPage} from "@/features/templates/list-page";
 import {TemplatePage} from "@/features/templates/template-page";
 import {TransfersPage} from "@/features/transfers/transfers-page";
+import {WorkflowPage, WorkflowRunPage} from "@/features/workflows/workflow-page";
+import {WorkflowsPage} from "@/features/workflows/workflows-page";
 import {buttonClass} from "@/ui/button";
 import {Failure} from "@/ui/notice";
 
@@ -203,9 +211,13 @@ const pages = [
     createRoute({getParentRoute, path: "/policies/$policyId", component: EditorPage}),
     createRoute({getParentRoute, path: "/deployments", component: DeploymentsPage, staticData}),
     createRoute({getParentRoute, path: "/deployments/$deploymentId", component: DeploymentPage}),
+    createRoute({getParentRoute, path: "/workflows", component: WorkflowsPage, staticData}),
+    createRoute({getParentRoute, path: "/workflows/$workflowId", component: WorkflowPage}),
+    createRoute({getParentRoute, path: "/workflow-runs/$runId", component: WorkflowRunPage}),
     createRoute({getParentRoute, path: "/operations/$operationId", component: OperationPage}),
     createRoute({getParentRoute, path: "/releases/$releaseId", component: ReleasePage}),
     createRoute({getParentRoute, path: "/instances", component: InstancesPage, staticData}),
+    createRoute({getParentRoute, path: "/monitoring", component: MonitoringPage, staticData}),
     createRoute({getParentRoute, path: "/instances/$instanceId", component: InstancePage}),
     createRoute({getParentRoute, path: "/instances/$instanceId/$view", component: InstancePage}),
     createRoute({getParentRoute, path: "/bulk-operations", component: BulksPage}),
@@ -214,8 +226,12 @@ const pages = [
     createRoute({getParentRoute, path: "/agents", component: AgentsPage}),
     createRoute({getParentRoute, path: "/agents/$agentId", component: AgentPage}),
     createRoute({getParentRoute, path: "/secrets", component: SecretsPage, staticData}),
+    createRoute({getParentRoute, path: "/datastores", component: DatastoresPage}),
     createRoute({getParentRoute, path: "/assets", component: AssetsPage}),
+    createRoute({getParentRoute, path: "/backups", component: BackupsPage}),
     createRoute({getParentRoute, path: "/transfers", component: TransfersPage}),
+    createRoute({getParentRoute, path: "/panels", component: PanelsPage}),
+    createRoute({getParentRoute, path: "/panels/$importId", component: PanelImportPage}),
     createRoute({getParentRoute, path: "/templates", component: ListPage}),
     createRoute({getParentRoute, path: "/templates/new", component: EditPage}),
     createRoute({getParentRoute, path: "/templates/import", component: ImportPage}),
@@ -226,6 +242,8 @@ const pages = [
     createRoute({getParentRoute, path: "/templates/$templateId/apply", component: ApplyPage}),
     createRoute({getParentRoute, path: "/activity", component: ActivityPage}),
     createRoute({getParentRoute, path: "/activity/$view", component: ActivityPage}),
+    createRoute({getParentRoute, path: "/access", component: AccessPage}),
+    createRoute({getParentRoute, path: "/access/$view", component: AccessPage}),
     createRoute({getParentRoute, path: "/settings", component: SettingsPage}),
     createRoute({getParentRoute, path: "/settings/$section", component: SettingsPage}),
 ] as const;

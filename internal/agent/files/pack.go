@@ -23,6 +23,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/tree"
 )
 
 const (
@@ -34,7 +37,23 @@ const (
 
 	// block is the unit of a tar archive, whose end is marked by two empty ones.
 	block = 512
+
+	// BackupVolumePrefix names the reserved archive directory that holds volume entries. Live files never use it
+	// because their names may not begin with .runtime-.
+	BackupVolumePrefix = ".runtime-backup/volumes/"
+
+	// KindVolume marks a list entry that declares an archived volume, including an empty one.
+	KindVolume = "volume"
 )
+
+// VolumeRoot is one persistent volume archived beside the live directory.
+type VolumeRoot struct {
+	// Name is the volume's name, which is also its identity in the list.
+	Name string
+
+	// Directory is the volume's directory on the machine. It must not be a link.
+	Directory string
+}
 
 // Records reads and replaces small files durably.
 type Records struct {
@@ -52,11 +71,33 @@ type Bundle struct {
 
 	// Bytes limits the content before compression. Zero means no limit.
 	Bytes int64
+
+	// SkipManaged leaves out every file a release owns, including rendered ones. A backup records the rendered paths
+	// in its list instead.
+	SkipManaged bool
+
+	// Exclude lists path patterns left out of the archive. Patterns beginning with volume:<name>/ apply to that
+	// volume's paths; other patterns apply to the live directory.
+	Exclude []string
+
+	// Volumes lists persistent volumes to archive beside the live directory.
+	Volumes []VolumeRoot
 }
+
+// OwnerRecord is the header record with the numeric user and group of an archived entry. Archives of other programs lack
+// it, and their owners mean nothing on this machine.
+const OwnerRecord = "VONTASK.owner"
 
 // PackedFile describes one file as an archive holds it.
 type PackedFile struct {
-	Path string `json:"path"`
+	// Path is the path within the live directory, or within the volume that Volume names.
+	Path string `json:"path,omitempty"`
+
+	// Volume names the volume that Path belongs to. It is empty for a live file and for a volume marker.
+	Volume string `json:"volume,omitempty"`
+
+	// Kind is "volume" for a marker that names an archived volume, including an empty one, and empty for a file.
+	Kind string `json:"kind,omitempty"`
 
 	Size int64 `json:"size"`
 
@@ -66,6 +107,12 @@ type PackedFile struct {
 
 	// Digest is the SHA-256 digest of the bytes in the archive, whatever has become of the file since.
 	Digest string `json:"digest"`
+
+	// Rendered marks a path a release renders, which is left out of a backup and rendered again on restore.
+	Rendered bool `json:"rendered,omitempty"`
+
+	// Changed marks a file that changed while it was packed.
+	Changed bool `json:"changed,omitempty"`
 }
 
 // section is a run of the compressed archive in a file of its own. Every one is complete in itself, and readers of gzip
@@ -153,6 +200,20 @@ func (tree *Tree) Pack(ctx context.Context, name string, bundle Bundle) (*Packin
 		return nil, err
 	}
 
+	volumes := map[string]bool{}
+
+	for _, volume := range bundle.Volumes {
+		if !release.ValidVolume(volume.Name) || volume.Directory == "" {
+			return nil, refuse(CodePath, "The volume name or location is invalid.")
+		}
+
+		if volumes[volume.Name] {
+			return nil, refuse(CodePath, "A volume is named more than once.")
+		}
+
+		volumes[volume.Name] = true
+	}
+
 	packing := &Packing{
 		tree: tree, name: name, bundle: bundle, open: map[int64]*os.File{}, news: make(chan struct{}),
 	}
@@ -224,9 +285,49 @@ func (packing *Packing) gather(ctx context.Context, packer packer) (*collection,
 		limit = math.MaxInt64
 	}
 
-	current := &collection{ctx: ctx, tree: packing.tree, owned: owned, limit: limit, packer: packer}
+	current := &collection{
+		ctx: ctx, tree: packing.tree, owned: owned, limit: limit, packer: packer,
+		skipManaged: packing.bundle.SkipManaged, exclude: packing.bundle.Exclude, note: packing.noteSkipped,
+	}
 
-	return current, translate(current.start(packing.name))
+	if err := current.start(packing.name); err != nil {
+		return nil, translate(err)
+	}
+
+	for _, volume := range packing.bundle.Volumes {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+
+		tree, err := Open(volume.Directory, Options{Entries: packing.tree.entries()})
+
+		if err != nil {
+			return nil, err
+		}
+
+		current.tree, current.owned, current.skipManaged = tree, nil, false
+		current.prefix, current.volume = BackupVolumePrefix+volume.Name+"/", volume.Name
+
+		err = current.start(".")
+		_ = tree.Close()
+
+		if err != nil {
+			return nil, translate(err)
+		}
+	}
+
+	return current, nil
+}
+
+// noteVolumes records every archived volume, including those without files.
+func (packing *Packing) noteVolumes() error {
+	for _, volume := range packing.bundle.Volumes {
+		if err := packing.noteSkipped(PackedFile{Volume: volume.Name, Kind: KindVolume}); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // survey adds up what an archive will hold.
@@ -236,7 +337,7 @@ type survey struct {
 	bytes int64
 }
 
-func (survey *survey) add(name string, info fs.FileInfo, _ io.Reader) error {
+func (survey *survey) add(name string, info fs.FileInfo, _ io.Reader, _ PackedFile) error {
 	survey.entries++
 	survey.bytes += 4*block + 2*int64(len(name))
 
@@ -346,6 +447,10 @@ func (packing *Packing) Fill(ctx context.Context, ahead int64) error {
 		return vanished()
 	}
 
+	if err := packing.noteVolumes(); err != nil {
+		return err
+	}
+
 	packing.conclude(gathered)
 
 	return translate(packing.Close())
@@ -378,13 +483,24 @@ func (packing *Packing) conclude(gathered *collection) {
 	packing.progress.Rendered = packing.progress.Rendered || gathered.rendered
 }
 
-// resume implements resumer. The entries come in the order of their paths, segment by segment.
-func (packing *Packing) resume(name string) bool {
+// resume implements resumer. Live entries come first in path order, then volumes in name order and their paths in
+// path order.
+func (packing *Packing) resume(volume string, name string) bool {
 	if packing.cursor.Path == "" {
 		return true
 	}
 
-	order := slices.Compare(strings.Split(name, "/"), strings.Split(packing.cursor.Path, "/"))
+	held := packing.cursor.File
+
+	if volume != held.Volume {
+		if volume == "" || held.Volume == "" {
+			return volume != ""
+		}
+
+		return volume > held.Volume
+	}
+
+	order := slices.Compare(strings.Split(name, "/"), strings.Split(held.Path, "/"))
 
 	return order > 0 || (order == 0 && packing.cursor.Open)
 }
@@ -422,7 +538,7 @@ func (packing *Packing) rejoin(info fs.FileInfo, content io.Reader) error {
 }
 
 // add implements packer. Sections end only where the cursor describes exactly what the archive holds.
-func (packing *Packing) add(name string, info fs.FileInfo, content io.Reader) error {
+func (packing *Packing) add(name string, info fs.FileInfo, content io.Reader, file PackedFile) error {
 	if packing.cursor.Open && (packing.cursor.Path != name || info.IsDir()) {
 		return vanished()
 	}
@@ -432,7 +548,7 @@ func (packing *Packing) add(name string, info fs.FileInfo, content io.Reader) er
 	if packing.cursor.Open {
 		err = packing.rejoin(info, content)
 	} else {
-		err = packing.begin(name, info)
+		err = packing.begin(name, info, file)
 	}
 
 	if err != nil {
@@ -474,6 +590,10 @@ func (packing *Packing) add(name string, info fs.FileInfo, content io.Reader) er
 		}
 	}
 
+	if source, ok := content.(excerpt); ok {
+		current.File.Changed = source.altered(current.File)
+	}
+
 	if err := packing.finish(); err != nil {
 		return err
 	}
@@ -482,10 +602,14 @@ func (packing *Packing) add(name string, info fs.FileInfo, content io.Reader) er
 }
 
 // begin writes the header of an entry.
-func (packing *Packing) begin(name string, info fs.FileInfo) error {
+func (packing *Packing) begin(name string, info fs.FileInfo, file PackedFile) error {
 	header := &tar.Header{
 		Name: name, Mode: int64(info.Mode().Perm()), ModTime: info.ModTime().Truncate(time.Second),
 		Typeflag: tar.TypeReg, Size: info.Size(),
+	}
+
+	if owner := tree.Owner(info); owner != "" {
+		header.PAXRecords = map[string]string{OwnerRecord: owner}
 	}
 
 	if info.IsDir() {
@@ -503,9 +627,9 @@ func (packing *Packing) begin(name string, info fs.FileInfo) error {
 
 	packing.content = sha256.New()
 
-	packing.cursor = cursor{Path: name, Open: !info.IsDir(), File: PackedFile{
-		Path: name, Size: header.Size, Mode: info.Mode().Perm(), ModifiedAt: info.ModTime().UTC(),
-	}}
+	file.Size, file.Mode = header.Size, info.Mode().Perm()
+	file.ModifiedAt = info.ModTime().UTC()
+	packing.cursor = cursor{Path: name, Open: !info.IsDir(), File: file}
 
 	return packing.write(encoded.Bytes())
 }
@@ -535,6 +659,29 @@ func (packing *Packing) finish() error {
 
 	packing.listed += int64(len(line))
 	packing.cursor = cursor{Path: current.Path}
+
+	return nil
+}
+
+// noteSkipped records a path left out of a backup because Runtime renders it.
+func (packing *Packing) noteSkipped(file PackedFile) error {
+	if packing.list == nil {
+		return nil
+	}
+
+	line, err := json.Marshal(file)
+
+	if err != nil {
+		return err
+	}
+
+	line = append(line, '\n')
+
+	if _, err := packing.list.WriteAt(line, packing.listed); err != nil {
+		return err
+	}
+
+	packing.listed += int64(len(line))
 
 	return nil
 }

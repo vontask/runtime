@@ -181,11 +181,57 @@ func TestApplicationsPinTemplateVersions(t *testing.T) {
 		t.Fatalf("listed %+v", page.Items)
 	}
 
+	restored := controltest.Expect[generated.Template](t, f.root, 200, post, own+"/restore", nil)
+
+	if restored.ArchivedAt != nil || restored.LatestVersion != 2 {
+		t.Fatalf("restored %+v", restored)
+	}
+
 	audit := string(f.root.Send(t, get, f.prefix+"/audit?outcome=succeeded&resourceId="+made.ID.String(), nil).Body)
-	for _, action := range []string{"template.created", "template.version_created", "template.archived"} {
+	for _, action := range []string{"template.created", "template.version_created", "template.archived", "template.restored"} {
 		if strings.Count(audit, `"`+action+`"`) != 1 {
 			t.Errorf("%s: %s", action, audit)
 		}
+	}
+}
+
+func TestTemplateProceduresKeepCommandUserAndCPU(t *testing.T) {
+	f := newFixture(t)
+	path := f.prefix + "/templates"
+	definition := object{
+		"workload": object{
+			"image": "example/app:1", "mount": "/data",
+			"install": object{
+				"image": "example/tools:1", "command": []string{"/bin/bash", "-e"}, "script": "make",
+				"user": "1000:1001", "limits": object{"cpuMillis": 250, "memoryBytes": 64 << 20},
+			},
+		},
+	}
+	made := controltest.Expect[generated.Template](t, f.root, 201, post, path,
+		object{"scopeId": f.group, "name": "Builder", "definition": definition})
+	draft := f.apply(t, object{"scopeId": f.app, "templateId": made.ID})
+	controltest.Expect[generated.Revision](t, f.root, 201, post, draft+"/publish", object{})
+	built := controltest.Expect[generated.Release](t, f.root, 201, post, f.prefix+"/releases",
+		object{"applicationId": f.app, "environmentId": f.environment})
+	response := f.root.Send(t, get, f.prefix+"/releases/"+built.ID.String()+"/manifest", nil)
+
+	var manifest generated.Manifest
+	if err := json.Unmarshal(response.Body, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	install := manifest.Workload.Install
+	if install == nil || install.Command == nil || len(*install.Command) != 2 || (*install.Command)[0] != "/bin/bash" ||
+		install.User == nil || *install.User != "1000:1001" || install.Limits == nil || install.Limits.CPUMillis == nil ||
+		*install.Limits.CPUMillis != 250 || install.Limits.MemoryBytes == nil || *install.Limits.MemoryBytes != 64<<20 {
+		t.Fatalf("install: %+v", install)
+	}
+
+	for name, broken := range map[string]object{
+		"user": {"workload": object{"image": "example/app:1", "install": object{"script": "make", "user": "root"}}},
+		"cpu":  {"workload": object{"image": "example/app:1", "install": object{"script": "make", "limits": object{"cpuMillis": 5}}}},
+	} {
+		controltest.Refuse(t, f.root, "template_invalid", post, path,
+			object{"scopeId": f.group, "name": "Broken " + name, "definition": broken})
 	}
 }
 
@@ -226,7 +272,9 @@ func TestImportConvertsAnEgg(t *testing.T) {
 	f := newFixture(t)
 	path := f.prefix + "/templates"
 
-	for _, name := range []string{"ptdl_v1.json", "ptdl_v2.json", "plcn_v1.json", "plcn_v2.json", "plcn_v3.yaml"} {
+	for _, name := range []string{
+		"ptdl_v1.json", "ptdl_v2.json", "plcn_v1.json", "plcn_v2.json", "plcn_v3.yaml", "ptdl_v2_semantic.json",
+	} {
 		content, err := os.ReadFile("../../egg/testdata/" + name)
 		if err != nil {
 			t.Fatal(err)
@@ -241,11 +289,17 @@ func TestImportConvertsAnEgg(t *testing.T) {
 		}
 
 		delete(body, "preview")
+		body["description"] = "Imported " + name
+		body["note"] = "from " + name
 		stored := controltest.Expect[generated.TemplateConversion](t, f.root, 200, post, path+"/import", body)
 		version := controltest.Expect[generated.TemplateVersion](t, f.root, 200, get,
 			path+"/"+stored.Template.ID.String()+"/versions/1", nil)
 		if version.Origin == nil || *version.Origin != preview.Origin || version.Report == nil || len(*version.Report) != len(preview.Report) {
 			t.Fatalf("%s: stored %+v", name, version)
+		}
+
+		if version.Note == nil || *version.Note != "from "+name || stored.Template.Description != "Imported "+name {
+			t.Fatalf("%s: import overrides %+v %+v", name, version, stored.Template)
 		}
 
 		// The same Egg again changes nothing, and another one becomes the next version.
@@ -263,6 +317,66 @@ func TestImportConvertsAnEgg(t *testing.T) {
 		object{"scopeId": f.group, "content": "{}", "preview": true})
 	if audit := string(f.root.Send(t, get, f.prefix+"/audit?action=template.imported", nil).Body); !strings.Contains(audit, "PTDL_v1") {
 		t.Fatalf("audit %s", audit)
+	}
+}
+
+func TestImportReportsWildcardTargetsAndUnsupportedFormats(t *testing.T) {
+	f := newFixture(t)
+	content, err := os.ReadFile("../../egg/testdata/ptdl_v2_semantic.json")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	preview := controltest.Expect[generated.TemplateConversion](t, f.root, 200, post, f.prefix+"/templates/import",
+		object{"scopeId": f.group, "content": string(content), "preview": true})
+	found := map[string]generated.TemplateFinding{}
+
+	for _, finding := range preview.Report {
+		found[finding.Field] = finding
+	}
+
+	for field, outcome := range map[string]generated.TemplateFindingOutcome{
+		"config.files.server.toml":                generated.TemplateFindingOutcomeConverted,
+		"config.files.config/*.properties":        generated.TemplateFindingOutcomeConverted,
+		"config.files.*.yml":                      generated.TemplateFindingOutcomeConverted,
+		"config.files.plugins/*/settings.json":    generated.TemplateFindingOutcomeConverted,
+		"config.files.../escape/*.toml":           generated.TemplateFindingOutcomeConverted,
+		"config.files.../escape/*.toml.path":      generated.TemplateFindingOutcomeChanged,
+		"config.files.notes.txt":                  generated.TemplateFindingOutcomeUnsupported,
+		"config.files.mystery.conf":               generated.TemplateFindingOutcomeUnsupported,
+		"config.files.unparsed.yml":               generated.TemplateFindingOutcomeUnsupported,
+		"config.files.**/*.json":                  generated.TemplateFindingOutcomeUnsupported,
+		"config.files.overlap.yml":                generated.TemplateFindingOutcomeUnsupported,
+		"config.files.core.cfg.servers.*.address": generated.TemplateFindingOutcomeUnsupported,
+		"config.files.core.cfg.listed[0].name":    generated.TemplateFindingOutcomeUnsupported,
+	} {
+		if finding, ok := found[field]; !ok || finding.Outcome != outcome {
+			t.Errorf("%s: got %+v, want outcome %s", field, finding, outcome)
+		}
+	}
+
+	if reason := found["config.files.notes.txt"].Message; !strings.Contains(reason, "no semantic patch") ||
+		!strings.Contains(reason, "whole file") {
+		t.Errorf("unsupported reason: %s", reason)
+	}
+
+	definition, err := json.Marshal(preview.Definition)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{
+		`"server.toml"`, `"config/*.properties"`, `"*.yml"`, `"plugins/*/settings.json"`, `"escape/*.toml"`,
+	} {
+		if !strings.Contains(string(definition), path) {
+			t.Errorf("definition lacks setting %s: %s", path, definition)
+		}
+	}
+
+	if strings.Contains(string(definition), "notes.txt") || strings.Contains(string(definition), "overlap.yml") {
+		t.Errorf("an unsupported setting reached the definition: %s", definition)
 	}
 }
 

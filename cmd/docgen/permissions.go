@@ -47,10 +47,15 @@ var purposes = []struct {
 	{access.AgentRead, "Read agents and the capacity of machines"},
 	{access.AgentManage, "Enrol, cordon, rename, and revoke agents"},
 	{access.WorkspaceManage, "Rename the workspace"},
-	{access.BackupRead, "Reserved for backups"},
-	{access.BackupCreate, "Reserved for backups"},
-	{access.BackupRestore, "Reserved for backups"},
-	{access.ScheduleManage, "Reserved for schedules"},
+	{access.BackupRead, "Read backups, restores, and backup policies"},
+	{access.BackupCreate, "Back up instances and import backups"},
+	{access.BackupRestore, "Restore backups"},
+	{access.BackupDelete, "Delete and protect backups, and hand imported ones over"},
+	{access.ScheduleManage, "Manage and run workflows, and manage backup policies and their schedules"},
+	{access.DatastoreUse, "Read datastores, and bind them to configuration"},
+	{access.DatastoreCreate, "Register and change datastores, and set or rotate their outputs"},
+	{access.DatastoreReveal, "Show the value of a datastore output"},
+	{access.DatastoreDestroy, "Archive and remove datastores, and retire their credentials"},
 }
 
 // writePermissions renders the built-in roles from the table that authorises requests.

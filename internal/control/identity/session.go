@@ -399,6 +399,14 @@ func personal(ctx context.Context) (access.Principal, error) {
 	return principal, nil
 }
 
+// RequireFresh returns an error unless the caller is a signed-in user who proved who they are recently. Other domains
+// use it for actions that need a fresh sign-in, such as revealing or destroying a datastore.
+func RequireFresh(ctx context.Context, source database.Source) error {
+	_, err := recent(ctx, source)
+
+	return err
+}
+
 // recent returns the signed-in user when they proved who they are a short time ago. A session left open or stolen
 // later must not change how accounts are protected.
 func recent(ctx context.Context, source database.Source) (access.Principal, error) {

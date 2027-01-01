@@ -71,7 +71,10 @@ func TestReportNamesWhatChanged(t *testing.T) {
 		{Outcome: Unsupported, Field: "config.files.config.yml.address"}, {Outcome: Unsupported, Field: "config.files.config.yml.proxy"},
 		{Outcome: Unsupported, Field: "config.files.server.properties.rcon.password"}, {Outcome: Converted, Field: "config.files.server.properties"},
 		{Outcome: Changed, Field: "variables.RCON_PASSWORD"}, {Outcome: Changed, Field: "variables.GAME_VERSION"}, {Outcome: Unsupported, Field: "variables.BACKWARDS"},
-		{Outcome: Changed, Field: "variables.QUERY"}, {Outcome: Changed, Field: "variables.SERVER_PORT"}, {Outcome: Converted, Field: "scripts.installation"},
+		{Outcome: Changed, Field: "variables.QUERY"}, {Outcome: Changed, Field: "variables.SERVER_PORT"},
+		{Outcome: Converted, Field: "scripts.installation"}, {Outcome: Converted, Field: "scripts.installation.container"},
+		{Outcome: Converted, Field: "scripts.installation.entrypoint"},
+		{Outcome: Changed, Field: "config.files.../../etc/passwd.json.path"},
 	} {
 		if !found.says(want.Outcome, want.Field) {
 			t.Errorf("no finding %+v", want)
@@ -108,7 +111,8 @@ func TestReportNamesWhatChanged(t *testing.T) {
 		t.Errorf("path: %q", workload.Settings[2].Path)
 	}
 	install := workload.Install
-	if install == nil || install.Mount != "/mnt/server" || install.Command[0] != "/bin/ash" || install.Environment["GAME_VERSION"] != "${game-version}" ||
+	if install == nil || install.Mount != "/mnt/server" || install.Command[0] != "/bin/ash" || install.User != "0:0" ||
+		install.Limits != (release.Limits{}) || install.Environment["GAME_VERSION"] != "${game-version}" ||
 		!strings.Contains(install.Script, "${SERVER_JARFILE}") {
 		t.Errorf("install: %+v", install)
 	}
@@ -151,6 +155,133 @@ func TestHostileEggsAreRefused(t *testing.T) {
 			t.Errorf("%.80s: %v", part, err)
 		}
 	}
+}
+
+func TestInstallationSettingsAreMappedOrReported(t *testing.T) {
+	content := `{"meta":{"version":"PTDL_v2"},"name":"Worker","docker_images":{"a":"app:1"},"startup":"run",
+		"scripts":{"installation":{"script":"make","container":"tools:1","entrypoint":"/bin/bash -e",
+		"user":"1000:1001","cpu":2,"privileged":true}}}`
+	found, err := Convert([]byte(content), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var workload release.Workload
+	if err := json.Unmarshal(found.Definition.Workload, &workload); err != nil {
+		t.Fatal(err)
+	}
+	install := workload.Install
+	if install == nil || install.Image != "tools:1" || install.User != "1000:1001" || len(install.Command) != 2 ||
+		install.Command[0] != "/bin/bash" || install.Command[1] != "-e" || install.Limits != (release.Limits{}) {
+		t.Fatalf("install: %+v", install)
+	}
+	if !found.says(Converted, "scripts.installation.user") || !found.says(Unsupported, "scripts.installation.cpu") ||
+		!found.says(Unsupported, "scripts.installation.privileged") {
+		t.Fatalf("findings: %+v", found.Findings)
+	}
+	content = strings.Replace(content, `"user":"1000:1001"`, `"user":"root"`, 1)
+	found, err = Convert([]byte(content), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(found.Definition.Workload, &workload); err != nil {
+		t.Fatal(err)
+	}
+	if workload.Install == nil || workload.Install.User != "0:0" || !found.says(Unsupported, "scripts.installation.user") {
+		t.Fatalf("install: %+v, findings: %+v", workload.Install, found.Findings)
+	}
+}
+
+func TestSemanticFormatsWildcardTargetsAndUnsupportedFiles(t *testing.T) {
+	found, workload, _ := load(t, "ptdl_v2_semantic.json")
+
+	if len(workload.Settings) != 5 {
+		t.Fatalf("settings = %+v", workload.Settings)
+	}
+
+	wantPaths := []string{
+		"server.toml", "config/*.properties", "*.yml", "plugins/*/settings.json", "escape/*.toml",
+	}
+
+	for index, path := range wantPaths {
+		if workload.Settings[index].Path != path {
+			t.Errorf("setting %d path = %q, want %q", index, workload.Settings[index].Path, path)
+		}
+	}
+
+	for _, want := range []Finding{
+		{Outcome: Converted, Field: "config.files.server.toml"},
+		{Outcome: Converted, Field: "config.files.config/*.properties"},
+		{Outcome: Converted, Field: "config.files.*.yml"},
+		{Outcome: Converted, Field: "config.files.plugins/*/settings.json"},
+		{Outcome: Converted, Field: "config.files.../escape/*.toml"},
+		{Outcome: Changed, Field: "config.files.../escape/*.toml.path"},
+		{Outcome: Unsupported, Field: "config.files.overlap.yml"},
+		{Outcome: Unsupported, Field: "config.files.core.cfg.listed[0].name"},
+		{Outcome: Unsupported, Field: "config.files.core.cfg.servers.*.address"},
+	} {
+		if !found.says(want.Outcome, want.Field) {
+			t.Errorf("no finding %+v", want)
+		}
+	}
+
+	for field, fragment := range map[string]string{
+		"config.files.notes.txt":             "no semantic patch",
+		"config.files.mystery.conf":          "YAML, JSON, TOML, and properties",
+		"config.files.unparsed.yml":          "names no parser",
+		"config.files.**/*.json":             "wildcard path",
+		"config.files.overlap.yml":           "overlaps",
+		"config.files.../escape/*.toml.path": "inside the application's directory",
+	} {
+		matched := false
+
+		for _, finding := range found.Findings {
+			if finding.Field == field && strings.Contains(finding.Message, fragment) {
+				matched = true
+			}
+		}
+
+		if !matched {
+			t.Errorf("finding for %s does not mention %q: %+v", field, fragment, found.Findings)
+		}
+	}
+
+	if strings.Contains(string(mustJSON(found.Definition.Workload)), "notes.txt") {
+		t.Error("an unsupported format reached the workload")
+	}
+
+	if patch := string(workload.Settings[0].Patch); !strings.Contains(patch, `"value":25565`) ||
+		!strings.Contains(patch, `"value":true`) || !strings.Contains(patch, `"value":"${worker-name}"`) ||
+		!strings.Contains(patch, `["a","b~c"]`) {
+		t.Errorf("toml patch: %s", patch)
+	}
+
+	if patch := string(workload.Settings[1].Patch); !strings.Contains(patch, `"value":"25565"`) ||
+		!strings.Contains(patch, `"value":"${worker-name}"`) {
+		t.Errorf("properties wildcard patch: %s", patch)
+	}
+
+	if patch := string(workload.Settings[2].Patch); !strings.Contains(patch, `["a","b.c"]`) ||
+		!strings.Contains(patch, `"value":25565`) {
+		t.Errorf("yaml wildcard patch: %s", patch)
+	}
+
+	if patch := string(workload.Settings[3].Patch); !strings.Contains(patch, `"value":true`) ||
+		strings.Contains(patch, "settings.json") {
+		t.Errorf("json wildcard patch: %s", patch)
+	}
+
+	if patch := string(workload.Settings[4].Patch); !strings.Contains(patch, `"value":25565`) {
+		t.Errorf("confined toml patch: %s", patch)
+	}
+}
+
+func mustJSON(value any) []byte {
+	content, err := json.Marshal(value)
+	if err != nil {
+		panic(err)
+	}
+
+	return content
 }
 
 func TestPatterns(t *testing.T) {

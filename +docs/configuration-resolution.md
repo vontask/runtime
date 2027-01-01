@@ -129,9 +129,21 @@ time Runtime is about to start the application, and leave the rest as the applic
 }}]}
 ```
 
+`path` names one file or a bounded wildcard pattern. `*` matches any run of characters within one path segment and `?`
+matches one character, and the pattern has the same number of segments as the files it matches. There is no `**`,
+character class, brace expansion, or escape, and a wildcard does not match a segment that begins with a dot unless the
+pattern segment begins with one. Resolution cannot enumerate the application's files, so it checks a pattern
+statically against the files of the release, other settings, and volume mounts. The agent matches only existing
+regular files beneath the application's directory, never follows symbolic links, and applies the setting to each
+match in byte order of the path. A pattern creates no file, even when nothing matches. A pattern needs an explicit
+`format` when its extension does not name one. A manifest with a pattern uses a newer format, so an agent that does
+not know patterns refuses the release instead of writing to a literal path.
+
 - The file belongs to the application, so it is never reported as drifted and is not restored by a rollback. A missing
-  file is created. `format` is needed only when the extension does not reveal it.
-- A setting cannot use `expect`, name a file of the release, or lie beneath the mount of a volume.
+  file is created for an exact path, and a wildcard pattern creates none. `format` is needed only when the extension
+  does not reveal it.
+- A setting cannot use `expect`, match or name a file of the release, or overlap the mount of a volume. Two settings
+  cannot overlap one path.
 - Text in the values may refer to variables. A secret is refused with `secret_in_setting`, because it would remain in a
   file that Runtime does not manage. Use a template file or an environment value for it.
 - If a file cannot be changed, the application is not started and the operation fails with `settings_failed`. An

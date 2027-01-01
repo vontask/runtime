@@ -12,6 +12,7 @@ import (
 
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/transfers"
 )
@@ -62,6 +63,12 @@ func (handler *Handler) BeginArrival(
 	place storage.Place,
 	arrival Arrival,
 ) (uuid.UUID, error) {
+	if err := quotas.Check(ctx, tx, quotas.Request{
+		Workspace: arrival.Workspace, Resource: quotas.ResourceAssetBytes, Scope: arrival.Scope, Amount: arrival.Size,
+	}); err != nil {
+		return uuid.Nil, err
+	}
+
 	// Keys have the shape of a digest there, which the cleanup of forgotten uploads relies on.
 	sum := sha256.Sum256([]byte(arrival.Source))
 	stand := hex.EncodeToString(sum[:])
@@ -89,6 +96,10 @@ func (handler *Handler) BeginArrival(
 // AcceptArrival makes a transfer whose content was verified an upload that can be published.
 func (handler *Handler) AcceptArrival(ctx context.Context, tx pgx.Tx, id uuid.UUID, arrival Arrival) error {
 	const insert = "INSERT INTO asset_uploads (id, workspace_id, scope_id, name, label) VALUES ($1, $2, $3, $4, $5)"
+
+	if err := checkAssetName(ctx, tx, arrival.Workspace, arrival.Scope, arrival.Name, id); err != nil {
+		return err
+	}
 
 	if _, err := tx.Exec(ctx, insert, id, arrival.Workspace, arrival.Scope, arrival.Name, arrival.Label); err != nil {
 		return fmt.Errorf("accept arrival: %w", err)
@@ -159,6 +170,12 @@ func (handler *Handler) ReuseArrival(
 
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return Published{}, false, fmt.Errorf("read asset version: %w", err)
+	}
+
+	if err := checkAssetReservations(
+		ctx, tx, arrival.Workspace, arrival.Scope, arrival.Name, arrival.Size, uuid.Nil,
+	); err != nil {
+		return Published{}, false, err
 	}
 
 	found := upload{

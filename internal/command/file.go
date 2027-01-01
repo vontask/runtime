@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -17,11 +19,14 @@ import (
 )
 
 var fileEntries = view[client.FileEntry]{
-	titles: []string{"NAME", "KIND", "SIZE", "MODIFIED", "MANAGED", "DRIFTED", "RENDERED", "PREVIEW"},
+	titles: []string{
+		"NAME", "KIND", "SIZE", "MODE", "MODIFIED", "MANAGED", "DRIFTED", "RENDERED", "PROTECTED", "PREVIEW",
+	},
 	row: func(item client.FileEntry) []string {
 		return []string{
-			item.Name, string(item.Kind), number(item.Size), moment(item.ModifiedAt), fmt.Sprint(item.Managed),
-			fmt.Sprint(item.Drifted), fmt.Sprint(item.Rendered), optional(item.Preview),
+			item.Name, string(item.Kind), number(item.Size), fmt.Sprintf("%03o", item.Mode), moment(item.ModifiedAt),
+			fmt.Sprint(item.Managed), fmt.Sprint(item.Drifted), fmt.Sprint(item.Rendered),
+			fmt.Sprint(item.Protected != nil && *item.Protected), optional(item.Preview),
 		}
 	},
 	name: func(item client.FileEntry) string { return item.Name },
@@ -57,7 +62,8 @@ func (cli *console) files() *cobra.Command {
 		cli.fileList(find, &volume), cli.fileRead(find, &volume), cli.fileWrite(find, &volume),
 		cli.fileDownload(find, &volume), cli.fileUpload(find, &volume), cli.fileFolder(find, &volume),
 		cli.fileMove(find, &volume), cli.fileDelete(find, &volume), cli.fileCompress(find, &volume),
-		cli.fileExtract(find, &volume),
+		cli.fileExtract(find, &volume), cli.fileCopy(find, &volume), cli.fileFetch(find, &volume),
+		cli.fileMode(find, &volume), cli.fileSearch(find, &volume),
 	)
 
 	parent.Long = "Work with the files in an instance's live directory.\n\n" +
@@ -466,6 +472,216 @@ func (cli *console) fileExtract(find located, volume *string) *cobra.Command {
 	cmd.Flags().BoolVar(&replace, "replace", false, "replace files that already exist")
 
 	allowManaged(cmd, &managed)
+
+	return cmd
+}
+
+func (cli *console) fileCopy(find located, volume *string) *cobra.Command {
+	var replace, managed bool
+
+	cmd := shown(cli, "copy <instance> <path> <target>", "Copy a file or folder within the live directory or a volume.",
+		3, fileChanges, func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.CopyFile(ctx, space, found, &client.CopyFileParams{Volume: volume}, client.FileCopy{
+				Path: arguments[1], Target: arguments[2], Replace: &replace, Managed: &managed,
+			})
+		})
+
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the target")
+	allowManaged(cmd, &managed)
+
+	return cmd
+}
+
+func (cli *console) fileFetch(find located, volume *string) *cobra.Command {
+	var replace, managed bool
+	var digest string
+
+	var cmd *cobra.Command
+
+	cmd = shown(cli, "fetch <instance> <url> <path>", "Download a public HTTP or HTTPS address into a file or folder.",
+		3, fileChanges, func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.FetchFile(ctx, space, found, &client.FetchFileParams{Volume: volume}, client.FileFetch{
+				URL: arguments[1], Path: arguments[2], Digest: changed(cmd, "digest", &digest),
+				Replace: &replace, Managed: &managed,
+			})
+		})
+
+	cmd.Example = "  runtime file fetch lobby-1 https://example.com/server.jar plugins/server.jar"
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the destination")
+	cmd.Flags().StringVar(&digest, "digest", "", "the SHA-256 digest that the content must have")
+	allowManaged(cmd, &managed)
+
+	return cmd
+}
+
+func (cli *console) fileMode(find located, volume *string) *cobra.Command {
+	var managed bool
+
+	cmd := shown(cli, "mode <instance> <path> <mode>", "Change the permission bits of a file or folder.", 3,
+		fileChanges, func(ctx context.Context, arguments []string) (*http.Response, error) {
+			parsed, err := strconv.ParseUint(arguments[2], 8, 16)
+
+			if err != nil || parsed > 0o777 {
+				return nil, usage("The mode must be between 000 and 777, written in octal.")
+			}
+
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.ChangeFileMode(ctx, space, found, &client.ChangeFileModeParams{Volume: volume},
+				client.FileMode{Path: arguments[1], Mode: int(parsed), Managed: &managed})
+		})
+
+	cmd.Example = "  runtime file mode lobby-1 server.properties 644"
+	allowManaged(cmd, &managed)
+
+	return cmd
+}
+
+func (cli *console) fileSearch(find located, volume *string) *cobra.Command {
+	var folder, name, content, kind, after, before string
+	var minSize, maxSize int64
+	var managed, rendered, drifted bool
+	var limit int
+
+	var cmd *cobra.Command
+
+	cmd = leaf("search <instance>", "Search files and folders below a folder.", 1,
+		func(ctx context.Context, arguments []string) error {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return err
+			}
+
+			params := &client.SearchFilesParams{
+				Volume: volume, Path: changed(cmd, "path", &folder), Name: changed(cmd, "name", &name),
+				Content: changed(cmd, "content", &content),
+			}
+
+			if cmd.Flags().Changed("kind") {
+				value := client.SearchFilesParamsKind(kind)
+				params.Kind = &value
+			}
+
+			if cmd.Flags().Changed("min-size") {
+				params.MinSize = &minSize
+			}
+
+			if cmd.Flags().Changed("max-size") {
+				params.MaxSize = &maxSize
+			}
+
+			for flag, value := range map[string]*string{
+				"modified-after": &after, "modified-before": &before,
+			} {
+				if !cmd.Flags().Changed(flag) {
+					continue
+				}
+
+				moment, err := time.Parse(time.RFC3339, *value)
+
+				if err != nil {
+					return usage("--" + flag + " must be an RFC 3339 time.")
+				}
+
+				if flag == "modified-after" {
+					params.ModifiedAfter = &moment
+				} else {
+					params.ModifiedBefore = &moment
+				}
+			}
+
+			if cmd.Flags().Changed("managed") {
+				params.Managed = &managed
+			}
+
+			if cmd.Flags().Changed("rendered") {
+				params.Rendered = &rendered
+			}
+
+			if cmd.Flags().Changed("drifted") {
+				params.Drifted = &drifted
+			}
+
+			if cmd.Flags().Changed("limit") {
+				params.Limit = &limit
+			}
+
+			result, err := fetch[client.FileSearchResult](api.SearchFiles(ctx, space, found, params))
+
+			if err != nil {
+				return err
+			}
+
+			if done, err := cli.structured(result.raw); done {
+				return err
+			}
+
+			if cli.flags.format == formatName {
+				for _, match := range result.value.Matches {
+					if _, err := fmt.Fprintln(cli.streams.Output, match.Path); err != nil {
+						return err
+					}
+				}
+
+				return nil
+			}
+
+			for _, match := range result.value.Matches {
+				entry := match.Entry
+				_, err := fmt.Fprintf(cli.streams.Output, "%s\t%s\t%s\t%03o\t%s\n", match.Path, entry.Kind,
+					number(entry.Size), entry.Mode, moment(entry.ModifiedAt))
+
+				if err != nil {
+					return err
+				}
+
+				if match.Lines == nil {
+					continue
+				}
+
+				for _, line := range *match.Lines {
+					if _, err := fmt.Fprintf(cli.streams.Output, "  %d: %s\n", line.Number, line.Text); err != nil {
+						return err
+					}
+				}
+			}
+
+			if result.value.Truncated {
+				cli.note("The search stopped at its bound. Narrow the filters to see more.")
+			}
+
+			return nil
+		})
+
+	cmd.Flags().StringVar(&folder, "path", "", "folder to search (default the root of the place)")
+	cmd.Flags().StringVar(&name, "name", "", "only entries whose name contains this text")
+	cmd.Flags().StringVar(&content, "content", "", "only files with a line that contains this text")
+	cmd.Flags().StringVar(&kind, "kind", "", "only files or only folders")
+	cmd.Flags().Int64Var(&minSize, "min-size", 0, "only entries of at least this many bytes")
+	cmd.Flags().Int64Var(&maxSize, "max-size", 0, "only entries of at most this many bytes")
+	cmd.Flags().StringVar(&after, "modified-after", "", "only entries modified at or after this RFC 3339 time")
+	cmd.Flags().StringVar(&before, "modified-before", "", "only entries modified at or before this RFC 3339 time")
+	cmd.Flags().BoolVar(&managed, "managed", false, "only entries that the active release owns, or does not with =false")
+	cmd.Flags().BoolVar(&rendered, "rendered", false, "only entries that may hold secrets, or may not with =false")
+	cmd.Flags().BoolVar(&drifted, "drifted", false, "only entries that have drifted, or have not with =false")
+	cmd.Flags().IntVar(&limit, "limit", 50, "most matches to return, at most 200")
 
 	return cmd
 }

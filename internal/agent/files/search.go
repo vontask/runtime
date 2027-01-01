@@ -3,281 +3,455 @@ package files
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path"
 	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
-	"github.com/vontask/runtime/internal/discovery"
-	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/protocol"
 )
 
 const (
-	// stint is how long a search works before it rests as long, so that it never takes more than half of one processor
-	// or keeps a disk busy.
-	stint = 40 * time.Millisecond
+	// SearchEntryLimit bounds the entries that one search examines.
+	SearchEntryLimit = 5000
 
-	// private is the folder that Runtime keeps for itself beside live files.
-	private = ".runtime"
+	// SearchDefaultLimit and SearchMaxLimit bound the matches that one search returns.
+	SearchDefaultLimit = 50
+
+	SearchMaxLimit = 200
+
+	// SearchFileBytes bounds the content that one file contributes to a content search.
+	SearchFileBytes = 1 << 20
+
+	// SearchTotalBytes bounds the content that one search reads together.
+	SearchTotalBytes = 32 << 20
+
+	// SearchTime bounds how long one search runs.
+	SearchTime = 10 * time.Second
+
+	searchLineLimit = 3
+	searchLineWidth = 200
 )
 
-var errExpired = errors.New("the search took too long")
-
-// Bounds limits one search.
-type Bounds struct {
-	// Entries counts everything that was looked at, whether or not a rule covers it.
-	Entries int
-
-	Folders int
-
-	Depth int
-
-	Time time.Duration
+// SearchResult holds what a bounded search found and how much of the folder it examined.
+type SearchResult struct {
+	Matches   []protocol.FileMatch
+	Truncated bool
+	Skipped   int
+	Scanned   int
 }
 
-// Search visits files without following links. A search is used once.
-type Search struct {
-	Bounds Bounds
-
-	// Enter decides about each folder before it is opened.
-	Enter func(folder string) bool
-
-	// Yield ends the search early when it returns an error.
-	Yield func() error
-
-	began  time.Time
-	rested time.Time
+// Empty reports whether a filter has no condition at all.
+func Empty(filter protocol.FileFilter) bool {
+	return filter.Name == "" && filter.Content == "" && filter.Kind == "" &&
+		filter.MinSize == nil && filter.MaxSize == nil && filter.ModifiedAfter == nil &&
+		filter.ModifiedBefore == nil && filter.Managed == nil && filter.Rendered == nil && filter.Drifted == nil
 }
 
-// Found is one regular file, or a folder with a game world.
-type Found struct {
-	Path string
+// Search walks a folder for entries that match each given filter. It never follows links and leaves out content that
+// the session may not reveal.
+func (tree *Tree) Search(ctx context.Context, name string, filter protocol.FileFilter) (SearchResult, error) {
+	var result SearchResult
 
-	// Info describes the file, or the file that makes the folder a world.
-	Info fs.FileInfo
+	if name == "" {
+		name = "."
+	}
 
-	World bool
-
-	parent *os.Root
-}
-
-// Open opens the file, and only during the visit.
-func (found Found) Open() (*os.File, fs.FileInfo, error) {
-	return openFile(found.parent, path.Base(found.Path))
-}
-
-// Walk visits every file that the search reaches, the folders nearest to the top first. It returns the limit that kept
-// it from seeing everything, or nothing.
-func (tree *Tree) Walk(ctx context.Context, search *Search, visit func(found Found) error) (string, error) {
-	search.began = time.Now()
-	search.rested = search.began
-
-	limit := ""
-	remaining := search.Bounds.Entries
-
-	mark := func(reason string) {
-		if limit == "" {
-			limit = reason
+	if name = path.Clean(name); name != "." {
+		if err := checkOld(name); err != nil {
+			return result, err
 		}
 	}
 
-	type step struct {
-		path string
-
-		depth int
+	if Empty(filter) {
+		return result, refuse(CodeFilter, "A search needs at least one filter.")
 	}
 
-	pending := []step{{path: "."}}
-
-	for count := 0; len(pending) > 0; count++ {
-		next := pending[0]
-		pending = pending[1:]
-
-		if count == search.Bounds.Folders {
-			mark(discovery.LimitFolders)
-
-			break
-		}
-
-		children, seen, err := tree.look(ctx, search, next.path, remaining, visit)
-
-		switch {
-		case errors.Is(err, errExpired):
-			return discovery.LimitTime, nil
-		case errors.Is(err, errUnreadable):
-			mark(discovery.LimitUnreadable)
-		case errors.Is(err, errCrowdedFolder):
-			mark(discovery.LimitFiles)
-
-			return limit, nil
-		case err != nil:
-			return limit, err
-		}
-
-		remaining -= seen
-
-		for _, child := range children {
-			if next.depth == search.Bounds.Depth {
-				mark(discovery.LimitDepth)
-
-				break
-			}
-
-			pending = append(pending, step{path: child, depth: next.depth + 1})
-		}
+	if err := tree.blocked(name); err != nil {
+		return result, err
 	}
 
-	return limit, nil
-}
+	if filter.Kind != "" && filter.Kind != "file" && filter.Kind != "folder" {
+		return result, refuse(CodeFilter, "A search kind must be file or folder.")
+	}
 
-var (
-	errUnreadable = errors.New("the folder cannot be read")
+	if filter.MinSize != nil && *filter.MinSize < 0 || filter.MaxSize != nil && *filter.MaxSize < 0 {
+		return result, refuse(CodeFilter, "A size bound cannot be negative.")
+	}
 
-	errCrowdedFolder = errors.New("there are too many entries")
-)
+	if filter.MinSize != nil && filter.MaxSize != nil && *filter.MinSize > *filter.MaxSize {
+		return result, refuse(CodeFilter, "The smallest size is larger than the largest size.")
+	}
 
-// look visits the files of one folder and returns the folders to continue with, and how many entries there were.
-func (tree *Tree) look(
-	ctx context.Context,
-	search *Search,
-	name string,
-	limit int,
-	visit func(found Found) error,
-) ([]string, int, error) {
-	if err := search.Rest(ctx); err != nil {
-		return nil, 0, err
+	limit := filter.Limit
+
+	if limit <= 0 {
+		limit = SearchDefaultLimit
+	}
+
+	if limit > SearchMaxLimit {
+		limit = SearchMaxLimit
 	}
 
 	opened, err := tree.enter(name, false)
 
-	var refusal *Refusal
-
-	// The folder was deleted or replaced since its parent was read.
-	if errors.As(err, &refusal) {
-		return nil, 0, nil
-	}
-
 	if err != nil {
-		return nil, 0, errUnreadable
+		return result, err
 	}
 
 	defer opened.close()
 
-	if limit <= 0 {
-		return nil, 0, errCrowdedFolder
-	}
-
-	names, truncated, err := readNames(opened.root, limit)
+	owned, err := tree.claims()
 
 	if err != nil {
-		return nil, 0, errUnreadable
+		return result, err
 	}
 
-	if world := findWorld(opened.root, name, names); world != nil {
-		return nil, len(names), visit(Found{Path: name, Info: world, World: true})
+	limited, cancel := context.WithTimeout(ctx, SearchTime)
+
+	defer cancel()
+
+	scan := &searchScan{
+		ctx: limited, tree: tree, owned: owned, filter: filter, limit: limit, root: name,
+		lowerName: strings.ToLower(filter.Name), lowerContent: strings.ToLower(filter.Content),
+	}
+
+	err = scan.walk(opened.root, name)
+
+	switch {
+	case err == nil:
+	case errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil:
+		scan.result.Truncated = true
+	case ctx.Err() != nil:
+		return SearchResult{}, ctx.Err()
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		scan.result.Truncated = true
+	default:
+		return result, translate(err)
+	}
+
+	return scan.result, nil
+}
+
+// searchScan carries the bounds and findings of one search.
+type searchScan struct {
+	ctx          context.Context
+	tree         *Tree
+	owned        claims
+	filter       protocol.FileFilter
+	lowerName    string
+	lowerContent string
+	limit        int
+	root         string
+	bytesRead    int64
+	result       SearchResult
+}
+
+func (scan *searchScan) stop() bool {
+	return scan.result.Truncated || len(scan.result.Matches) >= scan.limit || scan.ctx.Err() != nil
+}
+
+func (scan *searchScan) offers(entry protocol.FileEntry) bool {
+	filter := scan.filter
+
+	if filter.Kind != "" && entry.Kind != filter.Kind {
+		return false
+	}
+
+	if filter.Name != "" && !strings.Contains(strings.ToLower(entry.Name), scan.lowerName) {
+		return false
+	}
+
+	if filter.MinSize != nil && entry.Size < *filter.MinSize {
+		return false
+	}
+
+	if filter.MaxSize != nil && entry.Size > *filter.MaxSize {
+		return false
+	}
+
+	if filter.ModifiedAfter != nil && entry.ModifiedAt.Before(*filter.ModifiedAfter) {
+		return false
+	}
+
+	if filter.ModifiedBefore != nil && entry.ModifiedAt.After(*filter.ModifiedBefore) {
+		return false
+	}
+
+	if filter.Managed != nil && entry.Managed != *filter.Managed {
+		return false
+	}
+
+	if filter.Rendered != nil && entry.Rendered != *filter.Rendered {
+		return false
+	}
+
+	if filter.Drifted != nil && entry.Drifted != *filter.Drifted {
+		return false
+	}
+
+	return true
+}
+
+func (scan *searchScan) add(entry protocol.FileEntry, location string, lines []protocol.FileLine) {
+	shown := location
+
+	if scan.root != "." {
+		shown = strings.TrimPrefix(location, scan.root+"/")
+	}
+
+	scan.result.Matches = append(scan.result.Matches, protocol.FileMatch{Path: shown, Entry: entry, Lines: lines})
+
+	if len(scan.result.Matches) >= scan.limit {
+		scan.result.Truncated = true
+	}
+}
+
+func (scan *searchScan) walk(directory *os.Root, location string) error {
+	if err := scan.ctx.Err(); err != nil {
+		return err
+	}
+
+	if scan.stop() {
+		return nil
+	}
+
+	if scan.result.Scanned >= SearchEntryLimit {
+		scan.result.Truncated = true
+
+		return nil
+	}
+
+	remaining := SearchEntryLimit - scan.result.Scanned
+	names, more, err := readNames(directory, max(remaining, 1))
+
+	if err != nil {
+		return err
 	}
 
 	slices.Sort(names)
 
-	var folders []string
-
-	for _, item := range names {
-		if err := search.Rest(ctx); err != nil {
-			return nil, len(names), err
+	for _, name := range names {
+		if err := scan.ctx.Err(); err != nil {
+			return err
 		}
 
-		full := path.Join(name, item)
+		if scan.stop() {
+			return nil
+		}
 
-		// Nothing else could be written by a release.
-		if (name == "." && same(item, private)) || release.CheckPath(full) != nil {
+		if scan.result.Scanned >= SearchEntryLimit {
+			scan.result.Truncated = true
+
+			return nil
+		}
+
+		child := path.Join(location, name)
+
+		if scan.tree.hidden(child) {
+			scan.result.Skipped++
+
 			continue
 		}
 
-		info, err := opened.root.Lstat(item)
+		scan.result.Scanned++
+
+		info, err := directory.Lstat(name)
+
+		if errors.Is(err, fs.ErrNotExist) {
+			scan.result.Scanned--
+
+			continue
+		}
 
 		if err != nil {
-			continue
+			return err
 		}
 
+		entry := scan.tree.describe(info, child, scan.owned)
+
 		if info.IsDir() {
-			if search.Enter(full) {
-				folders = append(folders, full)
+			if scan.filter.Content == "" && scan.offers(entry) {
+				scan.add(entry, child, nil)
+			}
+
+			if scan.stop() {
+				return nil
+			}
+
+			next, err := descend(directory, name, false)
+
+			if err != nil {
+				var refusal *Refusal
+
+				// The entry vanished or became something that must not be followed.
+				if errors.As(err, &refusal) && refusal.Code == CodeMissing {
+					continue
+				}
+
+				if errors.As(err, &refusal) {
+					scan.result.Skipped++
+
+					continue
+				}
+
+				return err
+			}
+
+			err = scan.walk(next, child)
+			_ = next.Close()
+
+			if err != nil {
+				return err
 			}
 
 			continue
 		}
 
 		if !info.Mode().IsRegular() {
+			if scan.filter.Content != "" {
+				scan.result.Skipped++
+			}
+
 			continue
 		}
 
-		if err := visit(Found{Path: full, Info: info, parent: opened.root}); err != nil {
-			return nil, len(names), err
+		if !scan.offers(entry) {
+			continue
 		}
-	}
 
-	if truncated {
-		return folders, len(names), errCrowdedFolder
-	}
+		if scan.filter.Content == "" {
+			scan.add(entry, child, nil)
 
-	return folders, len(names), nil
-}
+			continue
+		}
 
-// findWorld describes the file that makes a folder a game world. The live directory itself is never one entry.
-func findWorld(directory *os.Root, name string, names []string) fs.FileInfo {
-	if name == "." {
-		return nil
-	}
+		protected := entry.Rendered || scan.tree.identifies(scan.owned, info)
 
-	index := slices.IndexFunc(names, func(item string) bool { return same(item, discovery.WorldFile) })
+		if protected && !scan.tree.options.Reveal {
+			scan.result.Skipped++
 
-	if index < 0 {
-		return nil
-	}
+			continue
+		}
 
-	info, err := directory.Lstat(names[index])
+		lines, err := scan.lines(directory, name, info, child)
 
-	if err != nil || !info.Mode().IsRegular() {
-		return nil
-	}
-
-	return info
-}
-
-// Rest keeps the search slow and within its time. Whoever reads a large file during a visit calls it as well.
-func (search *Search) Rest(ctx context.Context) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-
-	now := time.Now()
-
-	if now.Sub(search.began) > search.Bounds.Time {
-		return errExpired
-	}
-
-	if now.Sub(search.rested) < stint {
-		return nil
-	}
-
-	if search.Yield != nil {
-		if err := search.Yield(); err != nil {
+		if err != nil {
 			return err
 		}
+
+		if len(lines) > 0 {
+			scan.add(entry, child, lines)
+		}
 	}
 
-	timer := time.NewTimer(stint)
-
-	defer timer.Stop()
-
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
+	if more {
+		scan.result.Truncated = true
 	}
-
-	search.rested = time.Now()
 
 	return nil
+}
+
+func (scan *searchScan) lines(
+	directory *os.Root,
+	name string,
+	info fs.FileInfo,
+	child string,
+) ([]protocol.FileLine, error) {
+	remaining := SearchTotalBytes - scan.bytesRead
+
+	if remaining <= 0 {
+		scan.result.Truncated = true
+
+		return nil, nil
+	}
+
+	file, current, err := openFile(directory, name)
+
+	if err != nil {
+		if scan.ctx.Err() != nil {
+			return nil, scan.ctx.Err()
+		}
+
+		var refusal *Refusal
+
+		if errors.As(err, &refusal) && refusal.Code == CodeSecret {
+			scan.result.Skipped++
+		}
+
+		return nil, nil
+	}
+
+	defer file.Close()
+
+	if _, err := scan.tree.vet(child, file, current); err != nil {
+		var refusal *Refusal
+
+		if scan.ctx.Err() != nil {
+			return nil, scan.ctx.Err()
+		}
+
+		if errors.As(err, &refusal) && refusal.Code == CodeSecret {
+			scan.result.Skipped++
+		}
+
+		return nil, nil
+	}
+
+	allowance := min(int64(SearchFileBytes), remaining)
+	content, err := io.ReadAll(contextual{scan.ctx, io.LimitReader(file, allowance)})
+
+	if err != nil {
+		if scan.ctx.Err() != nil {
+			return nil, scan.ctx.Err()
+		}
+
+		return nil, nil
+	}
+
+	scan.bytesRead += int64(len(content))
+
+	if scan.bytesRead >= SearchTotalBytes {
+		scan.result.Truncated = true
+	}
+
+	return matchingLines(string(content), scan.lowerContent), nil
+}
+
+func matchingLines(content string, lower string) []protocol.FileLine {
+	var found []protocol.FileLine
+
+	for index, line := range strings.Split(content, "\n") {
+		line = strings.TrimSuffix(line, "\r")
+
+		if !strings.Contains(strings.ToLower(line), lower) {
+			continue
+		}
+
+		found = append(found, protocol.FileLine{Number: index + 1, Text: shortLine(line)})
+
+		if len(found) == searchLineLimit {
+			break
+		}
+	}
+
+	return found
+}
+
+func shortLine(line string) string {
+	if len(line) <= searchLineWidth {
+		return line
+	}
+
+	line = line[:searchLineWidth]
+
+	for !utf8.ValidString(line) && len(line) > 0 {
+		line = line[:len(line)-1]
+	}
+
+	return line
 }

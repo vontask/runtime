@@ -23,14 +23,17 @@ configuration, deploying it, rolling back a failed release, and following each s
 
 - **Configuration:** drafts, inheritance across groups and environments, semantic patches, variables, encrypted secrets,
   and reproducible releases.
-- **Assets:** resumable uploads of plugins, archives, and worlds to a local directory or S3-compatible storage, with
-  versions that configuration can inherit and override.
-- **Deployment:** placement, limited rollouts, readiness checks, crash recovery, and rollback, for Docker containers
-  and for files that another system runs.
-- **Control:** scoped permissions, optional approval policies, and a tamper-evident audit log.
+- **Fleet:** homes and included members in groups, access and approval policies, bulk operations, workflows and
+  schedules, and centralised queues of operations and deployments.
+- **Data:** resumable assets in local or S3-compatible storage, backups with policies, retention, protection, and
+  restore, datastore bindings with secret outputs, and explicit volume and file handling.
+- **Deployment:** placement, limited rollouts, readiness checks, crash recovery, and rollback, for Docker containers,
+  Pterodactyl, Pelican, and files that another system runs.
+- **Operations:** live consoles, file sessions, instance relocation and cloning with retained source data, resource use
+  reports, and a tamper-evident audit log with optional approval policies.
 
-Not available yet: Docker Compose, Kubernetes, custom application metrics, and Loop, which will reconcile changes
-made directly on instances. The [roadmap](ROADMAP.md) has the exact status.
+Not available yet: Docker Compose, Kubernetes, custom application metrics, Loop, exact filesystem quotas, SFTP, and
+complete native replacement of the external panels. The [roadmap](ROADMAP.md) has the exact status.
 
 ## Development
 
@@ -43,7 +46,8 @@ task dev
 
 `task dev` starts PostgreSQL, the server, the dashboard, and an agent, then prints an address and sign-in details.
 `task test` runs the fast tests. The [development guide](+docs/development-workflow.md) lists every task and shows
-how to run them without installing Task. Contributors and agents should start with [AGENTS.md](AGENTS.md).
+how to run them without installing Task. For a single-host evaluation installation and recovery drill, see the
+[self-hosted guide](+docs/installation.md). Contributors and agents should start with [AGENTS.md](AGENTS.md).
 
 ## Releases
 

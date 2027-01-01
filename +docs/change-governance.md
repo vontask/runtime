@@ -54,10 +54,12 @@ how they combine. `sensitive-values.md` does so for `detection`, whose policies 
 None of these kinds asks for approvals, and changing one is an [administrative change](#administrative-changes) like any
 other.
 
-A protected path is a literal relative path in the live directory and each volume. Matching ignores case and respects
-directory boundaries. These policies are mandatory and take zero approvals. Every matching ancestor rule applies.
-Access requires `secret.reveal` where each rule is held, alongside the usual file permissions. Removing a rule requires
-both `policy.manage` and `secret.declassify` there.
+A `protected` policy always has a path, and may have a `volume` and a `note`. Like the scope, they stay as they are when
+the policy changes. `instance-sessions.md#protected-paths` defines the pattern, which differs from the one above, and
+how the rules are enforced. These policies are mandatory and take zero approvals. Every one that covers a path applies,
+including those of a group that includes the instance. Access requires `secret.reveal` where the policy is held,
+alongside the usual file permissions. Removing a policy requires both `policy.manage` and `secret.declassify` there.
+A lookup of effective policies has no volume, so it reports a protected policy whenever its path matches in any.
 
 | Setting | Effect |
 | --- | --- |
@@ -208,7 +210,7 @@ the scope would receive in each environment. A publication that alters this outc
 that appears in the meantime blocks the proposal. The approvals of a restoration cover the same impact. Those of an
 archive or a deletion cover the scopes beneath it, so another application that is added there invalidates them.
 
-Renames, new members without grants, tokens, and archiving an environment are not covered. Neither are secret values and
+Renames, new members without grants, tokens, quotas, holds, and archiving an environment are not covered. Neither are secret values and
 the access to image registries, which decide how an approved release is fetched and not what it contains. A new token has no permission
 until it receives a grant. Creating or deleting an unused role changes nobody's access and is not covered either. The
 access that a provider's groups give at sign-in is not asked about again, because the mapping was.

@@ -463,7 +463,7 @@ failed. The caller imports the file again once it is stored. A new draft is crea
 dismissing the file ends its upload.
 
 A path that a `protected` policy hides from the caller stays listed. Its text can be neither read nor imported, which is
-refused with `secret_protected`.
+refused with `path_protected`.
 
 ## Automatic adoption
 

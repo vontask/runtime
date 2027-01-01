@@ -98,9 +98,10 @@ begins one. A person, or later the evacuation of a machine, requests it.
   can declare the machine lost, but then no complete copy exists, and the data has to come from a backup.
 - **Sessions.** Files can be changed while the application runs, and the next pass takes the changes along. From
   `stopping` until the end of `switching`, every change fails with `instance_moving`, and so do other operations.
-- **Limit on the interruption.** If `settling` takes longer than the limit, 30 minutes by default, or fails, the server
-  issues the next generation to the source, which starts the application again. The copied files remain, so another
-  attempt has less to do.
+- **Limit on the interruption.** If `settling` takes longer than the limit, 30 minutes by default and set by
+  `RUNTIME_SETTLE_TIMEOUT`, or fails, the server cancels the final transfer and returns the source by clearing the stop
+  desire and clearing its durable hold with a start at the unchanged placement. The destination never receives a new
+  generation, so no split ownership occurs.
 - **Way back.** Before `switching`, cancelling returns the instance to its source without loss. The same applies later
   if the destination confirms that the application never started there, for example because its image could not be
   fetched. Afterwards the application may have written data at the destination. Returning is then a move in the opposite
@@ -139,6 +140,10 @@ Migration copies, verifies, and then moves authority:
 4. Keep the stopped source until the new instance is accepted. Returning to it is a tested step.
 
 Only one side may run an instance or write its data at any moment.
+
+[Panel Imports](panel-imports.md) defines the connection, read limits, dry-run report, definition import, idempotent
+mapping, and governance of step 1. Definition import creates templates, applications, targets, instances, releases,
+secrets, and matching grants without changing the source panel; data copy and cutover remain separate steps.
 
 Code from other projects may be reused when it fits this design. Pterodactyl's Panel and Wings and Pelican's Wings are
 published under the MIT licence, and Pelican's Panel under the AGPL-3.0. Check the licence at the exact commit, keep its

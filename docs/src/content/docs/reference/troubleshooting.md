@@ -202,6 +202,7 @@ it over.
 | `instance_busy` | A deployment or another change is in progress. Try again shortly |
 | `path_managed` | The file belongs to a release. Change it in the configuration |
 | `file_changed` | Somebody else has saved the file since you opened it. Load it again, so that you do not overwrite their change |
+| `path_protected` | A policy or a template protects the path from you |
 | `secret_protected` | The file contains a secret, which you may not reveal |
 
 ## Assets and storage

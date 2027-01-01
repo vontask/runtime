@@ -51,15 +51,20 @@ you are changing.
 - [`+docs/account-access.md`](+docs/account-access.md): sign-in, second factors, recovery, caller addresses, and limits.
 - [`+docs/configuration-resolution.md`](+docs/configuration-resolution.md): inheritance, semantic patches, and variables.
 - [`+docs/application-templates.md`](+docs/application-templates.md): versioned templates, typed variables, and Egg import.
+- [`+docs/datastores.md`](+docs/datastores.md): the datastore registry, outputs, bindings, rotation, permissions, and drivers.
 - [`+docs/asset-storage.md`](+docs/asset-storage.md): plugins, archives, and other large files, from upload to deletion.
 - [`+docs/file-transfers.md`](+docs/file-transfers.md): moving large files, their verification, and storage profiles.
+- [`+docs/instance-migration.md`](+docs/instance-migration.md): relocating and cloning instances, retained source data, and retention.
 - [`+docs/deployment-integrity.md`](+docs/deployment-integrity.md): staging, promotion, ownership, and recovery.
 - [`+docs/deployment-rollouts.md`](+docs/deployment-rollouts.md): placement, scaling, rollouts, the gate, and evidence intake.
 - [`+docs/agent-protocol.md`](+docs/agent-protocol.md): agent requests, leases, reports, and providers.
 - [`+docs/instance-sessions.md`](+docs/instance-sessions.md): consoles and live files, and the protocol for browsers.
 - [`+docs/native-execution.md`](+docs/native-execution.md): future native operations, and the contracts they must change.
+- [`+docs/administrative-holds.md`](+docs/administrative-holds.md): administrative holds and the planned contract for delegated quotas.
+- [`+docs/workflows.md`](+docs/workflows.md): workflow definitions, schedules, runs, steps, and per-instance results.
 - [`+docs/capability-matrix.md`](+docs/capability-matrix.md): panel capabilities, their status here, and reusable code.
 - [`+docs/panel-providers.md`](+docs/panel-providers.md): Pterodactyl and Pelican contracts, races, and file access.
+- [`+docs/panel-imports.md`](+docs/panel-imports.md): panel connections, dry-run plans, idempotent definition import, and unsupported items.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.
 - [`+docs/loop-synchronisation.md`](+docs/loop-synchronisation.md): live changes, safeguards, live application, and discovery.
 - [`+docs/sensitive-values.md`](+docs/sensitive-values.md): detecting and adopting credentials, and converting variables.

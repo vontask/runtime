@@ -51,6 +51,11 @@ export const securityQuery = queryOptions({
     queryFn: ({signal}) => unwrap(api.GET("/me/security", {signal})),
 });
 
+export const sshKeysQuery = queryOptions({
+    queryKey: ["ssh-keys"],
+    queryFn: ({signal}) => unwrap(api.GET("/me/ssh-keys", {signal})),
+});
+
 export const versionQuery = queryOptions({
     queryKey: ["version"],
     queryFn: ({signal}) => unwrap(api.GET("/version", {signal})),
@@ -133,6 +138,19 @@ export function instancesQuery(workspaceId: string, filter: Filter & {readonly a
     });
 }
 
+export function holdsQuery(
+    workspaceId: string,
+    filter: {readonly scopeId?: string; readonly instanceId?: string; readonly active?: boolean} = {},
+) {
+    return queryOptions({
+        queryKey: [workspaceId, "hold", filter],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/holds", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor, ...filter}},
+        }))),
+    });
+}
+
 export function instanceQuery(workspaceId: string, instanceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "instance", "one", instanceId],
@@ -145,15 +163,59 @@ export function instanceQuery(workspaceId: string, instanceId: string) {
 
 const MEASURE_PERIOD = 30_000;
 
+export interface UsageRange {
+    readonly from?: string;
+    readonly to?: string;
+    readonly windowHours?: number;
+    readonly bucket?: Schema<"UsageBucket">;
+    readonly aggregate?: Schema<"UsageAggregation">;
+}
+
 /** Agents measure use on their own schedule and no event announces it, so an open page asks again. */
-export function usageQuery(workspaceId: string, instanceId: string) {
+export function usageQuery(workspaceId: string, instanceId: string, range: UsageRange = {}) {
     return queryOptions({
-        queryKey: [workspaceId, "instance", "usage", instanceId],
-        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/usage", {
-            signal,
-            params: {path: {workspaceId, instanceId}},
-        })),
+        queryKey: [workspaceId, "instance", "usage", instanceId, range],
+        queryFn: ({signal}) => {
+            const {windowHours, ...rest} = range;
+
+            const from: string | undefined = windowHours === undefined
+                ? rest.from
+                : new Date(Date.now() - windowHours * 3_600_000).toISOString();
+
+            return unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/usage", {
+                signal,
+                params: {
+                    path: {workspaceId, instanceId},
+                    query: {...rest, ...(from === undefined ? {} : {from})},
+                },
+            }));
+        },
         refetchInterval: MEASURE_PERIOD,
+    });
+}
+
+export interface MonitoringFilter {
+    readonly scopeId?: string;
+    readonly applicationId?: string;
+    readonly environmentId?: string;
+    readonly provider?: string;
+    readonly label?: string;
+    readonly limit?: number;
+}
+
+/** The same overview API serves the workspace, a group, an application, and the CLI. */
+export function monitoringOverviewQuery(workspaceId: string, filter: MonitoringFilter) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "monitoring", filter],
+        initialPageParam: undefined as string | undefined,
+        getNextPageParam: (last: {readonly nextCursor?: string}) => last.nextCursor || undefined,
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/monitoring/overview", {
+            signal,
+            params: {
+                path: {workspaceId},
+                query: {...filter, limit: filter.limit ?? 50, cursor: pageParam},
+            },
+        })),
     });
 }
 
@@ -182,9 +244,42 @@ export function crashesQuery(workspaceId: string, instanceId: string) {
 export function retainedQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "retained"],
-        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/retained-data", {
+        queryFn: async ({signal}) => {
+            let moved: Schema<"MovedData">[] = [];
+
+            const items = await collect(async cursor => {
+                const page = await unwrap(api.GET("/workspaces/{workspaceId}/retained-data", {
+                    signal,
+                    params: {path: {workspaceId}, query: {limit, cursor}},
+                }));
+
+                // Only the first page has what relocations left behind.
+                moved = page.moved ?? moved;
+
+                return page;
+            });
+
+            return {items, moved};
+        },
+    });
+}
+
+export function movedRetentionQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "retained", "movedRetention"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/retained-data/retention", {
             signal,
-            params: {path: {workspaceId}, query: {limit, cursor}},
+            params: {path: {workspaceId}},
+        })),
+    });
+}
+
+export function instanceMigrationsQuery(workspaceId: string, instanceId?: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "instance", "migrations", instanceId ?? ""],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/instance-migrations", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor, instanceId}},
         }))),
     });
 }
@@ -218,6 +313,62 @@ export function listingQuery(workspaceId: string, instanceId: string, {path, vol
             signal,
             params: {path: {workspaceId, instanceId}, query: {volume, ...(path === "" ? {} : {path})}},
         })),
+        retry: false,
+    });
+}
+
+export interface FileSearchFilter {
+    readonly path: string;
+    readonly volume?: string | undefined;
+    readonly name?: string | undefined;
+    readonly content?: string | undefined;
+    readonly kind?: "file" | "folder" | undefined;
+    readonly minSize?: number | undefined;
+    readonly maxSize?: number | undefined;
+    readonly modifiedAfter?: string | undefined;
+    readonly modifiedBefore?: string | undefined;
+    readonly managed?: boolean | undefined;
+    readonly rendered?: boolean | undefined;
+    readonly drifted?: boolean | undefined;
+    readonly limit?: number | undefined;
+}
+
+export function searchFilesQuery(workspaceId: string, instanceId: string, filter: FileSearchFilter) {
+    const query = {
+        ...(filter.volume === undefined ? {} : {volume: filter.volume}),
+        ...(filter.path === "" ? {} : {path: filter.path}),
+        ...(filter.name ? {name: filter.name} : {}),
+        ...(filter.content ? {content: filter.content} : {}),
+        ...(filter.kind === undefined ? {} : {kind: filter.kind}),
+        ...(filter.minSize === undefined ? {} : {minSize: filter.minSize}),
+        ...(filter.maxSize === undefined ? {} : {maxSize: filter.maxSize}),
+        ...(filter.modifiedAfter === undefined ? {} : {modifiedAfter: filter.modifiedAfter}),
+        ...(filter.modifiedBefore === undefined ? {} : {modifiedBefore: filter.modifiedBefore}),
+        ...(filter.managed === undefined ? {} : {managed: filter.managed}),
+        ...(filter.rendered === undefined ? {} : {rendered: filter.rendered}),
+        ...(filter.drifted === undefined ? {} : {drifted: filter.drifted}),
+        ...(filter.limit === undefined ? {} : {limit: filter.limit}),
+    };
+
+    return queryOptions({
+        queryKey: ["live", workspaceId, instanceId, "search", query],
+        refetchOnWindowFocus: false,
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/files/search", {
+            signal,
+            params: {path: {workspaceId, instanceId}, query},
+        })),
+        retry: false,
+        gcTime: 0,
+    });
+}
+
+export function instanceProtectedPathsQuery(workspaceId: string, instanceId: string) {
+    return queryOptions({
+        queryKey: ["live", workspaceId, instanceId, "protected-paths"],
+        queryFn: ({signal}) => unwrap(api.GET(
+            "/workspaces/{workspaceId}/instances/{instanceId}/protected-paths",
+            {signal, params: {path: {workspaceId, instanceId}}},
+        )),
         retry: false,
     });
 }
@@ -460,6 +611,53 @@ export function grantsQuery(workspaceId: string) {
             signal,
             params: {path: {workspaceId}, query: {limit, cursor}},
         }))),
+    });
+}
+
+export interface AccessFilter {
+    readonly subjectId?: string | undefined;
+    readonly role?: string | undefined;
+    readonly permission?: Schema<"Permission"> | undefined;
+    readonly scopeId?: string | undefined;
+    readonly groupId?: string | undefined;
+    readonly instanceId?: string | undefined;
+    readonly environmentId?: string | undefined;
+    readonly origin?: Schema<"AccessOrigin"> | undefined;
+}
+
+export function accessOverviewQuery(workspaceId: string, filter: AccessFilter) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "grant", "access-overview", filter],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/access/overview", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, ...filter}},
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
+export function selfAccessQuery(workspaceId: string, filter: AccessFilter) {
+    const {subjectId: _subjectId, ...rest} = filter;
+
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "grant", "access-self", rest],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/access/self", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, ...rest}},
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
+export function accessSummaryQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "grant", "access-summary"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/access/summary", {
+            signal,
+            params: {path: {workspaceId}},
+        })),
     });
 }
 
@@ -1380,6 +1578,79 @@ export const keysQuery = queryOptions({
     queryFn: ({signal}) => unwrap(api.GET("/master-keys", {signal})),
 });
 
+export interface WorkflowFilter {
+    readonly scopeId?: string | undefined;
+    readonly enabled?: boolean | undefined;
+}
+
+export function workflowsQuery(workspaceId: string, filter: WorkflowFilter = {}) {
+    return queryOptions({
+        queryKey: [workspaceId, "workflow", "definitions", filter],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/workflows", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor, ...filter}},
+        }))),
+    });
+}
+
+export function workflowQuery(workspaceId: string, workflowId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "workflow", "one", workflowId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/workflows/{workflowId}", {
+            signal,
+            params: {path: {workspaceId, workflowId}},
+        })),
+    });
+}
+
+export interface WorkflowRunFilter {
+    readonly workflowId?: string | undefined;
+    readonly instanceId?: string | undefined;
+    readonly state?: Schema<"WorkflowRunState"> | undefined;
+}
+
+export function workflowRunsQuery(workspaceId: string, filter: WorkflowRunFilter = {}) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "workflow", "runs", filter],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/workflow-runs", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, ...filter}},
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
+export function workflowRunQuery(workspaceId: string, runId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "workflow", "run", runId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/workflow-runs/{runId}", {
+            signal,
+            params: {path: {workspaceId, runId}},
+        })),
+    });
+}
+
+export function workflowSchedulesQuery(workspaceId: string, workflowId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "workflow", "schedules", workflowId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/workflows/{workflowId}/schedules", {
+            signal,
+            params: {path: {workspaceId, workflowId}},
+        })),
+    });
+}
+
+export function workflowNextRunsQuery(workspaceId: string, scheduleId: string, count: number) {
+    return queryOptions({
+        queryKey: [workspaceId, "workflow", "next-runs", scheduleId, count],
+        queryFn: ({signal}) => unwrap(api.GET(
+            "/workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs",
+            {signal, params: {path: {workspaceId, scheduleId}, query: {count}}},
+        )),
+    });
+}
+
 export function destinationsQuery(chain: Chain) {
     return queryOptions({
         queryKey: [chain ?? "installation", "destination"],
@@ -1389,5 +1660,124 @@ export function destinationsQuery(chain: Chain) {
                 signal,
                 params: {path: {workspaceId: chain}},
             })),
+    });
+}
+
+export interface BackupFilter {
+    readonly instanceId?: string;
+    readonly scopeId?: string;
+    readonly state?: "creating" | "uploading" | "verifying" | "available" | "failed" | "deleting";
+    readonly protected?: boolean;
+}
+
+export function backupsQuery(workspaceId: string, filter: BackupFilter = {}) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "list", filter],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/backups", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor, ...filter}},
+        }))),
+    });
+}
+
+export function backupSummaryQuery(
+    workspaceId: string,
+    filter: {readonly instanceId?: string; readonly scopeId?: string} = {},
+) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "summary", filter],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/backups/summary", {
+            signal,
+            params: {path: {workspaceId}, query: filter},
+        })),
+    });
+}
+
+export function backupPoliciesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "policy"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/backup-policies", {
+            signal,
+            params: {path: {workspaceId}},
+        })).then(page => page.items),
+    });
+}
+
+export function backupExemptionsQuery(workspaceId: string, policyId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "exemption", policyId],
+        queryFn: ({signal}) => unwrap(api.GET(
+            "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions",
+            {signal, params: {path: {workspaceId, backupPolicyId: policyId}}},
+        )).then(page => page.items),
+    });
+}
+
+export function restoresQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "restore"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/restores", {
+            signal,
+            params: {path: {workspaceId}},
+        })).then(page => page.items),
+    });
+}
+
+export function backupBatchesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "batch"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/backup-batches", {
+            signal,
+            params: {path: {workspaceId}},
+        })).then(page => page.items),
+    });
+}
+
+export function panelConnectionsQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "panel_connection", "list"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/panel-connections", {
+            signal, params: {path: {workspaceId}},
+        })),
+        retry: false,
+    });
+}
+
+export function panelImportsQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "panel_import", "list"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/panel-imports", {
+            signal, params: {path: {workspaceId}, query: {limit, cursor}},
+        }))),
+        retry: false,
+    });
+}
+
+export function panelImportQuery(workspaceId: string, importId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "panel_import", importId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/panel-imports/{panelImportId}", {
+            signal, params: {path: {workspaceId, panelImportId: importId}},
+        })),
+        refetchInterval: query => {
+            const state = query.state.data?.state;
+
+            return state === "queued" || state === "running" ? 1000 : false;
+        },
+    });
+}
+
+export function panelImportItemsQuery(workspaceId: string, importId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "panel_import", importId, "items"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET(
+            "/workspaces/{workspaceId}/panel-imports/{panelImportId}/items",
+            {signal, params: {path: {workspaceId, panelImportId: importId}, query: {limit, cursor}}},
+        ))),
+        refetchInterval: query => {
+            const list = query.state.data;
+
+            return list === undefined ? false : 1500;
+        },
     });
 }

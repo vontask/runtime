@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/vontask/runtime/internal/outbound"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 )
@@ -583,6 +584,8 @@ type rig struct {
 	clock     *fakeClock
 	plane     *plane
 	engine    *engine
+	agent     *Agent
+	fetch     *outbound.Client
 	directory string
 	location  string
 	logs      *logBuffer

@@ -329,6 +329,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/ssh-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the SSH public keys that can sign in to SFTP as the signed-in user.
+         * @description Only a signed-in user may read this. An API token cannot manage how its owner signs in.
+         */
+        get: operations["listSshKeys"];
+        put?: never;
+        /**
+         * Add an SSH public key for SFTP.
+         * @description Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates, DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a second-factor challenge.
+         */
+        post: operations["createSshKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/ssh-keys/{sshKeyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sshKeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove one of the signed-in user's SSH keys.
+         * @description The key stops authenticating at once, including for sessions that are already open. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+         */
+        delete: operations["deleteSshKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/identities": {
         parameters: {
             query?: never;
@@ -1635,6 +1681,246 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/datastores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List the datastores whose registry entry the caller may use. */
+        get: operations["listDatastores"];
+        put?: never;
+        /**
+         * Register a datastore without provisioning it.
+         * @description Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+         */
+        post: operations["createDatastore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        /** Read a datastore's registry entry. */
+        get: operations["getDatastore"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a datastore from the registry.
+         * @description Needs `datastore.destroy` and a recent sign-in, and fails with `datastore_in_use` while any binding uses it.
+         */
+        delete: operations["deleteDatastore"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a datastore's registry entry or availability scopes.
+         * @description Needs `datastore.create` and a recent sign-in.
+         */
+        patch: operations["updateDatastore"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/outputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        /** List a datastore's named outputs without revealing secret values. */
+        get: operations["listDatastoreOutputs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Create an output or replace its value with a new version.
+         * @description Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+         */
+        put: operations["putDatastoreOutput"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reveal an output's current value.
+         * @description Needs `datastore.reveal` and a recent sign-in. The value is audited and sent with `Cache-Control: no-store`.
+         */
+        post: operations["revealDatastoreOutput"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a new value version while bindings keep the version they pinned.
+         * @description Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+         */
+        post: operations["rotateDatastoreOutput"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        /** List every binding that uses a datastore, with the versions it pinned. */
+        get: operations["getDatastoreUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        /** List a datastore's bindings. */
+        get: operations["listDatastoreBindings"];
+        put?: never;
+        /**
+         * Bind a datastore's outputs to variables or files at a scope.
+         * @description Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+         */
+        post: operations["createDatastoreBinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                bindingId: components["parameters"]["DatastoreBindingPath"];
+            };
+            cookie?: never;
+        };
+        /** Read a binding and its pinned items. */
+        get: operations["getDatastoreBinding"];
+        /**
+         * Replace a binding's items, pinning the current output versions.
+         * @description Needs `datastore.use` and `config.write` at the target scope.
+         */
+        put: operations["updateDatastoreBinding"];
+        post?: never;
+        /**
+         * Remove a binding.
+         * @description Needs `datastore.use` and `config.write` at the binding's scope.
+         */
+        delete: operations["deleteDatastoreBinding"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/datastores/{datastoreId}/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        /** List recorded driver operations without credentials. */
+        get: operations["listDatastoreOperations"];
+        put?: never;
+        /**
+         * Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
+         * @description Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
+         */
+        post: operations["createDatastoreOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/templates": {
         parameters: {
             query?: never;
@@ -1700,6 +1986,29 @@ export interface paths {
         head?: never;
         /** Change a template's name or description. */
         patch: operations["updateTemplate"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/templates/{templateId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore an archived template.
+         * @description Makes the template available again. Fails with name_taken when another template at its scope now has its name.
+         */
+        post: operations["restoreTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/workspaces/{workspaceId}/templates/{templateId}/versions": {
@@ -2768,6 +3077,249 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List workflow definitions visible to the caller.
+         * @description Needs `schedule.manage` somewhere in the workspace. Results are limited to scopes where the caller holds it.
+         */
+        get: operations["listWorkflows"];
+        put?: never;
+        /**
+         * Define a workflow for a workspace, a group, or an application.
+         * @description Needs `schedule.manage` at the definition's scope.
+         */
+        post: operations["createWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflows/{workflowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a workflow definition.
+         * @description Needs `schedule.manage` at the definition's scope.
+         */
+        get: operations["getWorkflow"];
+        /**
+         * Replace a workflow's name, steps, targets, and limits.
+         * @description Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+         */
+        put: operations["updateWorkflow"];
+        post?: never;
+        /**
+         * Delete a workflow, its schedules, and its run records.
+         * @description Needs `schedule.manage` at the definition's scope. The audit log keeps the actions.
+         */
+        delete: operations["deleteWorkflow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflows/{workflowId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue a workflow run now.
+         * @description Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author when it runs. Needs `schedule.manage` at the definition's scope.
+         */
+        post: operations["createWorkflowRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflows/{workflowId}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the schedules of a workflow.
+         * @description Needs `schedule.manage` at the definition's scope.
+         */
+        get: operations["listWorkflowSchedules"];
+        put?: never;
+        /**
+         * Schedule a workflow to run.
+         * @description Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+         */
+        post: operations["createWorkflowSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List workflow runs, newest first.
+         * @description Needs `operation.read` at the workflow's scope or on one of a run's target instances.
+         */
+        get: operations["listWorkflowRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a run with its resolved targets, steps, and per-instance results. */
+        get: operations["getWorkflowRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a queued or running run.
+         * @description A queued run ends at once. A running run stops starting work and cancels its waits; work already handed to an agent may still finish as an ordinary operation. Needs `schedule.manage` at the definition's scope.
+         */
+        post: operations["cancelWorkflowRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue a new run for the instances that failed or were refused.
+         * @description Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+         */
+        post: operations["retryWorkflowRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-schedules/{scheduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a schedule and its next run. */
+        get: operations["getWorkflowSchedule"];
+        /**
+         * Replace a schedule's timing and rules.
+         * @description Needs `schedule.manage` at the workflow's scope.
+         */
+        put: operations["updateWorkflowSchedule"];
+        post?: never;
+        /**
+         * Delete a schedule.
+         * @description Needs `schedule.manage` at the workflow's scope.
+         */
+        delete: operations["deleteWorkflowSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        /** Preview the next runs of a schedule in its time zone. */
+        get: operations["previewWorkflowSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/policies": {
         parameters: {
             query?: never;
@@ -3072,8 +3624,8 @@ export interface paths {
         get: operations["listBulkOperations"];
         put?: never;
         /**
-         * Start, stop, or restart many instances in the background.
-         * @description Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+         * Start, stop, restart, hold, or release many instances in the background.
+         * @description Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
          */
         post: operations["createBulkOperation"];
         delete?: never;
@@ -3227,6 +3779,153 @@ export interface paths {
          * @description Fails with `bulk_active` until it has ended, and with `bulk_empty` when nothing failed.
          */
         post: operations["retryBulkOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List administrative holds, newest first.
+         * @description Lists the holds the caller may read. An optional filter selects a scope, an instance, or active holds only.
+         */
+        get: operations["listHolds"];
+        put?: never;
+        /**
+         * Apply an administrative hold to a scope or one instance.
+         * @description Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until released. Fails with `hold_active` when the target already has an active hold.
+         */
+        post: operations["createHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/holds/{holdId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                holdId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release an administrative hold.
+         * @description Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+         */
+        post: operations["releaseHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/quotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List delegated quotas, newest first.
+         * @description Needs `policy.manage` somewhere in the workspace. Lists only quotas at scopes where the caller holds `policy.manage`. Optional filters select a scope, a principal, or a resource.
+         */
+        get: operations["listQuotas"];
+        put?: never;
+        /**
+         * Create a quota at a scope, optionally for one principal.
+         * @description Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+         */
+        post: operations["createQuota"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/quotas/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Show effective limits, current use, and each limit's source.
+         * @description Needs `policy.manage` at `scopeId`, which defaults to the workspace root. The principal defaults to the caller. Limits at scopes where the caller lacks `policy.manage` are omitted and do not leak their usage.
+         */
+        get: operations["previewQuotas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/quotas/{quotaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quotaId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a quota's limit.
+         * @description Needs `policy.manage` at the quota's scope.
+         */
+        put: operations["updateQuota"];
+        post?: never;
+        /**
+         * Remove a quota.
+         * @description Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+         */
+        delete: operations["deleteQuota"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/protected-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the protected paths that apply to one instance.
+         * @description Needs `instance.read`. Lists the protected policies that cover the instance, including those of groups that include it, and the rules of its effective template. Each names its source and whether it restricts the caller.
+         */
+        get: operations["listInstanceProtectedPaths"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3387,6 +4086,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instance-migrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List relocations and clones. */
+        get: operations["listInstanceMigrations"];
+        put?: never;
+        /**
+         * Relocate an instance to another agent, or clone it beside its source.
+         * @description A relocation copies files and volumes while the source runs, stops the source, completes an incremental final pass, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
+         */
+        post: operations["createInstanceMigration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instance-migrations/{migrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        /** Read one relocation or clone. */
+        get: operations["getInstanceMigration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a relocation or clone before the switch.
+         * @description Before the placement generation switches, cancelling restores the source. A relocation that has already switched cannot be cancelled; move it back instead.
+         */
+        post: operations["cancelInstanceMigration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instance-migrations/{migrationId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a relocation whose destination has started.
+         * @description Acceptance starts the optional retention period for the data left at the source.
+         */
+        post: operations["acceptInstanceMigration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/retained-data": {
         parameters: {
             query?: never;
@@ -3397,10 +4185,52 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the data that removed instances left on their machines.
-         * @description Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+         * List the data that removed instances and relocations left on their machines.
+         * @description Volumes stay until they are deleted here. An agent deletes the files of removed instances by itself after a time. Data of moves stays until it is deleted, or until the workspace's retention period ends.
          */
         get: operations["listRetainedData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/retained-data/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Read the retention rule for data left by relocations. */
+        get: operations["getMovedDataRetention"];
+        /**
+         * Set or remove the retention rule for data left by relocations.
+         * @description The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+         */
+        put: operations["putMovedDataRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/retained-data/retention/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Show what a retention period would delete now. */
+        get: operations["previewMovedDataRetention"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3423,8 +4253,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete the data of a removed instance for good.
-         * @description Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`. Repeating the request while the deletion is queued or running returns the same operation.
+         * Delete the data of a removed instance, or of a former placement, for good.
+         * @description Deletes the instance's volumes and retained files on its machine. Name `agentId` and `placement` to delete the data that a relocation left at its source. Needs `file.write` and `instance.control`. Deleting the data of a move that nobody accepted needs `confirm`. Repeating the request while the deletion is queued or running returns the same operation.
          */
         delete: operations["deleteRetainedData"];
         options?: never;
@@ -3615,8 +4445,56 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Report what an instance uses now and used in the last day. */
+        /**
+         * Report what an instance uses now and used in the last day.
+         * @description Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and the kept five-minute points summarized over the chosen range. A value that was not measured is absent and named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
+         */
         get: operations["getInstanceUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/usage/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Follow the latest measurement of an instance as server-sent events.
+         * @description Needs `instance.read`. A `usage` event has a `Usage` as `data` and the measurement time as `id`, when there is one. Send that id as `Last-Event-ID` to continue without duplicates. A `usage.reset` event has a `UsageStreamReset` as `data`, followed by a complete current measurement. An `end` event has a `SessionEnd` as `data` and is the last one. The server repeats authentication, the permission check, and placement while the stream is open. Unknown and stale values carry `fresh: false` and absent values, never zero.
+         */
+        get: operations["streamInstanceUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/monitoring/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Combined health and current use of a workspace, group, or application.
+         * @description Needs `instance.read` somewhere the target reaches. `scopeId` selects a group or application; without it the workspace root is used. Only instances the caller may read contribute. Counts that would include hidden instances set `incomplete`. Use sums include only fresh, known values. Members are ordered with attention first and carry the same freshness and unknown rules as the instance history.
+         */
+        get: operations["getMonitoringOverview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3980,6 +4858,110 @@ export interface paths {
          * @description Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
          */
         post: operations["extractFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/copy": {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a file or folder within the live directory or one volume.
+         * @description Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
+         */
+        post: operations["copyFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/fetch": {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download a public HTTP or HTTPS address into a file or folder.
+         * @description Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
+         */
+        post: operations["fetchFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/mode": {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the permission bits of a file or folder.
+         * @description Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`; special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not changed. See `FileChange` for the rules that every change follows.
+         */
+        post: operations["changeFileMode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/search": {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Search files and folders below a folder.
+         * @description Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000 entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`, `scanned`, and `skipped`.
+         */
+        get: operations["searchFiles"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4935,7 +5917,7 @@ export interface paths {
         put?: never;
         /**
          * Put discovered files into a draft.
-         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
+         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `path_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
          */
         post: operations["importFiles"];
         delete?: never;
@@ -4980,6 +5962,754 @@ export interface paths {
          * @description Each message has an `id`, an `event` equal to the event type, and a JSON `Event` as `data`. Events identify what changed and never carry its content. Without `Last-Event-ID` the stream starts at the present and opens with `stream.ready`. `stream.reset` means the requested position is no longer retained and the client must reload its data. The stream ends when the caller's credential is revoked.
          */
         get: operations["streamEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List backup policies the caller may read. */
+        get: operations["listBackupPolicies"];
+        put?: never;
+        /** Create a shared backup policy. */
+        post: operations["createBackupPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show which instances gain or lose a proposed backup policy. */
+        post: operations["previewBackupPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        /** Read one backup policy. */
+        get: operations["getBackupPolicy"];
+        /** Change a backup policy. */
+        put: operations["updateBackupPolicy"];
+        post?: never;
+        /** Delete a backup policy. */
+        delete: operations["deleteBackupPolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        /** List exemptions of a policy. */
+        get: operations["listBackupPolicyExemptions"];
+        put?: never;
+        /** Excuse one instance from one policy. */
+        post: operations["createBackupPolicyExemption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+                exemptionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an exemption. */
+        delete: operations["deleteBackupPolicyExemption"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a policy's schedule and its next run.
+         * @description Needs `backup.read` at the policy's target.
+         */
+        get: operations["getBackupPolicySchedule"];
+        /**
+         * Set or replace a policy's schedule.
+         * @description Needs `schedule.manage` at the policy's target.
+         */
+        put: operations["putBackupPolicySchedule"];
+        post?: never;
+        /**
+         * Remove a policy's schedule.
+         * @description Needs `schedule.manage` at the policy's target.
+         */
+        delete: operations["deleteBackupPolicySchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule/next-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        /** Preview the next scheduled backups in the schedule's time zone. */
+        get: operations["previewBackupPolicySchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List backups the caller may read. */
+        get: operations["listBackups"];
+        put?: never;
+        /** Back up one instance. */
+        post: operations["createBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import a Pterodactyl or Pelican backup by reference. */
+        post: operations["importBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Count backups and storage for the workspace, a scope, or an instance. */
+        get: operations["getBackupSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups/{backupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        /** Read one backup. */
+        get: operations["getBackup"];
+        put?: never;
+        post?: never;
+        /** Delete a backup unless it is protected. */
+        delete: operations["deleteBackup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups/{backupId}/protect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Protect or unprotect a backup. */
+        post: operations["protectBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups/{backupId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a backup onto its instance or another instance. */
+        post: operations["restoreBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups/{backupId}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy an external panel backup into Runtime backup storage. */
+        post: operations["handoverBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /** List one instance's backups. */
+        get: operations["listInstanceBackups"];
+        put?: never;
+        /** Back up one instance. */
+        post: operations["createInstanceBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/backup-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /** List policies that apply to one instance. */
+        get: operations["getInstanceBackupPolicies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/restores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List restores the caller may read. */
+        get: operations["listRestores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/restores/{restoreId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        /** Read one restore. */
+        get: operations["getRestore"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/restores/{restoreId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a restored instance and delete the data it replaced. */
+        post: operations["acceptRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List backup and restore batches. */
+        get: operations["listBackupBatches"];
+        put?: never;
+        /** Back up or restore many instances with fixed targets. */
+        post: operations["createBackupBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a batch and the result of every target. */
+        get: operations["getBackupBatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-batches/{batchId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry the failed or refused items of a batch. */
+        post: operations["retryBackupBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/access/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read who can reach what, with effective permissions and reasons.
+         * @description Returns one page of findings, from a subject to the scopes and instances they reach and from a target to the people and tokens that reach it. Needs `access.manage` or the `auditor` role at the targets shown. Findings outside the scopes where the reader holds one of those roles are left out.
+         */
+        get: operations["getAccessOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/access/self": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read your own access and its reasons.
+         * @description Available to any signed-in person or token. Shows only the caller's own findings, and leaves out the names of groups that the caller cannot read.
+         */
+        get: operations["getSelfAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/access/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Summarise access that is missing, unused, growing, or waiting.
+         * @description Lists people without access, unused roles, grants that include future members, and requests waiting for approval, within the scopes where the reader manages access or is an auditor.
+         */
+        get: operations["getAccessSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/access/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Export access findings as CSV or JSON.
+         * @description Accepts the same filters as the overview, respects the same permissions, and records an audit entry before returning anything.
+         */
+        get: operations["exportAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/access/bulk/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview adding, changing, and removing many grants.
+         * @description Validates every change as the single-grant endpoints do, including delegation limits and governance. Nothing is saved. Reports whether a policy would require approval, and what each person gains and loses.
+         */
+        post: operations["previewAccessBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/access/bulk/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply adding, changing, and removing many grants atomically.
+         * @description Everything succeeds or nothing changes. The digest from the preview must match the request. A change that a policy requires an approval for fails with `approval_required`, as a single grant change does.
+         */
+        post: operations["applyAccessBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List connections to Pterodactyl or Pelican panels.
+         * @description Requires `workspace.manage` anywhere in the workspace. Credentials are never returned.
+         */
+        get: operations["listPanelConnections"];
+        put?: never;
+        /**
+         * Store a panel address and its application and optional client keys.
+         * @description Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+         */
+        post: operations["createPanelConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-connections/{connectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["PanelConnectionPath"];
+            };
+            cookie?: never;
+        };
+        /** Read a panel connection without its credentials. */
+        get: operations["getPanelConnection"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a panel connection and its import plans.
+         * @description Requires `workspace.manage` and a recent sign-in. Resources already imported stay in the workspace.
+         */
+        delete: operations["deletePanelConnection"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a panel connection or replace its stored keys.
+         * @description Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+         */
+        patch: operations["updatePanelConnection"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List panel import plans and executions, newest first. */
+        get: operations["listPanelImports"];
+        put?: never;
+        /**
+         * Create a dry-run plan or execute a definition import from a panel.
+         * @description Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan. With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+         */
+        post: operations["createPanelImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-imports/{panelImportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        /** Read a panel import and its counts. */
+        get: operations["getPanelImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-imports/{panelImportId}/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Execute a completed dry-run plan as a definition import.
+         * @description Requires the import permissions at the destination and a recent sign-in. Only a succeeded dry-run plan can be executed, and executing it again returns the import already underway.
+         */
+        post: operations["executePanelImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-imports/{panelImportId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a failed or interrupted panel import.
+         * @description Requires the import permissions at the destination and a recent sign-in. Already applied objects are found by their mappings and are not created twice.
+         */
+        post: operations["retryPanelImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-imports/{panelImportId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        /** List what a panel import found and what became of it. */
+        get: operations["listPanelImportItems"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5097,6 +6827,37 @@ export interface components {
             /** @description How many recovery codes are unused. */
             recoveryCodes: number;
             identities: components["schemas"]["LinkedIdentity"][];
+        };
+        SshKey: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The OpenSSH key type, such as ssh-ed25519. */
+            algorithm: string;
+            /** @description The SHA-256 fingerprint in OpenSSH form. */
+            fingerprint: string;
+            /** @description The canonical OpenSSH public key without options. */
+            publicKey: string;
+            comment: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        SshKeyCreate: {
+            name: components["schemas"]["DisplayName"];
+            /** @description One OpenSSH public key line. Private keys and certificates are refused. */
+            publicKey: string;
+            /**
+             * Format: date-time
+             * @description When the key stops working. Must be in the future.
+             */
+            expiresAt?: string;
+        };
+        SshKeyList: {
+            items: components["schemas"]["SshKey"][];
         };
         SecondFactor: {
             /** Format: uuid */
@@ -5287,7 +7048,7 @@ export interface components {
          */
         Role: "viewer" | "developer" | "operator" | "admin" | "auditor" | "custom";
         /** @enum {string} */
-        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "secret.use" | "secret.declassify" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "group.manage";
+        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "secret.use" | "secret.declassify" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "backup.delete" | "schedule.manage" | "datastore.use" | "datastore.reveal" | "datastore.create" | "datastore.destroy" | "group.manage";
         Workspace: {
             /** Format: uuid */
             id: string;
@@ -5703,6 +7464,13 @@ export interface components {
                 template?: boolean;
             }[];
             variables?: components["schemas"]["TemplateVariable"][];
+            /** @description Paths this template protects from delegated file access while pinned. Its workload settings paths and declared volumes are protected automatically. */
+            protected?: {
+                /** @description Empty for the live directory, * for every place, or a volume name. */
+                volume?: string;
+                /** @description Relative path pattern; empty protects the whole place. */
+                path: string;
+            }[];
         };
         /** @description A configuration variable that the template needs. An effective value that breaks these rules prevents publication. */
         TemplateVariable: {
@@ -5821,6 +7589,10 @@ export interface components {
             content: string;
             /** @description Defaults to the Egg's name. */
             name?: string;
+            /** @description Replaces the template description; defaults to the Egg description. */
+            description?: string;
+            /** @description Note stored with the imported version. */
+            note?: string;
             /**
              * Format: uuid
              * @description Add a version to this template instead of creating one.
@@ -6903,14 +8675,15 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** @description A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. */
+        /** @description A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. `limits` uses the same fields as a workload; `cpuMillis` is in millicores and must be at least 10 when set. When no limit is set, the limits of the workload apply. */
         Procedure: {
             /** @description The image of the workload when absent. */
             image?: string;
-            /** @description With `script`, the shell and its options. The default is `/bin/sh`. */
+            /** @description With `script`, the shell and its options. The default is `/bin/sh`. Without `script`, the program and its arguments, replacing the entry point of the image. */
             command?: string[];
             /** @description Passed to the shell as it is. References to variables are replaced only in `environment`. */
             script?: string;
+            /** @description A non-negative numeric user, or a user and group joined by a colon, such as `1000` or `1000:1001`. When absent, the workload's user applies if the procedure uses the workload's image; otherwise the image's own user applies, which is root for the images of both panels and the shipped templates. */
             user?: string;
             environment?: {
                 [key: string]: string;
@@ -7177,7 +8950,7 @@ export interface components {
             releaseId: string;
         };
         /**
-         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
+         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
          * @enum {string}
          */
         PolicyKind: "publication" | "deployment" | "administration" | "loop" | "detection" | "protected";
@@ -7324,8 +9097,12 @@ export interface components {
              * @description Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
              */
             instanceId?: string;
-            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy requires a literal file or folder path and applies to the live directory and volumes. */
+            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy needs a path. In it `*` matches any characters and `?` one character within a segment, `**` is refused, and a single `.` covers the whole place. */
             path?: string;
+            /** @description Where a protected policy applies: empty for the live directory, or the name of a volume. Omit it to cover the live directory and every volume. */
+            volume?: string;
+            /** @description Why a protected policy exists. */
+            note?: string;
             settings: components["schemas"]["PolicySettings"];
         };
         PolicyUpdate: {
@@ -7344,6 +9121,9 @@ export interface components {
             /** Format: uuid */
             instanceId?: string;
             path?: string;
+            /** @description Present for a protected policy: empty for the live directory, `*` for the live directory and every volume, or the name of a volume. */
+            volume?: string;
+            note?: string;
             version: number;
             settings: components["schemas"]["PolicySettings"];
             author: components["schemas"]["Actor"];
@@ -7990,10 +9770,185 @@ export interface components {
             deviation?: components["schemas"]["InstanceDeviation"];
             unenforced?: components["schemas"]["UnenforcedAction"];
             labels: components["schemas"]["Labels"];
+            /** @description Every administrative hold that currently applies to this instance, including those inherited from a scope or group. */
+            holds?: components["schemas"]["Hold"][];
             /** @description What the caller may do with this instance, including through a group. Only reading a single instance returns it. */
             permissions?: components["schemas"]["Permission"][];
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @enum {string} */
+        HoldState: "active" | "released" | "expired";
+        Hold: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The scope that the hold covers. Absent for an instance hold.
+             */
+            scopeId?: string;
+            /**
+             * Format: uuid
+             * @description The one instance that the hold covers. Absent for a scope hold.
+             */
+            instanceId?: string;
+            reason: string;
+            state: components["schemas"]["HoldState"];
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            releasedAt?: string;
+            releasedBy?: components["schemas"]["Actor"];
+            releaseReason?: string;
+        };
+        HoldPage: {
+            items: components["schemas"]["Hold"][];
+            nextCursor?: string;
+        };
+        HoldCreate: {
+            /**
+             * Format: uuid
+             * @description The workspace root, group, or application to hold. Exactly one of scopeId and instanceId is required.
+             */
+            scopeId?: string;
+            /**
+             * Format: uuid
+             * @description The one instance to hold. Exactly one of scopeId and instanceId is required.
+             */
+            instanceId?: string;
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When the hold stops applying on its own. Absent means until released.
+             */
+            expiresAt?: string;
+        };
+        HoldRelease: {
+            reason?: string;
+        };
+        /**
+         * @description The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+         * @enum {string}
+         */
+        QuotaResource: "instances" | "backups" | "backup_bytes" | "applications" | "environments" | "groups" | "templates" | "assets" | "asset_bytes" | "datastores" | "workflows";
+        /** @enum {string} */
+        QuotaUnit: "count" | "bytes";
+        /**
+         * @description The kind of principal a quota is limited to. An absent principal applies to everyone.
+         * @enum {string}
+         */
+        QuotaPrincipalKind: "user" | "token";
+        Quota: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The scope that holds the quota.
+             */
+            scopeId: string;
+            /** @description The readable path of that scope. */
+            scopePath: string;
+            principalKind?: components["schemas"]["QuotaPrincipalKind"];
+            /**
+             * Format: uuid
+             * @description The user or token the quota is limited to. Absent when it applies to everyone.
+             */
+            principalId?: string;
+            /** @description The name of the user or token the quota is limited to. Absent when it applies to everyone. */
+            principalName?: string;
+            resource: components["schemas"]["QuotaResource"];
+            unit: components["schemas"]["QuotaUnit"];
+            /** Format: int64 */
+            limit: number;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        QuotaPage: {
+            items: components["schemas"]["Quota"][];
+            nextCursor?: string;
+        };
+        QuotaCreate: {
+            /**
+             * Format: uuid
+             * @description The workspace root, group, or application that holds the quota.
+             */
+            scopeId: string;
+            principalKind?: components["schemas"]["QuotaPrincipalKind"];
+            /**
+             * Format: uuid
+             * @description The user or token the quota is limited to. Both principal fields are required together.
+             */
+            principalId?: string;
+            resource: components["schemas"]["QuotaResource"];
+            /** Format: int64 */
+            limit: number;
+        };
+        QuotaUpdate: {
+            /** Format: int64 */
+            limit: number;
+        };
+        QuotaPreview: {
+            /**
+             * Format: uuid
+             * @description The scope whose limits and use were previewed.
+             */
+            scopeId: string;
+            scopePath: string;
+            principalKind: components["schemas"]["QuotaPrincipalKind"];
+            /** Format: uuid */
+            principalId?: string;
+            principalName?: string;
+            resources: components["schemas"]["QuotaResourceUsage"][];
+        };
+        QuotaResourceUsage: {
+            resource: components["schemas"]["QuotaResource"];
+            unit: components["schemas"]["QuotaUnit"];
+            /** @description Every applicable limit that the caller may manage, ordered with the tightest remaining room first. */
+            limits: components["schemas"]["QuotaLimit"][];
+        };
+        QuotaLimit: {
+            /** Format: uuid */
+            quotaId: string;
+            /**
+             * Format: uuid
+             * @description The scope that set this limit.
+             */
+            scopeId: string;
+            scopePath: string;
+            principalKind?: components["schemas"]["QuotaPrincipalKind"];
+            /** Format: uuid */
+            principalId?: string;
+            principalName?: string;
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            used: number;
+            /** Format: int64 */
+            remaining: number;
+        };
+        EffectiveProtectedPath: {
+            /** @description Empty for the live directory, `*` for the live directory and every volume, or the name of a volume. */
+            volume: string;
+            /** @description The pattern that is protected, with everything beneath it. `.` covers the whole place. */
+            path: string;
+            /** @description Names the template version or the policy that protects the path. */
+            source: string;
+            /**
+             * Format: uuid
+             * @description Absent for the rule of a template.
+             */
+            policyId?: string;
+            /** @description The caller has `secret.reveal` where the rule is defined, so it does not restrict the caller. */
+            lifted: boolean;
+        };
+        EffectiveProtectedPathList: {
+            items: components["schemas"]["EffectiveProtectedPath"][];
         };
         InstanceDesired: {
             running: boolean;
@@ -8314,7 +10269,7 @@ export interface components {
             changed: number;
         };
         /** @enum {string} */
-        BulkAction: "start" | "stop" | "restart";
+        BulkAction: "start" | "stop" | "restart" | "hold" | "release";
         /** @description An instance matches when it meets every criterion present. */
         BulkFilter: {
             applicationIds?: string[];
@@ -8391,11 +10346,21 @@ export interface components {
              * @default false
              */
             requireAll?: boolean;
+            /** @description Required when the action is `hold`; optional when it is `release`. */
+            reason?: string;
+            /**
+             * Format: date-time
+             * @description When a hold stops applying on its own. Only allowed for `hold`.
+             */
+            expiresAt?: string;
         };
         BulkOperation: {
             /** Format: uuid */
             id: string;
             action: components["schemas"]["BulkAction"];
+            reason?: string;
+            /** Format: date-time */
+            expiresAt?: string;
             state: components["schemas"]["BulkState"];
             /** @description Why it paused although nobody asked for that. Either `failure_limit` or `author_refused`. */
             code?: string;
@@ -8800,8 +10765,322 @@ export interface components {
              */
             replace?: boolean;
         };
+        /** @description Files and volumes that a relocation left on its former machine. */
+        MovedData: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            agentId: string;
+            /** Format: int64 */
+            placement: number;
+            /** Format: uuid */
+            migrationId?: string;
+            files: boolean;
+            volumes: components["schemas"]["RetainedVolume"][];
+            /** Format: int64 */
+            filesBytes?: number;
+            /** Format: date-time */
+            measuredAt?: string;
+            /** Format: date-time */
+            reportedAt?: string;
+            /** Format: date-time */
+            acceptedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MovedDataRetention: {
+            /** @description Absent when there is no rule. */
+            days?: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MovedDataRetentionPut: {
+            /** @description Null removes the rule. */
+            days?: number | null;
+        };
+        MovedDataRetentionPreview: {
+            days: number;
+            count: number;
+            /** Format: int64 */
+            bytes: number;
+            items: components["schemas"]["MovedData"][];
+        };
+        /** @enum {string} */
+        InstanceMigrationKind: "relocate" | "clone";
+        /** @enum {string} */
+        InstanceMigrationState: "reserving" | "stopping" | "copying" | "switching" | "settling" | "starting" | "started" | "accepted" | "failed" | "cancelled";
+        InstanceMigrationCreate: {
+            kind: components["schemas"]["InstanceMigrationKind"];
+            /**
+             * Format: uuid
+             * @description The source instance.
+             */
+            instanceId: string;
+            /**
+             * Format: uuid
+             * @description The agent that receives the data.
+             */
+            targetAgentId: string;
+            /** @description A name for the clone. The default appends -clone to the source name. */
+            name?: string;
+            /**
+             * Format: uuid
+             * @description The release for a clone, which must have been deployed to the same application and environment before. Another release than the source's also needs deployment.create. The source's release is the default, and a relocation always keeps it.
+             */
+            releaseId?: string;
+            /** @description Whether a clone starts. The default matches whether the source is running. */
+            targetRunning?: boolean;
+        };
+        InstanceMigration: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspaceId: string;
+            kind: components["schemas"]["InstanceMigrationKind"];
+            state: components["schemas"]["InstanceMigrationState"];
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            targetInstanceId: string;
+            /** Format: uuid */
+            sourceAgentId: string;
+            /** Format: int64 */
+            sourcePlacement: number;
+            /** Format: uuid */
+            targetAgentId: string;
+            /** Format: uuid */
+            releaseId?: string;
+            /**
+             * Format: uuid
+             * @description The first tree transfer, or the only one for a clone.
+             */
+            transferId?: string;
+            /**
+             * Format: uuid
+             * @description The incremental final pass of a relocation.
+             */
+            finalTransferId?: string;
+            /**
+             * Format: date-time
+             * @description When an unfinished final pass returns the source.
+             */
+            settleDeadline?: string;
+            /** @description The verified manifest list digest of the copied tree. */
+            listDigest?: string;
+            /**
+             * Format: int64
+             * @description How many entries the verified tree manifest contains.
+             */
+            entries?: number;
+            /**
+             * Format: int64
+             * @description The total size of the verified tree's files.
+             */
+            bytes?: number;
+            /** Format: uuid */
+            stopOperationId?: string;
+            /** Format: uuid */
+            deployOperationId?: string;
+            sourceRunning: boolean;
+            targetRunning: boolean;
+            cancelling: boolean;
+            code?: string;
+            message?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            switchedAt?: string;
+            /** Format: date-time */
+            acceptedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        InstanceMigrationPage: {
+            items: components["schemas"]["InstanceMigration"][];
+            nextCursor?: string;
+        };
+        DatastoreEndpoint: {
+            host?: string;
+            port?: number;
+            database?: string;
+            options?: {
+                [key: string]: string;
+            };
+        };
+        Datastore: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            ownerId?: string;
+            ownerName: string;
+            name: string;
+            description: string;
+            engine: string;
+            endpoint: components["schemas"]["DatastoreEndpoint"];
+            driver: string;
+            /** @description Scopes whose applications may bind this datastore. */
+            scopeIds: string[];
+            /** Format: date-time */
+            archivedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DatastorePage: {
+            items: components["schemas"]["Datastore"][];
+            nextCursor?: string;
+        };
+        DatastoreCreate: {
+            /** Format: uuid */
+            scopeId: string;
+            name: string;
+            description?: string;
+            engine: string;
+            endpoint: components["schemas"]["DatastoreEndpoint"];
+            /** @description The driver that manages it. Defaults to `external`. */
+            driver?: string;
+            /** @description Defaults to the datastore scope. */
+            scopeIds?: string[];
+        };
+        DatastoreUpdate: {
+            name?: string;
+            description?: string;
+            endpoint?: components["schemas"]["DatastoreEndpoint"];
+            driver?: string;
+            scopeIds?: string[];
+        };
+        DatastoreOutput: {
+            name: string;
+            description: string;
+            secret: boolean;
+            latestVersion: number;
+            /** @description Present only for non-secret outputs. */
+            value?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DatastoreOutputList: {
+            items: components["schemas"]["DatastoreOutput"][];
+        };
+        DatastoreOutputPut: {
+            secret: boolean;
+            description?: string;
+            /** @description Never returned for a secret output. */
+            value: string;
+        };
+        DatastoreOutputRotate: {
+            /** @description Never returned for a secret output. */
+            value: string;
+        };
+        DatastoreOutputRevealed: {
+            name: string;
+            version: number;
+            value: string;
+        };
+        DatastoreBindingItem: {
+            output: string;
+            /** @enum {string} */
+            kind: "variable" | "file";
+            path: string;
+            pinnedVersion: number;
+            /** @enum {string} */
+            source: "literal" | "secret";
+        };
+        DatastoreBindingItemPut: {
+            output: string;
+            /** @enum {string} */
+            kind: "variable" | "file";
+            path: string;
+        };
+        DatastoreBinding: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            datastoreId: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            items: components["schemas"]["DatastoreBindingItem"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DatastoreBindingPage: {
+            items: components["schemas"]["DatastoreBinding"][];
+            nextCursor?: string;
+        };
+        DatastoreBindingCreate: {
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            items: components["schemas"]["DatastoreBindingItemPut"][];
+        };
+        DatastoreBindingUpdate: {
+            items: components["schemas"]["DatastoreBindingItemPut"][];
+        };
+        DatastoreUsage: {
+            /** Format: uuid */
+            datastoreId: string;
+            bindings: components["schemas"]["DatastoreBinding"][];
+            total: number;
+        };
+        DatastoreOperation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            datastoreId: string;
+            driver: string;
+            /** @enum {string} */
+            action: "create" | "adopt" | "archive" | "remove" | "rotate_credential" | "retire_credential";
+            /** @enum {string} */
+            state: "succeeded" | "failed";
+            database: string;
+            account: string;
+            result?: {
+                [key: string]: unknown;
+            };
+            failureCode?: string;
+            failureMessage?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            completedAt?: string;
+        };
+        DatastoreOperationPage: {
+            items: components["schemas"]["DatastoreOperation"][];
+            nextCursor?: string;
+        };
+        DatastoreOperationCreate: {
+            /** @enum {string} */
+            action: "create" | "adopt" | "archive" | "remove" | "rotate_credential" | "retire_credential";
+            database?: string;
+            account?: string;
+            /** @description An account password supplied by the caller for rotate_credential. It is never stored in an operation record or audit detail. */
+            password?: string;
+        };
         RetainedDataPage: {
             items: components["schemas"]["RetainedData"][];
+            /** @description What relocations left behind. Only the first page has it. */
+            moved?: components["schemas"]["MovedData"][];
             nextCursor?: string;
         };
         Registry: {
@@ -8856,6 +11135,8 @@ export interface components {
             attempts?: components["schemas"]["OperationAttempt"][];
             /** @description The most recent events in order. Present only when reading one operation. */
             events?: components["schemas"]["OperationEvent"][];
+            /** @description The volumes this operation took over and where each came from. Present for a takeover operation. */
+            takenVolumes?: components["schemas"]["TakenVolume"][];
         };
         OperationAttempt: {
             attempt: number;
@@ -8918,6 +11199,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             hook?: components["schemas"]["HookPassage"];
+            procedure?: components["schemas"]["ProcedurePassage"];
         };
         /** @description What one run of a lifecycle hook did. The event's message holds its output. */
         HookPassage: {
@@ -8929,6 +11211,53 @@ export interface components {
             try: number;
             /** Format: int64 */
             milliseconds: number;
+        };
+        /** @description Marks an event as the agent's report about an install or upgrade procedure or as output of that procedure. The event's message holds the report or output, with secret values replaced and the same truncation limits as other operation output. */
+        ProcedurePassage: {
+            /** @enum {string} */
+            name: "install" | "upgrade";
+            /** @enum {string} */
+            phase: "started" | "output" | "succeeded" | "failed";
+            /** @description The stable failure code when the procedure failed. */
+            code?: string;
+        };
+        /** @description One volume a takeover operation adopted, with as much of its original source as Runtime can establish. */
+        TakenVolume: {
+            /** @description The receiving instance's volume that now holds the data. */
+            volume: string;
+            /** @description The removed instance's volume that was adopted. */
+            sourceVolume: string;
+            source?: components["schemas"]["TakenVolumeSource"];
+            /**
+             * Format: date-time
+             * @description When Runtime recorded what it knew about the source as the takeover was queued.
+             */
+            capturedAt: string;
+            /**
+             * @description `pending` until the takeover ends, `verified` once agent evidence confirmed the exchange, `unverified` when it ended without that confirmation, and `unavailable` when the source could not be established.
+             * @enum {string}
+             */
+            verification: "pending" | "verified" | "unverified" | "unavailable";
+            /**
+             * Format: date-time
+             * @description When agent evidence confirmed the exchange.
+             */
+            verifiedAt?: string;
+        };
+        /** @description The removed instance and placement that held the adopted volume. */
+        TakenVolumeSource: {
+            /** Format: uuid */
+            instanceId: string;
+            instanceName?: string;
+            /** Format: uuid */
+            applicationId?: string;
+            /** Format: uuid */
+            environmentId?: string;
+            /** Format: uuid */
+            agentId: string;
+            /** Format: int64 */
+            placement: number;
+            provider?: string;
         };
         OperationPage: {
             items: components["schemas"]["Operation"][];
@@ -9039,10 +11368,133 @@ export interface components {
             /** Format: int64 */
             sentBytesPerSecond?: number;
         };
+        /** @enum {string} */
+        UsageBucket: "5m" | "15m" | "1h";
+        /** @enum {string} */
+        UsageAggregation: "last" | "avg" | "max";
         UsageHistory: {
             current: components["schemas"]["Usage"];
-            /** @description The last measurement of every five minutes for one day, oldest first. */
+            /** @description Summaries of stored five-minute measurements over the requested range, oldest first. */
             points: components["schemas"]["Usage"][];
+            /**
+             * Format: date-time
+             * @description The resolved start of the range, clamped to retention.
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description The resolved end of the range, clamped to now.
+             */
+            to: string;
+            /** @description The size of each history bucket in seconds. */
+            bucketSeconds: number;
+            aggregation: components["schemas"]["UsageAggregation"];
+            /** @description How long five-minute points are kept, in seconds. */
+            retentionSeconds: number;
+            /** @description How long a measurement describes the present, in seconds. */
+            freshnessDeadlineSeconds: number;
+        };
+        UsageStreamReset: {
+            /** Format: date-time */
+            at: string;
+            /** @description Why the stream could not resume from the previous position. */
+            reason?: string;
+        };
+        /** @enum {string} */
+        MonitoringHealth: "running" | "stopped" | "managed" | "failed" | "transitional" | "pending" | "unreachable" | "unknown";
+        MonitoringCounts: {
+            /** @description Visible matching instances, the sum of the eight health counts. */
+            total: number;
+            running: number;
+            stopped: number;
+            managed: number;
+            failed: number;
+            transitional: number;
+            pending: number;
+            unreachable: number;
+            unknown: number;
+            /** @description Instances whose latest measurement is fresh. */
+            fresh: number;
+            /** @description Instances whose latest measurement is no longer fresh. */
+            stale: number;
+            /** @description Instances with no measurement in the retention window. */
+            neverMeasured: number;
+        };
+        /** @description A sum over fresh, known measurements. Unknown values never contribute and are counted separately. */
+        MonitoringMeasure: {
+            /** @enum {string} */
+            aggregation: "sum";
+            /**
+             * Format: int64
+             * @description Absent when no fresh, known value exists.
+             */
+            value?: number;
+            /** @description Fresh instances with a known value for this metric. */
+            known: number;
+            /** @description Visible matching instances that did not contribute. */
+            unknown: number;
+        };
+        MonitoringUsage: {
+            cpu: components["schemas"]["MonitoringMeasure"];
+            memory: components["schemas"]["MonitoringMeasure"];
+            disk: components["schemas"]["MonitoringMeasure"];
+            received: components["schemas"]["MonitoringMeasure"];
+            sent: components["schemas"]["MonitoringMeasure"];
+        };
+        /** @enum {string} */
+        MonitoringConcernCode: "failed" | "unreachable" | "unknown" | "stale" | "unmeasured" | "pending" | "transitioning";
+        /** @enum {string} */
+        MonitoringSeverity: "critical" | "warning";
+        MonitoringConcern: {
+            code: components["schemas"]["MonitoringConcernCode"];
+            severity: components["schemas"]["MonitoringSeverity"];
+            message: string;
+        };
+        MonitoringAttention: {
+            /** Format: uuid */
+            instanceId: string;
+            name: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            agentId?: string;
+            code: components["schemas"]["MonitoringConcernCode"];
+            severity: components["schemas"]["MonitoringSeverity"];
+            message: string;
+        };
+        MonitoringMember: {
+            /** Format: uuid */
+            instanceId: string;
+            name: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            agentId?: string;
+            provider?: string;
+            labels?: components["schemas"]["Labels"];
+            state: components["schemas"]["InstanceState"];
+            health: components["schemas"]["MonitoringHealth"];
+            concern?: components["schemas"]["MonitoringConcern"];
+            usage: components["schemas"]["Usage"];
+        };
+        MonitoringOverview: {
+            scope: components["schemas"]["ScopeReference"];
+            /** Format: date-time */
+            generatedAt: string;
+            /** @description Whether invisible instances match the target and filters. */
+            incomplete: boolean;
+            retentionSeconds: number;
+            freshnessDeadlineSeconds: number;
+            counts: components["schemas"]["MonitoringCounts"];
+            usage: components["schemas"]["MonitoringUsage"];
+            /** @description Up to ten visible members with a concern, most severe first. */
+            attention: components["schemas"]["MonitoringAttention"][];
+            members: components["schemas"]["MonitoringMember"][];
+            nextCursor?: string;
         };
         /**
          * @description A gauge rises and falls. A counter only rises until the application starts again.
@@ -9305,6 +11757,8 @@ export interface components {
             /** Format: date-time */
             modifiedAt: string;
             executable: boolean;
+            /** @description Permission bits, from 000 to 777 in octal. */
+            mode: number;
             /** @description The active release owns the file, or something inside the folder. */
             managed: boolean;
             /** @description The content differed from the active release when it was last compared. */
@@ -9313,6 +11767,61 @@ export interface components {
             rendered: boolean;
             /** @description A masked preview in place of contents the caller cannot reveal. Never use it as an edit. */
             preview?: string;
+            /** @description A template or a protected policy covers this path. Present only where the rule does not restrict the caller. */
+            protected?: boolean;
+        };
+        FileCopy: {
+            path: components["schemas"]["LivePath"];
+            target: components["schemas"]["LivePath"];
+            /**
+             * @description Replace a regular file at the target.
+             * @default false
+             */
+            replace?: boolean;
+            managed?: components["schemas"]["ManagedFlag"];
+        };
+        FileFetch: {
+            /** @description A public HTTP or HTTPS address. Credentials in the URL are refused. */
+            url: string;
+            /** @description The destination file, an existing folder, or a folder path ending in `/`. An empty value selects the root of the live directory or volume. */
+            path: string;
+            digest?: components["schemas"]["ContentDigest"];
+            /**
+             * @description Replace a regular file at the destination.
+             * @default false
+             */
+            replace?: boolean;
+            managed?: components["schemas"]["ManagedFlag"];
+        };
+        FileMode: {
+            path: components["schemas"]["LivePath"];
+            /** @description Permission bits, from 000 to 777 in octal. Other values fail with `mode_invalid`. */
+            mode: number;
+            managed?: components["schemas"]["ManagedFlag"];
+        };
+        FileLine: {
+            /** @description The line number, counting from one. */
+            number: number;
+            /** @description The line, shortened to at most 200 characters. Treat it as text, never as markup. */
+            text: string;
+        };
+        FileMatch: {
+            /** @description The path relative to the folder that was searched. */
+            path: string;
+            entry: components["schemas"]["FileEntry"];
+            /** @description Lines that matched a content filter. */
+            lines?: components["schemas"]["FileLine"][];
+        };
+        FileSearchResult: {
+            /** @description The folder that was searched. Empty for the root of the live directory or volume. */
+            path: string;
+            matches: components["schemas"]["FileMatch"][];
+            /** @description A limit or time bound stopped the search before the whole folder was examined. */
+            truncated: boolean;
+            /** @description Links, special files, and secret-protected files whose content was not searched. */
+            skipped: number;
+            /** @description The entries examined. */
+            scanned: number;
         };
         FileListing: {
             path: string;
@@ -9948,6 +12457,244 @@ export interface components {
              */
             failingDestinations: number;
         };
+        /** @enum {string} */
+        WorkflowStepKind: "power" | "command" | "backup" | "deploy" | "wait";
+        /** @enum {string} */
+        WorkflowPowerAction: "start" | "stop" | "restart";
+        /** @enum {string} */
+        WorkflowTargetKind: "scope" | "instance";
+        /** @enum {string} */
+        WorkflowRunState: "queued" | "running" | "succeeded" | "failed" | "cancelled" | "skipped";
+        /** @enum {string} */
+        WorkflowTrigger: "manual" | "schedule" | "retry";
+        /** @enum {string} */
+        WorkflowMissedRun: "skip" | "run_once";
+        /** @enum {string} */
+        WorkflowOverlap: "skip" | "cancel";
+        /** @enum {string} */
+        WorkflowStepState: "pending" | "running" | "succeeded" | "failed" | "cancelled" | "skipped";
+        /** @enum {string} */
+        WorkflowResultState: "pending" | "running" | "succeeded" | "failed" | "refused" | "skipped" | "cancelled";
+        WorkflowStep: {
+            kind: components["schemas"]["WorkflowStepKind"];
+            /** @description Required for `power`. */
+            action?: components["schemas"]["WorkflowPowerAction"];
+            /** @description One line without line breaks. Required for `command`. Never written to the audit log. */
+            command?: string;
+            /** @description Optional label for `backup`. */
+            label?: string;
+            /**
+             * Format: uuid
+             * @description Required for `deploy`.
+             */
+            releaseId?: string;
+            /** @description Required for `wait`. */
+            seconds?: number;
+            /** @description Limit on each attempt of the step on one instance. Defaults to 300. */
+            timeoutSeconds?: number;
+            /** @description Further attempts after a retryable failure. Defaults to 0. */
+            retries?: number;
+        };
+        WorkflowTarget: {
+            kind: components["schemas"]["WorkflowTargetKind"];
+            /**
+             * Format: uuid
+             * @description A scope ID or instance ID according to `kind`.
+             */
+            id: string;
+            /** @description A display name for the target. Read only. */
+            name?: string;
+        };
+        WorkflowCreate: {
+            /**
+             * Format: uuid
+             * @description The workspace root, group, or application that owns the definition.
+             */
+            scopeId: string;
+            name: string;
+            description?: string;
+            /** @default true */
+            enabled?: boolean;
+            steps: components["schemas"]["WorkflowStep"][];
+            targets: components["schemas"]["WorkflowTarget"][];
+            /** @default 50 */
+            batchSize?: number;
+            /**
+             * @description How many failed instances stop the run. Zero means no limit.
+             * @default 1
+             */
+            failureLimit?: number;
+        };
+        WorkflowUpdate: {
+            name: string;
+            description?: string;
+            /** @default true */
+            enabled?: boolean;
+            steps: components["schemas"]["WorkflowStep"][];
+            targets: components["schemas"]["WorkflowTarget"][];
+            /** @default 50 */
+            batchSize?: number;
+            /** @default 1 */
+            failureLimit?: number;
+        };
+        Workflow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scopeId: string;
+            name: string;
+            description?: string;
+            enabled: boolean;
+            steps: components["schemas"]["WorkflowStep"][];
+            targets: components["schemas"]["WorkflowTarget"][];
+            batchSize: number;
+            failureLimit: number;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkflowPage: {
+            items: components["schemas"]["Workflow"][];
+            nextCursor?: string;
+        };
+        WorkflowRunCreate: {
+            batchSize?: number;
+            failureLimit?: number;
+        };
+        WorkflowTargetOrigin: {
+            kind: components["schemas"]["WorkflowTargetKind"];
+            /** Format: uuid */
+            id: string;
+            name?: string;
+        };
+        WorkflowRunTarget: {
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            name: string;
+            /** @description Every target or group that resolved to this instance. Each instance appears once. */
+            origins: components["schemas"]["WorkflowTargetOrigin"][];
+        };
+        WorkflowStepResult: {
+            position: number;
+            kind: components["schemas"]["WorkflowStepKind"];
+            state: components["schemas"]["WorkflowStepState"];
+            attempt: number;
+            code?: string;
+            message?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        WorkflowInstanceResult: {
+            /** @description The zero-based position of the step. */
+            position: number;
+            /** Format: uuid */
+            instanceId: string;
+            state: components["schemas"]["WorkflowResultState"];
+            attempt: number;
+            code?: string;
+            message?: string;
+            /** Format: uuid */
+            operationId?: string;
+            /** Format: uuid */
+            deploymentId?: string;
+            /** Format: uuid */
+            backupId?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        WorkflowRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workflowId: string;
+            trigger: components["schemas"]["WorkflowTrigger"];
+            state: components["schemas"]["WorkflowRunState"];
+            cancelling: boolean;
+            code?: string;
+            message?: string;
+            /** Format: uuid */
+            scheduleId?: string;
+            /** Format: date-time */
+            scheduledFor?: string;
+            /** Format: uuid */
+            retryOf?: string;
+            author: components["schemas"]["Actor"];
+            /** @description Instances resolved when the run started. */
+            total: number;
+            batchSize: number;
+            failureLimit: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** @description Present only when reading one run. */
+            steps?: components["schemas"]["WorkflowStepResult"][];
+            /** @description Present only when reading one run. */
+            targets?: components["schemas"]["WorkflowRunTarget"][];
+            /** @description Present only when reading one run. */
+            results?: components["schemas"]["WorkflowInstanceResult"][];
+        };
+        WorkflowRunPage: {
+            items: components["schemas"]["WorkflowRun"][];
+            nextCursor?: string;
+        };
+        WorkflowSchedule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workflowId: string;
+            /** @description Five fields, minute hour day-of-month month day-of-week. */
+            cron: string;
+            /** @description An IANA time zone name. */
+            timeZone: string;
+            enabled: boolean;
+            missedRun: components["schemas"]["WorkflowMissedRun"];
+            overlap: components["schemas"]["WorkflowOverlap"];
+            /** Format: date-time */
+            nextRunAt?: string;
+            /** Format: date-time */
+            lastRunAt?: string;
+            /** Format: uuid */
+            lastRunId?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkflowScheduleCreate: {
+            cron: string;
+            timeZone: string;
+            /** @default true */
+            enabled?: boolean;
+            missedRun?: components["schemas"]["WorkflowMissedRun"];
+            overlap?: components["schemas"]["WorkflowOverlap"];
+        };
+        WorkflowScheduleUpdate: {
+            cron: string;
+            timeZone: string;
+            enabled?: boolean;
+            missedRun?: components["schemas"]["WorkflowMissedRun"];
+            overlap?: components["schemas"]["WorkflowOverlap"];
+        };
+        WorkflowSchedulePage: {
+            items: components["schemas"]["WorkflowSchedule"][];
+        };
+        WorkflowNextRuns: {
+            items: string[];
+        };
         Event: {
             id: string;
             /** @example operation.updated */
@@ -9960,6 +12707,672 @@ export interface components {
             environmentId?: string;
             /** Format: date-time */
             at: string;
+        };
+        BackupPolicyInput: {
+            name: string;
+            enabled: boolean;
+            retentionDays: number;
+            retentionCount: number;
+            exclude?: string[];
+            /** @default false */
+            protect?: boolean;
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+        };
+        BackupPolicyPreviewInput: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            enabled: boolean;
+            retentionDays: number;
+            retentionCount: number;
+            exclude?: string[];
+            protect?: boolean;
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+        };
+        BackupPolicy: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+            name: string;
+            enabled: boolean;
+            retentionDays: number;
+            retentionCount: number;
+            exclude: string[];
+            protect: boolean;
+            schedule?: components["schemas"]["BackupSchedule"];
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @enum {string} */
+        BackupMissedRun: "skip" | "run_once";
+        /** @enum {string} */
+        BackupOverlap: "skip" | "cancel";
+        BackupScheduleInput: {
+            cron: string;
+            timeZone: string;
+            /** @default true */
+            enabled?: boolean;
+            missedRun?: components["schemas"]["BackupMissedRun"];
+            overlap?: components["schemas"]["BackupOverlap"];
+        };
+        BackupSchedule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            policyId: string;
+            cron: string;
+            timeZone: string;
+            enabled: boolean;
+            missedRun: components["schemas"]["BackupMissedRun"];
+            overlap: components["schemas"]["BackupOverlap"];
+            /** Format: date-time */
+            nextRunAt?: string;
+            /** Format: date-time */
+            lastRunAt?: string;
+            /** Format: uuid */
+            lastBackupId?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BackupNextRuns: {
+            items: string[];
+        };
+        BackupPolicyList: {
+            items: components["schemas"]["BackupPolicy"][];
+        };
+        BackupInstanceRef: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            name: string;
+        };
+        BackupPolicyPreview: {
+            gained: components["schemas"]["BackupInstanceRef"][];
+            lost: components["schemas"]["BackupInstanceRef"][];
+        };
+        BackupExemptionCreate: {
+            /** Format: uuid */
+            instanceId: string;
+            reason: string;
+            /** Format: date-time */
+            endsAt?: string;
+        };
+        BackupExemption: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            policyId: string;
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            reason: string;
+            /** Format: date-time */
+            endsAt?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BackupExemptionList: {
+            items: components["schemas"]["BackupExemption"][];
+        };
+        BackupCreateOptions: {
+            label?: string;
+            exclude?: string[];
+            /** @description Names of persistent volumes to include. Empty includes every persistent volume of the instance. */
+            volumes?: string[];
+            protect?: boolean;
+        };
+        BackupCreate: components["schemas"]["BackupCreateOptions"] & {
+            /** Format: uuid */
+            instanceId: string;
+        };
+        Backup: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            policyId?: string;
+            /** @enum {string} */
+            source: "manual" | "policy" | "workflow" | "import";
+            /** @enum {string} */
+            owner: "runtime" | "external";
+            label?: string;
+            /** @description The volume names selected when the backup was created. Empty means every persistent volume. */
+            volumes?: string[];
+            protected: boolean;
+            /** Format: date-time */
+            protectedAt?: string;
+            protectedBy?: string;
+            /** @enum {string} */
+            state: "creating" | "uploading" | "verifying" | "available" | "failed" | "deleting" | "missing" | "archived";
+            code?: string;
+            running: boolean;
+            /** Format: uuid */
+            archiveTransferId?: string;
+            /** Format: uuid */
+            manifestTransferId?: string;
+            archiveDigest?: string;
+            /** Format: int64 */
+            archiveSize?: number;
+            archiveProfile?: string;
+            manifestDigest?: string;
+            /** Format: int64 */
+            manifestSize?: number;
+            manifestProfile?: string;
+            /** @enum {string} */
+            externalPanel?: "pterodactyl" | "pelican";
+            /** Format: uuid */
+            externalBackupId?: string;
+            /** Format: uuid */
+            externalServerId?: string;
+            externalName?: string;
+            externalChecksum?: string;
+            /** Format: int64 */
+            externalSize?: number;
+            externalLocked?: boolean;
+            /** Format: date-time */
+            externalCompletedAt?: string;
+            externalIgnoredFiles?: string[];
+            /** Format: date-time */
+            externalVerifiedAt?: string;
+            originalProfile?: string;
+            /** Format: date-time */
+            handoverAt?: string;
+            handoverBy?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            completedAt?: string;
+        };
+        BackupImport: {
+            /** Format: uuid */
+            instanceId: string;
+            /** @enum {string} */
+            panel: "pterodactyl" | "pelican";
+            /** Format: uuid */
+            panelBackupId: string;
+            /** Format: uuid */
+            serverId: string;
+            name: string;
+            /** Format: int64 */
+            size: number;
+            checksum?: string;
+            /** Format: date-time */
+            completedAt: string;
+            /** @default false */
+            locked?: boolean;
+            ignoredFiles?: string[];
+            profile: string;
+            key: string;
+        };
+        BackupHandover: {
+            /** @description Backup profile to receive the copy. Defaults to the assigned backups profile. */
+            profile?: string;
+        };
+        BackupPage: {
+            items: components["schemas"]["Backup"][];
+            nextCursor?: string;
+        };
+        BackupSummary: {
+            /** Format: int64 */
+            instances: number;
+            /** Format: int64 */
+            covered: number;
+            /** Format: int64 */
+            withoutBackup: number;
+            /** Format: int64 */
+            available: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            inProgress: number;
+            /** Format: int64 */
+            protected: number;
+            /** Format: int64 */
+            storageBytes: number;
+        };
+        BackupProtection: {
+            protected: boolean;
+        };
+        BackupRestoreCreate: {
+            /**
+             * Format: uuid
+             * @description Target instance. Defaults to the backup's own instance.
+             */
+            instanceId?: string;
+            /** @description Confirm restoring an external backup whose panel record has no checksum. */
+            confirmUnverified?: boolean;
+        };
+        BackupRestore: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            backupId: string;
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            archiveTransferId?: string;
+            /** Format: uuid */
+            manifestTransferId?: string;
+            /** Format: uuid */
+            operationId?: string;
+            /** @enum {string} */
+            state: "staging" | "manifest" | "queued" | "restoring" | "restored" | "accepting" | "accepted" | "failed" | "cancelled";
+            code?: string;
+            running: boolean;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: date-time */
+            acceptedAt?: string;
+            acceptedBy?: string;
+        };
+        BackupRestorePage: {
+            items: components["schemas"]["BackupRestore"][];
+        };
+        BackupBatchCreate: {
+            /** @enum {string} */
+            action: "backup" | "restore";
+            /** Format: uuid */
+            backupId?: string;
+            instanceIds?: string[];
+            /** Format: uuid */
+            scopeId?: string;
+            /** @default false */
+            allOrNothing?: boolean;
+        };
+        BackupBatchItem: {
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            position: number;
+            /** @enum {string} */
+            state: "pending" | "running" | "succeeded" | "failed" | "refused" | "skipped" | "cancelled";
+            code?: string;
+            message?: string;
+            /** Format: uuid */
+            backupId?: string;
+            /** Format: uuid */
+            restoreId?: string;
+        };
+        BackupBatch: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            action: "backup" | "restore";
+            /** Format: uuid */
+            backupId?: string;
+            /** @enum {string} */
+            state: "running" | "succeeded" | "failed" | "cancelled";
+            allOrNothing: boolean;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            items: components["schemas"]["BackupBatchItem"][];
+        };
+        BackupBatchPage: {
+            items: components["schemas"]["BackupBatch"][];
+        };
+        EffectiveBackupPolicy: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+            retentionDays: number;
+            retentionCount: number;
+            exclude: string[];
+            protect: boolean;
+        };
+        EffectiveBackupPolicies: {
+            items: components["schemas"]["EffectiveBackupPolicy"][];
+            exempt: boolean;
+        };
+        /**
+         * @description Whether a grant was made directly or came from an identity provider's group mapping.
+         * @enum {string}
+         */
+        AccessOrigin: "direct" | "mapped";
+        /** @enum {string} */
+        AccessTargetKind: "scope" | "instance";
+        AccessTarget: {
+            kind: components["schemas"]["AccessTargetKind"];
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The path of a scope target. */
+            path?: string;
+            scopeKind?: components["schemas"]["ScopeKind"];
+            /**
+             * Format: uuid
+             * @description The application of an instance target.
+             */
+            applicationId?: string;
+            /**
+             * Format: uuid
+             * @description The environment of an instance target.
+             */
+            environmentId?: string;
+        };
+        /** @enum {string} */
+        AccessCause: "home" | "included" | "rule";
+        /** @description Why an instance belongs beneath the scope of a grant. */
+        AccessMembership: {
+            scope: components["schemas"]["ScopeReference"];
+            cause: components["schemas"]["AccessCause"];
+            /** @description Groups and applications from the grant's scope to the holder, including both. */
+            path: components["schemas"]["ScopeReference"][];
+        };
+        /** @enum {string} */
+        AccessEffectState: "effective" | "waiting" | "rejected" | "no_effect";
+        /** @description One grant that reaches the target, or would after approval. */
+        AccessReason: {
+            /** Format: uuid */
+            grantId: string;
+            role: components["schemas"]["Role"];
+            /** Format: uuid */
+            roleId?: string;
+            /** @description The name of a custom role. */
+            roleName?: string;
+            origin: components["schemas"]["AccessOrigin"];
+            /** Format: uuid */
+            mappingId?: string;
+            /** @enum {string} */
+            state: "approved" | "waiting" | "rejected";
+            effect: components["schemas"]["AccessEffectState"];
+            /** @description What the grant contributes, or would contribute after approval. */
+            permissions: components["schemas"]["Permission"][];
+            scope?: components["schemas"]["ScopeReference"];
+            /** Format: uuid */
+            environmentId?: string;
+            /**
+             * Format: uuid
+             * @description Set when the grant is on one instance.
+             */
+            instanceId?: string;
+            included?: components["schemas"]["IncludedAccess"];
+            /** @description Whether the instance lives beneath the grant scope and receives the whole role. */
+            home: boolean;
+            membership?: components["schemas"]["AccessMembership"][];
+        };
+        AccessFinding: {
+            subject: components["schemas"]["Subject"];
+            target: components["schemas"]["AccessTarget"];
+            permissions: components["schemas"]["Permission"][];
+            reasons: components["schemas"]["AccessReason"][];
+        };
+        AccessRoleUse: {
+            role: components["schemas"]["Role"];
+            /** Format: uuid */
+            roleId?: string;
+            name: string;
+        };
+        AccessSummary: {
+            /** @description Members with no direct or mapped grant. */
+            peopleWithoutAccess: number;
+            unusedRoles: components["schemas"]["AccessRoleUse"][];
+            /** @description Grants on groups that include future members. */
+            futureMemberGrants: number;
+            /** @description Requests for included members waiting for approval. */
+            waitingRequests: number;
+            /** @description Whether the reader cannot see all of the workspace. */
+            incomplete: boolean;
+        };
+        AccessOverviewPage: {
+            items: components["schemas"]["AccessFinding"][];
+            nextCursor?: string;
+            incomplete: boolean;
+            summary?: components["schemas"]["AccessSummary"];
+        };
+        AccessExport: {
+            items: components["schemas"]["AccessFinding"][];
+        };
+        AccessBulkSubject: {
+            kind: components["schemas"]["SubjectKind"];
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description One scope or one instance. Send exactly one of scopeId and instanceId. */
+        AccessBulkTarget: {
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+        };
+        AccessBulkAdd: {
+            subjects: components["schemas"]["AccessBulkSubject"][];
+            targets: components["schemas"]["AccessBulkTarget"][];
+            role: components["schemas"]["Role"];
+            /** Format: uuid */
+            roleId?: string;
+            /** Format: uuid */
+            environmentId?: string;
+            included?: components["schemas"]["IncludedAccess"];
+            members?: components["schemas"]["MemberChoice"];
+        };
+        AccessBulkUpdate: {
+            /** Format: uuid */
+            grantId: string;
+            included: components["schemas"]["IncludedAccess"];
+        };
+        AccessBulkRemove: {
+            /** Format: uuid */
+            grantId: string;
+        };
+        AccessBulkChange: {
+            add?: components["schemas"]["AccessBulkAdd"][];
+            update?: components["schemas"]["AccessBulkUpdate"][];
+            remove?: components["schemas"]["AccessBulkRemove"][];
+        };
+        AccessBulkRequest: {
+            changes: components["schemas"]["AccessBulkChange"];
+        };
+        AccessBulkApply: {
+            changes: components["schemas"]["AccessBulkChange"];
+            digest: string;
+        };
+        AccessBulkEffect: {
+            target: components["schemas"]["AccessTarget"];
+            /** @description The permissions that would be gained or lost. */
+            permissions: components["schemas"]["Permission"][];
+        };
+        AccessBulkPerson: {
+            subject: components["schemas"]["Subject"];
+            gains: components["schemas"]["AccessBulkEffect"][];
+            loses: components["schemas"]["AccessBulkEffect"][];
+        };
+        AccessBulkCounts: {
+            add: number;
+            update: number;
+            remove: number;
+        };
+        AccessBulkPreview: {
+            digest: string;
+            approvalsRequired: boolean;
+            changes: components["schemas"]["AccessBulkCounts"];
+            people: components["schemas"]["AccessBulkPerson"][];
+        };
+        AccessBulkResult: {
+            digest: string;
+            changes: components["schemas"]["AccessBulkCounts"];
+            createdGrantIds: string[];
+            updatedGrantIds: string[];
+            removedGrantIds: string[];
+            people: components["schemas"]["AccessBulkPerson"][];
+        };
+        /** @enum {string} */
+        PanelProduct: "pterodactyl" | "pelican";
+        PanelConnection: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            product: components["schemas"]["PanelProduct"];
+            address: string;
+            hasApplicationKey: boolean;
+            hasClientKey: boolean;
+            /**
+             * Format: date-time
+             * @description Last time a plan read the panel successfully.
+             */
+            verifiedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PanelConnectionPage: {
+            items: components["schemas"]["PanelConnection"][];
+        };
+        PanelConnectionCreate: {
+            name: string;
+            product: components["schemas"]["PanelProduct"];
+            address: string;
+            applicationKey: string;
+            /** @description Optional client API key. */
+            clientKey?: string;
+        };
+        PanelConnectionUpdate: {
+            name?: string;
+            /** @description A new address requires the application key again, and the client key if one is stored. */
+            address?: string;
+            applicationKey?: string;
+            /** @description An empty string removes the stored client key. */
+            clientKey?: string;
+        };
+        /** @enum {string} */
+        PanelImportState: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+        PanelImportCreate: {
+            /** Format: uuid */
+            connectionId: string;
+            /**
+             * Format: uuid
+             * @description Destination group or workspace root that receives the applications.
+             */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /**
+             * @description Provider of the created targets and instances.
+             * @default docker
+             * @enum {string}
+             */
+            provider?: "docker" | "pterodactyl" | "pelican";
+            /**
+             * @description Report the plan and change nothing in Runtime or the source panel.
+             * @default true
+             */
+            dryRun?: boolean;
+        };
+        PanelImport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            connectionId: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId: string;
+            provider: string;
+            dryRun: boolean;
+            state: components["schemas"]["PanelImportState"];
+            /** @description Stable reason the import failed or stopped. */
+            code?: string;
+            /** @description Safe explanation without panel text or secret values. */
+            message?: string;
+            total: number;
+            planned: number;
+            applied: number;
+            skipped: number;
+            unsupported: number;
+            failed: number;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PanelImportPage: {
+            items: components["schemas"]["PanelImport"][];
+            nextCursor?: string;
+        };
+        /** @enum {string} */
+        PanelImportItemKind: "node" | "allocation" | "template" | "application" | "target" | "instance" | "release" | "variable" | "permission" | "schedule" | "database" | "backup" | "capability";
+        /** @enum {string} */
+        PanelImportItemAction: "create" | "update" | "skip" | "unsupported" | "conflict";
+        /** @enum {string} */
+        PanelImportItemStatus: "planned" | "applied" | "skipped" | "unsupported" | "failed";
+        PanelImportItem: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["PanelImportItemKind"];
+            /** @description Stable identifier in the source panel. */
+            sourceId: string;
+            /** @description Safe display name of the source object. */
+            sourceName: string;
+            action: components["schemas"]["PanelImportItemAction"];
+            status: components["schemas"]["PanelImportItemStatus"];
+            /** @description Runtime target kind, such as application, target, instance, release, template, secret, variable, grant, or label. */
+            targetKind: string;
+            /** Format: uuid */
+            targetId?: string;
+            message: string;
+            /** @description Safe metadata, never a credential or variable value. */
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        PanelImportItemPage: {
+            items: components["schemas"]["PanelImportItem"][];
+            nextCursor?: string;
         };
     };
     responses: {
@@ -9993,11 +13406,17 @@ export interface components {
         PolicyPath: string;
         ProposalPath: string;
         InstancePath: string;
+        MigrationPath: string;
         /** @description The host that image references begin with, with its port if it has one, or `docker.io`. */
         RegistryHost: string;
         TemplatePath: string;
+        DatastorePath: string;
+        DatastoreOutputPath: string;
+        DatastoreBindingPath: string;
         AssetPath: string;
         ImportPath: string;
+        PanelConnectionPath: string;
+        PanelImportPath: string;
         TransferPath: string;
         UploadPath: string;
         WebhookPath: string;
@@ -10005,6 +13424,9 @@ export interface components {
         DestinationId: string;
         SecretId: string;
         ReleaseId: string;
+        InstanceFilter: string;
+        BackupStateFilter: "creating" | "uploading" | "verifying" | "available" | "failed" | "deleting" | "missing" | "archived";
+        ProtectedFilter: boolean;
         Limit: number;
         /** @description The `nextCursor` of the previous page. */
         Cursor: string;
@@ -10514,6 +13936,73 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RecoveryCodes"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSshKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SSH keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshKeyList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createSshKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SshKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description Key added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshKey"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteSshKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sshKeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -12619,6 +16108,455 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listDatastores: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                scopeId?: components["parameters"]["ScopeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Datastores */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastorePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createDatastore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreCreate"];
+            };
+        };
+        responses: {
+            /** @description Datastore */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Datastore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDatastore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Datastore */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Datastore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDatastore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateDatastore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreUpdate"];
+            };
+        };
+        responses: {
+            /** @description Datastore */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Datastore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDatastoreOutputs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Outputs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOutputList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putDatastoreOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreOutputPut"];
+            };
+        };
+        responses: {
+            /** @description Output */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOutput"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revealDatastoreOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Value */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOutputRevealed"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rotateDatastoreOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                outputName: components["parameters"]["DatastoreOutputPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreOutputRotate"];
+            };
+        };
+        responses: {
+            /** @description Output */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOutput"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDatastoreUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreUsage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDatastoreBindings: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bindings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreBindingPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createDatastoreBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreBindingCreate"];
+            };
+        };
+        responses: {
+            /** @description Binding */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreBinding"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDatastoreBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                bindingId: components["parameters"]["DatastoreBindingPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Binding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreBinding"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateDatastoreBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                bindingId: components["parameters"]["DatastoreBindingPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreBindingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Binding */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreBinding"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDatastoreBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+                bindingId: components["parameters"]["DatastoreBindingPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDatastoreOperations: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOperationPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createDatastoreOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                datastoreId: components["parameters"]["DatastorePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatastoreOperationCreate"];
+            };
+        };
+        responses: {
+            /** @description Operation */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatastoreOperation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listTemplates: {
         parameters: {
             query?: {
@@ -12764,6 +16702,30 @@ export interface operations {
                 "application/json": components["schemas"]["TemplateUpdate"];
             };
         };
+        responses: {
+            /** @description Template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Template */
             200: {
@@ -14429,6 +18391,436 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listWorkflows: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Restrict to definitions at this scope or a scope beneath it. */
+                scopeId?: string;
+                enabled?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workflows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createWorkflow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowCreate"];
+            };
+        };
+        responses: {
+            /** @description Workflow */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workflow */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowUpdate"];
+            };
+        };
+        responses: {
+            /** @description Workflow */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workflow deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkflowRunCreate"];
+            };
+        };
+        responses: {
+            /** @description Run queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkflowSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowSchedulePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createWorkflowSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowScheduleCreate"];
+            };
+        };
+        responses: {
+            /** @description Schedule */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowSchedule"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkflowRuns: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                workflowId?: string;
+                /** @description Return runs that targeted this instance at start. */
+                instanceId?: string;
+                state?: components["schemas"]["WorkflowRunState"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancellation recorded */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    retryWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkflowRunCreate"];
+            };
+        };
+        responses: {
+            /** @description Run queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkflowSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowSchedule"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateWorkflowSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowScheduleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowSchedule"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteWorkflowSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedule deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewWorkflowSchedule: {
+        parameters: {
+            query?: {
+                count?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Next runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowNextRuns"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listPolicies: {
         parameters: {
             query?: {
@@ -15128,6 +19520,249 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listHolds: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                scopeId?: string;
+                instanceId?: string;
+                active?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Holds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoldPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldCreate"];
+            };
+        };
+        responses: {
+            /** @description Hold applied */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hold"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    releaseHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                holdId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HoldRelease"];
+            };
+        };
+        responses: {
+            /** @description Hold released */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hold"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listQuotas: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                scopeId?: string;
+                principalKind?: components["schemas"]["QuotaPrincipalKind"];
+                principalId?: string;
+                resource?: components["schemas"]["QuotaResource"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quotas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotaPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotaCreate"];
+            };
+        };
+        responses: {
+            /** @description Quota created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quota"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewQuotas: {
+        parameters: {
+            query?: {
+                scopeId?: string;
+                principalKind?: components["schemas"]["QuotaPrincipalKind"];
+                principalId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective quotas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotaPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quotaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotaUpdate"];
+            };
+        };
+        responses: {
+            /** @description Quota changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quota"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quotaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quota removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listInstanceProtectedPaths: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective protected paths */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectiveProtectedPathList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listInstances: {
         parameters: {
             query?: {
@@ -15327,6 +19962,138 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listInstanceMigrations: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                instanceId?: string;
+                kind?: components["schemas"]["InstanceMigrationKind"];
+                state?: components["schemas"]["InstanceMigrationState"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Migrations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMigrationPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createInstanceMigration: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceMigrationCreate"];
+            };
+        };
+        responses: {
+            /** @description Migration created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMigration"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstanceMigration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Migration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMigration"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelInstanceMigration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Migration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMigration"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    acceptInstanceMigration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Migration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMigration"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listRetainedData: {
         parameters: {
             query?: {
@@ -15355,9 +20122,88 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    deleteRetainedData: {
+    getMovedDataRetention: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retention rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovedDataRetention"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putMovedDataRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovedDataRetentionPut"];
+            };
+        };
+        responses: {
+            /** @description Retention rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovedDataRetention"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewMovedDataRetention: {
+        parameters: {
+            query: {
+                days: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovedDataRetentionPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteRetainedData: {
+        parameters: {
+            query?: {
+                agentId?: string;
+                placement?: number;
+                confirm?: boolean;
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -15692,7 +20538,14 @@ export interface operations {
     };
     getInstanceUsage: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Oldest measurement time included, clamped to the 24-hour retention window. */
+                from?: string;
+                /** @description Newest measurement time included, clamped to now. */
+                to?: string;
+                bucket?: components["schemas"]["UsageBucket"];
+                aggregate?: components["schemas"]["UsageAggregation"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -15709,6 +20562,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageHistory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    streamInstanceUsage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The measurement time to continue after, in UTC RFC 3339. */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Event stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMonitoringOverview: {
+        parameters: {
+            query?: {
+                /** @description Group or application to summarize. Absent means the workspace root. */
+                scopeId?: string;
+                applicationId?: components["parameters"]["ApplicationFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                provider?: string;
+                /** @description One label as name=value. */
+                label?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringOverview"];
                 };
             };
             default: components["responses"]["Error"];
@@ -16230,6 +21144,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    copyFile: {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileCopy"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchFile: {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileFetch"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeFileMode: {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileMode"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    searchFiles: {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+                /** @description The folder to search. The root of the live directory or volume when absent. */
+                path?: string;
+                /** @description Accept entries whose name contains this text, regardless of letter case. */
+                name?: string;
+                /** @description Accept regular files with a line that contains this text, regardless of letter case. */
+                content?: string;
+                /** @description Accept only files or only folders. */
+                kind?: "file" | "folder";
+                /** @description Accept entries of at least this many bytes. */
+                minSize?: number;
+                /** @description Accept entries of at most this many bytes. */
+                maxSize?: number;
+                /** @description Accept entries modified at or after this time. */
+                modifiedAfter?: string;
+                /** @description Accept entries modified at or before this time. */
+                modifiedBefore?: string;
+                /** @description Accept entries that the active release owns or does not own. */
+                managed?: boolean;
+                /** @description Accept entries that may hold secrets or may not. */
+                rendered?: boolean;
+                /** @description Accept entries that have drifted or have not. */
+                drifted?: boolean;
+                /** @description The most matches to return. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSearchResult"];
                 };
             };
             default: components["responses"]["Error"];
@@ -17718,6 +22776,1303 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBackupPolicies: {
+        parameters: {
+            query?: {
+                instanceId?: components["parameters"]["InstanceFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicyList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Policy */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicy"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupPolicyPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicyPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicy"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicy"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBackupPolicyExemptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exemptions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupExemptionList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createBackupPolicyExemption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupExemptionCreate"];
+            };
+        };
+        responses: {
+            /** @description Exemption */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupExemption"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBackupPolicyExemption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+                exemptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackupPolicySchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSchedule"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putBackupPolicySchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSchedule"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBackupPolicySchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedule deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewBackupPolicySchedule: {
+        parameters: {
+            query?: {
+                count?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Next runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupNextRuns"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBackups: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                instanceId?: components["parameters"]["InstanceFilter"];
+                scopeId?: components["parameters"]["ScopeFilter"];
+                state?: components["parameters"]["BackupStateFilter"];
+                protected?: components["parameters"]["ProtectedFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Backups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupCreate"];
+            };
+        };
+        responses: {
+            /** @description Backup */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    importBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupImport"];
+            };
+        };
+        responses: {
+            /** @description Updated backup */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            /** @description Imported backup */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackupSummary: {
+        parameters: {
+            query?: {
+                instanceId?: components["parameters"]["InstanceFilter"];
+                scopeId?: components["parameters"]["ScopeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSummary"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Backup */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    protectBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupProtection"];
+            };
+        };
+        responses: {
+            /** @description Backup */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRestoreCreate"];
+            };
+        };
+        responses: {
+            /** @description Restore */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    handoverBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BackupHandover"];
+            };
+        };
+        responses: {
+            /** @description Backup now owned by Runtime */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listInstanceBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Backups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createInstanceBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BackupCreateOptions"];
+            };
+        };
+        responses: {
+            /** @description Backup */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstanceBackupPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective policies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectiveBackupPolicies"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listRestores: {
+        parameters: {
+            query?: {
+                instanceId?: components["parameters"]["InstanceFilter"];
+                backupId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restores */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestorePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restore */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    acceptRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restore */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBackupBatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Batches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupBatchPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createBackupBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupBatchCreate"];
+            };
+        };
+        responses: {
+            /** @description Batch */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupBatch"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackupBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Batch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupBatch"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    retryBackupBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Batch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupBatch"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAccessOverview: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Return only findings about this person or token. */
+                subjectId?: string;
+                /** @description Return only findings with a reason of this built-in role or custom role name or ID. */
+                role?: string;
+                /** @description Return only findings whose effective permissions include this one. */
+                permission?: components["schemas"]["Permission"];
+                /** @description Return only targets in this scope or beneath it. */
+                scopeId?: string;
+                /** @description Return only targets that the group contains. */
+                groupId?: string;
+                /** @description Return only findings about this instance. */
+                instanceId?: string;
+                /** @description Return only access that applies in this environment. */
+                environmentId?: string;
+                /** @description Return only findings with a direct or mapped grant. */
+                origin?: components["schemas"]["AccessOrigin"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Findings and summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessOverviewPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSelfAccess: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                role?: string;
+                permission?: components["schemas"]["Permission"];
+                scopeId?: string;
+                groupId?: string;
+                instanceId?: string;
+                environmentId?: string;
+                origin?: components["schemas"]["AccessOrigin"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your findings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessOverviewPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAccessSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessSummary"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    exportAccess: {
+        parameters: {
+            query?: {
+                format?: "csv" | "json";
+                subjectId?: string;
+                role?: string;
+                permission?: components["schemas"]["Permission"];
+                scopeId?: string;
+                groupId?: string;
+                instanceId?: string;
+                environmentId?: string;
+                origin?: components["schemas"]["AccessOrigin"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exported findings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": components["schemas"]["AccessExport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewAccessBulk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessBulkPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyAccessBulk: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessBulkApply"];
+            };
+        };
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessBulkResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPanelConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelConnectionPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createPanelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanelConnectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Connection */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelConnection"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPanelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["PanelConnectionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelConnection"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deletePanelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["PanelConnectionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updatePanelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["PanelConnectionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanelConnectionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Connection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelConnection"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPanelImports: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImportPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createPanelImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanelImportCreate"];
+            };
+        };
+        responses: {
+            /** @description Import */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPanelImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    executePanelImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    retryPanelImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPanelImportItems: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["PanelImportItemKind"];
+                status?: components["schemas"]["PanelImportItemStatus"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImportItemPage"];
                 };
             };
             default: components["responses"]["Error"];

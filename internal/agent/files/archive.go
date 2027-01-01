@@ -33,7 +33,7 @@ func (tree *Tree) entries() int {
 
 // packer writes one archive format.
 type packer interface {
-	add(name string, info fs.FileInfo, content io.Reader) error
+	add(name string, info fs.FileInfo, content io.Reader, file PackedFile) error
 
 	Close() error
 }
@@ -42,7 +42,7 @@ type zipPacker struct {
 	*zip.Writer
 }
 
-func (packer zipPacker) add(name string, info fs.FileInfo, content io.Reader) error {
+func (packer zipPacker) add(name string, info fs.FileInfo, content io.Reader, _ PackedFile) error {
 	header := &zip.FileHeader{Name: name, Method: zip.Deflate, Modified: info.ModTime()}
 
 	header.SetMode(info.Mode().Perm())
@@ -70,7 +70,7 @@ type tarPacker struct {
 	compressor *gzip.Writer
 }
 
-func (packer tarPacker) add(name string, info fs.FileInfo, content io.Reader) error {
+func (packer tarPacker) add(name string, info fs.FileInfo, content io.Reader, _ PackedFile) error {
 	header := &tar.Header{
 		Name: name, Mode: int64(info.Mode().Perm()), ModTime: info.ModTime().Truncate(time.Second),
 		Typeflag: tar.TypeReg, Size: info.Size(),
@@ -102,7 +102,7 @@ func (packer tarPacker) Close() error {
 // resumer is a packer that continues an archive after an interruption.
 type resumer interface {
 	// resume returns false for an entry that the archive holds already.
-	resume(name string) bool
+	resume(volume string, name string) bool
 }
 
 // excerpt is content that a resumer can skip instead of reading it.
@@ -110,6 +110,15 @@ type excerpt struct {
 	contextual
 
 	io.Seeker
+
+	file interface{ Stat() (fs.FileInfo, error) }
+}
+
+// altered reports whether the file no longer matches what was listed of it.
+func (subject excerpt) altered(listed PackedFile) bool {
+	info, err := subject.file.Stat()
+
+	return err != nil || info.Size() != listed.Size || !info.ModTime().Equal(listed.ModifiedAt)
 }
 
 func newPacker(name string, writer io.Writer) (packer, error) {
@@ -137,6 +146,19 @@ type collection struct {
 
 	// rendered is true once something was included that may hold a secret.
 	rendered bool
+
+	// skipManaged leaves out all files a release owns.
+	skipManaged bool
+
+	exclude []string
+
+	// prefix names the archive directory of the current volume, and volume names the volume in list entries.
+	prefix string
+
+	volume string
+
+	// note records an entry that was left out, such as a rendered path of a backup.
+	note func(PackedFile) error
 }
 
 // Compress stages an archive of files and folders. It returns how many entries were left out: links, special files, and
@@ -144,6 +166,14 @@ type collection struct {
 func (tree *Tree) Compress(ctx context.Context, names []string, target string, limit int64) (*Staged, int, error) {
 	for _, name := range names {
 		if err := checkOld(name); err != nil {
+			return nil, 0, err
+		}
+
+		if err := tree.blocked(name); err != nil {
+			return nil, 0, err
+		}
+
+		if err := tree.overlaps(name); err != nil {
 			return nil, 0, err
 		}
 	}
@@ -220,12 +250,18 @@ func (collection *collection) start(name string) error {
 
 // include adds one entry. Label is its name in the archive and location its path among the live files.
 func (collection *collection) include(parent *os.Root, name string, label string, location string) error {
-	if err := collection.tree.Check(location, false); err != nil {
+	if err := collection.tree.covered(location); err != nil {
 		return err
 	}
 
 	if err := collection.ctx.Err(); err != nil {
 		return err
+	}
+
+	if strings.HasPrefix(strings.ToLower(name), reserved) {
+		collection.skipped++
+
+		return nil
 	}
 
 	info, err := parent.Lstat(name)
@@ -240,12 +276,20 @@ func (collection *collection) include(parent *os.Root, name string, label string
 		return nil
 	}
 
+	if collection.excluded(location) {
+		collection.skipped++
+
+		return nil
+	}
+
 	if collection.members++; collection.members > collection.tree.entries() {
 		return refuse(CodeArchive, "An archive can hold at most %d files and folders.", collection.tree.entries())
 	}
 
 	resumed, able := collection.packer.(resumer)
-	wanted := !able || resumed.resume(label)
+	wanted := !able || resumed.resume(collection.volume, location)
+	archiveName := path.Join(collection.prefix, label)
+	listed := PackedFile{Path: location, Volume: collection.volume}
 
 	if info.IsDir() {
 		child, err := descend(parent, name, false)
@@ -257,7 +301,7 @@ func (collection *collection) include(parent *os.Root, name string, label string
 		defer child.Close()
 
 		if wanted {
-			if err := collection.packer.add(label, info, nil); err != nil {
+			if err := collection.packer.add(archiveName, info, nil, listed); err != nil {
 				return err
 			}
 		}
@@ -277,16 +321,31 @@ func (collection *collection) include(parent *os.Root, name string, label string
 		return err
 	}
 
-	_, secret := collection.owned.covers(location)
+	managed, secret := collection.owned.covers(location)
 
 	if secret || collection.tree.identifies(collection.owned, info) {
 		if !collection.tree.options.Reveal {
+			if wanted && collection.skipManaged && collection.note != nil {
+				listed.Size, listed.Mode, listed.ModifiedAt, listed.Rendered =
+					info.Size(), info.Mode().Perm(), info.ModTime().UTC(), true
+
+				if err := collection.note(listed); err != nil {
+					return err
+				}
+			}
+
 			collection.skipped++
 
 			return nil
 		}
 
 		collection.rendered = true
+	}
+
+	if collection.skipManaged && managed {
+		collection.skipped++
+
+		return nil
 	}
 
 	// Reading more than the output may hold would let sparse files keep the machine busy for hours.
@@ -300,7 +359,92 @@ func (collection *collection) include(parent *os.Root, name string, label string
 
 	content := io.NewSectionReader(file, 0, info.Size())
 
-	return collection.packer.add(label, info, excerpt{contextual{collection.ctx, content}, content})
+	source := excerpt{contextual: contextual{collection.ctx, content}, Seeker: content, file: file}
+
+	return collection.packer.add(archiveName, info, source, listed)
+}
+
+// excluded reports whether a path matches one of the collection's patterns. A pattern naming a folder excludes
+// everything below it. Patterns that begin with volume:<name>/ apply only inside that volume; all others apply to
+// the live directory.
+func (collection *collection) excluded(location string) bool {
+	for _, pattern := range collection.exclude {
+		if collection.volume == "" {
+			if strings.HasPrefix(pattern, "volume:") {
+				continue
+			}
+
+			if matchesPattern(pattern, location) {
+				return true
+			}
+
+			continue
+		}
+
+		prefix := "volume:" + collection.volume
+
+		switch {
+		case pattern == prefix || pattern == prefix+"/":
+			return true
+		case strings.HasPrefix(pattern, prefix+"/"):
+			if matchesPattern(strings.TrimPrefix(pattern, prefix+"/"), location) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func matchesPattern(pattern string, location string) bool {
+	if matchPath(pattern, location) || matchPath(strings.TrimSuffix(pattern, "/")+"/**", location) {
+		return true
+	}
+
+	if strings.HasSuffix(pattern, "/") && (location == strings.TrimSuffix(pattern, "/") ||
+		strings.HasPrefix(location, pattern)) {
+		return true
+	}
+
+	return !strings.ContainsAny(pattern, "*?[") && (location == pattern || strings.HasPrefix(location, pattern+"/"))
+}
+
+// matchPath matches a glob against a slash-separated path. * stays in one segment and ** spans any number of them.
+func matchPath(pattern, name string) bool {
+	patternParts := strings.Split(pattern, "/")
+	nameParts := strings.Split(name, "/")
+
+	var match func(int, int) bool
+
+	match = func(pi, ni int) bool {
+		if pi == len(patternParts) {
+			return ni == len(nameParts)
+		}
+
+		if patternParts[pi] == "**" {
+			for skip := ni; skip <= len(nameParts); skip++ {
+				if match(pi+1, skip) {
+					return true
+				}
+			}
+
+			return false
+		}
+
+		if ni == len(nameParts) {
+			return false
+		}
+
+		ok, err := path.Match(patternParts[pi], nameParts[ni])
+
+		if err != nil || !ok {
+			return false
+		}
+
+		return match(pi+1, ni+1)
+	}
+
+	return match(0, 0)
 }
 
 func (collection *collection) walk(directory *os.Root, label string, location string) error {
@@ -368,7 +512,15 @@ func (tree *Tree) Extract(ctx context.Context, name string, target string, limit
 		return nil, err
 	}
 
+	if err := tree.blocked(name); err != nil {
+		return nil, err
+	}
+
 	if target = path.Clean(target); target != "." {
+		if err := tree.blocked(target); err != nil {
+			return nil, err
+		}
+
 		if err := tree.Create(target); err != nil {
 			return nil, err
 		}
@@ -591,6 +743,10 @@ func (extraction *Extraction) store(
 
 	if err := checkNew(name); err != nil {
 		return refuse(CodeArchive, "The archive holds a path that cannot be used here.")
+	}
+
+	if err := extraction.staged.tree.blocked(path.Join(extraction.target, name)); err != nil {
+		return err
 	}
 
 	if !mode.IsDir() && !mode.IsRegular() {

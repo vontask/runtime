@@ -3,8 +3,10 @@ package server
 import (
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/backups"
 	"github.com/vontask/runtime/internal/control/bulk"
 	"github.com/vontask/runtime/internal/control/configuration"
+	"github.com/vontask/runtime/internal/control/datastores"
 	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/discovery"
 	"github.com/vontask/runtime/internal/control/events"
@@ -16,6 +18,9 @@ import (
 	"github.com/vontask/runtime/internal/control/imports"
 	"github.com/vontask/runtime/internal/control/loop"
 	"github.com/vontask/runtime/internal/control/membership"
+	"github.com/vontask/runtime/internal/control/panelimports"
+	"github.com/vontask/runtime/internal/control/protections"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/registries"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
@@ -24,34 +29,41 @@ import (
 	"github.com/vontask/runtime/internal/control/templates"
 	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/control/webhooks"
+	"github.com/vontask/runtime/internal/control/workflows"
 	"github.com/vontask/runtime/internal/control/workspace"
 )
 
 // Aliases give the embedded handlers distinct field names.
 type (
-	identityHandler   = identity.Handler
-	membershipHandler = membership.Handler
-	workspaceHandler  = workspace.Handler
-	auditHandler      = audit.Handler
-	eventsHandler     = events.Handler
-	configHandler     = configuration.Handler
-	secretsHandler    = secrets.Handler
-	releasesHandler   = releases.Handler
-	fleetHandler      = fleet.Handler
-	governanceHandler = governance.Handler
-	deliveryHandler   = delivery.Handler
-	assetsHandler     = assets.Handler
-	webhooksHandler   = webhooks.Handler
-	registriesHandler = registries.Handler
-	templatesHandler  = templates.Handler
-	storageHandler    = storage.Handler
-	sessionsHandler   = sessions.Handler
-	transfersHandler  = transfers.Handler
-	importsHandler    = imports.Handler
-	groupsHandler     = groups.Handler
-	bulkHandler       = bulk.Handler
-	discoveryHandler  = discovery.Handler
-	loopHandler       = loop.Handler
+	identityHandler     = identity.Handler
+	membershipHandler   = membership.Handler
+	workspaceHandler    = workspace.Handler
+	auditHandler        = audit.Handler
+	eventsHandler       = events.Handler
+	configHandler       = configuration.Handler
+	secretsHandler      = secrets.Handler
+	datastoresHandler   = datastores.Handler
+	releasesHandler     = releases.Handler
+	fleetHandler        = fleet.Handler
+	governanceHandler   = governance.Handler
+	deliveryHandler     = delivery.Handler
+	assetsHandler       = assets.Handler
+	backupsHandler      = backups.Handler
+	webhooksHandler     = webhooks.Handler
+	registriesHandler   = registries.Handler
+	templatesHandler    = templates.Handler
+	storageHandler      = storage.Handler
+	sessionsHandler     = sessions.Handler
+	transfersHandler    = transfers.Handler
+	importsHandler      = imports.Handler
+	groupsHandler       = groups.Handler
+	bulkHandler         = bulk.Handler
+	workflowsHandler    = workflows.Handler
+	panelImportsHandler = panelimports.Handler
+	quotasHandler       = quotas.Handler
+	discoveryHandler    = discovery.Handler
+	loopHandler         = loop.Handler
+	protectionsHandler  = protections.Handler
 )
 
 // handlers serves the whole contract. Each domain promotes its own endpoints.
@@ -63,11 +75,13 @@ type handlers struct {
 	*eventsHandler
 	*configHandler
 	*secretsHandler
+	*datastoresHandler
 	*releasesHandler
 	*fleetHandler
 	*governanceHandler
 	*deliveryHandler
 	*assetsHandler
+	*backupsHandler
 	*webhooksHandler
 	*registriesHandler
 	*templatesHandler
@@ -79,6 +93,10 @@ type handlers struct {
 	*bulkHandler
 	*discoveryHandler
 	*loopHandler
+	*workflowsHandler
+	*panelImportsHandler
+	*quotasHandler
+	*protectionsHandler
 }
 
 var _ generated.ServerInterface = handlers{}

@@ -11,10 +11,35 @@ import {describeRules, needsValue, type Variable} from "./variable-values";
 
 /** Everything that a version of a template contains. All of it is somebody's input and appears only as text. */
 export function DefinitionView({definition}: {readonly definition: Definition}): ReactElement {
-    const {workload = {}, files = [], variables = []} = definition;
+    const {workload = {}, files = [], variables = [], protected: guarded = []} = definition;
 
     return (
         <>
+            {guarded.length > 0 && (
+                <Section
+                    title="Protected paths"
+                    note={"Delegated users cannot read or change these paths while an application pins this "
+                        + "version. Settings and volumes are protected as well."}
+                >
+                    <ul className="border-t border-edge">
+                        {guarded.map((pattern, index) => (
+                            <li
+                                key={`${pattern.volume ?? ""}:${pattern.path}:${index}`}
+                                className="border-b border-rule py-2"
+                            >
+                                <span className="font-mono text-code font-semibold break-all">
+                                    {pattern.volume === undefined || pattern.volume === ""
+                                        ? "Live directory"
+                                        : pattern.volume === "*"
+                                            ? "Every place"
+                                            : `Volume ${pattern.volume}`}
+                                    :{pattern.path === "" ? "/ (whole place)" : `/${pattern.path}`}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </Section>
+            )}
             <Section
                 title="Variables"
                 note="Each application can choose its own values. The rules are checked before anything is published."

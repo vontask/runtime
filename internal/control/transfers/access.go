@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"path"
-	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -15,7 +14,8 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
-	"github.com/vontask/runtime/internal/control/sessions"
+	"github.com/vontask/runtime/internal/control/protections"
+	"github.com/vontask/runtime/internal/protection"
 )
 
 const codeForbidden = "forbidden"
@@ -134,22 +134,31 @@ func (handler *Handler) authorise(ctx context.Context, source database.Source, t
 			return err
 		}
 
-		if end.Permission == access.FileRead || end.Permission == access.FileWrite {
-			paths, reveal, err := sessions.FileAccess(ctx, source, transfer.Workspace, end.Instance)
+		if !end.restricted(transfer.Purpose) {
+			continue
+		}
 
-			if err != nil {
-				return err
-			}
+		permitted, err := protections.Permit(ctx, source, transfer.Workspace, end.Instance)
 
-			if !slices.Equal(end.Details.Protected, paths) || (end.Details.Reveal && !reveal) {
-				return fault.Forbidden("File access changed. Begin a new transfer.")
-			}
+		if err != nil {
+			return err
+		}
+
+		if !protection.Same(end.Details.Protected, permitted.Rules) || (end.Details.Reveal && !permitted.Reveal) {
+			return protections.Changed()
 		}
 	}
 
 	_, err := handler.judge(ctx, source, transfer.Workspace, &transfer.Target)
 
 	return err
+}
+
+// restricted reports whether protected paths limit what the transfer may do with the files of an end. Backups, moves, and
+// clones carry all data of an instance on purpose.
+func (end *End) restricted(purpose string) bool {
+	return end.Kind == KindAgent && purpose != PurposeRelocate && purpose != PurposeClone &&
+		(end.Permission == access.FileRead || end.Permission == access.FileWrite)
 }
 
 // Usable refuses a token that has been revoked or has expired since it began something. Other authors only lose grants.

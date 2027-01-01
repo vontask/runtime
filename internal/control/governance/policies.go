@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -16,11 +19,12 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
-	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/protection"
 )
 
 const describePolicy = `
-	SELECT p.id, p.kind, p.scope_id, p.environment_id, p.instance_id, nullif(p.path, ''), p.version, v.mandatory,
+	SELECT p.id, p.kind, p.scope_id, p.environment_id, p.instance_id, nullif(p.path, ''),
+		CASE WHEN p.volume <> '*' THEN p.volume END, p.note, p.version, v.mandatory,
 		v.approvals, v.reviewers, v.separate_authors, v.separate_publisher, v.loop, v.detection, v.author_kind,
 		v.author_id, v.author_name, p.created_at, v.created_at
 	FROM policies p JOIN policy_versions v ON v.policy_id = p.id AND v.version = p.version
@@ -355,8 +359,8 @@ func (handler *Handler) addPolicy(
 	body generated.PolicyCreate,
 ) (generated.Policy, error) {
 	const insert = `
-		INSERT INTO policies (id, workspace_id, kind, scope_id, environment_id, instance_id, path)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`
+		INSERT INTO policies (id, workspace_id, kind, scope_id, environment_id, instance_id, volume, path, note)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
 
 	if err := lockWorkspace(ctx, tx, workspace); err != nil {
 		return generated.Policy{}, err
@@ -368,6 +372,7 @@ func (handler *Handler) addPolicy(
 
 	created := policy{
 		kind: body.Kind, scope: body.ScopeID, environment: body.EnvironmentID, instance: body.InstanceID, version: 1,
+		volume: protection.Everywhere,
 	}
 
 	var known bool
@@ -401,11 +406,11 @@ func (handler *Handler) addPolicy(
 	}
 
 	if created.kind == generated.PolicyProtected {
-		if body.Path == nil || release.CheckPath(*body.Path) != nil {
-			return generated.Policy{}, fault.Invalid("A protected policy needs a literal relative file or folder path.")
+		if err := created.protectPlace(body); err != nil {
+			return generated.Policy{}, err
 		}
-
-		created.path = *body.Path
+	} else if body.Volume != nil || body.Note != nil {
+		return generated.Policy{}, fault.Invalid("Only a protected policy has a volume or a note.")
 	} else if body.Path != nil {
 		created.path = *body.Path
 
@@ -450,7 +455,7 @@ func (handler *Handler) addPolicy(
 
 	_, err = tx.Exec(
 		ctx, insert, created.id, workspace, created.kind, created.scope, created.environment, created.instance,
-		created.path,
+		created.volume, created.path, created.note,
 	)
 
 	if database.Constraint(err) == "policies_place" {
@@ -556,6 +561,30 @@ func (handler *Handler) removePolicy(ctx context.Context, tx pgx.Tx, workspace u
 	return err
 }
 
+// protectPlace takes the place that a new protected policy covers.
+func (policy *policy) protectPlace(body generated.PolicyCreate) error {
+	if body.Path == nil || *body.Path == "" {
+		return fault.Invalid("A protected policy needs a path. A single dot covers the whole place.")
+	}
+
+	if body.Volume != nil {
+		policy.volume = *body.Volume
+	}
+
+	policy.path, policy.note = *body.Path, body.Note
+
+	if err := protection.Validate(protection.Pattern{Volume: policy.volume, Path: policy.path}); err != nil {
+		return fault.Unprocessable("protected_path_invalid", "The policy cannot be used: "+err.Error()+".")
+	}
+
+	if policy.note != nil && (*policy.note == "" || utf8.RuneCountInString(*policy.note) > 500 ||
+		strings.ContainsFunc(*policy.note, unicode.IsControl)) {
+		return fault.Invalid("A note has 1 to 500 printable characters.")
+	}
+
+	return nil
+}
+
 // finishPolicy stores the policy's version as the current one and records it. Earlier versions never change.
 func finishPolicy(
 	ctx context.Context,
@@ -596,6 +625,10 @@ func finishPolicy(
 		details["instanceId"] = stored.instance
 	}
 
+	if stored.kind == generated.PolicyProtected {
+		details["volume"], details["note"] = stored.volume, stored.note
+	}
+
 	err = audit.Write(ctx, tx, audit.Record{
 		Workspace:   workspace,
 		Action:      action,
@@ -626,6 +659,10 @@ func (policy policy) describeChange(
 	// Left out elsewhere, so that approvals from before policies had instances still count.
 	if policy.instance != nil {
 		content["instance"] = policy.instance
+	}
+
+	if policy.kind == generated.PolicyProtected {
+		content["volume"], content["note"] = policy.volume, policy.note
 	}
 
 	return access.Change{
@@ -836,6 +873,8 @@ func scanPolicy(row pgx.CollectableRow) (generated.Policy, error) {
 		&found.EnvironmentID,
 		&found.InstanceID,
 		&found.Path,
+		&found.Volume,
+		&found.Note,
 		&found.Version,
 		&settings.Mandatory,
 		&settings.Approvals,
@@ -895,6 +934,8 @@ func restorePolicy(found generated.Policy) policy {
 		scope:       found.ScopeID,
 		environment: found.EnvironmentID,
 		instance:    found.InstanceID,
+		volume:      protection.Everywhere,
+		note:        found.Note,
 		settings: settings{
 			Mandatory: found.Settings.Mandatory,
 			Approvals: found.Settings.Approvals,
@@ -908,6 +949,10 @@ func restorePolicy(found generated.Policy) policy {
 
 	if found.Path != nil {
 		restored.path = *found.Path
+	}
+
+	if found.Volume != nil {
+		restored.volume = *found.Volume
 	}
 
 	if found.Settings.Reviewers != nil {

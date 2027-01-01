@@ -10,5 +10,7 @@ const frontmatter = {
 ---
 
 <DefaultStarlightPage {...props} frontmatter={frontmatter}>
-    <slot />
+    <div data-pagefind-weight="0.5">
+        <slot />
+    </div>
 </DefaultStarlightPage>

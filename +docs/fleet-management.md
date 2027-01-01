@@ -11,6 +11,7 @@ applies to every management capability. A new one is not complete until its desi
 - [Shared policies](#shared-policies) - **Mandatory:** Policies on several levels, conflicts, and exceptions.
 - [Bulk operations](#bulk-operations) - **Mandatory:** Targets, authorisation, results, and retries.
 - [Aggregation](#aggregation) - **Mandatory:** Totals that hide neither failures nor missing data.
+- [Monitoring](#monitoring) - **Mandatory:** Health, use, comparison, history, live values, and attention at every level.
 - [Interface](#interface) - **Mandatory:** Working with thousands of instances in the dashboard, CLI, and MCP.
 - [Capabilities](#capabilities) - **Reference:** What each capability provides at every level.
 - [Designing a capability](#designing-a-capability) - **Mandatory:** Questions that a design must answer.
@@ -83,6 +84,35 @@ operation by sending one request for each instance.
 - A measured value says how it was combined, such as a sum, a maximum, or a percentile. Percentiles are never averaged.
 - A chart of a group's past says whether it uses the members of today or those at the time.
 - Counts respect permissions. If a viewer cannot see every member, the overview says that it is incomplete.
+
+## Monitoring
+
+[telemetry-metrics.md](telemetry-metrics.md#monitoring-overview) owns the monitoring contract. At the workspace, group,
+and application levels the same overview API and screen answer three questions: what is unhealthy or unreachable,
+what is using resources now, and which members differ. The target is a workspace root, a group, or an application, and
+`applicationId`, `environmentId`, `provider`, and `label` narrow it on the server. Each target counts every matching
+instance once through the same membership rules as the rest of the group model.
+
+- **What it shows.** Health counts separate running, stopped, managed, failed, transitional, pending, unreachable,
+  and unknown. Use sums cover only fresh, known values; stale and never-measured members are counted separately and
+  never deepen a sum as zero. Member rows compare the latest measurement of each visible instance and are ordered
+  with failures, unreachable and unknown instances first, then stale use, waiting states, and healthy members.
+- **Permissions.** Reading an overview needs `instance.read` somewhere the target reaches. Only instances the caller
+  may read contribute, and an overview with hidden matches says `incomplete`. Reading one instance's history or live
+  stream needs `instance.read` on that instance, and the live stream repeats that check while open.
+- **History and live values.** An instance's history keeps the 24-hour, five-minute series with explicit range and
+  aggregation choices. Its live stream follows fresh measurements and re-sends a value when it becomes stale; clients
+  resume from the last event id and read history for anything missed.
+- **Policies and exemptions.** Monitoring has no shared policy that changes resource use or health. The published
+  attention rules are the alert policy; it is read-only, and configuring notices or webhooks remains separate work.
+  Backups, holds, and other policies still apply at every level and are shown by their own capabilities.
+- **Joining or leaving.** A group overview follows its current members through homes, inclusions, and rules. History
+  is per instance, so an instance's past does not move with it. A change of membership changes the next overview.
+- **Bulk work.** Monitoring is read-only and creates no operations. Every count leads to the filtered member list,
+  and the same target and filters work through the API, CLI, and dashboard. No per-member request is needed.
+- **Tests.** Permission and workspace isolation, unknown and stale values, history ordering and retention, live
+  stream resume and freshness, aggregation with hidden members, and a group of many instances with a bounded number
+  of queries prove the capability at the sizes in [Scale](#scale).
 
 ## Interface
 

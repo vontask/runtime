@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -114,6 +115,47 @@ func TestDockerInstallsAsAWhole(t *testing.T) {
 	succeed(t, s.run("o3", protocol.KindReinstall, nil))
 	if s.live(s.instance, "server.jar") != "whole" || !s.inspect().State.Running {
 		t.Fatal("a reinstallation did not repair the application")
+	}
+}
+
+// A procedure container gets its own command, user, and CPU limit, and its result becomes live only after it exits.
+func TestDockerProcedureHonoursCommandUserAndCPU(t *testing.T) {
+	s := newSite(t)
+	const body = "umask 0; id -u > user.txt; printf built > server.jar; sleep 3"
+	source := s.operating("r1", "exec sleep 600", func(workload *release.Workload) {
+		workload.Install = &release.Procedure{
+			Image: testImage, Command: []string{"/bin/sh", "-e"}, Script: body, User: "1000:1000",
+			Mount: "/mnt/server", TimeoutSeconds: 60,
+			Limits: release.Limits{MemoryBytes: 64 << 20, CPUMillis: 250, Processes: 50},
+		}
+	})
+	s.send("o1", 1, source)
+	s.wait("the installation runs", func() bool {
+		items := s.traces()
+
+		return len(items) == 1 && items[0].State == container.StateRunning
+	})
+	items := s.traces()
+	if len(items) != 1 {
+		t.Fatalf("containers = %v", items)
+	}
+	inspected, err := s.docker.engine.ContainerInspect(t.Context(), items[0].ID, client.ContainerInspectOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := inspected.Container.Config
+	host := inspected.Container.HostConfig
+	if config == nil || config.User != "1000:1000" || !slices.Equal(config.Entrypoint, []string{"/bin/sh"}) ||
+		len(config.Cmd) != 3 || config.Cmd[0] != "-e" || config.Cmd[1] != "-c" || config.Cmd[2] != body {
+		t.Fatalf("container config = %+v", config)
+	}
+	if host == nil || host.NanoCPUs != 250_000_000 || host.Memory != 64<<20 || host.PidsLimit == nil || *host.PidsLimit != 50 {
+		t.Fatalf("host config = %+v", host)
+	}
+	succeed(t, s.finished("o1"))
+	if s.live(s.instance, "user.txt") != "1000\n" || s.live(s.instance, "server.jar") != "built" || len(s.traces()) != 0 {
+		t.Fatalf("user = %q, jar = %q, containers = %v",
+			s.live(s.instance, "user.txt"), s.live(s.instance, "server.jar"), s.traces())
 	}
 }
 

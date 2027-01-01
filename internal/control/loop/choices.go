@@ -18,6 +18,7 @@ import (
 	"github.com/vontask/runtime/internal/control/governance"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/protections"
 	"github.com/vontask/runtime/internal/patch"
 	"github.com/vontask/runtime/internal/resolve"
 )
@@ -636,7 +637,7 @@ func admitChoice(
 	}
 
 	if hidden {
-		return fault.Conflict("secret_protected", "A policy protects this file, and you may not read it.")
+		return fault.Conflict(protections.CodeProtected, "The file is protected, and you may not read it.")
 	}
 
 	switch choice.Decision {

@@ -40,6 +40,7 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 | Registry | A workspace's access to the image registry at one host |
 | Template | A reusable description of an application with immutable versions, which configuration pins, as `application-templates.md` defines |
 | Secret | A named, encrypted value held at a scope, optionally for one environment. Its versions are immutable |
+| SSH key | A personal public key attached to an account for SFTP sign-in, which can expire or be removed |
 
 An environment is not a machine: one agent may host several environments. A deployment is an attempt to change state,
 whereas an instance's release is what the agent last confirmed.
@@ -187,9 +188,13 @@ Each role includes the ones above it. The separate `auditor` role reads configur
 nothing. Permission names, rather than role names, are checked in code. `GET /workspaces/{workspaceId}/roles` lists
 every role with its permissions.
 
-`instance-sessions.md` defines `console.read`, `console.write`, `file.read`, and `file.write`. `backup.read`,
-`backup.create`, `backup.restore`, `backup.delete`, and `schedule.manage` are reserved for the capabilities in
-`native-execution.md`. No endpoint checks those five. `file-transfers.md` lists the permission that each transfer needs.
+`instance-sessions.md` defines `console.read`, `console.write`, `file.read`, and `file.write`. `backups.md` defines
+`backup.read`, `backup.create`, `backup.restore`, `backup.delete`, and `schedule.manage` for backups and their policies.
+`file-transfers.md` lists the permission that each transfer needs. `datastores.md` defines `datastore.use`,
+`datastore.reveal`, `datastore.create`, and `datastore.destroy`; the developer role includes `datastore.use`, and the
+admin role includes all four. Reveal, create, and destroy also need a recent sign-in. [sftp.md](sftp.md) applies
+`file.read`, `file.write`, `secret.reveal`, and the managed-file rules to SFTP, and personal SSH keys belong to an
+account rather than a workspace.
 
 ### Secret permissions
 
@@ -230,7 +235,7 @@ permission over configuration.
 
 ### Access overview
 
-This part is a contract for planned work. Workspace administrators manage all access in one place, from both directions:
+Workspace administrators manage all access in one place, from both directions:
 
 - **From a person or token:** every instance and scope they can reach, with their effective permissions.
 - **From an instance or scope:** every person and token that can reach it, with theirs.
@@ -248,6 +253,21 @@ loses.
 The answer comes from the rules that authorise requests, never from a second implementation of them. Reading the
 overview of others needs `access.manage` or the `auditor` role, and is limited to the scopes where the reader holds it.
 People can always see their own access and its reasons, but only names of groups that they can read.
+
+`GET /workspaces/{workspaceId}/access/overview` returns one page of findings, with cursor pagination and the filters
+above. `GET /workspaces/{workspaceId}/access/self` returns the caller's own findings with the same filters.
+`GET /workspaces/{workspaceId}/access/summary` returns the totals and unused roles. `GET /workspaces/{workspaceId}/access/export`
+returns the filtered findings as CSV or JSON, with the same permission limits, and records an `access.exported` audit entry
+before the body is sent. The CLI exposes these as `runtime access overview`, `self`, `summary`, and `export`, and the
+dashboard has an Access page with an Overview tab, a My access tab, filters, summaries, export, and bulk changes.
+
+`POST /workspaces/{workspaceId}/access/bulk/preview` validates additions, included-member updates, and removals as the
+single-grant endpoints do, reports whether a policy would require approval, and shows what each person gains and loses.
+`POST /workspaces/{workspaceId}/access/bulk/apply` requires the digest from the preview, applies every change in one
+transaction, and honours the same governance as single grant changes: a change that a policy holds fails with
+`approval_required` and nothing is saved. An `Idempotency-Key` returns the stored result for a repeated request. Each
+applied batch records `access.bulk_applied`, alongside the ordinary grant audit records and events. The CLI uses
+`runtime access bulk preview <file>` and `runtime access bulk apply <file>` with the same JSON or YAML request as the API.
 
 ### Rules
 

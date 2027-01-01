@@ -36,7 +36,8 @@ function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
 
     return (
         <nav aria-label="Workspace" className={wide ? "grid grid-cols-2" : "flex flex-1 flex-col"}>
-            {AREAS.filter(area => area.needs === undefined || holds(area.needs)).map(area => (
+            {AREAS.filter(area => (area.needs === undefined || holds(area.needs))
+                && (area.needsAny === undefined || area.needsAny.some(permission => holds(permission)))).map(area => (
                 <Link
                     key={area.to}
                     to={area.to}

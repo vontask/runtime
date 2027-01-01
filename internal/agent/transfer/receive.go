@@ -130,6 +130,12 @@ func (receiver *receiver) recover(ctx context.Context, ends Ends, digest string)
 func (receiver *receiver) succeed(ctx context.Context, digest string) error {
 	result := protocol.TransferResult{Attempt: receiver.transfer.Attempt, Digest: digest}
 
+	if summarised, able := receiver.target.(interface {
+		Summary() (string, int64, int64)
+	}); able {
+		result.ListDigest, result.Entries, result.Bytes = summarised.Summary()
+	}
+
 	if receiver.runner.conclude(ctx, receiver.transfer, result) {
 		return nil
 	}

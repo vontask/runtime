@@ -35,9 +35,55 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
         title: "This file cannot be shown as text",
         detail: "It holds something other than UTF-8 text. You can download it instead.",
     },
+    address_forbidden: {
+        title: "This address is not on the public internet",
+        detail: "Runtime refuses loopback, private, link-local, carrier-grade NAT, multicast, unspecified, and mapped "
+            + "addresses, including after a redirect.",
+    },
+    fetch_failed: {
+        title: "The source could not be fetched",
+        detail: "It may be unavailable, refused the request, or answer with an error. Nothing was saved.",
+    },
+    fetch_timeout: {
+        title: "The source stopped answering",
+        detail: "Its connection or response took too long. Nothing was saved.",
+    },
+    redirect_limit: {
+        title: "The source redirects too often",
+        detail: "Runtime follows at most five redirects. Use the final address instead.",
+    },
+    url_credentials: {
+        title: "The address contains a sign-in",
+        detail: "Remove the user or password from the URL. Runtime does not send credentials when fetching.",
+    },
+    url_invalid: {
+        title: "This is not a valid address",
+        detail: "Enter a complete HTTP or HTTPS URL of at most 4,096 characters.",
+    },
+    url_scheme: {
+        title: "Only HTTP and HTTPS can be fetched",
+        detail: "File, data, FTP, and other schemes are refused.",
+    },
     file_too_large: {
         title: "This file is too large",
-        detail: "Text can be shown and edited up to 1 MiB, and larger files can be uploaded and downloaded.",
+        detail: "Text can be shown and edited up to 1 MiB, and larger files can be uploaded and downloaded. Copies are "
+            + "limited to the operator's archive size and entry limits.",
+    },
+    filter_invalid: {
+        title: "The search filters are not valid",
+        detail: "Name at least one filter and use valid size and time bounds.",
+    },
+    mode_invalid: {
+        title: "This mode is not valid",
+        detail: "The mode must be three octal digits from 000 to 777.",
+    },
+    path_linked: {
+        title: "This path contains a link",
+        detail: "Runtime does not follow links. Choose a path that holds ordinary files and folders.",
+    },
+    path_special: {
+        title: "This path is a special file",
+        detail: "Links, pipes, sockets, and devices cannot be read, copied, or changed here.",
     },
     forbidden: {
         title: "You no longer have access",
@@ -48,6 +94,11 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
         title: "The instance is busy",
         detail: "A deployment or another change is using its files. Nothing was changed, so you can try again in a "
             + "moment.",
+    },
+    instance_moving: {
+        title: "The instance is moving",
+        detail: "Its files are being synchronized with another machine, so this change was refused. Try again after "
+            + "the move has finished or been cancelled.",
     },
     instance_stopped: {
         title: "The application is not running",
@@ -68,6 +119,11 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
     path_managed: {
         title: "The active release owns this file",
         detail: "Changing it here affects only this instance, until the next deployment.",
+    },
+    path_protected: {
+        title: "This path is protected",
+        detail: "A template or a policy protects it from people who may not reveal secrets where the rule is set. An "
+            + "administrator of that place can change the rule.",
     },
     rate_limited: {
         title: "Too many requests",

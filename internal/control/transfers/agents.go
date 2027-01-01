@@ -301,7 +301,9 @@ func (handler *Handler) assign(transfer *Transfer, end *End) *protocol.Transfer 
 			InstanceID: end.Instance.String(), Placement: end.Placement, Volume: details.Volume, Path: details.Path,
 			Reveal: details.Reveal, Managed: details.Managed, Replace: details.Replace, Expected: details.Expected,
 			Snapshot: details.Snapshot, Archive: details.Archive, Entries: handler.archives.Entries,
-			Bytes: handler.archives.Bytes, Protected: details.Protected,
+			Bytes: handler.archives.Bytes, Protected: details.Protected, ManifestOf: details.ManifestOf,
+			Exclude: details.Exclude, Volumes: details.Volumes,
+			TreeID: details.TreeID, TreePass: details.TreePass, TreeCommit: details.TreeCommit,
 		},
 	}
 }
@@ -322,6 +324,11 @@ func (handler *Handler) examine(ctx context.Context, tx pgx.Tx, transfer *Transf
 
 	for _, end := range []*End{&transfer.Source, &transfer.Target} {
 		if end.Kind != KindAgent {
+			continue
+		}
+
+		// A relocation and a clone copy into an instance that has not been placed at the destination yet.
+		if end == &transfer.Target && isTreePurpose(transfer.Purpose) {
 			continue
 		}
 
@@ -705,27 +712,13 @@ func (handler *Handler) want(
 
 		if transfer.supplied() {
 			answer.Offsets = handler.lacking(transfer, wanted.Sending)
-
-			if len(answer.Offsets) > 0 {
-				return answer, nil
-			}
-
-			again, err := handler.wait(ctx, signal, deadline)
-
-			if err != nil || !again {
-				return answer, err
-			}
-
-			continue
+		} else {
+			answer.Offsets, err = collect(
+				ctx, handler.pool, pgx.RowTo[int64], statement, id, wanted.Sending, max(handler.limits.Parts, 1),
+			)
 		}
 
-		found, err := collect(
-			ctx, handler.pool, pgx.RowTo[int64], statement, id, wanted.Sending, max(handler.limits.Parts, 1),
-		)
-
-		if err != nil || len(found) > 0 {
-			answer.Offsets = found
-
+		if err != nil || len(answer.Offsets) > 0 {
 			return answer, err
 		}
 
@@ -882,6 +875,14 @@ func (handler *Handler) settleResult(
 
 		if result.Digest != value(transfer.Digest) {
 			return fault.Conflict("digest_mismatch", "The content in place is not what the transfer declared.")
+		}
+
+		if result.ListDigest != "" || result.Entries > 0 || result.Bytes > 0 {
+			if _, err := tx.Exec(ctx, `
+				UPDATE transfers SET tree_list_digest = nullif($2, ''), tree_entries = $3, tree_bytes = $4
+				WHERE id = $1`, transfer.ID, result.ListDigest, result.Entries, result.Bytes); err != nil {
+				return fmt.Errorf("record tree summary: %w", err)
+			}
 		}
 
 		return finish(ctx, tx, transfer, stateSucceeded, "")

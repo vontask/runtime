@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"syscall"
 )
 
@@ -114,13 +115,17 @@ func duplicate(source, target, name string) error {
 
 	defer copied.Close()
 
-	return fs.WalkDir(origin.FS(), name, func(item string, entry fs.DirEntry, err error) error {
+	var folders []string
+
+	err = fs.WalkDir(origin.FS(), name, func(item string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
 		switch entry.Type() {
 		case fs.ModeDir:
+			folders = append(folders, item)
+
 			return copied.Mkdir(item, 0o700)
 		case fs.ModeSymlink:
 			destination, err := origin.Readlink(item)
@@ -129,13 +134,55 @@ func duplicate(source, target, name string) error {
 				return err
 			}
 
-			return copied.Symlink(destination, item)
+			if err := copied.Symlink(destination, item); err != nil {
+				return err
+			}
+
+			return bequeath(origin, copied, item)
 		case 0:
-			return transcribe(origin, copied, path.Clean(item))
+			if err := transcribe(origin, copied, path.Clean(item)); err != nil {
+				return err
+			}
+
+			return bequeath(origin, copied, item)
 		default:
 			return nil
 		}
 	})
+
+	if err != nil {
+		return err
+	}
+
+	// A folder may forbid new entries, so it gets its access once they are all there.
+	for _, folder := range slices.Backward(folders) {
+		if err := bequeath(origin, copied, folder); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// bequeath gives a copied entry the owner and the mode of its original. Only root can change an owner.
+func bequeath(origin, copied *os.Root, name string) error {
+	info, err := origin.Lstat(name)
+
+	if err != nil {
+		return err
+	}
+
+	if owner := readTenant(info); owner.user >= 0 && os.Geteuid() == 0 {
+		if err := copied.Lchown(name, owner.user, owner.group); err != nil {
+			return err
+		}
+	}
+
+	if info.Mode()&fs.ModeSymlink != 0 {
+		return nil
+	}
+
+	return copied.Chmod(name, info.Mode().Perm())
 }
 
 // transcribe flushes the copy, because the original is deleted next.

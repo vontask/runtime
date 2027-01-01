@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"unicode/utf8"
 
+	"github.com/vontask/runtime/internal/outbound"
+	"github.com/vontask/runtime/internal/protection"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 )
@@ -47,6 +49,8 @@ const (
 
 	CodeSecret = "secret_protected"
 
+	CodeProtected = "path_protected"
+
 	CodeChanged = "file_changed"
 
 	CodeExists = "file_exists"
@@ -56,6 +60,10 @@ const (
 	CodeArchive = "archive_invalid"
 
 	CodeSpace = "insufficient_space"
+
+	CodeMode = "mode_invalid"
+
+	CodeFilter = "filter_invalid"
 )
 
 // Refusal is an error that a person can be shown.
@@ -63,6 +71,8 @@ type Refusal struct {
 	Code string
 
 	Message string
+
+	Details map[string]any
 }
 
 func (refusal *Refusal) Error() string {
@@ -85,8 +95,6 @@ type Options struct {
 	// Reveal allows access to files that may hold a secret, and Managed allows changes to owned files.
 	Reveal bool
 
-	Protected protocol.Protection
-
 	Managed bool
 
 	// Entries limits the files and folders of one archive. Zero means 50,000.
@@ -94,12 +102,24 @@ type Options struct {
 
 	// Mark records an unfinished file before it exists, so that a later start can delete it. It returns what forgets it.
 	Mark func(path string) (func(), error)
+
+	// Fetcher reads a remote address for a fetch. Nil uses the guarded client that refuses internal addresses.
+	Fetcher *outbound.Client
+
+	// Volume names the live directory (empty) or the volume this tree was opened for.
+	Volume string
+
+	// Protected holds the rules that bind the caller. Nothing is protected without any.
+	Protected []protection.Rule
 }
 
 // Tree is an open live directory.
 type Tree struct {
 	root    *os.Root
 	options Options
+	fetcher *outbound.Client
+	guard   *protection.Set
+	volume  string
 }
 
 // Open opens the directory, which must exist and must not be a link.
@@ -124,7 +144,20 @@ func Open(location string, options Options) (*Tree, error) {
 		options.Mark = func(string) (func(), error) { return func() {}, nil }
 	}
 
-	return &Tree{root: root, options: options}, nil
+	fetcher := options.Fetcher
+	if fetcher == nil {
+		fetcher = outbound.NewClient(nil)
+	}
+
+	guard, err := protection.New(options.Protected)
+
+	if err != nil {
+		_ = root.Close()
+
+		return nil, fmt.Errorf("compile protected paths: %w", err)
+	}
+
+	return &Tree{root: root, options: options, fetcher: fetcher, guard: guard, volume: options.Volume}, nil
 }
 
 // Root describes the open directory, which may have been moved since.
@@ -187,7 +220,7 @@ func checkNew(name string) error {
 
 // enter opens a folder one name at a time and follows no link. With create, missing folders are made on the way.
 func (tree *Tree) enter(name string, create bool) (folder, error) {
-	if err := tree.Check(name, false); err != nil {
+	if err := tree.blocked(name); err != nil {
 		return folder{}, err
 	}
 
@@ -380,34 +413,10 @@ func (tree *Tree) identifies(owned claims, info fs.FileInfo) bool {
 	return false
 }
 
-// Check guards a named path and, for operations on whole folders, every protected root below it.
-func (tree *Tree) Check(name string, recursive bool) error {
-	roots := tree.options.Protected
-
-	if len(roots) == 0 {
-		return nil
-	}
-
-	if roots.Blocks(name, recursive) || (runtime.GOOS == "windows" && strings.Contains(name, "~")) {
-		return refuse(CodeSecret, "This request reaches a protected file or folder.")
-	}
-
-	return nil
-}
-
-// checkLink uses the open handle. An alias can point anywhere under a protected directory, even in another volume.
-func (tree *Tree) checkLink(file *os.File, info fs.FileInfo) error {
-	if len(tree.options.Protected) > 0 && linked(file, info) {
-		return refuse(CodeSecret, "A linked file may refer to protected content.")
-	}
-
-	return nil
-}
-
 // admit refuses a change to owned files unless the session allows one.
 func (tree *Tree) admit(names ...string) error {
 	for _, name := range names {
-		if err := tree.Check(name, true); err != nil {
+		if err := tree.blocked(name); err != nil {
 			return err
 		}
 	}
@@ -457,7 +466,8 @@ func (tree *Tree) describe(info fs.FileInfo, name string, owned claims) protocol
 	mode := info.Mode()
 	managed, secret := owned.covers(name)
 	entry := protocol.FileEntry{
-		Name: path.Base(name), Kind: "other", ModifiedAt: info.ModTime().UTC(), Managed: managed, Rendered: secret,
+		Name: path.Base(name), Kind: "other", ModifiedAt: info.ModTime().UTC(), Mode: int(mode.Perm()),
+		Managed: managed, Rendered: secret,
 	}
 
 	switch {
@@ -465,6 +475,7 @@ func (tree *Tree) describe(info fs.FileInfo, name string, owned claims) protocol
 		entry.Kind = "file"
 		entry.Size = info.Size()
 		entry.Executable = mode&0o100 != 0
+		entry.Mode = int(mode.Perm())
 	case mode.IsDir():
 		entry.Kind = "folder"
 	case mode&fs.ModeSymlink != 0:
@@ -486,6 +497,10 @@ func (tree *Tree) List(name string) ([]protocol.FileEntry, bool, error) {
 		if err := checkOld(name); err != nil {
 			return nil, false, err
 		}
+	}
+
+	if err := tree.blocked(name); err != nil {
+		return nil, false, err
 	}
 
 	opened, err := tree.enter(name, false)
@@ -511,7 +526,7 @@ func (tree *Tree) List(name string) ([]protocol.FileEntry, bool, error) {
 	entries := make([]protocol.FileEntry, 0, len(names))
 
 	for _, item := range names {
-		if path.Join(name, item) == marker || tree.Check(path.Join(name, item), false) != nil {
+		if path.Join(name, item) == marker || tree.hidden(path.Join(name, item)) {
 			continue
 		}
 
@@ -526,7 +541,9 @@ func (tree *Tree) List(name string) ([]protocol.FileEntry, bool, error) {
 			return nil, false, err
 		}
 
-		entries = append(entries, tree.describe(info, path.Join(name, item), owned))
+		child := path.Join(name, item)
+
+		entries = append(entries, tree.describe(info, child, owned))
 	}
 
 	slices.SortFunc(entries, func(first, second protocol.FileEntry) int {
@@ -589,6 +606,10 @@ func (tree *Tree) Read(name string, limit int64) (io.ReadCloser, protocol.FileEn
 		return nil, protocol.FileEntry{}, err
 	}
 
+	if err := tree.blocked(name); err != nil {
+		return nil, protocol.FileEntry{}, err
+	}
+
 	parent, err := tree.enter(path.Dir(name), false)
 
 	if err != nil {
@@ -621,7 +642,7 @@ func (tree *Tree) Read(name string, limit int64) (io.ReadCloser, protocol.FileEn
 // vet decides about a file that is already open. A promotion that began earlier is then known, and one that begins later
 // cannot change what was opened.
 func (tree *Tree) vet(name string, file *os.File, info fs.FileInfo) (protocol.FileEntry, error) {
-	if err := tree.Check(name, false); err != nil {
+	if err := tree.covered(name); err != nil {
 		return protocol.FileEntry{}, err
 	}
 

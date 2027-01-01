@@ -338,6 +338,12 @@ func (agent *Agent) note(record protocol.Record, need urgency) {
 // witness records an action before it begins and its outcome afterwards. The outcome is left out when shutdown
 // interrupts the action, because nobody knows it yet.
 func (agent *Agent) witness(record protocol.Record, code string, act func() error) error {
+	if record.Exchange != nil {
+		exchange := *record.Exchange
+		record.Exchange = &exchange
+		record.Exchange.Verification = protocol.VerificationPending
+	}
+
 	record.Phase = protocol.PhaseAnnounced
 
 	agent.note(record, essential)
@@ -350,6 +356,14 @@ func (agent *Agent) witness(record protocol.Record, code string, act func() erro
 
 	record.Phase = protocol.PhaseEnded
 	record.Outcome, record.Code = judge(err, code)
+
+	if record.Exchange != nil {
+		if err == nil {
+			record.Exchange.Verification = protocol.VerificationVerified
+		} else {
+			record.Exchange.Verification = protocol.VerificationUnverified
+		}
+	}
 
 	agent.note(record, essential)
 

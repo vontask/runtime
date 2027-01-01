@@ -47,6 +47,10 @@ var recognised = map[string]bool{
 	"not_deployed":         true,
 	"outcome_unknown":      true,
 	"path_obstructed":      true,
+	"digest_mismatch":      true,
+	"archive_invalid":      true,
+	"path_invalid":         true,
+	"backup_missing":       true,
 	"placement_superseded": true,
 	"preparation_failed":   true,
 	"promotion_failed":     true,
@@ -84,6 +88,9 @@ type ending struct {
 	release *uuid.UUID
 
 	kind protocol.Kind
+
+	// detached is true for an erasure of data that a relocation left on a former agent.
+	detached bool
 
 	// author asked for the operation. The principal in the context is whoever ended it.
 	author access.Principal

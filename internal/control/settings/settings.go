@@ -11,8 +11,10 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/vontask/runtime/internal/control/sessions"
+	"github.com/vontask/runtime/internal/control/sftp"
 	"github.com/vontask/runtime/internal/control/transfers"
 )
 
@@ -54,11 +56,21 @@ type Settings struct {
 	Assets Assets
 
 	Storage Storage
+
+	// Drivers configures optional external HTTP datastore driver services by name. Empty leaves only the built-in
+	// deterministic fake driver and the by-hand external mode.
+	Drivers map[string]Driver
 	// Transfers bounds what passes through each server and what a workspace can have on its way.
 	Transfers transfers.Limits
 
 	// Archives limits what agents pack and unpack.
 	Archives sessions.Archives
+
+	// Settling bounds the incremental final pass of a relocation, 30 minutes by default.
+	Settling time.Duration
+
+	// SFTP configures the optional SFTP listener. An empty Listen disables it.
+	SFTP sftp.Config
 
 	// Replica is the address at which other servers of this installation reach this one, or empty when it is the only one.
 	Replica string
@@ -139,6 +151,33 @@ func Load(lookup func(string) string) (Settings, error) {
 	settings.Transfers, settings.Archives, failures = loadTransfers(lookup)
 
 	problems = append(problems, failures...)
+
+	settings.Drivers, failures = loadDrivers(lookup)
+
+	problems = append(problems, failures...)
+
+	settings.Settling = 30 * time.Minute
+
+	if text := lookup("RUNTIME_SETTLE_TIMEOUT"); text != "" {
+		settling, err := time.ParseDuration(text)
+
+		if err != nil || settling <= 0 || settling > 24*time.Hour {
+			problems = append(problems, errors.New("RUNTIME_SETTLE_TIMEOUT must be a positive time up to 24h, such as 30m"))
+		}
+
+		settings.Settling = settling
+	}
+
+	settings.SFTP = sftp.Config{
+		Listen:      strings.TrimSpace(lookup("RUNTIME_SFTP_LISTEN")),
+		HostKeyFile: strings.TrimSpace(lookup("RUNTIME_SFTP_HOST_KEY_FILE")),
+	}
+
+	if settings.SFTP.Enabled() {
+		if err := sftp.ValidateConfig(settings.SFTP); err != nil {
+			problems = append(problems, fmt.Errorf("RUNTIME_SFTP_LISTEN/RUNTIME_SFTP_HOST_KEY_FILE: %w", err))
+		}
+	}
 
 	settings.Assets = assets
 	settings.Storage = storage

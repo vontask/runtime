@@ -958,13 +958,13 @@ func TestProtectedPathsStayHidden(t *testing.T) {
 	editor := f.member(t, "editor", "admin", f.left)
 	hidden, open := found["private/a.txt"].ID, found["b.txt"].ID
 
-	controltest.Refuse(t, editor, "secret_protected", get, f.content(hidden), nil)
+	controltest.Refuse(t, editor, "path_protected", get, f.content(hidden), nil)
 	controltest.Expect[generated.DiscoveredContent](t, editor, 200, get, f.content(open), nil)
 	controltest.Expect[generated.DiscoveredContent](t, f.root, 200, get, f.content(hidden), nil)
 
 	result := f.take(t, editor, object{"fileIds": []uuid.UUID{hidden, open}, "template": false})
 
-	if result.Items[0].Accepted || *result.Items[0].Code != "secret_protected" || !result.Items[1].Accepted {
+	if result.Items[0].Accepted || *result.Items[0].Code != "path_protected" || !result.Items[1].Accepted {
 		t.Fatalf("%+v", result)
 	}
 }

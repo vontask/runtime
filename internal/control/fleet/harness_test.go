@@ -44,6 +44,9 @@ type world struct {
 	gate    *gate
 	logs    *buffer
 	main    *tenant
+
+	transfers *fakeTransfers
+
 	// follows is where published configuration is applied by itself, which is nowhere unless a test says so.
 	follows *follows
 	owed    map[uuid.UUID]fleet.Obligation // by application
@@ -143,7 +146,7 @@ func load(ctx context.Context, source database.Source, workspace, id uuid.UUID) 
 func newHandler(world *world, pool *pgxpool.Pool, judge fleet.Gate) *fleet.Handler {
 	return fleet.NewHandler(pool, fleet.Options{
 		Loader: load, Reader: configuration.ReadBlob, Vault: vault{}, Clock: world.clock.read, Gate: judge,
-		Registries: shelf{}, Subscriptions: world.follows,
+		Registries: shelf{}, Subscriptions: world.follows, Transfers: world.transfers,
 		Obligations: world.oblige,
 		Refuse:      audit.NewJournal(pool, slog.Default()).Refuse,
 	})
@@ -168,10 +171,17 @@ func newGoverned(t *testing.T) *world { return buildWorld(t, true) }
 
 func buildWorld(t *testing.T, governed bool) *world {
 	t.Helper()
+
+	return buildWorldOn(t, databasetest.Open(t), governed)
+}
+
+func buildWorldOn(t *testing.T, pool *pgxpool.Pool, governed bool) *world {
+	t.Helper()
 	world := &world{
-		pool: databasetest.Open(t), clock: &clock{now: time.Now().UTC().Truncate(time.Millisecond)}, logs: &buffer{},
+		pool: pool, clock: &clock{now: time.Now().UTC().Truncate(time.Millisecond)}, logs: &buffer{},
 		follows: &follows{},
 	}
+	world.transfers = newFakeTransfers(world.pool)
 	former := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(world.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(func() { slog.SetDefault(former) })
@@ -477,7 +487,7 @@ func (machine *machine) report(t *testing.T) {
 	report := protocol.Report{
 		Sequence: machine.sequence, Build: "test", Platform: "linux", Labels: machine.labels,
 		Capacity: release.Resources{MemoryBytes: machine.memory, CPUMillis: 100000}, Providers: machine.providers,
-		Capabilities: machine.capabilities,
+		Capabilities: append([]protocol.Capability{protocol.CapabilityTransfers}, machine.capabilities...),
 	}
 	for _, instance := range machine.instances {
 		report.Instances = append(report.Instances, instance)
@@ -530,6 +540,7 @@ func (machine *machine) succeed(t *testing.T, operation *protocol.Operation) {
 		}
 		seen := machine.instances[operation.InstanceID]
 		seen.ID, seen.State, seen.Ready = operation.InstanceID, state, operation.Running
+		seen.Placement = operation.Placement
 		if operation.Release != nil {
 			seen.ReleaseID = operation.Release.ID
 		}

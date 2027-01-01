@@ -2,6 +2,7 @@ package configuration
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"maps"
 	"runtime"
@@ -93,6 +94,10 @@ type snapshot struct {
 
 	// templates holds the pinned template versions. It is nil until the first resolution needs them.
 	templates map[template.Reference]template.Definition
+
+	// bindings holds the entries that datastore bindings add to a scope's layer. They are read at the current binding
+	// state and pin exact output versions, so a release never resolves a newer value on its own.
+	bindings map[layerKey][]resolve.Entry
 }
 
 // resolution is what one target resolves to.
@@ -214,7 +219,99 @@ func loadSnapshot(
 
 	loaded.drafted = loaded.published
 
+	if err := loaded.loadBindings(ctx, source, scopes, environments); err != nil {
+		return nil, err
+	}
+
 	return loaded, nil
+}
+
+// loadBindings reads the datastore bindings that reach the loaded scopes. Each binding contributes a synthetic
+// variable and, for a file item, a template file that refers to that variable.
+func (snapshot *snapshot) loadBindings(
+	ctx context.Context,
+	source database.Source,
+	scopes []uuid.UUID,
+	environments []uuid.UUID,
+) error {
+	const statement = `
+		SELECT b.id, b.scope_id, b.environment_id, i.output_name, i.kind, i.path, i.source, i.literal,
+			i.secret_id, i.secret_version
+		FROM datastore_bindings b
+		JOIN datastore_binding_items i ON i.workspace_id = b.workspace_id AND i.binding_id = b.id
+		WHERE b.workspace_id = $1 AND b.scope_id = ANY ($2)
+			AND (b.environment_id IS NULL OR b.environment_id = ANY ($3))
+		ORDER BY b.scope_id, b.environment_id NULLS FIRST, b.id, i.output_name, i.kind, i.path`
+
+	snapshot.bindings = map[layerKey][]resolve.Entry{}
+
+	// A rollback below the datastores migration leaves no bindings to apply while revisions still resolve.
+	var present bool
+
+	if err := source.QueryRow(ctx, "SELECT to_regclass('datastore_bindings') IS NOT NULL").Scan(&present); err != nil {
+		return fmt.Errorf("check datastore bindings table: %w", err)
+	}
+
+	if !present {
+		return nil
+	}
+
+	rows, err := source.Query(ctx, statement, snapshot.workspace, scopes, environments)
+
+	if err != nil {
+		return fmt.Errorf("read datastore bindings: %w", err)
+	}
+
+	var bindingID, scopeID uuid.UUID
+	var environmentID, secretID *uuid.UUID
+	var outputName, kind, path, source_ string
+	var literal sql.NullString
+	var secretVersion sql.NullInt32
+
+	_, err = pgx.ForEachRow(rows, []any{
+		&bindingID, &scopeID, &environmentID, &outputName, &kind, &path, &source_, &literal, &secretID, &secretVersion,
+	}, func() error {
+		key := layerKey{scope: scopeID}
+
+		if environmentID != nil {
+			key.environment = *environmentID
+		}
+
+		variable := path
+
+		if kind == "file" {
+			variable = "datastore." + bindingID.String() + "." + outputName
+		}
+
+		entry := resolve.Entry{
+			ID:   "datastore:" + bindingID.String() + ":" + outputName + ":" + kind,
+			Kind: resolve.KindVariable, Path: variable,
+		}
+
+		if source_ == "secret" && secretID != nil && secretVersion.Valid {
+			entry.Secret = &release.Secret{ID: secretID.String(), Version: int(secretVersion.Int32)}
+		} else if literal.Valid {
+			value := literal.String
+			entry.Literal = &value
+		}
+
+		snapshot.bindings[key] = append(snapshot.bindings[key], entry)
+
+		if kind == "file" {
+			snapshot.bindings[key] = append(snapshot.bindings[key], resolve.Entry{
+				ID:   "datastore:" + bindingID.String() + ":" + outputName + ":" + kind + ":file",
+				Kind: resolve.KindFile, Path: path, Content: []byte("${" + variable + "}"), Template: true,
+			})
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		return fmt.Errorf("read datastore bindings: %w", err)
+	}
+
+	return nil
 }
 
 // applyDraft overlays changes without altering the published layers.
@@ -507,9 +604,20 @@ func (snapshot *snapshot) resolveTarget(
 ) resolution {
 	input := resolve.Input{Chain: renderIDs(tree[target.scope].lineage), Templates: snapshot.templates}
 
-	for _, key := range tree.layerKeys(target) {
+	keys := tree.layerKeys(target)
+
+	for _, key := range keys {
 		if layer, ok := layers[key]; ok {
 			input.Layers = append(input.Layers, layer)
+		}
+	}
+
+	for _, key := range keys {
+		if entries := snapshot.bindings[key]; len(entries) > 0 {
+			input.Layers = append(input.Layers, resolve.Layer{
+				ScopeID: key.scope.String(), ScopePath: tree.scopePath(key.scope),
+				Environment: key.environment != uuid.Nil, Entries: entries,
+			})
 		}
 	}
 

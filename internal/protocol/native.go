@@ -23,6 +23,9 @@ const (
 	// KindErase deletes the data that a removed instance left on its agent.
 	KindErase Kind = "erase"
 
+	// KindRestore replaces an instance's data with a verified backup, or accepts the replaced data's removal.
+	KindRestore Kind = "restore"
+
 	// ActionCrash reports that an application exited by itself.
 	ActionCrash = "instance.crashed"
 
@@ -31,6 +34,26 @@ const (
 
 	// ActionImage reports images that the agent had pulled and removed again because nothing used them.
 	ActionImage = "image.removed"
+
+	// ActionRetain reports that the data of a relocation was set aside on its former machine.
+	ActionRetain = "instance.data_retained"
+
+	// ActionMovedErase reports that moved data was deleted on its former machine.
+	ActionMovedErase = "instance.moved_data_erased"
+)
+
+const (
+	// ProcedureStarted marks the agent's report that an installation or upgrade procedure began.
+	ProcedureStarted = "started"
+
+	// ProcedureOutput marks a chunk of output written by an installation or upgrade procedure.
+	ProcedureOutput = "output"
+
+	// ProcedureSucceeded marks the agent's report that a procedure completed successfully.
+	ProcedureSucceeded = "succeeded"
+
+	// ProcedureFailed marks the agent's report that a procedure failed.
+	ProcedureFailed = "failed"
 )
 
 const (
@@ -147,6 +170,57 @@ type Takeover struct {
 
 	// Replace allows an exchange with a volume that holds data.
 	Replace bool `json:"replace,omitempty"`
+
+	// Source is what the control plane knew about the removed instance when it queued the operation.
+	Source *TakeoverSource `json:"source,omitempty"`
+}
+
+// TakeoverSource is the known origin of a volume that a takeover adopts.
+type TakeoverSource struct {
+	InstanceName string `json:"instanceName,omitempty"`
+
+	ApplicationID string `json:"applicationId,omitempty"`
+
+	EnvironmentID string `json:"environmentId,omitempty"`
+
+	AgentID string `json:"agentId"`
+
+	Placement int64 `json:"placement"`
+
+	Provider string `json:"provider,omitempty"`
+
+	// CapturedAt is when the control plane recorded this source identity.
+	CapturedAt time.Time `json:"capturedAt"`
+}
+
+const (
+	// VerificationPending means the exchange has not yet been confirmed.
+	VerificationPending = "pending"
+
+	// VerificationVerified means the agent confirmed that the exchange completed.
+	VerificationVerified = "verified"
+
+	// VerificationUnverified means the outcome ended without that confirmation.
+	VerificationUnverified = "unverified"
+
+	// VerificationUnavailable means the source identity could not be established.
+	VerificationUnavailable = "unavailable"
+)
+
+// VolumeExchange is the provenance an agent journals for one takeover exchange.
+type VolumeExchange struct {
+	// Volume is the receiving instance's volume that now holds the adopted data.
+	Volume string `json:"volume"`
+
+	// SourceInstanceID is the removed instance and SourceVolume its volume.
+	SourceInstanceID string `json:"sourceInstanceId"`
+
+	SourceVolume string `json:"sourceVolume"`
+
+	// Source is the identity the control plane recorded when the takeover was queued, when known.
+	Source *TakeoverSource `json:"source,omitempty"`
+
+	Verification string `json:"verification"`
 }
 
 // ListNeeds returns the capabilities that a workload needs beyond files, ports, and probes. A provider without one

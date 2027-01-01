@@ -6,6 +6,7 @@ import {
     parseDefinition,
     readPin,
     readViolations,
+    removePin,
     STARTER,
 } from "@/features/templates/template-definition";
 import {
@@ -103,6 +104,13 @@ describe("definitions", () => {
         expect(readPin({template: {id: "t", version: 2}})).toEqual({id: "t", version: 2});
         expect(readPin({template: {id: "t"}})).toBeUndefined();
         expect(readPin({template: null})).toBeUndefined();
+    });
+
+    it("removes a pin without dropping the rest of a workload layer", () => {
+        expect(removePin({template: {id: "t", version: 2}, command: ["run"], limits: {cpuMillis: 250}}))
+            .toEqual({template: null, command: ["run"], limits: {cpuMillis: 250}});
+
+        expect(removePin(undefined)).toEqual({template: null});
     });
 
     it("reads violations without trusting their shape", () => {

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/vontask/runtime/internal/deploy"
+	"github.com/vontask/runtime/internal/outbound"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 )
@@ -110,6 +111,10 @@ type Settings struct {
 	Transport http.RoundTripper
 
 	Logger *slog.Logger
+
+	// fetch performs remote file sessions. Nil uses the guarded client that refuses internal addresses. Tests set it
+	// to reach a local source; it is not a configuration setting.
+	fetch *outbound.Client
 
 	// fault runs before every change to disk, so that tests can interrupt one.
 	fault func(step string) error

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vontask/runtime/internal/protection"
 	"github.com/vontask/runtime/internal/release"
 )
 
@@ -120,7 +121,7 @@ func TestListMarksWhatRuntimeOwns(t *testing.T) {
 }
 
 func TestProtectedPathsCoverLinksAndArchives(t *testing.T) {
-	tree, location := open(t, Options{Protected: []string{"data/private"}, Managed: true, Reveal: true})
+	tree, location := open(t, Options{Protected: []protection.Rule{{Path: "data/private"}}, Managed: true, Reveal: true})
 
 	put(t, location, "data/private/key", "canary")
 	put(t, location, "data/public", "safe")
@@ -133,9 +134,9 @@ func TestProtectedPathsCoverLinksAndArchives(t *testing.T) {
 
 	_, _, err = tree.Read("data/private/key", 0)
 
-	want(t, CodeSecret, err)
-	want(t, CodeSecret, tree.Move("data", "elsewhere", false))
-	want(t, CodeSecret, write(tree, "data/private/key", "replacement", true, nil))
+	want(t, CodeProtected, err)
+	want(t, CodeProtected, tree.Move("data", "elsewhere", false))
+	want(t, CodeProtected, write(tree, "data/private/key", "replacement", true, nil))
 
 	if err := os.Link(filepath.Join(location, "data/private/key"), filepath.Join(location, "alias")); err != nil {
 		t.Fatal(err)
@@ -143,12 +144,12 @@ func TestProtectedPathsCoverLinksAndArchives(t *testing.T) {
 
 	_, err = tree.Original("alias")
 
-	want(t, CodeSecret, err)
+	want(t, CodeProtected, err)
 
 	for _, name := range []string{"data", "alias"} {
 		_, _, err := tree.Compress(t.Context(), []string{name}, "out.zip", roomy)
 
-		want(t, CodeSecret, err)
+		want(t, CodeProtected, err)
 	}
 
 	if err := os.Symlink(filepath.Join(location, "data/private"), filepath.Join(location, "link")); err == nil {

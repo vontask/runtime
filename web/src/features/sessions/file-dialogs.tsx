@@ -9,7 +9,16 @@ import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox, Field, Input} from "@/ui/field";
 import {useToast} from "@/ui/toast";
 
-import {checkArchive, checkName, cleanFolder, joinPath, nameRoot} from "./file-path";
+import {
+    checkArchive,
+    checkFetchURL,
+    checkName,
+    cleanFolder,
+    formatMode,
+    joinPath,
+    nameRoot,
+    parseMode,
+} from "./file-path";
 import type {StartDownload} from "./file-download";
 import type {UploadChoices} from "./file-upload";
 import {ConfigurationLink, ManagedNotice} from "./managed-notice";
@@ -231,6 +240,185 @@ export function MoveDialog({place, entry, onDone, onClose}: EntryProps): ReactEl
                     />
                 )}
             </Field>
+        </ChangeDialog>
+    );
+}
+
+export function CopyDialog({place, entry, onDone, onClose}: EntryProps): ReactElement {
+    const {id} = useWorkspace();
+    const [name, setEntryName] = useState(entry.name);
+    const [folder, setTargetFolder] = useState(place.folder);
+    const path: string = joinPath(place.folder, entry.name);
+    const target: string = joinPath(cleanFolder(folder), name.trim());
+    const mistake: string | undefined = checkName(name.trim());
+    const same: boolean = target === path;
+    const blocked: boolean = name.trim() === "" || mistake !== undefined || same;
+
+    return (
+        <ChangeDialog
+            place={place}
+            title={`Copy ${entry.name}`}
+            action="Copy"
+            managed={entry.managed}
+            several={entry.kind === "folder"}
+            path={path}
+            subject={target}
+            replaceable
+            blocked={blocked}
+            send={choices => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/copy", {
+                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
+                body: {path, target, ...choices},
+            }))}
+            describe={() => `${entry.name} copied to ${target}`}
+            {...(onDone === undefined ? {} : {onDone})}
+            onClose={onClose}
+        >
+            <Field
+                label="Name"
+                error={mistake ?? (same ? "Choose a different name or folder." : undefined)}
+            >
+                {links => (
+                    <Input
+                        {...links}
+                        code
+                        autoFocus
+                        maxLength={255}
+                        value={name}
+                        onChange={event => setEntryName(event.target.value)}
+                    />
+                )}
+            </Field>
+            <Field label="Folder" hint={`The folder must exist. Leave this empty for ${nameRoot(place.volume)}.`}>
+                {links => (
+                    <Input
+                        {...links}
+                        code
+                        maxLength={1024}
+                        value={folder}
+                        onChange={event => setTargetFolder(event.target.value)}
+                    />
+                )}
+            </Field>
+            <p className="text-ink-soft">
+                Links are never followed. If the source contains a link or a special file, nothing is copied.
+            </p>
+        </ChangeDialog>
+    );
+}
+
+export function FetchDialog({place, onClose}: DialogProps): ReactElement {
+    const {id} = useWorkspace();
+    const [address, setAddress] = useState("");
+    const [name, setEntryName] = useState("");
+    const trimmed: string = name.trim();
+
+    const target: string = trimmed === ""
+        ? (place.folder === "" ? "" : `${place.folder}/`)
+        : joinPath(place.folder, trimmed);
+
+    const urlMistake: string | undefined = checkFetchURL(address);
+
+    const nameMistake: string | undefined = trimmed === "" ? undefined : checkName(trimmed);
+
+    return (
+        <ChangeDialog
+            place={place}
+            title="Fetch from URL"
+            action="Fetch"
+            path={target === "" ? place.folder : target}
+            subject={`${address.trim()}:${target}`}
+            replaceable
+            blocked={urlMistake !== undefined || nameMistake !== undefined}
+            send={choices => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/fetch", {
+                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
+                body: {url: address.trim(), path: target, ...choices},
+            }))}
+            describe={() => trimmed === ""
+                ? `Fetched into ${place.folder === "" ? nameRoot(place.volume) : place.folder}`
+                : `${trimmed} fetched`}
+            onClose={onClose}
+        >
+            <Field
+                label="Address"
+                error={address.trim() === "" ? undefined : urlMistake}
+                hint="A public HTTP or HTTPS address. Runtime downloads it from the instance's machine."
+            >
+                {links => (
+                    <Input
+                        {...links}
+                        type="url"
+                        autoFocus
+                        maxLength={4096}
+                        placeholder="https://example.com/file.jar"
+                        value={address}
+                        onChange={event => setAddress(event.target.value)}
+                    />
+                )}
+            </Field>
+            <Field
+                label="File name"
+                error={nameMistake}
+                hint="Leave this empty to use the last part of the address. Otherwise it is saved in this folder."
+            >
+                {links => (
+                    <Input
+                        {...links}
+                        code
+                        maxLength={255}
+                        value={name}
+                        onChange={event => setEntryName(event.target.value)}
+                    />
+                )}
+            </Field>
+            <p className="text-ink-soft">
+                Local, private, and reserved network addresses are refused, including after a redirect. An archive is
+                saved as a file and is not extracted.
+            </p>
+        </ChangeDialog>
+    );
+}
+
+export function ModeDialog({place, entry, onDone, onClose}: EntryProps): ReactElement {
+    const {id} = useWorkspace();
+    const current: string = formatMode(entry.mode);
+    const [mode, setMode] = useState(current);
+    const parsed: number | undefined = parseMode(mode);
+    const path: string = joinPath(place.folder, entry.name);
+    const mistake: string | undefined = parsed === undefined ? "Use three octal digits from 000 to 777." : undefined;
+
+    return (
+        <ChangeDialog
+            place={place}
+            title={`Change mode of ${entry.name}`}
+            action="Change mode"
+            managed={entry.managed}
+            several={entry.kind === "folder"}
+            path={path}
+            subject={`${path}:${mode}`}
+            blocked={mistake !== undefined}
+            send={({managed}) => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/mode", {
+                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
+                body: {path, mode: parsed ?? 0, managed},
+            }))}
+            describe={() => `Mode of ${entry.name} is now ${formatMode(parsed ?? 0)}`}
+            {...(onDone === undefined ? {} : {onDone})}
+            onClose={onClose}
+        >
+            <Field label="Mode" error={mistake} hint={`Currently ${current}. Three octal digits, from 000 to 777.`}>
+                {links => (
+                    <Input
+                        {...links}
+                        code
+                        autoFocus
+                        maxLength={3}
+                        value={mode}
+                        onChange={event => setMode(event.target.value)}
+                    />
+                )}
+            </Field>
+            <p className="text-ink-soft">
+                Ownership is not changed. Special bits such as setuid are not set here.
+            </p>
         </ChangeDialog>
     );
 }

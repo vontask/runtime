@@ -22,9 +22,10 @@ requests to the control plane, so managed machines need no inbound access. The w
 
 ## Requests
 
-Agents advertise `files.protected` when they enforce the denied path roots supplied with file sessions and transfers.
-The control plane refuses access through an older agent if the caller has any such restrictions. The agent must check
-every path it discovers locally, including archive members, even after the control plane has checked the request.
+Agents advertise `files.protected` when they enforce the [protected paths](instance-sessions.md#protected-paths) that
+file sessions and transfers carry. Each rule has a `volume`, a `path`, and the `source` that an error names. The control
+plane refuses access through another agent if any rule binds the caller. The agent must check every path it discovers
+locally, including archive members, even after the control plane has checked the request.
 
 | Request | Purpose |
 | --- | --- |
@@ -92,6 +93,11 @@ An agent out of contact cannot learn of a fence. The server may therefore issue 
 has acknowledged that the instance is stopped, or when an operator declares that machine lost and accepts the risk.
 Every open operation of the instance ends first.
 
+A stop operation for a relocation carries `quiesce`. Before stopping the process the agent writes a durable `held` mark
+beside the instance. A restarted agent keeps a held instance stopped, rejects file changes with `instance_moving`, and
+never resumes it without a later operation or placement generation; `start` and `deploy` clear the mark. This makes the
+stop confirmation for the final copy survive an agent or machine restart.
+
 ## Operations
 
 - `deploy` ensures the instance exists with the release's workload definition, promotes the release, starts it if it
@@ -114,6 +120,11 @@ because an operation holds the instance for as long as it runs.
 
 Operations that stop or start an application run the hooks of its release, as `deployment-rollouts.md` defines. Each
 run is an event with a `hook` object. The server keeps the message of an event whose `hook` it does not recognise.
+
+Installation and upgrade procedures mark their events with a `procedure` object naming the procedure and its phase:
+`started`, `output`, `succeeded`, or `failed` with the failure code. The message holds the same redacted, truncated
+output, so procedure output stays distinct from deployment progress and hook output. The server keeps the message of an
+event whose `procedure` it does not recognise.
 
 ## Instance values
 
@@ -298,6 +309,14 @@ needs `instance.control` and `file.write` for both, and is audited as `instance.
   `replace`.
 - Each step is a rename on one filesystem and is recorded first. An interrupted takeover is finished before anything
   else happens to the instance.
+
+The operation names the source of each adopted volume as it was known when queued: the removed instance's identity and
+name, its application and environment, agent, placement, provider, and the time that identity was captured. The agent
+keeps that provenance in its exchange record and journals `instance.volume_exchanged` evidence with the receiving and
+source volume and a verification state. The server rejects evidence that names another source. An operation lists its
+adopted volumes under `takenVolumes`: verification is `pending` while the operation is open, `verified` once matching
+agent evidence confirms the exchange, and `unverified` when it ends without that confirmation. A source identity that
+could not be established is marked `unavailable` with no source object rather than guessed.
 
 `GET /retained-data` lists what removed instances left, and `DELETE /retained-data/{instanceId}` queues the `erase`
 operation. The request needs both `instance.control` and `file.write`, and names the volumes in the audit log.

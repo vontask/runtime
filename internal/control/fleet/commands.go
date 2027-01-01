@@ -113,18 +113,40 @@ func (handler *Handler) queueCommand(
 		return generated.Operation{}, err
 	}
 
-	reinstalls := action == generated.InstanceCommandActionReinstall
+	moving, err := movingMigration(ctx, tx, instance)
 
-	if reinstalls {
-		if err := handler.checkInstallation(ctx, tx, workspace, found); err != nil {
-			return generated.Operation{}, err
-		}
+	if err != nil {
+		return generated.Operation{}, err
 	}
 
 	now, err := handler.clock(ctx, tx)
 
 	if err != nil {
 		return generated.Operation{}, err
+	}
+
+	if moving {
+		return generated.Operation{}, fault.Conflict(
+			"instance_moving", "The instance is moving between machines. Try again after the move.",
+		)
+	}
+
+	if action != generated.InstanceCommandActionStop {
+		held, err := heldAt(ctx, tx, workspace, instance, now)
+		if err != nil {
+			return generated.Operation{}, err
+		}
+		if held {
+			return generated.Operation{}, fault.Conflict("instance_held", holdMessage)
+		}
+	}
+
+	reinstalls := action == generated.InstanceCommandActionReinstall
+
+	if reinstalls {
+		if err := handler.checkInstallation(ctx, tx, workspace, found); err != nil {
+			return generated.Operation{}, err
+		}
 	}
 
 	// An installation changes files and the other commands only the running state, so neither replaces the other.
@@ -192,6 +214,36 @@ func (handler *Handler) queueCommand(
 	}
 
 	return readOperation(ctx, tx, workspace, id)
+}
+
+// movingMigration reports whether a relocation is between stopping the source and switching machines.
+func movingMigration(ctx context.Context, source database.Source, instance uuid.UUID) (bool, error) {
+	const statement = `
+		SELECT EXISTS (SELECT 1 FROM instance_migrations
+			WHERE instance_id = $1 AND kind = 'relocate' AND state IN ('stopping', 'settling', 'switching'))`
+
+	var moving bool
+
+	if err := source.QueryRow(ctx, statement, instance).Scan(&moving); err != nil {
+		return false, fmt.Errorf("read moving migration: %w", err)
+	}
+
+	return moving, nil
+}
+
+// CheckMoving refuses an action while a relocation holds an instance between machines.
+func CheckMoving(ctx context.Context, source database.Source, instance uuid.UUID) error {
+	moving, err := movingMigration(ctx, source, instance)
+
+	if err != nil {
+		return err
+	}
+
+	if moving {
+		return fault.Conflict("instance_moving", "The instance is moving between machines. Try again after the move.")
+	}
+
+	return nil
 }
 
 func checkCommand(found subject) error {

@@ -16,7 +16,9 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/protections"
 	"github.com/vontask/runtime/internal/control/sessions"
+	"github.com/vontask/runtime/internal/protection"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -258,18 +260,30 @@ func (handler *Handler) place(
 		return End{}, err
 	}
 
-	paths, reveal, err := sessions.FileAccess(ctx, tx, workspace, instance)
+	permitted, err := protections.Permit(ctx, tx, workspace, instance)
 
 	if err != nil {
 		return End{}, err
 	}
 
-	if paths.Blocks(details.Path, true) {
-		return End{}, sessions.Protected()
+	guard, err := protection.New(permitted.Rules)
+
+	if err != nil {
+		return End{}, fmt.Errorf("compile protected paths: %w", err)
 	}
 
-	end.Details.Protected = paths
-	end.Details.Reveal = reveal && permission == access.FileRead
+	match := guard.Match
+
+	if details.Archive {
+		match = guard.Overlaps
+	}
+
+	if rule, covered := match(details.Volume, details.Path); covered {
+		return End{}, protections.Refuse(details.Volume, details.Path, rule)
+	}
+
+	end.Details.Protected = permitted.Rules
+	end.Details.Reveal = permitted.Reveal && permission == access.FileRead
 
 	return end, nil
 }

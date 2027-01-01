@@ -48,7 +48,13 @@ const (
 	BackupRead     = generated.PermissionBackupRead
 	BackupCreate   = generated.PermissionBackupCreate
 	BackupRestore  = generated.PermissionBackupRestore
+	BackupDelete   = generated.PermissionBackupDelete
 	ScheduleManage = generated.PermissionScheduleManage
+
+	DatastoreUse     = generated.PermissionDatastoreUse
+	DatastoreReveal  = generated.PermissionDatastoreReveal
+	DatastoreCreate  = generated.PermissionDatastoreCreate
+	DatastoreDestroy = generated.PermissionDatastoreDestroy
 
 	// GroupManage covers what a group includes, which never changes settings.
 	GroupManage = generated.PermissionGroupManage
@@ -64,14 +70,15 @@ var ranks = []struct {
 	adds []Permission
 }{
 	{"viewer", []Permission{ConfigRead, ReleaseRead, InstanceRead, OperationRead, AgentRead, SecretRead, SecretUse}},
-	{"developer", []Permission{ConfigWrite, ConfigPublish, ReleaseCreate, ProposalReview, ConfigEnforce}},
+	{"developer", []Permission{ConfigWrite, ConfigPublish, ReleaseCreate, ProposalReview, ConfigEnforce, DatastoreUse}},
 	{"operator", []Permission{
 		DeploymentCreate, TargetWrite, InstanceControl, SecretWrite, ConsoleRead, ConsoleWrite, FileRead, FileWrite,
-		BackupRead, BackupCreate, BackupRestore, ScheduleManage, GroupManage,
+		BackupRead, BackupCreate, BackupRestore, BackupDelete, ScheduleManage, GroupManage,
 	}},
 	{"admin", []Permission{
 		SecretReveal, SecretDeclassify, AccessManage, TokenManage, WorkspaceManage, EnvironmentManage,
 		AgentManage, ScopeManage, AuditRead, PolicyManage, GovernanceOverride,
+		DatastoreReveal, DatastoreCreate, DatastoreDestroy,
 	}},
 }
 

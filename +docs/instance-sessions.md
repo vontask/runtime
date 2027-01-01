@@ -13,6 +13,7 @@ failure, and losing one never affects a deployment. The channel that carries ses
 - [Managed files](#managed-files) - **Mandatory:** What a change to a file of the active release requires.
 - [Auditing](#auditing) - **Mandatory:** What is recorded, and when.
 - [Browser clients](#browser-clients) - **Mandatory:** Authentication, the event stream, transfers, and errors.
+- [SFTP](#sftp) - **Mandatory:** Remote file clients use the same sessions and rules.
 - [Several servers](#several-servers) - **Mandatory:** The setting that lets servers reach each other.
 
 ## Access
@@ -21,18 +22,23 @@ failure, and losing one never affects a deployment. The channel that carries ses
 | --- | --- |
 | `console.read` | Follow, read, and search output |
 | `console.write` | Send commands |
-| `file.read` | List folders, and read or download files |
-| `file.write` | Change files that the active release does not own |
+| `file.read` | List and search folders, and read or download files |
+| `file.write` | Change files that the active release does not own, including copying, fetching, and changing their mode |
 | `file.write` and `config.write` | Change files that it does own |
-| `secret.reveal`, as well as `file.read` | Read a file that Runtime wrote variables into |
+| `secret.reveal`, as well as `file.read` | Read a file that Runtime wrote variables into, or search its content |
+| `secret.reveal`, as well as `file.write` | Copy a file that Runtime wrote variables into, or change its mode |
 
 Permissions apply at the application and environment of the instance. None of them implies another, so a custom role can
 delegate the console or the files alone. The built-in `operator` role has all four console and file permissions.
 
+[Protected paths](#protected-paths) restrict these permissions further. Whoever has `secret.reveal` where a rule is
+defined is free of that rule. Opening a rendered file needs the permission at the instance as well.
+
 The server repeats authentication, the permission check, and the check of the instance's placement every five seconds
 while a session lasts, and within about half a second of an event in the workspace. A session therefore ends soon after
 a sign-out, the revocation or expiry of a token, the loss of a grant or membership, or the instance's removal or move. A
-console stream lasts at most 12 hours, a transfer, archive, or deletion 6 hours, and any other request one minute.
+console stream lasts at most 12 hours, a transfer, archive, copy, or deletion 6 hours, and any other request one
+minute.
 
 One person can have 16 sessions through each server. An agent serves 64 at once and 16 for each instance. Each server
 also bounds the memory of all its sessions together, as `agent-protocol.md` describes. Beyond any of these limits, a
@@ -64,10 +70,8 @@ application may or may not have received the command, so nothing repeats it auto
 
 ## Files
 
-The server checks protected paths before dispatch. The agent uses `Tree.Check` on both ends of an operation and on
-archive entries. Recursive operations also check for protected descendants. Listings omit restricted names. When
-restrictions apply, the agent refuses content through multiply linked files because another name may be protected.
-Search, copy and SFTP must use the same checks before returning names or opening content.
+[Protected paths](#protected-paths) apply to every operation below, on both of its ends and to everything beneath a
+folder.
 
 For a rendered file the listing supplies `[redacted]` as its preview when the caller lacks access. Reading the bytes
 requires `secret.reveal` on the application and at every secret origin in the observed and desired releases. A live
@@ -89,9 +93,58 @@ managed or rendered if anything inside it is.
   capability.
 - **Text.** Reading and writing text is limited to 1 MiB of UTF-8. Writing accepts the digest of the version that was
   read as `expected`, and fails with `file_changed` if somebody else has changed the file since.
+- **Copying.** A file or folder can be copied within the same place, the live directory or one volume. Nothing is copied
+  between them. Links are never followed: a link or special file at the source or inside a copied folder is refused
+  with `path_linked` or `path_special`, and a temporary copy that already began is deleted. A folder cannot be copied
+  into itself or one of its descendants (`path_invalid`). The copy is written under a temporary name beside the target
+  and renamed into place only when it is complete, so a failure, a refusal, or a cancellation leaves no partial
+  destination and keeps what the target held before. Replacing an existing regular file with a copy of a regular file
+  needs `replace`; without it, or for any other collision, the request fails with `file_exists`. A file or folder whose
+  path may hold a secret needs `secret.reveal`, because the copy would leave that protection behind
+  (`secret_protected`). Copying a file that a release owns, or into a path it owns, is a managed change and follows
+  the rules below. The copy is bounded by the operator's archive limits: at most `RUNTIME_ARCHIVE_ENTRIES` entries and
+  `RUNTIME_ARCHIVE_BYTES` bytes (50,000 and 16 GiB by default), and by the free space of the disk. Exceeding them fails
+  with `file_too_large` or `insufficient_space`. If a source file changes or is replaced while it is being copied, the
+  request fails with `file_changed` and nothing is left at the target.
+- **Mode.** The permission bits of one file or folder can be set to a value between `000` and `777`, applying the
+  owner, group, and other bits on systems that have them; on Windows only the read-only bit is meaningful. Special bits,
+  links, special files, and changing the live directory or a volume root itself are refused. Ownership is not changed:
+  new files and folders belong to the folder that contains them, as they do for every other change. Changing the mode
+  of a file or folder that a release owns is a managed change and follows the rules below. A file whose path may hold
+  a secret needs `secret.reveal`, because its mode is part of its protection. A refusal or a failed change leaves the
+  previous mode.
+- **Search.** A search walks a folder and returns entries that match at least one filter: a substring of the name, a
+  substring of a line of a regular file's content, the kind (`file` or `folder`), size bounds, modification time
+  bounds, and whether the entry is managed, rendered, or drifted. Text filters ignore letter case. Content search
+  examines at most the first 1 MiB of each file and returns up to three matching lines per file; a larger file is
+  searched only in that prefix. The search is bounded to 5,000 entries visited, 200 results (50 by default), 32 MiB of
+  content read in total, and 10 seconds. When one of these bounds stops it before the whole folder was examined, it
+  returns what it found with `truncated`, and `scanned` and `skipped` say how much was examined and left out. Entries
+  that vanish while it runs are ignored. It never follows links and never reads links or special files. Without
+  `secret.reveal`, a file that may hold a secret is not searched for content and cannot match a content filter; name
+  and metadata filters still see its listing details, with `rendered` set. Cancelling the request or ending the session
+  stops the search on the agent and returns no results.
 - **Transfers.** `file-transfers.md` defines uploads and downloads that resume, are always verified, and follow limits
   set by the operator. The dashboard and the CLI use them. They keep the rules of this guide for paths, permissions,
   managed files, and placement.
+- **Remote fetch.** An HTTP or HTTPS address can be downloaded directly into a file or folder of the live directory or a
+  volume. The agent connects to the source, so the content never passes through the control plane. Only `http` and
+  `https` are accepted; `file`, `data`, `ftp`, and other schemes, and addresses with a user or password, are refused.
+  Environment proxies are ignored. Loopback, private, link-local, carrier-grade NAT, multicast, unspecified,
+  documentation, and other reserved addresses are refused, as are IPv4-mapped and zoned IPv6 addresses, both as
+  literals and after name resolution. Every redirect, of which at most five are followed, is checked again, and the
+  client dials only the addresses it validated so a changed DNS answer cannot reach another address. The destination
+  may be a file path, an existing folder, or a folder with a trailing slash; a folder takes the last segment of the
+  address path, decoded, as the file name, and an empty path selects the root of the live directory or volume. The
+  address must name a usable file when a folder is selected. Only a 2xx answer is accepted. Content is staged under a
+  temporary name beside the destination with the free-space headroom and the operator's upload size limit,
+  `RUNTIME_TRANSFER_LIMIT_BYTES`, and its SHA-256 digest and size are computed as it arrives; when the request names a
+  `digest`, different content fails with `file_changed`. The staged file is renamed into place only when complete,
+  under the same replacement, managed-change, permission, hold, moving, and deployment-lock rules as an upload. A
+  failure, refusal, or cancellation deletes the temporary file and leaves the previous destination. A file that
+  happens to be an archive is stored as it arrives and is never extracted; use the archive operation to unpack it.
+  Dialling allows 10 seconds, a response header 30 seconds, each read or write 60 seconds of inactivity, and the
+  request shares the 6-hour session limit. Concurrent fetches count against the session limits.
 - **Content in one request.** `GET` and `PUT /files/content` remain for agents without the capability `transfers`, and
   for small files. An upload follows the operator's limit as well. Its content is written under a temporary name and
   takes its real one only once all of it has arrived and matches the digest, if one was given. An interrupted request
@@ -107,6 +160,72 @@ managed or rendered if anything inside it is.
   place. If something else holds the instance for more than five seconds, the change fails with `instance_busy`. A
   change and a promotion therefore never overlap, and ownership is checked again at that moment.
 
+## Protected paths
+
+A protected path holds data that people with `file.read` or `file.write` may still not see or change. Two sources add
+rules. All of them apply together, so a path is refused if any rule that binds the caller covers it.
+
+- **Template rules** come from the template version that the published configuration of the instance's application
+  pins. A template lists explicit `protected` patterns, as `application-templates.md` describes. The `settings` paths
+  and the declared volumes of its workload are protected as well, because they hold the data that it operates on.
+  Changing the pin in a draft changes these rules only once the draft is published.
+- **Protected policies** belong to the workspace root, a group, or an application, and can be limited to an environment
+  or to one instance. They cover what lives beneath their scope, and the instances that its groups include for as long
+  as they include them. `change-governance.md` defines how they are changed. Editing a template or a draft never
+  affects them.
+
+Whoever has `secret.reveal` at the place where a rule is defined is free of it. For a template rule that is the
+application and environment of the instance. Somebody who administers one application is therefore free of its rules, but
+not of those of the workspace or a group above it.
+
+A rule applies to the live directory (an empty volume), to one volume by name, or to both the live directory and every
+volume (`*`), which is the default of a policy. Its path is relative and uses forward slashes. `.` protects the whole
+place. In one path segment, `*` matches any run of characters,
+including a leading dot, and `?` matches one character. `**`, character classes, braces, escapes, absolute paths, `..`,
+empty segments, backslashes, control characters, trailing dots or spaces, and the reserved `.runtime` name are refused.
+A rule protects its path and everything beneath it. Matching folds letter case, Unicode normalization form, and
+backslash separators, so a case or Unicode alias, or a Windows separator, cannot reach protected data by another
+spelling. On Windows, the agent also refuses short names such as `SECRET~1` and alternate data streams while rules
+apply, because either can name a protected file.
+
+Every file operation enforces protection: listing and stat, text reads, downloads, uploads and writes, folder creation,
+moves, deletions, copies, mode changes, compression, extraction, and search, including the same operations through
+file transfers and SFTP. A request that names a protected path, or a folder that contains one where the operation would
+read or replace its contents, fails with `path_protected` (403). The error names the path and the source of the rule in
+its message and details; it never contains file content or a secret value.
+
+- **Listings** of a folder omit entries that are protected from the caller. Whoever is free of the rule sees them with
+  `protected` set.
+- **Search** omits protected entries and counts them as skipped. A search rooted at a protected path is refused.
+- **Copy, move, delete, compression and extraction** refuse a protected source, target, or folder containing protected
+  data as a whole, leaving no partial archive, copy, or extraction behind. Extraction also refuses an archive whose
+  members would land on a protected path.
+- **Managed files** still follow `managed` and governance rules. Protection is an additional restriction, not a
+  replacement: `managed` does not open a protected file, and whoever is free of the rule still follows the rules for
+  managed files.
+- **Rendered files.** Being free of a rule does not open a rendered file by itself. That needs `secret.reveal` at every
+  secret origin, as [Files](#files) describes, and is refused with `secret_protected` instead.
+- **Loop and discovery** apply the same rules to the content that they have collected, and so do requests to upload a
+  live file as an asset.
+
+The server resolves the rules for every request and checks them before it asks the agent. The agent checks them again with
+the rules carried in the session, and checks every path that it finds locally. An agent that does not advertise
+`files.protected` cannot do that, so a request to it fails with `unsupported` if any rule binds the caller. The agent
+never follows symbolic links or creates them. While rules apply, it also refuses files with several hard links, because
+another name of the same file may be protected. The console is
+not a file API: a console command is executed by the application process, which can already read its own files.
+`console.write` therefore remains a privileged permission, and protection cannot limit what an application does to its
+own data. Deployments, promotions, installations, upgrades, backups, restores, relocation, and system reconciliation
+operate as Runtime rather than through a person's file session and are not blocked; a backup can therefore contain
+protected data, and `backup.read` or `backup.restore` grants access to it.
+
+`GET /instances/{instanceId}/protected-paths` lists the rules that cover an instance, what defines each of them, and
+whether the caller is free of it. The CLI shows the same with `runtime instance protected-paths`, and the dashboard on
+the instance's **Files** page. A change takes effect for new requests immediately. Consoles are not affected, but a file
+session or transfer in progress ends with `path_protected` when the rules that bind its author change.
+
+A clone receives the protected policies that are limited to the instance it is copied from, as policies of its own.
+
 ## Managed files
 
 A change to a file of the active release reaches the application without a draft, a release, or a deployment. It must
@@ -116,9 +235,9 @@ not become a way around the rules that apply to those, so:
   what it means.
 - The person needs `config.write` as well as `file.write`.
 - The request fails with `approval_required` if the deployment policy, or a publication policy that covers the path,
-  asks for an approval. Moving, deleting, or unpacking can affect files that the request does not name, so every
-  publication policy counts for them, whatever its path pattern. An approval cannot be given for a live change. The way
-  forward is to publish the change and deploy it.
+  asks for an approval. Copying, moving, deleting, or unpacking can affect files that the request does not name, so
+  every publication policy counts for them, whatever its path pattern. An approval cannot be given for a live change.
+  The way forward is to publish the change and deploy it.
 - The file is reported as drifted at once. The next deployment backs it up and replaces it, as `deployment-integrity.md`
   describes.
 
@@ -135,8 +254,9 @@ possible. Each one names the person, the instance, and the session or transfer.
 | `console.history_read` | Before output is returned, with whether it was a search. The search text is not recorded |
 | `console.command_sent` | Before the agent receives the command. The text is never recorded, because it may hold a secret |
 | `file.read`, `file.downloaded` | Before content is returned, with the path, size, and whether it was rendered |
-| `file.change_requested` | Before the agent receives a change, with its paths and the policies that allowed it. For an upload as a transfer, when it begins |
-| `file.written`, `file.uploaded`, `file.folder_created`, `file.moved`, `file.deleted`, `file.compressed`, `file.extracted` | After the change |
+| `file.searched` | Before results of a search are returned, with the root path, whether content was searched, the filters used, the limit, and the number of matches. The search text is not recorded |
+| `file.change_requested` | Before the agent receives a change, with its paths and the policies that allowed it. For an upload as a transfer, when it begins. For a fetch, the source is recorded only as its scheme and host, never its path or query |
+| `file.written`, `file.uploaded`, `file.folder_created`, `file.moved`, `file.deleted`, `file.compressed`, `file.extracted`, `file.copied`, `file.fetched`, `file.mode_changed` | After the change |
 
 A change whose connection was lost leaves the request without a result. The agent journals every change it makes as
 `instance.file_changed` with the same session, so the outcome reaches the log once it reconnects. Listings are recorded
@@ -176,7 +296,8 @@ A comment arrives every 15 seconds while there is no output. A client should rec
 **Sending a command.** `POST /console/commands` answers `204` once the application's input has accepted the line. Its
 effect, if any, appears in the stream.
 
-**Files.** The other endpoints are ordinary requests that answer with JSON. Begin an upload or a download with
+**Files.** The other endpoints are ordinary requests that answer with JSON. A remote fetch is `POST /files/fetch` with
+an address and destination, and reports the result as a change. Begin an upload or a download with
 `POST /files/transfers`. For a download, wait until the transfer has a `partSize`, and then link to its content on the
 same origin. It is always an attachment, so a file is never displayed on Runtime's origin. If an agent is too old, the
 request fails with `transfer_unsupported`. Then link to `GET /files/content?path=…` instead, and upload with a `PUT` to
@@ -191,13 +312,28 @@ can calculate one.
 | `channel_elsewhere` | 503 | Another server holds the channel and has no address. See [several servers](#several-servers) |
 | `session_lost` | 503 | The connection failed. A change may have been made, so check before repeating it |
 | `instance_busy` | 409 | A deployment or another change holds the instance. Trying again later may succeed |
+| `instance_moving` | 409 | A relocation has quiesced the instance for its final incremental pass. Try again after the move finishes or is cancelled |
 | `instance_unplaced`, `not_deployed`, `instance_stopped` | 409 | There is nothing to connect to yet, or the application is not running |
 | `unsupported` | 409 | The instance's provider cannot do this |
 | `path_managed` | 409 | Explain what `managed` means, then ask |
 | `approval_required` | 403 | A policy forbids changing this file directly |
-| `file_exists`, `file_changed` | 409 | Ask before replacing the file |
+| `file_exists`, `file_changed` | 409 | Ask before replacing the file, or check what changed before repeating a copy or search |
+| `mode_invalid` | 422 | The requested mode is not between `000` and `777` |
+| `path_protected` | 403 | A template or a protected policy covers this path |
 | `secret_protected` | 403 | The file may contain secrets, and the person may not reveal them |
+| `url_invalid`, `url_scheme`, `url_credentials` | 422 | The address is malformed, is not HTTP or HTTPS, or contains a user or password |
+| `address_forbidden` | 422 | The address is private, local, reserved, or mapped |
+| `redirect_limit` | 422 | The source redirects more than five times |
+| `fetch_failed` | 502 | The source refused the request, answered with an error, or could not be reached |
+| `fetch_timeout` | 504 | The source did not answer, or stopped sending, within its time limit |
 | `session_limit` | 429 | Too many sessions are open |
+
+## SFTP
+
+People and their ordinary SSH file clients may work with live files and volumes over SFTP, using Runtime identities,
+personal SSH keys, and the same permissions, managed-file rules, and audit records as the browser. SFTP is disabled by
+default and is never used inside Runtime. [sftp.md](sftp.md) defines its listener, sign-in, path namespace, supported
+operations, rechecks, limits, and records.
 
 ## Several servers
 

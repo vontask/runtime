@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/vontask/runtime/internal/protocol"
@@ -55,6 +56,9 @@ type journal struct {
 	directory string
 
 	store Store
+
+	// mutex serialises replacement and listing, because Windows refuses to rename a file that is being read.
+	mutex sync.Mutex
 }
 
 func (journal *journal) path(transfer protocol.Transfer) string {
@@ -63,6 +67,10 @@ func (journal *journal) path(transfer protocol.Transfer) string {
 
 // load returns the record of an earlier attempt, or an empty one. A damaged record only costs the work it described.
 func (journal *journal) load(transfer protocol.Transfer) *record {
+	journal.mutex.Lock()
+
+	defer journal.mutex.Unlock()
+
 	found := &record{}
 
 	if journal.store.Read(journal.path(transfer), found) != nil || !continues(found.Transfer, transfer) {
@@ -87,6 +95,10 @@ func continues(earlier protocol.Transfer, current protocol.Transfer) bool {
 }
 
 func (journal *journal) save(record *record) error {
+	journal.mutex.Lock()
+
+	defer journal.mutex.Unlock()
+
 	record.Touched = time.Now()
 
 	if err := journal.store.Write(journal.path(record.Transfer), record); err != nil {
@@ -97,6 +109,10 @@ func (journal *journal) save(record *record) error {
 }
 
 func (journal *journal) forget(transfer protocol.Transfer) error {
+	journal.mutex.Lock()
+
+	defer journal.mutex.Unlock()
+
 	if err := os.Remove(journal.path(transfer)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("remove record of transfer: %w", err)
 	}
@@ -106,6 +122,10 @@ func (journal *journal) forget(transfer protocol.Transfer) error {
 
 // list returns every record that can be read, and removes the others.
 func (journal *journal) list() ([]*record, error) {
+	journal.mutex.Lock()
+
+	defer journal.mutex.Unlock()
+
 	entries, err := os.ReadDir(journal.directory)
 
 	if err != nil {

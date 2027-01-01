@@ -19,8 +19,10 @@ Authentication, permission, configuration, asset, retention, secret, policy, pro
 reconciliation, operation, agent, webhook, and audit-setting changes are recorded with an outcome of `succeeded`,
 `failed`, or `denied`. Reading a secret value or exporting the audit log is also recorded, and so are console sessions,
 commands, and access to live files, as `instance-sessions.md` defines. Storing or deleting the access to an image
-registry is recorded with its host, and deleting the data of a removed instance with the names of the volumes. A volume
-that an instance takes over is recorded with both instances, and the versions and imports of a template with their
+registry is recorded with its host, and deleting the data of a removed instance with the names of the volumes.
+A file request that a [protected path](instance-sessions.md#protected-paths) refuses is recorded as a denied file action
+with `path_protected`. A policy that a clone receives is recorded as `policy.created` and names the instance it was
+copied from. A volume that an instance takes over is recorded with both instances, and the versions and imports of a template with their
 digest. A transfer is recorded when it begins, is paused or resumed, and ends, as `file-transfers.md` defines, and an
 import from DVC when it begins and ends. Archiving, restoring, and deleting a scope are each one record with its path
 and the number of scopes covered. Requesting a search for unmanaged files, and importing, dismissing, or reading one of

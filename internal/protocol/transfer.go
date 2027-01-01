@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"strings"
+
+	"github.com/vontask/runtime/internal/protection"
 )
 
 // PathTransfers is below which agents claim, report, and relay transfers of large files.
@@ -106,7 +108,7 @@ type TransferFile struct {
 	// Reveal allows a file that may hold a secret to be read, and Managed allows an owned file to be replaced.
 	Reveal bool `json:"reveal,omitempty"`
 
-	Protected Protection `json:"protected,omitempty"`
+	Protected []protection.Rule `json:"protected,omitempty"`
 
 	Managed bool `json:"managed,omitempty"`
 
@@ -125,6 +127,24 @@ type TransferFile struct {
 	Entries int `json:"entries,omitempty"`
 
 	Bytes int64 `json:"bytes,omitempty"`
+
+	// ManifestOf names the archive transfer whose file list this transfer reads on the agent.
+	ManifestOf string `json:"manifestOf,omitempty"`
+
+	// Exclude lists paths left out of a backup archive.
+	Exclude []string `json:"exclude,omitempty"`
+
+	// Volumes selects the persistent volumes that a backup includes. Empty includes every volume of the instance.
+	Volumes []string `json:"volumes,omitempty"`
+
+	// TreeID names the whole multi-pass tree job that several transfers share. An empty value uses the transfer ID.
+	TreeID string `json:"treeId,omitempty"`
+
+	// TreePass is initial or final for a relocation, or copy for a clone or a complete one-pass tree.
+	TreePass string `json:"treePass,omitempty"`
+
+	// TreeCommit says whether the destination may place the verified result into the live instance paths.
+	TreeCommit bool `json:"treeCommit,omitempty"`
 }
 
 // TransferSpan is a run of received bytes.
@@ -204,6 +224,13 @@ type TransferResult struct {
 	Code string `json:"code,omitempty"`
 
 	Digest string `json:"digest,omitempty"`
+
+	// ListDigest, Entries, and Bytes describe the verified tree manifest of a tree transfer.
+	ListDigest string `json:"listDigest,omitempty"`
+
+	Entries int64 `json:"entries,omitempty"`
+
+	Bytes int64 `json:"bytes,omitempty"`
 }
 
 // FormatDigest returns the value of HeaderDigest for a SHA-256 digest in hexadecimal.

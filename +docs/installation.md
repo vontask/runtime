@@ -1,0 +1,205 @@
+# Self-Hosted Installation, Backup, and Recovery
+
+Runtime is pre-release software. This guide describes a single self-hosted control plane for evaluation and recovery
+drills, not a production deployment. Use it to install the server and an agent, protect the installation's database,
+storage, and keys, and practise a recovery before trusting it with data.
+
+## Before you begin
+
+You need:
+
+- a Linux host with Docker Engine and Docker Compose v2;
+- a DNS name and a TLS reverse proxy in front of the server, such as Caddy, nginx, or Traefik;
+- a PostgreSQL password that contains no URL-reserved characters (`@`, `:`, `/`, `?`, `#`, `%`);
+- a base64 master key and a setup token generated on the host;
+- for an agent that runs Docker workloads, access to the Docker socket and permission to manage the files that
+  containers create.
+
+The example in [`deploy/compose.yaml`](../deploy/compose.yaml) runs PostgreSQL, the server, and optionally an agent.
+The server listens on `127.0.0.1:8080` inside the Compose network and publishes that port only on the host's loopback
+address. Terminate TLS at the reverse proxy and point it at `127.0.0.1:8080`.
+
+## Install
+
+Create the master key and keep a copy somewhere other than the database and the asset directory. Without the key,
+stored secrets cannot be decrypted and older versions of them cannot be recovered.
+
+```sh
+openssl rand -base64 32 > master.key
+chmod 0444 master.key
+```
+
+Set the installation values in a local `.env` or your deployment environment. The version must name a published
+pre-release; no `latest` image is published.
+
+```sh
+export RUNTIME_VERSION=v0.1.0-alpha.1
+export RUNTIME_PUBLIC_URL=https://runtime.example.com
+export RUNTIME_DATABASE_PASSWORD='replace-with-a-safe-password'
+export RUNTIME_SETUP_TOKEN="$(openssl rand -hex 24)"
+export RUNTIME_MASTER_KEY_PATH="$PWD/master.key"
+export RUNTIME_TRUSTED_PROXIES=127.0.0.1
+```
+
+Start the control plane. The server applies its embedded database migrations on startup. The first request to the
+dashboard opens setup, which needs `RUNTIME_SETUP_TOKEN`.
+
+```sh
+docker compose -f deploy/compose.yaml up --detach
+```
+
+Configure the reverse proxy to forward HTTPS traffic to `127.0.0.1:8080`. Set `RUNTIME_TRUSTED_PROXIES` to the
+address ranges from which the proxy connects to the server; otherwise every caller appears to share the proxy's address
+and sign-in limits and address restrictions cannot distinguish them. Follow [account-access.md](account-access.md) for
+proxy and sign-in settings.
+
+The server stores assets in the `assets` volume by default. For S3-compatible storage, set the `RUNTIME_ASSET_S3_*`
+settings described in [asset-storage.md](asset-storage.md). Storage location changes are accepted explicitly with
+`runtime storage accept`; a moved or replaced profile is not adopted silently.
+
+## Add an agent
+
+Create an enrolment token in the dashboard or with the CLI after setup. An enrolment token is single-use and is needed
+only until the agent has enrolled.
+
+```sh
+docker compose -f deploy/compose.yaml --profile agent up --detach \
+  --env-file .env
+```
+
+Set these environment variables for the agent:
+
+| Variable | Purpose |
+| --- | --- |
+| `RUNTIME_SERVER_URL` | The control plane address the agent calls, normally the public HTTPS URL |
+| `RUNTIME_ENROLMENT_TOKEN` | The single-use token created for this agent |
+| `RUNTIME_AGENT_NAME` | A name that distinguishes the machine |
+| `RUNTIME_DATA_DIRECTORY` | The agent's persistent data directory; mount it outside the container |
+| `RUNTIME_CAPACITY_MEMORY_BYTES`, `RUNTIME_CAPACITY_CPU_MILLIS` | Optional advertised capacity; zero detects it |
+| `RUNTIME_PROVIDERS` | Optional provider list, such as `docker,files` or a panel provider |
+| `RUNTIME_AGENT_LABELS` | Optional placement labels, such as `region=au,disk=ssd` |
+
+Agents make outbound connections only. They do not need an inbound firewall rule for normal deployment, console,
+file, backup, or transfer work. A Docker agent controls the host's container engine through `/var/run/docker.sock`,
+which is equivalent to root access on that machine. Keep the Docker socket and the agent's data directory out of reach
+of containers and users that should not manage the host.
+
+Panel providers are configured from the agent's environment as [panel-providers.md](panel-providers.md) describes.
+They are separate from the `docker` provider and can be enabled alongside it.
+
+## Backups
+
+There are two different backups to protect:
+
+1. **The control plane.** PostgreSQL, the asset store, and the master key together hold configuration, releases,
+   audit history, stored secrets, and the objects releases refer to. Back them up as a related set. A database backup
+   without the asset store loses release content; a database backup without the master key loses encrypted secrets.
+2. **Application data.** Runtime's backup capability archives an instance's data on its agent and stores verified
+   archives in the `backups` storage purpose. It is not a substitute for a control-plane backup.
+
+### Back up the control plane
+
+Stop the server briefly to get a consistent set, or use PostgreSQL's online backup tools if you understand their
+consistency requirements. For a small self-hosted installation, a stopped copy is simple and easy to verify.
+
+```sh
+docker compose -f deploy/compose.yaml stop server agent
+docker compose -f deploy/compose.yaml exec -T postgres \
+  pg_dump -U runtime -Fc runtime > runtime-control-$(date +%Y%m%dT%H%M%S).dump
+docker run --rm -v vontask-runtime_assets:/source:ro -v "$PWD":/backup alpine \
+  tar -czf /backup/runtime-assets-$(date +%Y%m%dT%H%M%S).tar.gz -C /source .
+cp master.key runtime-master-$(date +%Y%m%dT%H%M%S).key
+docker compose -f deploy/compose.yaml start server agent
+```
+
+Keep the key file separate from the database dump, for example in a password manager or offline encrypted storage.
+The Compose project name is `vontask-runtime`; adjust the volume name if you set a different project name. If you use an
+S3-compatible asset profile or a backups storage profile, back up the bucket and its credentials with the same care.
+
+### Back up an instance
+
+Create a backup through the dashboard, CLI, or API. A backup is a verified archive and a file list; a policy can hold
+its retention and protection. The CLI examples are:
+
+```sh
+runtime backup create <instance-id> --label before-upgrade
+runtime backup list --instance <instance-id>
+runtime backup show <backup-id>
+runtime backup protect <backup-id>
+```
+
+Use `runtime backup policies list` to inspect retention. A protected backup is never removed by retention or ordinary
+deletion; clear protection deliberately before deleting it. The complete contract, including batches and exemptions,
+is in [backups.md](backups.md).
+
+## Restore and recovery
+
+### Recover the control plane
+
+The order matters because the server validates references between rows and objects. On a replacement host:
+
+1. Stop the server and any agents that should not act while the control plane is down.
+2. Restore PostgreSQL into a fresh database before starting the server.
+
+   ```sh
+   docker compose -f deploy/compose.yaml up --detach postgres
+   docker compose -f deploy/compose.yaml exec -T postgres \
+     pg_restore -U runtime -d runtime --clean --if-exists < runtime-control-....dump
+   ```
+
+3. Restore the asset directory into the assets volume, or point the server at the S3-compatible profile that still
+   holds the objects.
+
+   ```sh
+   docker run --rm -v vontask-runtime_assets:/target -v "$PWD":/backup alpine \
+     tar -xzf /backup/runtime-assets-....tar.gz -C /target
+   ```
+
+4. Put the same master key at `RUNTIME_MASTER_KEY_PATH` and set the same `RUNTIME_PUBLIC_URL`. A different URL changes
+   links and sign-in behaviour; review [account-access.md](account-access.md) before changing it.
+5. Start the server, sign in, and check audit verification, storage checks, agents, and a release before allowing
+   agents to act. If storage moved, use `runtime storage accept` only after confirming the move is the one you intend.
+
+Agents may keep running when the control plane is unavailable; reconnect them after recovery and check their reports
+before starting new operations. Loss of the master key is not recoverable from the database: restore the key from
+your separate copy.
+
+### Restore an instance
+
+Request a restore from a backup to the same instance or another compatible instance. The server stages the archive on
+the target agent, stops the application when the operation needs to, verifies the archive and manifest, swaps the data
+aside, and keeps the replaced directory until a person accepts the restore. Check the restored application before
+running `runtime backup accept <restore-id>`; accepting removes the replaced data. A failed or cancelled restore before
+the swap leaves the live data untouched. See [backups.md](backups.md) for the full sequence.
+
+### Recover a failed release or lost machine
+
+Use a release rollback or redeploy for a failed application release. For a lost agent, enrol a replacement machine,
+place the instance there, and restore its latest backup. An instance relocation requires the source machine; if it is
+gone, do not guess at retained data. Record the loss, check the audit history, restore from backup where possible, and
+keep the old agent's credentials revoked.
+
+## Upgrade
+
+Before upgrading, take a control-plane backup and confirm the master key and asset store are recoverable. Change
+`RUNTIME_VERSION` to the next published pre-release and recreate the server and agents:
+
+```sh
+docker compose -f deploy/compose.yaml pull
+docker compose -f deploy/compose.yaml up --detach
+```
+
+The server runs forward migrations at startup. Rolling upgrades across several control-plane replicas are not yet
+supported; keep one server during an upgrade. Never edit an applied migration or move a published tag. If an upgrade
+fails, restore the prior version and its matching database backup; do not run an older server against a newer schema.
+
+## Operator checklist
+
+- Keep `master.key` separate from database and asset backups.
+- Put TLS in front of the server and set trusted proxies.
+- Back up database, assets, and storage credentials on a schedule, and test a restore.
+- Use backup policies and protection for important instances, and verify a restore on a non-critical instance.
+- Restrict the Docker socket and agent data directory to trusted administrators.
+- Configure audit delivery if records must survive loss of the server.
+- Monitor server and agent metrics on a separate address as [telemetry-metrics.md](telemetry-metrics.md) describes.
+- Treat this software as pre-release: interfaces and stored data may change without migration.

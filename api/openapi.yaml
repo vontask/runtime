@@ -35,7 +35,10 @@ tags:
   - name: discovery
   - name: governance
   - name: loop
+  - name: quotas
   - name: history
+  - name: datastores
+  - name: imports
 
 paths:
   /version:
@@ -305,6 +308,48 @@ paths:
         Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
       responses:
         '201': {description: New codes, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryCodes'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me/ssh-keys:
+    get:
+      operationId: listSshKeys
+      tags: [identity]
+      summary: List the SSH public keys that can sign in to SFTP as the signed-in user.
+      description: >-
+        Only a signed-in user may read this. An API token cannot manage how its owner signs in.
+      responses:
+        '200': {description: SSH keys, content: {application/json: {schema: {$ref: '#/components/schemas/SshKeyList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createSshKey
+      x-audit: ssh_key.created
+      tags: [identity]
+      summary: Add an SSH public key for SFTP.
+      description: >-
+        Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates,
+        DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15
+        minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a
+        second-factor challenge.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SshKeyCreate'}}}
+      responses:
+        '201': {description: Key added, content: {application/json: {schema: {$ref: '#/components/schemas/SshKey'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me/ssh-keys/{sshKeyId}:
+    parameters:
+      - {name: sshKeyId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: deleteSshKey
+      x-audit: ssh_key.deleted
+      tags: [identity]
+      summary: Remove one of the signed-in user's SSH keys.
+      description: >-
+        The key stops authenticating at once, including for sessions that are already open. Fails with
+        `fresh_sign_in_required` when the session is more than 15 minutes old.
+      responses:
+        '204': {description: Removed}
         default: {$ref: '#/components/responses/Error'}
 
   /me/identities:
@@ -1539,6 +1584,229 @@ paths:
         '200': {$ref: '#/components/responses/Content'}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/datastores:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listDatastores
+      tags: [datastores]
+      summary: List the datastores whose registry entry the caller may use.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/ScopeFilter'
+      responses:
+        '200': {description: Datastores, content: {application/json: {schema: {$ref: '#/components/schemas/DatastorePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createDatastore
+      x-audit: datastore.created
+      tags: [datastores]
+      summary: Register a datastore without provisioning it.
+      description: Needs `datastore.create` and a recent sign-in. The datastore can be of any engine and stays unmanaged until a driver acts on it.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreCreate'}}}
+      responses:
+        '201': {description: Datastore, content: {application/json: {schema: {$ref: '#/components/schemas/Datastore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+    get:
+      operationId: getDatastore
+      tags: [datastores]
+      summary: Read a datastore's registry entry.
+      responses:
+        '200': {description: Datastore, content: {application/json: {schema: {$ref: '#/components/schemas/Datastore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateDatastore
+      x-audit: datastore.updated
+      tags: [datastores]
+      summary: Change a datastore's registry entry or availability scopes.
+      description: Needs `datastore.create` and a recent sign-in.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreUpdate'}}}
+      responses:
+        '200': {description: Datastore, content: {application/json: {schema: {$ref: '#/components/schemas/Datastore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteDatastore
+      x-audit: datastore.deleted
+      tags: [datastores]
+      summary: Remove a datastore from the registry.
+      description: Needs `datastore.destroy` and a recent sign-in, and fails with `datastore_in_use` while any binding uses it.
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/outputs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+    get:
+      operationId: listDatastoreOutputs
+      tags: [datastores]
+      summary: List a datastore's named outputs without revealing secret values.
+      responses:
+        '200': {description: Outputs, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutputList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+      - $ref: '#/components/parameters/DatastoreOutputPath'
+    put:
+      operationId: putDatastoreOutput
+      x-audit: datastore.output_set
+      tags: [datastores]
+      summary: Create an output or replace its value with a new version.
+      description: Needs `datastore.create` and a recent sign-in. Secret values are encrypted and never returned.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutputPut'}}}
+      responses:
+        '200': {description: Output, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutput'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/reveal:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+      - $ref: '#/components/parameters/DatastoreOutputPath'
+    post:
+      operationId: revealDatastoreOutput
+      x-audit: datastore.output_revealed
+      tags: [datastores]
+      summary: Reveal an output's current value.
+      description: 'Needs `datastore.reveal` and a recent sign-in. The value is audited and sent with `Cache-Control: no-store`.'
+      responses:
+        '200': {description: Value, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutputRevealed'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/outputs/{outputName}/rotate:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+      - $ref: '#/components/parameters/DatastoreOutputPath'
+    post:
+      operationId: rotateDatastoreOutput
+      x-audit: datastore.output_rotated
+      tags: [datastores]
+      summary: Add a new value version while bindings keep the version they pinned.
+      description: Needs `datastore.create` and a recent sign-in. Existing bindings keep working with the earlier version until they are updated.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutputRotate'}}}
+      responses:
+        '200': {description: Output, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOutput'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/usage:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+    get:
+      operationId: getDatastoreUsage
+      tags: [datastores]
+      summary: List every binding that uses a datastore, with the versions it pinned.
+      responses:
+        '200': {description: Usage, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreUsage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/bindings:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+    get:
+      operationId: listDatastoreBindings
+      tags: [datastores]
+      summary: List a datastore's bindings.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Bindings, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBindingPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createDatastoreBinding
+      x-audit: datastore.binding_created
+      tags: [datastores]
+      summary: Bind a datastore's outputs to variables or files at a scope.
+      description: Needs `datastore.use` and `config.write` at the target scope. Bindings apply to the target scope and everything beneath it.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBindingCreate'}}}
+      responses:
+        '201': {description: Binding, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBinding'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/bindings/{bindingId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+      - $ref: '#/components/parameters/DatastoreBindingPath'
+    get:
+      operationId: getDatastoreBinding
+      tags: [datastores]
+      summary: Read a binding and its pinned items.
+      responses:
+        '200': {description: Binding, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBinding'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateDatastoreBinding
+      x-audit: datastore.binding_updated
+      tags: [datastores]
+      summary: Replace a binding's items, pinning the current output versions.
+      description: Needs `datastore.use` and `config.write` at the target scope.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBindingUpdate'}}}
+      responses:
+        '200': {description: Binding, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreBinding'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteDatastoreBinding
+      x-audit: datastore.binding_deleted
+      tags: [datastores]
+      summary: Remove a binding.
+      description: Needs `datastore.use` and `config.write` at the binding's scope.
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/datastores/{datastoreId}/operations:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DatastorePath'
+    get:
+      operationId: listDatastoreOperations
+      tags: [datastores]
+      summary: List recorded driver operations without credentials.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Operations, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOperationPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createDatastoreOperation
+      x-audit: datastore.operation_completed
+      tags: [datastores]
+      summary: Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
+      description: Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOperationCreate'}}}
+      responses:
+        '201': {description: Operation, content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOperation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/templates:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -1614,6 +1882,20 @@ paths:
       description: Frees its name. Applications that pin one of its versions keep it, and no other can start to use it.
       responses:
         '204': {description: Archived}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/templates/{templateId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TemplatePath'
+    post:
+      operationId: restoreTemplate
+      x-audit: template.restored
+      tags: [templates]
+      summary: Restore an archived template.
+      description: Makes the template available again. Fails with name_taken when another template at its scope now has its name.
+      responses:
+        '200': {description: Template, content: {application/json: {schema: {$ref: '#/components/schemas/Template'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/templates/{templateId}/versions:
@@ -2559,6 +2841,232 @@ paths:
         '200': {description: Approval, content: {application/json: {schema: {$ref: '#/components/schemas/DeploymentApproval'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/workflows:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkflows
+      tags: [workflows]
+      summary: List workflow definitions visible to the caller.
+      description: Needs `schedule.manage` somewhere in the workspace. Results are limited to scopes where the caller holds it.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: scopeId, in: query, description: 'Restrict to definitions at this scope or a scope beneath it.', schema: {type: string, format: uuid}}
+        - {name: enabled, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: Workflows, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createWorkflow
+      x-audit: workflow.created
+      tags: [workflows]
+      summary: Define a workflow for a workspace, a group, or an application.
+      description: Needs `schedule.manage` at the definition's scope.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowCreate'}}}
+      responses:
+        '201': {description: Workflow, content: {application/json: {schema: {$ref: '#/components/schemas/Workflow'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflows/{workflowId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: workflowId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getWorkflow
+      tags: [workflows]
+      summary: Read a workflow definition.
+      description: Needs `schedule.manage` at the definition's scope.
+      responses:
+        '200': {description: Workflow, content: {application/json: {schema: {$ref: '#/components/schemas/Workflow'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateWorkflow
+      x-audit: workflow.updated
+      tags: [workflows]
+      summary: Replace a workflow's name, steps, targets, and limits.
+      description: Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowUpdate'}}}
+      responses:
+        '200': {description: Workflow, content: {application/json: {schema: {$ref: '#/components/schemas/Workflow'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteWorkflow
+      x-audit: workflow.deleted
+      tags: [workflows]
+      summary: Delete a workflow, its schedules, and its run records.
+      description: Needs `schedule.manage` at the definition's scope. The audit log keeps the actions.
+      responses:
+        '204': {description: Workflow deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflows/{workflowId}/runs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: workflowId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: createWorkflowRun
+      x-audit: workflow.run.created
+      tags: [workflows]
+      summary: Queue a workflow run now.
+      description: >-
+        Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author
+        when it runs. Needs `schedule.manage` at the definition's scope.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRunCreate'}}}
+      responses:
+        '202': {description: Run queued, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflows/{workflowId}/schedules:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: workflowId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listWorkflowSchedules
+      tags: [workflows]
+      summary: List the schedules of a workflow.
+      description: Needs `schedule.manage` at the definition's scope.
+      responses:
+        '200': {description: Schedules, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowSchedulePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createWorkflowSchedule
+      x-audit: workflow.schedule.created
+      tags: [workflows]
+      summary: Schedule a workflow to run.
+      description: >-
+        Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowScheduleCreate'}}}
+      responses:
+        '201': {description: Schedule, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowSchedule'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-runs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkflowRuns
+      tags: [workflows]
+      summary: List workflow runs, newest first.
+      description: Needs `operation.read` at the workflow's scope or on one of a run's target instances.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: workflowId, in: query, schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, description: 'Return runs that targeted this instance at start.', schema: {type: string, format: uuid}}
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/WorkflowRunState'}}
+      responses:
+        '200': {description: Runs, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRunPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-runs/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: runId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getWorkflowRun
+      tags: [workflows]
+      summary: Read a run with its resolved targets, steps, and per-instance results.
+      responses:
+        '200': {description: Run, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-runs/{runId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: runId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: cancelWorkflowRun
+      x-audit: workflow.run.cancel_requested
+      tags: [workflows]
+      summary: Cancel a queued or running run.
+      description: >-
+        A queued run ends at once. A running run stops starting work and cancels its waits; work already handed to an
+        agent may still finish as an ordinary operation. Needs `schedule.manage` at the definition's scope.
+      responses:
+        '202': {description: Cancellation recorded, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-runs/{runId}/retry:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: runId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: retryWorkflowRun
+      x-audit: workflow.run.retried
+      tags: [workflows]
+      summary: Queue a new run for the instances that failed or were refused.
+      description: Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRunCreate'}}}
+      responses:
+        '202': {description: Run queued, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-schedules/{scheduleId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: scheduleId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getWorkflowSchedule
+      tags: [workflows]
+      summary: Read a schedule and its next run.
+      responses:
+        '200': {description: Schedule, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowSchedule'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateWorkflowSchedule
+      x-audit: workflow.schedule.updated
+      tags: [workflows]
+      summary: Replace a schedule's timing and rules.
+      description: Needs `schedule.manage` at the workflow's scope.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowScheduleUpdate'}}}
+      responses:
+        '200': {description: Schedule, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowSchedule'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteWorkflowSchedule
+      x-audit: workflow.schedule.deleted
+      tags: [workflows]
+      summary: Delete a schedule.
+      description: Needs `schedule.manage` at the workflow's scope.
+      responses:
+        '204': {description: Schedule deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: scheduleId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: previewWorkflowSchedule
+      tags: [workflows]
+      summary: Preview the next runs of a schedule in its time zone.
+      parameters:
+        - {name: count, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 5}}
+      responses:
+        '200': {description: Next runs, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowNextRuns'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/policies:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -2841,9 +3349,11 @@ paths:
       x-audit: bulk_operation.created
       x-rate-limit: expensive
       tags: [fleet]
-      summary: Start, stop, or restart many instances in the background.
+      summary: Start, stop, restart, hold, or release many instances in the background.
       description: >-
-        Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now,
+        Actions `hold` and `release` apply or release one hold on each target; `reason` is required for `hold` and
+        optional for `release`, and `expiresAt` applies only to `hold`. Send the digest of the targets that were
+        confirmed. Fails with `targets_changed` when they are different now,
         with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may
         not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000
         instances.
@@ -2957,6 +3467,149 @@ paths:
         - $ref: '#/components/parameters/IdempotencyKey'
       responses:
         '201': {description: The new bulk operation, content: {application/json: {schema: {$ref: '#/components/schemas/BulkOperation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/holds:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listHolds
+      tags: [fleet]
+      summary: List administrative holds, newest first.
+      description: Lists the holds the caller may read. An optional filter selects a scope, an instance, or active holds only.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: scopeId, in: query, schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: active, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: Holds, content: {application/json: {schema: {$ref: '#/components/schemas/HoldPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createHold
+      x-audit: hold.applied
+      tags: [fleet]
+      summary: Apply an administrative hold to a scope or one instance.
+      description: >-
+        Needs `instance.control` at the target. Exactly one of `scopeId` and `instanceId` is required. Stops every
+        affected instance and refuses starts, restarts, deployments, sessions, backups, and workflow actions until
+        released. Fails with `hold_active` when the target already has an active hold.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/HoldCreate'}}}
+      responses:
+        '201': {description: Hold applied, content: {application/json: {schema: {$ref: '#/components/schemas/Hold'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/holds/{holdId}/release:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: holdId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: releaseHold
+      x-audit: hold.released
+      tags: [fleet]
+      summary: Release an administrative hold.
+      description: Needs `instance.control` at the hold's target. Fails with `hold_inactive` when it is already released or expired.
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/HoldRelease'}}}
+      responses:
+        '200': {description: Hold released, content: {application/json: {schema: {$ref: '#/components/schemas/Hold'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/quotas:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listQuotas
+      tags: [quotas]
+      summary: List delegated quotas, newest first.
+      description: >-
+        Needs `policy.manage` somewhere in the workspace. Lists only quotas at scopes where the caller holds
+        `policy.manage`. Optional filters select a scope, a principal, or a resource.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: scopeId, in: query, schema: {type: string, format: uuid}}
+        - {name: principalKind, in: query, schema: {$ref: '#/components/schemas/QuotaPrincipalKind'}}
+        - {name: principalId, in: query, schema: {type: string, format: uuid}}
+        - {name: resource, in: query, schema: {$ref: '#/components/schemas/QuotaResource'}}
+      responses:
+        '200': {description: Quotas, content: {application/json: {schema: {$ref: '#/components/schemas/QuotaPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createQuota
+      x-audit: quota.created
+      tags: [quotas]
+      summary: Create a quota at a scope, optionally for one principal.
+      description: >-
+        Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace;
+        otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/QuotaCreate'}}}
+      responses:
+        '201': {description: Quota created, content: {application/json: {schema: {$ref: '#/components/schemas/Quota'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/quotas/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: previewQuotas
+      tags: [quotas]
+      summary: Show effective limits, current use, and each limit's source.
+      description: >-
+        Needs `policy.manage` at `scopeId`, which defaults to the workspace root. The principal defaults to the caller.
+        Limits at scopes where the caller lacks `policy.manage` are omitted and do not leak their usage.
+      parameters:
+        - {name: scopeId, in: query, schema: {type: string, format: uuid}}
+        - {name: principalKind, in: query, schema: {$ref: '#/components/schemas/QuotaPrincipalKind'}}
+        - {name: principalId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Effective quotas, content: {application/json: {schema: {$ref: '#/components/schemas/QuotaPreview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/quotas/{quotaId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: quotaId, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: updateQuota
+      x-audit: quota.updated
+      tags: [quotas]
+      summary: Change a quota's limit.
+      description: Needs `policy.manage` at the quota's scope.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/QuotaUpdate'}}}
+      responses:
+        '200': {description: Quota changed, content: {application/json: {schema: {$ref: '#/components/schemas/Quota'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteQuota
+      x-audit: quota.deleted
+      tags: [quotas]
+      summary: Remove a quota.
+      description: Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+      responses:
+        '204': {description: Quota removed}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/protected-paths:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listInstanceProtectedPaths
+      tags: [fleet]
+      summary: List the protected paths that apply to one instance.
+      description: >-
+        Needs `instance.read`. Lists the protected policies that cover the instance, including those of groups that
+        include it, and the rules of its effective template. Each names its source and whether it restricts the caller.
+      responses:
+        '200': {description: Effective protected paths, content: {application/json: {schema: {$ref: '#/components/schemas/EffectiveProtectedPathList'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/instances:
@@ -3088,20 +3741,135 @@ paths:
         '202': {description: Operation queued, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/instance-migrations:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listInstanceMigrations
+      tags: [fleet]
+      summary: List relocations and clones.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/InstanceMigrationKind'}}
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/InstanceMigrationState'}}
+      responses:
+        '200': {description: Migrations, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigrationPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createInstanceMigration
+      x-audit: instance.migration_requested
+      tags: [fleet]
+      summary: Relocate an instance to another agent, or clone it beside its source.
+      description: >-
+        A relocation copies files and volumes while the source runs, stops the source, completes an incremental final
+        pass, switches one placement generation, and starts the destination. A clone copies the data without stopping
+        the source and adds one replica. Needs `instance.control` and `file.write`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigrationCreate'}}}
+      responses:
+        '201': {description: Migration created, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigration'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instance-migrations/{migrationId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/MigrationPath'
+    get:
+      operationId: getInstanceMigration
+      tags: [fleet]
+      summary: Read one relocation or clone.
+      responses:
+        '200': {description: Migration, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigration'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/MigrationPath'
+    post:
+      operationId: cancelInstanceMigration
+      x-audit: instance.migration_cancelled
+      tags: [fleet]
+      summary: Cancel a relocation or clone before the switch.
+      description: >-
+        Before the placement generation switches, cancelling restores the source. A relocation that has already switched
+        cannot be cancelled; move it back instead.
+      responses:
+        '200': {description: Migration, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigration'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instance-migrations/{migrationId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/MigrationPath'
+    post:
+      operationId: acceptInstanceMigration
+      x-audit: instance.move_accepted
+      tags: [fleet]
+      summary: Accept a relocation whose destination has started.
+      description: Acceptance starts the optional retention period for the data left at the source.
+      responses:
+        '200': {description: Migration, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigration'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/retained-data:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     get:
       operationId: listRetainedData
       tags: [fleet]
-      summary: List the data that removed instances left on their machines.
-      description: Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+      summary: List the data that removed instances and relocations left on their machines.
+      description: >-
+        Volumes stay until they are deleted here. An agent deletes the files of removed instances by itself after a
+        time. Data of moves stays until it is deleted, or until the workspace's retention period ends.
       parameters:
         - $ref: '#/components/parameters/AgentFilter'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
         '200': {description: Retained data, content: {application/json: {schema: {$ref: '#/components/schemas/RetainedDataPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/retained-data/retention:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getMovedDataRetention
+      tags: [fleet]
+      summary: Read the retention rule for data left by relocations.
+      responses:
+        '200': {description: Retention rule, content: {application/json: {schema: {$ref: '#/components/schemas/MovedDataRetention'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: putMovedDataRetention
+      x-audit: retention.updated
+      tags: [fleet]
+      summary: Set or remove the retention rule for data left by relocations.
+      description: >-
+        The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MovedDataRetentionPut'}}}
+      responses:
+        '200': {description: Retention rule, content: {application/json: {schema: {$ref: '#/components/schemas/MovedDataRetention'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/retained-data/retention/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: previewMovedDataRetention
+      tags: [fleet]
+      summary: Show what a retention period would delete now.
+      parameters:
+        - {name: days, in: query, required: true, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/MovedDataRetentionPreview'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/retained-data/{instanceId}:
@@ -3112,10 +3880,16 @@ paths:
       operationId: deleteRetainedData
       x-audit: instance.data_erased
       tags: [fleet]
-      summary: Delete the data of a removed instance for good.
+      summary: Delete the data of a removed instance, or of a former placement, for good.
       description: >-
-        Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`.
-        Repeating the request while the deletion is queued or running returns the same operation.
+        Deletes the instance's volumes and retained files on its machine. Name `agentId` and `placement` to delete the
+        data that a relocation left at its source. Needs `file.write` and `instance.control`. Deleting the data of a
+        move that nobody accepted needs `confirm`. Repeating the request while the deletion is queued or running
+        returns the same operation.
+      parameters:
+        - {name: agentId, in: query, schema: {type: string, format: uuid}}
+        - {name: placement, in: query, schema: {type: integer, format: int64, minimum: 1}}
+        - {name: confirm, in: query, schema: {type: boolean, default: false}}
       responses:
         '202': {description: Operation queued, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -3285,8 +4059,69 @@ paths:
       operationId: getInstanceUsage
       tags: [fleet]
       summary: Report what an instance uses now and used in the last day.
+      description: >-
+        Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and
+        the kept five-minute points summarized over the chosen range. A value that was not measured is absent and
+        named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
+      parameters:
+        - name: from
+          in: query
+          description: Oldest measurement time included, clamped to the 24-hour retention window.
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          description: Newest measurement time included, clamped to now.
+          schema: {type: string, format: date-time}
+        - {name: bucket, in: query, schema: {$ref: '#/components/schemas/UsageBucket'}}
+        - {name: aggregate, in: query, schema: {$ref: '#/components/schemas/UsageAggregation'}}
       responses:
         '200': {description: Usage, content: {application/json: {schema: {$ref: '#/components/schemas/UsageHistory'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/usage/stream:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: streamInstanceUsage
+      x-rate-limit: expensive
+      tags: [fleet]
+      summary: Follow the latest measurement of an instance as server-sent events.
+      description: >-
+        Needs `instance.read`. A `usage` event has a `Usage` as `data` and the measurement time as `id`, when there is
+        one. Send that id as `Last-Event-ID` to continue without duplicates. A `usage.reset` event has a
+        `UsageStreamReset` as `data`, followed by a complete current measurement. An `end` event has a `SessionEnd` as
+        `data` and is the last one. The server repeats authentication, the permission check, and placement while the
+        stream is open. Unknown and stale values carry `fresh: false` and absent values, never zero.
+      parameters:
+        - {name: Last-Event-ID, in: header, description: 'The measurement time to continue after, in UTC RFC 3339.', schema: {type: string, maxLength: 64}}
+      responses:
+        '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/monitoring/overview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getMonitoringOverview
+      x-rate-limit: expensive
+      tags: [fleet]
+      summary: Combined health and current use of a workspace, group, or application.
+      description: >-
+        Needs `instance.read` somewhere the target reaches. `scopeId` selects a group or application; without it the
+        workspace root is used. Only instances the caller may read contribute. Counts that would include hidden
+        instances set `incomplete`. Use sums include only fresh, known values. Members are ordered with attention
+        first and carry the same freshness and unknown rules as the instance history.
+      parameters:
+        - {name: scopeId, in: query, description: Group or application to summarize. Absent means the workspace root., schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/ApplicationFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - {name: provider, in: query, schema: {type: string, maxLength: 100}}
+        - {name: label, in: query, description: 'One label as name=value.', schema: {type: string, maxLength: 201, pattern: '^[^=]{1,100}=.*$'}}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Overview, content: {application/json: {schema: {$ref: '#/components/schemas/MonitoringOverview'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/instances/{instanceId}/metrics:
@@ -3605,6 +4440,112 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/FileExtract'}}}
       responses:
         '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/copy:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
+    post:
+      operationId: copyFile
+      x-audit: file.copied
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Copy a file or folder within the live directory or one volume.
+      description: >-
+        Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a
+        link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a
+        temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See
+        `FileChange` for the rules that every change follows; a copy counts every publication policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileCopy'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/fetch:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
+    post:
+      operationId: fetchFile
+      x-audit: file.fetched
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Download a public HTTP or HTTPS address into a file or folder.
+      description: >-
+        Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so
+        the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address,
+        private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused
+        before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A
+        destination folder, written with a trailing slash or already present, takes the last segment of the address path
+        as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are
+        followed. Content is staged beside the destination, checked against the operator's upload size limit and
+        `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`.
+        An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change
+        follows; a fetch counts every publication policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileFetch'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/mode:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
+    post:
+      operationId: changeFileMode
+      x-audit: file.mode_changed
+      tags: [sessions]
+      summary: Change the permission bits of a file or folder.
+      description: >-
+        Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`;
+        special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not
+        changed. See `FileChange` for the rules that every change follows.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileMode'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/search:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
+    get:
+      operationId: searchFiles
+      x-audit: file.searched
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Search files and folders below a folder.
+      description: >-
+        Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of
+        each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000
+        entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`,
+        `scanned`, and `skipped`.
+      parameters:
+        - {name: path, in: query, description: The folder to search. The root of the live directory or volume when absent., schema: {type: string, maxLength: 1024}}
+        - {name: name, in: query, description: 'Accept entries whose name contains this text, regardless of letter case.', schema: {type: string, maxLength: 255}}
+        - {name: content, in: query, description: 'Accept regular files with a line that contains this text, regardless of letter case.', schema: {type: string, maxLength: 1024}}
+        - {name: kind, in: query, description: Accept only files or only folders., schema: {type: string, enum: [file, folder]}}
+        - {name: minSize, in: query, description: Accept entries of at least this many bytes., schema: {type: integer, format: int64, minimum: 0}}
+        - {name: maxSize, in: query, description: Accept entries of at most this many bytes., schema: {type: integer, format: int64, minimum: 0}}
+        - {name: modifiedAfter, in: query, description: Accept entries modified at or after this time., schema: {type: string, format: date-time}}
+        - {name: modifiedBefore, in: query, description: Accept entries modified at or before this time., schema: {type: string, format: date-time}}
+        - {name: managed, in: query, description: Accept entries that the active release owns or does not own., schema: {type: boolean}}
+        - {name: rendered, in: query, description: Accept entries that may hold secrets or may not., schema: {type: boolean}}
+        - {name: drifted, in: query, description: Accept entries that have drifted or have not., schema: {type: boolean}}
+        - {name: limit, in: query, description: The most matches to return., schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: Matches, content: {application/json: {schema: {$ref: '#/components/schemas/FileSearchResult'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/agents/{agentId}/usage:
@@ -4481,7 +5422,7 @@ paths:
         Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a
         reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an
         asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its
-        `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file
+        `upload` is `stored`. A path that a policy protects from the caller is refused with `path_protected`. A file
         with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a
         database, logs, and session data are never imported. When several of the files have the same path in one
         destination, their content must agree, or all of them are refused with `content_differs`. When every file is
@@ -4530,6 +5471,690 @@ paths:
         '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/backup-policies:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listBackupPolicies
+      tags: [backups]
+      summary: List backup policies the caller may read.
+      parameters:
+        - $ref: '#/components/parameters/InstanceFilter'
+      responses:
+        '200': {description: Policies, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicyList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createBackupPolicy
+      x-audit: backup.policy_created
+      tags: [backups]
+      summary: Create a shared backup policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicyInput'}}}
+      responses:
+        '201': {description: Policy, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicy'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-policies/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: previewBackupPolicy
+      x-audit: backup.policy_previewed
+      tags: [backups]
+      summary: Show which instances gain or lose a proposed backup policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicyPreviewInput'}}}
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicyPreview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-policies/{backupPolicyId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupPolicyId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getBackupPolicy
+      tags: [backups]
+      summary: Read one backup policy.
+      responses:
+        '200': {description: Policy, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicy'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateBackupPolicy
+      x-audit: backup.policy_updated
+      tags: [backups]
+      summary: Change a backup policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicyInput'}}}
+      responses:
+        '200': {description: Policy, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicy'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteBackupPolicy
+      x-audit: backup.policy_deleted
+      tags: [backups]
+      summary: Delete a backup policy.
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupPolicyId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listBackupPolicyExemptions
+      tags: [backups]
+      summary: List exemptions of a policy.
+      responses:
+        '200': {description: Exemptions, content: {application/json: {schema: {$ref: '#/components/schemas/BackupExemptionList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createBackupPolicyExemption
+      x-audit: backup.exemption_added
+      tags: [backups]
+      summary: Excuse one instance from one policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupExemptionCreate'}}}
+      responses:
+        '201': {description: Exemption, content: {application/json: {schema: {$ref: '#/components/schemas/BackupExemption'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupPolicyId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: exemptionId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: deleteBackupPolicyExemption
+      x-audit: backup.exemption_removed
+      tags: [backups]
+      summary: Remove an exemption.
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupPolicyId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getBackupPolicySchedule
+      tags: [backups]
+      summary: Read a policy's schedule and its next run.
+      description: Needs `backup.read` at the policy's target.
+      responses:
+        '200': {description: Schedule, content: {application/json: {schema: {$ref: '#/components/schemas/BackupSchedule'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: putBackupPolicySchedule
+      x-audit: backup.schedule_updated
+      tags: [backups]
+      summary: Set or replace a policy's schedule.
+      description: Needs `schedule.manage` at the policy's target.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupScheduleInput'}}}
+      responses:
+        '200': {description: Schedule, content: {application/json: {schema: {$ref: '#/components/schemas/BackupSchedule'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteBackupPolicySchedule
+      x-audit: backup.schedule_deleted
+      tags: [backups]
+      summary: Remove a policy's schedule.
+      description: Needs `schedule.manage` at the policy's target.
+      responses:
+        '204': {description: Schedule deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule/next-runs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupPolicyId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: previewBackupPolicySchedule
+      tags: [backups]
+      summary: Preview the next scheduled backups in the schedule's time zone.
+      parameters:
+        - {name: count, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 5}}
+      responses:
+        '200': {description: Next runs, content: {application/json: {schema: {$ref: '#/components/schemas/BackupNextRuns'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listBackups
+      tags: [backups]
+      summary: List backups the caller may read.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/InstanceFilter'
+        - $ref: '#/components/parameters/ScopeFilter'
+        - $ref: '#/components/parameters/BackupStateFilter'
+        - $ref: '#/components/parameters/ProtectedFilter'
+      responses:
+        '200': {description: Backups, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createBackup
+      x-audit: backup.created
+      tags: [backups]
+      summary: Back up one instance.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupCreate'}}}
+      responses:
+        '201': {description: Backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups/imports:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: importBackup
+      x-audit: backup.imported
+      tags: [backups]
+      summary: Import a Pterodactyl or Pelican backup by reference.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupImport'}}}
+      responses:
+        '201': {description: Imported backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        '200': {description: Updated backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups/summary:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getBackupSummary
+      tags: [backups]
+      summary: Count backups and storage for the workspace, a scope, or an instance.
+      parameters:
+        - $ref: '#/components/parameters/InstanceFilter'
+        - $ref: '#/components/parameters/ScopeFilter'
+      responses:
+        '200': {description: Summary, content: {application/json: {schema: {$ref: '#/components/schemas/BackupSummary'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups/{backupId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getBackup
+      tags: [backups]
+      summary: Read one backup.
+      responses:
+        '200': {description: Backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteBackup
+      x-audit: backup.deleted
+      tags: [backups]
+      summary: Delete a backup unless it is protected.
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups/{backupId}/protect:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: protectBackup
+      x-audit: backup.protected
+      tags: [backups]
+      summary: Protect or unprotect a backup.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupProtection'}}}
+      responses:
+        '200': {description: Backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups/{backupId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: restoreBackup
+      x-audit: backup.restore_requested
+      tags: [backups]
+      summary: Restore a backup onto its instance or another instance.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestoreCreate'}}}
+      responses:
+        '201': {description: Restore, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups/{backupId}/handover:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: handoverBackup
+      x-audit: backup.handed_over
+      tags: [backups]
+      summary: Copy an external panel backup into Runtime backup storage.
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupHandover'}}}
+      responses:
+        '200': {description: Backup now owned by Runtime, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/backups:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: listInstanceBackups
+      tags: [backups]
+      summary: List one instance's backups.
+      responses:
+        '200': {description: Backups, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createInstanceBackup
+      x-audit: backup.created
+      tags: [backups]
+      summary: Back up one instance.
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupCreateOptions'}}}
+      responses:
+        '201': {description: Backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/backup-policies:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: getInstanceBackupPolicies
+      tags: [backups]
+      summary: List policies that apply to one instance.
+      responses:
+        '200': {description: Effective policies, content: {application/json: {schema: {$ref: '#/components/schemas/EffectiveBackupPolicies'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/restores:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listRestores
+      tags: [backups]
+      summary: List restores the caller may read.
+      parameters:
+        - $ref: '#/components/parameters/InstanceFilter'
+        - {name: backupId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Restores, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestorePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/restores/{restoreId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: restoreId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getRestore
+      tags: [backups]
+      summary: Read one restore.
+      responses:
+        '200': {description: Restore, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/restores/{restoreId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: restoreId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: acceptRestore
+      x-audit: backup.restore_accepted
+      tags: [backups]
+      summary: Accept a restored instance and delete the data it replaced.
+      responses:
+        '200': {description: Restore, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-batches:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listBackupBatches
+      tags: [backups]
+      summary: List backup and restore batches.
+      responses:
+        '200': {description: Batches, content: {application/json: {schema: {$ref: '#/components/schemas/BackupBatchPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createBackupBatch
+      x-audit: backup.batch_created
+      tags: [backups]
+      summary: Back up or restore many instances with fixed targets.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupBatchCreate'}}}
+      responses:
+        '201': {description: Batch, content: {application/json: {schema: {$ref: '#/components/schemas/BackupBatch'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-batches/{batchId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getBackupBatch
+      tags: [backups]
+      summary: Read a batch and the result of every target.
+      responses:
+        '200': {description: Batch, content: {application/json: {schema: {$ref: '#/components/schemas/BackupBatch'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-batches/{batchId}/retry:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: retryBackupBatch
+      x-audit: backup.batch_retried
+      tags: [backups]
+      summary: Retry the failed or refused items of a batch.
+      responses:
+        '200': {description: Batch, content: {application/json: {schema: {$ref: '#/components/schemas/BackupBatch'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/access/overview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getAccessOverview
+      x-audit: access.read
+      tags: [access]
+      summary: Read who can reach what, with effective permissions and reasons.
+      description: >-
+        Returns one page of findings, from a subject to the scopes and instances they reach and from a target to the
+        people and tokens that reach it. Needs `access.manage` or the `auditor` role at the targets shown. Findings
+        outside the scopes where the reader holds one of those roles are left out.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: subjectId, in: query, description: Return only findings about this person or token., schema: {type: string, format: uuid}}
+        - {name: role, in: query, description: Return only findings with a reason of this built-in role or custom role name or ID., schema: {type: string, maxLength: 100}}
+        - {name: permission, in: query, description: Return only findings whose effective permissions include this one., schema: {$ref: '#/components/schemas/Permission'}}
+        - {name: scopeId, in: query, description: Return only targets in this scope or beneath it., schema: {type: string, format: uuid}}
+        - {name: groupId, in: query, description: Return only targets that the group contains., schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, description: Return only findings about this instance., schema: {type: string, format: uuid}}
+        - {name: environmentId, in: query, description: Return only access that applies in this environment., schema: {type: string, format: uuid}}
+        - {name: origin, in: query, description: Return only findings with a direct or mapped grant., schema: {$ref: '#/components/schemas/AccessOrigin'}}
+      responses:
+        '200': {description: Findings and summary, content: {application/json: {schema: {$ref: '#/components/schemas/AccessOverviewPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/access/self:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getSelfAccess
+      x-audit: access.self_read
+      tags: [access]
+      summary: Read your own access and its reasons.
+      description: >-
+        Available to any signed-in person or token. Shows only the caller's own findings, and leaves out the names of
+        groups that the caller cannot read.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: role, in: query, schema: {type: string, maxLength: 100}}
+        - {name: permission, in: query, schema: {$ref: '#/components/schemas/Permission'}}
+        - {name: scopeId, in: query, schema: {type: string, format: uuid}}
+        - {name: groupId, in: query, schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: environmentId, in: query, schema: {type: string, format: uuid}}
+        - {name: origin, in: query, schema: {$ref: '#/components/schemas/AccessOrigin'}}
+      responses:
+        '200': {description: Your findings, content: {application/json: {schema: {$ref: '#/components/schemas/AccessOverviewPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/access/summary:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getAccessSummary
+      x-audit: access.summary_read
+      tags: [access]
+      summary: Summarise access that is missing, unused, growing, or waiting.
+      description: >-
+        Lists people without access, unused roles, grants that include future members, and requests waiting for
+        approval, within the scopes where the reader manages access or is an auditor.
+      responses:
+        '200': {description: Summary, content: {application/json: {schema: {$ref: '#/components/schemas/AccessSummary'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/access/export:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: exportAccess
+      x-audit: access.exported
+      tags: [access]
+      summary: Export access findings as CSV or JSON.
+      description: >-
+        Accepts the same filters as the overview, respects the same permissions, and records an audit entry before
+        returning anything.
+      parameters:
+        - {name: format, in: query, schema: {type: string, enum: [csv, json], default: json}}
+        - {name: subjectId, in: query, schema: {type: string, format: uuid}}
+        - {name: role, in: query, schema: {type: string, maxLength: 100}}
+        - {name: permission, in: query, schema: {$ref: '#/components/schemas/Permission'}}
+        - {name: scopeId, in: query, schema: {type: string, format: uuid}}
+        - {name: groupId, in: query, schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: environmentId, in: query, schema: {type: string, format: uuid}}
+        - {name: origin, in: query, schema: {$ref: '#/components/schemas/AccessOrigin'}}
+      responses:
+        '200':
+          description: Exported findings
+          content:
+            text/csv: {schema: {type: string}}
+            application/json: {schema: {$ref: '#/components/schemas/AccessExport'}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/access/bulk/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: previewAccessBulk
+      x-audit: access.bulk_previewed
+      tags: [access]
+      summary: Preview adding, changing, and removing many grants.
+      description: >-
+        Validates every change as the single-grant endpoints do, including delegation limits and governance. Nothing is
+        saved. Reports whether a policy would require approval, and what each person gains and loses.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AccessBulkRequest'}}}
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/AccessBulkPreview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/access/bulk/apply:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: applyAccessBulk
+      x-audit: access.bulk_applied
+      tags: [access]
+      summary: Apply adding, changing, and removing many grants atomically.
+      description: >-
+        Everything succeeds or nothing changes. The digest from the preview must match the request. A change that a
+        policy requires an approval for fails with `approval_required`, as a single grant change does.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AccessBulkApply'}}}
+      responses:
+        '200': {description: Result, content: {application/json: {schema: {$ref: '#/components/schemas/AccessBulkResult'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-connections:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listPanelConnections
+      tags: [imports]
+      summary: List connections to Pterodactyl or Pelican panels.
+      description: Requires `workspace.manage` anywhere in the workspace. Credentials are never returned.
+      responses:
+        '200': {description: Connections, content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnectionPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createPanelConnection
+      x-audit: panel_connection.created
+      tags: [imports]
+      summary: Store a panel address and its application and optional client keys.
+      description: Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnectionCreate'}}}
+      responses:
+        '201': {description: Connection, content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnection'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-connections/{connectionId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PanelConnectionPath'
+    get:
+      operationId: getPanelConnection
+      tags: [imports]
+      summary: Read a panel connection without its credentials.
+      responses:
+        '200': {description: Connection, content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnection'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updatePanelConnection
+      x-audit: panel_connection.updated
+      tags: [imports]
+      summary: Change a panel connection or replace its stored keys.
+      description: Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnectionUpdate'}}}
+      responses:
+        '200': {description: Connection, content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnection'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deletePanelConnection
+      x-audit: panel_connection.deleted
+      tags: [imports]
+      summary: Remove a panel connection and its import plans.
+      description: Requires `workspace.manage` and a recent sign-in. Resources already imported stay in the workspace.
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-imports:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listPanelImports
+      tags: [imports]
+      summary: List panel import plans and executions, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Imports, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImportPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createPanelImport
+      x-audit: panel_import.created
+      tags: [imports]
+      summary: Create a dry-run plan or execute a definition import from a panel.
+      description: >-
+        Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination
+        scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan.
+        With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PanelImportCreate'}}}
+      responses:
+        '201': {description: Import, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-imports/{panelImportId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PanelImportPath'
+    get:
+      operationId: getPanelImport
+      tags: [imports]
+      summary: Read a panel import and its counts.
+      responses:
+        '200': {description: Import, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-imports/{panelImportId}/execute:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PanelImportPath'
+    post:
+      operationId: executePanelImport
+      x-audit: panel_import.executed
+      tags: [imports]
+      summary: Execute a completed dry-run plan as a definition import.
+      description: >-
+        Requires the import permissions at the destination and a recent sign-in. Only a succeeded dry-run plan can be
+        executed, and executing it again returns the import already underway.
+      responses:
+        '200': {description: Import, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-imports/{panelImportId}/retry:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PanelImportPath'
+    post:
+      operationId: retryPanelImport
+      x-audit: panel_import.retried
+      tags: [imports]
+      summary: Resume a failed or interrupted panel import.
+      description: >-
+        Requires the import permissions at the destination and a recent sign-in. Already applied objects are found by
+        their mappings and are not created twice.
+      responses:
+        '200': {description: Import, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-imports/{panelImportId}/items:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PanelImportPath'
+    get:
+      operationId: listPanelImportItems
+      tags: [imports]
+      summary: List what a panel import found and what became of it.
+      parameters:
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/PanelImportItemKind'}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/PanelImportItemStatus'}}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Items, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImportItemPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer}
@@ -4544,6 +6169,7 @@ components:
     PolicyPath: {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
     ProposalPath: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
     InstancePath: {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
+    MigrationPath: {name: migrationId, in: path, required: true, schema: {type: string, format: uuid}}
     RegistryHost:
       name: host
       in: path
@@ -4551,8 +6177,17 @@ components:
       description: The host that image references begin with, with its port if it has one, or `docker.io`.
       schema: {type: string, minLength: 1, maxLength: 255, example: registry.example.com}
     TemplatePath: {name: templateId, in: path, required: true, schema: {type: string, format: uuid}}
+    DatastorePath: {name: datastoreId, in: path, required: true, schema: {type: string, format: uuid}}
+    DatastoreOutputPath:
+      name: outputName
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-z0-9][a-z0-9-]*$', minLength: 1, maxLength: 100}
+    DatastoreBindingPath: {name: bindingId, in: path, required: true, schema: {type: string, format: uuid}}
     AssetPath: {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
     ImportPath: {name: importId, in: path, required: true, schema: {type: string, format: uuid}}
+    PanelConnectionPath: {name: connectionId, in: path, required: true, schema: {type: string, format: uuid}}
+    PanelImportPath: {name: panelImportId, in: path, required: true, schema: {type: string, format: uuid}}
     TransferPath: {name: transferId, in: path, required: true, schema: {type: string, format: uuid}}
     UploadPath: {name: uploadId, in: path, required: true, schema: {type: string, format: uuid}}
     WebhookPath: {name: webhookId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4560,6 +6195,9 @@ components:
     DestinationId: {name: destinationId, in: path, required: true, schema: {type: string, format: uuid}}
     SecretId: {name: secretId, in: path, required: true, schema: {type: string, format: uuid}}
     ReleaseId: {name: releaseId, in: path, required: true, schema: {type: string, format: uuid}}
+    InstanceFilter: {name: instanceId, in: query, schema: {type: string, format: uuid}}
+    BackupStateFilter: {name: state, in: query, schema: {type: string, enum: [creating, uploading, verifying, available, failed, deleting, missing, archived]}}
+    ProtectedFilter: {name: protected, in: query, schema: {type: boolean}}
     Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
     Cursor: {name: cursor, in: query, description: The `nextCursor` of the previous page., schema: {type: string, maxLength: 1024}}
     ScopeFilter: {name: scopeId, in: query, schema: {type: string, format: uuid}}
@@ -4762,6 +6400,38 @@ components:
         secondFactors: {type: array, items: {$ref: '#/components/schemas/SecondFactor'}}
         recoveryCodes: {type: integer, description: How many recovery codes are unused.}
         identities: {type: array, items: {$ref: '#/components/schemas/LinkedIdentity'}}
+    SshKey:
+      type: object
+      required: [id, name, algorithm, fingerprint, publicKey, comment, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        algorithm: {type: string, description: 'The OpenSSH key type, such as ssh-ed25519.'}
+        fingerprint: {type: string, description: 'The SHA-256 fingerprint in OpenSSH form.'}
+        publicKey: {type: string, description: The canonical OpenSSH public key without options.}
+        comment: {type: string}
+        createdAt: {type: string, format: date-time}
+        lastUsedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+    SshKeyCreate:
+      type: object
+      required: [name, publicKey]
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        publicKey:
+          type: string
+          minLength: 1
+          maxLength: 8192
+          description: One OpenSSH public key line. Private keys and certificates are refused.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the key stops working. Must be in the future.
+    SshKeyList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SshKey'}}
     SecondFactor:
       type: object
       required: [id, kind, name, createdAt]
@@ -5004,7 +6674,12 @@ components:
         - backup.read
         - backup.create
         - backup.restore
+        - backup.delete
         - schedule.manage
+        - datastore.use
+        - datastore.reveal
+        - datastore.create
+        - datastore.destroy
         - group.manage
 
     Workspace:
@@ -5452,6 +7127,19 @@ components:
               executable: {type: boolean}
               template: {type: boolean, description: 'Replace references such as `${name}`.'}
         variables: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/TemplateVariable'}}
+        protected:
+          type: array
+          maxItems: 100
+          description: >-
+            Paths this template protects from delegated file access while pinned. Its workload settings paths and
+            declared volumes are protected automatically.
+          items:
+            type: object
+            required: [path]
+            additionalProperties: false
+            properties:
+              volume: {type: string, description: 'Empty for the live directory, * for every place, or a volume name.'}
+              path: {type: string, maxLength: 1024, description: 'Relative path pattern; empty protects the whole place.'}
     TemplateVariable:
       type: object
       description: >-
@@ -5571,6 +7259,8 @@ components:
         scopeId: {type: string, format: uuid}
         content: {type: string, minLength: 1, maxLength: 1048576, description: The exported Egg.}
         name: {type: string, minLength: 1, maxLength: 100, description: Defaults to the Egg's name.}
+        description: {type: string, maxLength: 2000, description: Replaces the template description; defaults to the Egg description.}
+        note: {type: string, maxLength: 500, description: Note stored with the imported version.}
         templateId: {type: string, format: uuid, description: Add a version to this template instead of creating one.}
         port: {type: integer, minimum: 1, maximum: 65535, default: 25565, description: 'The port the application listens on, which an Egg does not say.'}
         preview: {type: boolean, default: false, description: Convert without storing anything.}
@@ -6556,14 +8246,26 @@ components:
       description: >-
         A program that runs to its end in a container of its own. `install` fills an empty directory, whose content
         becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the
-        application is stopped and before the release that defines it first starts.
+        application is stopped and before the release that defines it first starts. `limits` uses the same fields as
+        a workload; `cpuMillis` is in millicores and must be at least 10 when set. When no limit is set, the limits of
+        the workload apply.
       properties:
         image: {type: string, description: The image of the workload when absent.}
-        command: {type: array, items: {type: string}, description: 'With `script`, the shell and its options. The default is `/bin/sh`.'}
+        command:
+          type: array
+          items: {type: string}
+          description: >-
+            With `script`, the shell and its options. The default is `/bin/sh`. Without `script`, the program and its
+            arguments, replacing the entry point of the image.
         script:
           type: string
           description: Passed to the shell as it is. References to variables are replaced only in `environment`.
-        user: {type: string}
+        user:
+          type: string
+          description: >-
+            A non-negative numeric user, or a user and group joined by a colon, such as `1000` or `1000:1001`. When
+            absent, the workload's user applies if the procedure uses the workload's image; otherwise the image's own
+            user applies, which is root for the images of both panels and the shipped templates.
         environment: {type: object, additionalProperties: {type: string}}
         mount: {type: string, description: Where an installation writes. The default is the mount of the workload.}
         limits: {$ref: '#/components/schemas/Limits'}
@@ -6803,7 +8505,7 @@ components:
         `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers
         policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live
         changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected`
-        restricts a live file or directory and its descendants. Supply a literal relative path.
+        keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
       enum: [publication, deployment, administration, loop, detection, protected]
       x-enum-varnames:
         - PolicyPublication
@@ -7005,7 +8707,10 @@ components:
           description: >-
             Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to
             matching file paths. `*` matches within one segment and `**` matches any number of segments.
-            A protected policy requires a literal file or folder path and applies to the live directory and volumes.
+            A protected policy needs a path. In it `*` matches any characters and `?` one character within a segment,
+            `**` is refused, and a single `.` covers the whole place.
+        volume: {type: string, maxLength: 200, description: 'Where a protected policy applies: empty for the live directory, or the name of a volume. Omit it to cover the live directory and every volume.'}
+        note: {type: string, minLength: 1, maxLength: 500, description: Why a protected policy exists.}
         settings: {$ref: '#/components/schemas/PolicySettings'}
     PolicyUpdate:
       type: object
@@ -7023,6 +8728,8 @@ components:
         environmentId: {type: string, format: uuid}
         instanceId: {type: string, format: uuid}
         path: {type: string}
+        volume: {type: string, description: 'Present for a protected policy: empty for the live directory, `*` for the live directory and every volume, or the name of a volume.'}
+        note: {type: string}
         version: {type: integer}
         settings: {$ref: '#/components/schemas/PolicySettings'}
         author: {$ref: '#/components/schemas/Actor'}
@@ -7721,12 +9428,156 @@ components:
         deviation: {$ref: '#/components/schemas/InstanceDeviation'}
         unenforced: {$ref: '#/components/schemas/UnenforcedAction'}
         labels: {$ref: '#/components/schemas/Labels'}
+        holds:
+          type: array
+          description: Every administrative hold that currently applies to this instance, including those inherited from a scope or group.
+          items: {$ref: '#/components/schemas/Hold'}
         permissions:
           type: array
           description: >-
             What the caller may do with this instance, including through a group. Only reading a single instance returns it.
           items: {$ref: '#/components/schemas/Permission'}
         createdAt: {type: string, format: date-time}
+    HoldState:
+      type: string
+      enum: [active, released, expired]
+      x-enum-varnames: [HoldActive, HoldReleased, HoldExpired]
+    Hold:
+      type: object
+      required: [id, reason, state, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid, description: The scope that the hold covers. Absent for an instance hold.}
+        instanceId: {type: string, format: uuid, description: The one instance that the hold covers. Absent for a scope hold.}
+        reason: {type: string}
+        state: {$ref: '#/components/schemas/HoldState'}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        releasedAt: {type: string, format: date-time}
+        releasedBy: {$ref: '#/components/schemas/Actor'}
+        releaseReason: {type: string}
+    HoldPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Hold'}}
+        nextCursor: {type: string}
+    HoldCreate:
+      type: object
+      required: [reason]
+      properties:
+        scopeId: {type: string, format: uuid, description: 'The workspace root, group, or application to hold. Exactly one of scopeId and instanceId is required.'}
+        instanceId: {type: string, format: uuid, description: 'The one instance to hold. Exactly one of scopeId and instanceId is required.'}
+        reason: {type: string, minLength: 1, maxLength: 500}
+        expiresAt: {type: string, format: date-time, description: When the hold stops applying on its own. Absent means until released.}
+    HoldRelease:
+      type: object
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500}
+    QuotaResource:
+      type: string
+      description: >-
+        The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use
+        the unit `bytes`. Archived records count until they are deleted.
+      enum: [instances, backups, backup_bytes, applications, environments, groups, templates, assets, asset_bytes,
+        datastores, workflows]
+      x-enum-varnames: [QuotaResourceInstances, QuotaResourceBackups, QuotaResourceBackupBytes,
+        QuotaResourceApplications, QuotaResourceEnvironments, QuotaResourceGroups, QuotaResourceTemplates,
+        QuotaResourceAssets, QuotaResourceAssetBytes, QuotaResourceDatastores, QuotaResourceWorkflows]
+    QuotaUnit:
+      type: string
+      enum: [count, bytes]
+      x-enum-varnames: [QuotaUnitCount, QuotaUnitBytes]
+    QuotaPrincipalKind:
+      type: string
+      description: The kind of principal a quota is limited to. An absent principal applies to everyone.
+      enum: [user, token]
+      x-enum-varnames: [QuotaPrincipalKindUser, QuotaPrincipalKindToken]
+    Quota:
+      type: object
+      required: [id, scopeId, scopePath, resource, unit, limit, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid, description: The scope that holds the quota.}
+        scopePath: {type: string, description: The readable path of that scope.}
+        principalKind: {$ref: '#/components/schemas/QuotaPrincipalKind'}
+        principalId: {type: string, format: uuid, description: The user or token the quota is limited to. Absent when it applies to everyone.}
+        principalName: {type: string, description: The name of the user or token the quota is limited to. Absent when it applies to everyone.}
+        resource: {$ref: '#/components/schemas/QuotaResource'}
+        unit: {$ref: '#/components/schemas/QuotaUnit'}
+        limit: {type: integer, format: int64, minimum: 0}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    QuotaPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Quota'}}
+        nextCursor: {type: string}
+    QuotaCreate:
+      type: object
+      required: [scopeId, resource, limit]
+      properties:
+        scopeId: {type: string, format: uuid, description: 'The workspace root, group, or application that holds the quota.'}
+        principalKind: {$ref: '#/components/schemas/QuotaPrincipalKind'}
+        principalId: {type: string, format: uuid, description: 'The user or token the quota is limited to. Both principal fields are required together.'}
+        resource: {$ref: '#/components/schemas/QuotaResource'}
+        limit: {type: integer, format: int64, minimum: 0}
+    QuotaUpdate:
+      type: object
+      required: [limit]
+      properties:
+        limit: {type: integer, format: int64, minimum: 0}
+    QuotaPreview:
+      type: object
+      required: [scopeId, scopePath, principalKind, resources]
+      properties:
+        scopeId: {type: string, format: uuid, description: The scope whose limits and use were previewed.}
+        scopePath: {type: string}
+        principalKind: {$ref: '#/components/schemas/QuotaPrincipalKind'}
+        principalId: {type: string, format: uuid}
+        principalName: {type: string}
+        resources: {type: array, items: {$ref: '#/components/schemas/QuotaResourceUsage'}}
+    QuotaResourceUsage:
+      type: object
+      required: [resource, unit, limits]
+      properties:
+        resource: {$ref: '#/components/schemas/QuotaResource'}
+        unit: {$ref: '#/components/schemas/QuotaUnit'}
+        limits:
+          type: array
+          description: Every applicable limit that the caller may manage, ordered with the tightest remaining room first.
+          items: {$ref: '#/components/schemas/QuotaLimit'}
+    QuotaLimit:
+      type: object
+      required: [quotaId, scopeId, scopePath, limit, used, remaining]
+      properties:
+        quotaId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid, description: The scope that set this limit.}
+        scopePath: {type: string}
+        principalKind: {$ref: '#/components/schemas/QuotaPrincipalKind'}
+        principalId: {type: string, format: uuid}
+        principalName: {type: string}
+        limit: {type: integer, format: int64}
+        used: {type: integer, format: int64}
+        remaining: {type: integer, format: int64}
+    EffectiveProtectedPath:
+      type: object
+      required: [volume, path, source, lifted]
+      properties:
+        volume: {type: string, description: 'Empty for the live directory, `*` for the live directory and every volume, or the name of a volume.'}
+        path: {type: string, description: 'The pattern that is protected, with everything beneath it. `.` covers the whole place.'}
+        source: {type: string, description: Names the template version or the policy that protects the path.}
+        policyId: {type: string, format: uuid, description: Absent for the rule of a template.}
+        lifted: {type: boolean, description: 'The caller has `secret.reveal` where the rule is defined, so it does not restrict the caller.'}
+    EffectiveProtectedPathList:
+      type: object
+      x-bounded: The rules of one template and the protected policies that cover one instance.
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/EffectiveProtectedPath'}}
     InstanceDesired:
       type: object
       required: [running, removed]
@@ -8076,8 +9927,8 @@ components:
 
     BulkAction:
       type: string
-      enum: [start, stop, restart]
-      x-enum-varnames: [BulkStart, BulkStop, BulkRestart]
+      enum: [start, stop, restart, hold, release]
+      x-enum-varnames: [BulkStart, BulkStop, BulkRestart, BulkHold, BulkRelease]
     BulkFilter:
       type: object
       description: >-
@@ -8145,12 +9996,16 @@ components:
         parallel: {type: integer, minimum: 1, maximum: 100, default: 5, description: Instances that are worked on at the same time.}
         failureLimit: {type: integer, minimum: 0, maximum: 5000, default: 3, description: The operation pauses when more instances than this have failed.}
         requireAll: {type: boolean, default: false, description: Refuse the whole request when the caller may not act on one of the targets.}
+        reason: {type: string, minLength: 1, maxLength: 500, description: Required when the action is `hold`; optional when it is `release`.}
+        expiresAt: {type: string, format: date-time, description: When a hold stops applying on its own. Only allowed for `hold`.}
     BulkOperation:
       type: object
       required: [id, action, state, selection, batchSize, parallel, failureLimit, counts, incomplete, author, createdAt]
       properties:
         id: {type: string, format: uuid}
         action: {$ref: '#/components/schemas/BulkAction'}
+        reason: {type: string}
+        expiresAt: {type: string, format: date-time}
         state: {$ref: '#/components/schemas/BulkState'}
         code: {type: string, description: 'Why it paused although nobody asked for that. Either `failure_limit` or `author_refused`.'}
         selection: {$ref: '#/components/schemas/BulkSummary'}
@@ -8554,11 +10409,273 @@ components:
         sourceInstanceId: {type: string, format: uuid, description: The removed instance.}
         sourceVolume: {type: string, maxLength: 63, description: The volume's name there. The default is the same name.}
         replace: {type: boolean, default: false, description: Exchange the volumes even if the instance's own holds data.}
+    MovedData:
+      type: object
+      description: Files and volumes that a relocation left on its former machine.
+      required: [id, instanceId, instanceName, applicationId, environmentId, agentId, placement, files, volumes, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        instanceName: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        placement: {type: integer, format: int64}
+        migrationId: {type: string, format: uuid}
+        files: {type: boolean}
+        volumes: {type: array, items: {$ref: '#/components/schemas/RetainedVolume'}}
+        filesBytes: {type: integer, format: int64}
+        measuredAt: {type: string, format: date-time}
+        reportedAt: {type: string, format: date-time}
+        acceptedAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+    MovedDataRetention:
+      type: object
+      required: [updatedAt]
+      properties:
+        days: {type: integer, minimum: 1, maximum: 3650, description: Absent when there is no rule.}
+        updatedAt: {type: string, format: date-time}
+    MovedDataRetentionPut:
+      type: object
+      properties:
+        days: {type: integer, minimum: 1, maximum: 3650, nullable: true, description: Null removes the rule.}
+    MovedDataRetentionPreview:
+      type: object
+      required: [days, count, bytes, items]
+      properties:
+        days: {type: integer}
+        count: {type: integer}
+        bytes: {type: integer, format: int64}
+        items: {type: array, items: {$ref: '#/components/schemas/MovedData'}}
+    InstanceMigrationKind:
+      type: string
+      enum: [relocate, clone]
+    InstanceMigrationState:
+      type: string
+      enum: [reserving, stopping, copying, switching, settling, starting, started, accepted, failed, cancelled]
+    InstanceMigrationCreate:
+      type: object
+      required: [kind, instanceId, targetAgentId]
+      properties:
+        kind: {$ref: '#/components/schemas/InstanceMigrationKind'}
+        instanceId: {type: string, format: uuid, description: The source instance.}
+        targetAgentId: {type: string, format: uuid, description: The agent that receives the data.}
+        name: {type: string, maxLength: 255, description: A name for the clone. The default appends -clone to the source name.}
+        releaseId: {type: string, format: uuid, description: "The release for a clone, which must have been deployed to the same application and environment before. Another release than the source's also needs deployment.create. The source's release is the default, and a relocation always keeps it."}
+        targetRunning: {type: boolean, description: Whether a clone starts. The default matches whether the source is running.}
+    InstanceMigration:
+      type: object
+      required: [id, workspaceId, kind, state, instanceId, targetInstanceId, sourceAgentId, sourcePlacement, targetAgentId, sourceRunning, targetRunning, cancelling, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        workspaceId: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/InstanceMigrationKind'}
+        state: {$ref: '#/components/schemas/InstanceMigrationState'}
+        instanceId: {type: string, format: uuid}
+        targetInstanceId: {type: string, format: uuid}
+        sourceAgentId: {type: string, format: uuid}
+        sourcePlacement: {type: integer, format: int64}
+        targetAgentId: {type: string, format: uuid}
+        releaseId: {type: string, format: uuid}
+        transferId: {type: string, format: uuid, description: "The first tree transfer, or the only one for a clone."}
+        finalTransferId: {type: string, format: uuid, description: The incremental final pass of a relocation.}
+        settleDeadline: {type: string, format: date-time, description: When an unfinished final pass returns the source.}
+        listDigest: {type: string, description: The verified manifest list digest of the copied tree.}
+        entries: {type: integer, format: int64, description: How many entries the verified tree manifest contains.}
+        bytes: {type: integer, format: int64, description: The total size of the verified tree's files.}
+        stopOperationId: {type: string, format: uuid}
+        deployOperationId: {type: string, format: uuid}
+        sourceRunning: {type: boolean}
+        targetRunning: {type: boolean}
+        cancelling: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        switchedAt: {type: string, format: date-time}
+        acceptedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    InstanceMigrationPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/InstanceMigration'}}
+        nextCursor: {type: string}
+    DatastoreEndpoint:
+      type: object
+      properties:
+        host: {type: string, maxLength: 255}
+        port: {type: integer, minimum: 1, maximum: 65535}
+        database: {type: string, maxLength: 255}
+        options: {type: object, additionalProperties: {type: string}}
+    Datastore:
+      type: object
+      required: [id, scopeId, ownerName, name, description, engine, endpoint, driver, scopeIds, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        ownerId: {type: string, format: uuid}
+        ownerName: {type: string}
+        name: {type: string}
+        description: {type: string}
+        engine: {type: string}
+        endpoint: {$ref: '#/components/schemas/DatastoreEndpoint'}
+        driver: {type: string}
+        scopeIds: {type: array, items: {type: string, format: uuid}, description: Scopes whose applications may bind this datastore.}
+        archivedAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    DatastorePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Datastore'}}
+        nextCursor: {type: string}
+    DatastoreCreate:
+      type: object
+      required: [scopeId, name, engine, endpoint]
+      properties:
+        scopeId: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 2000}
+        engine: {type: string, minLength: 1, maxLength: 64}
+        endpoint: {$ref: '#/components/schemas/DatastoreEndpoint'}
+        driver: {type: string, minLength: 1, maxLength: 100, description: The driver that manages it. Defaults to `external`.}
+        scopeIds: {type: array, items: {type: string, format: uuid}, description: Defaults to the datastore scope.}
+    DatastoreUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 2000}
+        endpoint: {$ref: '#/components/schemas/DatastoreEndpoint'}
+        driver: {type: string, minLength: 1, maxLength: 100}
+        scopeIds: {type: array, items: {type: string, format: uuid}}
+    DatastoreOutput:
+      type: object
+      required: [name, description, secret, latestVersion, createdAt, updatedAt]
+      properties:
+        name: {type: string}
+        description: {type: string}
+        secret: {type: boolean}
+        latestVersion: {type: integer}
+        value: {type: string, description: Present only for non-secret outputs.}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    DatastoreOutputList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/DatastoreOutput'}}
+    DatastoreOutputPut:
+      type: object
+      required: [secret, value]
+      properties:
+        secret: {type: boolean}
+        description: {type: string, maxLength: 500}
+        value: {type: string, maxLength: 16384, description: Never returned for a secret output.}
+    DatastoreOutputRotate:
+      type: object
+      required: [value]
+      properties:
+        value: {type: string, maxLength: 16384, description: Never returned for a secret output.}
+    DatastoreOutputRevealed:
+      type: object
+      required: [name, version, value]
+      properties:
+        name: {type: string}
+        version: {type: integer}
+        value: {type: string}
+    DatastoreBindingItem:
+      type: object
+      required: [output, kind, path, pinnedVersion, source]
+      properties:
+        output: {type: string}
+        kind: {type: string, enum: [variable, file]}
+        path: {type: string}
+        pinnedVersion: {type: integer}
+        source: {type: string, enum: [literal, secret]}
+    DatastoreBindingItemPut:
+      type: object
+      required: [output, kind, path]
+      properties:
+        output: {type: string, minLength: 1, maxLength: 100}
+        kind: {type: string, enum: [variable, file]}
+        path: {type: string, minLength: 1, maxLength: 1024}
+    DatastoreBinding:
+      type: object
+      required: [id, datastoreId, scopeId, items, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        datastoreId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        items: {type: array, items: {$ref: '#/components/schemas/DatastoreBindingItem'}}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    DatastoreBindingPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/DatastoreBinding'}}
+        nextCursor: {type: string}
+    DatastoreBindingCreate:
+      type: object
+      required: [scopeId, items]
+      properties:
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        items: {type: array, minItems: 1, items: {$ref: '#/components/schemas/DatastoreBindingItemPut'}}
+    DatastoreBindingUpdate:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, minItems: 1, items: {$ref: '#/components/schemas/DatastoreBindingItemPut'}}
+    DatastoreUsage:
+      type: object
+      required: [datastoreId, bindings, total]
+      properties:
+        datastoreId: {type: string, format: uuid}
+        bindings: {type: array, items: {$ref: '#/components/schemas/DatastoreBinding'}}
+        total: {type: integer}
+    DatastoreOperation:
+      type: object
+      required: [id, datastoreId, driver, action, state, database, account, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        datastoreId: {type: string, format: uuid}
+        driver: {type: string}
+        action: {type: string, enum: [create, adopt, archive, remove, rotate_credential, retire_credential]}
+        state: {type: string, enum: [succeeded, failed]}
+        database: {type: string}
+        account: {type: string}
+        result: {type: object, additionalProperties: true}
+        failureCode: {type: string}
+        failureMessage: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        completedAt: {type: string, format: date-time}
+    DatastoreOperationPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/DatastoreOperation'}}
+        nextCursor: {type: string}
+    DatastoreOperationCreate:
+      type: object
+      required: [action]
+      properties:
+        action: {type: string, enum: [create, adopt, archive, remove, rotate_credential, retire_credential]}
+        database: {type: string, maxLength: 255}
+        account: {type: string, maxLength: 255}
+        password: {type: string, maxLength: 16384, description: An account password supplied by the caller for rotate_credential. It is never stored in an operation record or audit detail.}
     RetainedDataPage:
       type: object
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/RetainedData'}}
+        moved: {type: array, description: What relocations left behind. Only the first page has it., items: {$ref: '#/components/schemas/MovedData'}}
         nextCursor: {type: string}
     Registry:
       type: object
@@ -8612,6 +10729,10 @@ components:
           type: array
           description: The most recent events in order. Present only when reading one operation.
           items: {$ref: '#/components/schemas/OperationEvent'}
+        takenVolumes:
+          type: array
+          description: The volumes this operation took over and where each came from. Present for a takeover operation.
+          items: {$ref: '#/components/schemas/TakenVolume'}
     OperationAttempt:
       type: object
       required: [attempt, agentId, state, startedAt]
@@ -8677,6 +10798,7 @@ components:
         message: {type: string}
         at: {type: string, format: date-time}
         hook: {$ref: '#/components/schemas/HookPassage'}
+        procedure: {$ref: '#/components/schemas/ProcedurePassage'}
     HookPassage:
       type: object
       description: What one run of a lifecycle hook did. The event's message holds its output.
@@ -8688,6 +10810,48 @@ components:
         code: {type: string}
         try: {type: integer}
         milliseconds: {type: integer, format: int64}
+    ProcedurePassage:
+      type: object
+      description: >-
+        Marks an event as the agent's report about an install or upgrade procedure or as output of that procedure.
+        The event's message holds the report or output, with secret values replaced and the same truncation limits as
+        other operation output.
+      required: [name, phase]
+      properties:
+        name: {type: string, enum: [install, upgrade]}
+        phase: {type: string, enum: [started, output, succeeded, failed]}
+        code: {type: string, description: The stable failure code when the procedure failed.}
+    TakenVolume:
+      type: object
+      description: One volume a takeover operation adopted, with as much of its original source as Runtime can establish.
+      required: [volume, sourceVolume, capturedAt, verification]
+      properties:
+        volume: {type: string, description: The receiving instance's volume that now holds the data.}
+        sourceVolume: {type: string, description: The removed instance's volume that was adopted.}
+        source: {$ref: '#/components/schemas/TakenVolumeSource'}
+        capturedAt:
+          type: string
+          format: date-time
+          description: When Runtime recorded what it knew about the source as the takeover was queued.
+        verification:
+          type: string
+          enum: [pending, verified, unverified, unavailable]
+          description: >-
+            `pending` until the takeover ends, `verified` once agent evidence confirmed the exchange, `unverified`
+            when it ended without that confirmation, and `unavailable` when the source could not be established.
+        verifiedAt: {type: string, format: date-time, description: When agent evidence confirmed the exchange.}
+    TakenVolumeSource:
+      type: object
+      description: The removed instance and placement that held the adopted volume.
+      required: [instanceId, agentId, placement]
+      properties:
+        instanceId: {type: string, format: uuid}
+        instanceName: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        placement: {type: integer, format: int64}
+        provider: {type: string}
     OperationPage:
       type: object
       required: [items]
@@ -8776,13 +10940,139 @@ components:
         diskTotalBytes: {type: integer, format: int64, description: Only for a machine.}
         receivedBytesPerSecond: {type: integer, format: int64}
         sentBytesPerSecond: {type: integer, format: int64}
+    UsageBucket:
+      type: string
+      enum: [5m, 15m, 1h]
+      x-enum-varnames: [UsageBucketFiveMinutes, UsageBucketFifteenMinutes, UsageBucketHour]
+    UsageAggregation:
+      type: string
+      enum: [last, avg, max]
+      x-enum-varnames: [UsageAggregationLast, UsageAggregationAverage, UsageAggregationMaximum]
     UsageHistory:
       type: object
       x-bounded: One day in steps of five minutes.
-      required: [current, points]
+      required: [current, points, from, to, bucketSeconds, aggregation, retentionSeconds, freshnessDeadlineSeconds]
       properties:
         current: {$ref: '#/components/schemas/Usage'}
-        points: {type: array, description: 'The last measurement of every five minutes for one day, oldest first.', items: {$ref: '#/components/schemas/Usage'}}
+        points: {type: array, description: 'Summaries of stored five-minute measurements over the requested range, oldest first.', items: {$ref: '#/components/schemas/Usage'}}
+        from: {type: string, format: date-time, description: 'The resolved start of the range, clamped to retention.'}
+        to: {type: string, format: date-time, description: 'The resolved end of the range, clamped to now.'}
+        bucketSeconds: {type: integer, description: 'The size of each history bucket in seconds.'}
+        aggregation: {$ref: '#/components/schemas/UsageAggregation'}
+        retentionSeconds: {type: integer, description: 'How long five-minute points are kept, in seconds.'}
+        freshnessDeadlineSeconds: {type: integer, description: 'How long a measurement describes the present, in seconds.'}
+    UsageStreamReset:
+      type: object
+      required: [at]
+      properties:
+        at: {type: string, format: date-time}
+        reason: {type: string, description: 'Why the stream could not resume from the previous position.'}
+    MonitoringHealth:
+      type: string
+      enum: [running, stopped, managed, failed, transitional, pending, unreachable, unknown]
+      x-enum-varnames:
+        - MonitoringHealthRunning
+        - MonitoringHealthStopped
+        - MonitoringHealthManaged
+        - MonitoringHealthFailed
+        - MonitoringHealthTransitional
+        - MonitoringHealthPending
+        - MonitoringHealthUnreachable
+        - MonitoringHealthUnknown
+    MonitoringCounts:
+      type: object
+      required: [total, running, stopped, managed, failed, transitional, pending, unreachable, unknown, fresh, stale, neverMeasured]
+      properties:
+        total: {type: integer, description: 'Visible matching instances, the sum of the eight health counts.'}
+        running: {type: integer}
+        stopped: {type: integer}
+        managed: {type: integer}
+        failed: {type: integer}
+        transitional: {type: integer}
+        pending: {type: integer}
+        unreachable: {type: integer}
+        unknown: {type: integer}
+        fresh: {type: integer, description: 'Instances whose latest measurement is fresh.'}
+        stale: {type: integer, description: 'Instances whose latest measurement is no longer fresh.'}
+        neverMeasured: {type: integer, description: 'Instances with no measurement in the retention window.'}
+    MonitoringMeasure:
+      type: object
+      description: A sum over fresh, known measurements. Unknown values never contribute and are counted separately.
+      required: [aggregation, known, unknown]
+      properties:
+        aggregation: {type: string, enum: [sum], x-enum-varnames: [MonitoringAggregationSum]}
+        value: {type: integer, format: int64, description: 'Absent when no fresh, known value exists.'}
+        known: {type: integer, description: 'Fresh instances with a known value for this metric.'}
+        unknown: {type: integer, description: 'Visible matching instances that did not contribute.'}
+    MonitoringUsage:
+      type: object
+      required: [cpu, memory, disk, received, sent]
+      properties:
+        cpu: {$ref: '#/components/schemas/MonitoringMeasure'}
+        memory: {$ref: '#/components/schemas/MonitoringMeasure'}
+        disk: {$ref: '#/components/schemas/MonitoringMeasure'}
+        received: {$ref: '#/components/schemas/MonitoringMeasure'}
+        sent: {$ref: '#/components/schemas/MonitoringMeasure'}
+    MonitoringConcernCode:
+      type: string
+      enum: [failed, unreachable, unknown, stale, unmeasured, pending, transitioning]
+      x-enum-varnames:
+        - ConcernFailed
+        - ConcernUnreachable
+        - ConcernUnknown
+        - ConcernStale
+        - ConcernUnmeasured
+        - ConcernPending
+        - ConcernTransitioning
+    MonitoringSeverity: {type: string, enum: [critical, warning]}
+    MonitoringConcern:
+      type: object
+      required: [code, severity, message]
+      properties:
+        code: {$ref: '#/components/schemas/MonitoringConcernCode'}
+        severity: {$ref: '#/components/schemas/MonitoringSeverity'}
+        message: {type: string}
+    MonitoringAttention:
+      type: object
+      required: [instanceId, name, applicationId, environmentId, code, severity, message]
+      properties:
+        instanceId: {type: string, format: uuid}
+        name: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        code: {$ref: '#/components/schemas/MonitoringConcernCode'}
+        severity: {$ref: '#/components/schemas/MonitoringSeverity'}
+        message: {type: string}
+    MonitoringMember:
+      type: object
+      required: [instanceId, name, applicationId, environmentId, state, health, usage]
+      properties:
+        instanceId: {type: string, format: uuid}
+        name: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        provider: {type: string}
+        labels: {$ref: '#/components/schemas/Labels'}
+        state: {$ref: '#/components/schemas/InstanceState'}
+        health: {$ref: '#/components/schemas/MonitoringHealth'}
+        concern: {$ref: '#/components/schemas/MonitoringConcern'}
+        usage: {$ref: '#/components/schemas/Usage'}
+    MonitoringOverview:
+      type: object
+      required: [scope, generatedAt, incomplete, retentionSeconds, freshnessDeadlineSeconds, counts, usage, attention, members]
+      properties:
+        scope: {$ref: '#/components/schemas/ScopeReference'}
+        generatedAt: {type: string, format: date-time}
+        incomplete: {type: boolean, description: 'Whether invisible instances match the target and filters.'}
+        retentionSeconds: {type: integer}
+        freshnessDeadlineSeconds: {type: integer}
+        counts: {$ref: '#/components/schemas/MonitoringCounts'}
+        usage: {$ref: '#/components/schemas/MonitoringUsage'}
+        attention: {type: array, description: 'Up to ten visible members with a concern, most severe first.', items: {$ref: '#/components/schemas/MonitoringAttention'}}
+        members: {type: array, items: {$ref: '#/components/schemas/MonitoringMember'}}
+        nextCursor: {type: string}
 
     MetricKind:
       type: string
@@ -8989,17 +11279,65 @@ components:
       x-enum-varnames: [EntryFile, EntryFolder, EntryLink, EntryOther]
     FileEntry:
       type: object
-      required: [name, kind, size, modifiedAt, executable, managed, drifted, rendered]
+      required: [name, kind, size, modifiedAt, executable, mode, managed, drifted, rendered]
       properties:
         name: {type: string}
         kind: {$ref: '#/components/schemas/FileKind'}
         size: {type: integer, format: int64, description: Bytes. Zero for a folder.}
         modifiedAt: {type: string, format: date-time}
         executable: {type: boolean}
+        mode: {type: integer, minimum: 0, maximum: 511, description: 'Permission bits, from 000 to 777 in octal.'}
         managed: {type: boolean, description: 'The active release owns the file, or something inside the folder.'}
         drifted: {type: boolean, description: The content differed from the active release when it was last compared.}
         rendered: {type: boolean, description: 'Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.'}
         preview: {type: string, description: 'A masked preview in place of contents the caller cannot reveal. Never use it as an edit.'}
+        protected: {type: boolean, description: 'A template or a protected policy covers this path. Present only where the rule does not restrict the caller.'}
+    FileCopy:
+      type: object
+      required: [path, target]
+      properties:
+        path: {$ref: '#/components/schemas/LivePath'}
+        target: {$ref: '#/components/schemas/LivePath'}
+        replace: {type: boolean, default: false, description: Replace a regular file at the target.}
+        managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FileFetch:
+      type: object
+      required: [url, path]
+      properties:
+        url: {type: string, minLength: 1, maxLength: 4096, description: 'A public HTTP or HTTPS address. Credentials in the URL are refused.'}
+        path: {type: string, maxLength: 1024, description: 'The destination file, an existing folder, or a folder path ending in `/`. An empty value selects the root of the live directory or volume.'}
+        digest: {$ref: '#/components/schemas/ContentDigest'}
+        replace: {type: boolean, default: false, description: Replace a regular file at the destination.}
+        managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FileMode:
+      type: object
+      required: [path, mode]
+      properties:
+        path: {$ref: '#/components/schemas/LivePath'}
+        mode: {type: integer, description: 'Permission bits, from 000 to 777 in octal. Other values fail with `mode_invalid`.'}
+        managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FileLine:
+      type: object
+      required: [number, text]
+      properties:
+        number: {type: integer, minimum: 1, description: 'The line number, counting from one.'}
+        text: {type: string, description: 'The line, shortened to at most 200 characters. Treat it as text, never as markup.'}
+    FileMatch:
+      type: object
+      required: [path, entry]
+      properties:
+        path: {type: string, description: The path relative to the folder that was searched.}
+        entry: {$ref: '#/components/schemas/FileEntry'}
+        lines: {type: array, items: {$ref: '#/components/schemas/FileLine'}, description: Lines that matched a content filter.}
+    FileSearchResult:
+      type: object
+      required: [path, matches, truncated, skipped, scanned]
+      properties:
+        path: {type: string, description: The folder that was searched. Empty for the root of the live directory or volume.}
+        matches: {type: array, items: {$ref: '#/components/schemas/FileMatch'}}
+        truncated: {type: boolean, description: A limit or time bound stopped the search before the whole folder was examined.}
+        skipped: {type: integer, description: 'Links, special files, and secret-protected files whose content was not searched.'}
+        scanned: {type: integer, description: The entries examined.}
     FileListing:
       type: object
       x-bounded: 'At most 5000 entries. The property `truncated` reports that more exist.'
@@ -9526,6 +11864,264 @@ components:
         brokenChains: {type: integer, format: int64, description: Chains whose latest check found a problem.}
         verificationFailures: {type: integer, format: int64, description: Problems this server process found since it started.}
         failingDestinations: {type: integer, format: int64, description: Destinations that did not accept the latest delivery.}
+    WorkflowStepKind: {type: string, enum: [power, command, backup, deploy, wait]}
+    WorkflowPowerAction: {type: string, enum: [start, stop, restart]}
+    WorkflowTargetKind: {type: string, enum: [scope, instance]}
+    WorkflowRunState: {type: string, enum: [queued, running, succeeded, failed, cancelled, skipped]}
+    WorkflowTrigger: {type: string, enum: [manual, schedule, retry]}
+    WorkflowMissedRun: {type: string, enum: [skip, run_once]}
+    WorkflowOverlap: {type: string, enum: [skip, cancel]}
+    WorkflowStepState: {type: string, enum: [pending, running, succeeded, failed, cancelled, skipped]}
+    WorkflowResultState: {type: string, enum: [pending, running, succeeded, failed, refused, skipped, cancelled]}
+    WorkflowStep:
+      type: object
+      required: [kind]
+      properties:
+        kind: {$ref: '#/components/schemas/WorkflowStepKind'}
+        action:
+          allOf: [{$ref: '#/components/schemas/WorkflowPowerAction'}]
+          description: Required for `power`.
+        command:
+          type: string
+          maxLength: 4096
+          description: One line without line breaks. Required for `command`. Never written to the audit log.
+        label:
+          type: string
+          maxLength: 200
+          description: Optional label for `backup`.
+        releaseId:
+          type: string
+          format: uuid
+          description: Required for `deploy`.
+        seconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          description: Required for `wait`.
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          description: Limit on each attempt of the step on one instance. Defaults to 300.
+        retries:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: Further attempts after a retryable failure. Defaults to 0.
+    WorkflowTarget:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: {$ref: '#/components/schemas/WorkflowTargetKind'}
+        id: {type: string, format: uuid, description: 'A scope ID or instance ID according to `kind`.'}
+        name: {type: string, description: 'A display name for the target. Read only.'}
+    WorkflowCreate:
+      type: object
+      required: [scopeId, name, steps, targets]
+      properties:
+        scopeId: {type: string, format: uuid, description: 'The workspace root, group, or application that owns the definition.'}
+        name: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 2000}
+        enabled: {type: boolean, default: true}
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {$ref: '#/components/schemas/WorkflowStep'}
+        targets:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {$ref: '#/components/schemas/WorkflowTarget'}
+        batchSize: {type: integer, minimum: 1, maximum: 1000, default: 50}
+        failureLimit:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          default: 1
+          description: How many failed instances stop the run. Zero means no limit.
+    WorkflowUpdate:
+      type: object
+      required: [name, steps, targets]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 2000}
+        enabled: {type: boolean, default: true}
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {$ref: '#/components/schemas/WorkflowStep'}
+        targets:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {$ref: '#/components/schemas/WorkflowTarget'}
+        batchSize: {type: integer, minimum: 1, maximum: 1000, default: 50}
+        failureLimit: {type: integer, minimum: 0, maximum: 100000, default: 1}
+    Workflow:
+      type: object
+      required: [id, scopeId, name, enabled, steps, targets, batchSize, failureLimit, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        name: {type: string}
+        description: {type: string}
+        enabled: {type: boolean}
+        steps:
+          type: array
+          items: {$ref: '#/components/schemas/WorkflowStep'}
+        targets:
+          type: array
+          items: {$ref: '#/components/schemas/WorkflowTarget'}
+        batchSize: {type: integer}
+        failureLimit: {type: integer}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    WorkflowPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Workflow'}}
+        nextCursor: {type: string}
+    WorkflowRunCreate:
+      type: object
+      properties:
+        batchSize: {type: integer, minimum: 1, maximum: 1000}
+        failureLimit: {type: integer, minimum: 0, maximum: 100000}
+    WorkflowTargetOrigin:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: {$ref: '#/components/schemas/WorkflowTargetKind'}
+        id: {type: string, format: uuid}
+        name: {type: string}
+    WorkflowRunTarget:
+      type: object
+      required: [instanceId, applicationId, environmentId, name, origins]
+      properties:
+        instanceId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        name: {type: string}
+        origins:
+          type: array
+          description: Every target or group that resolved to this instance. Each instance appears once.
+          items: {$ref: '#/components/schemas/WorkflowTargetOrigin'}
+    WorkflowStepResult:
+      type: object
+      required: [position, kind, state, attempt]
+      properties:
+        position: {type: integer}
+        kind: {$ref: '#/components/schemas/WorkflowStepKind'}
+        state: {$ref: '#/components/schemas/WorkflowStepState'}
+        attempt: {type: integer}
+        code: {type: string}
+        message: {type: string}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    WorkflowInstanceResult:
+      type: object
+      required: [position, instanceId, state, attempt]
+      properties:
+        position: {type: integer, description: 'The zero-based position of the step.'}
+        instanceId: {type: string, format: uuid}
+        state: {$ref: '#/components/schemas/WorkflowResultState'}
+        attempt: {type: integer}
+        code: {type: string}
+        message: {type: string}
+        operationId: {type: string, format: uuid}
+        deploymentId: {type: string, format: uuid}
+        backupId: {type: string, format: uuid}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    WorkflowRun:
+      type: object
+      required: [id, workflowId, trigger, state, cancelling, author, total, batchSize, failureLimit, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        workflowId: {type: string, format: uuid}
+        trigger: {$ref: '#/components/schemas/WorkflowTrigger'}
+        state: {$ref: '#/components/schemas/WorkflowRunState'}
+        cancelling: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        scheduleId: {type: string, format: uuid}
+        scheduledFor: {type: string, format: date-time}
+        retryOf: {type: string, format: uuid}
+        author: {$ref: '#/components/schemas/Actor'}
+        total: {type: integer, description: 'Instances resolved when the run started.'}
+        batchSize: {type: integer}
+        failureLimit: {type: integer}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        steps:
+          type: array
+          description: Present only when reading one run.
+          items: {$ref: '#/components/schemas/WorkflowStepResult'}
+        targets:
+          type: array
+          description: Present only when reading one run.
+          items: {$ref: '#/components/schemas/WorkflowRunTarget'}
+        results:
+          type: array
+          description: Present only when reading one run.
+          items: {$ref: '#/components/schemas/WorkflowInstanceResult'}
+    WorkflowRunPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/WorkflowRun'}}
+        nextCursor: {type: string}
+    WorkflowSchedule:
+      type: object
+      required: [id, workflowId, cron, timeZone, enabled, missedRun, overlap, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        workflowId: {type: string, format: uuid}
+        cron: {type: string, description: 'Five fields, minute hour day-of-month month day-of-week.'}
+        timeZone: {type: string, description: 'An IANA time zone name.'}
+        enabled: {type: boolean}
+        missedRun: {$ref: '#/components/schemas/WorkflowMissedRun'}
+        overlap: {$ref: '#/components/schemas/WorkflowOverlap'}
+        nextRunAt: {type: string, format: date-time}
+        lastRunAt: {type: string, format: date-time}
+        lastRunId: {type: string, format: uuid}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    WorkflowScheduleCreate:
+      type: object
+      required: [cron, timeZone]
+      properties:
+        cron: {type: string, minLength: 1, maxLength: 200}
+        timeZone: {type: string, minLength: 1, maxLength: 100}
+        enabled: {type: boolean, default: true}
+        missedRun: {$ref: '#/components/schemas/WorkflowMissedRun'}
+        overlap: {$ref: '#/components/schemas/WorkflowOverlap'}
+    WorkflowScheduleUpdate:
+      type: object
+      required: [cron, timeZone]
+      properties:
+        cron: {type: string, minLength: 1, maxLength: 200}
+        timeZone: {type: string, minLength: 1, maxLength: 100}
+        enabled: {type: boolean}
+        missedRun: {$ref: '#/components/schemas/WorkflowMissedRun'}
+        overlap: {$ref: '#/components/schemas/WorkflowOverlap'}
+    WorkflowSchedulePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/WorkflowSchedule'}}
+    WorkflowNextRuns:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {type: string, format: date-time}
     Event:
       type: object
       required: [id, type, at]
@@ -9536,3 +12132,620 @@ components:
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
         at: {type: string, format: date-time}
+
+    BackupPolicyInput:
+      type: object
+      required: [name, enabled, retentionDays, retentionCount]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        enabled: {type: boolean}
+        retentionDays: {type: integer, minimum: 1, maximum: 3650}
+        retentionCount: {type: integer, minimum: 1, maximum: 1000}
+        exclude: {type: array, items: {type: string}}
+        protect: {type: boolean, default: false}
+        scopeId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+    BackupPolicyPreviewInput:
+      type: object
+      required: [name, enabled, retentionDays, retentionCount]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        enabled: {type: boolean}
+        retentionDays: {type: integer}
+        retentionCount: {type: integer}
+        exclude: {type: array, items: {type: string}}
+        protect: {type: boolean}
+        scopeId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+    BackupPolicy:
+      type: object
+      required: [id, name, enabled, retentionDays, retentionCount, exclude, protect, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        name: {type: string}
+        enabled: {type: boolean}
+        retentionDays: {type: integer}
+        retentionCount: {type: integer}
+        exclude: {type: array, items: {type: string}}
+        protect: {type: boolean}
+        schedule: {$ref: '#/components/schemas/BackupSchedule'}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    BackupMissedRun:
+      type: string
+      enum: [skip, run_once]
+    BackupOverlap:
+      type: string
+      enum: [skip, cancel]
+    BackupScheduleInput:
+      type: object
+      required: [cron, timeZone]
+      properties:
+        cron: {type: string, minLength: 1, maxLength: 200}
+        timeZone: {type: string, minLength: 1, maxLength: 100}
+        enabled: {type: boolean, default: true}
+        missedRun: {$ref: '#/components/schemas/BackupMissedRun'}
+        overlap: {$ref: '#/components/schemas/BackupOverlap'}
+    BackupSchedule:
+      type: object
+      required: [id, policyId, cron, timeZone, enabled, missedRun, overlap, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        policyId: {type: string, format: uuid}
+        cron: {type: string}
+        timeZone: {type: string}
+        enabled: {type: boolean}
+        missedRun: {$ref: '#/components/schemas/BackupMissedRun'}
+        overlap: {$ref: '#/components/schemas/BackupOverlap'}
+        nextRunAt: {type: string, format: date-time}
+        lastRunAt: {type: string, format: date-time}
+        lastBackupId: {type: string, format: uuid}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    BackupNextRuns:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {type: string, format: date-time}
+    BackupPolicyList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BackupPolicy'}}
+    BackupInstanceRef:
+      type: object
+      required: [id, applicationId, environmentId, name]
+      properties:
+        id: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        name: {type: string}
+    BackupPolicyPreview:
+      type: object
+      required: [gained, lost]
+      properties:
+        gained: {type: array, items: {$ref: '#/components/schemas/BackupInstanceRef'}}
+        lost: {type: array, items: {$ref: '#/components/schemas/BackupInstanceRef'}}
+    BackupExemptionCreate:
+      type: object
+      required: [instanceId, reason]
+      properties:
+        instanceId: {type: string, format: uuid}
+        reason: {type: string, minLength: 1, maxLength: 500}
+        endsAt: {type: string, format: date-time}
+    BackupExemption:
+      type: object
+      required: [id, policyId, instanceId, instanceName, reason, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        policyId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        instanceName: {type: string}
+        reason: {type: string}
+        endsAt: {type: string, format: date-time}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+    BackupExemptionList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BackupExemption'}}
+    BackupCreateOptions:
+      type: object
+      properties:
+        label: {type: string, maxLength: 200}
+        exclude: {type: array, items: {type: string}}
+        volumes:
+          type: array
+          maxItems: 16
+          items: {type: string, maxLength: 63}
+          description: Names of persistent volumes to include. Empty includes every persistent volume of the instance.
+        protect: {type: boolean}
+    BackupCreate:
+      allOf:
+        - $ref: '#/components/schemas/BackupCreateOptions'
+        - type: object
+          required: [instanceId]
+          properties:
+            instanceId: {type: string, format: uuid}
+    Backup:
+      type: object
+      required: [id, workspaceId, instanceId, applicationId, environmentId, source, owner, protected, state, running, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        workspaceId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        policyId: {type: string, format: uuid}
+        source: {type: string, enum: [manual, policy, workflow, import]}
+        owner: {type: string, enum: [runtime, external]}
+        label: {type: string}
+        volumes:
+          type: array
+          items: {type: string}
+          description: The volume names selected when the backup was created. Empty means every persistent volume.
+        protected: {type: boolean}
+        protectedAt: {type: string, format: date-time}
+        protectedBy: {type: string}
+        state: {type: string, enum: [creating, uploading, verifying, available, failed, deleting, missing, archived]}
+        code: {type: string}
+        running: {type: boolean}
+        archiveTransferId: {type: string, format: uuid}
+        manifestTransferId: {type: string, format: uuid}
+        archiveDigest: {type: string}
+        archiveSize: {type: integer, format: int64}
+        archiveProfile: {type: string}
+        manifestDigest: {type: string}
+        manifestSize: {type: integer, format: int64}
+        manifestProfile: {type: string}
+        externalPanel: {type: string, enum: [pterodactyl, pelican]}
+        externalBackupId: {type: string, format: uuid}
+        externalServerId: {type: string, format: uuid}
+        externalName: {type: string}
+        externalChecksum: {type: string}
+        externalSize: {type: integer, format: int64}
+        externalLocked: {type: boolean}
+        externalCompletedAt: {type: string, format: date-time}
+        externalIgnoredFiles: {type: array, items: {type: string}}
+        externalVerifiedAt: {type: string, format: date-time}
+        originalProfile: {type: string}
+        handoverAt: {type: string, format: date-time}
+        handoverBy: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        completedAt: {type: string, format: date-time}
+    BackupImport:
+      type: object
+      required: [instanceId, panel, panelBackupId, serverId, name, size, completedAt, profile, key]
+      properties:
+        instanceId: {type: string, format: uuid}
+        panel: {type: string, enum: [pterodactyl, pelican]}
+        panelBackupId: {type: string, format: uuid}
+        serverId: {type: string, format: uuid}
+        name: {type: string, minLength: 1, maxLength: 255}
+        size: {type: integer, format: int64, minimum: 0}
+        checksum: {type: string, maxLength: 200}
+        completedAt: {type: string, format: date-time}
+        locked: {type: boolean, default: false}
+        ignoredFiles: {type: array, items: {type: string}}
+        profile: {type: string, minLength: 1, maxLength: 63}
+        key: {type: string, minLength: 1, maxLength: 1024}
+    BackupHandover:
+      type: object
+      properties:
+        profile: {type: string, minLength: 1, maxLength: 63, description: Backup profile to receive the copy. Defaults to the assigned backups profile.}
+    BackupPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Backup'}}
+        nextCursor: {type: string}
+    BackupSummary:
+      type: object
+      required: [instances, covered, withoutBackup, available, failed, inProgress, protected, storageBytes]
+      properties:
+        instances: {type: integer, format: int64}
+        covered: {type: integer, format: int64}
+        withoutBackup: {type: integer, format: int64}
+        available: {type: integer, format: int64}
+        failed: {type: integer, format: int64}
+        inProgress: {type: integer, format: int64}
+        protected: {type: integer, format: int64}
+        storageBytes: {type: integer, format: int64}
+    BackupProtection:
+      type: object
+      required: [protected]
+      properties:
+        protected: {type: boolean}
+    BackupRestoreCreate:
+      type: object
+      properties:
+        instanceId: {type: string, format: uuid, description: Target instance. Defaults to the backup's own instance.}
+        confirmUnverified: {type: boolean, description: Confirm restoring an external backup whose panel record has no checksum.}
+    BackupRestore:
+      type: object
+      required: [id, workspaceId, backupId, instanceId, applicationId, environmentId, state, running, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        workspaceId: {type: string, format: uuid}
+        backupId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        archiveTransferId: {type: string, format: uuid}
+        manifestTransferId: {type: string, format: uuid}
+        operationId: {type: string, format: uuid}
+        state: {type: string, enum: [staging, manifest, queued, restoring, restored, accepting, accepted, failed, cancelled]}
+        code: {type: string}
+        running: {type: boolean}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        acceptedAt: {type: string, format: date-time}
+        acceptedBy: {type: string}
+    BackupRestorePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BackupRestore'}}
+    BackupBatchCreate:
+      type: object
+      required: [action]
+      properties:
+        action: {type: string, enum: [backup, restore]}
+        backupId: {type: string, format: uuid}
+        instanceIds: {type: array, items: {type: string, format: uuid}}
+        scopeId: {type: string, format: uuid}
+        allOrNothing: {type: boolean, default: false}
+    BackupBatchItem:
+      type: object
+      required: [instanceId, applicationId, environmentId, position, state]
+      properties:
+        instanceId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        position: {type: integer}
+        state: {type: string, enum: [pending, running, succeeded, failed, refused, skipped, cancelled]}
+        code: {type: string}
+        message: {type: string}
+        backupId: {type: string, format: uuid}
+        restoreId: {type: string, format: uuid}
+    BackupBatch:
+      type: object
+      required: [id, action, state, allOrNothing, author, createdAt, items]
+      properties:
+        id: {type: string, format: uuid}
+        action: {type: string, enum: [backup, restore]}
+        backupId: {type: string, format: uuid}
+        state: {type: string, enum: [running, succeeded, failed, cancelled]}
+        allOrNothing: {type: boolean}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        items: {type: array, items: {$ref: '#/components/schemas/BackupBatchItem'}}
+    BackupBatchPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BackupBatch'}}
+    EffectiveBackupPolicy:
+      type: object
+      required: [id, name, retentionDays, retentionCount, exclude, protect]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        scopeId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        retentionDays: {type: integer}
+        retentionCount: {type: integer}
+        exclude: {type: array, items: {type: string}}
+        protect: {type: boolean}
+    EffectiveBackupPolicies:
+      type: object
+      required: [items, exempt]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/EffectiveBackupPolicy'}}
+        exempt: {type: boolean}
+    AccessOrigin:
+      type: string
+      description: Whether a grant was made directly or came from an identity provider's group mapping.
+      enum: [direct, mapped]
+    AccessTargetKind:
+      type: string
+      enum: [scope, instance]
+    AccessTarget:
+      type: object
+      required: [kind, id, name]
+      properties:
+        kind: {$ref: '#/components/schemas/AccessTargetKind'}
+        id: {type: string, format: uuid}
+        name: {type: string}
+        path: {type: string, description: The path of a scope target.}
+        scopeKind: {$ref: '#/components/schemas/ScopeKind'}
+        applicationId: {type: string, format: uuid, description: The application of an instance target.}
+        environmentId: {type: string, format: uuid, description: The environment of an instance target.}
+    AccessCause:
+      type: string
+      enum: [home, included, rule]
+    AccessMembership:
+      type: object
+      description: Why an instance belongs beneath the scope of a grant.
+      required: [scope, cause, path]
+      properties:
+        scope: {$ref: '#/components/schemas/ScopeReference'}
+        cause: {$ref: '#/components/schemas/AccessCause'}
+        path: {type: array, description: "Groups and applications from the grant's scope to the holder, including both.", items: {$ref: '#/components/schemas/ScopeReference'}}
+    AccessEffectState:
+      type: string
+      enum: [effective, waiting, rejected, no_effect]
+    AccessReason:
+      type: object
+      description: One grant that reaches the target, or would after approval.
+      required: [grantId, role, origin, state, effect, permissions, home]
+      properties:
+        grantId: {type: string, format: uuid}
+        role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid}
+        roleName: {type: string, description: The name of a custom role.}
+        origin: {$ref: '#/components/schemas/AccessOrigin'}
+        mappingId: {type: string, format: uuid}
+        state: {type: string, enum: [approved, waiting, rejected]}
+        effect: {$ref: '#/components/schemas/AccessEffectState'}
+        permissions: {type: array, description: 'What the grant contributes, or would contribute after approval.', items: {$ref: '#/components/schemas/Permission'}}
+        scope: {$ref: '#/components/schemas/ScopeReference'}
+        environmentId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid, description: Set when the grant is on one instance.}
+        included: {$ref: '#/components/schemas/IncludedAccess'}
+        home: {type: boolean, description: 'Whether the instance lives beneath the grant scope and receives the whole role.'}
+        membership: {type: array, items: {$ref: '#/components/schemas/AccessMembership'}}
+    AccessFinding:
+      type: object
+      required: [subject, target, permissions, reasons]
+      properties:
+        subject: {$ref: '#/components/schemas/Subject'}
+        target: {$ref: '#/components/schemas/AccessTarget'}
+        permissions: {type: array, items: {$ref: '#/components/schemas/Permission'}}
+        reasons: {type: array, items: {$ref: '#/components/schemas/AccessReason'}}
+    AccessRoleUse:
+      type: object
+      required: [role, name]
+      properties:
+        role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid}
+        name: {type: string}
+    AccessSummary:
+      type: object
+      required: [peopleWithoutAccess, unusedRoles, futureMemberGrants, waitingRequests, incomplete]
+      properties:
+        peopleWithoutAccess: {type: integer, description: Members with no direct or mapped grant.}
+        unusedRoles: {type: array, items: {$ref: '#/components/schemas/AccessRoleUse'}}
+        futureMemberGrants: {type: integer, description: Grants on groups that include future members.}
+        waitingRequests: {type: integer, description: Requests for included members waiting for approval.}
+        incomplete: {type: boolean, description: Whether the reader cannot see all of the workspace.}
+    AccessOverviewPage:
+      type: object
+      required: [items, incomplete]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AccessFinding'}}
+        nextCursor: {type: string}
+        incomplete: {type: boolean}
+        summary: {$ref: '#/components/schemas/AccessSummary'}
+    AccessExport:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AccessFinding'}}
+    AccessBulkSubject:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: {$ref: '#/components/schemas/SubjectKind'}
+        id: {type: string, format: uuid}
+    AccessBulkTarget:
+      type: object
+      description: One scope or one instance. Send exactly one of scopeId and instanceId.
+      minProperties: 1
+      maxProperties: 2
+      properties:
+        scopeId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+    AccessBulkAdd:
+      type: object
+      required: [subjects, targets, role]
+      properties:
+        subjects: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/AccessBulkSubject'}}
+        targets: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/AccessBulkTarget'}}
+        role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        included: {$ref: '#/components/schemas/IncludedAccess'}
+        members: {$ref: '#/components/schemas/MemberChoice'}
+    AccessBulkUpdate:
+      type: object
+      required: [grantId, included]
+      properties:
+        grantId: {type: string, format: uuid}
+        included: {$ref: '#/components/schemas/IncludedAccess'}
+    AccessBulkRemove:
+      type: object
+      required: [grantId]
+      properties:
+        grantId: {type: string, format: uuid}
+    AccessBulkChange:
+      type: object
+      minProperties: 1
+      properties:
+        add: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AccessBulkAdd'}}
+        update: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/AccessBulkUpdate'}}
+        remove: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/AccessBulkRemove'}}
+    AccessBulkRequest:
+      type: object
+      required: [changes]
+      properties:
+        changes: {$ref: '#/components/schemas/AccessBulkChange'}
+    AccessBulkApply:
+      type: object
+      required: [changes, digest]
+      properties:
+        changes: {$ref: '#/components/schemas/AccessBulkChange'}
+        digest: {type: string, maxLength: 128}
+    AccessBulkEffect:
+      type: object
+      required: [target, permissions]
+      properties:
+        target: {$ref: '#/components/schemas/AccessTarget'}
+        permissions: {type: array, description: The permissions that would be gained or lost., items: {$ref: '#/components/schemas/Permission'}}
+    AccessBulkPerson:
+      type: object
+      required: [subject, gains, loses]
+      properties:
+        subject: {$ref: '#/components/schemas/Subject'}
+        gains: {type: array, items: {$ref: '#/components/schemas/AccessBulkEffect'}}
+        loses: {type: array, items: {$ref: '#/components/schemas/AccessBulkEffect'}}
+    AccessBulkCounts:
+      type: object
+      required: [add, update, remove]
+      properties:
+        add: {type: integer}
+        update: {type: integer}
+        remove: {type: integer}
+    AccessBulkPreview:
+      type: object
+      required: [digest, approvalsRequired, changes, people]
+      properties:
+        digest: {type: string}
+        approvalsRequired: {type: boolean}
+        changes: {$ref: '#/components/schemas/AccessBulkCounts'}
+        people: {type: array, items: {$ref: '#/components/schemas/AccessBulkPerson'}}
+    AccessBulkResult:
+      type: object
+      required: [digest, changes, createdGrantIds, updatedGrantIds, removedGrantIds, people]
+      properties:
+        digest: {type: string}
+        changes: {$ref: '#/components/schemas/AccessBulkCounts'}
+        createdGrantIds: {type: array, items: {type: string, format: uuid}}
+        updatedGrantIds: {type: array, items: {type: string, format: uuid}}
+        removedGrantIds: {type: array, items: {type: string, format: uuid}}
+        people: {type: array, items: {$ref: '#/components/schemas/AccessBulkPerson'}}
+
+    PanelProduct:
+      type: string
+      enum: [pterodactyl, pelican]
+      x-enum-varnames: [PanelPterodactyl, PanelPelican]
+    PanelConnection:
+      type: object
+      required: [id, name, product, address, hasApplicationKey, hasClientKey, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        product: {$ref: '#/components/schemas/PanelProduct'}
+        address: {type: string}
+        hasApplicationKey: {type: boolean}
+        hasClientKey: {type: boolean}
+        verifiedAt: {type: string, format: date-time, description: Last time a plan read the panel successfully.}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    PanelConnectionPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PanelConnection'}}
+    PanelConnectionCreate:
+      type: object
+      required: [name, product, address, applicationKey]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        product: {$ref: '#/components/schemas/PanelProduct'}
+        address: {type: string, minLength: 8, maxLength: 2048}
+        applicationKey: {type: string, minLength: 1, maxLength: 8192, writeOnly: true}
+        clientKey: {type: string, maxLength: 8192, writeOnly: true, description: Optional client API key.}
+    PanelConnectionUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        address: {type: string, minLength: 8, maxLength: 2048, description: 'A new address requires the application key again, and the client key if one is stored.'}
+        applicationKey: {type: string, minLength: 1, maxLength: 8192, writeOnly: true}
+        clientKey: {type: string, maxLength: 8192, writeOnly: true, description: An empty string removes the stored client key.}
+    PanelImportState:
+      type: string
+      enum: [queued, running, succeeded, failed, cancelled]
+      x-enum-varnames: [PanelImportQueued, PanelImportRunning, PanelImportSucceeded, PanelImportFailed, PanelImportCancelled]
+    PanelImportCreate:
+      type: object
+      required: [connectionId, scopeId, environmentId]
+      properties:
+        connectionId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid, description: 'Destination group or workspace root that receives the applications.'}
+        environmentId: {type: string, format: uuid}
+        provider: {type: string, enum: [docker, pterodactyl, pelican], default: docker, description: Provider of the created targets and instances.}
+        dryRun: {type: boolean, default: true, description: Report the plan and change nothing in Runtime or the source panel.}
+    PanelImport:
+      type: object
+      required: [id, connectionId, scopeId, environmentId, provider, dryRun, state, total, planned, applied, skipped, unsupported, failed, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        connectionId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        provider: {type: string}
+        dryRun: {type: boolean}
+        state: {$ref: '#/components/schemas/PanelImportState'}
+        code: {type: string, description: Stable reason the import failed or stopped.}
+        message: {type: string, description: Safe explanation without panel text or secret values.}
+        total: {type: integer}
+        planned: {type: integer}
+        applied: {type: integer}
+        skipped: {type: integer}
+        unsupported: {type: integer}
+        failed: {type: integer}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    PanelImportPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PanelImport'}}
+        nextCursor: {type: string}
+    PanelImportItemKind:
+      type: string
+      enum: [node, allocation, template, application, target, instance, release, variable, permission, schedule, database, backup, capability]
+    PanelImportItemAction:
+      type: string
+      enum: [create, update, skip, unsupported, conflict]
+    PanelImportItemStatus:
+      type: string
+      enum: [planned, applied, skipped, unsupported, failed]
+    PanelImportItem:
+      type: object
+      required: [id, kind, sourceId, action, status, sourceName, targetKind, message, details]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/PanelImportItemKind'}
+        sourceId: {type: string, description: Stable identifier in the source panel.}
+        sourceName: {type: string, description: Safe display name of the source object.}
+        action: {$ref: '#/components/schemas/PanelImportItemAction'}
+        status: {$ref: '#/components/schemas/PanelImportItemStatus'}
+        targetKind: {type: string, description: 'Runtime target kind, such as application, target, instance, release, template, secret, variable, grant, or label.'}
+        targetId: {type: string, format: uuid}
+        message: {type: string}
+        details: {type: object, additionalProperties: true, description: 'Safe metadata, never a credential or variable value.'}
+    PanelImportItemPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PanelImportItem'}}
+        nextCursor: {type: string}

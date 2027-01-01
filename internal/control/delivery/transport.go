@@ -51,7 +51,8 @@ const (
 	codeUnverified = "verify_failed"
 )
 
-var errAddress = errors.New("the address is not allowed")
+// ErrAddress reports a connection to an address that the operator does not allow.
+var ErrAddress = errors.New("the address is not allowed")
 
 // reserved lists the networks that never belong to an endpoint on the internet. An operator can allow parts of them.
 // The IPv6 entries include every form that carries an IPv4 address.
@@ -101,7 +102,7 @@ func NewClient(allowed []netip.Prefix, roots *x509.CertPool) *http.Client {
 			target, err := netip.ParseAddrPort(address)
 
 			if err != nil || !permit(target.Addr(), allowed) {
-				return errAddress
+				return ErrAddress
 			}
 
 			return nil
@@ -213,7 +214,7 @@ func classify(err error) string {
 	var header tls.RecordHeaderError
 
 	switch {
-	case errors.Is(err, errAddress):
+	case errors.Is(err, ErrAddress):
 		return codeAddress
 	case errors.Is(err, http.ErrSchemeMismatch) || errors.As(err, &verification) || errors.As(err, &alert) ||
 		errors.As(err, &header):

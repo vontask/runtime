@@ -103,6 +103,12 @@ type replica struct {
 
 	held reservation
 
+	// heldBy is true while an administrative hold applies, and observedRunning records that the agent reported the
+	// application running or starting.
+	heldBy bool
+
+	observedRunning bool
+
 	// severed is true when the agent's credential was revoked, so nothing can change the instance again.
 	severed bool
 
@@ -118,6 +124,9 @@ type replica struct {
 
 	// failures counts removals that failed, and failed is when the last one did.
 	failures int
+
+	// unstopped is when a stop last failed. A held instance that keeps running is not stopped again at once.
+	unstopped *time.Time
 
 	failed *time.Time
 
@@ -238,7 +247,21 @@ func loadReplicas(ctx context.Context, tx pgx.Tx, owner *target, now time.Time) 
 			ARRAY(SELECT DISTINCT w.release_id FROM operations w WHERE w.instance_id = i.id AND w.kind = 'deploy'
 				AND (w.attempt > 0 OR w.state IN ` + openStates + `)),
 			(SELECT count(*) FROM operations w WHERE w.instance_id = i.id AND w.kind = 'remove' AND w.state = 'failed'),
-			(SELECT max(w.finished_at) FROM operations w WHERE w.instance_id = i.id AND w.kind = 'remove')
+			(SELECT max(w.finished_at) FROM operations w WHERE w.instance_id = i.id AND w.kind = 'remove'),
+			(SELECT max(w.finished_at) FROM operations w
+				WHERE w.instance_id = i.id AND w.kind = 'stop' AND w.state = 'failed'),
+			EXISTS (
+				WITH RECURSIVE related(id) AS (
+					SELECT m.group_id FROM group_matches m WHERE m.instance_id = i.id
+					UNION
+					SELECT e.parent_id FROM related r JOIN group_edges e ON e.child_id = r.id
+				)
+				SELECT 1 FROM administrative_holds h
+				WHERE h.workspace_id = i.workspace_id AND h.released_at IS NULL
+					AND (h.expires_at IS NULL OR h.expires_at > $5)
+					AND (h.instance_id = i.id OR h.scope_id IN (SELECT id FROM related))
+			),
+			coalesce(o.state IN ('running', 'starting'), false)
 		FROM instances i` + observationJoins + `
 		WHERE i.workspace_id = $1 AND i.application_id = $2 AND i.environment_id = $3 AND i.removed_at IS NULL
 		ORDER BY i.ordinal`
@@ -265,6 +288,9 @@ func loadReplicas(ctx context.Context, tx pgx.Tx, owner *target, now time.Time) 
 			&item.tried,
 			&item.failures,
 			&item.failed,
+			&item.unstopped,
+			&item.heldBy,
+			&item.observedRunning,
 		)
 
 		return item, err
@@ -272,7 +298,7 @@ func loadReplicas(ctx context.Context, tx pgx.Tx, owner *target, now time.Time) 
 
 	return collectRows(
 		ctx, tx, scan, "load instances", statement,
-		owner.workspace, owner.application, owner.environment, freshAfter(now),
+		owner.workspace, owner.application, owner.environment, freshAfter(now), now,
 	)
 }
 

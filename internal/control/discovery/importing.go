@@ -19,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/protections"
 	"github.com/vontask/runtime/internal/discovery"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
@@ -376,7 +377,7 @@ func (file *stored) examine() *fault.Error {
 	case !file.edits:
 		return fault.Forbidden("You need the config.write permission here.")
 	case file.hidden:
-		return fault.New(http.StatusForbidden, "secret_protected", "A policy protects this path from you.")
+		return fault.New(http.StatusForbidden, protections.CodeProtected, "This path is protected from you.")
 	case file.state == generated.DiscoveredManaged:
 		return fault.Conflict("path_managed", "The active release already owns this path.")
 	case file.state == generated.DiscoveredGone:

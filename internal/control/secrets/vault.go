@@ -30,6 +30,19 @@ func NewVault(ring *keyring.Ring) *Vault {
 	return &Vault{ring: ring}
 }
 
+// Store encrypts a value as one exact version of a secret inside the caller's transaction. The caller has authorised
+// the write, chosen the version, and updated the secret's latest version.
+func (vault *Vault) Store(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	secret uuid.UUID,
+	version int,
+	value string,
+) error {
+	return vault.store(ctx, tx, identity{workspace: workspace, secret: secret, version: version}, value)
+}
+
 // Open returns the value of every reference, using one query. It fails when any version is missing, belongs to another
 // workspace, or was altered. Never log the result or return it from an endpoint.
 func (vault *Vault) Open(

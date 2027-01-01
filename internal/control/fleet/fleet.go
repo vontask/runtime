@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
@@ -115,12 +116,20 @@ type Options struct {
 	// may hold it.
 	Obligations Obligations
 
+	// Settling bounds the final incremental pass of a relocation. Zero uses 30 minutes.
+	Settling time.Duration
+
+	// Policy judges administrative changes such as the retention rule for moved data.
+	Policy access.Gate
 	// Settle decides about an instance that a change of its labels brought within reach of a grant on a group.
 	// Without it, such an instance waits for approval.
 	Settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
 	// Refuse records an attempt that was denied, outside the transaction that failed.
 	Refuse func(ctx context.Context, record audit.Record)
+
+	// Verify repeats authentication for streams. Without it, a stream still rechecks its permission and placement.
+	Verify func(*http.Request) error
 
 	// Closing ends long polls when the server shuts down.
 	Closing <-chan struct{}
@@ -160,11 +169,16 @@ type Handler struct {
 
 	obligations Obligations
 
+	settling time.Duration
+
+	policy access.Gate
 	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
 	refuse func(ctx context.Context, record audit.Record)
 
 	grace grace
+
+	verify func(*http.Request) error
 
 	closing <-chan struct{}
 
@@ -196,7 +210,10 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		deliveries:    options.Deliveries,
 		policies:      options.Policies,
 		obligations:   options.Obligations,
+		settling:      options.Settling,
+		policy:        options.Policy,
 		refuse:        options.Refuse,
+		verify:        options.Verify,
 		closing:       options.Closing,
 		signals:       newSwitchboard(pool),
 	}
@@ -237,6 +254,10 @@ func (handler *Handler) RunLoops(ctx context.Context) {
 
 		if err := handler.ReconcileTargets(ctx); err != nil && ctx.Err() == nil {
 			slog.ErrorContext(ctx, "Targets could not be reconciled.", "error", err)
+		}
+
+		if err := handler.AdvanceMigrations(ctx); err != nil && ctx.Err() == nil {
+			slog.ErrorContext(ctx, "Relocations could not be advanced.", "error", err)
 		}
 
 		select {

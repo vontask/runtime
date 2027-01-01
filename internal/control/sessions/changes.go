@@ -15,8 +15,11 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/protections"
+	"github.com/vontask/runtime/internal/outbound"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/protocol/channel"
 )
@@ -38,6 +41,9 @@ type change struct {
 
 	// body is the content that follows the request, if any.
 	body io.Reader
+
+	// source is the scheme and host of a fetched address, without its path or query.
+	source string
 }
 
 // paths lists what the request names.
@@ -224,6 +230,82 @@ func (handler *Handler) ExtractFile(
 	})
 }
 
+// CopyFile copies a file or folder within the live directory or one volume.
+func (handler *Handler) CopyFile(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	instance generated.InstancePath,
+	params generated.CopyFileParams,
+) {
+	var body generated.FileCopy
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	handler.change(w, r, workspace, instance, change{
+		FileRequest: protocol.FileRequest{
+			Action: protocol.FileCopy, Volume: optional(params.Volume, ""), Path: body.Path, Target: body.Target,
+			Replace: optional(body.Replace, false), Limit: handler.Archives.Bytes, Entries: handler.Archives.Entries,
+		},
+		action: "file.copied", managed: optional(body.Managed, false), whole: true, lifetime: transferLifetime,
+	})
+}
+
+// ChangeFileMode changes the permission bits of a file or folder.
+func (handler *Handler) ChangeFileMode(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	instance generated.InstancePath,
+	params generated.ChangeFileModeParams,
+) {
+	var body generated.FileMode
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	mode := body.Mode
+
+	handler.change(w, r, workspace, instance, change{
+		FileRequest: protocol.FileRequest{
+			Action: protocol.FileMode, Volume: optional(params.Volume, ""), Path: body.Path, Mode: &mode,
+		},
+		action: "file.mode_changed", managed: optional(body.Managed, false), lifetime: requestLifetime,
+	})
+}
+
+// FetchFile downloads a public HTTP or HTTPS address directly onto the agent into a file or folder.
+func (handler *Handler) FetchFile(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	instance generated.InstancePath,
+	params generated.FetchFileParams,
+) {
+	var body generated.FileFetch
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	handler.change(w, r, workspace, instance, change{
+		FileRequest: protocol.FileRequest{
+			Action: protocol.FileFetch, Volume: optional(params.Volume, ""), Path: body.Path, URL: body.URL,
+			Digest: optional(body.Digest, ""), Replace: optional(body.Replace, false), Limit: handler.Limit,
+		},
+		action: "file.fetched", managed: optional(body.Managed, false), whole: true, lifetime: transferLifetime,
+	})
+}
+
 func (handler *Handler) change(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -279,8 +361,30 @@ func (handler *Handler) perform(
 		err = CheckVolume(ctx, handler.pool, instance, admitted.agent, change.Volume)
 	}
 
+	if err == nil && change.Action == protocol.FileFetch {
+		address, failure := outbound.CheckURL(change.URL)
+
+		if failure != nil {
+			var refusal *outbound.Error
+
+			if errors.As(failure, &refusal) {
+				err = fault.New(http.StatusUnprocessableEntity, refusal.Code, refusal.Message)
+			} else {
+				err = failure
+			}
+		} else {
+			change.source = outbound.Describe(address)
+			err = fleet.CheckMoving(ctx, handler.pool, admitted.instance)
+		}
+	}
+
 	if err != nil {
 		return generated.FileChange{}, err
+	}
+
+	// The check comes before the record of a change that could not happen.
+	if name, rule, covered := change.Protects(admitted.guard); covered {
+		return generated.FileChange{}, protections.Refuse(change.Volume, name, rule)
 	}
 
 	policies, err := handler.judge(ctx, admitted, change)
@@ -294,6 +398,10 @@ func (handler *Handler) perform(
 
 		if change.Volume != "" {
 			listed["volume"] = change.Volume
+		}
+
+		if change.source != "" {
+			listed["url"] = change.source
 		}
 
 		return listed

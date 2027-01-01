@@ -11,27 +11,42 @@ import (
 )
 
 // Adjust applies settings to live files and returns the paths that changed. The application must be stopped. Every file
-// is replaced as a whole, so an interruption leaves each either as it was or finished.
+// is replaced as a whole, so an interruption leaves each either as it was or finished. A bounded wildcard path applies
+// to each existing regular file it matches, in byte order of the path.
 func (engine *Engine) Adjust(settings []release.Setting) ([]string, error) {
 	var changed []string
 
 	for _, setting := range settings {
-		altered, err := engine.alter(setting)
+		targets := []string{setting.Path}
 
-		if err != nil {
-			return changed, fmt.Errorf("change settings in %q: %w", setting.Path, err)
+		if release.IsGlobPath(setting.Path) {
+			found, err := engine.files.matches(setting.Path)
+
+			if err != nil {
+				return changed, fmt.Errorf("change settings in %q: %w", setting.Path, err)
+			}
+
+			targets = found
 		}
 
-		if altered {
-			changed = append(changed, setting.Path)
+		for _, target := range targets {
+			altered, err := engine.alter(setting, target)
+
+			if err != nil {
+				return changed, fmt.Errorf("change settings in %q: %w", target, err)
+			}
+
+			if altered {
+				changed = append(changed, target)
+			}
 		}
 	}
 
 	return changed, nil
 }
 
-func (engine *Engine) alter(setting release.Setting) (bool, error) {
-	name := setting.Path
+func (engine *Engine) alter(setting release.Setting, target string) (bool, error) {
+	name := target
 
 	if setting.Format != "" {
 		name = "." + setting.Format
@@ -49,7 +64,7 @@ func (engine *Engine) alter(setting release.Setting) (bool, error) {
 		return false, err
 	}
 
-	clear, err := engine.files.reachable(setting.Path)
+	clear, err := engine.files.reachable(target)
 
 	if err != nil {
 		return false, err
@@ -59,7 +74,7 @@ func (engine *Engine) alter(setting release.Setting) (bool, error) {
 		return false, ErrObstructed
 	}
 
-	base, executable, err := engine.files.recall(setting.Path)
+	base, executable, err := engine.files.recall(target)
 
 	if err != nil {
 		return false, err
@@ -76,11 +91,11 @@ func (engine *Engine) alter(setting release.Setting) (bool, error) {
 		return false, err
 	}
 
-	if err := engine.files.mkdir(path.Dir(setting.Path)); err != nil {
+	if err := engine.files.mkdir(path.Dir(target)); err != nil {
 		return false, err
 	}
 
-	_, err = engine.files.replace(setting.Path, bytes.NewReader(content), engine.files.permit(executable), "")
+	_, err = engine.files.replace(target, bytes.NewReader(content), engine.files.permit(executable), "")
 
 	return true, err
 }

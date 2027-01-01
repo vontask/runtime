@@ -543,18 +543,18 @@ func TestProtectedFilesAcrossServers(t *testing.T) {
 	controltest.Expect[any](t, e.root, 200, get, files+"/text?path=settings.txt", nil)
 
 	for _, path := range []string{"/text?path=settings.txt", "/content?path=settings.txt"} {
-		controltest.Refuse(t, local, "secret_protected", get, files+path, nil)
+		controltest.Refuse(t, local, "path_protected", get, files+path, nil)
 	}
 
-	controltest.Refuse(t, local, "secret_protected", post, files+"/transfers", object{
+	controltest.Refuse(t, local, "path_protected", post, files+"/transfers", object{
 		"direction": "download", "path": "settings.txt",
 	})
 
-	controltest.Refuse(t, local, "secret_protected", post, files+"/compress", object{
+	controltest.Refuse(t, local, "path_protected", post, files+"/compress", object{
 		"paths": []string{"settings.txt"}, "target": "export.zip",
 	})
 
-	controltest.Refuse(t, local, "secret_protected", post, files+"/move", object{
+	controltest.Refuse(t, local, "path_protected", post, files+"/move", object{
 		"path": "settings.txt", "target": "export.txt",
 	})
 
@@ -767,6 +767,157 @@ func TestFilesAcrossServers(t *testing.T) {
 		}
 		return true
 	})
+}
+
+func TestFileOperationsAcrossServers(t *testing.T) {
+	e := build(t, advertise)
+	e.connected()
+	operator := e.member("oscar", "operator")
+	viewer := e.member("vera", "viewer")
+	nora := e.member("nora", "operator")
+	files := e.instance + "/files"
+
+	controltest.Expect[any](t, operator, 200, post, files+"/folders", object{"path": "src"})
+	controltest.Expect[any](t, operator, 200, put, files+"/text", object{"path": "src/a.txt", "content": "alpha needle\nbeta\n"})
+	copied := controltest.Expect[generated.FileChange](t, operator, 200, post, files+"/copy", object{"path": "src", "target": "dst"})
+	if copied.Changed != 1 || copied.Entry == nil || copied.Entry.Kind != generated.EntryFolder {
+		t.Fatalf("copy: %+v", copied)
+	}
+	if text := controltest.Expect[generated.FileText](t, operator, 200, get, files+"/text?path=dst/a.txt", nil); text.Content != "alpha needle\nbeta\n" {
+		t.Errorf("copied text: %+v", text)
+	}
+	controltest.Refuse(t, operator, "file_exists", post, files+"/copy", object{"path": "src/a.txt", "target": "dst/a.txt"})
+	controltest.Expect[any](t, operator, 200, post, files+"/copy", object{"path": "src/a.txt", "target": "dst/a.txt", "replace": true})
+	controltest.Refuse(t, operator, "path_invalid", post, files+"/copy", object{"path": "src", "target": "src/inner"})
+	controltest.Refuse(t, viewer, "forbidden", post, files+"/copy", object{"path": "src", "target": "viewer"})
+	controltest.Refuse(t, viewer, "forbidden", post, files+"/mode", object{"path": "src/a.txt", "mode": 0o600})
+	controltest.Refuse(t, viewer, "forbidden", get, files+"/search?name=a", nil)
+
+	mode := controltest.Expect[generated.FileChange](t, operator, 200, post, files+"/mode", object{"path": "dst/a.txt", "mode": 0o600})
+	if mode.Changed != 1 || mode.Entry == nil {
+		t.Fatalf("mode: %+v", mode)
+	}
+	if runtime.GOOS != "windows" && mode.Entry.Mode != 0o600 {
+		t.Errorf("mode = %o", mode.Entry.Mode)
+	}
+	controltest.Refuse(t, operator, "mode_invalid", post, files+"/mode", object{"path": "src/a.txt", "mode": 0o1000})
+	controltest.Refuse(t, operator, "path_invalid", post, files+"/mode", object{"path": ".", "mode": 0o700})
+
+	// A remote fetch is checked before any request reaches the agent, and the agent refuses internal addresses.
+	controltest.Refuse(t, operator, "url_scheme", post, files+"/fetch", object{"url": "file:///etc/passwd", "path": "x"})
+	controltest.Refuse(t, operator, "url_credentials", post, files+"/fetch", object{
+		"url": "http://user:pass@example.com/x", "path": "x",
+	})
+	controltest.Refuse(t, operator, "address_forbidden", post, files+"/fetch", object{
+		"url": "http://127.0.0.1/x", "path": "x",
+	})
+	controltest.Refuse(t, operator, "url_invalid", post, files+"/fetch", object{"url": "not a url", "path": "x"})
+	controltest.Refuse(t, viewer, "forbidden", post, files+"/fetch", object{
+		"url": "http://example.invalid/x", "path": "fetched.bin",
+	})
+	refusedFetch := controltest.Refuse(t, operator, "address_forbidden", post, files+"/fetch", object{
+		"url": "http://localhost:1/secret-path?token=secret-token", "path": "fetched.bin",
+	})
+	if strings.Contains(refusedFetch.Message, "secret-token") || strings.Contains(refusedFetch.Message, "localhost") {
+		t.Errorf("a refusal repeated the address: %q", refusedFetch.Message)
+	}
+	if audits := string(e.root.Send(t, get, e.prefix+"/audit?action=file.change_requested&outcome=succeeded", nil).Body); !strings.Contains(audits, `"url":"http://localhost:1"`) ||
+		strings.Contains(audits, "secret-token") || strings.Contains(audits, "secret-path") {
+		t.Errorf("fetch audit: %s", audits)
+	}
+
+	controltest.Refuse(t, operator, "path_managed", post, files+"/copy", object{"path": "settings.txt", "target": "settings-copy.txt"})
+	controltest.Expect[any](t, operator, 200, post, files+"/copy", object{
+		"path": "settings.txt", "target": "settings-copy.txt", "managed": true,
+	})
+	controltest.Refuse(t, operator, "secret_protected", post, files+"/copy", object{"path": "secret.txt", "target": "secret-copy.txt", "managed": true})
+	controltest.Refuse(t, operator, "path_managed", post, files+"/mode", object{"path": "settings.txt", "mode": 0o640})
+	controltest.Expect[any](t, operator, 200, post, files+"/mode", object{"path": "settings.txt", "mode": 0o640, "managed": true})
+
+	found := controltest.Expect[generated.FileSearchResult](t, operator, 200, get, files+"/search?name=a.txt", nil)
+	paths := map[string]generated.FileMatch{}
+	for _, match := range found.Matches {
+		paths[match.Path] = match
+	}
+	if _, ok := paths["src/a.txt"]; !ok || found.Scanned == 0 {
+		t.Errorf("name search: %+v", found)
+	}
+	found = controltest.Expect[generated.FileSearchResult](t, operator, 200, get, files+"/search?content=NEEDLE", nil)
+	if len(found.Matches) < 2 || found.Matches[0].Lines == nil || (*found.Matches[0].Lines)[0].Number != 1 ||
+		!strings.Contains((*found.Matches[0].Lines)[0].Text, "alpha needle") {
+		t.Errorf("content search: %+v", found)
+	}
+	found = controltest.Expect[generated.FileSearchResult](t, operator, 200, get, files+"/search?content=hunter-two-three", nil)
+	if len(found.Matches) != 0 || found.Skipped == 0 {
+		t.Errorf("secret content search: %+v", found)
+	}
+	found = controltest.Expect[generated.FileSearchResult](t, operator, 200, get, files+"/search?name=secret.txt", nil)
+	if len(found.Matches) != 1 || !found.Matches[0].Entry.Rendered || found.Matches[0].Lines != nil {
+		t.Errorf("secret name search: %+v", found)
+	}
+	controltest.Refuse(t, operator, "invalid_request", get, files+"/search", nil)
+	controltest.Refuse(t, operator, "filter_invalid", get, files+"/search?minSize=2&maxSize=1", nil)
+
+	controltest.Expect[any](t, operator, 200, put, files+"/text?volume=world", object{"path": "v.txt", "content": "volume needle\n"})
+	controltest.Expect[any](t, operator, 200, post, files+"/copy?volume=world", object{"path": "v.txt", "target": "v2.txt"})
+	controltest.Expect[any](t, operator, 200, post, files+"/mode?volume=world", object{"path": "v2.txt", "mode": 0o600})
+	found = controltest.Expect[generated.FileSearchResult](t, operator, 200, get, files+"/search?volume=world&content=needle", nil)
+	if len(found.Matches) != 2 {
+		t.Errorf("volume search: %+v", found)
+	}
+	if audits := string(e.root.Send(t, get, e.prefix+"/audit?action=file.searched&outcome=succeeded", nil).Body); !strings.Contains(audits, `"volume":"world"`) ||
+		strings.Contains(audits, "needle") || strings.Contains(audits, "hunter-two-three") {
+		t.Errorf("search audit: %s", audits)
+	}
+	for _, action := range []string{"file.copied", "file.mode_changed", "file.searched"} {
+		if e.audited(action) == 0 {
+			t.Errorf("%s was not audited", action)
+		}
+	}
+
+	controltest.Expect[any](t, e.root, 201, post, e.prefix+"/policies", object{
+		"kind": "publication", "scopeId": e.app, "path": "settings*",
+		"settings": object{"mandatory": false, "approvals": 1, "separateAuthors": true, "separatePublisher": false},
+	})
+	controltest.Refuse(t, operator, "approval_required", post, files+"/copy", object{
+		"path": "settings.txt", "target": "settings-again.txt", "managed": true,
+	})
+	controltest.Refuse(t, operator, "approval_required", post, files+"/mode", object{
+		"path": "settings.txt", "mode": 0o600, "managed": true,
+	})
+	controltest.Refuse(t, operator, "approval_required", post, files+"/fetch", object{
+		"url": "http://example.invalid/x", "path": "settings.txt", "managed": true,
+	})
+
+	// An administrative hold refuses a fetch before the source is contacted, and releasing it allows access again.
+	instanceID := uuid.MustParse(e.instance[strings.LastIndex(e.instance, "/")+1:])
+	hold := controltest.Expect[generated.Hold](t, e.root, 201, post, e.prefix+"/holds", object{
+		"instanceId": instanceID, "reason": "investigation",
+	})
+	controltest.Refuse(t, operator, "instance_held", post, files+"/fetch", object{
+		"url": "http://example.invalid/x", "path": "held.bin",
+	})
+	controltest.Expect[any](t, e.root, 200, post, e.prefix+"/holds/"+hold.ID.String()+"/release", object{})
+
+	// Withdrawing the grant ends access to every file operation at once.
+	grants := controltest.Expect[generated.GrantPage](t, e.root, 200, get, e.prefix+"/grants", nil)
+	for _, grant := range grants.Items {
+		if grant.Role == "operator" {
+			controltest.Expect[any](t, e.root, 204, http.MethodDelete, e.prefix+"/grants/"+grant.ID.String(), nil)
+		}
+	}
+	for _, call := range []struct {
+		method string
+		path   string
+		body   any
+	}{
+		{get, files + "/search?name=a", nil},
+		{post, files + "/copy", object{"path": "src/a.txt", "target": "denied.txt"}},
+		{post, files + "/mode", object{"path": "src/a.txt", "mode": 0o644}},
+		{post, files + "/fetch", object{"url": "http://example.invalid/x", "path": "denied.bin"}},
+	} {
+		controltest.Refuse(t, nora, "not_found", call.method, call.path, call.body)
+	}
 }
 
 func TestReplicasWithoutAddressSaySo(t *testing.T) {

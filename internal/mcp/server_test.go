@@ -34,13 +34,15 @@ var (
 	compiled error
 
 	reading = []string{
-		"find", "follow", "inspect", "inspect_group", "inspect_proposal", "list_files", "preview_conversion",
-		"preview_draft", "preview_group", "read_configuration", "read_console", "read_discovered_file", "read_file",
-		"read_live_changes", "read_policies", "search_audit", "verify_audit",
+		"find", "follow", "inspect", "inspect_group", "inspect_proposal", "list_files", "preview_bulk",
+		"preview_conversion", "preview_draft", "preview_group", "preview_quotas", "read_configuration", "read_console",
+		"read_discovered_file", "read_file", "read_live_changes", "read_monitoring", "read_policies", "read_quotas",
+		"read_usage", "sample_usage", "search_audit", "verify_audit",
 	}
 	changing = []string{
 		"change_group", "control", "convert_variables", "create_draft", "decide", "decide_live_changes",
-		"decide_live_credential", "deploy", "edit_draft", "publish_draft", "publish_proposal", "revert_revision", "rollback", "submit_proposal",
+		"decide_live_credential", "deploy", "edit_draft", "manage_backup", "manage_bulk", "manage_quotas",
+		"manage_workflow", "publish_draft", "publish_proposal", "revert_revision", "rollback", "submit_proposal",
 	}
 )
 
@@ -118,6 +120,8 @@ type harness struct {
 	root    *controltest.Caller
 	ben     *controltest.Caller
 	space   generated.Workspace
+	app     generated.Scope
+	live    generated.Environment
 	prefix  string
 	said    *strings.Builder
 }
@@ -150,8 +154,8 @@ func newHarness(t *testing.T) *harness {
 	})
 
 	return &harness{
-		t: t, control: control, root: root, ben: control.Enter(t, "ben@example.com"), space: space, prefix: prefix,
-		said: &strings.Builder{},
+		t: t, control: control, root: root, ben: control.Enter(t, "ben@example.com"), space: space,
+		app: application, live: live, prefix: prefix, said: &strings.Builder{},
 	}
 }
 

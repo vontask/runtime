@@ -8,7 +8,6 @@ import (
 
 // FormatMetrics adds the application's own metrics, which an agent that does not know them must refuse instead of
 // leaving out.
-// Format 6 is reserved for file patterns.
 const FormatMetrics = 7
 
 // MetricLimit is the most metrics one workload may declare.

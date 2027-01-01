@@ -77,17 +77,17 @@ commits and replace the source table in the same change.
 | Capability | Evidence | Status | Runtime |
 | --- | --- | --- | --- |
 | Browse, read, and edit files | `W:router/router_server_files.go` | **Implemented** | Docker provider, through the API, CLI, and dashboard. Marks managed, rendered, and drifted files. `internal/control/sessions/sessions_test.go::TestFilesAcrossServers`, `web/tests/live/sessions.spec.ts` |
-| Create, rename, copy, delete, and change mode | `W:router/router_server_files.go` | **Partial** | Copying and changing the mode are missing, and belong to [17C](../ROADMAP.md#phase-c-operational-management). `internal/agent/files/files_test.go::TestMoveAndDelete` |
+| Create, rename, copy, delete, and change mode | `W:router/router_server_files.go` | **Implemented** | File and folder copies are staged, leave no links or partial destinations, and respect owner, secret, limit, and drift rules. Modes from `000` to `777` change without following links, and volumes work the same way. `internal/control/sessions/sessions_test.go::TestFileOperationsAcrossServers`, `internal/agent/files/operations_test.go::TestCopyCopiesFilesFoldersAndModes`, `::TestModeChangesPermissionBitsSafely`, `internal/agent/operations_test.go::TestSessionCopiesModesAndSearches`. Rename and delete: `internal/agent/files/files_test.go::TestMoveAndDelete` |
 | Upload and download through signed links | `W:router/router_download.go`, `W:router/tokens/upload.go` | **Implemented** | Authenticated requests instead of links. They resume, and folders can be downloaded as archives. `internal/control/transfers/files_test.go::TestUploadSurvivesEveryInterruption`, `internal/control/transfers/files_test.go::TestDownloadSurvivesEveryInterruption` |
 | Compress and extract | `W:server/filesystem/compress.go` | **Implemented** | ZIP and gzip-compressed TAR. `internal/agent/files/files_test.go::TestHostileArchivesAreRefusedWhole` |
 | Fetch a remote URL into a server | `W:router/downloader/downloader.go` | **Required** | Needs protection against internal addresses |
 | List files that no release owns, and import them | None | **Partial** | Neither panel offers it. The agent's search waits for policy bundles. `internal/agent/discovery_test.go`, `internal/control/discovery/discovery_test.go` |
-| Search files | `LW:router/router_server_files.go` | **Planned** | Pelican only. Part of browsing in [17C](../ROADMAP.md#phase-c-operational-management) |
-| Paths hidden from users | `W:server/filesystem/ignore.go` | **Required** | An egg's file denylist, which an import reports as unsupported. Ownership covers managed paths, but nothing protects chosen data paths |
-| SFTP with panel identities | `W:sftp/server.go`, `W:sftp/handler.go` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |
-| SSH keys for SFTP | `P2:routes/api-client.php` | **Required** | The SFTP entry does not say how a person authenticates |
+| Search files | `LW:router/router_server_files.go` | **Implemented** | Name, content, kind, size, modified time, and ownership filters over the bounded session channel. Content is searched only up to 1 MiB per file and 32 MiB in total, never follows links, omits secret-protected content without `secret.reveal`, and returns matches within entry, result, and time bounds. `internal/agent/files/operations_test.go::TestSearchFiltersAndBounds`, `internal/control/sessions/sessions_test.go::TestFileOperationsAcrossServers` |
+| Paths hidden from users | `W:server/filesystem/ignore.go` | **Implemented** | Template data paths and patterns, and protected policies at workspace, group, application, and instance level, protect paths across files, transfers, SFTP, Loop, and discovery. `internal/control/sessions/protected_test.go`, `internal/agent/files/protection_test.go` |
+| SFTP with panel identities | `W:sftp/server.go`, `W:sftp/handler.go` | **Implemented** | Runtime accounts, personal SSH keys, permissions, managed-file rules, and auditing through the existing session path. `internal/control/sftp/sftp_test.go::TestSftpGateway`, `internal/control/server/ssh_keys_test.go`. See [sftp.md](sftp.md) |
+| SSH keys for SFTP | `P2:routes/api-client.php` | **Implemented** | Personal keys with validation, expiry, and revocation. Same tests |
 | Read-only SFTP for a machine | `W:config/config.go` | **Excluded** | Permissions decide who writes. A machine-wide switch would be a second rule |
-| Configuration files rewritten at every start | `W:server/config_parser.go`, `W:parser/parser.go` | **Implemented** | Patches and templates for files of a release, and `settings` for files the application owns. `internal/deploy/engine_test.go`, `internal/deploy/adjust_test.go`, `internal/control/sessions/template_test.go` |
+| Configuration files rewritten at every start | `W:server/config_parser.go`, `W:parser/parser.go` | **Implemented** | Patches and templates for files of a release, and `settings` for files the application owns, including TOML and bounded wildcard paths. Egg changes in formats without semantic patches stay unsupported. `internal/deploy/engine_test.go`, `internal/deploy/adjust_test.go`, `internal/deploy/pattern_test.go`, `internal/control/sessions/template_test.go`, `internal/egg/egg_test.go::TestSemanticFormatsWildcardTargetsAndUnsupportedFiles` |
 | Atomic file deployment with rollback | None. `W:server/filesystem/filesystem.go` writes in place | **Implemented** | Neither panel offers it. `internal/agent/agent_test.go::TestFailedReadinessRestoresFilesAndWorkload` |
 
 ## Design choices
@@ -125,7 +125,7 @@ neither fits, these are the choices for the console, files, and hosting:
 | Names of supplied variables | Pelican reserves more names than Pterodactyl and renames a colliding variable on import | **Neither.** An imported variable that Runtime supplies itself is left out, and the report says so |
 | Format of an egg | Pterodactyl exports JSON. Pelican reads both and exports YAML or JSON | **Pelican's breadth,** for import only |
 | Data of a replaced server | Neither can give it to another server | An explicit exchange of volumes, audited, with one writer at all times |
-| Finding files | Only Pelican has a search | **Pelican's search** is the stronger design and remains to be built in [17C](../ROADMAP.md#phase-c-operational-management) |
+| Finding files | Only Pelican has a search | **Pelican's search, bounded and secret-aware.** Runtime names at most 5,000 entries, returns at most 200 matches (50 by default), reads at most 1 MiB per file and 32 MiB in total, stops after 10 seconds with a truncated result, and never exposes rendered content without `secret.reveal` |
 
 ## Definitions and installation
 
@@ -138,7 +138,7 @@ neither fits, these are the choices for the console, files, and hosting:
 | Encrypted secret variables | None. `P2:app/Models/ServerVariable.php` holds plain values | **Implemented** | Neither panel offers it. `internal/control/secrets/vault_test.go` |
 | Startup command and image selection | `P2:routes/api-application.php` | **Implemented** | Workload `command` and `image`. `internal/agent/docker_test.go::TestDockerDeploysAndRollsBack` |
 | Allocated port in configuration | `P2:app/Services/Servers/EnvironmentService.php` | **Implemented** | `${runtime.port.<name>}` in templates and environment. `test/e2e/native_test.go` |
-| Installation script in its own container | `W:server/install.go` | **Implemented** | Wings ignores the script's exit code. Runtime does not. `internal/agent/docker_procedures_test.go::TestDockerInstallsAsAWhole`, `internal/agent/procedure_test.go::TestInstallationNeverStartsHalfFinished` |
+| Installation script in its own container | `W:server/install.go` | **Implemented** | Wings ignores the script's exit code. Runtime does not. The procedure's command, numeric user, and CPU limit are validated, kept in template definitions and manifests, and enforced in its own container; existing defaults stay unchanged. `internal/agent/docker_procedures_test.go::TestDockerInstallsAsAWhole`, `::TestDockerProcedureHonoursCommandUserAndCPU`, `internal/agent/procedure_test.go::TestInstallationNeverStartsHalfFinished`, `internal/control/templates/templates_test.go::TestTemplateProceduresKeepCommandUserAndCPU`, `internal/egg/egg_test.go::TestInstallationSettingsAreMappedOrReported` |
 | Reinstall | `P2:routes/api-application.php` | **Implemented** | `internal/control/fleet/procedure_test.go::TestProceduresArePlacedAndCarryTheirAccess`, `internal/deploy/install_test.go::TestReplacingAnInstallationSurvivesInterruptionAtEveryStep`, `web/tests/live/templates.spec.ts` |
 | Installation log | `W:server/install.go`, `LW:router/router.go` | **Implemented** | Recorded with the operation, without secret values. `internal/agent/procedure_test.go::TestTranscriptKeepsTheEnd` |
 | Private image registries | `W:config/config_docker.go` | **Implemented** | `internal/agent/docker_native_test.go::TestDockerPullsFromAPrivateRegistryAndCleansUp`, `internal/control/registries/handler_test.go` |
@@ -232,8 +232,7 @@ Each of these needs a roadmap entry before the phase that owns it is designed.
 | Shared host directories | 17B | An allow list held by the agent, read-only by default, and checked after links are resolved |
 | Administrative hold | 17C | Stops an instance and refuses starts, sessions, and schedules until released. Data is kept |
 | Quotas for delegated access | 17C | Counts of databases, backups, ports, and schedules, plus total backup size |
-| Protected paths | 17C | Template rules for data that delegated users cannot read or change |
-| Personal SSH keys | 17C | Keys attached to a Runtime identity and revoked with it |
+| Protected paths | 17C | Implemented; see `instance-sessions.md#protected-paths` and `application-templates.md` |
 | Fetching remote files | 17C | Size and time limits, and refusal of internal addresses on every connection and redirect |
 | Protected backups | 17C | A lock that retention respects, and that needs permission to remove |
 

@@ -18,7 +18,7 @@ interface MenuProps {
 export function TemplateMenu({template}: MenuProps): ReactElement | null {
     const {slug, can} = useWorkspace();
     const {id: templateId, scopeId, archivedAt} = template;
-    const [step, setDialogStep] = useState<"rename" | "archive">();
+    const [step, setDialogStep] = useState<"rename" | "archive" | "restore">();
     const navigate = useNavigate();
 
     function openImport(): void {
@@ -29,8 +29,17 @@ export function TemplateMenu({template}: MenuProps): ReactElement | null {
         });
     }
 
-    if (archivedAt !== undefined || !can("config.write", {scopeId})) {
+    if (!can("config.write", {scopeId})) {
         return null;
+    }
+
+    if (archivedAt !== undefined) {
+        return (
+            <>
+                <Button icon="archive" onClick={() => setDialogStep("restore")}>Restore template</Button>
+                {step === "restore" && <RestoreDialog template={template} onClose={() => setDialogStep(undefined)} />}
+            </>
+        );
     }
 
     return (
@@ -112,6 +121,42 @@ function RenameDialog({template, onClose}: DialogProps): ReactElement {
                         />
                     )}
                 </Field>
+            </Form>
+        </Dialog>
+    );
+}
+
+function RestoreDialog({template: {id: templateId, name}, onClose}: DialogProps): ReactElement {
+    const {id} = useWorkspace();
+    const client = useQueryClient();
+    const announce = useToast();
+
+    const mutation = useMutation({
+        mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/templates/{templateId}/restore", {
+            params: {path: {workspaceId: id, templateId}},
+        })),
+        onSuccess: async () => {
+            announce(`${name} restored`);
+
+            onClose();
+
+            await client.invalidateQueries({queryKey: [id, "template"]});
+        },
+    });
+
+    return (
+        <Dialog open title={`Restore ${name}?`} onClose={onClose}>
+            <Form
+                action="Restore template"
+                busy={mutation.isPending}
+                error={mutation.error}
+                onSubmit={() => mutation.mutate()}
+                onCancel={onClose}
+            >
+                <p className="text-ink-soft">
+                    {name} becomes available for new applications again. Its existing versions and descriptions stay
+                    unchanged. If another template now uses its name, choose a new name for this one first.
+                </p>
             </Form>
         </Dialog>
     );

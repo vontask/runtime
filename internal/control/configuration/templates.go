@@ -197,8 +197,18 @@ func (snapshot *snapshot) loadTemplates(ctx context.Context, source database.Sou
 
 // definedSource describes where a variable's value comes from. A default of a template has no entry of its own.
 func (snapshot *snapshot) definedSource(definition resolve.Definition) *generated.VariableSource {
-	if source := snapshot.origins[definition.Origin.EntryID].variableSource(); source != nil {
-		return source
+	if found, ok := snapshot.origins[definition.Origin.EntryID]; ok {
+		if source := found.variableSource(); source != nil {
+			return source
+		}
+	}
+
+	if definition.Secret != nil {
+		if id, err := uuid.Parse(definition.Secret.ID); err == nil {
+			version := definition.Secret.Version
+
+			return &generated.VariableSource{Secret: &generated.SecretReference{ID: id, Version: &version}}
+		}
 	}
 
 	return &generated.VariableSource{Literal: definition.Literal}

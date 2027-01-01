@@ -79,6 +79,11 @@ func (contract *contract) record(r *http.Request, operation *openapi3.Operation,
 		record.Details = map[string]any{"permission": refused.Permission}
 	}
 
+	// Quota refusals carry only safe counts and the source scope, never hidden members or principals.
+	if failure.Code == "quota_exceeded" && failure.Details != nil {
+		record.Details = failure.Details
+	}
+
 	// A revoked token belongs to its own workspace whatever address it was tried on.
 	if rejected && attempt.principal.ID != uuid.Nil {
 		record.Workspace = attempt.principal.Workspace

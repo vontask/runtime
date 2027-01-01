@@ -77,6 +77,8 @@ const (
 
 	codeFenced = "placement_superseded"
 
+	codeUnsettled = "moved_data_unsettled"
+
 	codeForeign = "adoption_required"
 
 	codeConflict = "port_conflict"
@@ -282,7 +284,7 @@ func (task *errand) begin() error {
 
 	task.item.mutex.Lock()
 
-	fenced := task.item.fence > task.operation.Placement
+	fenced := !task.detached() && task.item.fence > task.operation.Placement
 
 	task.item.mutex.Unlock()
 
@@ -406,8 +408,18 @@ func (task *errand) run() (*protocol.Result, error) {
 	return task.finish(task.perform())
 }
 
+// detached reports whether the operation deletes moved data of a former placement rather than acting on the live
+// instance. Such an operation carries the old placement and is not fenced by the newer generation of the instance.
+func (task *errand) detached() bool {
+	return task.operation.Kind == protocol.KindErase && task.operation.Erase != nil
+}
+
 // accept records the operation's placement before anything acts on it, and refuses one older than the agent knows.
 func (task *errand) accept() error {
+	if task.detached() {
+		return nil
+	}
+
 	task.item.mutex.Lock()
 
 	settled := task.item.settled
@@ -421,6 +433,11 @@ func (task *errand) accept() error {
 		return fail(codeFenced, errFenced)
 	}
 
+	// From here on the directories belong to the instance and no longer to the transfer that brought them.
+	if err := os.Remove(arrivalPath(task.item.directory)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fail(codeInternal, err)
+	}
+
 	if placement == settled.Placement && settled.Fenced == 0 {
 		return nil
 	}
@@ -432,6 +449,7 @@ func (task *errand) accept() error {
 
 	settled.Placement = placement
 	settled.Fenced = 0
+	settled.Held = false
 
 	// An instance without files has nothing to protect yet. Deploying to it stores the placement.
 	if _, err := os.Stat(task.item.directory); errors.Is(err, fs.ErrNotExist) {
@@ -499,6 +517,10 @@ func (task *errand) finish(err error) (*protocol.Result, error) {
 }
 
 func (task *errand) perform() error {
+	if task.operation.Kind == protocol.KindErase && task.operation.Erase != nil {
+		return task.eraseMoved()
+	}
+
 	if task.provider == nil {
 		return fail(codeUnsupported, fmt.Errorf("this agent has no provider named %q", task.operation.Provider))
 	}
@@ -550,6 +572,10 @@ func (task *errand) perform() error {
 
 	if err := task.provision(); err != nil {
 		return err
+	}
+
+	if task.operation.Kind == protocol.KindRestore {
+		return task.restoreBackup()
 	}
 
 	engine, err := task.agent.open(task.item)
@@ -1459,6 +1485,7 @@ func (task *errand) start(engine *deploy.Engine, restart bool) error {
 	settled := task.item.settlement().conclude()
 	settled.Interrupted = true
 	settled.Running = true
+	settled.Held = false
 
 	if err := task.keep(settled); err != nil {
 		return fail(codeInternal, err)
@@ -1530,6 +1557,14 @@ func (task *errand) stop(engine *deploy.Engine) error {
 	}
 
 	if err := task.item.rest(); err != nil {
+		return fail(codeInternal, err)
+	}
+
+	if task.operation.Quiesce {
+		if err := task.item.hold(); err != nil {
+			return fail(codeInternal, err)
+		}
+	} else if err := task.item.clearHold(); err != nil {
 		return fail(codeInternal, err)
 	}
 

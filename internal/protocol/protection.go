@@ -1,62 +1,44 @@
 package protocol
 
-import (
-	"path"
-	"strings"
-)
+import "github.com/vontask/runtime/internal/protection"
 
 const CapabilityProtection Capability = "files.protected"
 
-// Protection lists literal roots the caller may not access. Compare without case on every host so that both
-// participants make the same decision even when their filesystems differ.
-type Protection []string
-
-func (roots Protection) Blocks(name string, recursive bool) bool {
-	if len(roots) == 0 {
-		return false
+// Protects returns the path of a request that a rule covers, and that rule. An operation that takes whole folders is
+// also covered by a rule for something inside them.
+func (request FileRequest) Protects(set *protection.Set) (string, protection.Rule, bool) {
+	if set.Empty() {
+		return "", protection.Rule{}, false
 	}
 
-	name = path.Clean(name)
+	sources, targets := set.Match, set.Match
 
-	for _, root := range roots {
-		if beneath(name, root) || (recursive && beneath(root, name)) {
-			return true
+	switch request.Action {
+	case FileMode, FileMove, FileCopy, FileDelete, FileCompress:
+		sources = set.Overlaps
+	}
+
+	switch request.Action {
+	case FileMove, FileCopy:
+		targets = set.Overlaps
+	}
+
+	names := request.Paths
+
+	// An empty path is the whole place, unless the request lists its paths instead.
+	if request.Path != "" || len(names) == 0 {
+		names = append([]string{request.Path}, names...)
+	}
+
+	for _, name := range names {
+		if rule, covered := sources(request.Volume, name); covered {
+			return name, rule, true
 		}
 	}
 
-	return false
-}
-
-func beneath(name string, root string) bool {
-	for {
-		if strings.EqualFold(name, root) {
-			return true
-		}
-
-		parent := path.Dir(name)
-
-		if parent == name {
-			return false
-		}
-
-		name = parent
-	}
-}
-
-func (roots Protection) Refuses(request FileRequest) bool {
-	if request.Path != "" && roots.Blocks(request.Path, request.Action != FileList) {
-		return true
+	if rule, covered := targets(request.Volume, request.Target); covered && request.Target != "" {
+		return request.Target, rule, true
 	}
 
-	if request.Target != "" && roots.Blocks(request.Target, true) {
-		return true
-	}
-
-	for _, name := range request.Paths {
-		if roots.Blocks(name, true) {
-			return true
-		}
-	}
-
-	return false
+	return "", protection.Rule{}, false
 }

@@ -103,6 +103,17 @@ func starts(history []string) int {
 	return len(slices.DeleteFunc(history, func(entry string) bool { return !strings.HasPrefix(entry, "start ") }))
 }
 
+func procedureEvent(events []protocol.Event, name, phase string) *protocol.Event {
+	for index := range events {
+		passage := events[index].Procedure
+		if passage != nil && passage.Name == name && passage.Phase == phase {
+			return &events[index]
+		}
+	}
+
+	return nil
+}
+
 func TestInstallationNeverStartsHalfFinished(t *testing.T) {
 	r := newRig(t)
 	code, produced := 1, "version 1"
@@ -119,11 +130,25 @@ func TestInstallationNeverStartsHalfFinished(t *testing.T) {
 	if result.Code != codeInstall || starts(provider.history()) != 0 || r.live("i1", "server.jar") != "" || r.staged() != 0 {
 		t.Fatalf("result = %+v, history = %v", result, provider.history())
 	}
+	if failed := procedureEvent(result.Events, release.ProcedureInstall, protocol.ProcedureFailed); failed == nil ||
+		failed.Procedure.Code != codeInstall {
+		t.Fatalf("failed installation events = %+v", result.Events)
+	}
+	if output := procedureEvent(result.Events, release.ProcedureInstall, protocol.ProcedureOutput); output == nil ||
+		output.Stage != release.ProcedureInstall || !strings.Contains(output.Message, "downloading with [redacted]") {
+		t.Fatalf("installation output = %+v", output)
+	}
 	if text := fmt.Sprintf("%+v", result) + r.logs.String(); strings.Contains(text, "hunter2") || !strings.Contains(text, "downloading with [redacted]") {
 		t.Fatalf("output = %s", text)
 	}
 	code = 0
-	succeed(t, r.deploy("o2", r.operating("r1", "first", installing("get"))))
+	result = r.deploy("o2", r.operating("r1", "first", installing("get")))
+	succeed(t, result)
+	for _, phase := range []string{protocol.ProcedureStarted, protocol.ProcedureOutput, protocol.ProcedureSucceeded} {
+		if procedureEvent(result.Events, release.ProcedureInstall, phase) == nil {
+			t.Fatalf("no %s installation event in %+v", phase, result.Events)
+		}
+	}
 	if r.live("i1", "server.jar") != "version 1" || r.live("i1", "app.yml") != "first" {
 		t.Fatal("the installation is not live")
 	}
@@ -201,7 +226,11 @@ func TestProceduresAreBounded(t *testing.T) {
 		return 0
 	})
 	r.start()
-	result := r.deploy("o1", r.operating("r1", "first", installing("wait")))
+	// The clock of the rig runs fast, and a lease must outlast the busy machine that waits for the limit.
+	result := r.deploy("o1", r.operating("r1", "first", func(workload *release.Workload) {
+		installing("wait")(workload)
+		workload.Install.TimeoutSeconds = 600
+	}))
 	if result.Code != codeOverdue || len(result.Events) > extracts+20 {
 		t.Fatalf("result = %s with %d events", result.Code, len(result.Events))
 	}
@@ -229,6 +258,52 @@ func TestUpgradeRunsOnceWhileStopped(t *testing.T) {
 	result := r.deploy("o5", r.operating("r3", "third", upgrading("bad", true)))
 	if result.Code != codeUpgrade || !result.RolledBack || result.Instance.ReleaseID != "r2" || !result.Instance.Ready || count(provider.history(), "start r3") != 0 {
 		t.Fatalf("result = %+v, history = %v", result, provider.history())
+	}
+	if failed := procedureEvent(result.Events, release.ProcedureUpgrade, protocol.ProcedureFailed); failed == nil ||
+		failed.Procedure.Code != codeUpgrade {
+		t.Fatalf("failed upgrade events = %+v", result.Events)
+	}
+	stop()
+}
+
+func TestUpgradeProcedureOutputIsMarkedAndRedacted(t *testing.T) {
+	r := newRig(t)
+	newWorkshop(r, func(_ context.Context, run Run, tell func(string)) int {
+		if run.Procedure.Script == "bad" {
+			tell("failing with hunter2")
+			tell("still hunter2")
+
+			return 1
+		}
+		tell("migrating hunter2")
+		tell("done")
+
+		return 0
+	})
+	stop := r.start()
+	succeed(t, r.deploy("o1", r.operating("r1", "first", func(*release.Workload) {})))
+	result := r.deploy("o2", r.operating("r2", "second", upgrading("migrate", false)))
+	succeed(t, result)
+	for _, phase := range []string{protocol.ProcedureStarted, protocol.ProcedureOutput, protocol.ProcedureSucceeded} {
+		if procedureEvent(result.Events, release.ProcedureUpgrade, phase) == nil {
+			t.Fatalf("no %s upgrade event in %+v", phase, result.Events)
+		}
+	}
+	output := procedureEvent(result.Events, release.ProcedureUpgrade, protocol.ProcedureOutput)
+	if output == nil || output.Stage != release.ProcedureUpgrade || !strings.Contains(output.Message, "[redacted]") ||
+		strings.Contains(output.Message, "hunter2") {
+		t.Fatalf("upgrade output = %+v", output)
+	}
+	failed := r.deploy("o3", r.operating("r3", "third", upgrading("bad", true)))
+	if failed.Code != codeUpgrade {
+		t.Fatalf("failed upgrade = %+v", failed)
+	}
+	if event := procedureEvent(failed.Events, release.ProcedureUpgrade, protocol.ProcedureFailed); event == nil ||
+		event.Procedure.Code != codeUpgrade {
+		t.Fatalf("failed upgrade events = %+v", failed.Events)
+	}
+	if text := fmt.Sprintf("%+v", failed.Events); strings.Contains(text, "hunter2") || !strings.Contains(text, "[redacted]") {
+		t.Fatalf("failed upgrade output = %s", text)
 	}
 	stop()
 }
@@ -326,6 +401,9 @@ func TestTranscriptKeepsTheEnd(t *testing.T) {
 		t.Fatalf("%d events, last = %s", len(events), last)
 	}
 	for _, event := range events {
+		if event.Procedure == nil || event.Procedure.Name != "install" || event.Procedure.Phase != "output" {
+			t.Fatalf("procedure marker = %+v", event.Procedure)
+		}
 		if strings.Contains(event.Message, "hunter2") || strings.Contains(event.Message, "\x1b") || strings.Contains(event.Message, "ter2 is") {
 			t.Fatalf("message = %s", event.Message)
 		}

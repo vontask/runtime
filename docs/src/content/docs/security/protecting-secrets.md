@@ -54,9 +54,10 @@ runtime policy create --kind protected --scope storefront/web --env production -
 ```
 
 The path names a file or directory relative to the application's files, including everything in it, and applies to each
-volume as well. It is taken literally, without wildcards. From then on, people without `secret.reveal` at the place of
-the policy neither see the path in listings nor can they read, change, download, or transfer it. An attempt is refused
-with `secret_protected`.
+volume as well. `*` and `?` match within one segment, so `config/*.yml` covers every YAML file in that directory. With
+`--volume` the policy covers one volume only. From then on, people without `secret.reveal` at the place of the policy
+neither see the path in listings nor can they read, change, download, or transfer it. An attempt is refused with
+`path_protected`. To see which rules cover an instance, run `runtime instance protected-paths`.
 
 In the dashboard, add the policy under **Settings** and **Policies** with the kind **Protected path**. To lift the
 protection, delete the policy, which requires `policy.manage` and `secret.declassify`.

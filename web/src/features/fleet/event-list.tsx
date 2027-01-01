@@ -25,13 +25,27 @@ export function describeHook(hook: Schema<"HookPassage">): string | undefined {
     return `${state === "succeeded" ? "Succeeded" : "Failed"} after ${span}${reason} (${KINDS[kind]}${run})`;
 }
 
+/** One line about a procedure event, naming the procedure and its phase. */
+export function describeProcedure({name, phase, code}: Schema<"ProcedurePassage">): string {
+    const state: string = phase === "succeeded" ? "completed" : phase;
+    const reason: string = code === undefined ? "" : ` with ${code}`;
+
+    return `${name} procedure ${state}${reason}`;
+}
+
 const PROCEDURES: ReadonlySet<string> = new Set(["install", "upgrade"]);
 
-/** What the agent itself says about a procedure. Everything else in these stages is output of the program. */
+/** What the agent itself says about a procedure, for events stored before procedure markers existed. */
 const REPORTS = /^(Running the|The) (installation|upgrade procedure) [^\n]*\.$/;
 
 /** Whether an event holds what a procedure printed, which has to keep its lines and columns. */
-export function holdsOutput({stage, message}: Pick<Schema<"OperationEvent">, "stage" | "message">): boolean {
+export function holdsOutput(
+    {stage, message, procedure}: Pick<Schema<"OperationEvent">, "stage" | "message" | "procedure">,
+): boolean {
+    if (procedure !== undefined) {
+        return procedure.phase === "output";
+    }
+
     return PROCEDURES.has(stage) && !REPORTS.test(message);
 }
 
@@ -54,8 +68,9 @@ export function EventList({events, live}: ListProps): ReactElement {
     return (
         <ol aria-live={live ? "polite" : "off"}>
             {events.map((event, index) => {
-                const {attempt, sequence, stage, message, at, hook} = event;
+                const {attempt, sequence, stage, message, at, hook, procedure} = event;
                 const outcome: string | undefined = hook === undefined ? undefined : describeHook(hook);
+                const reported: string | undefined = procedure === undefined ? undefined : describeProcedure(procedure);
                 const previous = events[index - 1];
                 const output: boolean = holdsOutput(event);
 
@@ -69,9 +84,16 @@ export function EventList({events, live}: ListProps): ReactElement {
                             <span className="w-20 shrink-0 truncate font-mono text-code text-ink-soft" title={stage}>{stage}</span>
                             <span className="min-w-0 break-words max-sm:basis-full">
                                 {outcome !== undefined && <span className="block font-medium">{outcome}</span>}
+                                {reported !== undefined && <span className="block font-medium">{reported}</span>}
                                 {output
                                     ? <code className="block font-mono text-code whitespace-pre-wrap">{message}</code>
-                                    : <span className={outcome === undefined ? "" : "whitespace-pre-wrap text-ink-soft"}>{message}</span>}
+                                    : (
+                                        <span className={outcome === undefined && reported === undefined
+                                            ? ""
+                                            : "whitespace-pre-wrap text-ink-soft"}>
+                                            {message}
+                                        </span>
+                                    )}
                             </span>
                             {live && index === events.length - 1 && (
                                 <span className="self-center"><Glyph tone="moving" /></span>

@@ -3,6 +3,7 @@
 package files
 
 import (
+	"context"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/vontask/runtime/internal/protocol"
 )
 
 // contend keeps swapping a path between something harmless and something hostile while a test uses it.
@@ -86,6 +89,18 @@ func TestSwappedLinksNeverLeadOutside(t *testing.T) {
 						t.Errorf("sent %q", content)
 					}
 				}
+				if copied, err := tree.Copy(context.Background(), "folder/file", "folder/copy", 1<<30, 100); err == nil {
+					_ = copied.Commit(true)
+					copied.Discard()
+				}
+				_ = tree.SetMode("folder/file", 0o600)
+				if found, err := tree.Search(context.Background(), "folder", protocol.FileFilter{Name: "file"}); err == nil {
+					for _, match := range found.Matches {
+						if strings.Contains(match.Path, "OUTSIDE") || strings.Contains(match.Path, "SECRET") {
+							t.Errorf("found %q", match.Path)
+						}
+					}
+				}
 				if partial, err := tree.Partial("folder/file", "id", 7, false); err == nil {
 					_, _ = partial.WriteAt([]byte("written"), 0)
 					_ = partial.Commit(true, nil)
@@ -119,6 +134,23 @@ func TestSwappedFilesNeverBlockOrLeak(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			contend(t, target, harmless, hostile, func() {
+				if copied, err := tree.Copy(context.Background(), "file", "copied", 1<<30, 100); err == nil {
+					_ = copied.Commit(true)
+					copied.Discard()
+					if content := get(t, location, "copied"); strings.Contains("OUTSIDE SECRET", content) && content != "" {
+						t.Errorf("copied %q", content)
+					}
+				}
+				_ = tree.SetMode("file", 0o600)
+				if found, err := tree.Search(context.Background(), ".", protocol.FileFilter{Content: "OUTSIDE"}); err == nil {
+					for _, match := range found.Matches {
+						for _, line := range match.Lines {
+							if strings.Contains("OUTSIDE SECRET", line.Text) {
+								t.Errorf("found %q", line.Text)
+							}
+						}
+					}
+				}
 				file, entry, err := tree.Read("file", 0)
 				if err != nil {
 					return

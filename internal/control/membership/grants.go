@@ -163,33 +163,48 @@ func (handler *Handler) AddGrant(
 	workspace uuid.UUID,
 	body generated.GrantCreate,
 ) (generated.Grant, error) {
+	grant, _, err := handler.addGrant(ctx, tx, workspace, body, false)
+
+	return grant, err
+}
+
+// addGrant is AddGrant, optionally continuing past an approval requirement so a preview can show its effect.
+func (handler *Handler) addGrant(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	body generated.GrantCreate,
+	preview bool,
+) (generated.Grant, bool, error) {
+	held := false
+
 	if err := access.LockGroups(ctx, tx, workspace); err != nil {
-		return generated.Grant{}, err
+		return generated.Grant{}, held, err
 	}
 
 	place := access.Request{Workspace: workspace, Scope: body.ScopeID, Environment: body.EnvironmentID}
 	chosen, err := offer(ctx, tx, place, body.Role, body.RoleID)
 
 	if err != nil {
-		return generated.Grant{}, err
+		return generated.Grant{}, held, err
 	}
 
 	subject, err := find(ctx, tx, workspace, body)
 
 	if err != nil {
-		return generated.Grant{}, err
+		return generated.Grant{}, held, err
 	}
 
 	included, err := chooseIncluded(ctx, tx, body)
 
 	if err != nil {
-		return generated.Grant{}, err
+		return generated.Grant{}, held, err
 	}
 
 	members, err := cover(ctx, tx, body, included, workspace, chosen)
 
 	if err != nil {
-		return generated.Grant{}, err
+		return generated.Grant{}, held, err
 	}
 
 	places := append([]access.Place{{Scope: body.ScopeID, Environment: body.EnvironmentID}}, listPlaces(members)...)
@@ -210,11 +225,15 @@ func (handler *Handler) AddGrant(
 	})
 
 	if err != nil {
-		return generated.Grant{}, err
+		if !preview || !isApprovalRequired(err) {
+			return generated.Grant{}, held, err
+		}
+
+		held = true
 	}
 
 	if err := keepMember(ctx, tx, workspace, body.SubjectID); err != nil {
-		return generated.Grant{}, err
+		return generated.Grant{}, held, err
 	}
 
 	created, err := Award(ctx, tx, workspace, generated.Grant{
@@ -229,18 +248,26 @@ func (handler *Handler) AddGrant(
 	})
 
 	if err != nil || included == generated.IncludedNone {
-		return created, err
+		return created, held, err
 	}
 
 	if err := access.SettleGroups(ctx, tx, workspace, body.ScopeID); err != nil {
-		return generated.Grant{}, err
+		return generated.Grant{}, held, err
 	}
 
 	if err := markApproved(ctx, tx, created.ID, members); err != nil {
-		return generated.Grant{}, err
+		return generated.Grant{}, held, err
 	}
 
-	return readGrant(ctx, tx, created.ID)
+	grant, err := readGrant(ctx, tx, created.ID)
+
+	return grant, held, err
+}
+
+func isApprovalRequired(err error) bool {
+	var refused *fault.Error
+
+	return errors.As(err, &refused) && refused.Code == "approval_required"
 }
 
 // chooseIncluded completes the request. Only a group can have included members.
@@ -357,22 +384,37 @@ func (handler *Handler) ChangeGrant(
 	id uuid.UUID,
 	body generated.GrantUpdate,
 ) (generated.Grant, error) {
+	grant, _, err := handler.changeGrant(ctx, tx, workspace, id, body, false)
+
+	return grant, err
+}
+
+func (handler *Handler) changeGrant(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	body generated.GrantUpdate,
+	preview bool,
+) (generated.Grant, bool, error) {
 	var none generated.Grant
 
+	held := false
+
 	if err := access.LockGroups(ctx, tx, workspace); err != nil {
-		return none, err
+		return none, held, err
 	}
 
 	found, err := readHoldings(ctx, tx, workspace, []uuid.UUID{id})
 
 	if err != nil {
-		return none, err
+		return none, held, err
 	}
 
 	grant, exists := found[id]
 
 	if !exists {
-		return none, fault.Missing("grant")
+		return none, held, fault.Missing("grant")
 	}
 
 	request := access.Request{
@@ -380,15 +422,17 @@ func (handler *Handler) ChangeGrant(
 	}
 
 	if err := conceal(access.Require(ctx, tx, request), "grant"); err != nil {
-		return none, err
+		return none, held, err
 	}
 
 	if grant.Mapped {
-		return none, mappedGrant()
+		return none, held, mappedGrant()
 	}
 
 	if grant.Included == body.Included {
-		return readGrant(ctx, tx, id)
+		unchanged, err := readGrant(ctx, tx, id)
+
+		return unchanged, held, err
 	}
 
 	target := generated.GrantCreate{
@@ -396,13 +440,13 @@ func (handler *Handler) ChangeGrant(
 	}
 
 	if _, err := chooseIncluded(ctx, tx, target); err != nil {
-		return none, err
+		return none, held, err
 	}
 
 	places, err := listAffected(ctx, tx, request, grant.Included != generated.IncludedNone)
 
 	if err != nil {
-		return none, err
+		return none, held, err
 	}
 
 	details := grant.describe()
@@ -413,7 +457,7 @@ func (handler *Handler) ChangeGrant(
 		everywhere := access.Request{Workspace: workspace, Environment: grant.Environment}
 
 		if err := delegate(ctx, tx, everywhere, access.Expand(grant.Authority)); err != nil {
-			return none, err
+			return none, held, err
 		}
 
 		places = append(places, access.Place{Environment: grant.Environment})
@@ -424,11 +468,15 @@ func (handler *Handler) ChangeGrant(
 	})
 
 	if err != nil {
-		return none, err
+		if !preview || !isApprovalRequired(err) {
+			return none, held, err
+		}
+
+		held = true
 	}
 
 	if err := switchIncluded(ctx, tx, workspace, grant, body.Included); err != nil {
-		return none, err
+		return none, held, err
 	}
 
 	err = audit.Write(ctx, tx, audit.Record{
@@ -437,10 +485,12 @@ func (handler *Handler) ChangeGrant(
 	})
 
 	if err != nil {
-		return none, err
+		return none, held, err
 	}
 
-	return readGrant(ctx, tx, id)
+	changed, err := readGrant(ctx, tx, id)
+
+	return changed, held, err
 }
 
 // listAffected returns where a change to a grant can end access: its scope, and the included members that it reaches.
@@ -620,12 +670,26 @@ func (handler *Handler) DeleteGrant(
 
 // RemoveGrant takes a role away, as the context's principal.
 func (handler *Handler) RemoveGrant(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
+	_, err := handler.removeGrant(ctx, tx, workspace, id, false)
+
+	return err
+}
+
+func (handler *Handler) removeGrant(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	preview bool,
+) (bool, error) {
 	const read = `
 		SELECT scope_id, environment_id, subject_id, role, mapping_id IS NOT NULL, included <> 'none' FROM grants
 		WHERE workspace_id = $1 AND id = $2 FOR UPDATE`
 
+	held := false
+
 	if err := access.LockGroups(ctx, tx, workspace); err != nil {
-		return err
+		return held, err
 	}
 
 	var subject uuid.UUID
@@ -639,25 +703,25 @@ func (handler *Handler) RemoveGrant(ctx context.Context, tx pgx.Tx, workspace uu
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fault.Missing("grant")
+		return held, fault.Missing("grant")
 	}
 
 	if err != nil {
-		return fmt.Errorf("read grant: %w", err)
+		return held, fmt.Errorf("read grant: %w", err)
 	}
 
 	if err := conceal(access.Require(ctx, tx, request), "grant"); err != nil {
-		return err
+		return held, err
 	}
 
 	if mapped {
-		return mappedGrant()
+		return held, mappedGrant()
 	}
 
 	places, err := listAffected(ctx, tx, request, reaching)
 
 	if err != nil {
-		return err
+		return held, err
 	}
 
 	err = handler.gate.AdmitChange(ctx, tx, access.Change{
@@ -669,20 +733,24 @@ func (handler *Handler) RemoveGrant(ctx context.Context, tx pgx.Tx, workspace uu
 	})
 
 	if err != nil {
-		return err
+		if !preview || !isApprovalRequired(err) {
+			return held, err
+		}
+
+		held = true
 	}
 
 	if _, err := tx.Exec(ctx, "DELETE FROM grants WHERE id = $1", id); err != nil {
-		return fmt.Errorf("remove grant: %w", err)
+		return held, fmt.Errorf("remove grant: %w", err)
 	}
 
 	if role == "admin" {
 		if err := retain(ctx, tx, workspace); err != nil {
-			return err
+			return held, err
 		}
 	}
 
-	return audit.Write(ctx, tx, audit.Record{
+	return held, audit.Write(ctx, tx, audit.Record{
 		Workspace:   workspace,
 		Action:      "grant.deleted",
 		Kind:        "grant",

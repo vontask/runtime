@@ -121,9 +121,18 @@ function SettingList({settings}: {readonly settings: unknown}): ReactElement {
 
 /** Describes a procedure, and shows its script as text to whoever wants to read it. */
 function ProcedureText({procedure}: ProcedureProps): ReactElement {
-    const {script = "", command = [], timeoutSeconds = 0} = procedure;
+    const {script = "", command = [], timeoutSeconds = 0, user, limits} = procedure;
+
+    const details: readonly string[] = [
+        ...(user === undefined || user === "" ? [] : [`as user ${user}`]),
+        ...(limits?.cpuMillis === undefined || limits.cpuMillis === 0
+            ? []
+            : [`${formatLimit("cpuMillis", limits.cpuMillis)} CPU limit`]),
+    ];
+
     const limit: string = timeoutSeconds > 0 ? `, within ${writePeriod(timeoutSeconds)}` : "";
-    const summary: string = `${describeProcedure(procedure)}${limit}`;
+    const access: string = details.length === 0 ? "" : `, ${details.join(", ")}`;
+    const summary: string = `${describeProcedure(procedure)}${access}${limit}`;
 
     if (script === "") {
         return (

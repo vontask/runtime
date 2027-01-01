@@ -26,7 +26,7 @@ type machine struct {
 }
 
 // enrol runs an agent until the test ends.
-func (h *harness) enrol() {
+func (h *harness) enrol() *machine {
 	h.t.Helper()
 
 	created := create[generated.EnrolmentCreated](h.t, h.root, h.prefix+"/enrolments", object{"name": "node"})
@@ -59,6 +59,8 @@ func (h *harness) enrol() {
 		cancel()
 		<-done
 	})
+
+	return agent
 }
 
 func (agent *machine) send(ctx context.Context, path string, body, result any) {
@@ -111,6 +113,14 @@ func (agent *machine) send(ctx context.Context, path string, body, result any) {
 }
 
 func (agent *machine) report(ctx context.Context) {
+	agent.transmit(ctx, nil)
+}
+
+func (agent *machine) measure(ctx context.Context, usages ...protocol.Usage) {
+	agent.transmit(ctx, usages)
+}
+
+func (agent *machine) transmit(ctx context.Context, usages []protocol.Usage) {
 	agent.sequence++
 
 	instances := []protocol.Instance{}
@@ -130,6 +140,7 @@ func (agent *machine) report(ctx context.Context) {
 			},
 		}},
 		Instances: instances,
+		Usage:     usages,
 	}, nil)
 }
 

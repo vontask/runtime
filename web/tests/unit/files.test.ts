@@ -17,9 +17,12 @@ import {sortEntries} from "@/features/sessions/file-list";
 import {
     buildAddress,
     checkArchive,
+    checkFetchURL,
     checkName,
     cleanFolder,
+    formatMode,
     listCrumbs,
+    parseMode,
     splitPath,
     writeSearch,
 } from "@/features/sessions/file-path";
@@ -91,7 +94,20 @@ it("reads and builds paths", () => {
     expect(checkName("a/b")).toBeDefined();
     expect(checkName("..")).toBeDefined();
     expect(checkName("a b.txt")).toBeUndefined();
+    expect([formatMode(0o644), formatMode(0o755), formatMode(0)]).toEqual(["644", "755", "000"]);
+    expect([parseMode("644"), parseMode("755"), parseMode(" 600 ")]).toEqual([0o644, 0o755, 0o600]);
+
+    expect([parseMode("888"), parseMode("64"), parseMode("0644"), parseMode("abc")])
+        .toEqual([undefined, undefined, undefined, undefined]);
+
     expect([checkArchive("w.tar.gz"), checkArchive("w.tar")]).toEqual([true, false]);
+    expect(checkFetchURL("https://example.com/file.jar")).toBeUndefined();
+    expect(checkFetchURL("http://example.com:8080/a?b=c")).toBeUndefined();
+    expect(checkFetchURL("")).toBeDefined();
+    expect(checkFetchURL("file:///etc/passwd")).toBe("Only HTTP and HTTPS addresses can be fetched.");
+    expect(checkFetchURL("data:text/plain,hello")).toBe("Only HTTP and HTTPS addresses can be fetched.");
+    expect(checkFetchURL("http://user:pass@example.com/file")).toBe("The address must not contain a user or password.");
+    expect(checkFetchURL("not a url")).toBe("Enter a complete HTTP or HTTPS address.");
     expect(buildAddress("w", "i", {path: "a&b=c#d.txt"})).toMatch(/content\?path=a%26b%3Dc%23d\.txt$/);
     expect(buildAddress("w", "i", {path: "l.dat", volume: "world"})).toMatch(/content\?path=l\.dat&volume=world$/);
     expect(writeSearch({path: "", volume: undefined})).toEqual({});
@@ -107,6 +123,7 @@ function entry(name: string, extra: Partial<Schema<"FileEntry">> = {}): Schema<"
         size: 1,
         modifiedAt: "2026-12-01T00:00:00Z",
         executable: false,
+        mode: 0o644,
         managed: false,
         drifted: false,
         rendered: false,

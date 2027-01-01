@@ -66,6 +66,11 @@ save transfers, but anyone who can upload could then test which files the worksp
 each need resumption, verification, limits, and cleanup. SFTP between Runtime's components would add a second protocol
 with its own credentials, and would not verify content by itself. It remains an interface for people and their tools.
 
+**SFTP is a gateway onto the existing file sessions.** The control plane terminates SSH with Runtime identities and
+routes every operation through the same permission checks, managed-file rules, atomic upload path, and audit records as
+the browser API. Agents still accept no connections. The gateway is disabled by default and holds no grants of its own.
+A write is staged until the client closes the handle, so a dropped connection never leaves a partial file.
+
 **Transfers do not use the session channel.** A stream has a credit of 256 KiB, so its speed falls as the round-trip
 time grows, and it ends with the connection. A larger credit would let one file occupy the memory and connection that
 consoles share. Transfers use requests of their own, which survive restarts because the receiver knows its parts.

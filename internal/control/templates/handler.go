@@ -23,6 +23,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/intake"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
@@ -270,6 +271,62 @@ func (handler *Handler) ArchiveTemplate(
 	httpapi.Respond(w, r, http.StatusNoContent, nil)
 }
 
+func (handler *Handler) RestoreTemplate(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	id generated.TemplatePath,
+) {
+	ctx := r.Context()
+	var restored generated.Template
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT 1 FROM templates WHERE workspace_id = $1 AND id = $2 FOR UPDATE",
+			workspace, id); err != nil {
+			return fmt.Errorf("lock template: %w", err)
+		}
+
+		found, err := find(ctx, tx, workspace, id)
+
+		if err != nil {
+			return err
+		}
+
+		if err := admit(ctx, tx, workspace, found.ScopeID); err != nil {
+			return err
+		}
+
+		if found.ArchivedAt == nil {
+			restored = found
+
+			return nil
+		}
+
+		updated, err := collect(
+			ctx, tx, scanTemplate,
+			`UPDATE templates AS t SET archived_at = NULL, updated_at = now()
+			WHERE t.workspace_id = $1 AND t.id = $2 RETURNING `+templateColumns,
+			workspace, id,
+		)
+
+		if err != nil {
+			return explain(err)
+		}
+
+		restored = updated[0]
+
+		return record(ctx, tx, workspace, restored, "template.restored", nil)
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, restored)
+}
+
 func (handler *Handler) ListTemplateUses(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -403,7 +460,8 @@ func create(
 	wanted generated.Template,
 ) (generated.Template, error) {
 	const statement = `
-		INSERT INTO templates AS t (id, workspace_id, scope_id, name, description) VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO templates AS t (id, workspace_id, scope_id, name, description, creator_kind, creator_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING ` + templateColumns
 
 	if err := admit(ctx, tx, workspace, wanted.ScopeID); err != nil {
@@ -418,14 +476,22 @@ func create(
 		return wanted, fault.Invalid("A template needs a name.")
 	}
 
+	if err := quotas.Check(ctx, tx, quotas.Request{
+		Workspace: workspace, Resource: quotas.ResourceTemplates, Scope: wanted.ScopeID, Amount: 1,
+	}); err != nil {
+		return wanted, err
+	}
+
 	id, err := uuid.NewV7()
 
 	if err != nil {
 		return wanted, fmt.Errorf("create template ID: %w", err)
 	}
 
+	author := access.Current(ctx)
 	found, err := collect(
 		ctx, tx, scanTemplate, statement, id, workspace, wanted.ScopeID, wanted.Name, wanted.Description,
+		author.Kind, author.Identifier(),
 	)
 
 	if err != nil {

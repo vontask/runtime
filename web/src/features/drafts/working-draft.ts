@@ -62,7 +62,13 @@ async function withdraw(workspaceId: string, draftId: string, held: Held): Promi
     }));
 }
 
-export function useEdit(): UseMutationResult<Change, Error, Edit> {
+/** What a saved edit became. */
+export interface Edited {
+    readonly draftId: string;
+    readonly change: Change;
+}
+
+export function useEdit(): UseMutationResult<Edited, Error, Edit> {
     const {id} = useWorkspace();
     const {draft, select} = useDraft();
     const gate = useCredentialGate();
@@ -84,12 +90,14 @@ export function useEdit(): UseMutationResult<Change, Error, Edit> {
                 await withdraw(id, destination.id, replaces);
             }
 
-            return gate(change, decided => unwrap(api.PUT(
+            const stored: Change = await gate(change, decided => unwrap(api.PUT(
                 "/workspaces/{workspaceId}/drafts/{draftId}/changes",
                 {params, body: {...change, ...decided}},
             )));
+
+            return {draftId: destination.id, change: stored};
         },
-        onSuccess: ({credentials}, {title}) => announce((credentials?.warnings.length ?? 0) > 0
+        onSuccess: ({change: {credentials}}, {title}) => announce((credentials?.warnings.length ?? 0) > 0
             ? `${title} added to your draft. It may hold a credential that others can read.`
             : `${title} added to your draft`),
         onSettled: () => client.invalidateQueries({queryKey: [id, "draft"]}),

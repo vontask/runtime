@@ -166,6 +166,10 @@ func (handler *Handler) acceptReport(
 			return err
 		}
 
+		if err := storeMoved(ctx, tx, caller, report.Moved, now); err != nil {
+			return err
+		}
+
 		verdict.Fenced, err = findFenced(ctx, tx, caller, report.Instances)
 
 		if err != nil {
@@ -201,32 +205,41 @@ func findFenced(
 	reported []protocol.Instance,
 ) ([]protocol.Fence, error) {
 	const statement = `
-		SELECT id, placement, agent_id IS NOT DISTINCT FROM $3 FROM instances
-		WHERE workspace_id = $1 AND id = ANY ($2) AND removed_at IS NULL AND placement > 0 ORDER BY id`
+		SELECT i.id, i.placement, i.agent_id IS NOT DISTINCT FROM $3,
+			EXISTS (
+				SELECT 1 FROM instance_migrations m
+				WHERE m.workspace_id = i.workspace_id AND m.kind = 'relocate' AND m.instance_id = i.id
+					AND m.source_agent_id = $3 AND m.source_placement = h.placement
+					AND m.switched_at IS NOT NULL)
+		FROM unnest($2::uuid[], $4::bigint[]) AS h (id, placement)
+		JOIN instances i ON i.id = h.id AND i.workspace_id = $1
+		WHERE i.removed_at IS NULL AND i.placement > 0 ORDER BY i.id`
 
 	ids := make([]uuid.UUID, 0, len(reported))
+	reportedPlacements := make([]int64, 0, len(reported))
 	held := make(map[uuid.UUID]int64, len(reported))
 
 	for _, instance := range reported {
 		if id, err := uuid.Parse(instance.ID); err == nil {
 			ids = append(ids, id)
+			reportedPlacements = append(reportedPlacements, instance.Placement)
 			held[id] = instance.Placement
 		}
 	}
 
 	var fenced []protocol.Fence
 	var item assignment
-	var owned bool
+	var owned, retain bool
 
-	rows, err := tx.Query(ctx, statement, caller.workspace, ids, caller.id)
+	rows, err := tx.Query(ctx, statement, caller.workspace, ids, caller.id, reportedPlacements)
 
 	if err != nil {
 		return nil, fmt.Errorf("find fenced instances: %w", err)
 	}
 
-	_, err = pgx.ForEachRow(rows, []any{&item.id, &item.placement, &owned}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&item.id, &item.placement, &owned, &retain}, func() error {
 		if !owned || !item.matches(held[item.id]) {
-			fenced = append(fenced, protocol.Fence{InstanceID: item.id.String(), Placement: item.placement})
+			fenced = append(fenced, protocol.Fence{InstanceID: item.id.String(), Placement: item.placement, Retain: retain})
 		}
 
 		return nil
@@ -237,6 +250,64 @@ func findFenced(
 	}
 
 	return fenced, nil
+}
+
+// storeMoved updates the measured size of data that relocations left on this machine. A report can only describe a
+// placement that a relocation recorded, so an agent cannot invent entries.
+func storeMoved(
+	ctx context.Context,
+	tx pgx.Tx,
+	caller agentIdentity,
+	reported []protocol.Moved,
+	now time.Time,
+) error {
+	const statement = `
+		UPDATE moved_data d SET
+			files = item.files,
+			volumes = coalesce(item.volumes, '[]'::jsonb),
+			files_bytes = item."filesBytes",
+			measured_at = CASE WHEN item."filesBytes" IS NOT NULL OR item.volumes IS NOT NULL
+				THEN $4::timestamptz END,
+			reported_at = $4::timestamptz
+		FROM jsonb_to_recordset($2::jsonb) AS item (
+			"instanceId" uuid, placement bigint, files boolean, volumes jsonb, "filesBytes" bigint)
+		WHERE d.workspace_id = $1 AND d.agent_id = $3 AND d.instance_id = item."instanceId"
+			AND d.placement = item.placement AND d.erased_at IS NULL`
+
+	filtered := make([]protocol.Moved, 0, min(len(reported), 1000))
+
+	for _, entry := range reported[:min(len(reported), 1000)] {
+		id, err := uuid.Parse(entry.InstanceID)
+
+		if err != nil || entry.Placement <= 0 || entry.FilesBytes != nil && *entry.FilesBytes < 0 {
+			continue
+		}
+
+		volumes := []protocol.Storage{}
+
+		for _, volume := range entry.Volumes {
+			if release.ValidVolume(volume.Name) && (volume.Bytes == nil || *volume.Bytes >= 0) {
+				volumes = append(volumes, volume)
+			}
+		}
+
+		filtered = append(filtered, protocol.Moved{
+			InstanceID: id.String(), Placement: entry.Placement, Files: entry.Files, Volumes: volumes,
+			FilesBytes: entry.FilesBytes,
+		})
+	}
+
+	if len(filtered) == 0 {
+		return nil
+	}
+
+	content, err := json.Marshal(filtered)
+
+	if err != nil {
+		return fmt.Errorf("encode moved data: %w", err)
+	}
+
+	return runStatement(ctx, tx, "store moved data", statement, caller.workspace, string(content), caller.id, now)
 }
 
 func checkReport(report protocol.Report) error {

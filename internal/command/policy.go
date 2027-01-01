@@ -13,11 +13,12 @@ import (
 )
 
 var policies = view[client.Policy]{
-	titles: []string{"ID", "KIND", "SCOPE ID", "ENVIRONMENT ID", "INSTANCE ID", "PATH", "VERSION", "SETTINGS"},
+	titles: []string{"ID", "KIND", "SCOPE ID", "ENVIRONMENT ID", "INSTANCE ID", "VOLUME", "PATH", "VERSION", "SETTINGS"},
 	row: func(item client.Policy) []string {
 		return []string{
 			item.ID.String(), string(item.Kind), item.ScopeID.String(), optional(item.EnvironmentID),
-			optional(item.InstanceID), optional(item.Path), number(item.Version), summarise(item.Settings),
+			optional(item.InstanceID), optional(item.Volume), optional(item.Path), number(item.Version),
+			summarise(item.Settings),
 		}
 	},
 	name: func(item client.Policy) string { return item.ID.String() },
@@ -324,7 +325,7 @@ func (cli *console) policyReads() (*cobra.Command, *cobra.Command, *cobra.Comman
 }
 
 func (cli *console) policyCreate() *cobra.Command {
-	var kind, scope, env, instance, path string
+	var kind, scope, env, instance, path, volume, note string
 	var choice demand
 	var cmd *cobra.Command
 
@@ -358,6 +359,8 @@ func (cli *console) policyCreate() *cobra.Command {
 				EnvironmentID: stage,
 				InstanceID:    target,
 				Path:          changed(cmd, "path", &path),
+				Volume:        changed(cmd, "volume", &volume),
+				Note:          changed(cmd, "note", &note),
 				Settings:      client.PolicySettings{Approvals: choice.approvals, SeparateAuthors: choice.authors},
 			}
 
@@ -381,12 +384,15 @@ func (cli *console) policyCreate() *cobra.Command {
 	cmd.Flags().StringVar(&scope, "scope", "", "scope the policy covers, \".\" for the whole workspace")
 	cmd.Flags().StringVar(&env, "env", "", "limit the policy to one environment")
 	cmd.Flags().StringVar(&instance, "instance", "", "limit a loop or protected policy to one instance by ID")
-	cmd.Flags().StringVar(&path, "path", "", "literal protected path, or a publication or loop pattern such as plugins/**")
+	cmd.Flags().StringVar(&path, "path", "", "path pattern such as plugins/**, or a protected path such as config/*.yml")
+	cmd.Flags().StringVar(&volume, "volume", "", "volume of a protected path, empty for the live directory only")
+	cmd.Flags().StringVar(&note, "note", "", "why a path is protected")
 
 	choice.bind(cmd)
 
 	cmd.Example = "  runtime policy create --kind publication --scope bukkit --env production --approvals 2\n" +
-		"  runtime policy create --kind loop --scope bukkit --mode proposal --drift restore --path 'plugins/**'"
+		"  runtime policy create --kind loop --scope bukkit --mode proposal --drift restore --path 'plugins/**'\n" +
+		"  runtime policy create --kind protected --scope bukkit --path 'config/*.yml' --note 'Holds database passwords'"
 
 	return cmd
 }

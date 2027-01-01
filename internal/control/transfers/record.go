@@ -16,6 +16,7 @@ import (
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/protection"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -87,7 +88,7 @@ type Details struct {
 
 	Reveal bool `json:"reveal,omitempty"`
 
-	Protected protocol.Protection `json:"protected,omitempty"`
+	Protected []protection.Rule `json:"protected,omitempty"`
 
 	Managed bool `json:"managed,omitempty"`
 
@@ -105,6 +106,22 @@ type Details struct {
 
 	// Disclosed is set once the audit log says that a client receives the content.
 	Disclosed bool `json:"disclosed,omitempty"`
+
+	// ManifestOf names the archive transfer whose file list a backup sends as a separate object.
+	ManifestOf string `json:"manifestOf,omitempty"`
+
+	// Exclude lists paths left out of a backup archive.
+	Exclude []string `json:"exclude,omitempty"`
+
+	// Volumes selects the persistent volumes included in a backup archive.
+	Volumes []string `json:"volumes,omitempty"`
+
+	// TreeID, TreePass, and TreeCommit describe one pass of a tree move or clone.
+	TreeID string `json:"treeId,omitempty"`
+
+	TreePass string `json:"treePass,omitempty"`
+
+	TreeCommit bool `json:"treeCommit,omitempty"`
 }
 
 // End is one of the two sides of a transfer. Agent, Instance, and Placement are set only for an agent. An end without a

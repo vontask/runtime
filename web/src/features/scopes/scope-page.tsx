@@ -11,10 +11,12 @@ import {ConfigurationView} from "@/features/configuration/configuration-view";
 import {PolicyView} from "@/features/governance/policy-view";
 import {AlsoLine} from "@/features/groups/also-line";
 import {countNoun} from "@/features/groups/group-text";
+import {ScopeHoldButton} from "@/features/fleet/holds";
 import {InstanceList} from "@/features/groups/instance-list";
 import {locateScope} from "@/features/loop/loop-place";
 import {useConcerned} from "@/features/loop/loop-use";
 import {LoopView} from "@/features/loop/loop-view";
+import {MonitoringPanel} from "@/features/monitoring/monitoring-page";
 import {DeployDialog} from "@/features/releases/deploy-dialog";
 import {ReleasesView} from "@/features/releases/releases-view";
 import {Button, buttonClass} from "@/ui/button";
@@ -33,6 +35,7 @@ import {pickView, type ScopeView} from "./scope-view";
 const TABS: readonly {readonly view: ScopeView; readonly label: string}[] = [
     {view: "state", label: "Running"},
     {view: "instances", label: "Instances"},
+    {view: "monitoring", label: "Monitoring"},
     {view: "configuration", label: "Configuration"},
     {view: "releases", label: "Releases"},
     {view: "loop", label: "Loop"},
@@ -201,6 +204,7 @@ export function ScopePage(): ReactElement {
                                 </Button>
                             </>
                         )}
+                        <ScopeHoldButton scopeId={scopeId} name={title} />
                         {deployable && (
                             <Button tone="primary" icon="deployment" onClick={() => setDeployOpen(true)}>
                                 Deploy to {environment?.name}
@@ -230,6 +234,7 @@ export function ScopePage(): ReactElement {
                 </div>
             )}
             {view === "instances" && <div className="px-4 pt-6 sm:px-8"><InstanceList key={scopeId} node={node} /></div>}
+            {view === "monitoring" && <div className="px-4 pt-6 sm:px-8"><MonitoringPanel key={scopeId} scopeId={scopeId} /></div>}
             {view === "releases" && <div className="px-4 pt-6 sm:px-8"><ReleasesView key={scopeId} node={node} /></div>}
             {view === "loop" && (
                 <div className="px-4 pt-6 sm:px-8">

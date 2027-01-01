@@ -1,7 +1,11 @@
 import type {Page, Route} from "@playwright/test";
 
+import {accessOverview, accessSelf, accessSummary} from "./access-fixtures";
 import * as data from "./fixtures";
+import {uuid} from "./fixtures";
+import {panelConnection, panelConnections, panelImport, panelImportItems, panelImports} from "./panel-fixtures";
 import {bulkOperations, bulkPreview, contents} from "./group-fixtures";
+import {quotaPreview, quotas} from "./quota-fixtures";
 import {
     archivedTemplate,
     conversion,
@@ -10,6 +14,7 @@ import {
     templateVersion,
     volumeListings,
 } from "./template-fixtures";
+import {failedRun, nextRuns, run, runs, schedules, workflows} from "./workflow-fixtures";
 
 type Handler = (address: URL, segments: readonly string[]) => unknown;
 
@@ -90,9 +95,33 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         }
     },
     "bulk-operations": (_, [, id]) => id === "preview" ? bulkPreview : page(bulkOperations),
+    access: (_, [, part]) => {
+        switch (part) {
+            case "overview":
+                return accessOverview;
+            case "self":
+                return accessSelf;
+            case "summary":
+                return accessSummary;
+            default:
+                return refuse(404, "not_found", "Not found.");
+        }
+    },
+    holds: () => page([]),
+    "protected-paths": () => page([]),
+    "panel-connections": (_, [, id]) => id === undefined ? page(panelConnections) : find([panelConnection], id),
+    "panel-imports": (_, [, id, part]) => {
+        if (id === undefined) {
+            return page(panelImports);
+        }
+
+        return part === "items" ? page(panelImportItems) : find([panelImport], id);
+    },
+    quotas: (_, [, id]) => id === "preview" ? quotaPreview : page(quotas),
     "instance-access-requests": () => page([]),
     "instance-grants": () => page([]),
     environments: () => page(data.environments),
+    monitoring: () => data.monitoring,
     agents: () => page(data.agents),
     capacity: () => data.capacity,
     enrolments: () => page(data.enrolments),
@@ -100,6 +129,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     instances: (address, [, id, part, detail]) => {
         const file = address.searchParams.get("path") ?? "";
         const directory = address.searchParams.has("volume") ? volumeListings : data.listings;
+
+        if (part === "usage" && detail === "stream") {
+            return data.usageStream;
+        }
 
         if (part === "usage") {
             return data.usage;
@@ -117,12 +150,20 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             return data.consoleHistory;
         }
 
+        if (part === "protected-paths") {
+            return data.protectedPaths;
+        }
+
         if (part === "files" && detail === undefined) {
             return directory[file] ?? refuse(404, "file_not_found", "The file does not exist.");
         }
 
         if (part === "files") {
-            return detail === "text" ? data.fileText(file) : data.fileChange;
+            if (detail === "text") {
+                return data.fileText(file);
+            }
+
+            return detail === "search" ? data.fileSearch : data.fileChange;
         }
 
         if (id !== undefined) {
@@ -151,7 +192,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     },
     operations: (_, [, id]) => id === undefined
         ? page([data.operation])
-        : [data.operation, data.drained].find(item => item.id === id) ?? data.operation,
+        : [data.operation, data.drained, data.takenOperation].find(item => item.id === id) ?? data.operation,
     releases: (address, [, id, part]) => {
         if (part === "manifest") {
             return data.manifest;
@@ -196,7 +237,66 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             ? data.contents[entry?.path ?? ""] ?? ""
             : entry ?? refuse(404, "not_found", "Not found.");
     },
-    "retained-data": () => page(data.retained),
+    workflows: (address, [, id, part]) => {
+        if (id === undefined) {
+            const scope = address.searchParams.get("scopeId");
+
+            return page(workflows.filter(item => scope === null || item.scopeId === scope));
+        }
+
+        if (part === "schedules") {
+            return page(schedules.filter(item => item.workflowId === id));
+        }
+
+        return find(workflows, id);
+    },
+    "workflow-runs": (address, [, id]) => {
+        if (id !== undefined) {
+            return id === failedRun.id ? failedRun : {...run, id};
+        }
+
+        const workflow = address.searchParams.get("workflowId");
+        const state = address.searchParams.get("state");
+
+        return page(runs.filter(item => (workflow === null || item.workflowId === workflow)
+            && (state === null || item.state === state)));
+    },
+    "workflow-schedules": (_, [, id, part]) => part === "next-runs" ? nextRuns : find(schedules, id),
+    "retained-data": (_, [, id, part]) => {
+        if (id === undefined) {
+            return {items: data.retained, moved: data.moved};
+        }
+
+        if (id === "retention") {
+            return part === "preview" ? data.movedRetentionPreview : data.movedRetention;
+        }
+
+        return {...data.operation, id: uuid("operation/moved-erase"), kind: "erase", state: "queued", instanceId: id};
+    },
+    "instance-migrations": (address, [, id, part]) => {
+        if (id === undefined) {
+            const instance = address.searchParams.get("instanceId");
+
+            return page(data.instanceMigrations.filter(item => instance === null
+                || item.instanceId === instance
+                || item.targetInstanceId === instance));
+        }
+
+        const found = data.instanceMigrations.find(item => item.id === id)
+            ?? refuse(404, "not_found", "Not found.");
+
+        if (part === "accept" || part === "cancel") {
+            return {
+                ...found,
+                state: part === "accept" ? "accepted" : "cancelled",
+                acceptedAt: part === "accept" ? data.NOW : undefined,
+                finishedAt: data.NOW,
+                updatedAt: data.NOW,
+            };
+        }
+
+        return found;
+    },
     transfers: (address, [, id]) => {
         const states = address.searchParams.getAll("state");
         const instance = address.searchParams.get("instanceId");
@@ -215,6 +315,30 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             : states.includes(state)));
     },
     registries: () => page(data.registries),
+    datastores: (_, [, id, part, , action]) => {
+        if (id === undefined) {
+            return page(data.datastores);
+        }
+
+        switch (part) {
+            case "outputs":
+                return action === "reveal"
+                    ? data.revealedDatastoreOutput
+                    : {items: data.datastoreOutputs[id] ?? []};
+            case "bindings":
+                return page(data.datastoreBindings[id] ?? []);
+            case "operations":
+                return page(data.datastoreOperations[id] ?? []);
+            case "usage":
+                return {
+                    datastoreId: id,
+                    bindings: data.datastoreBindings[id] ?? [],
+                    total: data.datastoreBindings[id]?.length ?? 0,
+                };
+            default:
+                return find(data.datastores, id);
+        }
+    },
     templates: (address, [, id, part, version]) => {
         const hidden = address.searchParams.get("archived") !== "true";
 
@@ -259,6 +383,39 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 
         return id === undefined ? page(data.assets) : find(data.assets, id);
     },
+    backups: (address, [, id, part]) => {
+        if (id === "summary") {
+            return data.backupSummary;
+        }
+
+        if (id !== undefined && part === "protect") {
+            const found = data.backups.find(item => item.id === id);
+
+            return found === undefined ? refuse(404, "not_found", "Not found.") : {...found, protected: true};
+        }
+
+        if (id !== undefined) {
+            return find(data.backups, id);
+        }
+
+        const state = address.searchParams.get("state");
+        const instance = address.searchParams.get("instanceId");
+        const protectedOnly = address.searchParams.get("protected");
+
+        return page(data.backups.filter(item =>
+            (state === null || item.state === state)
+            && (instance === null || item.instanceId === instance)
+            && (protectedOnly === null || String(item.protected) === protectedOnly)));
+    },
+    "backup-policies": (_, [, id, part]) => {
+        if (id !== undefined && part === "exemptions") {
+            return page(data.backupExemptions.filter(item => item.policyId === id));
+        }
+
+        return id === undefined ? page(data.backupPolicies) : find(data.backupPolicies, id);
+    },
+    restores: (_, [, id]) => id === undefined ? page(data.backupRestores) : find(data.backupRestores, id),
+    "backup-batches": (_, [, id]) => id === undefined ? page(data.backupBatches) : find(data.backupBatches, id),
     members: () => page(data.members),
     "group-mappings": () => page(data.mappings),
     grants: () => page(data.grants),
@@ -381,6 +538,8 @@ export async function serve(target: Page, overrides: Overrides = {}): Promise<vo
             await answer(route, data.methods);
         } else if (path === "me/security") {
             await answer(route, data.security);
+        } else if (path === "me/ssh-keys") {
+            await answer(route, {items: data.sshKeys});
         } else if (path === "version") {
             await answer(route, {version: "0.4.0"});
         } else if (path === "audit" || path.startsWith("audit/")) {

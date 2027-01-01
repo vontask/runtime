@@ -124,7 +124,7 @@ func (agent *Agent) serve(ctx context.Context, stream *channel.Stream) {
 	case session.Access == protocol.AccessConsoleWrite && session.Console != nil:
 		err = agent.command(scope, stream, item, session.Console.Command)
 	case session.Access == protocol.AccessFileRead && session.File != nil:
-		err = agent.browse(stream, item, session)
+		err = agent.browse(scope, stream, item, session)
 	case session.Access == protocol.AccessFileWrite && session.File != nil:
 		err = agent.alter(scope, stream, item, session)
 	default:
@@ -142,7 +142,7 @@ func (agent *Agent) dismiss(stream *channel.Stream, session protocol.Session, er
 	var refusal *files.Refusal
 
 	if errors.As(err, &refusal) {
-		stream.End(refusal.Code, refusal.Message)
+		stream.EndDetailed(refusal.Code, refusal.Message, refusal.Details)
 
 		return
 	}

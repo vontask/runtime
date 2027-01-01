@@ -65,9 +65,11 @@ type controlInput struct {
 
 func (link *bridge) deployment() {
 	register(link, "follow",
-		"Wait for a deployment or operation to finish, reporting progress. Returns the current state if it is still "+
-			"running when the wait ends.",
-		reads, choices[followInput](map[string][]string{"kind": {"deployment", "operation"}}), link.follow)
+		"Wait for a deployment, operation, backup, restore, or workflow run to finish, reporting progress. Returns "+
+			"the current state if it is still running when the wait ends.",
+		reads, choices[followInput](map[string][]string{
+			"kind": {"deployment", "operation", "backup", "restore", "workflowRun"},
+		}), link.follow)
 
 	register(link, "deploy", "Release a revision of an application and roll it out to an environment.",
 		replaces, nil, bounded(link, link.deploy))
@@ -110,10 +112,17 @@ func (link *bridge) follow(ctx context.Context, request *sdk.CallToolRequest, in
 	delay := pollDelay
 
 	for attempt := 1; ; attempt++ {
-		if input.Kind == "operation" {
+		switch input.Kind {
+		case "operation":
 			result.Record, err = record(link.api.GetOperation(limited, space, found))
-		} else {
+		case "deployment":
 			result.Record, err = record(link.api.GetDeployment(limited, space, found))
+		case "backup":
+			result.Record, err = record(link.api.GetBackup(limited, space, found))
+		case "restore":
+			result.Record, err = record(link.api.GetRestore(limited, space, found))
+		default:
+			result.Record, err = record(link.api.GetWorkflowRun(limited, space, found))
 		}
 
 		if err != nil {
@@ -122,9 +131,13 @@ func (link *bridge) follow(ctx context.Context, request *sdk.CallToolRequest, in
 
 		state, _ := result.Record["state"].(string)
 
-		if slices.Contains(settled, state) {
+		if finished(input.Kind, state) {
 			if state == "awaiting_approval" {
 				result.Next = awaiting
+			}
+
+			if input.Kind == "restore" && state == "restored" {
+				result.Next = "Restore replaced the data. Accept it with manage_backup action accept to remove the replaced data."
 			}
 
 			return result, nil

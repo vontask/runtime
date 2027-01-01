@@ -23,6 +23,7 @@ var statuses = map[string]int{
 	codeEnded:         http.StatusConflict,
 
 	"instance_busy":    http.StatusConflict,
+	"instance_moving":  http.StatusConflict,
 	"instance_stopped": http.StatusConflict,
 	"not_deployed":     http.StatusConflict,
 	"unsupported":      http.StatusConflict,
@@ -39,8 +40,19 @@ var statuses = map[string]int{
 	"file_too_large":  http.StatusUnprocessableEntity,
 	"archive_invalid": http.StatusUnprocessableEntity,
 
+	"mode_invalid":       http.StatusUnprocessableEntity,
+	"filter_invalid":     http.StatusUnprocessableEntity,
 	"secret_protected":   http.StatusForbidden,
+	"path_protected":     http.StatusForbidden,
 	"insufficient_space": http.StatusInsufficientStorage,
+
+	"url_invalid":       http.StatusUnprocessableEntity,
+	"url_scheme":        http.StatusUnprocessableEntity,
+	"url_credentials":   http.StatusUnprocessableEntity,
+	"address_forbidden": http.StatusUnprocessableEntity,
+	"redirect_limit":    http.StatusUnprocessableEntity,
+	"fetch_failed":      http.StatusBadGateway,
+	"fetch_timeout":     http.StatusGatewayTimeout,
 }
 
 // translate turns the end of a stream into what the caller may be told.
@@ -57,7 +69,13 @@ func translate(err error) error {
 	}
 
 	if status := statuses[reason.Code]; status != 0 {
-		return fault.New(status, reason.Code, cleanMessage(reason.Message))
+		failure := fault.New(status, reason.Code, cleanMessage(reason.Message))
+
+		if reason.Details != nil {
+			failure = failure.Detailed(reason.Details)
+		}
+
+		return failure
 	}
 
 	switch reason.Code {

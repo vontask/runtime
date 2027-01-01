@@ -174,6 +174,19 @@ func (handler *Handler) createDeployment(
 		return uuid.Nil, uuid.Nil, fault.Missing("target")
 	}
 
+	now, err := handler.clock(ctx, tx)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+
+	held, err := targetHeld(ctx, tx, workspace, application, environment, now)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	if held {
+		return uuid.Nil, uuid.Nil, fault.Conflict("instance_held", "An instance of this target is on administrative hold.")
+	}
+
 	err = handler.insertDeployment(ctx, tx, owner, draft{
 		id:      id,
 		kind:    generated.DeploymentKindRelease,
@@ -311,6 +324,19 @@ func (handler *Handler) StartDeployment(ctx context.Context, tx pgx.Tx, workspac
 		return err
 	}
 
+	now, err := handler.clock(ctx, tx)
+	if err != nil {
+		return err
+	}
+
+	held, err := targetHeld(ctx, tx, workspace, owner.application, owner.environment, now)
+	if err != nil {
+		return err
+	}
+	if held {
+		return fault.Conflict("instance_held", "An instance of this target is on administrative hold.")
+	}
+
 	ruling, err := handler.judgeCandidate(ctx, tx, candidate)
 
 	if err != nil {
@@ -332,7 +358,7 @@ func (handler *Handler) StartDeployment(ctx context.Context, tx pgx.Tx, workspac
 		return recordDeployment(ctx, tx, owner, candidate, "deployment.held", ruling.Policies, nil)
 	}
 
-	now, err := handler.clock(ctx, tx)
+	now, err = handler.clock(ctx, tx)
 
 	if err != nil {
 		return err

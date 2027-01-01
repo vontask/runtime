@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/vontask/runtime/internal/protection"
+	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/template"
 )
 
@@ -115,10 +117,39 @@ func (resolver *resolver) found(input Input) {
 		return
 	}
 
-	resolver.lay(definition, origin)
+	resolver.lay(definition, origin, *reference)
 }
 
-func (resolver *resolver) lay(definition template.Definition, origin Origin) {
+func (resolver *resolver) lay(definition template.Definition, origin Origin, reference template.Reference) {
+	source := fmt.Sprintf("template %s version %d", reference.ID, reference.Version)
+
+	for _, pattern := range definition.Protected {
+		resolver.protected = append(resolver.protected, protection.Rule{
+			Volume: pattern.Volume, Path: pattern.Path, Source: source,
+		})
+	}
+
+	// Settings paths and declared volumes are the data the template operates on. Protect them as well, so that a
+	// template author who names either does not have to repeat it under protected.
+	var operating struct {
+		Settings []release.Setting `json:"settings"`
+		Volumes  []release.Volume  `json:"volumes"`
+	}
+
+	if len(definition.Workload) > 0 && json.Unmarshal(definition.Workload, &operating) == nil {
+		for _, setting := range operating.Settings {
+			resolver.protected = append(resolver.protected, protection.Rule{
+				Path: setting.Path, Source: source,
+			})
+		}
+
+		for _, volume := range operating.Volumes {
+			resolver.protected = append(resolver.protected, protection.Rule{
+				Volume: volume.Name, Path: "", Source: source,
+			})
+		}
+	}
+
 	report := func(path string, code string, message string) {
 		resolver.report(Violation{Code: code, Path: path, Origin: &origin, Message: message})
 	}

@@ -86,9 +86,9 @@ tasks, and CI runs every suite on `main`.
 - [x] Rate limits for authentication and expensive requests
 - [x] Dashboard screens for identity providers, account resets, group mappings, audit delivery, and master key state
 - [x] Grants on single instances, and on what [groups](#groups) include
-- [ ] An overview of all people, tokens, roles, and grants in a workspace, with effective permissions
-- [ ] Inspection from both directions, what somebody can reach and who can reach something, with the reasons
-- [ ] Adding, changing, and removing grants for many people and targets at once, with a preview
+- [x] An overview of all people, tokens, roles, and grants in a workspace, with effective permissions
+- [x] Inspection from both directions, what somebody can reach and who can reach something, with the reasons
+- [x] Adding, changing, and removing grants for many people and targets at once, with a preview
 
 **Complete when** tests exercise every public endpoint as another workspace's member, an out-of-scope member, and a
 revoked principal, and none of them can read or change protected data.
@@ -209,6 +209,7 @@ with the CLI, without either using an undocumented endpoint.
 - [x] Policies, proposals, approvals, and audit history in the CLI
 - [x] Policies, proposals, approvals, and audit history in the dashboard
 - [x] Policies, proposals, approvals, and audit history in the MCP server
+- [x] Monitoring overview, instance usage history, and bounded live usage sampling in the MCP server
 
 **Complete when** tests prove that no origin can bypass policy, authors cannot approve their own changes through any
 credential, stale approvals never publish, concurrent proposals cannot combine into an unreviewed result, tampering is
@@ -337,7 +338,9 @@ and Loop use, and the reference implementation is no longer needed for them.
 **Alpha**
 
 - [ ] Milestones 2 to 8 complete for the Docker and file providers
-- [ ] Documented installation, backup, and restore
+- [ ] **Implemented:** [Self-hosted installation, backup, and recovery](+docs/installation.md) documents Compose
+  installation, agent enrolment, control-plane and instance backups, restore order, and upgrade limits. Not yet
+  exercised end to end on a clean host
 - [ ] Migration tested from every published pre-release
 
 **Beta**
@@ -414,15 +417,45 @@ Depends on phase A and milestones 5, 9, 10, and 11.
 - [x] Pterodactyl and Pelican Egg import, with a report of what could not be converted
 - [x] Templates for a Minecraft Paper server and a Discord bot, verified with stand-ins for their downloads
 - [x] Dashboard screens for templates, Egg import, procedures, and taking over a volume
-- [ ] Restoring an archived template, and a description and note when an Egg is imported
-- [ ] Pinning an existing application to a template in the dashboard, and a procedure's command, user, and CPU limit
-- [ ] Operations that name the source of a taken-over volume, and mark which of their output comes from a procedure
-- [ ] Files that Egg configuration changes in formats without semantic patches, and wildcards in the others
+- [x] Restoring an archived template, and a description and note when an Egg is imported. **Verified:** the template
+  test archives and restores a template, checks its versions remain, and imports Eggs with description and note
+  overrides
+- [x] Pinning an existing application to a template in the dashboard, changing its version, removing the pin, and
+  previewing the effect in a draft. **Verified:** `web/tests/visual/screens.spec.ts` covers the pin dialog and removal
+  action, `web/tests/unit/template.test.ts` covers unpinning without dropping the layer, and
+  `internal/control/templates/templates_test.go::TestApplicationsPinTemplateVersions` covers the draft changes and
+  resolution
+- [x] A procedure's command, user, and CPU limit in template definitions, release manifests, the dashboard, and its
+  own container. **Verified:** `internal/resolve/procedure_test.go::TestProcedureFieldsReachTheManifest`,
+  `internal/release/procedure_test.go`, `internal/control/templates/templates_test.go::TestTemplateProceduresKeepCommandUserAndCPU`,
+  `internal/agent/docker_procedures_test.go::TestDockerProcedureHonoursCommandUserAndCPU`,
+  `internal/egg/egg_test.go::TestInstallationSettingsAreMappedOrReported`, and `web/tests/unit/procedure.test.ts`
+- [x] Operations that name the source of a taken-over volume, and mark which of their output comes from a procedure
+- [ ] **Partial:** Egg configuration changes in formats with semantic patches convert to settings, including TOML and
+  bounded wildcard file paths such as `*.yml` and `config/*.properties`. Verified by
+  `internal/egg/egg_test.go::TestSemanticFormatsWildcardTargetsAndUnsupportedFiles`,
+  `internal/release/glob_test.go`, `internal/resolve/setting_test.go::TestSettingsAcceptBoundedWildcards` and
+  `::TestWildcardSettingsDoNotTouchManagedFilesOrVolumes`,
+  `internal/deploy/pattern_test.go::TestAdjustAppliesWildcardSettingsDeterministically` and
+  `::TestAdjustRefusesTraversalAndSymlinkedDirectories`, and
+  `internal/control/templates/templates_test.go::TestImportReportsWildcardTargetsAndUnsupportedFormats`. Changes in
+  formats without semantic patches, including the `file` parser, plain text, scripts, and files with unknown or
+  missing parsers, remain unsupported and are reported with the reason; wildcard mapping keys and list positions
+  remain unsupported too
 - [ ] Placement constraints, affinity, and dynamic scaling
-- [ ] Instance cloning, and migration between machines with one writer at all times, using the
-  [transfer core](#large-file-transfers)
-- [ ] Data at the source of a move kept by default, listed with its size, machine, and instance, and deleted on request
-- [ ] Optional retention rule for that data, with a preview and counted from the acceptance of the move
+- [x] Instance cloning, and migration between machines with one writer at all times, using the
+  [transfer core](#large-file-transfers). Real two-agent integration tests run the control plane, agent operation
+  executor, tree transfer, and HTTP relay: a relocation copies while the source runs, confirms a quiescing stop,
+  carries files changed, added, and removed after the initial pass in an incremental final pass without resending
+  unchanged content, switches once, starts the destination, never starts the source again, and restores the source
+  after a failed stop, cancellation during settling, or a final-pass timeout; a clone copies without stopping the
+  source. Tree transfers use the relay rather than storage or direct routes.
+- [x] Data at the source of a move kept by default, listed with its size, machine, and instance, and deleted on
+  request. Real two-agent tests exercise fence retention, measurement, reporting, listing, and detached erasure,
+  including an erasure queued while the former agent is stopped and completed after its restart.
+- [x] Optional retention rule for that data, with a preview and counted from the acceptance of the move. Tests prove
+  the preview, permission, rule persistence, acceptance boundary, queued deletion, and deletion of the moved data
+  through the real former agent once the period has passed.
 - [ ] Machine maintenance, draining, and evacuation
 
 **Complete when** templates for a Minecraft server, a Discord bot, a database, a website, and a background worker
@@ -453,7 +486,11 @@ and credentials. No feature that uses it may need object storage, which only tak
 - [ ] **Implemented:** Bounded concurrency and backpressure, so that transfers do not delay deployments, consoles, or
   each other. Slots, turns, and memory are tested, deployments and consoles beside a saturated server are not
 - [x] A relay between agents through the control plane, for which no agent has to accept connections
-- [ ] Transfers of whole directory trees, and of only what changed since an earlier copy
+- [x] Transfers of whole directory trees, and of only what changed since an earlier copy. **Verified:** an
+  incremental final pass lists the full manifest, reuses unchanged file content verified by the destination, carries
+  changed, new, and removed entries, verifies the complete tree, and is exercised by tree, agent, and two-agent
+  integration tests. The final pass still hashes the whole source tree rather than using a cheaper filesystem
+  identity or time check
 - [x] One record for each transfer, with progress, cancellation, and recovery, the same in the API, CLI, and dashboard
 - [x] Cleanup of abandoned transfers, unfinished multipart uploads, and temporary objects
 - [x] Limits for transfers and archives set by the operator, instead of fixed ceilings
@@ -505,28 +542,63 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [ ] **Partial:** Filtering of known values before console recording. Verify provider reconnections, rotation during
   deployment, and sustained output with many secrets
 - [x] Masked file previews and checks at the source of inherited secrets in observed and desired releases
-- [ ] Live and historical resource use for each instance
+- [x] Live and historical resource use for each instance, with explicit range and aggregation, freshness and unknown
+  rules, and a resumable live stream. **Verified:** history range, aggregation and retention, stale and unknown values,
+  live stream resume, freshness flips and permission loss, and the CLI and dashboard views are tested
 - [x] File browsing and editing that shows which paths Runtime manages
 - [x] Uploads, downloads, compression, and extraction
-- [ ] Copying files, changing their mode, and searching for them
-- [ ] SFTP for conventional clients and scripts, with Runtime identities, instance permissions, and auditing. Runtime
+- [x] Copying files, changing their mode, and searching for them. **Verified:** staged copies of files and folders with collision, link, secret, managed, size, entry, cancellation, and cleanup checks; safe mode changes; bounded name, content, and metadata search that hides rendered content without `secret.reveal`; all three on live directories and volumes through the API, CLI, and dashboard, including cross-server forwarding and permission withdrawal (`internal/agent/files/operations_test.go`, `internal/agent/operations_test.go`, `internal/control/sessions/sessions_test.go::TestFileOperationsAcrossServers`, `web/tests/unit/files.test.ts`, `web/tests/visual/screens.spec.ts`)
+- [x] SFTP for conventional clients and scripts, with Runtime identities, instance permissions, and auditing. Runtime
   itself never depends on it
-- [ ] Personal SSH keys for file access
-- [ ] Fetching a remote file into an instance, with internal addresses refused
-- [x] Inherited protected paths across listings, downloads, links, moves, archives and instance file transfers
-- [ ] Connect search, copy, mode changes and SFTP to inherited path protection when those operations land
-  - Connect `Tree.Copy` at both ends, `Tree.SetMode`, and `Tree.Search` before matching names or reading content
-  - Apply the same session checks to SFTP `Filelist`, `Lstat`, `RealPath`, `Fileread`, `Filewrite`, `Filecmd`, and
-    `PosixRename`. Keep `Readlink` refused and recheck open handles after policy changes
+- [x] Personal SSH keys for file access
+- [x] Fetching a remote file into an instance, with internal addresses refused. **Verified:** an agent-side guarded
+  client accepts only HTTP and HTTPS, refuses credentials in the address, proxies, private, loopback, link-local,
+  carrier-grade NAT, multicast, unspecified, reserved, IPv4-mapped, zoned, and post-resolution addresses on every
+  redirect, stages content atomically with size, digest, cancellation, cleanup, managed, held, and moving rules, and
+  serves the API, CLI, and dashboard (`internal/outbound/fetch_test.go`,
+  `internal/agent/files/fetch_test.go`, `internal/agent/operations_test.go::TestSessionFetchesRemoteFiles`,
+  `internal/agent/operations_test.go::TestSessionFetchRefusesInternalAddresses`,
+  `internal/control/sessions/sessions_test.go::TestFileOperationsAcrossServers`,
+  `internal/control/fleet/migrations_test.go::TestRelocationMovesOneWriterAndKeepsSourceData`,
+  `internal/command/session_test.go::TestFileFetchSendsTheAddressAndDestination`,
+  `web/tests/unit/files.test.ts`, `web/tests/visual/screens.spec.ts`)
+- [x] Paths that a template or a policy protects. **Verified:** template settings paths, declared volumes, and explicit
+  patterns; protected policies at workspace, group, application, and instance level, limited to a volume or not;
+  inclusion by a group; exemption by `secret.reveal` where a rule is defined; every file operation, transfers, SFTP,
+  Loop, discovery, and live uploads; case, Unicode, link, and traversal checks; approval, audit, and removal; and
+  non-interference of backups (`internal/protection/protection_test.go`, `internal/agent/files/protection_test.go`,
+  `internal/control/protections/protections_test.go`, `internal/control/sessions/protected_test.go`,
+  `internal/control/transfers/protection_test.go`, `internal/control/sftp/protection_test.go`,
+  `internal/control/discovery/discovery_test.go`, `internal/control/loop/access_test.go`)
 - [x] Live file changes subject to ownership, permissions, and governance
 - [ ] **Partial:** Live file changes subject to Loop. The control plane handles them, but agents do not report them yet
 - [x] Console and file screens in the dashboard
-- [ ] Backups with schedules, retention, verification, and restoration, moved by the transfer subsystem
-- [ ] Backups protected from retention and removal
-- [ ] Backups in a storage profile of their own, on a local filesystem or in S3-compatible storage
+- [x] Manual and batch backups, verification, retention, restoration and acceptance, moved by the transfer subsystem
+  and covered by executed tests. Backups include every persistent volume alongside live files, may select volumes, and
+  restore live-only backups without touching volumes; the manifest carries volume identities and volume declaration
+  entries, exclusions support `volume:<name>/` patterns, and restore journals swaps and preserves replaced volumes until
+  acceptance
+- [x] Scheduled backup policies with five-field cron expressions, IANA time zones, missed-run and overlap rules,
+  next-run previews, and a durable scheduler loop that deduplicates each policy occurrence across servers
+  **Verified:** schedule contract and preview, automatic policy backups, missed-run skip and catch-up, exemptions and
+  disabled policies, overlap skip and cancel, interrupted occurrence recovery, and two servers without duplicates are
+  tested with the real backup handler and agent
+- [x] Backups protected from retention and removal
+- [x] Backups use a storage profile of their own, tested with the local store and with an S3-compatible fake for
+  creation, verification, restoration, and deletion
 - [ ] Settings for one instance, and delegated access to console, files, backups, or schedules alone
-- [ ] Quotas on what a delegated user can create
-- [ ] Administrative hold that keeps an instance stopped until it is released
+- [x] Quotas on what a delegated user can create, covering instances, backups and backup storage, applications,
+  environments, groups, templates, assets and asset storage, datastores, and workflows, at workspace, group, and
+  application scopes and optionally for one user or token, with inheritance, tightest-room combination, concurrent
+  reservations, previews with sources, audited management, CLI, dashboard, and MCP. **Verified:** package, server,
+  backup-completion, CLI contract, MCP session, and dashboard tests cover inheritance and principal kinds, concurrent
+  last slots, asset and backup byte reservations and release, refusals and audit, permissions and workspace isolation,
+  system exemption, hidden-scope preview omission with continued enforcement, and scaling reconciliation
+- [x] Administrative hold that keeps an instance stopped until it is released, at workspace, group, application, and
+  instance levels with optional expiry, bulk hold and release, and enforcement on starts, restarts, deployments,
+  sessions, backups, schedules, and workflows. **Verified:** fleet, server, backup, CLI contract, and web unit tests
+  cover stopping, refusal at each boundary, release, expiry, strictest combination, concurrent start and hold,
+  recovery, permissions, auditing, and events
 - [ ] Every operation available through the dashboard, API, and CLI, and through MCP where it is suitable
 
 #### Fleet management
@@ -538,9 +610,15 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [ ] Selection of every match, not only of those on a page, which can be turned into a group
 - [x] One bulk operation with a fixed list of targets, batches, a failure limit, a result for each instance, and a retry
   of those that failed
-- [ ] Policies shared by many instances, with a preview, a visible origin, and recorded exemptions
-- [ ] Backups for a workspace or group: shared policies, coverage, storage used, and bulk backup and restoration
-- [ ] Monitoring for a workspace or group: combined health and use, comparison of members, and alert policies
+- [ ] **Partial:** Backup policies can be shared by workspace, group, application, or instance targets, with coverage
+  previews and recorded exemptions. The other policy families still use the earlier governance shape
+- [ ] **Partial:** Backup policies with optional schedules, coverage, storage used, and bulk backup and restore batches
+  work at workspace, group, application, and instance level, with per-target results and retries. Group resolution
+  includes home, included, and rule-matched members
+- [ ] **Partial:** Monitoring for a workspace or group: combined health and use, comparison of members, and published
+  attention rules work through the overview API, CLI, dashboard, and MCP, with hidden members counted as incomplete and
+  bounded queries tested at 300 instances. MCP samples live usage for a bounded wait because its transport does not
+  push stream events. Configurable alert policies and notifications are still planned
 - [ ] Transfers for a workspace or group, and one file sent to many instances
 - [ ] Commands sent to many instances, with the answer of each
 - [ ] Lists and overviews tested with 5,000 instances, 500 groups, and 1,000 people
@@ -571,28 +649,50 @@ The API document and the ledger of audit actions are shared. The first workstrea
 
 These build on [groups](#groups).
 
-- [ ] Workflows defined once for an instance, a group, or a workspace, instead of a schedule for every server
-- [ ] Steps for power, commands, backups, deployments, and waiting, which end only when the work itself has ended
-- [ ] Schedules with time zones, rules for missed and overlapping runs, and a preview of the next runs
-- [ ] A recorded result for every run, step, and instance, with retries, time limits, and cancellation
-- [ ] Batches and a failure limit, so that one workflow does not stop every instance at once
+- [x] Workflows defined once for an instance, a group, or a workspace, instead of a schedule for every server.
+  **Verified:** definitions at workspace, group, and application scopes target scopes and instances, with overlapping
+  targets deduplicated and provenance recorded. Included-group membership waits for its resolver.
+- [ ] **Partial:** Steps for power, commands, backups, deployments, and waiting, which end only when the work itself
+  has ended. **Implemented and verified:** all five step kinds run in order and wait for their work with fake actions;
+  the server adapter routes power and deployment steps through ordinary operations and deploy releases, commands
+  through the console path, and backup steps through `workflows.BackupAction`, which the backups domain now implements.
+  A real workflow backup step runs through the real backup handler and agent, records its backup ID, and adopts the
+  existing backup when a run resumes with the same key. Power, command, and deployment steps are not yet exercised by a
+  full agent round trip in the tests
+- [x] Schedules with time zones, rules for missed and overlapping runs, and a preview of the next runs.
+  **Verified:** next-run calculations across time zones and daylight saving, missed-run skip and catch-up, overlap
+  skip and preview lists are tested.
+- [x] A recorded result for every run, step, and instance, with retries, time limits, and cancellation.
+  **Verified:** restart recovery, two servers without duplicates, retries, timeouts, cancellation, and per-instance
+  results are tested.
+- [x] Batches and a failure limit, so that one workflow does not stop every instance at once.
+  **Verified:** batch order, failure limit, skipped remainder, partial failure, and retry of failed instances are
+  tested.
 
 #### Datastores
 
 A datastore is any service that keeps data for applications. Runtime can record and bind one of any kind. Creating
 databases and accounts is an optional ability of a driver.
 
-- [ ] A registry of datastores of any engine, each with an endpoint, named outputs, an owner, and the scopes that can
+- [x] A registry of datastores of any engine, each with an endpoint, named outputs, an owner, and the scopes that can
   use it
-- [ ] Bindings that give an application a datastore's outputs as variables or files, with credentials held as secrets
-- [ ] A list of everything that uses a datastore, checked before its removal or rotation
+- [x] Bindings that give an application a datastore's outputs as variables or files, with credentials held as secrets
+- [ ] A list of everything that uses a datastore, checked before its removal or rotation. **Partial:** the usage list,
+  refusal to remove a bound datastore, pinned versions across rotation, and explicit `rotate_credential` and
+  `retire_credential` driver operations work; real engine drivers still have to perform actual account changes.
 - [ ] Drivers for PostgreSQL, MariaDB and MySQL, MongoDB, and Redis and Valkey, which create, adopt, archive, and remove
-  databases and accounts
+  databases and accounts. **Partial:** the driver contract and a deterministic fake driver cover create, adopt,
+  archive, remove, and credential state; no real engine driver is implemented.
 - [ ] Drivers that run on an agent near the datastore, so that neither its port nor its administrator password leaves
   that network
-- [ ] A documented protocol for external drivers, for other engines, hosted services, and existing tools
-- [ ] Credential rotation that keeps the old password valid until every application uses the new one
-- [ ] Separate permissions to use, reveal, create, and destroy, with fresh authentication for the last three
+- [x] A documented protocol for external drivers, for other engines, hosted services, and existing tools.
+  **Verified:** external HTTP drivers are configured from installation settings, dispatched with signed requests,
+  safe-address checks, timeouts, retries, idempotent request IDs, strict response validation, and credential rotation
+  and retirement operations, exercised against an `httptest` service.
+- [ ] Credential rotation that keeps the old password valid until every application uses the new one. **Partial:**
+  immutable secret versions, pinned bindings, and explicit retirement operations keep the previous value usable until
+  a binding is updated or an operator retires the old credential; real database engines still await real drivers.
+- [x] Separate permissions to use, reveal, create, and destroy, with fresh authentication for the last three
 
 **Complete when** someone with delegated access can run an application day to day without a panel or machine login,
 tests prove that no console, file, transfer, or schedule route bypasses permissions, policies, or auditing, a
@@ -605,14 +705,29 @@ Depends on phases B and C and on the Pterodactyl and Pelican providers in milest
 
 - [ ] Change of an application's provider from Pterodactyl or Pelican to native execution, keeping its configuration,
   releases, history, and permissions, and moving its data with one writer at all times
-- [ ] Import of nodes, instances, templates, startup settings, limits, and port allocations
-- [ ] Import of variables and secrets without exposing their values
+- [ ] **Partial:** Import of nodes, instances, templates, startup settings, limits, and port allocations. Definition
+  import turns Eggs into template versions, servers into applications, targets, instances, and releases, and nodes and
+  allocations into target labels and fixed workload ports. Panel memories and CPU limits become workload resources.
+  Nodes do not become enrolled agents, and a server's startup and stop behaviour comes from its Egg rather than a
+  per-server override. **Verified:** the panel import tests cover Pterodactyl 2.x, Pterodactyl 1.x nests, Pelican,
+  pagination, rate limits, and idempotent re-import
+- [ ] **Partial:** Import of variables and secrets without exposing their values. Secret-named Egg variables are stored
+  as encrypted secrets and literal variables as configuration entries; reports, responses, logs, and the scanned tables
+  contain no values. Secret classification is by Egg name convention, and there is no review UI for changing a class
 - [ ] Transfer of files and volumes through the transfer subsystem, with integrity checks and a short final stop
-- [ ] Import of the panel's backups and their metadata, whether Wings stored them locally or in S3-compatible storage
-- [ ] Restoration of imported backups from the storage that already holds them, without copying them first
-- [ ] Imported backups never deleted by Runtime's retention unless somebody hands them over to it
-- [ ] Import of permissions, schedules, and databases
-- [ ] Dry run that lists differences and everything with no equivalent
+- [ ] **Partial:** Import of the panel's backups and their metadata by reference from an S3-compatible `imports`
+  profile, with checksum and size verification and a derived Runtime file list. Listing backups through the panel API
+  and reading archives from a Wings machine's local backup directory are not implemented yet
+- [x] Restoration of imported backups from the storage that already holds them, without copying them first
+- [x] Imported backups never deleted by Runtime's retention, and verified handover into a `backups` profile that leaves
+  the panel's original archive untouched
+- [ ] **Partial:** Import of permissions, schedules, and databases. Panel owners and subusers whose email matches a
+  workspace member receive operator or viewer grants at the new application; unmatched emails, schedules, and databases
+  are listed as unsupported items. Schedule conversion to workflows and database records remain unimplemented
+- [ ] **Partial:** Dry run that lists differences and everything with no equivalent. A dry-run plan reports every
+  planned scope, template, target, instance, release, variable, secret, grant, and unsupported item before execution,
+  and a second import of unchanged definitions publishes nothing. Live file, volume, backup, and data differences are
+  not compared yet
 - [ ] Controlled cutover for one instance at a time, and a tested return to the panel
 
 **Complete when** test installations of Pterodactyl v2 and Pelican migrate with verified data, whether or not Runtime

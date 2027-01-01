@@ -15,6 +15,7 @@ import (
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/protection"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -33,7 +34,12 @@ type policy struct {
 	// instance limits a loop policy to one instance, whose application and environment are the policy's own.
 	instance *uuid.UUID
 
+	// volume says where a protected policy applies. Every other kind applies everywhere.
+	volume string
+
 	path string
+
+	note *string
 
 	settings settings
 }
@@ -89,7 +95,7 @@ func loadRules(
 	kinds ...generated.PolicyKind,
 ) (rulebook, error) {
 	const find = `
-		SELECT p.id, p.version, p.kind, p.scope_id, p.environment_id, p.instance_id, p.path, v.mandatory,
+		SELECT p.id, p.version, p.kind, p.scope_id, p.environment_id, p.instance_id, p.volume, p.path, v.mandatory,
 			v.approvals, v.reviewers, v.separate_authors, v.separate_publisher, v.loop, v.detection
 		FROM policies p JOIN policy_versions v ON v.policy_id = p.id AND v.version = p.version
 		WHERE p.workspace_id = $1 AND p.deleted_at IS NULL AND (cardinality($2::text[]) = 0 OR p.kind = ANY ($2))
@@ -183,6 +189,7 @@ func scanRule(row pgx.CollectableRow) (policy, error) {
 		&found.scope,
 		&found.environment,
 		&found.instance,
+		&found.volume,
 		&found.path,
 		&found.settings.Mandatory,
 		&found.settings.Approvals,
@@ -246,7 +253,7 @@ func (book rulebook) rankPolicies(
 
 	for _, policy := range book.coverPlace(kind, scope, environment, instance) {
 		if kind == generated.PolicyProtected {
-			if name != "" && !(protocol.Protection{policy.path}).Blocks(name, false) {
+			if !policy.protects(name) {
 				continue
 			}
 		} else if !protocol.MatchPath(policy.path, name) {
@@ -377,4 +384,22 @@ func checkPattern(pattern string) error {
 	}
 
 	return nil
+}
+
+// protects reports whether a protected policy covers the path in some place of an instance. An empty name asks for
+// every policy.
+func (policy policy) protects(name string) bool {
+	if name == "" {
+		return true
+	}
+
+	set, err := protection.New([]protection.Rule{{Volume: protection.Everywhere, Path: policy.path}})
+
+	if err != nil {
+		return false
+	}
+
+	_, found := set.Match("", name)
+
+	return found
 }

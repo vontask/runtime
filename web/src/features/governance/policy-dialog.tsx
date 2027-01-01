@@ -17,6 +17,9 @@ import {needsApproval, ProposeDialog} from "./propose-dialog";
 
 type Kind = Schema<"PolicyKind">;
 
+/** Which files of an instance a protected policy covers. */
+type Reach = "everywhere" | "live" | "volume";
+
 interface DialogProps {
     /** Undefined creates one. */
     readonly policy: Schema<"Policy"> | undefined;
@@ -40,6 +43,9 @@ export function PolicyDialog({policy, type = "publication", initial, onClose}: D
     const {id, tree, can} = useWorkspace();
     const [kind, setPolicyKind] = useState<Kind>(policy?.kind ?? type);
     const [pattern, setPathPattern] = useState("");
+    const [reach, setReach] = useState<Reach>("everywhere");
+    const [volume, setVolume] = useState("");
+    const [note, setNote] = useState("");
     const [settings, setPolicySettings] = useState(policy?.settings ?? NEW_SETTINGS);
     const [approvals, setApprovalCount] = useState(String(settings.approvals));
     const [named, setReviewersNamed] = useState(settings.reviewers !== undefined);
@@ -75,11 +81,13 @@ export function PolicyDialog({policy, type = "publication", initial, onClose}: D
         scopeId: place.scopeId,
         ...(place.environmentId === undefined ? {} : {environmentId: place.environmentId}),
         ...(path === "" ? {} : {path}),
+        ...(restricted && reach !== "everywhere" ? {volume: reach === "live" ? "" : volume.trim()} : {}),
+        ...(restricted && note.trim() !== "" ? {note: note.trim()} : {}),
         settings: written,
     };
 
     const incomplete: boolean = restricted
-        ? path === ""
+        ? path === "" || (reach === "volume" && volume.trim() === "")
         : !valid || (named && reviewers.length === 0 && quantity > 0);
 
     const mutation = useMutation({
@@ -145,19 +153,62 @@ export function PolicyDialog({policy, type = "publication", initial, onClose}: D
                         />
                         {kind === "publication" && <PathField value={pattern} onChange={setPathPattern} />}
                         {restricted && (
-                            <Field
-                                label="File or folder path"
-                                hint="A relative path without wildcards, in the live directory and every volume."
-                            >
-                                {links => (
-                                    <Input
-                                        {...links}
-                                        code
-                                        value={pattern}
-                                        onChange={event => setPathPattern(event.target.value)}
+                            <>
+                                <Field
+                                    label="File or folder path"
+                                    hint={(
+                                        <>
+                                            A relative path, such as <code className="font-mono">config/*.yml</code>. A
+                                            single <code className="font-mono">.</code> covers everything.
+                                        </>
+                                    )}
+                                >
+                                    {links => (
+                                        <Input
+                                            {...links}
+                                            code
+                                            value={pattern}
+                                            onChange={event => setPathPattern(event.target.value)}
+                                        />
+                                    )}
+                                </Field>
+                                <div className="grid gap-1.5">
+                                    <span className="font-medium">Where the path is</span>
+                                    <Choice
+                                        label="Where the path is"
+                                        value={reach}
+                                        options={[
+                                            {value: "everywhere", label: "Live directory and volumes"},
+                                            {value: "live", label: "Live directory"},
+                                            {value: "volume", label: "One volume"},
+                                        ]}
+                                        onChange={setReach}
                                     />
+                                </div>
+                                {reach === "volume" && (
+                                    <Field label="Volume">
+                                        {links => (
+                                            <Input
+                                                {...links}
+                                                code
+                                                value={volume}
+                                                maxLength={63}
+                                                onChange={event => setVolume(event.target.value)}
+                                            />
+                                        )}
+                                    </Field>
                                 )}
-                            </Field>
+                                <Field label="Note (optional)" hint="Why it is protected.">
+                                    {links => (
+                                        <Input
+                                            {...links}
+                                            value={note}
+                                            maxLength={500}
+                                            onChange={event => setNote(event.target.value)}
+                                        />
+                                    )}
+                                </Field>
+                            </>
                         )}
                     </>
                 )}

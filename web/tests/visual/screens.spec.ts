@@ -3,6 +3,7 @@ import {expect, test, type Page} from "@playwright/test";
 
 import type {Schema} from "../../src/api/client";
 
+import {accessBulkPreview} from "./access-fixtures";
 import * as data from "./fixtures";
 import {assetVersions, changes, credentialFindings, heldVersion, preview, principal, uuid} from "./fixtures";
 import {
@@ -17,7 +18,9 @@ import {
 import {LOOP_SCREENS} from "./loop-screens";
 import {SIZES, type Screen} from "./screen";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
+import {panelImport} from "./panel-fixtures";
 import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
+import {failedRun, run} from "./workflow-fixtures";
 
 const OUTPUT = "../.data/screenshots";
 
@@ -248,7 +251,67 @@ const RESTING: Overrides = {
     },
 };
 
+const NIGHTLY = `${base}/workflows/${uuid("workflow/nightly")}`;
+
 const SCREENS: readonly Screen[] = [
+    {name: "workflows", path: `${base}/workflows`},
+    {name: "workflows-empty", path: `${base}/workflows`, overrides: {workflows: EMPTY}},
+    {
+        name: "workflow-new",
+        path: `${base}/workflows`,
+        act: async page => {
+            await page.getByRole("button", {name: "New workflow"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog.getByText("Steps run in order")).toBeVisible();
+            await dialog.getByLabel("Name", {exact: true}).fill("Weekly game backup");
+        },
+    },
+    {
+        name: "workflow",
+        path: NIGHTLY,
+        act: async page => {
+            await expect(page.getByText("save-all flush")).toBeVisible();
+            await expect(page.getByText("0 3 * * *")).toBeVisible();
+        },
+    },
+    {
+        name: "workflow-schedule-new",
+        path: NIGHTLY,
+        act: async page => {
+            await page.getByRole("button", {name: "New schedule"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog.getByLabel("Cron")).toHaveValue("0 3 * * *");
+            await dialog.getByLabel("Time zone").fill("Europe/Berlin");
+        },
+    },
+    {
+        name: "workflow-next-runs",
+        path: NIGHTLY,
+        act: async page => {
+            await page.getByRole("button", {name: "Next runs"}).first().click();
+            await expect(page.locator("td ol li").first()).toBeVisible();
+        },
+    },
+    {
+        name: "workflow-run",
+        path: `${base}/workflow-runs/${run.id}`,
+        act: async page => {
+            await expect(page.getByText("northreach-production-1").first()).toBeVisible();
+            await page.getByRole("heading", {name: "Results", exact: true}).scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "workflow-run-failed",
+        path: `${base}/workflow-runs/${failedRun.id}`,
+        act: async page => {
+            await expect(page.getByText("The failure limit of 1 was reached.").first()).toBeVisible();
+            await page.getByRole("heading", {name: "Results", exact: true}).scrollIntoViewIfNeeded();
+        },
+    },
     {
         name: "group-mixed",
         path: `${WINTER}/state`,
@@ -355,6 +418,28 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {name: "templates", path: `${base}/templates`},
+    {name: "panels", path: `${base}/panels`},
+    {
+        name: "panels-new-connection",
+        path: `${base}/panels`,
+        act: async page => {
+            await page.getByRole("button", {name: "Add connection"}).click();
+            await expect(page.getByRole("dialog")).toContainText("Add a panel connection");
+        },
+    },
+    {
+        name: "panels-new-import",
+        path: `${base}/panels`,
+        act: async page => {
+            await page.getByRole("button", {name: "Plan an import"}).click();
+            await expect(page.getByRole("dialog")).toContainText("Plan an import");
+        },
+    },
+    {
+        name: "panel-import",
+        path: `${base}/panels/${panelImport.id}`,
+        act: page => expect(page.getByText("Stored as an encrypted secret")).toBeVisible(),
+    },
     {name: "templates-empty", path: `${base}/templates`, overrides: {templates: EMPTY}},
     {
         name: "templates-archived",
@@ -488,6 +573,16 @@ const SCREENS: readonly Screen[] = [
         act: page => expect(page.getByText("<b>Markup is text here as well</b>")).toBeVisible(),
     },
     {
+        name: "operation-takeover",
+        path: `${base}/operations/${data.takenOperation.id}`,
+        overrides: {[`operations/${data.takenOperation.id}`]: data.takenOperation},
+        act: async page => {
+            await expect(page.getByRole("heading", {name: "Taken volumes"})).toBeVisible();
+            await expect(page.getByText("southmere-production-3")).toBeVisible();
+            await expect(page.locator("tbody").getByText("Verified", {exact: true})).toBeVisible();
+        },
+    },
+    {
         name: "volume-takeover",
         path: `${base}/retained-data?env=production`,
         overrides: RESTING,
@@ -538,6 +633,30 @@ const SCREENS: readonly Screen[] = [
             await section.getByText("Another signal").click();
             await section.getByLabel("Signal", {exact: true}).fill("SIGINT");
             await page.getByRole("region", {name: "Upgrade"}).scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "workload-template-remove",
+        path: WORKLOAD,
+        act: async page => {
+            await expect(page.getByRole("link", {name: /Blockfield server v2/})).toBeVisible();
+            await expect(page.getByRole("button", {name: "Remove template"})).toBeVisible();
+            await page.getByText("Template", {exact: true}).scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "workload-template-pin",
+        path: `${base}/scopes/${uuid("arena")}/configuration?env=production&item=workload:workload`,
+        act: async page => {
+            await page.getByRole("button", {name: "Use a template"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog).toBeVisible();
+            await expect(dialog.getByLabel("Template", {exact: true})).toHaveValue(uuid("template/blockfield"));
+            await expect(dialog.getByLabel("Version", {exact: true})).toHaveValue("3");
+            await expect(dialog.getByText("Still needed: Server name, Remote console password")).toBeVisible();
+            await expect(dialog.getByRole("button", {name: "Preview in a draft"})).toBeDisabled();
         },
     },
     {
@@ -598,6 +717,58 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {name: "application-activity", path: `${base}/scopes/${north}/activity`},
+    {
+        name: "instance-hold",
+        path: PEER,
+        overrides: {
+            holds: {items: [data.hold]},
+            [`instances/${uuid("instance/north/production/1")}`]: data.heldInstance,
+        },
+        act: async page => {
+            await expect(page.getByText("Investigating a corrupted world").first()).toBeVisible();
+
+            await page.getByRole("button", {name: "Apply hold"}).click();
+            await expect(page.getByRole("dialog", {name: /Administrative hold/})).toBeVisible();
+        },
+    },
+    {
+        name: "instance-resource-history",
+        path: PEER,
+        act: async page => {
+            const history = page.locator("section")
+                .filter({has: page.getByRole("heading", {name: "Resource history"})});
+
+            await expect(history.getByRole("img", {name: /Memory: 13 known points/})).toBeVisible();
+            await history.getByRole("radio", {name: "Last 6 hours"}).check({force: true});
+            await expect(history.getByText(/Showing 13 buckets from/)).toBeVisible();
+            await history.getByRole("radio", {name: "Maximum"}).check({force: true});
+            await history.getByText("Show numbers").first().click();
+            await expect(history.getByRole("table")).toContainText("1.41 cores");
+            await expect(page.getByText(/Live updates/).first()).toBeVisible();
+        },
+    },
+    {
+        name: "monitoring",
+        path: `${base}/monitoring`,
+        act: async page => {
+            await expect(page.getByRole("heading", {name: "Health"})).toBeVisible();
+            await expect(page.getByRole("heading", {name: "What needs attention"})).toBeVisible();
+            await expect(page.getByText("Stale measurement").first()).toBeVisible();
+            await expect(page.getByText("Not measured").first()).toBeVisible();
+            await expect(page.getByText("Stale, not current").first()).toBeVisible();
+        },
+    },
+    {
+        name: "monitoring-incomplete",
+        path: `${base}/monitoring`,
+        overrides: {"monitoring/overview": {...data.monitoring, incomplete: true}},
+        act: page => expect(page.getByText(/Some instances that match/)).toBeVisible(),
+    },
+    {
+        name: "monitoring-group",
+        path: `${base}/scopes/${uuid("games")}/monitoring`,
+        act: page => expect(page.getByRole("heading", {name: "Health"})).toBeVisible(),
+    },
     {
         name: "instance-crashes",
         path: PEER,
@@ -709,7 +880,63 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("Deletion failed")).toBeVisible();
         },
     },
-    {name: "retained-data-empty", path: `${base}/retained-data`, overrides: {"retained-data": EMPTY}},
+    {
+        name: "retained-data-empty",
+        path: `${base}/retained-data`,
+        overrides: {"retained-data": {items: [], moved: []}},
+    },
+    {
+        name: "moved-data-preview",
+        path: `${base}/retained-data?env=production`,
+        act: async page => {
+            await page.getByRole("heading", {name: "Retention of moved data"}).scrollIntoViewIfNeeded();
+            await page.getByLabel("Days").fill("7");
+            await page.getByRole("button", {name: "Preview", exact: true}).click();
+            await expect(page.getByText(/would delete 1 entry now/)).toBeVisible();
+        },
+    },
+    {
+        name: "moved-data-delete",
+        path: `${base}/retained-data?env=production`,
+        act: async page => {
+            await page.getByRole("button", {name: "Delete the moved data of northreach-production-2"}).click();
+            await expect(page.getByRole("dialog")).toContainText("The move has not been accepted");
+        },
+    },
+    {
+        name: "instance-migrations",
+        path: PEER,
+        act: async page => {
+            await page.getByRole("heading", {name: "Machine"}).scrollIntoViewIfNeeded();
+            await expect(page.getByText("Started, waiting for acceptance")).toBeVisible();
+            await expect(page.getByText("Generated source change")).toHaveCount(0);
+        },
+    },
+    {
+        name: "instance-relocate",
+        path: PEER,
+        act: async page => {
+            await page.getByRole("button", {name: "Relocate"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog).toContainText("Relocate northreach-production-1");
+            await dialog.getByLabel("Destination agent").selectOption({label: "syd-01"});
+            await expect(dialog.getByRole("button", {name: "Relocate"})).toBeEnabled();
+        },
+    },
+    {
+        name: "instance-clone",
+        path: PEER,
+        act: async page => {
+            await page.getByRole("button", {name: "Clone"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog).toContainText("Clone northreach-production-1");
+            await expect(dialog.getByLabel("Name of the clone")).toHaveValue("northreach-production-1-clone");
+        },
+    },
     {
         name: "retained-data-delete",
         path: `${base}/retained-data?env=production`,
@@ -821,6 +1048,29 @@ const SCREENS: readonly Screen[] = [
         act: page => expect(page.getByRole("link", {name: "notes.txt"})).toBeVisible(),
     },
     {
+        name: "files-protected",
+        path: `${PEER}/files`,
+        overrides: {
+            [SESSION]: {...data.instances.find(item => SESSION.endsWith(item.id))!, permissions: [
+                "config.read", "instance.read", "file.read", "file.write", "policy.manage",
+            ]},
+            [`${SESSION}/protected-paths`]: data.protectedPaths,
+        },
+        act: async page => {
+            const panel = page.getByRole("region", {name: "Protected paths"});
+
+            await expect(panel).toBeVisible();
+            await expect(panel.getByText("secret/config.yml")).toBeVisible();
+            await expect(panel.getByText("level.dat")).toBeVisible();
+            await expect(panel.getByText("Template", {exact: true})).toBeVisible();
+            await expect(panel.getByText("Policy", {exact: true})).toBeVisible();
+            await expect(panel.getByLabel("Path to protect")).toBeVisible();
+            await page.getByLabel("Path to protect").fill("private/notes.txt");
+            await expect(panel.getByRole("button", {name: "Protect path"})).toBeEnabled();
+            await expect(panel.getByRole("button", {name: "Remove protection for level.dat"})).toBeVisible();
+        },
+    },
+    {
         name: "files-selected",
         path: `${PEER}/files`,
         act: async page => {
@@ -872,6 +1122,64 @@ const SCREENS: readonly Screen[] = [
 
             await expect(page.getByRole("button", {name: "Resume season-4.tar.gz"})).toBeVisible();
             await expect(page.getByRole("region", {name: "Downloads"})).toBeVisible();
+        },
+    },
+    {
+        name: "files-copy",
+        path: `${PEER}/files`,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for notes.txt"}).click();
+            await page.getByRole("menuitem", {name: "Copy"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await dialog.getByLabel("Name").fill("notes-copy.txt");
+            await expect(dialog.getByText("Links are never followed")).toBeVisible();
+        },
+    },
+    {
+        name: "files-fetch",
+        path: `${PEER}/files`,
+        act: async page => {
+            await page.getByRole("button", {name: "Fetch from URL"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await dialog.getByLabel("Address").fill("https://example.com/server.jar");
+            await dialog.getByLabel("File name").fill("server.jar");
+            await expect(dialog.getByText("Local, private, and reserved network addresses are refused")).toBeVisible();
+        },
+    },
+    {
+        name: "files-mode",
+        path: `${PEER}/files`,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for notes.txt"}).click();
+            await page.getByRole("menuitem", {name: "Change mode"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog.getByLabel("Mode")).toHaveValue("644");
+            await dialog.getByLabel("Mode").fill("600");
+            await expect(dialog.getByText("Currently 644")).toBeVisible();
+        },
+    },
+    {
+        name: "files-search",
+        path: `${PEER}/files`,
+        act: async page => {
+            await page.getByRole("button", {name: "Search files"}).click();
+
+            const panel = page.getByRole("region", {name: "Search files"});
+
+            await panel.getByLabel("Content contains").fill("lamp");
+            await panel.getByRole("button", {name: "Search", exact: true}).click();
+
+            const results = page.getByRole("region", {name: "Search results"});
+
+            await expect(results.getByRole("link", {name: /notes\.txt/})).toBeVisible();
+            await expect(results.getByText("Ask Jonas about the market feed.")).toBeVisible();
+            await expect(results.getByRole("status")).toContainText("2 matches among 7 scanned");
         },
     },
     {
@@ -957,6 +1265,15 @@ const SCREENS: readonly Screen[] = [
     {name: "sign-in-provider-failed", path: "/sign-in?error=account_link_required"},
     {name: "reset", path: "/-/reset"},
     {name: "account-outside", path: "/-/account"},
+    {
+        name: "account-add-ssh-key",
+        path: "/-/account",
+        act: async page => {
+            await page.getByRole("button", {name: "Add SSH key"}).click();
+            await expect(page.getByRole("dialog", {name: "Add SSH key"})).toBeVisible();
+            await expect(page.getByLabel("Public key")).toBeVisible();
+        },
+    },
     {
         name: "account-stale",
         path: "/-/account?error=identity_linked",
@@ -1074,6 +1391,70 @@ const SCREENS: readonly Screen[] = [
     },
     {name: "assets", path: `${base}/assets`},
     {name: "assets-empty", path: `${base}/assets`, overrides: {assets: EMPTY}},
+    {name: "backups", path: `${base}/backups`},
+    {
+        name: "backups-empty",
+        path: `${base}/backups`,
+        overrides: {
+            backups: EMPTY,
+            "backup-policies": EMPTY,
+            restores: EMPTY,
+            "backup-batches": EMPTY,
+            "backups/summary": {
+                instances: 8, covered: 0, withoutBackup: 8, available: 0, failed: 0, inProgress: 0, protected: 0,
+                storageBytes: 0,
+            },
+        },
+    },
+    {
+        name: "backups-restore-dialog",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "Restore"}).first().click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
+        name: "backups-delete-dialog",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "Delete"}).first().click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
+        name: "backups-policy-form",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "New policy"}).click();
+            await expect(page.getByLabel("Name", {exact: true}).last()).toBeVisible();
+        },
+    },
+    {
+        name: "backups-schedule-dialog",
+        path: `${base}/backups`,
+        act: async page => {
+            await expect(page.getByText("0 3 * * *")).toBeVisible();
+            await page.getByRole("button", {name: "Schedule"}).first().click();
+            await expect(page.getByRole("dialog").getByLabel("Cron expression")).toHaveValue("0 3 * * *");
+        },
+    },
+    {
+        name: "backups-import-form",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "Import panel backup"}).click();
+            await expect(page.getByLabel("Archive key")).toBeVisible();
+        },
+    },
+    {
+        name: "backups-handover-dialog",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "Hand over"}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
     {
         name: "asset",
         path: `${base}/assets`,
@@ -1229,6 +1610,15 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {name: "archive-empty", path: `${base}/settings/archive`},
+    {name: "quotas", path: `${base}/settings/quotas`},
+    {
+        name: "quota-new",
+        path: `${base}/settings/quotas`,
+        act: async page => {
+            await page.getByRole("button", {name: "New quota"}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
     {name: "members", path: `${base}/settings/members`},
     {name: "tokens", path: `${base}/settings/tokens`},
     {name: "workspace", path: `${base}/settings/workspace`},
@@ -1810,6 +2200,109 @@ const SCREENS: readonly Screen[] = [
         },
     },
     ...LOOP_SCREENS,
+    {name: "datastores", path: `${base}/datastores`},
+    {name: "datastores-empty", path: `${base}/datastores`, overrides: {datastores: EMPTY}},
+    {
+        name: "datastore-create",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "Add datastore"}).click();
+            await expect(page.getByRole("dialog", {name: "Register a datastore"})).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-detail",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await expect(page.getByRole("dialog", {name: "main-db"})).toBeVisible();
+            await expect(page.getByText("database.password").first()).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-reveal",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await page.getByRole("button", {name: "Actions for password"}).click();
+            await page.getByRole("menuitem", {name: "Reveal value"}).click();
+            await expect(page.getByText(data.revealedDatastoreOutput.value)).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-output-dialog",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await page.getByRole("button", {name: "Add output"}).click();
+            await expect(page.getByRole("dialog", {name: "Add output"})).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-rotate-dialog",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await page.getByRole("button", {name: "Actions for password"}).click();
+            await page.getByRole("menuitem", {name: "Rotate", exact: true}).click();
+            await expect(page.getByRole("dialog", {name: "Rotate password"})).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-bind-dialog",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await page.getByRole("button", {name: "Bind outputs"}).click();
+            await expect(page.getByRole("dialog", {name: "Bind outputs"})).toBeVisible();
+        },
+    },
+    {
+        name: "datastore-operate-dialog",
+        path: `${base}/datastores`,
+        act: async page => {
+            await page.getByRole("button", {name: "main-db", exact: true}).click();
+            await page.getByRole("button", {name: "Run operation"}).click();
+            await expect(page.getByRole("dialog", {name: "Run driver operation"})).toBeVisible();
+        },
+    },
+    {name: "access", path: `${base}/access`},
+    {name: "access-self", path: `${base}/access/self`},
+    {
+        name: "access-bulk-preview",
+        path: `${base}/access`,
+        overrides: {"POST access/bulk/preview": accessBulkPreview},
+        act: async page => {
+            await page.getByRole("button", {name: "Bulk change"}).click();
+
+            const dialog = page.getByRole("dialog", {name: "Change access in bulk"});
+
+            await expect(dialog).toBeVisible();
+            await dialog.getByRole("checkbox", {name: /Aroha Ngata/}).check();
+            await dialog.getByRole("checkbox", {name: "/games group", exact: true}).check();
+            await dialog.getByRole("button", {name: "Preview", exact: true}).click();
+            await expect(dialog.getByText("Ready to apply")).toBeVisible();
+            await expect(dialog.getByText(/Gains/).first()).toBeVisible();
+        },
+    },
+    {
+        name: "access-bulk-waiting",
+        path: `${base}/access`,
+        overrides: {
+            "POST access/bulk/preview": {...accessBulkPreview, approvalsRequired: true},
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Bulk change"}).click();
+
+            const dialog = page.getByRole("dialog", {name: "Change access in bulk"});
+
+            await dialog.getByRole("checkbox", {name: /Aroha Ngata/}).check();
+            await dialog.getByRole("checkbox", {name: "/games group", exact: true}).check();
+            await dialog.getByRole("button", {name: "Preview", exact: true}).click();
+            await expect(dialog.getByText("A policy requires approval; apply cannot continue")).toBeVisible();
+            await expect(dialog.getByRole("button", {name: "Apply changes"})).toBeDisabled();
+        },
+    },
 ];
 
 async function open(page: Page, screen: Screen, size: keyof typeof SIZES): Promise<void> {

@@ -8,7 +8,7 @@ import (
 )
 
 // Version changes when an older agent or server could misinterpret a message.
-const Version = 2
+const Version = 3
 
 const (
 	// LeaseDuration is how long an attempt remains valid without renewal.
@@ -176,6 +176,22 @@ type Report struct {
 	Crashes []Crash `json:"crashes,omitempty"`
 
 	Retained []Retained `json:"retained,omitempty"`
+
+	// Moved lists what relocations left on this machine, keyed by the placement that ended.
+	Moved []Moved `json:"moved,omitempty"`
+}
+
+// Moved is the data of an instance that a relocation left on its former machine.
+type Moved struct {
+	InstanceID string `json:"instanceId"`
+
+	Placement int64 `json:"placement"`
+
+	Files bool `json:"files,omitempty"`
+
+	Volumes []Storage `json:"volumes"`
+
+	FilesBytes *int64 `json:"filesBytes,omitempty"`
 }
 
 type Provider struct {
@@ -231,6 +247,9 @@ type Fence struct {
 	InstanceID string `json:"instanceId"`
 
 	Placement int64 `json:"placement"`
+
+	// Retain asks the agent to keep the files and volumes of the placement that ended as moved data.
+	Retain bool `json:"retain,omitempty"`
 }
 
 type Claim struct {
@@ -280,6 +299,20 @@ type Operation struct {
 
 	// Takeover is present only for KindTakeover.
 	Takeover *Takeover `json:"takeover,omitempty"`
+
+	// Erase is present only for KindErase of moved data on a former agent.
+	Erase *Erase `json:"erase,omitempty"`
+
+	// Restore is present only for KindRestore.
+	Restore *Restore `json:"restore,omitempty"`
+
+	// Quiesce asks a stop to keep the application stopped until a later operation or placement may start it.
+	Quiesce bool `json:"quiesce,omitempty"`
+}
+
+// Erase names the moved data of a former placement that the operation deletes.
+type Erase struct {
+	Placement int64 `json:"placement"`
 }
 
 type Release struct {
@@ -317,6 +350,21 @@ type Event struct {
 
 	// Hook is set when the event is about one run of a lifecycle hook. The message then ends with its output.
 	Hook *Passage `json:"hook,omitempty"`
+
+	// Procedure is set when the event is the agent's report about a procedure or output from it.
+	Procedure *ProcedurePassage `json:"procedure,omitempty"`
+}
+
+// ProcedurePassage marks one event from an installation or upgrade procedure.
+type ProcedurePassage struct {
+	// Name is the procedure that produced the event.
+	Name string `json:"name"`
+
+	// Phase is started, output, succeeded, or failed.
+	Phase string `json:"phase"`
+
+	// Code explains a failure.
+	Code string `json:"code,omitempty"`
 }
 
 // Passage describes one run of a lifecycle hook.
@@ -418,6 +466,9 @@ type Record struct {
 
 	// Paths names affected managed files, up to a fixed limit.
 	Paths []string `json:"paths,omitempty"`
+
+	// Exchange describes the volume a takeover exchanged and how far the agent verified it.
+	Exchange *VolumeExchange `json:"exchange,omitempty"`
 
 	// Count is how many identical observations the record represents.
 	Count int `json:"count"`

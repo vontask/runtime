@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -22,6 +24,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/ssh"
 
 	"github.com/vontask/runtime/api"
 	"github.com/vontask/runtime/internal/control/controltest"
@@ -43,14 +46,16 @@ var unprotected = []string{
 // personal lists the operations outside a workspace that everyone may use, because they cover only the
 // caller. The key that verifies audit exports is public.
 var personal = []string{
-	"changePassword", "confirmSecondFactor", "createSecondFactor", "deleteSecondFactor", "deleteSession",
-	"getAccountSecurity", "getAuditKey", "getPrincipal", "linkIdentity", "listWorkspaces",
-	"replaceRecoveryCodes", "unlinkIdentity",
+	"changePassword", "confirmSecondFactor", "createSecondFactor", "createSshKey", "deleteSecondFactor",
+	"deleteSession", "deleteSshKey", "getAccountSecurity", "getAuditKey", "getPrincipal", "linkIdentity",
+	"listSshKeys", "listWorkspaces", "replaceRecoveryCodes", "unlinkIdentity",
 }
 
 // shared lists the operations that return what belongs to the whole workspace. An agent serves every application, and
 // someone who manages access to one application needs to find the member, token, or role to grant.
-var shared = []string{"getAgent", "getAgentUsage", "getCapacity", "listAgents", "listMembers", "listRoles", "listTokens"}
+var shared = []string{
+	"getAccessSummary", "getAgent", "getAgentUsage", "getCapacity", "listAgents", "listMembers", "listRoles", "listTokens",
+}
 
 // itemised lists the operations that decide each item of the request on its own.
 var itemised = []string{
@@ -111,6 +116,9 @@ func endpoints(t *testing.T) []endpoint {
 		switch {
 		case endpoint.id == "deleteSession":
 			return 3
+		case endpoint.id == "deleteBackupPolicyExemption", endpoint.id == "deleteBackupPolicySchedule":
+			// Deleting a policy cascades its exemptions and schedule, so remove children first.
+			return 1
 		case endpoint.method == remove:
 			return 2
 		case endpoint.method != get:
@@ -154,6 +162,25 @@ func (estate *estate) hide(name string, id uuid.UUID) {
 	estate.secret = append(estate.secret, id.String())
 }
 
+// testSshKey returns a new Ed25519 public key line and its SHA-256 fingerprint.
+func testSshKey(t *testing.T) (string, string) {
+	t.Helper()
+
+	public, _, err := ed25519.GenerateKey(rand.Reader)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	key, err := ssh.NewPublicKey(ed25519.PublicKey(public))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))), ssh.FingerprintSHA256(key)
+}
+
 func newEstate(t *testing.T) *estate {
 	t.Helper()
 
@@ -182,9 +209,250 @@ func newEstate(t *testing.T) *estate {
 	estate.enlist(t, provider)
 	estate.roll(t, environment)
 	estate.gather(t)
+
+	hold := uuid.New()
+	execute(t, estate.control, `INSERT INTO administrative_holds (id, workspace_id, scope_id, reason, author_kind,
+		author_name, created_at, released_at, released_by_kind, released_by_name, release_reason)
+		VALUES ($1, $2, $3, 'hidden hold', 'system', 'Runtime', now(), now(), 'system', 'Runtime', 'done')`,
+		hold, estate.workspace.ID, estate.near)
+	estate.hide("holdId", hold)
+	estate.bodies["createHold"] = []any{
+		object{"scopeId": estate.near, "reason": "hidden hold"},
+		object{"instanceId": estate.values["instanceId"], "reason": "hidden hold"},
+	}
+
+	quota := uuid.New()
+	execute(t, estate.control, `INSERT INTO quotas (id, workspace_id, scope_id, resource, limit_amount,
+		author_kind, author_name) VALUES ($1, $2, $3, 'groups', 99, 'system', 'Runtime')`,
+		quota, estate.workspace.ID, estate.near)
+	estate.hide("quotaId", quota)
+
+	estate.workflows(t)
+	estate.backups(t, environment)
+	estate.datastores(t)
+	estate.migrations(t, environment)
+	estate.panels(t, environment)
 	estate.propose()
 
 	return estate
+}
+
+// workflows adds a paused workflow with a failed run, and a schedule on another workflow of its own.
+func (estate *estate) workflows(t *testing.T) {
+	t.Helper()
+
+	workflow, schedule, run, owner := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+
+	execute(t, estate.control, `INSERT INTO workflows (id, workspace_id, scope_id, name, description, enabled, batch_size,
+		failure_limit, author_kind, author_name) VALUES ($1, $2, $3, 'hidden-flow', '', false, 50, 1, 'system', 'Runtime')`,
+		workflow, estate.workspace.ID, estate.near)
+	execute(t, estate.control, `INSERT INTO workflow_steps (workflow_id, position, kind, seconds, timeout_seconds,
+		retries) VALUES ($1, 0, 'wait', 60, 60, 0)`, workflow)
+	execute(t, estate.control, `INSERT INTO workflow_targets (workflow_id, position, kind, target_id)
+		VALUES ($1, 0, 'scope', $2)`, workflow, estate.near)
+	execute(t, estate.control, `INSERT INTO workflow_runs (id, workspace_id, workflow_id, trigger, state, code, message,
+		author_kind, author_name, batch_size, failure_limit, total, created_at, finished_at)
+		VALUES ($1, $2, $3, 'manual', 'failed', 'step_failed', 'The workflow failed.', 'system', 'Runtime', 50, 1, 0,
+			now(), now())`, run, estate.workspace.ID, workflow)
+	execute(t, estate.control, `INSERT INTO workflows (id, workspace_id, scope_id, name, description, enabled, batch_size,
+		failure_limit, author_kind, author_name) VALUES ($1, $2, $3, 'schedule-owner', '', true, 50, 1, 'system',
+		'Runtime')`, owner, estate.workspace.ID, estate.near)
+	execute(t, estate.control, `INSERT INTO workflow_schedules (id, workspace_id, workflow_id, cron, time_zone, enabled,
+		missed_run, overlap, next_run_at, author_kind, author_name)
+		VALUES ($1, $2, $3, '0 3 * * *', 'UTC', true, 'skip', 'skip', now() + interval '1 day', 'system', 'Runtime')`,
+		schedule, estate.workspace.ID, owner)
+
+	estate.hide("workflowId", workflow)
+	estate.hide("runId", run)
+	estate.hide("scheduleId", schedule)
+
+	steps := []object{{"kind": "wait", "seconds": 1, "timeoutSeconds": 60}}
+	targets := []object{{"kind": "scope", "id": estate.far}}
+
+	estate.bodies["createWorkflow"] = []any{object{
+		"scopeId": estate.far, "name": "created-flow", "steps": steps, "targets": targets,
+	}}
+	estate.bodies["updateWorkflow"] = []any{object{
+		"name": "updated-flow", "steps": steps, "targets": targets,
+	}}
+	estate.bodies["createWorkflowSchedule"] = []any{object{"cron": "0 3 * * *", "timeZone": "UTC"}}
+	estate.bodies["updateWorkflowSchedule"] = []any{object{"cron": "0 4 * * *", "timeZone": "UTC"}}
+}
+
+// backups adds a policy with an exemption, an available backup, a restore, and a failed batch in the first application.
+func (estate *estate) backups(t *testing.T, environment uuid.UUID) {
+	t.Helper()
+
+	policy, exemption, backup, restore, batch := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	schedule := uuid.New()
+	instance := estate.values["instanceId"].(uuid.UUID)
+	author := uuid.New()
+	digest := strings.Repeat("c", 64)
+
+	execute(t, estate.control, `INSERT INTO backup_policies (id, workspace_id, scope_id, name, enabled,
+		retention_days, retention_count, exclude, protect, author_kind, author_id, author_name)
+		VALUES ($1, $2, $3, 'hidden-policy', false, 30, 10, '{}', false, 'system', $4, 'Runtime')`,
+		policy, estate.workspace.ID, estate.near, author)
+	execute(t, estate.control, `INSERT INTO backup_schedules (id, workspace_id, policy_id, cron, time_zone,
+		enabled, missed_run, overlap, next_run_at, author_kind, author_id, author_name)
+		VALUES ($1, $2, $3, '0 3 * * *', 'UTC', true, 'skip', 'skip', now() + interval '1 day',
+			'system', $4, 'Runtime')`, schedule, estate.workspace.ID, policy, author)
+	execute(t, estate.control, `INSERT INTO backup_policy_exemptions (id, workspace_id, policy_id, instance_id, reason,
+		author_kind, author_id, author_name)
+		VALUES ($1, $2, $3, $4, 'hidden reason', 'system', $5, 'Runtime')`,
+		exemption, estate.workspace.ID, policy, instance, author)
+	execute(t, estate.control, `INSERT INTO backups (id, workspace_id, instance_id, application_id, environment_id,
+		policy_id, source, owner, label, protected, state, running, archive_digest, archive_size, archive_profile,
+		archive_key, manifest_digest, manifest_size, manifest_profile, manifest_key, author_kind, author_id,
+		author_name, completed_at)
+		VALUES ($1, $2, $3, $4, $5, $6, 'manual', 'runtime', 'hidden backup', false, 'available', false,
+			$7, 128, 'backups', 'hidden/archive', $7, 64, 'backups', 'hidden/manifest', 'system', $8, 'Runtime', now())`,
+		backup, estate.workspace.ID, instance, estate.near, environment, policy, digest, author)
+	execute(t, estate.control, `INSERT INTO backup_restores (id, workspace_id, backup_id, instance_id, application_id,
+		environment_id, state, code, running, author_kind, author_id, author_name, finished_at)
+		VALUES ($1, $2, $3, $4, $5, $6, 'failed', 'restore_failed', false, 'system', $7, 'Runtime', now())`,
+		restore, estate.workspace.ID, backup, instance, estate.near, environment, author)
+	execute(t, estate.control, `INSERT INTO backup_batches (id, workspace_id, action, backup_id, state, all_or_nothing,
+		author_kind, author_id, author_name, finished_at)
+		VALUES ($1, $2, 'backup', $3, 'failed', false, 'system', $4, 'Runtime', now())`,
+		batch, estate.workspace.ID, backup, author)
+	execute(t, estate.control, `INSERT INTO backup_batch_items (batch_id, instance_id, workspace_id, position,
+		application_id, environment_id, state, code, message, backup_id)
+		VALUES ($1, $2, $3, 0, $4, $5, 'failed', 'digest_mismatch', 'hidden failure', $6)`,
+		batch, instance, estate.workspace.ID, estate.near, environment, backup)
+
+	estate.hide("backupPolicyId", policy)
+	estate.hide("exemptionId", exemption)
+	estate.hide("backupId", backup)
+	estate.hide("restoreId", restore)
+	estate.hide("batchId", batch)
+
+	policyBody := object{
+		"name": "created backup policy", "enabled": false, "retentionDays": 30, "retentionCount": 10,
+		"exclude": []string{}, "protect": false, "scopeId": estate.near,
+	}
+	estate.bodies["createBackupPolicy"] = []any{policyBody}
+	estate.bodies["putBackupPolicySchedule"] = []any{object{"cron": "0 3 * * *", "timeZone": "UTC"}}
+	estate.bodies["updateBackupPolicy"] = []any{object{
+		"name": "updated backup policy", "enabled": false, "retentionDays": 30, "retentionCount": 10,
+		"exclude": []string{}, "protect": false, "scopeId": estate.near,
+	}}
+	estate.bodies["previewBackupPolicy"] = []any{object{
+		"name": "preview backup policy", "enabled": false, "retentionDays": 30, "retentionCount": 10,
+		"exclude": []string{}, "protect": false, "scopeId": estate.near,
+	}}
+	estate.bodies["createBackup"] = []any{object{"instanceId": instance}}
+	estate.bodies["createBackupBatch"] = []any{object{"action": "backup", "instanceIds": []uuid.UUID{instance}}}
+	estate.bodies["putBackupPolicySchedule"] = []any{object{
+		"cron": "0 3 * * *", "timeZone": "UTC", "enabled": true, "missedRun": "skip", "overlap": "skip",
+	}}
+	estate.bodies["importBackup"] = []any{object{
+		"instanceId": instance, "panel": "pterodactyl", "panelBackupId": uuid.New(), "serverId": uuid.New(),
+		"name": "hidden import", "size": 0, "completedAt": "2026-01-01T00:00:00Z", "profile": "stolen",
+		"key": "stolen/archive.tar.gz",
+	}}
+}
+
+// datastores adds a datastore with an output and a binding in the first application.
+func (estate *estate) datastores(t *testing.T) {
+	t.Helper()
+
+	datastore, binding := uuid.New(), uuid.New()
+	author := uuid.New()
+
+	execute(t, estate.control, `INSERT INTO datastores (id, workspace_id, scope_id, owner_id, owner_name, name,
+		description, engine, endpoint_host, endpoint_port, endpoint_database, driver)
+		VALUES ($1, $2, $3, $4, 'Runtime', 'hidden-db', 'hidden datastore', 'postgres', 'hidden.internal', 5432,
+			'hidden', 'external')`,
+		datastore, estate.workspace.ID, estate.near, author)
+	execute(t, estate.control, `INSERT INTO datastore_scopes (workspace_id, datastore_id, scope_id)
+		VALUES ($1, $2, $3)`, estate.workspace.ID, datastore, estate.near)
+	execute(t, estate.control, `INSERT INTO datastore_outputs (workspace_id, datastore_id, name, description,
+		secret, latest_version, value) VALUES ($1, $2, 'host', 'hidden output', false, 1, 'hidden-db.internal')`,
+		estate.workspace.ID, datastore)
+	execute(t, estate.control, `INSERT INTO datastore_bindings (id, workspace_id, datastore_id, scope_id)
+		VALUES ($1, $2, $3, $4)`, binding, estate.workspace.ID, datastore, estate.near)
+	execute(t, estate.control, `INSERT INTO datastore_binding_items (workspace_id, binding_id, datastore_id,
+		output_name, kind, path, source, pinned_version, literal)
+		VALUES ($1, $2, $3, 'host', 'variable', 'db.host', 'literal', 1, 'hidden-db.internal')`,
+		estate.workspace.ID, binding, datastore)
+
+	estate.hide("datastoreId", datastore)
+	estate.hide("bindingId", binding)
+	estate.values["outputName"] = "host"
+
+	estate.bodies["createDatastore"] = []any{object{
+		"scopeId": estate.near, "name": "created-datastore", "description": "created datastore", "engine": "postgres",
+		"endpoint": object{"host": "db.internal.example", "port": 5432, "database": "app"}, "driver": "external",
+	}}
+	estate.bodies["updateDatastore"] = []any{object{"name": "updated-datastore"}}
+	estate.bodies["createDatastoreBinding"] = []any{object{
+		"scopeId": estate.near, "items": []any{object{"output": "host", "kind": "variable", "path": "db.host"}},
+	}}
+	estate.bodies["updateDatastoreBinding"] = []any{object{
+		"items": []any{object{"output": "host", "kind": "variable", "path": "db.host"}},
+	}}
+	estate.bodies["createDatastoreOperation"] = []any{object{
+		"action": "create", "database": "app", "account": "app",
+	}}
+}
+
+// migrations adds a failed relocation record in the first application.
+func (estate *estate) migrations(t *testing.T, environment uuid.UUID) {
+	t.Helper()
+
+	migration := uuid.New()
+	instance := estate.values["instanceId"].(uuid.UUID)
+	agent := estate.values["agentId"].(uuid.UUID)
+
+	execute(t, estate.control, `INSERT INTO instance_migrations (id, workspace_id, kind, state, instance_id,
+		target_instance_id, source_agent_id, source_placement, target_agent_id, source_scope_id, source_environment_id,
+		source_running, target_running, code, message, author_kind, author_name, switched_at, finished_at)
+		VALUES ($1, $2, 'relocate', 'failed', $3, $3, $4, 1, $4, $5, $6, false, false, 'migration_failed',
+			'hidden failure', 'system', 'Runtime', now(), now())`,
+		migration, estate.workspace.ID, instance, agent, estate.near, environment)
+
+	execute(t, estate.control, `INSERT INTO moved_data (id, workspace_id, instance_id, agent_id, placement,
+		files, volumes, files_bytes, measured_at, reported_at, accepted_at)
+		VALUES ($1, $2, $3, $4, 99, true, '[]'::jsonb, 0, now(), now(), now())`,
+		uuid.New(), estate.workspace.ID, instance, agent)
+
+	estate.hide("migrationId", migration)
+	estate.values["placement"] = 99
+	estate.bodies["createInstanceMigration"] = []any{object{
+		"kind": "clone", "instanceId": instance, "targetAgentId": uuid.New(),
+	}}
+}
+
+// panels adds a panel connection and a completed dry-run import for the import endpoints.
+func (estate *estate) panels(t *testing.T, environment uuid.UUID) {
+	t.Helper()
+
+	connection := create[generated.PanelConnection](t, estate.root, estate.prefix+"/panel-connections", object{
+		"name": "panel-gateway", "product": "pterodactyl", "address": "http://127.0.0.1:1",
+		"applicationKey": "application-key-for-tests", "clientKey": "client-key-for-tests",
+	}).ID
+	imported, item := uuid.New(), uuid.New()
+
+	execute(t, estate.control, `INSERT INTO panel_imports (id, workspace_id, connection_id, scope_id, environment_id,
+		provider, dry_run, state, author_kind, author_id, author_name, finished_at)
+		SELECT $1, $2, $3, $4, $5, 'docker', true, 'succeeded', 'user', u.id, 'Root', now()
+		FROM users u WHERE u.email = 'root@example.com'`, imported, estate.workspace.ID, connection, estate.near, environment)
+	execute(t, estate.control, `INSERT INTO panel_import_items (id, workspace_id, import_id, kind, source_id,
+		source_name, action, status, target_kind, message, details)
+		VALUES ($1, $2, $3, 'capability', 'hidden-capability', 'hidden-source', 'unsupported', 'unsupported', '',
+			'hidden import item', '{}')`, item, estate.workspace.ID, imported)
+
+	estate.hide("connectionId", connection)
+	estate.hide("panelImportId", imported)
+	estate.bodies["createPanelConnection"] = []any{object{
+		"name": "panel-new", "product": "pterodactyl", "address": "http://127.0.0.1:1",
+		"applicationKey": "application-key-for-tests", "clientKey": "client-key-for-tests",
+	}}
+	estate.bodies["updatePanelConnection"] = []any{object{"name": "panel-renamed", "clientKey": ""}}
+	estate.bodies["createPanelImport"] = []any{object{
+		"connectionId": connection, "scopeId": estate.near, "environmentId": environment, "dryRun": true,
+	}}
 }
 
 // populate adds configuration, a secret, assets, and governance.
@@ -352,6 +620,18 @@ func (estate *estate) enlist(t *testing.T, provider *issuer) {
 
 	estate.hide("factorId", factor.ID)
 	estate.hide("identityId", identity)
+
+	fixtureKey, fixtureFingerprint := testSshKey(t)
+	keyID := uuid.New()
+
+	execute(t, estate.control, `INSERT INTO ssh_keys (id, user_id, name, algorithm, fingerprint, public_key)
+		SELECT $1, id, 'fixture key', 'ssh-ed25519', $2, $3 FROM users WHERE administrator`,
+		keyID, fixtureFingerprint, fixtureKey)
+
+	estate.hide("sshKeyId", keyID)
+
+	bodyKey, _ := testSshKey(t)
+	estate.bodies["createSshKey"] = []any{object{"name": "fixture key", "publicKey": bodyKey}}
 
 	// A public address is required, and nothing is sent to it while the destination is disabled.
 	destination := object{"name": "hidden-archive", "url": "https://1.1.1.1/audit", "enabled": false}
@@ -633,6 +913,14 @@ func (estate *estate) gather(t *testing.T) {
 	choice := object{"items": []object{{"requestId": waiting[0].ID}}}
 	estate.bodies["approveInstanceAccess"] = []any{choice}
 	estate.bodies["rejectInstanceAccess"] = []any{choice}
+
+	bulkChanges := object{"add": []object{{
+		"subjects": []object{{"kind": "user", "id": estate.values["subjectId"]}},
+		"targets":  []object{{"scopeId": estate.near}},
+		"role":     "viewer",
+	}}}
+	estate.bodies["previewAccessBulk"] = []any{object{"changes": bulkChanges}}
+	estate.bodies["applyAccessBulk"] = []any{object{"changes": bulkChanges, "digest": "stale"}}
 }
 
 func (estate *estate) report(t *testing.T, token string, path string, body any) {
@@ -780,6 +1068,15 @@ func (estate *estate) requests(t *testing.T, endpoint *endpoint, workspace uuid.
 				required.Set(parameter.Name, value)
 			}
 		}
+	}
+
+	if endpoint.id == "deleteRetainedData" {
+		filtered.Set("placement", fmt.Sprint(estate.values["placement"]))
+	}
+
+	if endpoint.id == "searchFiles" {
+		required.Set("name", "hidden")
+		filtered.Set("name", "hidden")
 	}
 
 	bodies := estate.bodies[endpoint.id]

@@ -77,6 +77,9 @@ type Conversion struct {
 
 	Definition template.Definition
 
+	// Variables maps each environment variable name in the Egg to its template variable name.
+	Variables map[string]string
+
 	Findings []Finding
 }
 
@@ -90,6 +93,9 @@ type converter struct {
 
 	// variables maps the name in the environment to its declaration.
 	variables map[string]template.Variable
+
+	// names maps each environment variable name to its declaration name.
+	names map[string]string
 
 	order []string
 
@@ -135,7 +141,9 @@ func Convert(content []byte, port int) (Conversion, error) {
 		port = DefaultPort
 	}
 
-	converter := &converter{source: source, port: port, variables: map[string]template.Variable{}}
+	converter := &converter{
+		source: source, port: port, variables: map[string]template.Variable{}, names: map[string]string{},
+	}
 
 	converter.declare()
 	converter.furnish()
@@ -158,6 +166,7 @@ func Convert(content []byte, port int) (Conversion, error) {
 		Name:        name,
 		Description: clip(asText(source.find("description")), textLimit),
 		Definition:  definition,
+		Variables:   converter.names,
 		Findings:    converter.findings,
 	}, err
 }
@@ -371,17 +380,70 @@ func (converter *converter) install() {
 		return
 	}
 
+	image := strings.TrimSpace(asText(section.find("container")))
+	shell := strings.TrimSpace(asText(section.find("entrypoint")))
+	command := strings.Fields(shell)
+	user := "0:0"
+
+	if len(command) == 0 {
+		command = []string{"ash"}
+	}
+
 	procedure := release.Procedure{
-		Image:       asText(section.find("container")),
-		Command:     strings.Fields(asText(section.find("entrypoint"))),
+		Image:       image,
+		Command:     command,
 		Script:      script,
-		User:        "0:0",
+		User:        user,
 		Mount:       staging,
 		Environment: map[string]string{},
 	}
 
-	if len(procedure.Command) == 0 {
-		procedure.Command = []string{"ash"}
+	if image == "" {
+		converter.report(
+			Changed, field+".container",
+			"The Egg names no installation image, so the installation uses the image of the application.",
+		)
+	} else {
+		converter.report(
+			Converted, field+".container", "The installation runs in %s.", clip(image, 200),
+		)
+	}
+
+	if shell == "" {
+		converter.report(
+			Changed, field+".entrypoint",
+			"The Egg names no installation shell, so the installation runs with ash.",
+		)
+	} else {
+		converter.report(
+			Converted, field+".entrypoint", "The installation runs with %s.", clip(shell, 200),
+		)
+	}
+
+	override := strings.TrimSpace(asText(section.find("user")))
+
+	if override != "" {
+		if release.ValidUser(override) {
+			procedure.User = override
+
+			converter.report(Converted, field+".user", "The installation runs as %s.", clip(override, 200))
+		} else {
+			converter.report(
+				Unsupported, field+".user",
+				"The installation user %q is not a numeric user or user:group, so the installation runs as root.",
+				clip(override, 200),
+			)
+		}
+	}
+
+	for _, name := range section.names {
+		if slices.Contains([]string{"script", "container", "entrypoint", "user"}, name) {
+			continue
+		}
+
+		converter.report(
+			Unsupported, field+"."+name, "Runtime's installation procedure has no equivalent for this setting.",
+		)
 	}
 
 	usable := accepts(release.Workload{Install: &procedure})

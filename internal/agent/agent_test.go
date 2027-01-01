@@ -27,6 +27,7 @@ func (r *rig) start() func() {
 		Address: r.plane.server.URL, Token: "token", Directory: r.directory, Name: "host", Build: "test", Transport: tagged(run),
 		Providers: []Provider{r.supplied(), Files{}}, Substitute: resolve.Substitute, Clock: r.clock, Concurrency: 2, Evidence: smallest, fault: r.fault, Location: r.location,
 		Commands: r.commands, Destinations: r.destinations, Metrics: r.metrics, booted: r.booted, mandate: r.mandate,
+		fetch:  r.fetch,
 		Logger: slog.New(slog.NewTextHandler(r.logs, nil)),
 	})
 	if err != nil {
@@ -57,6 +58,7 @@ func (r *rig) start() func() {
 			r.t.Errorf("run: %v", failure)
 		}
 	}
+	r.agent = agent
 	r.t.Cleanup(stop)
 
 	return stop

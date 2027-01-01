@@ -321,12 +321,54 @@ func TestSnapshotKeepsTheFileAsItWas(t *testing.T) {
 // link leads to a folder. Windows lets everyone create junctions, but not symbolic links.
 func link(t *testing.T, target string, path string) {
 	t.Helper()
+	target, path = filepath.Clean(target), filepath.Clean(path)
 	err := os.Symlink(target, path)
 	if err != nil && runtime.GOOS == "windows" {
-		err = exec.CommandContext(t.Context(), "cmd", "/c", "mklink", "/J", path, target).Run()
+		output, failure := exec.CommandContext(t.Context(), "cmd", "/c", "mklink", "/J", path, target).CombinedOutput()
+		if failure != nil {
+			t.Fatalf("mklink: %v: %s", failure, output)
+		}
+	} else if err != nil {
+		t.Fatal(err)
 	}
+}
+
+func TestExcerptsNoticeChangedFiles(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "region")
+
+	if err := os.WriteFile(name, []byte("before"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	file, err := os.Open(name)
+
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	defer file.Close()
+
+	info, err := file.Stat()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	source := excerpt{file: file}
+	listed := PackedFile{Size: info.Size(), ModifiedAt: info.ModTime().UTC()}
+
+	if source.altered(listed) {
+		t.Fatal("an untouched file counts as changed")
+	}
+
+	later := info.ModTime().Add(time.Second)
+
+	if err := os.Chtimes(name, later, later); err != nil {
+		t.Fatal(err)
+	}
+
+	if !source.altered(listed) {
+		t.Fatal("a file written while it was packed does not count as changed")
 	}
 }
 
@@ -361,5 +403,130 @@ func TestTransfersNeverFollowLinksOutside(t *testing.T) {
 	}
 	if found := unpack(t, content); len(found) != 2 || found["world/inside"] != "inside" || packing.Skipped() != 1 {
 		t.Errorf("found %v, skipped %d", found, packing.Skipped())
+	}
+}
+
+func TestPackingIncludesVolumesAndRespectsPatterns(t *testing.T) {
+	tree, location := open(t, Options{Claims: owning(nil)})
+	put(t, location, "server.properties", "live")
+	world := t.TempDir()
+	empty := t.TempDir()
+	put(t, world, "level.dat", "world")
+	put(t, world, "region/r.0.mca", "region")
+	put(t, world, "skip/temp.txt", "drop")
+	put(t, world, ".runtime-session.tmp", "drop")
+	target := bundle(t)
+	target.Volumes = []VolumeRoot{{Name: "world", Directory: world}, {Name: "empty", Directory: empty}}
+	target.Exclude = []string{"volume:world/skip/**"}
+	packing := pack(t, tree, ".", target)
+	if err := packing.Fill(t.Context(), ample); err != nil {
+		t.Fatal(err)
+	}
+	size, _, complete := packing.Result()
+	if !complete {
+		t.Fatal("the archive is incomplete")
+	}
+	content := make([]byte, size)
+	if _, err := packing.ReadAt(content, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := packing.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	found := unpack(t, content)
+	wants := map[string]string{
+		"server.properties":                            "live",
+		".runtime-backup/volumes/world/level.dat":      "world",
+		".runtime-backup/volumes/world/region/r.0.mca": "region",
+	}
+	for name, want := range wants {
+		if found[name] != want {
+			t.Errorf("archive %s = %q, want %q", name, found[name], want)
+		}
+	}
+	for _, absent := range []string{".runtime-backup/volumes/world/skip/temp.txt", ".runtime-backup/volumes/world/.runtime-session.tmp"} {
+		if _, ok := found[absent]; ok {
+			t.Errorf("archive includes left-out file %s", absent)
+		}
+	}
+	raw, err := os.ReadFile(packing.List())
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]PackedFile{}
+	markers := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		var entry PackedFile
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatal(err)
+		}
+		if entry.Kind == KindVolume {
+			markers[entry.Volume] = true
+			continue
+		}
+		listed[entry.Volume+":"+entry.Path] = entry
+	}
+	if markers["world"] != true || markers["empty"] != true || len(markers) != 2 {
+		t.Errorf("volume markers = %v", markers)
+	}
+	if listed["world:level.dat"].Digest == "" || listed[":server.properties"].Volume != "" || listed["world:level.dat"].Volume != "world" {
+		t.Errorf("listed entries = %+v", listed)
+	}
+	if _, ok := listed["world:skip/temp.txt"]; ok {
+		t.Error("an excluded volume file was listed")
+	}
+}
+
+func TestPackingVolumesResumesAndDetectsChanges(t *testing.T) {
+	for _, changed := range []bool{false, true} {
+		t.Run(map[bool]string{false: "resume", true: "changed"}[changed], func(t *testing.T) {
+			tree, location := open(t, Options{Claims: owning(nil)})
+			put(t, location, "small", "live")
+			world := t.TempDir()
+			original := noise(7, 40<<20)
+			put(t, world, "big", original)
+			target := bundle(t)
+			target.Volumes = []VolumeRoot{{Name: "world", Directory: world}}
+			first := pack(t, tree, ".", target)
+			ctx, cancel := context.WithCancel(t.Context())
+			ended := make(chan error, 1)
+			go func() { ended <- first.Fill(ctx, 1) }()
+			if count, err := first.Await(t.Context(), 0, 1<<20); err != nil || count != 1<<20 {
+				t.Fatal(count, err)
+			}
+			cancel()
+			if err := <-ended; !errors.Is(err, context.Canceled) {
+				t.Fatal(err)
+			}
+			if err := first.Stop(); err != nil {
+				t.Fatal(err)
+			}
+			if changed {
+				put(t, world, "big", noise(8, 40<<20))
+			}
+			later := pack(t, tree, ".", target)
+			err := later.Fill(t.Context(), ample)
+			if changed {
+				want(t, CodeChanged, err)
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			size, _, complete := later.Result()
+			if !complete {
+				t.Fatal("the resumed archive is incomplete")
+			}
+			content := make([]byte, size)
+			if _, err := later.ReadAt(content, 0); err != nil {
+				t.Fatal(err)
+			}
+			if err := later.Stop(); err != nil {
+				t.Fatal(err)
+			}
+			if found := unpack(t, content); found["small"] != "live" || len(found[".runtime-backup/volumes/world/big"]) != len(original) {
+				t.Errorf("resumed archive differs: small %q, big length %d", found["small"], len(found[".runtime-backup/volumes/world/big"]))
+			}
+		})
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -44,6 +45,24 @@ var recoveries = view[client.RecoveryCodes]{
 	titles: []string{"RECOVERY CODES"},
 	row:    func(item client.RecoveryCodes) []string { return []string{strings.Join(item.Codes, " ")} },
 	name:   func(item client.RecoveryCodes) string { return strings.Join(item.Codes, "\n") },
+}
+
+var sshKeys = view[client.SSHKey]{
+	titles: []string{"ID", "NAME", "ALGORITHM", "FINGERPRINT", "CREATED", "LAST USED", "EXPIRES"},
+	row: func(item client.SSHKey) []string {
+		lastUsed, expires := "never", "never"
+		if item.LastUsedAt != nil {
+			lastUsed = moment(*item.LastUsedAt)
+		}
+		if item.ExpiresAt != nil {
+			expires = moment(*item.ExpiresAt)
+		}
+
+		return []string{
+			item.ID.String(), item.Name, item.Algorithm, item.Fingerprint, moment(item.CreatedAt), lastUsed, expires,
+		}
+	},
+	name: func(item client.SSHKey) string { return item.ID.String() },
 }
 
 var users = view[client.UserAccount]{
@@ -168,7 +187,88 @@ func (cli *console) account() *cobra.Command {
 			return api.CompleteAccountReset(ctx, client.AccountRecovery{Code: code, Password: password})
 		})
 
-	return group("account", "Manage how you sign in.", security, cli.authenticator(), remove, codes, unlink, recover)
+	keys, addKey, removeKey := cli.sshKeys()
+
+	return group("account", "Manage how you sign in.", security, cli.authenticator(), remove, codes, unlink, recover,
+		keys, addKey, removeKey)
+}
+
+func (cli *console) sshKeys() (*cobra.Command, *cobra.Command, *cobra.Command) {
+	list := leaf("ssh-keys", "List the SSH public keys that can sign in to SFTP.", 0, func(ctx context.Context, _ []string) error {
+		api, err := cli.connect()
+
+		if err != nil {
+			return err
+		}
+
+		item, err := fetch[client.SSHKeyList](api.ListSSHKeys(ctx))
+
+		if err != nil {
+			return err
+		}
+
+		if done, err := cli.structured(item.raw); done {
+			return err
+		}
+
+		rows := make([][]string, len(item.value.Items))
+
+		for index, key := range item.value.Items {
+			rows[index] = sshKeys.row(key)
+		}
+
+		if cli.flags.format == formatName {
+			for _, key := range item.value.Items {
+				fmt.Fprintln(cli.streams.Output, printable(key.ID.String()))
+			}
+
+			return nil
+		}
+
+		return cli.table(cli.streams.Output, sshKeys.titles, rows)
+	})
+
+	var path, expiresIn string
+
+	add := shown(cli, "add-ssh-key <name>", "Add an SSH public key for SFTP.", 1, sshKeys,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			content, err := cli.source(path)
+
+			if err != nil {
+				return nil, err
+			}
+
+			body := client.SSHKeyCreate{Name: arguments[0], PublicKey: strings.TrimSpace(string(content))}
+
+			if expiresIn != "" {
+				duration, err := time.ParseDuration(expiresIn)
+
+				if err != nil || duration <= 0 {
+					return nil, usage("--expires-in must be a positive duration such as 720h.")
+				}
+
+				at := time.Now().Add(duration)
+				body.ExpiresAt = &at
+			}
+
+			api, err := cli.connect()
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.CreateSSHKey(ctx, body)
+		})
+
+	add.Flags().StringVarP(&path, "file", "f", "-", "file holding one OpenSSH public key, or - for standard input")
+	add.Flags().StringVar(&expiresIn, "expires-in", "", "how long the key works, as a Go duration such as 720h")
+
+	remove := cli.personal("remove-ssh-key <key-id>", "Remove one of your SSH keys.",
+		func(ctx context.Context, api *client.Client, found uuid.UUID) (*http.Response, error) {
+			return api.DeleteSSHKey(ctx, found)
+		})
+
+	return list, add, remove
 }
 
 // personal builds a command that removes one thing from the caller's own account.

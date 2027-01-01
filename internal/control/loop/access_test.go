@@ -85,7 +85,7 @@ func TestProtectedPathsStayHidden(t *testing.T) {
 		t.Error("another file is hidden as well")
 	}
 
-	if verdict := f.decide(t, editor, "propose", change.ID)[0]; verdict.Accepted || *verdict.Code != "secret_protected" {
+	if verdict := f.decide(t, editor, "propose", change.ID)[0]; verdict.Accepted || *verdict.Code != "path_protected" {
 		t.Errorf("verdict %+v", verdict)
 	}
 

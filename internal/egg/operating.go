@@ -146,10 +146,36 @@ func (converter *converter) configure() {
 		source := asObject(files.fields[name])
 		found := asObject(source.find("find"))
 		target := strings.TrimPrefix(path.Clean("/"+name), "/")
-		format := strings.ToLower(asText(source.find("parser")))
+		format := strings.ToLower(strings.TrimSpace(asText(source.find("parser"))))
 
 		if format == "yml" {
 			format = "yaml"
+		}
+
+		if target != name {
+			converter.report(
+				Changed, field+".path",
+				"The path %q is inside the application's directory as %q.", clip(name, 200), clip(target, 200),
+			)
+		}
+
+		if err := release.CheckSettingPath(target); err != nil {
+			if release.IsGlobPath(target) {
+				converter.report(
+					Unsupported, field,
+					"The wildcard path %q is not supported: only * and ? within one path segment are allowed, with no "+
+						"**, character classes, braces, escapes, or traversal. Values not converted: %d.",
+					clip(target, 200), len(found.names),
+				)
+			} else {
+				converter.report(
+					Unsupported, field,
+					"The path %q cannot be used inside the application's directory. Values not converted: %d.",
+					clip(target, 200), len(found.names),
+				)
+			}
+
+			continue
 		}
 
 		setting := release.Setting{Path: target}
@@ -158,12 +184,8 @@ func (converter *converter) configure() {
 			setting.Format = format
 		}
 
-		if format != "yaml" && format != "json" && format != "properties" {
-			converter.report(
-				Unsupported, field,
-				"Runtime cannot change files of the type %q before a start. Add the file to the configuration of the "+
-					"application instead. Values not converted: %d.", format, len(found.names),
-			)
+		if format != "yaml" && format != "json" && format != "toml" && format != "properties" {
+			converter.report(Unsupported, field, "%s Values not converted: %d.", unchangedFormat(format), len(found.names))
 
 			continue
 		}
@@ -190,6 +212,15 @@ func (converter *converter) configure() {
 
 		setting.Patch = content
 
+		if converter.overlaps(setting) {
+			converter.report(
+				Unsupported, field,
+				"The path overlaps another setting of this template, so this file is left alone.",
+			)
+
+			continue
+		}
+
 		part := release.Workload{Settings: append(converter.workload.Settings[:0:0], converter.workload.Settings...)}
 		part.Settings = append(part.Settings, setting)
 
@@ -201,11 +232,46 @@ func (converter *converter) configure() {
 
 		converter.workload.Settings = part.Settings
 
-		converter.report(
-			Converted, field, "Values set before every start: %d. The rest of the file belongs to the application.",
-			len(operations),
-		)
+		if release.IsGlobPath(target) {
+			converter.report(
+				Converted, field,
+				"Values set before every start in each existing regular file that matches the pattern: %d. Files that "+
+					"are absent and symlinks are left alone.", len(operations),
+			)
+		} else {
+			converter.report(
+				Converted, field, "Values set before every start: %d. The rest of the file belongs to the application.",
+				len(operations),
+			)
+		}
 	}
+}
+
+// unchangedFormat says why a file of an unsupported type cannot become a setting.
+func unchangedFormat(format string) string {
+	switch format {
+	case "":
+		return "The Egg names no parser for this file, so Runtime does not know how to change it."
+	case "file":
+		return "The Egg changes this file by replacing text fragments, which Runtime has no semantic patch for, and " +
+			"the Egg does not contain the whole file, so it cannot become a managed file either. Add a template file " +
+			"or patch when you know its complete content."
+	default:
+		return "Runtime changes only YAML, JSON, TOML, and properties files and has no semantic patch for " +
+			"the type " + strconv.Quote(clip(format, 80)) + ". The Egg gives no whole file content, so the file is " +
+			"left alone."
+	}
+}
+
+// overlaps reports whether a setting could change a file that an earlier setting already changes.
+func (converter *converter) overlaps(setting release.Setting) bool {
+	for _, existing := range converter.workload.Settings {
+		if release.SettingPathsOverlap(existing.Path, setting.Path) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // fits checks settings together with the variables they name.
@@ -234,8 +300,13 @@ func (converter *converter) assign(format string, key string, value any) (patch.
 	if format == "properties" {
 		operation.Path = []patch.Segment{{Key: key}}
 	} else {
-		if strings.ContainsAny(key, "*[]") {
-			return operation, "Runtime cannot change every entry of a list or mapping at once, so this value is not set."
+		if strings.Contains(key, "*") {
+			return operation, "Runtime cannot change every mapping entry selected by a wildcard key, so this value is not set."
+		}
+
+		if strings.ContainsAny(key, "[]") {
+			return operation, "Runtime cannot address list positions, because inserting an item would retarget them, " +
+				"so this value is not set."
 		}
 
 		for _, part := range strings.Split(key, ".") {

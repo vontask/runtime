@@ -140,7 +140,7 @@ func matches(ctx context.Context, target bucket, key string, content []byte) (bo
 func refusal(err error) *Failure {
 	var answered *smithyhttp.ResponseError
 
-	if !errors.As(err, &answered) || answered.HTTPStatusCode() == 0 || errors.Is(err, errAddress) {
+	if !errors.As(err, &answered) || answered.HTTPStatusCode() == 0 || errors.Is(err, ErrAddress) {
 		return &Failure{Code: classify(err)}
 	}
 

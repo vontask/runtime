@@ -7,6 +7,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"net/http"
+	"net/http/httptrace"
 	"path/filepath"
 	"runtime"
 	"sync"
@@ -20,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/protocol"
 )
 
 // staged returns how many files uploads have left in storage.
@@ -128,6 +130,79 @@ func TestPartsMayArriveTogetherAndTwice(t *testing.T) {
 
 	if versions := f.count("SELECT count(*) FROM asset_versions"); versions != 1 || f.audited(id, "transfer.completed") != 1 {
 		t.Fatalf("versions = %d", versions)
+	}
+}
+
+// TestDamagedPartLeavesConnectionReusable checks that a refused part does not make the next request on the same
+// connection look like a client that has left.
+func TestDamagedPartLeavesConnectionReusable(t *testing.T) {
+	f := newFixture(t)
+	content := generate(1, 64<<10)
+	id := f.upload(f.root, f.workspace.RootScopeID, "world.zip", digest(content), int64(len(content)))
+	damaged := bytes.Clone(content)
+	damaged[len(damaged)/2]++
+
+	client := &http.Client{Transport: &http.Transport{MaxConnsPerHost: 1, MaxIdleConnsPerHost: 1}}
+
+	t.Cleanup(client.CloseIdleConnections)
+
+	address := f.control.URL + "/api/v1" + f.prefix + "/transfers/" + id.String()
+
+	send := func(method string, body io.Reader) (int, string) {
+		t.Helper()
+
+		request, err := http.NewRequestWithContext(f.Context(), method, address+"/content?offset=0", body)
+		check(t, err)
+
+		if method == put {
+			request.ContentLength = int64(len(damaged))
+			request.Header.Set("Content-Type", "application/octet-stream")
+			request.Header.Set(protocol.HeaderDigest, protocol.FormatDigest(digest(content)))
+		}
+
+		f.root.Authorise(request)
+		response, err := client.Do(request)
+		check(t, err)
+
+		defer response.Body.Close()
+
+		received, err := io.ReadAll(response.Body)
+		check(t, err)
+
+		return response.StatusCode, string(received)
+	}
+
+	status, body := send(put, bytes.NewReader(damaged))
+
+	if status != 422 || !bytes.Contains([]byte(body), []byte("part_mismatch")) {
+		t.Fatalf("a damaged part returned %d %s", status, body)
+	}
+
+	// Let any read deadline left by the refused request fire while the connection is watched before it is reused.
+	time.Sleep(100 * time.Millisecond)
+
+	reused := false
+	trace := &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) { reused = info.Reused }}
+	request, err := http.NewRequestWithContext(
+		httptrace.WithClientTrace(f.Context(), trace), get, address, nil,
+	)
+	check(t, err)
+	f.root.Authorise(request)
+
+	response, err := client.Do(request)
+	check(t, err)
+
+	defer response.Body.Close()
+
+	received, err := io.ReadAll(response.Body)
+	check(t, err)
+
+	if !reused {
+		t.Fatal("the connection was not reused")
+	}
+
+	if response.StatusCode != 200 || !bytes.Contains(received, []byte(id.String())) {
+		t.Fatalf("the next request returned %d %s", response.StatusCode, received)
 	}
 }
 

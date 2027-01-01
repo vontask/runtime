@@ -332,7 +332,31 @@ func (handler *Handler) ListRetainedData(
 		return
 	}
 
-	httpapi.Respond(w, r, http.StatusOK, generated.RetainedDataPage{Items: items, NextCursor: next})
+	page := generated.RetainedDataPage{Items: items, NextCursor: next}
+
+	// The data that relocations left behind is not paged and comes with the first page.
+	if params.Cursor == nil {
+		movedStatement := `
+			SELECT ` + movedColumns + `
+			FROM moved_data d JOIN instances i ON i.id = d.instance_id
+			WHERE d.workspace_id = $1 AND d.erased_at IS NULL AND ($2::uuid IS NULL OR d.agent_id = $2)
+				AND ` + access.Clause("i.application_id", "i.environment_id", 3) + `
+			ORDER BY d.created_at, d.id`
+
+		moved, err := collectRows(
+			ctx, handler.pool, scanMoved, "list moved data", movedStatement, workspaceID, params.AgentID, principal, roles,
+		)
+
+		if err != nil {
+			httpapi.Fail(w, r, err)
+
+			return
+		}
+
+		page.Moved = &moved
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, page)
 }
 
 func (handler *Handler) DeleteRetainedData(
@@ -340,7 +364,14 @@ func (handler *Handler) DeleteRetainedData(
 	r *http.Request,
 	workspaceID generated.WorkspaceID,
 	instanceID generated.InstancePath,
+	params generated.DeleteRetainedDataParams,
 ) {
+	if params.AgentID != nil || params.Placement != nil {
+		handler.deleteMovedData(w, r, workspaceID, instanceID, params)
+
+		return
+	}
+
 	ctx := r.Context()
 
 	var operation generated.Operation

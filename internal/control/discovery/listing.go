@@ -17,8 +17,8 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/protections"
 	"github.com/vontask/runtime/internal/control/secrets"
-	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/discovery"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/sensitive"
@@ -298,7 +298,7 @@ func (handler *Handler) reveal(
 	}
 
 	if file.hidden {
-		return body, sessions.Protected()
+		return body, fault.New(http.StatusForbidden, protections.CodeProtected, "This path is protected from you.")
 	}
 
 	if file.refusal != nil {
@@ -468,14 +468,14 @@ func findFiles(
 		instances = append(instances, file.spot.instance)
 	}
 
-	protected, err := sessions.ProtectedPaths(ctx, source, workspace, instances)
+	protected, err := protections.Binding(ctx, source, workspace, instances)
 
 	if err != nil {
 		return nil, err
 	}
 
 	for _, file := range files {
-		file.hidden = protected[file.spot.instance].Blocks(file.path, false)
+		_, file.hidden = protected[file.spot.instance].Match("", file.path)
 	}
 
 	return files, nil

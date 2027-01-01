@@ -173,6 +173,18 @@ func TestEventsAreStoredOnce(t *testing.T) {
 	if len(*found.Events) != 2 {
 		t.Fatalf("%d events were stored", len(*found.Events))
 	}
+	for _, stored := range *found.Events {
+		if stored.Procedure != nil {
+			t.Fatalf("a plain event carries procedure metadata: %+v", stored.Procedure)
+		}
+	}
+	if found.TakenVolumes != nil {
+		t.Fatalf("a plain operation carries taken volumes: %+v", found.TakenVolumes)
+	}
+	listed := call[generated.OperationPage](t, main, 200, http.MethodGet, "/operations", nil)
+	if len(listed.Items) != 1 || listed.Items[0].TakenVolumes != nil {
+		t.Fatalf("listed operation = %+v", listed.Items)
+	}
 }
 
 func TestAgentRestartKeepsItsIdentityAndIgnoresOldReports(t *testing.T) {

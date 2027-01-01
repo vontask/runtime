@@ -70,7 +70,7 @@ func (pass *pass) enlist(context.Context) error {
 	restarting := pass.rollout.kind == generated.DeploymentKindRestart
 
 	for _, item := range pass.items {
-		excluded := item.severed || (restarting && !item.running)
+		excluded := item.severed || item.heldBy || (restarting && !item.running)
 
 		if excluded && item.step != nil && item.step.state == "pending" {
 			item.step = nil
@@ -176,6 +176,10 @@ func (pass *pass) advance(ctx context.Context) error {
 			break
 		}
 
+		if item.heldBy {
+			continue
+		}
+
 		if item.agent == nil || !item.reachable || len(item.open) > 0 {
 			continue
 		}
@@ -184,6 +188,17 @@ func (pass *pass) advance(ctx context.Context) error {
 
 		if serving && down >= pass.rollout.allowance {
 			break
+		}
+
+		// The step waits for the move and then starts on the machine that has the instance.
+		moving, err := movingMigration(ctx, pass.tx, item.id)
+
+		if err != nil {
+			return err
+		}
+
+		if moving {
+			continue
 		}
 
 		problem, err := pass.begin(ctx, item)
@@ -221,7 +236,7 @@ func (pass *pass) advance(ctx context.Context) error {
 // begin queues one step. A restart needs nothing from the agent that the instance does not already hold.
 func (pass *pass) begin(ctx context.Context, item *replica) (*reason, error) {
 	if pass.rollout.kind == generated.DeploymentKindRestart {
-		return nil, pass.enqueue(item, protocol.KindRestart, nil, pass.rollout)
+		return nil, pass.enqueue(ctx, item, protocol.KindRestart, nil, pass.rollout)
 	}
 
 	return pass.start(ctx, item, pass.rollout.release, pass.rollout)
