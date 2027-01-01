@@ -460,6 +460,7 @@ func TestTakenNamesGetASuffix(t *testing.T) {
 
 	f.publish(t, f.root, object{
 		"scopeId": f.base, "kind": "variable", "path": "config.mail.password", "variable": object{"literal": "other"},
+		"credentials": object{"all": "allow"},
 	})
 	f.adopt(t, generated.LoopDirect)
 
@@ -484,7 +485,10 @@ func TestTakenNamesGetASuffix(t *testing.T) {
 func TestDedicatedFilesBecomeOneReference(t *testing.T) {
 	f := newFixture(t)
 
-	f.publish(t, f.root, file(f.app, "keys/server.key", "placeholder\n"))
+	placeholder := file(f.app, "keys/server.key", "placeholder\n")
+	placeholder["credentials"] = object{"all": "allow"}
+
+	f.publish(t, f.root, placeholder)
 	f.build(t)
 	f.adopt(t, generated.LoopDirect)
 
