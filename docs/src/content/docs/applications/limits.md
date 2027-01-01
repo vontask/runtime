@@ -29,7 +29,7 @@ Memory and disk are given in bytes, and 1 MiB is 1048576. The processor is given
 
 ## Choosing the values
 
-Observe the application under normal load first. `runtime instance usage <instance-id>` shows what it uses at the
+Observe the application under normal load first. `runtime instance usage <instance>` shows what it uses at the
 moment, and the dashboard shows the same beside the instance.
 
 - **Reserve what it normally needs.** If you reserve too little, a machine receives more applications than it can carry.

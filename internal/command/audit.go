@@ -129,6 +129,17 @@ var healths = view[client.AuditHealth]{
 	name: func(item client.AuditHealth) string { return strconv.FormatBool(item.Healthy) },
 }
 
+// readKey accepts the key as audit key prints it, either on its own or as the JSON that describes it.
+func readKey(content []byte) string {
+	var item client.AuditKey
+
+	if json.Unmarshal(content, &item) == nil && len(item.PublicKey) > 0 {
+		return encodeKey(item)
+	}
+
+	return string(content)
+}
+
 func encodeKey(item client.AuditKey) string {
 	return base64.StdEncoding.EncodeToString(item.PublicKey)
 }
@@ -535,7 +546,7 @@ func (cli *console) auditInspection() *cobra.Command {
 	cmd := leaf("verify-file <file>", "Verify an export without a server.", 1,
 		func(_ context.Context, arguments []string) error {
 			if key == "" {
-				return usage("Name the public key with --key-file. Get it with audit key --output name.")
+				return usage("Name the public key with --key-file. Save the output of audit key, with --output name or json.")
 			}
 
 			content, err := cli.source(key)
@@ -544,7 +555,7 @@ func (cli *console) auditInspection() *cobra.Command {
 				return err
 			}
 
-			public, err := ledger.Parse(string(content))
+			public, err := ledger.Parse(readKey(content))
 
 			if err != nil {
 				return usage(err.Error())

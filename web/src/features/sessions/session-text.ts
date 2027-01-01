@@ -148,7 +148,7 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
     },
     transfer_ended: {
         title: "The transfer has already ended",
-        detail: "It finished, or somebody cancelled it.",
+        detail: "It finished or failed, or somebody cancelled it. The Transfers page shows which.",
     },
     transfer_limit: {
         title: "Too many transfers are under way",

@@ -74,7 +74,7 @@ func reset(ctx context.Context, arguments []string) error {
 		return err
 	}
 
-	fmt.Fprintf(os.Stderr, "Enter this code at /sign-in or with runtime account recover before %s:\n",
+	fmt.Fprintf(os.Stderr, "Enter this code at /-/reset or with runtime account recover before %s:\n",
 		issued.ExpiresAt.Format(time.RFC3339))
 	fmt.Println(issued.Code)
 

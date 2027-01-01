@@ -345,16 +345,17 @@ func (cli *console) instances() *cobra.Command {
 	label := cli.labelling(&app, &env)
 	metrics := cli.instanceMetrics(&app, &env)
 	guarded := cli.instanceProtection(&app, &env)
+	used := cli.instanceUsage(&app, &env)
 
 	for _, cmd := range []*cobra.Command{
-		list, get, label, start, stop, restart, reinstall, reload, crashed, metrics, guarded,
+		list, get, label, start, stop, restart, reinstall, reload, crashed, metrics, guarded, used,
 	} {
 		cmd.Flags().StringVar(&app, "app", "", "only instances of this application")
 		cmd.Flags().StringVar(&env, "env", "", "only instances in this environment")
 	}
 
 	return group("instance", "Inspect and control instances.", list, get, label, start, stop, restart, reinstall,
-		reload, crashed, metrics, guarded, cli.instanceUsage())
+		reload, crashed, metrics, guarded, used)
 }
 
 func (cli *console) labelling(app, env *string) *cobra.Command {
@@ -582,11 +583,18 @@ func (cli *console) agents() *cobra.Command {
 			return api.RevokeAgent(ctx, space, found)
 		})
 
-	return group("agent", "Manage agents.", list, get, update, revoke,
-		cli.usageReport("agent", "Show what an agent's machine uses now.",
-			func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
-				return api.GetAgentUsage(ctx, space, found)
-			}))
+	used := shown(cli, "usage <agent>", "Show what an agent's machine uses now.", 1, usageShape,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, found, err := named(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.GetAgentUsage(ctx, space, found)
+		})
+
+	return group("agent", "Manage agents.", list, get, update, revoke, used)
 }
 
 func (cli *console) enrolments() *cobra.Command {

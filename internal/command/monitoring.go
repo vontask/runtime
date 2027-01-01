@@ -36,13 +36,19 @@ var monitoringMembers = view[client.MonitoringMember]{
 }
 
 // instanceUsage reports an instance's current use and history, or follows its live measurements.
-func (cli *console) instanceUsage() *cobra.Command {
+func (cli *console) instanceUsage(app, env *string) *cobra.Command {
 	var from, to, bucket, aggregate string
 	var history, follow bool
 
-	cmd := leaf("usage <instance-id>", "Show what an instance uses now, its history, or follow it live.", 1,
+	cmd := leaf("usage <instance>", "Show what an instance uses now, its history, or follow it live.", 1,
 		func(ctx context.Context, arguments []string) error {
-			api, space, found, err := cli.located(ctx, arguments[0])
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return err
+			}
+
+			found, err := cli.instance(ctx, space, arguments[0], *app, *env)
 
 			if err != nil {
 				return err

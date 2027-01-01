@@ -53,6 +53,23 @@ var parcels = view[client.WebhookDelivery]{
 	name: func(item client.WebhookDelivery) string { return item.ID.String() },
 }
 
+// webhook resolves a webhook by its ID or name.
+func (cli *console) webhook(ctx context.Context, reference string) (*client.Client, uuid.UUID, uuid.UUID, error) {
+	api, space, err := cli.scoped(ctx)
+
+	if err != nil {
+		return nil, uuid.Nil, uuid.Nil, err
+	}
+
+	found, err := lookup("webhook", reference, func(*int, *string) (*http.Response, error) {
+		return api.ListWebhooks(ctx, space)
+	},
+		func(item client.Webhook) uuid.UUID { return item.ID },
+		func(item client.Webhook) string { return item.Name })
+
+	return api, space, found, err
+}
+
 func (cli *console) webhooks() *cobra.Command {
 	list := listed(cli, "list", "List the endpoints that are told about events.", 0, webhooks,
 		func(ctx context.Context, _ []string) (pager, error) {
@@ -67,9 +84,9 @@ func (cli *console) webhooks() *cobra.Command {
 			}, nil
 		})
 
-	get := shown(cli, "get <webhook-id>", "Show a webhook and the state of its delivery.", 1, webhooks,
+	get := shown(cli, "get <webhook>", "Show a webhook and the state of its delivery.", 1, webhooks,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
-			api, space, found, err := cli.located(ctx, arguments[0])
+			api, space, found, err := cli.webhook(ctx, arguments[0])
 
 			if err != nil {
 				return nil, err
@@ -78,9 +95,9 @@ func (cli *console) webhooks() *cobra.Command {
 			return api.GetWebhook(ctx, space, found)
 		})
 
-	remove := removal("delete <webhook-id>", "Stop sending to a webhook and delete its history.", 1,
+	remove := removal("delete <webhook>", "Stop sending to a webhook and delete its history.", 1,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
-			api, space, found, err := cli.located(ctx, arguments[0])
+			api, space, found, err := cli.webhook(ctx, arguments[0])
 
 			if err != nil {
 				return nil, err
@@ -142,7 +159,7 @@ func (cli *console) webhookUpdate() *cobra.Command {
 
 	var cmd *cobra.Command
 
-	cmd = shown(cli, "update <webhook-id>", "Rename, enable, or disable a webhook, or choose its events.", 1, webhooks,
+	cmd = shown(cli, "update <webhook>", "Rename, enable, or disable a webhook, or choose its events.", 1, webhooks,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			body := client.WebhookUpdate{
 				Name:    changed(cmd, "name", &name),
@@ -154,7 +171,7 @@ func (cli *console) webhookUpdate() *cobra.Command {
 				return nil, usage("Give at least one property to change.")
 			}
 
-			api, space, found, err := cli.located(ctx, arguments[0])
+			api, space, found, err := cli.webhook(ctx, arguments[0])
 
 			if err != nil {
 				return nil, err
@@ -175,7 +192,7 @@ func (cli *console) webhookRotate() *cobra.Command {
 
 	var cmd *cobra.Command
 
-	cmd = shown(cli, "rotate-secret <webhook-id>", "Replace the signing secret and print the new one.", 1, signers,
+	cmd = shown(cli, "rotate-secret <webhook>", "Replace the signing secret and print the new one.", 1, signers,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			var body client.WebhookRotation
 
@@ -187,7 +204,7 @@ func (cli *console) webhookRotate() *cobra.Command {
 				body.OverlapMinutes = new(int(overlap / time.Minute))
 			}
 
-			api, space, found, err := cli.located(ctx, arguments[0])
+			api, space, found, err := cli.webhook(ctx, arguments[0])
 
 			if err != nil {
 				return nil, err
@@ -204,9 +221,9 @@ func (cli *console) webhookRotate() *cobra.Command {
 func (cli *console) webhookDeliveries() *cobra.Command {
 	var state string
 
-	cmd := listed(cli, "deliveries <webhook-id>", "List the messages of the last week, newest first.", 1, parcels,
+	cmd := listed(cli, "deliveries <webhook>", "List the messages of the last week, newest first.", 1, parcels,
 		func(ctx context.Context, arguments []string) (pager, error) {
-			api, space, found, err := cli.located(ctx, arguments[0])
+			api, space, found, err := cli.webhook(ctx, arguments[0])
 
 			if err != nil {
 				return nil, err
@@ -229,7 +246,7 @@ func (cli *console) webhookDeliveries() *cobra.Command {
 }
 
 func (cli *console) webhookRetry() *cobra.Command {
-	return removal("retry <webhook-id> <delivery-id>", "Send a message again as soon as possible.", 2,
+	return removal("retry <webhook> <delivery-id>", "Send a message again as soon as possible.", 2,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			chosen, err := identifier(arguments[1])
 
@@ -237,7 +254,7 @@ func (cli *console) webhookRetry() *cobra.Command {
 				return nil, err
 			}
 
-			api, space, found, err := cli.located(ctx, arguments[0])
+			api, space, found, err := cli.webhook(ctx, arguments[0])
 
 			if err != nil {
 				return nil, err
@@ -272,24 +289,6 @@ func usageRow(item client.Usage) []string {
 		measured(item.MemoryBytes), optional(item.MemoryTotalBytes), measured(item.DiskBytes),
 		optional(item.DiskTotalBytes), measured(item.ReceivedBytesPerSecond), measured(item.SentBytesPerSecond),
 	}
-}
-
-// usageReport builds a command that prints what a machine uses now. The history is in the JSON output.
-func (cli *console) usageReport(
-	kind string,
-	short string,
-	send func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error),
-) *cobra.Command {
-	return shown(cli, "usage <"+kind+"-id>", short, 1, usageShape,
-		func(ctx context.Context, arguments []string) (*http.Response, error) {
-			api, space, found, err := cli.located(ctx, arguments[0])
-
-			if err != nil {
-				return nil, err
-			}
-
-			return send(ctx, api, space, found)
-		})
 }
 
 // measured keeps a value that nothing measured apart from zero.

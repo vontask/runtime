@@ -314,10 +314,24 @@ func ended(transfer *Transfer) error {
 	}
 
 	details := map[string]any{"state": transfer.State}
+	message := "The transfer has already ended."
 
 	if transfer.Code != nil {
 		details["code"] = *transfer.Code
+		message = explainEnd(*transfer.Code)
 	}
 
-	return fault.Conflict("transfer_ended", "The transfer has already ended.").Detailed(details)
+	return fault.Conflict("transfer_ended", message).Detailed(details)
+}
+
+// explainEnd says why a transfer ended. The code stays in the details for programs.
+func explainEnd(code string) string {
+	switch code {
+	case "file_not_found":
+		return "The transfer ended because the file or its directory does not exist on the instance."
+	case "instance_moved":
+		return "The transfer ended because the instance moved to another machine."
+	default:
+		return "The transfer ended with " + code + "."
+	}
 }

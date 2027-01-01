@@ -538,8 +538,14 @@ func explainUnmet(unmet []generated.Requirement) string {
 		return "Somebody who did not approve this must carry it out."
 	}
 
+	noun := "approvals"
+
+	if requirement.Approvals == 1 {
+		noun = "approval"
+	}
+
 	return fmt.Sprintf(
-		"This needs %d approval(s) that count and has %d.", requirement.Approvals, requirement.Received,
+		"This needs %d %s that count and has %d.", requirement.Approvals, noun, requirement.Received,
 	)
 }
 
