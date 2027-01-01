@@ -13274,6 +13274,7 @@ components:
         managed: {$ref: '#/components/schemas/ManagedFlag'}
     FileJob:
       type: object
+      x-bounded: At most 100 paths.
       required: [id, instanceId, applicationId, environmentId, agentId, action, state, cancelling, connected, replace, managed, concealed, items, bytes, changed, skipped, partial, author, createdAt, expiresAt]
       properties:
         id: {type: string, format: uuid, description: 'Also names the change in the audit log, as `sessionId`.'}
