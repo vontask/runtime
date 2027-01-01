@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -663,5 +664,182 @@ func TestActivationCircuitOpensAndRetryCloses(t *testing.T) {
 
 	if running.State != "active" || running.CircuitUntil != nil {
 		t.Fatalf("retry did not restore dispatch: %+v", running)
+	}
+}
+
+// TestActivationFrameAddressAndPlacementState covers the frame contract: the running version digest addresses its
+// files, approved permissions are the ones reported, and workspace members see when extensions are switched off.
+func TestActivationFrameAddressAndPlacementState(t *testing.T) {
+	control := extensionTestStart(t)
+	root := control.Setup(t)
+	workspace, prefix := controltest.Tenant(t, root, "main")
+
+	first := pluginManifest("acme/frame", "1.0.0")
+	first.Requests = &extension.Requests{
+		Permissions: []string{"instance.read"}, Storage: &extension.StorageLimit{Bytes: 2048},
+	}
+	first.Dashboard = &extension.Dashboard{
+		Entry: "dashboard/index.html",
+		ExtensionPoints: []extension.ExtensionPoint{{
+			ID: "widget", Type: extension.PointWorkspaceOverview, Title: "Frame widget",
+			Entry: "dashboard/widget.html",
+		}},
+	}
+	firstContent := []byte("<!doctype html><p>first frame</p>")
+	firstArchive := buildExtensionArchive(t, first, map[string][]byte{
+		"dashboard/index.html":  []byte("<!doctype html>index one"),
+		"dashboard/widget.html": firstContent,
+	})
+	firstVersion := extensionInstallOK(t, root, firstArchive, true)
+
+	second := pluginManifest("acme/frame", "1.1.0")
+	second.Requests = &extension.Requests{
+		Permissions: []string{"instance.read", "config.write"}, Storage: &extension.StorageLimit{Bytes: 2048},
+	}
+	second.Dashboard = first.Dashboard
+	secondContent := []byte("<!doctype html><p>second frame</p>")
+	secondArchive := buildExtensionArchive(t, second, map[string][]byte{
+		"dashboard/index.html":  []byte("<!doctype html>index two"),
+		"dashboard/widget.html": secondContent,
+	})
+	secondVersion := extensionInstallOK(t, root, secondArchive, true)
+
+	member, memberID := addMember(t, control, root, prefix, "member")
+	succeed(t, root, http.StatusCreated, post, prefix+"/grants",
+		grant(memberID, "user", "viewer", workspace.RootScopeID, nil))
+
+	activation := createActivation(t, root, prefix, "acme/frame", "1.0.0")
+	activation = approvePendingApprovals(t, root, prefix, activation.ID)
+	activationPath := prefix + "/extensions/activations/" + activation.ID.String()
+
+	effective := func() generated.ExtensionActivationPage {
+		t.Helper()
+
+		return read[generated.ExtensionActivationPage](t, member,
+			prefix+"/extensions/activations?scopeId="+workspace.RootScopeID.String())
+	}
+
+	checkFrame := func(version generated.ExtensionPackageVersion, content []byte) {
+		t.Helper()
+
+		page := effective()
+
+		if !page.ExtensionsEnabled || len(page.Items) != 1 {
+			t.Fatalf("member activation page: %+v", page)
+		}
+
+		item := page.Items[0]
+
+		if item.Version != version.Version || item.Digest != version.Digest {
+			t.Fatalf("running version or digest = %s %s, want %s %s",
+				item.Version, item.Digest, version.Version, version.Digest)
+		}
+
+		if item.Manifest.Dashboard == nil || item.Manifest.Dashboard.ExtensionPoints == nil ||
+			len(*item.Manifest.Dashboard.ExtensionPoints) != 1 {
+			t.Fatalf("manifest dashboard: %+v", item.Manifest.Dashboard)
+		}
+
+		point := (*item.Manifest.Dashboard.ExtensionPoints)[0]
+		address := "/extensions/" + item.Digest + "/" + point.Entry
+
+		served, body := extensionFile(t, control, address, nil)
+
+		if served.Status != http.StatusOK || !bytes.Equal(body, content) {
+			t.Fatalf("frame file %s: %d %q", address, served.Status, body)
+		}
+
+		for name, wanted := range map[string]string{
+			"Access-Control-Allow-Origin": "*",
+			"X-Content-Type-Options":      "nosniff",
+			"Content-Type":                "text/html; charset=utf-8",
+		} {
+			if got := served.Header.Get(name); got != wanted {
+				t.Errorf("frame %s: %s = %q, want %q", address, name, got, wanted)
+			}
+		}
+
+		if policy := served.Header.Get("Content-Security-Policy"); !strings.Contains(policy,
+			"default-src 'none'") || !strings.Contains(policy,
+			"script-src "+control.URL+"/extensions/"+item.Digest+"/") ||
+			!strings.Contains(policy, "frame-ancestors "+control.URL) ||
+			!strings.Contains(policy, "sandbox allow-scripts") ||
+			!strings.Contains(policy, "connect-src 'none'") {
+			t.Errorf("frame %s security policy = %q", address, policy)
+		}
+	}
+
+	checkFrame(firstVersion, firstContent)
+
+	page := effective()
+
+	if !slices.Equal(page.Items[0].ApprovedPermissions, []string{"instance.read"}) {
+		t.Fatalf("approved permissions = %v", page.Items[0].ApprovedPermissions)
+	}
+
+	updatePath := activationPath + "/update"
+	succeed(t, root, http.StatusOK, post, updatePath, object{
+		"revision": activation.Revision, "version": "1.1.0",
+	})
+
+	activation = read[generated.ExtensionActivation](t, root, activationPath)
+
+	if activation.State != generated.ExtensionActivationStateUpdatePending {
+		t.Fatalf("update did not wait for approval: %+v", activation)
+	}
+
+	// While the update waits, the old version and its digest are still the running ones, and the pending permission
+	// is not reported as approved.
+	checkFrame(firstVersion, firstContent)
+
+	page = effective()
+
+	if !slices.Equal(page.Items[0].ApprovedPermissions, []string{"instance.read"}) {
+		t.Fatalf("pending update approved permissions = %v", page.Items[0].ApprovedPermissions)
+	}
+
+	activation = approvePendingApprovals(t, root, prefix, activation.ID)
+
+	if activation.Version != "1.1.0" {
+		t.Fatalf("approved update version = %s", activation.Version)
+	}
+
+	checkFrame(secondVersion, secondContent)
+
+	page = effective()
+
+	if !slices.Equal(page.Items[0].ApprovedPermissions, []string{"config.write", "instance.read"}) {
+		t.Fatalf("updated approved permissions = %v", page.Items[0].ApprovedPermissions)
+	}
+
+	succeed(t, root, http.StatusOK, post, activationPath+"/rollback", object{"revision": activation.Revision})
+
+	checkFrame(firstVersion, firstContent)
+
+	page = effective()
+
+	if !slices.Equal(page.Items[0].ApprovedPermissions, []string{"instance.read"}) {
+		t.Fatalf("rolled back approved permissions = %v", page.Items[0].ApprovedPermissions)
+	}
+
+	// Turning extensions off hides the state from administrators only; the member still learns it from the list,
+	// and the package file is no longer served.
+	state := read[generated.ExtensionState](t, root, "/extensions/state")
+	succeed(t, root, http.StatusOK, put, "/extensions/state", object{
+		"revision": state.Revision, "enabled": false,
+	})
+
+	page = effective()
+
+	if page.ExtensionsEnabled {
+		t.Fatalf("disabled extensions reported as enabled: %+v", page)
+	}
+
+	points := *page.Items[0].Manifest.Dashboard.ExtensionPoints
+	frameAddress := "/extensions/" + page.Items[0].Digest + "/" + points[0].Entry
+	served, _ := extensionFile(t, control, frameAddress, nil)
+
+	if served.Status != http.StatusNotFound {
+		t.Fatalf("disabled frame file %s: %d", frameAddress, served.Status)
 	}
 }

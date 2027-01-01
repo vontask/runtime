@@ -15835,13 +15835,14 @@ components:
     ExtensionActivation:
       type: object
       x-bounded: The manifest of the running version and its non-secret settings fit the manifest limits.
-      required: [id, scopeId, packageId, version, versionId, state, settings, revision, failureCount, manifest, pendingApprovals, createdAt, updatedAt]
+      required: [id, scopeId, packageId, version, versionId, digest, state, settings, revision, failureCount, manifest, approvedPermissions, pendingApprovals, createdAt, updatedAt]
       properties:
         id: {type: string, format: uuid}
         scopeId: {type: string, format: uuid}
         packageId: {type: string}
         version: {type: string, description: The running package version.}
         versionId: {type: string, format: uuid}
+        digest: {type: string, description: 'The digest of the running package version, for addressing its files.'}
         previousVersion: {type: string, description: The version a rollback would return to unless another is named.}
         previousVersionId: {type: string, format: uuid}
         pendingVersion: {type: string, description: The requested version waiting in update_pending.}
@@ -15853,16 +15854,18 @@ components:
         circuitUntil: {type: string, format: date-time}
         degradedReason: {type: string}
         manifest: {$ref: '#/components/schemas/ExtensionManifest'}
+        approvedPermissions: {type: array, items: {type: string}, description: Runtime permissions approved for the running version.}
         pendingApprovals: {type: integer, minimum: 0, description: Requests waiting for a person's decision.}
         createdBy: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
     ExtensionActivationPage:
       type: object
-      required: [items]
+      required: [items, extensionsEnabled]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/ExtensionActivation'}}
         nextCursor: {type: string}
+        extensionsEnabled: {type: boolean, description: 'Whether extensions are effectively enabled for this server, so workspace members can avoid loading plugin frames while they are off.'}
     ExtensionActivationCreate:
       type: object
       required: [packageId]
