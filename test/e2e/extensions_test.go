@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/extension"
 )
 
@@ -858,8 +859,62 @@ func TestExtensions(t *testing.T) {
 		t.Fatalf("storage did not survive rollback: %d %v", listStatus, listed)
 	}
 
+	// A restored database brings back packages, activations and plugin storage changed after the copy.
+	const copyName = "update_20270102000000"
+
+	kill(stack.server)
+
+	recovery, err := database.NewRecovery(databaseURL)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := recovery.Copy(stack.ctx, copyName); err != nil {
+		t.Fatalf("copy database: %v", err)
+	}
+
+	stack.serve()
+	session.must(http.MethodDelete,
+		"/workspaces/"+workspace+"/extensions/activations/"+notesID+"?revision="+numberText(rolled.number("revision"))+"&deleteStorage=true",
+		nil, http.StatusNoContent)
+	session.must(http.MethodDelete, "/extensions/packages/examples%2Fmaintenance-notes/versions/"+upgraded.text("version")+"?deleteStorage=true", nil, http.StatusNoContent)
+	session.must(http.MethodDelete, "/extensions/packages/examples%2Fmaintenance-notes/versions/"+notes.text("version")+"?deleteStorage=true", nil, http.StatusNoContent)
+
+	if stored := stack.psql("SELECT count(*) FROM extension_storage WHERE package_id = 'examples/maintenance-notes'"); stored != "0" {
+		t.Fatalf("storage before restore = %s, want 0", stored)
+	}
+
+	kill(stack.server)
+
+	if err := recovery.Restore(stack.ctx, copyName); err != nil {
+		t.Fatalf("restore database: %v", err)
+	}
+
+	stack.serve()
+
+	if status, _, _ := session.public("/extensions/"+notes.text("digest")+"/dashboard/panel.html", nil); status != http.StatusOK {
+		t.Fatalf("package file after restore: %d", status)
+	}
+
+	status, reply, body = session.callBackend(t, workspace, notesID, "GET /notes", nil)
+
+	if status != http.StatusOK {
+		t.Fatalf("notes after restore: %d %s", status, body)
+	}
+
+	if listStatus, listed := backendBody(t, reply); listStatus != http.StatusOK || listed.number("count") != 1 {
+		t.Fatalf("storage did not survive restore: %d %v", listStatus, listed)
+	}
+
+	restored := session.must(http.MethodGet, "/workspaces/"+workspace+"/extensions/activations/"+notesID, nil, http.StatusOK)
+
+	if restored.text("state") != "active" || restored.text("version") != "1.0.0" {
+		t.Fatalf("activation after restore: %v", restored)
+	}
+
 	disabled := session.must(http.MethodPatch, "/workspaces/"+workspace+"/extensions/activations/"+notesID,
-		map[string]any{"revision": rolled.number("revision"), "state": "disabled"}, http.StatusOK)
+		map[string]any{"revision": restored.number("revision"), "state": "disabled"}, http.StatusOK)
 
 	if disabled.text("state") != "disabled" {
 		t.Fatalf("deactivated activation: %v", disabled)
