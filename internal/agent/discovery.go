@@ -89,10 +89,10 @@ type seeker struct {
 	// settling holds the files for adoption that the last look found.
 	settling map[string]signature
 
-	// resume, glance, and calm are readings of Clock.Elapsed before which nothing is retried, looked at, or searched
+	// resume, peek, and calm are readings of Clock.Elapsed before which nothing is retried, looked at, or searched
 	// because of a new file.
 	resume time.Duration
-	glance time.Duration
+	peek time.Duration
 	calm   time.Duration
 
 	delay *backoff
@@ -231,7 +231,7 @@ func (agent *Agent) consider(ctx context.Context, item *instance, seekers map[st
 	age := agent.clock.Now().Sub(current.record.At)
 
 	if scene.key == current.record.Key && age >= 0 && age < rediscovery {
-		appeared, err := agent.glance(ctx, scene, current)
+		appeared, err := agent.peek(ctx, scene, current)
 
 		if err != nil || !appeared {
 			return err
@@ -377,12 +377,12 @@ func (scene *scene) yield() error {
 	return nil
 }
 
-// glance reports whether files for adoption have appeared or changed since the last search, and stayed the same between
+// peek reports whether files for adoption have appeared or changed since the last search, and stayed the same between
 // two looks. It reads no content and only enters folders that could hold such files.
-func (agent *Agent) glance(ctx context.Context, scene *scene, current *seeker) (bool, error) {
+func (agent *Agent) peek(ctx context.Context, scene *scene, current *seeker) (bool, error) {
 	began := agent.clock.Elapsed()
 
-	if !scene.rules.Adopts() || began < current.glance {
+	if !scene.rules.Adopts() || began < current.peek {
 		return false, nil
 	}
 
@@ -415,7 +415,7 @@ func (agent *Agent) glance(ctx context.Context, scene *scene, current *seeker) (
 	}
 
 	ended := agent.clock.Elapsed()
-	current.glance = ended + max(seeking, restraint*(ended-began))
+	current.peek = ended + max(seeking, restraint*(ended-began))
 	earlier := current.settling
 	current.settling = seen
 
@@ -455,7 +455,7 @@ func (agent *Agent) explore(ctx context.Context, scene *scene, current *seeker) 
 
 	result.inventory.At = at
 
-	if err := agent.disclose(ctx, result.inventory); err != nil {
+	if err := agent.tender(ctx, result.inventory); err != nil {
 		return err
 	}
 
@@ -477,8 +477,8 @@ func (agent *Agent) explore(ctx context.Context, scene *scene, current *seeker) 
 	return writeRecord(agent.memoir(scene.item.id), current.record)
 }
 
-// disclose delivers an inventory. One that the control plane refuses is not sent again before something changes.
-func (agent *Agent) disclose(ctx context.Context, inventory protocol.Inventory) error {
+// tender delivers an inventory. One that the control plane refuses is not sent again before something changes.
+func (agent *Agent) tender(ctx context.Context, inventory protocol.Inventory) error {
 	delay := newBackoff()
 
 	for attempt := 1; ; attempt++ {

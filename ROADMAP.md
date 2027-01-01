@@ -191,10 +191,9 @@ with the CLI, without either using an undocumented endpoint.
 - [x] A broken audit chain restarted under review, with the break kept visible
 - [x] Audit sealing that continues after a database restore or master key change
 - [x] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
-- [ ] **Partial:** Signed policy bundles retained by agents, with freshness limits. The server builds, renews, signs,
-  and serves them. Agents do not read them yet
+- [x] Signed policy bundles retained by agents, with freshness limits
 - [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
-- [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
+- [x] Optional escalation, quarantine, or shutdown after prolonged noncompliance. Quarantine needs the Docker provider
 - [x] Audit delivery to HTTPS endpoints, and to a file or standard output for log collectors
 - [x] Audit delivery to S3-compatible buckets, to Splunk HTTP Event Collectors, and as ECS documents. Verified against an
       S3-compatible test server and a simulated collector, not against Amazon S3 or Splunk
@@ -283,30 +282,30 @@ placed using only public interfaces.
 ## 13. Loop and discovery
 
 - [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. The
-  policies, their combination, their management through the API and CLI, and what the control plane does with a reported
-  change work. The dashboard lists them but cannot create or edit them, and agents do not act on them yet
-- [ ] **Partial:** Baselines and change detection on the agent. The deployment engine finds changed files, compares them
-  with their baseline, and restores them with a backup. The agent does not call it yet
+  policies, their combination, their management through the API and CLI, what the control plane does with a reported
+  change, and the drift actions of agents work. The dashboard lists policies but cannot create or edit them yet
+- [x] Baselines and change detection on the agent, with restoration that backs up the live file first
 - [x] Inbound application of published configuration without a restart
 - [ ] **Partial:** Live edits returned as scoped patches with provenance. The control plane accepts observations and
-  publishes or proposes them as patches that keep inheritance. Agents do not send observations yet
+  publishes or proposes them as patches that keep inheritance, and agents send observations. Both sides are tested
+  separately, not together
 - [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
-  and secrets are withheld. The control plane examines what it receives once more. Agents send nothing yet
+  and secrets are withheld. The control plane examines what it receives once more. Both sides are tested separately, not
+  together
 - [ ] **Partial:** Ownership when several instances edit one resource. Equal edits count once and different ones are a
-  conflict, but agents report none yet
+  conflict. This is tested without real agents
 - [ ] **Partial:** Conflict, churn, oscillation, and destructive-change protection. All of it works in the control plane
-  and suspends live application as well. Agents do not report changes or losses yet
+  and suspends live application as well. This is tested without real agents
 - [ ] **Partial:** Observable decisions and deferred changes. The API, CLI, MCP server, events, and metrics show them and
   people can decide. The dashboard does not yet
 - [ ] **Partial:** Discovery of unmanaged files with metadata, limits, and sensitive-file detection. The search, intake,
-  storage, API, CLI, and MCP tools work. Agents do not fetch their policy bundles yet, so none searches outside tests,
-  and the dashboard has no page for it
+  storage, API, CLI, and MCP tools work, and agents search as their policy bundle asks. The dashboard has no page for it
 - [ ] **Partial:** Reviewed adoption of discovered files. An import creates a draft for an application, a group, or the
   workspace, and a release resolves it. A binary is requested for asset storage first. Files with credentials are
-  refused, and agents do not send binaries before they fetch their policy bundles
+  refused. The whole path has not run with a real agent yet
 - [ ] Automatic adoption of new files where policy asks for it
-- [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works and policy bundles ask for it, but
-  agents do not act on bundles yet. The import of a discovered file requests an upload, and no Loop change does
+- [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works, agents offer the files that their
+  policy bundle asks for, and the import of a discovered file requests an upload. No Loop change does
 - [ ] Adoption of detected credentials as secrets, with references left in the configuration
 
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or

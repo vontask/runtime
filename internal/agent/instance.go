@@ -89,6 +89,9 @@ type settlement struct {
 
 	// Halted says why the agent itself has stopped the application.
 	Halted string `json:"halted,omitempty"`
+
+	// Lapse is what policy did because current policy or space for evidence was lacking. It outlives operations.
+	Lapse lapse `json:"lapse,omitzero"`
 }
 
 func (settled settlement) conclude() settlement {
@@ -121,6 +124,16 @@ type instance struct {
 	// they were moved back here for a removal. Both are guarded by mutex.
 	supplier Supplier
 	vacated  bool
+
+	// watch is what is known about live changes, or nil before the first look. Only the holder of busy may use it.
+	watch *watch
+
+	// unwatched is true once nothing about live changes is left, unsent while the control plane lacks something, and
+	// differing counts the changes in place. glance is the reading of Clock.Elapsed before which no look is due.
+	unwatched atomic.Bool
+	unsent    atomic.Bool
+	differing atomic.Int64
+	glance    atomic.Int64
 
 	// trip runs before the record is written.
 	trip func(step string) error
@@ -256,11 +269,13 @@ func (item *instance) describe() protocol.Instance {
 	observed := item.observed
 	absent := item.settled.Absence != (absence{}) && observed.running()
 
+	quarantined := item.settled.Lapse.Quarantined
+
 	described := protocol.Instance{
 		ID:        item.id,
 		Placement: item.settled.Placement,
 		State:     observed.State,
-		Ready:     observed.running() && observed.Process == item.ready && !absent,
+		Ready:     observed.running() && observed.Process == item.ready && !absent && !quarantined,
 		ReleaseID: item.release,
 		Message:   observed.Message,
 		StartedAt: observed.Started,
@@ -280,12 +295,20 @@ func (item *instance) describe() protocol.Instance {
 		described.Message = "Traffic has not been returned to this instance."
 	}
 
+	if quarantined {
+		described.Message = "The agent has lacked current policy or space for evidence, so policy withdrew the ports."
+	}
+
 	if item.settled.Halted != "" && !observed.running() {
 		described.State = protocol.StateFailed
 		described.Message = "The application crashed more often than its crash policy allows and stays stopped."
 
 		if item.settled.Halted == haltStorage {
 			described.Message = "The application was stopped because the instance stores more than its workload allows."
+		}
+
+		if item.settled.Halted == haltPolicy {
+			described.Message = "Policy stopped the application because the agent lacked current policy or space for evidence."
 		}
 	}
 
@@ -806,6 +829,8 @@ func (agent *Agent) advance(ctx context.Context, item *instance, engine *deploy.
 		return err
 	}
 
+	agent.preserve(item, engine)
+
 	record := protocol.Record{Action: protocol.ActionPromote, InstanceID: item.id, ReleaseID: incoming.Release}
 
 	err = agent.witness(record, codePromote, func() error {
@@ -926,7 +951,11 @@ func (agent *Agent) resume(ctx context.Context, item *instance, engine *deploy.E
 			return err
 		}
 
-		return provider.Start(ctx, item.id)
+		if err := provider.Start(ctx, item.id); err != nil {
+			return err
+		}
+
+		return agent.enclose(ctx, item, provider)
 	})
 }
 
@@ -997,6 +1026,11 @@ func (agent *Agent) retire(item *instance, name string) error {
 		if err := agent.purge(item); err != nil {
 			return fmt.Errorf("erase secrets: %w", err)
 		}
+	}
+
+	// Captured changes hold configuration, which has no use once the instance is gone.
+	if err := agent.ignore(item); err != nil {
+		return fmt.Errorf("erase captured changes: %w", err)
 	}
 
 	if err := agent.trip("instance:retire"); err != nil {

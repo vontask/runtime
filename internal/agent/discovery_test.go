@@ -292,7 +292,7 @@ func TestInventoryStaysWithinItsBounds(t *testing.T) {
 
 	latest, files := r.inventory(0)
 	encoded, _ := json.Marshal(latest)
-	if len(encoded) > heaviest || len(files) != 60 || !latest.Complete || latest.Limit != discovery.LimitContent {
+	if len(encoded) > bulkiest || len(files) != 60 || !latest.Complete || latest.Limit != discovery.LimitContent {
 		t.Fatalf("%d bytes, %d files, limit %q", len(encoded), len(files), latest.Limit)
 	}
 	if len(latest.Folders) != 1 || latest.Folders[0].Path != "texts" || latest.Folders[0].Files != 60 {

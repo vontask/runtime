@@ -1,15 +1,16 @@
 ---
 title: Loop
 description: Keeping live files on an instance and published configuration in agreement, with clear ownership and safeguards.
-status: planned
+status: experimental
 ---
 
 Runtime publishes configuration to an instance when a release is deployed. People and applications also change files
-directly on a running instance. Loop would watch those live changes, notice where they differ from what was published,
-and bring the two back into agreement according to a policy that the owner chooses.
+directly on a running instance. Loop watches those live changes, notices where they differ from what was published, and
+brings the two back into agreement according to a policy that the owner chooses.
 
-None of Loop works yet. The capabilities in this section are planned, and the pages below only explain what each part is
-for. There is no procedure to follow and no example to run.
+The part that runs on the machine works: under a policy, the agent detects changes to managed files and tolerates them,
+reports them, or restores the published content, also while it has no connection. Returning a live change to the
+published configuration is planned, as are the safeguards and discovery.
 
 ## What Loop is planned to do
 

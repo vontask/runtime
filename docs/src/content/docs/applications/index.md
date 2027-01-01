@@ -21,7 +21,8 @@ instance: what it is allowed to use, how it is reached, and how you look inside 
   compression, and extraction, and records changes made directly on a running instance. Uploads and downloads resume
   after an interruption and are verified over the relay.
 
-File changes made directly on a running instance are recorded but are not yet governed by Loop, which is planned. Native
+File changes made directly on a running instance can be tolerated or restored by a
+[Loop policy](/docs/runtime/loop/policies), but cannot be returned to the published configuration yet. Native
 instances still count disk use rather than enforcing exact filesystem quotas, and isolation suited to tenants who do not
 trust each other is not complete.
 

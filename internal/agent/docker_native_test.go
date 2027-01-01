@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -449,5 +450,59 @@ func TestDockerPullsFromAPrivateRegistryAndCleansUp(t *testing.T) {
 	}
 	if removed := curate(nil); len(removed) != 0 {
 		t.Errorf("removed %v, which somebody else tagged", removed)
+	}
+}
+
+// Quarantine withdraws the ports of a running application, which keeps running, and readmission returns them.
+func TestDockerQuarantineWithdrawsPorts(t *testing.T) {
+	s := newSite(t)
+	succeed(t, s.run("o1", protocol.KindDeploy, s.script("r1", "echo up >/data/index.html; exec httpd -f -p 8080 -h /data", func(workload *release.Workload) {
+		workload.Ports = []release.Port{{Name: "web", Container: 8080}}
+	})))
+	before := s.inspect()
+	address := ""
+	for _, bindings := range before.NetworkSettings.Ports {
+		for _, binding := range bindings {
+			address = net.JoinHostPort("127.0.0.1", binding.HostPort)
+		}
+	}
+	reachable := func() bool {
+		client := http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
+		response, err := client.Get("http://" + address)
+		if err != nil {
+			return false
+		}
+		defer response.Body.Close()
+
+		return response.StatusCode == http.StatusOK
+	}
+	s.wait("the port answers", reachable)
+	for range 2 {
+		if err := s.docker.Quarantine(t.Context(), s.instance); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if reachable() {
+		t.Fatal("a quarantined instance answers")
+	}
+	for range 2 {
+		if err := s.docker.Readmit(t.Context(), s.instance); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.wait("the port answers again", reachable)
+	if after := s.inspect(); after.ID != before.ID || after.State.StartedAt != before.State.StartedAt {
+		t.Fatal("the application was restarted")
+	}
+
+	// A stopped application is neither withdrawn nor started.
+	if err := s.docker.Stop(t.Context(), s.instance); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(s.docker.Quarantine(t.Context(), s.instance), s.docker.Readmit(t.Context(), s.instance)); err != nil {
+		t.Fatal(err)
+	}
+	if s.inspect().State.Running {
+		t.Fatal("readmission started the application")
 	}
 }

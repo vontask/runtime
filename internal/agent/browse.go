@@ -487,9 +487,18 @@ func (agent *Agent) occupy(ctx context.Context, item *instance, session protocol
 		}
 	}
 
+	owned := session.Managed && change.request.Volume == ""
+	attribute := func() {}
+
+	if owned {
+		attribute = agent.attribute(item, session.ID, change.touched)
+	}
+
 	err = agent.witness(record, "file_change_failed", change.commit)
 
-	if session.Managed && change.request.Volume == "" {
+	attribute()
+
+	if owned {
 		agent.compare(item)
 	}
 

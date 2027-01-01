@@ -37,6 +37,13 @@ func (r *rig) down(down bool) {
 
 func (r *rig) pass(duration time.Duration) {
 	limit := r.clock.Elapsed() + duration
+	step, patience := r.step, r.patience
+
+	defer func() { r.step, r.patience = step, patience }()
+
+	if step == 0 && duration > 2*time.Minute {
+		r.step, r.patience = time.Second, 2*time.Minute
+	}
 	r.until("time passes", func() bool { return r.clock.Elapsed() >= limit })
 }
 
@@ -356,7 +363,7 @@ func TestOperationIsRefusedWhenItCannotBeAnnounced(t *testing.T) {
 	}
 }
 
-// A long outage ends with evidence, then results, then a report, and only then new work.
+// A long outage ends with policy, then evidence, then results, then a report, and only then new work.
 func TestReconnectionFollowsTheRequiredOrder(t *testing.T) {
 	r := newRig(t)
 	r.start()
@@ -382,7 +389,7 @@ func TestReconnectionFollowsTheRequiredOrder(t *testing.T) {
 	// The session channel is separate from every other request, so it may return at any point.
 	order = slices.DeleteFunc(order, func(name string) bool { return name == "sessions" })
 	first := func(name string) int { return slices.Index(order, name) }
-	if first("evidence") != 0 || first("results") < first("evidence") || first("reports") < first("results") || first("claims") < first("reports") {
+	if first("policies") != 0 || first("evidence") != 1 || first("results") < first("evidence") || first("reports") < first("results") || first("claims") < first("reports") {
 		t.Fatalf("order = %v", order)
 	}
 	trail := r.trail()

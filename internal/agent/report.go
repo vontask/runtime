@@ -67,10 +67,12 @@ func (agent *Agent) publish(ctx context.Context) error {
 		return err
 	}
 
+	reading := agent.tenure.read()
 	verdict, err := agent.client.Report(ctx, report)
 
 	if err == nil {
 		forget()
+		agent.reconcile(verdict.Policy, reading)
 	}
 
 	for _, fence := range verdict.Fenced {
@@ -99,6 +101,7 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 
 		Capabilities: []protocol.Capability{
 			protocol.CapabilityTransfers, protocol.CapabilityLive, protocol.CapabilityProtection,
+			protocol.CapabilityLoop,
 		},
 	}
 
@@ -264,6 +267,7 @@ func (agent *Agent) maintain(ctx context.Context) {
 
 	for {
 		agent.acknowledge()
+		agent.attest()
 
 		for _, item := range agent.snapshot() {
 			if ctx.Err() != nil {
@@ -348,6 +352,10 @@ func (agent *Agent) inspect(ctx context.Context, item *instance) {
 		}
 
 		return
+	}
+
+	if err := agent.comply(ctx, item); err != nil {
+		agent.logger.Error("Acting on noncompliance failed and will be retried.", "instance", item.id, "error", err)
 	}
 
 	if damaged {

@@ -28,8 +28,8 @@ const (
 
 	ration = 2 << 30
 
-	// heaviest bounds the encoded inventory, below what the control plane accepts for one request.
-	heaviest = 3 << 20
+	// bulkiest bounds the encoded inventory, below what the control plane accepts for one request.
+	bulkiest = 3 << 20
 
 	// overhead is more than an encoded file needs besides its path and content.
 	overhead = 256
@@ -163,12 +163,12 @@ func (result *findings) visit(ctx context.Context, found files.Found) error {
 		cost += overhead + 2*len(finding.Reference) + 2*len(strings.Join(finding.Key, "\",\""))
 	}
 
-	if result.size+cost > heaviest {
+	if result.size+cost > bulkiest {
 		return errLimited
 	}
 
 	// The file is listed all the same, so nothing is lost but the text.
-	if result.size+cost+content > heaviest {
+	if result.size+cost+content > bulkiest {
 		candidate.Content = nil
 		content = 0
 		result.curtailed = true
