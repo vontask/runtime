@@ -230,6 +230,16 @@ func TestExtensionPackagesFilesTombstonesAndDependencies(t *testing.T) {
 	content := buildExtensionArchive(t, pluginManifest("acme/status", "1.0.0"), map[string][]byte{
 		"dashboard/index.html": []byte("<!doctype html><script src=\"app.js\"></script>"),
 		"dashboard/app.js":     []byte("console.log('ok')"),
+		"dashboard/file.html": []byte(
+			"<!doctype html><script src=\"/extensions/x/attack.js\"></script>",
+		),
+		"dashboard/file.svg": []byte(
+			`<svg xmlns="http://www.w3.org/2000/svg"><script href="/extensions/x/attack.js"/></svg>`,
+		),
+		"dashboard/file.xml": []byte(`<?xml version="1.0"?><root/>`),
+		"dashboard/file.xhtml": []byte(
+			`<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body/></html>`,
+		),
 	})
 	digest := extension.ArchiveDigest(content)
 
@@ -265,7 +275,7 @@ func TestExtensionPackagesFilesTombstonesAndDependencies(t *testing.T) {
 	version := extensionInstallOK(t, root, content, true)
 
 	if version.State != generated.ExtensionPackageVersionStateInstalled || version.Digest != digest ||
-		version.FileCount != 3 || version.Manifest == nil || version.Manifest.ID != "acme/status" {
+		version.FileCount != 7 || version.Manifest == nil || version.Manifest.ID != "acme/status" {
 		t.Fatalf("installed version: %+v", version)
 	}
 
@@ -296,9 +306,13 @@ func TestExtensionPackagesFilesTombstonesAndDependencies(t *testing.T) {
 	}
 
 	for name, wanted := range map[string]string{
-		"Access-Control-Allow-Origin": "*",
-		"X-Content-Type-Options":      "nosniff",
-		"Content-Type":                "text/html; charset=utf-8",
+		"Access-Control-Allow-Origin":  "*",
+		"X-Content-Type-Options":       "nosniff",
+		"Content-Type":                 "text/html; charset=utf-8",
+		"Cross-Origin-Opener-Policy":   "same-origin",
+		"Cross-Origin-Resource-Policy": "cross-origin",
+		"X-DNS-Prefetch-Control":       "off",
+		"Connection-Allowlist":         `("` + control.URL + `/extensions/` + digest + `/*"); redirects=block; webrtc=block`,
 	} {
 		if got := served.Header.Get(name); got != wanted {
 			t.Errorf("%s = %q, want %q", name, got, wanted)
@@ -307,6 +321,10 @@ func TestExtensionPackagesFilesTombstonesAndDependencies(t *testing.T) {
 
 	if !strings.Contains(served.Header.Get("Cache-Control"), "immutable") {
 		t.Errorf("cache control %q", served.Header.Get("Cache-Control"))
+	}
+
+	if !strings.Contains(string(body), `/extensions/`+digest+`/__runtime_bootstrap.js`) {
+		t.Errorf("package HTML lacks the frame bootstrap: %s", body)
 	}
 
 	policy := served.Header.Get("Content-Security-Policy")
@@ -322,6 +340,39 @@ func TestExtensionPackagesFilesTombstonesAndDependencies(t *testing.T) {
 
 	if got := served.Header.Get("X-Frame-Options"); got != "" {
 		t.Errorf("X-Frame-Options on package file = %q", got)
+	}
+
+	documentHTML, _ := extensionFile(t, control, "/extensions/"+digest+"/dashboard/file.html",
+		http.Header{"Sec-Fetch-Dest": {"document"}})
+	objectSVG, _ := extensionFile(t, control, "/extensions/"+digest+"/dashboard/file.svg",
+		http.Header{"Sec-Fetch-Dest": {"document"}})
+	imageSVG, _ := extensionFile(t, control, "/extensions/"+digest+"/dashboard/file.svg",
+		http.Header{"Sec-Fetch-Dest": {"image"}})
+
+	if documentHTML.Status != http.StatusOK || !strings.HasPrefix(documentHTML.Header.Get("Content-Disposition"), "attachment") {
+		t.Errorf("direct HTML opening: %d %q", documentHTML.Status, documentHTML.Header.Get("Content-Disposition"))
+	}
+
+	if !strings.HasPrefix(objectSVG.Header.Get("Content-Disposition"), "attachment") ||
+		objectSVG.Header.Get("Content-Type") != "image/svg+xml" {
+		t.Errorf("SVG package file headers: %v", objectSVG.Header)
+	}
+
+	if imageSVG.Header.Get("Content-Disposition") != "" {
+		t.Errorf("SVG as an image must not be an attachment: %q", imageSVG.Header.Get("Content-Disposition"))
+	}
+
+	inlineHTML, _ := extensionFile(t, control, "/extensions/"+digest+"/dashboard/file.html",
+		http.Header{"Sec-Fetch-Dest": {"iframe"}})
+
+	if inlineHTML.Header.Get("Content-Disposition") != "" {
+		t.Errorf("iframe HTML must stay inline: %q", inlineHTML.Header.Get("Content-Disposition"))
+	}
+
+	bootstrap, bootstrapBody := extensionFile(t, control, "/extensions/"+digest+"/__runtime_bootstrap.js", nil)
+
+	if bootstrap.Status != http.StatusOK || !strings.Contains(string(bootstrapBody), "addEventListener") {
+		t.Errorf("bootstrap script: %d", bootstrap.Status)
 	}
 
 	etag := served.Header.Get("ETag")

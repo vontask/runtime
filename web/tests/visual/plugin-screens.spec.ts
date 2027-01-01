@@ -1,6 +1,7 @@
 import {expect, test, type Page} from "@playwright/test";
 
 import type {Schema} from "../../src/api/client";
+import {FRAME_BOOTSTRAP} from "./frame-bootstrap";
 import * as plugin from "./plugin-fixtures";
 import {uuid} from "./fixtures";
 import {serve, Status, type Overrides} from "./serve";
@@ -15,9 +16,9 @@ const FRAME_HTML = `<!doctype html>
     <body>
         <h3>Server status</h3>
         <p>All systems nominal.</p>
+        <script>${FRAME_BOOTSTRAP}</script>
         <script>
             const identifier = () => crypto.randomUUID();
-            window.parent.postMessage({v: 1, id: identifier(), type: "ready"}, "*");
             window.addEventListener("message", event => {
                 if (event.data && event.data.type === "connect" && event.ports && event.ports[0]) {
                     const port = event.ports[0];
@@ -42,6 +43,7 @@ const FRAME_HTML = `<!doctype html>
                     port.start();
                 }
             });
+            window.dispatchEvent(new Event("runtime-extension-connect"));
         </script>
     </body>
 </html>`;

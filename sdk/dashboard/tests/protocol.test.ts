@@ -61,7 +61,16 @@ void test("accepts valid host messages and rejects hostile ones", () => {
 });
 
 void test("accepts valid frame messages and rejects unsafe navigation and oversized payloads", () => {
-    assert.equal(parseFrameMessage({v: PROTOCOL_VERSION, id, type: "ready"})?.type, "ready");
+    assert.equal(parseFrameMessage({
+        v: PROTOCOL_VERSION,
+        id,
+        type: "ready",
+        challenge: id,
+        proof: "0123456789abcdef0123456789abcdef",
+    })?.type, "ready");
+
+    assert.equal(parseFrameMessage({v: PROTOCOL_VERSION, id, type: "ready"}), undefined);
+    assert.equal(parseFrameMessage({v: PROTOCOL_VERSION, id, type: "start", startId: id})?.type, "start");
     assert.equal(parseFrameMessage({v: PROTOCOL_VERSION, id, type: "resize", height: 320})?.type, "resize");
 
     const backend = parseFrameMessage({

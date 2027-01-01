@@ -1,6 +1,7 @@
 import {afterEach, describe, expect, it, vi} from "vitest";
 
 import {FrameBridge} from "@/features/extensions/frame/frame-bridge";
+import {frameProof, PROTOCOL_VERSION} from "../../../sdk/dashboard/src/protocol";
 import type {ExtensionContext} from "../../../sdk/dashboard/src/protocol";
 
 const context: ExtensionContext = {
@@ -66,8 +67,35 @@ function dispatchWindowMessage(data: unknown, source: Window): void {
     window.dispatchEvent(event);
 }
 
-function message(type: string): Record<string, unknown> {
-    return {v: 1, id: crypto.randomUUID(), type};
+function message(type: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+    return {v: PROTOCOL_VERSION, id: crypto.randomUUID(), type, ...extra};
+}
+
+function challengeFor(frame: FakeIframe): string {
+    const posted = frame.posted.find(entry => (entry.message as {readonly type?: unknown}).type === "challenge");
+
+    if (posted === undefined) {
+        throw new Error("The frame was not challenged.");
+    }
+
+    return (posted.message as {readonly challenge: string}).challenge;
+}
+
+function connect(frame: FakeIframe, startId: string = crypto.randomUUID()): void {
+    dispatchWindowMessage(message("start", {startId}), frame.contentWindow);
+    frame.fireLoad();
+    const challenge: string = challengeFor(frame);
+
+    dispatchWindowMessage(
+        message("ready", {challenge, proof: frameProof(startId, challenge)}),
+        frame.contentWindow,
+    );
+}
+
+function connectedPorts(frame: FakeIframe): readonly MessagePort[] {
+    return frame.posted
+        .filter(entry => (entry.message as {readonly type?: unknown}).type === "connect")
+        .flatMap(entry => entry.transfer);
 }
 
 afterEach(() => {
@@ -76,10 +104,11 @@ afterEach(() => {
 });
 
 describe("the frame bridge handshake", () => {
-    it("accepts ready only from that frame's contentWindow and hands over one port once", async () => {
+    it("accepts only a proven handshake from that frame's contentWindow and hands over one port once", async () => {
         const frame: FakeIframe = makeIframe();
         const onReady = vi.fn();
         const onResize = vi.fn();
+        const onFailure = vi.fn();
 
         const bridge: FrameBridge = new FrameBridge(frame.element, {
             context,
@@ -88,29 +117,46 @@ describe("the frame bridge handshake", () => {
             onResize,
             onNavigate: vi.fn(),
             onToast: vi.fn(),
-            onFailure: vi.fn(),
+            onFailure,
         });
 
         bridge.start("https://runtime.example/extensions/abc/index.html");
 
         const stranger = makeIframe().contentWindow;
+        const startId: string = crypto.randomUUID();
 
-        dispatchWindowMessage(message("ready"), stranger);
+        dispatchWindowMessage(message("start", {startId}), stranger);
+        dispatchWindowMessage(message("ready", {challenge: "x", proof: frameProof(startId, "x")}), stranger);
         expect(frame.posted).toHaveLength(0);
         expect(onReady).not.toHaveBeenCalled();
 
-        // The frame may navigate itself; a later ready from the new document must not receive a second port.
-        dispatchWindowMessage(message("ready"), frame.contentWindow);
-        dispatchWindowMessage(message("ready"), frame.contentWindow);
-        expect(frame.posted).toHaveLength(1);
+        dispatchWindowMessage(message("start", {startId}), frame.contentWindow);
+        frame.fireLoad();
+        const challenge: string = challengeFor(frame);
+
+        // A forged proof and a ready before the challenge arrives are ignored.
+        dispatchWindowMessage(message("ready", {challenge, proof: frameProof(startId, "wrong")}), frame.contentWindow);
+        expect(connectedPorts(frame)).toHaveLength(0);
+        expect(onReady).not.toHaveBeenCalled();
+
+        dispatchWindowMessage(
+            message("ready", {challenge, proof: frameProof(startId, challenge)}),
+            frame.contentWindow,
+        );
+        dispatchWindowMessage(
+            message("ready", {challenge, proof: frameProof(startId, challenge)}),
+            frame.contentWindow,
+        );
+        expect(connectedPorts(frame)).toHaveLength(1);
         expect(onReady).toHaveBeenCalledTimes(1);
-        expect(frame.posted[0]!.message).toMatchObject({v: 1, type: "connect"});
+        expect(frame.posted.some(entry => (entry.message as {readonly type?: unknown}).type === "connect")).toBe(true);
+        expect(onFailure).not.toHaveBeenCalled();
 
         // Window messages after the handshake are ignored, even from the same contentWindow.
         dispatchWindowMessage({...message("resize"), height: 400}, frame.contentWindow);
         expect(onResize).not.toHaveBeenCalled();
 
-        const childPort: MessagePort = frame.posted[0]!.transfer[0]!;
+        const childPort: MessagePort = connectedPorts(frame)[0]!;
 
         childPort.onmessage = event => {
             const incoming = event.data as {
@@ -126,8 +172,43 @@ describe("the frame bridge handshake", () => {
             }
         };
 
-        await vi.waitFor(() => expect(frame.posted).toHaveLength(1));
+        await vi.waitFor(() => expect(connectedPorts(frame)).toHaveLength(1));
         bridge.close();
+    });
+
+    it("refuses a frame that navigates before its first load, between load and handshake or after handshake", () => {
+        for (const moment of ["before_load", "before_handshake", "after_handshake"] as const) {
+            const frame: FakeIframe = makeIframe();
+            const onReady = vi.fn();
+            const onFailure = vi.fn();
+            const bridge: FrameBridge = new FrameBridge(frame.element, {
+                context,
+                request: () => Promise.resolve({ok: true, result: {}}),
+                onReady,
+                onResize: vi.fn(),
+                onNavigate: vi.fn(),
+                onToast: vi.fn(),
+                onFailure,
+            });
+
+            bridge.start("https://runtime.example/extensions/abc/index.html");
+
+            if (moment === "before_load") {
+                dispatchWindowMessage(message("start", {startId: crypto.randomUUID()}), frame.contentWindow);
+                dispatchWindowMessage(message("start", {startId: crypto.randomUUID()}), frame.contentWindow);
+            } else if (moment === "before_handshake") {
+                dispatchWindowMessage(message("start", {startId: crypto.randomUUID()}), frame.contentWindow);
+                frame.fireLoad();
+                dispatchWindowMessage(message("start", {startId: crypto.randomUUID()}), frame.contentWindow);
+            } else {
+                connect(frame);
+                dispatchWindowMessage(message("start", {startId: crypto.randomUUID()}), frame.contentWindow);
+            }
+
+            expect(onReady).toHaveBeenCalledTimes(moment === "after_handshake" ? 1 : 0);
+            expect(onFailure).toHaveBeenCalledWith(expect.objectContaining({code: "frame_navigated"}));
+            expect(connectedPorts(frame).length).toBe(moment === "after_handshake" ? 1 : 0);
+        }
     });
 
     it("delivers context and theme over the port, then themed changes and prefixed toasts", async () => {
@@ -147,9 +228,9 @@ describe("the frame bridge handshake", () => {
         });
 
         bridge.start("https://runtime.example/extensions/abc/index.html");
-        dispatchWindowMessage(message("ready"), frame.contentWindow);
+        connect(frame);
 
-        const childPort: MessagePort = frame.posted[0]!.transfer[0]!;
+        const childPort: MessagePort = connectedPorts(frame)[0]!;
         const received: Record<string, unknown>[] = [];
 
         childPort.onmessage = event => {
@@ -208,9 +289,9 @@ describe("the frame bridge handshake", () => {
         });
 
         bridge.start("https://runtime.example/extensions/abc/index.html");
-        dispatchWindowMessage(message("ready"), frame.contentWindow);
+        connect(frame);
 
-        const childPort: MessagePort = frame.posted[0]!.transfer[0]!;
+        const childPort: MessagePort = connectedPorts(frame)[0]!;
         const received: Record<string, unknown>[] = [];
 
         childPort.onmessage = event => {
@@ -281,12 +362,11 @@ describe("the frame bridge handshake", () => {
         });
 
         bridge.start("https://runtime.example/extensions/abc/index.html");
-        frame.fireLoad();
-        dispatchWindowMessage(message("ready"), frame.contentWindow);
+        connect(frame);
         frame.fireLoad();
 
         expect(onFailure).toHaveBeenCalledWith(expect.objectContaining({code: "frame_navigated"}));
-        expect(frame.posted).toHaveLength(1);
+        expect(connectedPorts(frame)).toHaveLength(1);
     });
 
     it("reports a timeout when the frame never says ready", async () => {

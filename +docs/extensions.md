@@ -246,7 +246,9 @@ Representation extends the existing access model:
 Dashboard parts load in `<iframe sandbox="allow-scripts">` without `allow-same-origin`, so each has an opaque origin and
 cannot reach the session, cookies, storage or DOM of the dashboard. Package files are served without authentication at
 `/extensions/<digest>/<path>` only for installed, non-removed versions while extensions are enabled, with
-`Access-Control-Allow-Origin: *`, `X-Content-Type-Options: nosniff`, immutable caching, and this policy:
+`Access-Control-Allow-Origin: *`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy`,
+`Connection-Allowlist`, `X-DNS-Prefetch-Control: off`, `Cross-Origin-Opener-Policy: same-origin`,
+`Cross-Origin-Resource-Policy: cross-origin`, immutable caching, and this policy:
 
 ```text
 default-src 'none'; script-src https://<origin>/extensions/<digest>/;
@@ -257,6 +259,25 @@ connect-src 'none'; form-action 'none'; base-uri 'none';
 frame-ancestors https://<origin>; sandbox allow-scripts
 ```
 
+The connection allowlist permits only the package's own files and leaves `redirects=block` and `webrtc=block` in
+place:
+
+```text
+Connection-Allowlist: ("https://<origin>/extensions/<digest>/*"); redirects=block; webrtc=block
+```
+
+Chromium 152 and later enforce `Connection-Allowlist`. Tested in Chrome for Testing 161, it stops a hostile frame from
+opening `RTCPeerConnection` to a local STUN listener, and from resolving explicit `dns-prefetch` and `preconnect` hints,
+`rel=prefetch`, or speculation-rule prefetches outside the package. `webrtc 'block'` in CSP is not implemented by any
+browser at the time of writing and did not stop STUN traffic in that test; `Permissions-Policy` camera and microphone
+declarations did not stop it either. `X-DNS-Prefetch-Control: off` does not stop explicit `dns-prefetch` or
+`preconnect` links in Chromium, so it is included only for browsers that honour it for hyperlink prefetch; it is not
+the DNS guarantee. Plain anchor links did not cause a DNS resolution in the Chromium 161 positive control, so no claim
+is made about implicit anchor prefetch beyond the allowlist applying to DNS connections. Firefox and Safari do not
+implement `Connection-Allowlist`; in those browsers the removed constructors, CSP frame restrictions and DNS header
+reduce exposure, but WebRTC and explicit DNS resource hints are not fully closed, and Runtime does not claim they
+are.
+
 The handler removes the server's global `X-Frame-Options: DENY` for these responses because `frame-ancestors` replaces
 it. `contentPolicy` in `internal/control/server/dashboard.go` keeps `frame-src 'self'`, which also stops navigation to
 another origin. The dashboard mounts the frame with `sandbox="allow-scripts"`, `referrerpolicy="no-referrer"` and a
@@ -266,14 +287,35 @@ equivalent keyboard activation, and send the request through the bridge. A frame
 deadline is closed and replaced by an error card linking to the plugin management page; the surrounding page keeps its
 flow in the loading, error and degraded states and is never blocked.
 
-The handshake uses one `MessageChannel`. The page posts `ready` to its parent. The dashboard accepts only a valid
-`ready` whose `event.source` is that frame's `contentWindow`, without relying on `event.origin`, which is `null` for an
-opaque origin. It transfers one port in a `connect` message, targeted with `*` because an opaque origin has no
-origin to name, and then sends `context` and `theme` over the port. Every later window message from the frame is
-ignored, including another `ready` from a page the frame navigated itself to inside the package; the frame has only one
-port for its lifetime. A frame that navigates to another document loses its port, so the dashboard treats the
-navigation as a lost connection and aborts its pending requests. A navigation to another origin is refused by the
-dashboard's `frame-src 'self'`, which leaves the frame on Chromium's local error page without a request to that origin.
+For HTML package documents, the server injects `<script src="/extensions/<digest>/__runtime_bootstrap.js"></script>`
+before plugin code and serves that reserved path from a built-in script. The bootstrap announces a random per-document
+start identifier, answers the dashboard's challenge with a proof tied to that document, and removes
+`RTCPeerConnection`, `webkitRTCPeerConnection`, `mozRTCPeerConnection` and `RTCDataChannel` from the frame's main realm
+before plugin scripts run. The SDK waits for the `connect` message instead of posting `ready`. The dashboard sends a challenge only after the frame's
+first `load` event, accepts `ready` only when its challenge and proof match the current start identifier, and refuses
+the handshake on a second `start` or `load` event at any time. A document that navigates itself before its first load,
+between load and the handshake, or after the handshake therefore never receives a port, or loses the port it had, and
+cannot pass the handshake to the replacement document. The handshake uses one `MessageChannel`: the dashboard accepts
+only messages whose `event.source` is that frame's `contentWindow`, without relying on `event.origin`, which is `null`
+for an opaque origin, transfers one port in a `connect` message targeted with `*`, and then sends `context` and
+`theme` over the port. Every later window message from the frame is ignored, including another `ready` from a page the
+frame navigated itself to inside the package; the frame has only one port for its lifetime. A frame that navigates to
+another document loses its port, so the dashboard treats the navigation as a lost connection and aborts its pending
+requests. A navigation to another origin is refused by the dashboard's `frame-src 'self'`, which leaves the frame on
+Chromium's local error page without a request to that origin.
+
+Package files that a browser can render as a document are also defended directly. HTML, SVG, XML and XHTML responses
+carry `Content-Security-Policy: ... sandbox allow-scripts`, `X-Content-Type-Options: nosniff`,
+`Cross-Origin-Opener-Policy: same-origin` and the other package headers, so a document opened on its own has an opaque
+origin and cannot read the dashboard's cookies, storage or DOM or reach its API. `.xhtml` is served as
+`application/xhtml+xml`. When a request asks for a top-level document, object, embed or frame
+(`Sec-Fetch-Dest: document`, `object`, `embed` or `frame`), the server sends `Content-Disposition: attachment`, so the
+browser downloads it instead of rendering it. HTML stays inline for an iframe navigation (`Sec-Fetch-Dest: iframe`),
+which dashboard frames use, and SVG, XML and XHTML render normally as images and styles when requested as
+subresources. Browsers that omit `Sec-Fetch-Dest` still receive the sandboxing policy and an opaque origin. Tested in
+Chromium 161 with hostile files while signed in, direct openings downloaded without running scripts or requesting the
+API, embedded objects did not load, and when the attachment was omitted the scripts ran in an opaque origin with
+`SecurityError` on cookies, local storage, session storage and parent access and a blocked fetch.
 
 Every bridge message is `{"v": 1, "id": "<uuid>", "type": "<name>", ...}`. Host to frame messages are `connect`;
 `context` with `workspaceId`, `scope` (`kind`, `id`, `name`), optional `instance` (`id`, `name`), `activationId`,

@@ -4,6 +4,8 @@ import {resolve} from "node:path";
 import {expect, test} from "@playwright/test";
 import type {Frame, Page} from "@playwright/test";
 
+import {FRAME_BOOTSTRAP} from "./frame-bootstrap";
+
 const PORT = process.env["VISUAL_PORT"] ?? "4173";
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const DIGEST = "a".repeat(64);
@@ -36,6 +38,7 @@ const FRAME_HTML = `<!doctype html>
     <head>
         <meta charset="utf-8">
         <title>Extension part</title>
+        <script src="${PACKAGE_PREFIX}__runtime_bootstrap.js"></script>
         <link rel="stylesheet" href="${PACKAGE_PREFIX}runtime-extension.css">
     </head>
     <body>
@@ -143,15 +146,46 @@ iframe.style.width = "640px";
 iframe.style.height = "220px";
 host.iframe = iframe;
 
+let pendingChallenge = null;
+let started = false;
+let loaded = false;
+
+function challengeWhenReady() {
+    if (!started || !loaded || pendingChallenge !== null || host.connected) {
+        return;
+    }
+
+    pendingChallenge = crypto.randomUUID();
+    iframe.contentWindow.postMessage({
+        v: 1,
+        id: crypto.randomUUID(),
+        type: "challenge",
+        challenge: pendingChallenge,
+    }, "*");
+}
+
+iframe.addEventListener("load", () => {
+    loaded = true;
+    challengeWhenReady();
+});
+
 window.addEventListener("message", event => {
     if (event.source !== iframe.contentWindow || host.connected) {
         return;
     }
 
-    if (!event.data || event.data.type !== "ready") {
+    if (event.data && event.data.type === "start") {
+        started = true;
+        challengeWhenReady();
         return;
     }
 
+    if (!event.data || event.data.type !== "ready" || pendingChallenge === null
+        || event.data.challenge !== pendingChallenge) {
+        return;
+    }
+
+    pendingChallenge = null;
     host.connected = true;
     const channel = new MessageChannel();
     host.port = channel.port1;
@@ -251,6 +285,7 @@ async function serveHost(page: Page, remoteRequests: string[]): Promise<void> {
 
         const files: Readonly<Record<string, {readonly body: string; readonly type: string}>> = {
             "index.html": {body: FRAME_HTML, type: "text/html; charset=utf-8"},
+            "__runtime_bootstrap.js": {body: FRAME_BOOTSTRAP, type: "text/javascript; charset=utf-8"},
             "part.js": {body: FRAME_SCRIPT, type: "text/javascript; charset=utf-8"},
             "runtime-extension.js": {body: SDK_SCRIPT, type: "text/javascript; charset=utf-8"},
             "runtime-extension.css": {body: SDK_STYLES, type: "text/css; charset=utf-8"},

@@ -189,8 +189,15 @@ describe("host messages accepted by the frame", () => {
 });
 
 describe("frame messages accepted by the dashboard", () => {
-    it("accepts ready, resize, navigate, toast and both request shapes", () => {
-        expect(parseFrameMessage(envelope("ready"))).toMatchObject({type: "ready"});
+    it("accepts start, ready, resize, navigate, toast and both request shapes", () => {
+        expect(parseFrameMessage(envelope("ready", {
+            challenge: ID,
+            proof: "0123456789abcdef0123456789abcdef",
+        }))).toMatchObject({type: "ready"});
+        expect(parseFrameMessage(envelope("start", {startId: ID}))).toMatchObject({type: "start", startId: ID});
+        expect(parseFrameMessage(envelope("ready"))).toBeUndefined();
+        expect(parseFrameMessage(envelope("ready", {challenge: ID, proof: "short"}))).toBeUndefined();
+        expect(parseFrameMessage(envelope("start", {startId: "not-a-uuid"}))).toBeUndefined();
         expect(parseFrameMessage(envelope("resize", {height: 320}))).toMatchObject({type: "resize", height: 320});
 
         expect(parseFrameMessage(envelope("navigate", {path: "/w/demo/instances?tab=1#top"}))).toMatchObject({

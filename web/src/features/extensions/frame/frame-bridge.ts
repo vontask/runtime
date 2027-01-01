@@ -6,6 +6,7 @@ import {
     TOAST_LEVELS,
     clampFrameHeight,
     createMessageId,
+    frameProof,
     parseFrameMessage,
 } from "../../../../../sdk/dashboard/src/protocol";
 import type {
@@ -86,7 +87,9 @@ export class FrameBridge {
     private readonly options: FrameBridgeOptions;
     private active = false;
     private connected = false;
-    private loadedOnce = false;
+    private loaded = false;
+    private startId: string | undefined;
+    private challenge: string | undefined;
     private port: MessagePort | undefined;
     private readyTimer: ReturnType<typeof setTimeout> | undefined;
     private unsubscribeTheme: (() => void) | undefined;
@@ -132,6 +135,9 @@ export class FrameBridge {
     private cleanup(): void {
         this.active = false;
         this.connected = false;
+        this.loaded = false;
+        this.startId = undefined;
+        this.challenge = undefined;
 
         if (this.readyTimer !== undefined) {
             clearTimeout(this.readyTimer);
@@ -172,23 +178,71 @@ export class FrameBridge {
             return;
         }
 
-        if (!this.loadedOnce) {
-            this.loadedOnce = true;
+        if (this.loaded) {
+            this.fail("frame_navigated", "The plugin frame navigated to another page.");
 
             return;
         }
 
-        this.fail("frame_navigated", "The plugin frame navigated to another page.");
+        this.loaded = true;
+        this.issueChallenge();
     };
 
+    private issueChallenge(): void {
+        if (!this.active || !this.loaded || this.startId === undefined || this.challenge !== undefined) {
+            return;
+        }
+
+        const target: Window | null = this.iframe.contentWindow;
+
+        if (target === null) {
+            this.fail("connection_lost", "The plugin frame closed before the bridge opened.");
+
+            return;
+        }
+
+        const challenge: string = createMessageId();
+
+        this.challenge = challenge;
+
+        try {
+            target.postMessage({v: PROTOCOL_VERSION, id: createMessageId(), type: "challenge", challenge}, "*");
+        } catch {
+            this.fail("connection_lost", "The bridge could not challenge the plugin frame.");
+        }
+    }
+
+    private handleStart(startId: string): void {
+        if (this.startId !== undefined) {
+            this.fail("frame_navigated", "The plugin frame navigated to another page.");
+
+            return;
+        }
+
+        this.startId = startId;
+        this.issueChallenge();
+    }
+
     private handleWindowMessage = (event: MessageEvent): void => {
-        if (!this.active || this.connected || event.source !== this.iframe.contentWindow) {
+        if (!this.active || event.source !== this.iframe.contentWindow) {
             return;
         }
 
         const message: FrameToHostMessage | undefined = parseFrameMessage(event.data);
 
-        if (message === undefined || message.type !== "ready") {
+        if (message === undefined) {
+            return;
+        }
+
+        if (message.type === "start") {
+            this.handleStart(message.startId);
+
+            return;
+        }
+
+        if (this.connected || !this.loaded || this.challenge === undefined || message.type !== "ready"
+            || message.challenge !== this.challenge || this.startId === undefined
+            || message.proof !== frameProof(this.startId, this.challenge)) {
             return;
         }
 

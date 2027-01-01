@@ -257,13 +257,10 @@ export function applyDefaultStyles(href: string = DEFAULT_STYLESHEET_URL): HTMLL
     return link;
 }
 
-function sendReady(): void {
-    window.parent.postMessage({v: PROTOCOL_VERSION, id: createMessageId(), type: "ready"}, "*");
-}
-
 /**
- * Performs the bridge handshake with the parent dashboard. The returned promise resolves once the dashboard has
- * handed over the port and sent the activation context and initial theme.
+ * Performs the bridge handshake with the parent dashboard. The server-served bootstrap announces each document and
+ * answers the dashboard's challenge; this function resolves once the dashboard has handed over the port and sent
+ * the activation context and initial theme.
  */
 export function connect(options: ConnectOptions = {}): Promise<ExtensionClient> {
     const timeoutMs: number = options.timeoutMs ?? READY_TIMEOUT_MS;
@@ -717,6 +714,6 @@ export function connect(options: ConnectOptions = {}): Promise<ExtensionClient> 
         }, timeoutMs);
 
         window.addEventListener("message", onWindowMessage);
-        sendReady();
+        window.dispatchEvent(new Event("runtime-extension-connect"));
     });
 }

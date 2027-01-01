@@ -24,7 +24,8 @@ A package is accepted only when all of these hold:
 
 - The archive is at most 32 MiB compressed, 96 MiB expanded, and holds at most 2,000 files.
 - Every entry is a regular file with a relative path using `/`. Paths contain no `..`, empty, or absolute segments, no
-  links, duplicate entries, case collisions, or names reserved on Windows.
+  links, duplicate entries, case collisions, or names reserved on Windows. The root path `__runtime_bootstrap.js` is
+  reserved for Runtime's frame bootstrap and is served by the server instead of an archive file.
 - `manifest.json` is at the root. Bounded JSON parsing rejects excessive nesting or value counts, so a small archive
   cannot exhaust the server through malformed JSON.
 - The manifest is valid for the declared `kind`. A theme has a `theme` object and no backend, dashboard, settings, or

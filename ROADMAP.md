@@ -975,9 +975,20 @@ in `v0alpha1`. Branding needs no package and stays available in safe mode.
   page opens in a sandboxed frame on the real server and saves and lists a note through the bridge;
   `web/tests/visual/plugin-screens.spec.ts` covers placed widget, navigation page and instance panel, frame requests,
   the failed-frame error card, safe mode and disabled extensions.
-- [ ] **Partial:** Frame hardening and browser coverage remain open: WebRTC and DNS prefetch from a hostile frame are
-  not blocked by the content security policy; frame navigation before first load is not tested in a browser; and
-  opening SVG or XML package files directly is not tested in a browser.
+- [x] Frame hardening and browser coverage: package responses carry a connection allowlist that keeps frames on their
+  own package files and blocks WebRTC and outside DNS or speculative connections in Chromium 152 and later, remove
+  WebRTC constructors before plugin code through a server-injected bootstrap, and bind the bridge handshake to a proof
+  from the loaded document so navigation before load, between load and handshake or after handshake never transfers or
+  keeps a port. HTML, SVG, XML and XHTML package files run only in an opaque sandbox when rendered and are served as
+  attachments for direct document openings. **Verified:** `TestFrameBootstrapInjectionFollowsDoctype`,
+  `TestPackageHeadersAllowOnlyPackageAndBlockWebRTC` and `TestRenderablePackageFilesAttachForDirectOpening` in
+  `internal/control/extensions`; `web/tests/visual/frame-egress.spec.ts` proves STUN traffic reaches a local UDP
+  listener without the protection and is blocked by `Connection-Allowlist`, and reads the Chromium net log to show DNS
+  prefetch, preconnect, link prefetch and speculation rules are blocked; `web/tests/visual/frame-navigation.spec.ts`
+  covers all three navigation moments in Chromium; `web/tests/visual/frame-files.spec.ts` covers hostile HTML, SVG, XML
+  and XHTML openings directly and in objects; `web/tests/live/extensions.spec.ts` covers the real server headers and a
+  hostile package while signed in. Firefox and Safari do not implement `Connection-Allowlist`; the contract states
+  precisely what remains open there.
 - [x] Activation storage, encrypted secret settings registered with the master key ring, event deliveries and schedules
   with durable claims across several servers. **Verified:** `TestActivationSecretSettingIsNotDisclosed` proves sealed
   rows with wrapped keys and no plaintext in responses, audits or logs; `TestExtensionDispatchRightsHostCallsAndAudit`

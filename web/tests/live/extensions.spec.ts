@@ -58,3 +58,60 @@ test("maintenance notes opens in a sandboxed frame and saves through the bridge"
     await expect(ada.getByRole("heading", {name: "Installed packages"})).toBeVisible();
     await expect(ada.getByRole("complementary", {name: "Safe mode"})).toBeVisible();
 });
+
+test("hostile package files stay sandboxed and direct openings are attachments", async ({ada}) => {
+    await ada.goto("/tidewater");
+
+    const hostileLink = ada.getByRole("link", {name: /Hostile files/});
+
+    await expect(hostileLink).toBeVisible();
+    await hostileLink.click();
+    await expect(ada).toHaveURL(/\/tidewater\/plugin-pages\/[^/]+\/hostile$/);
+
+    const frame = ada.locator("iframe[title='Hostile files']");
+
+    await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+
+    const source = await frame.getAttribute("src");
+    const match = source?.match(/^\/extensions\/([0-9a-f]{64})\//);
+
+    expect(match, String(source)).not.toBeNull();
+
+    const digest = match![1]!;
+
+    const htmlResponse = await ada.request.get(new URL(source!, ada.url()).toString());
+    const headers = htmlResponse.headers();
+
+    expect(headers["content-security-policy"]).toContain("sandbox allow-scripts");
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["connection-allowlist"]).toContain("webrtc=block");
+    expect(headers["connection-allowlist"]).toContain("redirects=block");
+    expect(headers["x-dns-prefetch-control"]).toBe("off");
+    expect(headers["cross-origin-opener-policy"]).toBe("same-origin");
+    expect(headers["cross-origin-resource-policy"]).toBe("cross-origin");
+
+    for (const name of ["attack.svg", "attack.xml", "attack.xhtml"]) {
+        const response = await ada.request.get(
+            new URL(`/extensions/${digest}/files/${name}`, ada.url()).toString(),
+            {headers: {"Sec-Fetch-Dest": "document"}},
+        );
+
+        const fileHeaders = response.headers();
+
+        expect(fileHeaders["content-disposition"], name).toMatch(/^attachment/);
+        expect(fileHeaders["content-security-policy"], name).toContain("sandbox allow-scripts");
+        expect(fileHeaders["x-content-type-options"], name).toBe("nosniff");
+    }
+
+    const downloadPromise = ada.waitForEvent("download");
+    const attackURL = new URL(`/extensions/${digest}/files/attack.html`, ada.url()).toString();
+
+    await ada.goto(attackURL).catch(() => undefined);
+
+    const download = await downloadPromise;
+
+    expect(download.suggestedFilename()).toBe("attack.html");
+    await expect(ada).toHaveURL(/\/tidewater\/plugin-pages\/[^/]+\/hostile$/);
+    await expect(ada.getByRole("heading", {level: 1, name: "Hostile files"})).toBeVisible();
+    expect(ada.frames().some(candidate => candidate.url().includes("/files/attack.svg"))).toBe(false);
+});

@@ -157,8 +157,15 @@ export type HostToFrameMessage =
     | ResponseMessage
     | ErrorMessage;
 
+export interface FrameStartMessage extends MessageEnvelope {
+    readonly type: "start";
+    readonly startId: string;
+}
+
 export interface ReadyMessage extends MessageEnvelope {
     readonly type: "ready";
+    readonly challenge: string;
+    readonly proof: string;
 }
 
 export interface ResizeMessage extends MessageEnvelope {
@@ -194,6 +201,7 @@ export type FrameRequestMessage = MessageEnvelope & {
 );
 
 export type FrameToHostMessage =
+    | FrameStartMessage
     | ReadyMessage
     | ResizeMessage
     | NavigateMessage
@@ -201,6 +209,7 @@ export type FrameToHostMessage =
     | FrameRequestMessage;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PROOF_PATTERN = /^[0-9a-f]{32}$/;
 const IDEMPOTENCY_PATTERN = /^[A-Za-z0-9._:-]{1,200}$/;
 const BACKEND_METHOD_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{0,199}$/;
 const BACKEND_HTTP_METHOD_PATTERN = /^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$/i;
@@ -239,6 +248,28 @@ export function hasControlCharacters(value: string): boolean {
     }
 
     return false;
+}
+
+/**
+ * Proves that a handshake belongs to a document whose bootstrap holds the given random start identifier. The
+ * algorithm is duplicated in the server-served bootstrap script.
+ */
+export function frameProof(startId: string, challenge: string): string {
+    const data: Uint8Array = ENCODER.encode(`${startId}:${challenge}`);
+    const mask = 0xffffffffffffffffn;
+    const prime = 0x100000001b3n;
+
+    let first = 0xcbf29ce484222325n;
+    let second = 0x84222325cbf29ce4n;
+
+    for (let index = 0; index < data.length; index++) {
+        const value: number = data[index] ?? 0;
+
+        first = ((first ^ BigInt(value)) * prime) & mask;
+        second = ((second ^ BigInt((value + 0x9e) & 0xff)) * prime) & mask;
+    }
+
+    return first.toString(16).padStart(16, "0") + second.toString(16).padStart(16, "0");
 }
 
 /** Builds a fresh message identifier. */
@@ -685,12 +716,27 @@ function parseFrameMessageUnchecked(data: unknown): FrameToHostMessage | undefin
     const base = {v: PROTOCOL_VERSION, id};
 
     switch (type) {
-        case "ready": {
-            if (!hasOnlyKeys(record, ["v", "id", "type"])) {
+        case "start": {
+            if (!hasOnlyKeys(record, ["v", "id", "type", "startId"]) || !validIdentifier(record["startId"])) {
                 return undefined;
             }
 
-            return {...base, type};
+            return {...base, type, startId: record["startId"]};
+        }
+        case "ready": {
+            if (!hasOnlyKeys(record, ["v", "id", "type", "challenge", "proof"])) {
+                return undefined;
+            }
+
+            if (!validText(record["challenge"], 200)) {
+                return undefined;
+            }
+
+            if (typeof record["proof"] !== "string" || !PROOF_PATTERN.test(record["proof"])) {
+                return undefined;
+            }
+
+            return {...base, type, challenge: record["challenge"], proof: record["proof"]};
         }
         case "resize": {
             if (!hasOnlyKeys(record, ["v", "id", "type", "height"])) {
