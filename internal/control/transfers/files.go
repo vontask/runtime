@@ -125,7 +125,7 @@ func (handler *Handler) beginUpload(
 		return nil, false, err
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	// Without a digest nobody can tell whether two files are the same.
 	if body.Digest != nil {

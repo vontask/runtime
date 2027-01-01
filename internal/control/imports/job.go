@@ -94,12 +94,22 @@ func (handler *Handler) claim(ctx context.Context) (*job, error) {
 	}
 
 	found.author.Owner, found.author.OwnerName = value(owner), value(name)
-
-	if found.author.Kind == access.KindToken {
-		found.author.Workspace = found.workspace
-	}
+	found.author = restoreImportAuthor(found.author, found.workspace)
 
 	return found, nil
+}
+
+// restoreImportAuthor fills the context fields that an import row does not store.
+func restoreImportAuthor(author access.Principal, workspace uuid.UUID) access.Principal {
+	if author.Kind == access.KindToken || author.Kind == access.KindPlugin {
+		author.Workspace = workspace
+	}
+
+	if author.Kind == access.KindPlugin {
+		author.Activation = author.ID
+	}
+
+	return author
 }
 
 // run works in the name of the author for as long as the claim holds.

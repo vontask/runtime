@@ -217,7 +217,7 @@ func (handler *Handler) createBatch(ctx context.Context, workspace uuid.UUID, in
 		return nil, fault.Forbidden("You need the " + string(permission) + " permission here.")
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	var created *Batch
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
@@ -486,7 +486,7 @@ func (handler *Handler) retryBatch(ctx context.Context, workspace, id uuid.UUID)
 		}
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `

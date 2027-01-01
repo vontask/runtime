@@ -1,0 +1,19 @@
+{
+  "api": "v0alpha1",
+  "id": "__ID__",
+  "name": "__TITLE__",
+  "version": "0.1.0",
+  "kind": "plugin",
+  "runtime": ">=0.1.0 <0.2.0",
+  "publisher": {"name": "__TITLE__"},
+  "description": "__DESCRIPTION__",
+  "license": "MIT",
+  "dashboard": {
+    "extensionPoints": [
+      {"id": "page", "type": "workspace.page", "title": "__TITLE__", "entry": "dashboard/index.html", "navigation": "__TITLE__", "icon": "overview"}
+    ]
+  },
+  "requests": {
+    "permissions": ["instance.read"]
+  }
+}

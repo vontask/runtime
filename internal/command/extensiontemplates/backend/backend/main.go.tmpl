@@ -1,0 +1,44 @@
+// Command __PACKAGE_NAME__ is the backend of the __TITLE__ plugin.
+package main
+
+import (
+	"net/http"
+
+	"github.com/vontask/runtime/sdk/plugin"
+)
+
+func main() {}
+
+func init() {
+	plugin.RunApp(newApp(plugin.Options{}))
+}
+
+func newApp(options plugin.Options) *plugin.App {
+	app := plugin.NewApp(options)
+
+	app.OnActivate(func(c *plugin.Context, _ plugin.Lifecycle) error {
+		return c.Log().Info("activated")
+	})
+	app.OnDeactivate(func(c *plugin.Context, _ plugin.Lifecycle) error {
+		return c.Log().Info("deactivated")
+	})
+	app.HandleHTTP("GET", "/health", func(c *plugin.Context, _ plugin.HTTPRequest) (plugin.HTTPResponse, error) {
+		_, found, err := c.Storage().Get("greeting")
+		if err != nil {
+			return plugin.HTTPResponse{}, err
+		}
+
+		body := []byte(`{"status":"ok","storage":false}`)
+		if found {
+			body = []byte(`{"status":"ok","storage":true}`)
+		}
+
+		return plugin.HTTPResponse{
+			Status:  http.StatusOK,
+			Headers: map[string][]string{"Content-Type": {"application/json"}},
+			Body:    body,
+		}, nil
+	})
+
+	return app
+}

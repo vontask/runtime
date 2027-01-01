@@ -10,6 +10,7 @@ import (
 
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/databasetest"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
 
 type pluginAccessWorld struct {
@@ -159,5 +160,66 @@ func TestPluginTemplateAndEntryReadsRespectApprovalScope(t *testing.T) {
 
 	if world.readableTemplate(triggered, world.first) || world.readableEntry(triggered, world.root, first) {
 		t.Fatal("a plugin read a template or entry after its approval was withdrawn")
+	}
+}
+
+func TestPluginTriggeredDraftBelongsToCaller(t *testing.T) {
+	world := newPluginAccessWorld(t)
+	world.exec(`UPDATE extension_approvals SET value = 'config.write'
+		WHERE activation_id = $1 AND kind = 'permission'`, world.activation)
+	admin := access.Principal{Kind: access.KindUser, ID: world.person, Name: "Admin"}
+	triggered := access.Attach(t.Context(), world.plugin(&admin))
+	background := access.Attach(t.Context(), world.plugin(nil))
+
+	tx, err := world.pool.Begin(triggered)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	draft, err := startDraft(triggered, tx, world.workspace, "Plugin draft")
+	if err != nil {
+		_ = tx.Rollback(triggered)
+		t.Fatal(err)
+	}
+
+	if err := tx.Commit(triggered); err != nil {
+		t.Fatal(err)
+	}
+
+	if draft.Author.Kind != generated.ActorKind(access.KindUser) || draft.Author.ID == nil ||
+		*draft.Author.ID != world.person {
+		t.Fatalf("draft author = %+v, want caller", draft.Author)
+	}
+
+	if !ownsDraft(triggered, draft) {
+		t.Fatal("triggered plugin could not edit the draft it created for its caller")
+	}
+
+	if ownsDraft(background, draft) {
+		t.Fatal("background plugin owned its caller's draft")
+	}
+
+	statement := `SELECT EXISTS (SELECT 1 FROM drafts d WHERE d.id = $1 AND ` + ReadableDraft(triggered, 2) + `)`
+
+	var visible bool
+
+	if err := world.pool.QueryRow(
+		triggered, statement, draft.ID, access.Author(triggered).ID, access.Allowed(triggered, access.ConfigRead),
+	).Scan(&visible); err != nil {
+		t.Fatal(err)
+	}
+
+	if !visible {
+		t.Fatal("triggered plugin could not read its caller's empty draft")
+	}
+
+	if err := world.pool.QueryRow(
+		background, statement, draft.ID, access.Author(background).ID, access.Allowed(background, access.ConfigRead),
+	).Scan(&visible); err != nil {
+		t.Fatal(err)
+	}
+
+	if visible {
+		t.Fatal("background plugin read its caller's empty draft")
 	}
 }

@@ -1,0 +1,290 @@
+/*
+ * Optional stylesheet for Runtime extension dashboard parts. Every colour comes from the tokens the dashboard sends
+ * over the bridge, so the same rules follow light and dark themes automatically.
+ */
+
+:root {
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: "Familjen Grotesk Variable", system-ui, sans-serif;
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--edge) transparent;
+    scrollbar-width: thin;
+}
+
+body {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.375rem;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3 {
+    margin: 0 0 0.5rem;
+    line-height: 1.25;
+    text-wrap: balance;
+}
+
+h1 {
+    font-size: 1.5rem;
+}
+
+h2 {
+    font-size: 1.125rem;
+}
+
+h3 {
+    font-size: 1rem;
+}
+
+p {
+    margin: 0 0 0.75rem;
+}
+
+a {
+    color: var(--here);
+    text-underline-offset: 2px;
+}
+
+a:hover {
+    color: var(--action-hover);
+}
+
+small {
+    color: var(--ink-mute);
+    font-size: 0.8125rem;
+}
+
+code,
+kbd,
+samp,
+pre {
+    font-family: "Commit Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 0.8125rem;
+}
+
+pre {
+    margin: 0 0 0.75rem;
+    padding: 0.75rem;
+    overflow: auto;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--sunk);
+}
+
+hr {
+    margin: 1rem 0;
+    border: 0;
+    border-top: 1px solid var(--rule);
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 2rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 4px;
+    background: var(--action);
+    color: var(--on-action);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms;
+}
+
+button:hover:not(:disabled) {
+    background: var(--action-hover);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+button.secondary {
+    background: var(--raised);
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--edge) 70%, transparent);
+    color: var(--ink);
+}
+
+button.secondary:hover:not(:disabled) {
+    background: var(--hover);
+}
+
+button.quiet {
+    background: transparent;
+    color: var(--ink-soft);
+}
+
+button.quiet:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--ink);
+}
+
+button.danger {
+    background: var(--fail-wash);
+    color: var(--fail);
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--fail) 45%, transparent);
+}
+
+button.danger:hover:not(:disabled) {
+    background: var(--fail);
+    color: var(--sheet);
+}
+
+input,
+select,
+textarea {
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--edge);
+    border-radius: 4px;
+    background: var(--raised);
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--ink-mute);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+    min-height: 0;
+    accent-color: var(--action);
+}
+
+textarea {
+    resize: vertical;
+}
+
+label {
+    font-weight: 500;
+}
+
+fieldset {
+    margin: 0 0 1rem;
+    padding: 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+}
+
+legend {
+    padding: 0 0.25rem;
+    font-weight: 500;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+th {
+    padding: 0.375rem 1rem 0.375rem 0;
+    border-bottom: 1px solid var(--edge);
+    color: var(--ink-mute);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+td {
+    height: 2.75rem;
+    padding: 0.4375rem 1rem 0.4375rem 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: middle;
+}
+
+th:last-child,
+td:last-child {
+    padding-right: 0;
+}
+
+tbody tr:hover {
+    background: var(--sunk);
+}
+
+ul,
+ol {
+    margin: 0 0 0.75rem;
+    padding-left: 1.25rem;
+}
+
+blockquote {
+    margin: 0 0 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-left: 3px solid var(--here);
+    background: var(--sunk);
+    color: var(--ink-soft);
+}
+
+:focus-visible {
+    outline: 2px solid var(--here);
+    outline-offset: 2px;
+}
+
+::selection {
+    background: var(--here-wash);
+    color: var(--ink);
+}
+
+.card {
+    padding: 1rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--sheet);
+    box-shadow: var(--shade);
+}
+
+.muted {
+    color: var(--ink-mute);
+}
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.125rem 0.5rem;
+    border-radius: 4px;
+    background: var(--sunk);
+    color: var(--ink-soft);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 1ms !important;
+        animation-duration: 1ms !important;
+    }
+}

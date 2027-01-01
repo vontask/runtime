@@ -403,7 +403,7 @@ func (handler *Handler) createPolicy(ctx context.Context, workspace uuid.UUID, i
 		return nil, err
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	var created *policyRow
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
@@ -474,7 +474,7 @@ func (handler *Handler) updatePolicy(ctx context.Context, workspace, id uuid.UUI
 		return nil, err
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	var updated *policyRow
 
@@ -863,7 +863,7 @@ func (handler *Handler) addExemption(
 		return nil, err
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	var created *Exemption
 

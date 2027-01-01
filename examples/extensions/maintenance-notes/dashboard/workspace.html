@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Maintenance notes</title>
+        <link rel="stylesheet" href="./runtime-extension.css">
+        <link rel="stylesheet" href="./notes.css">
+    </head>
+    <body>
+        <main id="app">
+            <div class="notes-header">
+                <h1>Maintenance notes</h1>
+                <p id="workspace-name">Workspace notes shared with everyone who can read this workspace.</p>
+            </div>
+            <form id="note-form" class="notes-form">
+                <div class="notes-grid">
+                    <label>
+                        Title
+                        <input id="title" name="title" maxlength="120" required autocomplete="off">
+                    </label>
+                    <label>
+                        Severity
+                        <select id="severity" name="severity">
+                            <option value="info">Info</option>
+                            <option value="warn">Warning</option>
+                            <option value="critical">Critical</option>
+                        </select>
+                    </label>
+                    <label>
+                        Scope
+                        <select id="scope-kind" name="scopeKind">
+                            <option value="workspace">Whole workspace</option>
+                            <option value="group">Group</option>
+                            <option value="application">Application</option>
+                            <option value="instance">Instance</option>
+                        </select>
+                    </label>
+                    <label>
+                        Scope identifier
+                        <input id="scope-id" name="scopeId" list="instance-options" autocomplete="off">
+                    </label>
+                </div>
+                <label>
+                    Note
+                    <textarea id="body" name="body" maxlength="2000" required></textarea>
+                </label>
+                <div class="notes-actions">
+                    <button type="submit">Add note</button>
+                    <p id="status" class="notes-status" role="status" aria-live="polite"></p>
+                </div>
+                <datalist id="instance-options"></datalist>
+            </form>
+            <div class="filter">
+                <label>
+                    Filter by severity
+                    <select id="filter-severity">
+                        <option value="">All severities</option>
+                        <option value="info">Info</option>
+                        <option value="warn">Warning</option>
+                        <option value="critical">Critical</option>
+                    </select>
+                </label>
+                <button id="refresh" type="button">Refresh</button>
+            </div>
+            <section id="notes" class="note-list" aria-live="polite"></section>
+        </main>
+        <script type="module" src="./workspace.js"></script>
+    </body>
+</html>

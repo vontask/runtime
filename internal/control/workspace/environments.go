@@ -146,7 +146,7 @@ func (handler *Handler) AddEnvironment(
 		return empty, fmt.Errorf("create environment ID: %w", err)
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	rows, err := tx.Query(ctx, statement, id, workspace, body.Slug, body.Name, author.Kind, author.Identifier())
 
 	if err != nil {

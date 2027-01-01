@@ -88,6 +88,28 @@ func TestPlanMapsChangedFiles(t *testing.T) {
 			checks: 2,
 		},
 		{
+			name:  "extension examples run their focused backend and archive checks",
+			files: []string{"examples/extensions/operations/backend/main.go"},
+			want: []string{
+				"go -C examples/extensions/maintenance-notes/backend test -count=1 -timeout=2m ./...",
+				"go -C examples/extensions/operations/backend test -count=1 -timeout=2m ./...",
+				"go test -count=1 -timeout=3m ./internal/command -run TestExamplePackagesPackAndInspect",
+			},
+			avoid:  []string{"go test -short ./...", "pnpm -C web test", "-tags=e2e"},
+			kinds:  []string{"examples", "examples", "examples"},
+			checks: 3,
+		},
+		{
+			name:  "extension scaffolding templates run the command package tests",
+			files: []string{"internal/command/extensiontemplates/theme/manifest.json"},
+			want: []string{
+				"go test -short ./internal/command",
+			},
+			avoid:  []string{"go test -short ./...", "pnpm -C web test"},
+			kinds:  []string{"go"},
+			checks: 1,
+		},
+		{
 			name:   "unknown path falls back to fast Go and dashboard checks",
 			files:  []string{"mystery.bin"},
 			want:   []string{"go test -short ./...", "pnpm -C web test"},
