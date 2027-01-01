@@ -18,6 +18,7 @@ func TestDestinationsThroughTheAPI(t *testing.T) {
 	control := controltest.Start(t, func(configured *settings.Settings) {
 		configured.Networks = loopback
 		configured.Roots = target.roots()
+		configured.DeliveryPollInterval = 50 * time.Millisecond
 	})
 	root := control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, root, "main")
@@ -152,6 +153,7 @@ func TestBucketAndCollectorThroughTheAPI(t *testing.T) {
 	control := controltest.Start(t, func(configured *settings.Settings) {
 		configured.Networks = loopback
 		configured.Roots = target.roots()
+		configured.DeliveryPollInterval = 50 * time.Millisecond
 	})
 	root := control.Setup(t)
 	_, prefix := controltest.Tenant(t, root, "main")

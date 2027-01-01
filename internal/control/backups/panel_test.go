@@ -514,7 +514,7 @@ func TestExternalBackupsIgnoreRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_ = controltest.Join(t, s.Control)
+	_ = controltest.Join(t, s.Control, pollBackups)
 
 	s.waitFor("the retention sweep to remove an expired runtime backup", 10*time.Second, func() bool {
 		return s.scalar("SELECT count(*) FROM backups WHERE id = $1", probe) == 0

@@ -340,7 +340,7 @@ func TestPolicyIsCheckedWhilePublishing(t *testing.T) {
 func TestServersAndPeoplePublishTogether(t *testing.T) {
 	f := newFixture(t)
 
-	controltest.Join(t, f.control)
+	controltest.Join(t, f.control, pollLoop)
 	f.policy(t, generated.LoopDirect)
 
 	paths := []string{"a.txt", "b.txt", "c.txt"}

@@ -34,6 +34,12 @@ type site struct {
 	scope      uuid.UUID
 }
 
+const testPollInterval = 50 * time.Millisecond
+
+func pollBackups(configured *settings.Settings) {
+	configured.BackupsPollInterval = testPollInterval
+}
+
 func startSite(t *testing.T, configure ...func(*settings.Settings)) *site {
 	t.Helper()
 
@@ -69,7 +75,7 @@ func startSiteOn(t *testing.T, workload object, configure ...func(*settings.Sett
 		}
 	}
 
-	options := append([]func(*settings.Settings){option}, configure...)
+	options := append([]func(*settings.Settings){option, pollBackups}, configure...)
 	control := controltest.Start(t, options...)
 	root := control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, root, "main")
@@ -677,7 +683,7 @@ func TestRetentionKeepsNewestAndProtected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	second := controltest.Join(t, s.Control)
+	second := controltest.Join(t, s.Control, pollBackups)
 
 	deadline := time.Now().Add(10 * time.Second)
 

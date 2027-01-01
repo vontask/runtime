@@ -62,8 +62,13 @@ func newFixture(t *testing.T) *fixture {
 	f.instance = uuid.New()
 
 	if _, err := control.Pool.Exec(t.Context(), `
-		INSERT INTO instances (id, workspace_id, application_id, environment_id, ordinal, name, provider)
-		VALUES ($1, $2, $3, $4, 0, 'lobby-1', 'docker')`, f.instance, space.ID, f.app, f.stage); err != nil {
+		WITH made AS (
+			INSERT INTO instances (id, workspace_id, application_id, environment_id, ordinal, name, provider)
+			VALUES ($1, $2, $3, $4, 0, 'lobby-1', 'docker') RETURNING id
+		)
+		UPDATE targets SET replicas = 1 FROM made
+		WHERE workspace_id = $2 AND application_id = $3 AND environment_id = $4`,
+		f.instance, space.ID, f.app, f.stage); err != nil {
 		t.Fatal(err)
 	}
 
@@ -184,8 +189,13 @@ func TestEffectiveProtectionCombinesPoliciesAndTemplates(t *testing.T) {
 	other := uuid.New()
 
 	if _, err := f.control.Pool.Exec(t.Context(), `
-		INSERT INTO instances (id, workspace_id, application_id, environment_id, ordinal, name, provider)
-		VALUES ($1, $2, $3, $4, 0, 'other-1', 'docker')`, other, f.space.ID, f.other, f.stage); err != nil {
+		WITH made AS (
+			INSERT INTO instances (id, workspace_id, application_id, environment_id, ordinal, name, provider)
+			VALUES ($1, $2, $3, $4, 0, 'other-1', 'docker') RETURNING id
+		)
+		UPDATE targets SET replicas = 1 FROM made
+		WHERE workspace_id = $2 AND application_id = $3 AND environment_id = $4`,
+		other, f.space.ID, f.other, f.stage); err != nil {
 		t.Fatal(err)
 	}
 

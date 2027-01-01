@@ -239,7 +239,7 @@ func TestScheduledBackupRespectsExemptionAndDisabledState(t *testing.T) {
 
 func TestScheduledBackupTwoServersNoDuplicates(t *testing.T) {
 	s := startSite(t)
-	controltest.Join(t, s.Control)
+	controltest.Join(t, s.Control, pollBackups)
 
 	policy := s.createPolicy("first", true, s.WorkspaceRoot(t))
 	s.putSchedule(policy.ID, object{"cron": "0 3 * * *", "timeZone": "UTC"})

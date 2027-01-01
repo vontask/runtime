@@ -165,24 +165,25 @@ func TestNewFilesAreAdopted(t *testing.T) {
 
 func TestCandidatesSayWhyTheyStay(t *testing.T) {
 	f := newFixture(t)
+	slowSettle := func(added *policy) { added.settings.SettleSeconds = new(300) }
 
 	f.manage(t, "mods/tool-1.0.jar", "released")
-	f.policy(t, generated.LoopDirect, adopting())
-	f.except(t, generated.LoopObserve, func(added *policy) { added.pattern, added.preview = "watched/**", true })
+	f.policy(t, generated.LoopDirect, adopting(), slowSettle)
+	f.except(t, generated.LoopObserve, func(added *policy) { added.pattern, added.preview = "watched/**", true }, slowSettle)
 
 	secret := "password: ${password}\n"
 	moving := fresh("moving.yml", "a: 1\n")
 	moving.Modified = time.Now()
 
 	// The dismissal comes first, and covers the other instance as well.
-	f.except(t, generated.LoopDisabled, func(added *policy) { added.pattern, added.preview = "refused.yml", true })
+	f.except(t, generated.LoopDisabled, func(added *policy) { added.pattern, added.preview = "refused.yml", true }, slowSettle)
 	f.discover(t, 0, fresh("refused.yml", "a: 1\n"))
 	f.become(t, 0, "refused.yml", generated.AdoptionHeld, "policy_mode")
 	expect[any](t, f.root, 200, post, f.prefix+"/discovery/dismissals", object{
 		"fileIds": []uuid.UUID{f.found(t, 0, "refused.yml").ID}, "dismissed": true, "reason": "Not ours",
 	})
-	f.policy(t, generated.LoopDirect, adopting())
-	f.except(t, generated.LoopObserve, func(added *policy) { added.pattern, added.preview = "watched/**", true })
+	f.policy(t, generated.LoopDirect, adopting(), slowSettle)
+	f.except(t, generated.LoopObserve, func(added *policy) { added.pattern, added.preview = "watched/**", true }, slowSettle)
 
 	f.discover(t, 0,
 		protocol.Candidate{

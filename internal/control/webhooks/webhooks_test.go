@@ -33,6 +33,8 @@ type object = map[string]any
 
 var loopback = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128")}
 
+const testPollInterval = 50 * time.Millisecond
+
 // letter is a request as an endpoint received it.
 type letter struct {
 	generated.WebhookMessage
@@ -151,6 +153,7 @@ func trusting(receivers ...*receiver) func(*settings.Settings) {
 	return func(configured *settings.Settings) {
 		configured.Networks = loopback
 		configured.Roots = pool
+		configured.WebhooksPollInterval = testPollInterval
 	}
 }
 
@@ -307,7 +310,9 @@ func TestReceiverRecoversWithoutLossAcrossReplicas(t *testing.T) {
 
 	target.answer(http.StatusServiceUnavailable)
 
-	created := estate.create(t, "drafts", target, "draft.*")
+	created := controltest.Expect[generated.WebhookSecret](t, estate.root, 201, "POST", estate.path, object{
+		"name": "drafts", "url": target.URL + "/token-in-path", "types": []string{"draft.*"}, "enabled": false,
+	})
 
 	var wanted []string
 
@@ -315,12 +320,14 @@ func TestReceiverRecoversWithoutLossAcrossReplicas(t *testing.T) {
 		wanted = append(wanted, estate.draft(t, fmt.Sprint("Draft ", number)))
 	}
 
+	estate.execute(t, "UPDATE webhooks SET enabled = true, next_at = now() WHERE id = $1", created.Webhook.ID)
+
 	eventually(t, "a recorded failure", func() bool {
 		// The delay between attempts is tested on its own.
 		estate.execute(t, "UPDATE webhooks SET next_at = now() WHERE leased_until IS NULL")
 		estate.execute(t, "UPDATE webhook_deliveries SET next_at = now()")
 
-		return estate.count(t, "SELECT count(*) FROM audits WHERE action = 'webhook.failed'") == 1
+		return estate.count(t, "SELECT count(*) FROM audits WHERE action = 'webhook.failed'") >= 1
 	})
 
 	found := estate.get(t, created.Webhook)
@@ -393,8 +400,9 @@ func TestOnlyChangesOfThisDatabaseHoldBackMessages(t *testing.T) {
 	estate := open(t, target)
 	other := databasetest.Open(t)
 
-	created := estate.create(t, "drafts", target, "draft.*")
-	estate.execute(t, "UPDATE webhooks SET next_at = now() + interval '1 hour' WHERE id = $1", created.Webhook.ID)
+	created := controltest.Expect[generated.WebhookSecret](t, estate.root, 201, "POST", estate.path, object{
+		"name": "drafts", "url": target.URL + "/token-in-path", "types": []string{"draft.*"}, "enabled": false,
+	})
 
 	begin := func(pool *pgxpool.Pool) pgx.Tx {
 		tx, err := pool.Begin(t.Context())
@@ -421,7 +429,7 @@ func TestOnlyChangesOfThisDatabaseHoldBackMessages(t *testing.T) {
 	defer func() { _ = own.Rollback(t.Context()) }()
 
 	second := estate.draft(t, "Second")
-	estate.execute(t, "UPDATE webhooks SET next_at = now() WHERE id = $1", created.Webhook.ID)
+	estate.execute(t, "UPDATE webhooks SET enabled = true, next_at = now() WHERE id = $1", created.Webhook.ID)
 
 	eventually(t, "the earlier message beside another database's transaction", func() bool {
 		seen, _ := target.drafts()

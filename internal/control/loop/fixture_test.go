@@ -27,7 +27,13 @@ const (
 	get  = http.MethodGet
 	post = http.MethodPost
 	put  = http.MethodPut
+
+	testPollInterval = 50 * time.Millisecond
 )
+
+func pollLoop(configured *settings.Settings) {
+	configured.LoopPollInterval = testPollInterval
+}
 
 type object = map[string]any
 
@@ -70,7 +76,7 @@ const inherited = "motd: hi\nport: 1\nlimits:\n  cpu: 1\n  memory: 2\nservers:\n
 func newFixture(t *testing.T, options ...func(*settings.Settings)) *fixture {
 	t.Helper()
 
-	control := controltest.Start(t, options...)
+	control := controltest.Start(t, append([]func(*settings.Settings){pollLoop}, options...)...)
 	f := &fixture{control: control, root: &person{Caller: control.Setup(t)}}
 	f.root.id = expect[generated.Principal](t, f.root, 200, get, "/me", nil).ID
 
