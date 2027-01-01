@@ -133,9 +133,7 @@ func (service *Service) visibleScope(ctx context.Context, act activation) error 
 			WHERE s.workspace_id = $1 AND s.id = $2 AND ` + access.ScopedNameable(ctx, "s", 3) + `)`
 
 	var visible bool
-	err := service.pool.QueryRow(
-		ctx, query, act.Workspace, act.Scope, access.Subject(ctx), access.Allowed(ctx, access.ConfigRead),
-	).Scan(&visible)
+	err := service.pool.QueryRow(ctx, query, act.Workspace, act.Scope, access.Subject(ctx)).Scan(&visible)
 	if err != nil {
 		return err
 	}
