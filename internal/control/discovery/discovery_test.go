@@ -1057,7 +1057,9 @@ func TestPoliciesImportWithoutAPerson(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	handler := discovery.NewHandler(f.control.Pool, discovery.Options{Vault: secrets.NewVault(ring)})
+	handler := discovery.NewHandler(f.control.Pool, discovery.Options{
+		Vault: secrets.NewVault(ring), Drafts: configuration.NewHandler(f.control.Pool, nil, nil, nil),
+	})
 	take := func(ctx context.Context) (result generated.FileImportResult, err error) {
 		err = database.Transact(ctx, f.control.Pool, func(tx pgx.Tx) (err error) {
 			result, err = handler.Import(ctx, tx, f.workspace, body)
