@@ -96,8 +96,35 @@ func (handler *Handler) request(ctx context.Context, waiting *desk, first bool) 
 			return fmt.Errorf("request part: %w", err)
 		}
 
-		return notify(ctx, tx, waiting.transfer)
+		if err := notify(ctx, tx, waiting.transfer); err != nil {
+			return err
+		}
+
+		return notifySource(ctx, tx, waiting.transfer)
 	})
+}
+
+// notifySource wakes the agent of the source end, so that it claims a part request without waiting for its next poll.
+func notifySource(ctx context.Context, tx pgx.Tx, transfer uuid.UUID) error {
+	const statement = "SELECT agent_id FROM transfer_ends WHERE transfer_id = $1 AND side = 'source' AND kind = 'agent'"
+
+	var agent *uuid.UUID
+
+	err := tx.QueryRow(ctx, statement, transfer).Scan(&agent)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("find source agent: %w", err)
+	}
+
+	if agent == nil {
+		return nil
+	}
+
+	return notify(ctx, tx, *agent)
 }
 
 func (handler *Handler) dismiss(ctx context.Context, waiting *desk) {

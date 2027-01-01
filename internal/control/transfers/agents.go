@@ -152,6 +152,18 @@ func (handler *Handler) offer(
 		if err != nil || !again {
 			return offer, err
 		}
+
+		// A transfer that ended while this offer waited is named at once, so that its files are not kept until the next
+		// offer comes round.
+		recalled, err := handler.recall(ctx, caller, query.Held)
+
+		if err != nil {
+			return offer, err
+		}
+
+		if len(recalled.Ended) > 0 || len(recalled.Unknown) > 0 {
+			return recalled, nil
+		}
 	}
 }
 
@@ -703,6 +715,8 @@ func (handler *Handler) want(
 	deadline := time.Now().Add(min(time.Duration(max(wanted.WaitSeconds, 0))*time.Second, holdLimit))
 	answer := protocol.TransferOffsets{Offsets: []int64{}}
 
+	signaled := false
+
 	for {
 		transfer, err := handler.lookup(ctx, caller, id, wanted.Attempt, protocol.TransferSource)
 
@@ -722,10 +736,34 @@ func (handler *Handler) want(
 			return answer, err
 		}
 
-		again, err := handler.wait(ctx, signal, deadline)
+		// Parts that are still listed as sending may have finished while this request waited. Returning after a change
+		// lets the sender ask again with its current list, rather than hiding a part that is wanted once more.
+		if signaled && len(wanted.Sending) > 0 {
+			return answer, nil
+		}
 
-		if err != nil || !again {
-			return answer, err
+		timer := time.NewTimer(min(time.Until(deadline), pollInterval))
+
+		signaled = false
+
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+
+			return answer, ctx.Err()
+		case <-handler.closing:
+			timer.Stop()
+
+			return answer, nil
+		case <-signal:
+			signaled = true
+		case <-timer.C:
+		}
+
+		timer.Stop()
+
+		if !time.Now().Before(deadline) {
+			return answer, nil
 		}
 	}
 }
