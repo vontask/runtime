@@ -53,6 +53,9 @@ type job struct {
 	AuthorName string
 	OwnerID    *uuid.UUID
 	OwnerName  string
+
+	// Until is the end of the current lease. Nobody else writes the same value, so it also identifies the claim.
+	Until time.Time
 }
 
 func (found job) context(ctx context.Context) context.Context {
@@ -101,10 +104,7 @@ func (handler *Handler) Run(ctx context.Context) {
 				defer workers.Done()
 				defer func() { <-slots }()
 
-				limited, cancel := context.WithTimeout(ctx, importTimeout)
-				defer cancel()
-
-				handler.process(limited, found)
+				handler.work(ctx, found)
 			}(*next)
 		}
 
@@ -117,6 +117,96 @@ func (handler *Handler) Run(ctx context.Context) {
 	}
 }
 
+// work keeps the lease while the import runs and records its end. A server that loses the lease stops and leaves the
+// import to the one that has it.
+func (handler *Handler) work(ctx context.Context, found job) {
+	limited, cancel := context.WithTimeout(ctx, importTimeout)
+	defer cancel()
+
+	results := make(chan conclusion, 1)
+
+	go func() { results <- handler.process(limited, found) }()
+
+	ticker := time.NewTicker(lockDuration / 4)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case result := <-results:
+			if ctx.Err() != nil {
+				return
+			}
+
+			if limited.Err() != nil {
+				result = conclusion{
+					state: generated.PanelImportFailed, code: "import_timeout",
+					message: "The import did not finish in time. Retry it to continue.",
+				}
+			}
+
+			handler.finish(found.context(ctx), found, result)
+
+			return
+		case <-ticker.C:
+			until, err := handler.renew(ctx, found)
+
+			if errors.Is(err, pgx.ErrNoRows) {
+				cancel()
+				<-results
+
+				return
+			}
+
+			if err == nil {
+				found.Until = until
+			}
+		}
+	}
+}
+
+func (handler *Handler) renew(ctx context.Context, found job) (time.Time, error) {
+	const statement = `
+		UPDATE panel_imports SET locked_until = now() + make_interval(secs => $3), updated_at = now()
+		WHERE id = $1 AND state = 'running' AND locked_until = $2
+		RETURNING locked_until`
+
+	var until time.Time
+	err := handler.pool.QueryRow(ctx, statement, found.ID, found.Until, int(lockDuration.Seconds())).Scan(&until)
+
+	return until, err
+}
+
+// authorise checks the author again when the import starts. Publishing has its own checks, but the import writes
+// secrets itself.
+func (handler *Handler) authorise(ctx context.Context, found job) error {
+	if found.AuthorKind == access.KindToken && found.AuthorID != nil {
+		const statement = `
+			SELECT EXISTS (SELECT 1 FROM tokens WHERE id = $1 AND workspace_id = $2 AND revoked_at IS NULL
+				AND (expires_at IS NULL OR expires_at > clock_timestamp()))`
+
+		var active bool
+
+		if err := handler.pool.QueryRow(ctx, statement, *found.AuthorID, found.Workspace).Scan(&active); err != nil {
+			return fmt.Errorf("read import author: %w", err)
+		}
+
+		if !active {
+			return fault.Forbidden("The author's token has been revoked or has expired.")
+		}
+	}
+
+	return handler.requireImport(ctx, handler.pool, found.Workspace, found.Scope, found.Environment)
+}
+
+// conclusion is how an import ended.
+type conclusion struct {
+	state generated.PanelImportState
+
+	code string
+
+	message string
+}
+
 func (handler *Handler) claim(ctx context.Context) (*job, error) {
 	const statement = `
 		UPDATE panel_imports SET state = 'running', started_at = coalesce(started_at, now()),
@@ -127,7 +217,7 @@ func (handler *Handler) claim(ctx context.Context) (*job, error) {
 			ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
 		)
 		RETURNING id, workspace_id, connection_id, scope_id, environment_id, provider, dry_run,
-			author_kind, author_id, author_name, author_owner_id, coalesce(author_owner_name, '')`
+			author_kind, author_id, author_name, author_owner_id, coalesce(author_owner_name, ''), locked_until`
 
 	var found job
 	var authorKind string
@@ -136,6 +226,7 @@ func (handler *Handler) claim(ctx context.Context) (*job, error) {
 	err := handler.pool.QueryRow(ctx, statement, int(lockDuration.Seconds())).Scan(
 		&found.ID, &found.Workspace, &found.Connection, &found.Scope, &found.Environment, &found.Provider,
 		&found.DryRun, &authorKind, &authorID, &found.AuthorName, &ownerID, &found.OwnerName,
+		&found.Until,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -153,15 +244,23 @@ func (handler *Handler) claim(ctx context.Context) (*job, error) {
 	return &found, nil
 }
 
-func (handler *Handler) process(ctx context.Context, found job) {
+func (handler *Handler) process(ctx context.Context, found job) conclusion {
 	ctx = found.context(ctx)
+
+	if err := handler.authorise(ctx, found); err != nil {
+		return conclusion{
+			state: generated.PanelImportFailed, code: "forbidden",
+			message: "The author of the import no longer has the permissions it needs.",
+		}
+	}
 
 	client, connection, credentials, err := handler.clientFor(ctx, found.Workspace, found.Connection)
 
 	if err != nil {
-		handler.finish(ctx, found, generated.PanelImportFailed, "connection_unavailable", "The panel connection credentials could not be opened.")
-
-		return
+		return conclusion{
+			state: generated.PanelImportFailed, code: "connection_unavailable",
+			message: "The panel connection credentials could not be opened.",
+		}
 	}
 
 	found.Product = connection.Product
@@ -171,26 +270,20 @@ func (handler *Handler) process(ctx context.Context, found job) {
 
 	if err != nil {
 		reason := code(err)
-		handler.finish(ctx, found, generated.PanelImportFailed, reason, safePanelMessage(reason))
 
-		return
+		return conclusion{state: generated.PanelImportFailed, code: reason, message: safePanelMessage(reason)}
 	}
 
 	handler.markVerified(ctx, found.Workspace, found.Connection)
 
-	failed := handler.importPanel(ctx, found, panel)
-
-	state := generated.PanelImportSucceeded
-	codeValue := ""
-	message := ""
-
-	if failed {
-		state = generated.PanelImportFailed
-		codeValue = "items_failed"
-		message = "Some items could not be imported. Review them and retry."
+	if handler.importPanel(ctx, found, panel) {
+		return conclusion{
+			state: generated.PanelImportFailed, code: "items_failed",
+			message: "Some items could not be imported. Review them and retry.",
+		}
 	}
 
-	handler.finish(ctx, found, state, codeValue, message)
+	return conclusion{state: generated.PanelImportSucceeded}
 }
 
 func safePanelMessage(reason string) string {
@@ -205,6 +298,8 @@ func safePanelMessage(reason string) string {
 		return "The panel does not match the connection's product or returned no nodes."
 	case "panel_unreachable":
 		return "The panel could not be reached."
+	case "panel_address_forbidden":
+		return "The panel is at a private address that the operator has not allowed."
 	case "panel_timeout":
 		return "The panel did not answer in time."
 	case "panel_response_invalid":
@@ -218,23 +313,25 @@ func safePanelMessage(reason string) string {
 	}
 }
 
-func (handler *Handler) finish(
-	ctx context.Context,
-	found job,
-	state generated.PanelImportState,
-	codeValue string,
-	message string,
-) {
+// finish records the end of an import unless another server has claimed it since.
+func (handler *Handler) finish(ctx context.Context, found job, result conclusion) {
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `
+		tag, err := tx.Exec(ctx, `
 			UPDATE panel_imports SET state = $3, code = nullif($4, ''), message = nullif($5, ''),
 				finished_at = now(), locked_until = NULL, updated_at = now()
-			WHERE workspace_id = $1 AND id = $2`, found.Workspace, found.ID, string(state), codeValue, message); err != nil {
+			WHERE workspace_id = $1 AND id = $2 AND state = 'running' AND locked_until = $6`,
+			found.Workspace, found.ID, string(result.state), result.code, result.message, found.Until)
+
+		if err != nil {
 			return fmt.Errorf("finish panel import: %w", err)
 		}
 
+		if tag.RowsAffected() == 0 {
+			return nil
+		}
+
 		action := "panel_import.completed"
-		if state == generated.PanelImportFailed {
+		if result.state == generated.PanelImportFailed {
 			action = "panel_import.failed"
 		}
 
@@ -243,7 +340,7 @@ func (handler *Handler) finish(
 		return audit.Write(ctx, tx, audit.Record{
 			Workspace: found.Workspace, Action: action, Kind: "panel_import", Resource: found.ID,
 			Scope: found.Scope, Environment: &environment,
-			Details: map[string]any{"dryRun": found.DryRun, "code": codeValue},
+			Details: map[string]any{"dryRun": found.DryRun, "code": result.code},
 		})
 	})
 
@@ -696,7 +793,7 @@ func (handler *Handler) importServer(
 	if !found.DryRun && !unchanged {
 		labels := serverLabels(server, node, allocations)
 
-		target, err := handler.fleet.ConfigureTarget(ctx, found.Workspace, *appID, found.Environment, generated.TargetPut{
+		target, err := handler.fleet.ImportTarget(ctx, found.Workspace, *appID, found.Environment, generated.TargetPut{
 			Provider: found.Provider, Replicas: 1, Labels: &labels,
 		})
 

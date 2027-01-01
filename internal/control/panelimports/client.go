@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/vontask/runtime/internal/control/delivery"
 )
 
 const (
@@ -116,7 +118,12 @@ type throttle struct {
 	await   func(context.Context, time.Duration) error
 }
 
-func newPanelClient(address string, credentials Credentials, guard throttle) *panelClient {
+func newPanelClient(
+	client *http.Client,
+	address string,
+	credentials Credentials,
+	guard throttle,
+) *panelClient {
 	keys := map[side]string{applicationSide: credentials.ApplicationKey}
 
 	if credentials.ClientKey != "" {
@@ -128,10 +135,7 @@ func newPanelClient(address string, credentials Credentials, guard throttle) *pa
 	}
 
 	return &panelClient{
-		http: &http.Client{
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-			Timeout:       requestTimeout,
-		},
+		http:    client,
 		address: strings.TrimSuffix(address, "/"),
 		keys:    keys,
 		blocked: guard.blocked,
@@ -177,6 +181,10 @@ func (client *panelClient) call(
 		if err != nil {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return err
+			}
+
+			if errors.Is(err, delivery.ErrAddress) {
+				return fail("panel_address_forbidden")
 			}
 
 			return fail("panel_unreachable")

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/settings"
 )
 
 type object = map[string]any
@@ -334,9 +336,14 @@ func count(t *testing.T, control *controltest.Control, query string, args ...any
 	return value
 }
 
+// allowLoopback admits the test's own panel, as an operator admits a private network.
+func allowLoopback(configured *settings.Settings) {
+	configured.Networks = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")}
+}
+
 func TestDryRunAndDefinitionImportAreIdempotent(t *testing.T) {
 	fake := newFakePanel(t, "pterodactyl")
-	control := controltest.Start(t)
+	control := controltest.Start(t, allowLoopback)
 	root := control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, root, "main")
 	environment := controltest.Expect[generated.Environment](t, root, http.StatusCreated, http.MethodPost,
@@ -549,6 +556,48 @@ func TestDryRunAndDefinitionImportAreIdempotent(t *testing.T) {
 		t.Fatalf("second import wrote no audit record")
 	}
 
+	// A later import keeps the scale and labels that members gave an imported target.
+	if _, err := control.Pool.Exec(context.Background(),
+		`UPDATE targets SET replicas = 3, labels = '{"tier":"gold"}'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := control.Pool.Exec(context.Background(),
+		"UPDATE panel_import_objects SET fingerprint = 'stale' WHERE kind = 'release'"); err != nil {
+		t.Fatal(err)
+	}
+
+	later := controltest.Expect[generated.PanelImport](t, root, http.StatusCreated, http.MethodPost, prefix+"/panel-imports",
+		object{"connectionId": connection.ID, "scopeId": workspace.RootScopeID, "environmentId": environment.ID, "dryRun": false})
+	later = waitImport(t, root, prefix, later.ID)
+
+	if later.State != generated.PanelImportSucceeded || later.Applied == 0 {
+		t.Fatalf("later import = %+v", later)
+	}
+
+	if got := count(t, control,
+		`SELECT count(*) FROM targets WHERE replicas = 3 AND labels = '{"tier":"gold"}'`); got != 1 {
+		t.Fatal("a later import reset the scale or labels of its target")
+	}
+
+	// An import belongs to whoever executes it, not to whoever wrote the plan.
+	plan = controltest.Expect[generated.PanelImport](t, root, http.StatusCreated, http.MethodPost, prefix+"/panel-imports",
+		object{"connectionId": connection.ID, "scopeId": workspace.RootScopeID, "environmentId": environment.ID})
+	plan = waitImport(t, root, prefix, plan.ID)
+
+	deputy := addMember(t, control, root, prefix, "deputy@example.com", "Deputy")
+	controltest.Expect[generated.Grant](t, root, http.StatusCreated, http.MethodPost, prefix+"/grants", object{
+		"subjectKind": "user", "subjectId": deputy, "role": "admin", "scopeId": workspace.RootScopeID,
+	})
+	taken := controltest.Expect[generated.PanelImport](t, control.Enter(t, "deputy@example.com"), http.StatusOK,
+		http.MethodPost, prefix+"/panel-imports/"+plan.ID.String()+"/execute", nil)
+
+	if author, _ := json.Marshal(taken.Author); !strings.Contains(string(author), deputy.String()) {
+		t.Fatalf("the import belongs to %s", author)
+	}
+
+	waitImport(t, root, prefix, plan.ID)
+
 	// The source panel was only read, never modified.
 	for _, request := range fake.recorded() {
 		if !strings.HasPrefix(request, "GET ") {
@@ -580,7 +629,7 @@ func TestPanelImportPaginationRateLimitAndPterodactylOne(t *testing.T) {
 	fake.twoServers = true
 	fake.throttle = 1
 
-	control := controltest.Start(t)
+	control := controltest.Start(t, allowLoopback)
 	root := control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, root, "main")
 	environment := controltest.Expect[generated.Environment](t, root, http.StatusCreated, http.MethodPost,
@@ -619,7 +668,7 @@ func TestPanelImportPaginationRateLimitAndPterodactylOne(t *testing.T) {
 
 func TestPanelImportPelican(t *testing.T) {
 	fake := newFakePanel(t, "pelican")
-	control := controltest.Start(t)
+	control := controltest.Start(t, allowLoopback)
 	root := control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, root, "main")
 	environment := controltest.Expect[generated.Environment](t, root, http.StatusCreated, http.MethodPost,
@@ -643,7 +692,7 @@ func TestPanelImportPelican(t *testing.T) {
 }
 
 func TestPanelImportReadFailuresAndAddressRules(t *testing.T) {
-	control := controltest.Start(t)
+	control := controltest.Start(t, allowLoopback)
 	root := control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, root, "main")
 	environment := controltest.Expect[generated.Environment](t, root, http.StatusCreated, http.MethodPost,
@@ -727,6 +776,18 @@ func TestPanelImportReadFailuresAndAddressRules(t *testing.T) {
 		t.Fatal("updated connection leaked its key")
 	}
 
+	// A new address needs the keys again, so that stored ones never reach a host they were not given for.
+	moved := newFakePanel(t, "pterodactyl")
+	controltest.Refuse(t, root, "invalid_request", http.MethodPatch,
+		prefix+"/panel-connections/"+wrong.ID.String(), object{"address": moved.server.URL})
+	controltest.Expect[generated.PanelConnection](t, root, http.StatusOK, http.MethodPatch,
+		prefix+"/panel-connections/"+wrong.ID.String(), object{"clientKey": clientKey})
+	controltest.Refuse(t, root, "invalid_request", http.MethodPatch,
+		prefix+"/panel-connections/"+wrong.ID.String(), object{"address": moved.server.URL, "applicationKey": appKey})
+	controltest.Expect[generated.PanelConnection](t, root, http.StatusOK, http.MethodPatch,
+		prefix+"/panel-connections/"+wrong.ID.String(),
+		object{"address": moved.server.URL, "applicationKey": appKey, "clientKey": ""})
+
 	// Retrying the failed import after fixing its credentials resumes and succeeds.
 	resumed := controltest.Expect[generated.PanelImport](t, root, http.StatusOK, http.MethodPost,
 		prefix+"/panel-imports/"+unauthorised.ID.String()+"/retry", nil)
@@ -751,7 +812,7 @@ func TestPanelImportReadFailuresAndAddressRules(t *testing.T) {
 
 func TestPanelImportPermissionsFreshSignInGovernanceAndAudit(t *testing.T) {
 	fake := newFakePanel(t, "pterodactyl")
-	control := controltest.Start(t)
+	control := controltest.Start(t, allowLoopback)
 	root := control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, root, "main")
 	environment := controltest.Expect[generated.Environment](t, root, http.StatusCreated, http.MethodPost,
@@ -838,4 +899,27 @@ func mustLastImport(t *testing.T, caller *controltest.Caller, prefix string) uui
 	}
 
 	return page.Items[0].ID
+}
+
+func TestPanelsAtPrivateAddressesAreRefused(t *testing.T) {
+	control := controltest.Start(t)
+	root := control.Setup(t)
+	workspace, prefix := controltest.Tenant(t, root, "main")
+	environment := controltest.Expect[generated.Environment](t, root, http.StatusCreated, http.MethodPost,
+		prefix+"/environments", object{"slug": "live", "name": "Live"})
+
+	fake := newFakePanel(t, "pterodactyl")
+	connection := controltest.Expect[generated.PanelConnection](t, root, http.StatusCreated, http.MethodPost,
+		prefix+"/panel-connections", object{
+			"name": "Internal", "product": "pterodactyl", "address": fake.server.URL, "applicationKey": appKey,
+		})
+	refused := controltest.Expect[generated.PanelImport](t, root, http.StatusCreated, http.MethodPost,
+		prefix+"/panel-imports", object{
+			"connectionId": connection.ID, "scopeId": workspace.RootScopeID, "environmentId": environment.ID,
+		})
+	refused = waitImport(t, root, prefix, refused.ID)
+
+	if refused.Code == nil || *refused.Code != "panel_address_forbidden" || len(fake.recorded()) != 0 {
+		t.Fatalf("import from a private address = %+v, requests %v", refused, fake.recorded())
+	}
 }

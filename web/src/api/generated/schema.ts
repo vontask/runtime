@@ -9270,7 +9270,7 @@ export interface components {
             name?: string;
             /**
              * Format: uuid
-             * @description The release for a clone. The source's release is the default.
+             * @description The release for a clone, which must have been deployed to the same application and environment before. Another release than the source's also needs deployment.create. The source's release is the default, and a relocation always keeps it.
              */
             releaseId?: string;
             /** @description Whether a clone starts. The default matches whether the source is running. */
@@ -11525,6 +11525,7 @@ export interface components {
         };
         PanelConnectionUpdate: {
             name?: string;
+            /** @description A new address requires the application key again, and the client key if one is stored. */
             address?: string;
             applicationKey?: string;
             /** @description An empty string removes the stored client key. */

@@ -24,7 +24,8 @@ client-readable data, such as subusers, schedules, databases, and backup records
 Credentials are encrypted with the workspace's key ring before they are stored. They are returned only as flags that
 say whether each key is present. They never appear in logs, errors, audit records, import items, or responses. Updating
 a connection replaces the stored envelope as a new version; removing the client key is done by sending an empty
-string for `clientKey`.
+string for `clientKey`. Changing the address requires the application key again, and the client key if one is stored,
+because the keys would otherwise reach a host they were never given for.
 
 Validating a connection does not contact the panel. The first plan records whether the stored credentials and product
 match the panel; a failure is reported with a stable code and changes nothing in the source.
@@ -38,6 +39,9 @@ administrative governance gate and writes `panel_connection.created`, `panel_con
 The address must be an `http` or `https` URL with a host, without user information, a query, or a fragment. The server
 uses these limits for every request:
 
+- **Public addresses.** Runtime checks the address it dials after resolving the name, and refuses private and reserved
+  ones with `panel_address_forbidden`. An operator allows a panel on a private network with
+  `RUNTIME_DELIVERY_NETWORKS`, as for [audit destinations](audit-log.md#endpoints). No proxy is used.
 - **No redirects.** A redirect is refused with `panel_redirected`; a key is never forwarded to another address.
 - **Rate limits.** A `429` waits for the panel's `Retry-After`, up to a minute, and retries a bounded number of times.
   If the wait is longer, the import fails with `panel_rate_limited`. Refusals and waits are kept per connection.
@@ -100,13 +104,15 @@ Creating an import with `dryRun: true`, the default, records a plan and queues a
 environment, and provider.
 
 An import moves through `queued`, `running`, `succeeded`, `failed`, and `cancelled`. A server crash leaves a `running`
-import claimable after its lease expires. `POST .../retry` requeues a failed import and resumes from the same
+import claimable after its lease expires. The server renews the lease while it works, and a server that lost it records
+nothing more. `POST .../retry` requeues a failed import and resumes from the same
 idempotent mappings, so work already applied is not repeated.
 
 Mappings are kept per connection and source object. Re-importing an unchanged server finds its application, template,
 target, instance, release, and secrets and changes nothing. When a server's variables, allocation, or egg differ, the
-next import updates the affected secrets, publishes a new revision, and creates a new release. Repeated imports never
-change the source panel.
+next import updates the affected secrets, publishes a new revision, and creates a new release. The replica count,
+labels, and allowance of an existing target belong to its members, so later imports leave them alone. Repeated imports
+never change the source panel.
 
 Execution stops before the first failing panel request or governed change and records a stable code. Items already
 applied stay recorded. Items that fail individually are marked `failed` and the import ends as `failed` so a retry can
@@ -122,9 +128,10 @@ resume it.
 - The start of an execution passes the governance gate as `panel_import.executed` with the destination place. Creating
   and publishing configuration, creating templates, and adding grants pass the same gates as those actions performed by
   hand. A policy that requires approval refuses the import with `approval_required`.
-- Background work runs as the person who created the import, using the stored principal identity so attribution,
-  permissions, and governance are the same as for direct work. A removed grant makes the work fail rather than fall
-  back to the system principal.
+- Background work runs as whoever last created, executed, or retried the import, so attribution, permissions, and
+  governance are the same as for direct work. Executing someone else's plan never borrows that person's permissions.
+  The worker checks the permissions and, for a token, its validity again when it starts. A removed grant makes the work
+  fail with `forbidden` rather than fall back to the system principal.
 - Audit records cover connection changes, import creation, execution, retry, completion, and failure. They include names,
   counts, codes, and target IDs, never credential values or variable values.
 - Events are published for the domain actions underneath, such as `template.imported`, `revision.published`,

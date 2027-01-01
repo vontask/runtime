@@ -6349,7 +6349,7 @@ type InstanceMigrationCreate struct {
 	// Name A name for the clone. The default appends -clone to the source name.
 	Name *string `json:"name,omitempty"`
 
-	// ReleaseID The release for a clone. The source's release is the default.
+	// ReleaseID The release for a clone, which must have been deployed to the same application and environment before. Another release than the source's also needs deployment.create. The source's release is the default, and a relocation always keeps it.
 	ReleaseID *openapi_types.UUID `json:"releaseId,omitempty"`
 
 	// TargetAgentID The agent that receives the data.
@@ -6847,6 +6847,7 @@ type PanelConnectionPage struct {
 
 // PanelConnectionUpdate defines model for PanelConnectionUpdate.
 type PanelConnectionUpdate struct {
+	// Address A new address requires the application key again, and the client key if one is stored.
 	Address        *string `json:"address,omitempty"`
 	ApplicationKey *string `json:"applicationKey,omitempty"`
 

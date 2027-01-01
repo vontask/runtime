@@ -242,6 +242,7 @@ func New(
 	panelImports := panelimports.NewHandler(pool, panelimports.Options{
 		Vault: vault, Config: drafts, Templates: templateHandler, Scopes: scopes, Fleet: agents,
 		Releases: releases.NewHandler(pool), Members: members, Gate: gate, Logger: logger,
+		Networks: settings.Networks, Roots: settings.Roots,
 	})
 
 	domains := handlers{

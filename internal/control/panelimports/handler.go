@@ -2,10 +2,12 @@ package panelimports
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -20,6 +22,7 @@ import (
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/httpapi"
@@ -62,6 +65,11 @@ type Options struct {
 
 	Gate access.Gate
 
+	// Networks lists the private networks that the operator allows. Panels at other private addresses are refused.
+	Networks []netip.Prefix
+
+	Roots *x509.CertPool
+
 	Logger interface {
 		WarnContext(context.Context, string, ...any)
 	}
@@ -70,6 +78,8 @@ type Options struct {
 // Handler serves panel connections, imports, and their items, and works on queued imports.
 type Handler struct {
 	pool *pgxpool.Pool
+
+	client *http.Client
 
 	vault *secrets.Vault
 
@@ -105,6 +115,9 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		fleet: options.Fleet, releases: options.Releases, members: options.Members, gate: options.Gate,
 		logger: options.Logger, wake: make(chan struct{}, 1),
 	}
+
+	handler.client = delivery.NewClient(options.Networks, options.Roots)
+	handler.client.Timeout = requestTimeout
 
 	handler.blocks.until = map[uuid.UUID]time.Time{}
 
@@ -550,6 +563,7 @@ func (handler *Handler) updateConnection(
 	name := current.Name
 	address := current.Address
 	keysChanged := false
+	hadClient := hasClient
 	clientKey := ""
 
 	if body.ClientKey != nil {
@@ -619,6 +633,12 @@ func (handler *Handler) updateConnection(
 		}
 
 		address = cleaned
+	}
+
+	// The stored keys were given for one panel. Without this rule, changing the address would send them to any host.
+	if address != current.Address && (body.ApplicationKey == nil || (hadClient && body.ClientKey == nil)) {
+		return fault.Invalid("Enter the panel's keys again when you change its address.").
+			Detailed(map[string]any{"field": "applicationKey"})
 	}
 
 	verified := current.VerifiedAt
@@ -1142,10 +1162,15 @@ func (handler *Handler) ExecutePanelImport(
 			return err
 		}
 
+		// The worker acts in the name of whoever asked for this run, never in the plan's author's.
+		author := access.Current(ctx)
+
 		if _, err := tx.Exec(ctx, `
 			UPDATE panel_imports SET dry_run = false, state = 'queued', code = NULL, message = NULL,
-				started_at = NULL, finished_at = NULL, locked_until = NULL, updated_at = now()
-			WHERE workspace_id = $1 AND id = $2`, workspaceID, id); err != nil {
+				started_at = NULL, finished_at = NULL, locked_until = NULL, updated_at = now(),
+				author_kind = $3, author_id = $4, author_name = $5, author_owner_id = $6, author_owner_name = $7
+			WHERE workspace_id = $1 AND id = $2`, workspaceID, id, author.Kind, author.Identifier(), author.Name,
+			ownerID(author), ownerName(author)); err != nil {
 			return fmt.Errorf("queue panel import: %w", err)
 		}
 
@@ -1209,10 +1234,15 @@ func (handler *Handler) RetryPanelImport(
 			return err
 		}
 
+		// The worker acts in the name of whoever asked for this run, never in the plan's author's.
+		author := access.Current(ctx)
+
 		if _, err := tx.Exec(ctx, `
 			UPDATE panel_imports SET state = 'queued', code = NULL, message = NULL, finished_at = NULL,
-				locked_until = NULL, updated_at = now()
-			WHERE workspace_id = $1 AND id = $2`, workspaceID, id); err != nil {
+				locked_until = NULL, updated_at = now(), author_kind = $3, author_id = $4, author_name = $5,
+				author_owner_id = $6, author_owner_name = $7
+			WHERE workspace_id = $1 AND id = $2`, workspaceID, id, author.Kind, author.Identifier(), author.Name,
+			ownerID(author), ownerName(author)); err != nil {
 			return fmt.Errorf("queue panel import retry: %w", err)
 		}
 
@@ -1450,7 +1480,7 @@ func (handler *Handler) clientFor(
 		},
 	}
 
-	return newPanelClient(connection.Address, credentials, guard), connection, credentials, nil
+	return newPanelClient(handler.client, connection.Address, credentials, guard), connection, credentials, nil
 }
 
 func (handler *Handler) markVerified(ctx context.Context, workspaceID uuid.UUID, connectionID uuid.UUID) {
