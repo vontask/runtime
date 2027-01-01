@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/vontask/runtime/sdk/plugin"
@@ -231,7 +232,24 @@ func init() {
 	})
 
 	app.OnActivate(func(c *plugin.Context, lifecycle plugin.Lifecycle) error {
-		return c.Log().Info("lifecycle:" + lifecycle.Event)
+		status := func(path string) int {
+			response, err := c.API().Request(plugin.APIRequest{
+				Method: "GET", Path: "/api/v1/workspaces/" + c.Invocation.WorkspaceID + path,
+			})
+			if err != nil {
+				return 0
+			}
+
+			return response.Status
+		}
+
+		message := "lifecycle:" + lifecycle.Event + ":" +
+			strconv.Itoa(status("/drafts")) + ":" + strconv.Itoa(status("/roles"))
+		if err := c.Log().Info(message); err != nil {
+			return err
+		}
+
+		return nil
 	})
 
 	app.OnDeactivate(func(c *plugin.Context, lifecycle plugin.Lifecycle) error {
