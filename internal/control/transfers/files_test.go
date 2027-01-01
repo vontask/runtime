@@ -18,6 +18,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -122,29 +123,37 @@ func (f *fixture) gather(server func() string, id uuid.UUID, reached func(count 
 	return nil
 }
 
-// supply sends the parts of an upload that the server lacks, until the file is in place.
+// supply sends the parts of an upload until the file is in place. Each part is repeated on its own, because the agent
+// may lose some while the server lets others wait until the agent asks for them.
 func (f *fixture) supply(server func() string, id uuid.UUID, content []byte) {
 	f.Helper()
 
-	for limit := time.Now().Add(3 * time.Minute); time.Now().Before(limit); time.Sleep(100 * time.Millisecond) {
-		var working sync.WaitGroup
+	var working sync.WaitGroup
+	var complete atomic.Bool
 
-		for offset := 0; offset < len(content); offset += partSize {
-			part := content[offset:min(offset+partSize, len(content))]
+	const received = "SELECT count(*) FROM transfers WHERE id = $1 AND (received = size OR finished_at IS NOT NULL)"
 
-			working.Go(func() {
+	limit := time.Now().Add(3 * time.Minute)
+
+	for offset := 0; offset < len(content); offset += partSize {
+		part := content[offset:min(offset+partSize, len(content))]
+
+		working.Go(func() {
+			for ; !complete.Load() && time.Now().Before(limit); time.Sleep(100 * time.Millisecond) {
 				f.write(server(), f.root, id, int64(offset), digest(part), int64(len(part)), bytes.NewReader(part))
-			})
-		}
 
-		working.Wait()
-
-		if f.count("SELECT count(*) FROM transfers WHERE id = $1 AND (received = size OR finished_at IS NOT NULL)", id) == 1 {
-			return
-		}
+				if f.count(received, id) == 1 {
+					complete.Store(true)
+				}
+			}
+		})
 	}
 
-	f.Fatal("the upload did not get through")
+	working.Wait()
+
+	if !complete.Load() {
+		f.Error("the upload did not get through")
+	}
 }
 
 func TestUploadSurvivesEveryInterruption(t *testing.T) {

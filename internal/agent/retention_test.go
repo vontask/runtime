@@ -110,7 +110,11 @@ func TestSecretsOfBusyInstanceAreErasedSoon(t *testing.T) {
 	r.clock.advance(7 * 24 * time.Hour)
 	r.pass(time.Minute)
 	close(proceed)
+	// The instance stays busy for as long as this machine needs, which says nothing about the agent.
+	succeed(t, r.result("o3"))
 	released := r.clock.Elapsed()
+	// At this pace the wait ends before the next regular sweep, which would erase the tree as well.
+	r.step = 50 * time.Millisecond
 	r.until("the old tree is erased", r.recorded("release.erased:ended"))
 	if waited := r.clock.Elapsed() - released; waited > sweeping*3/4 {
 		t.Fatalf("the erasure took %s", waited)
