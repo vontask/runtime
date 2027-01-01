@@ -47,7 +47,7 @@ func newModuleCache(runtime *host.Runtime, idle time.Duration) *moduleCache {
 
 	return &moduleCache{
 		runtime: runtime, idle: idle,
-		entries: make(map[uuid.UUID]*managedModule),
+		entries:   make(map[uuid.UUID]*managedModule),
 		openLocks: make(map[uuid.UUID]*sync.Mutex),
 	}
 }

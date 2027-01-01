@@ -978,7 +978,7 @@ func TestExtensionThemesActivationExportAndCustom(t *testing.T) {
 	// No theme is active initially.
 	served, _ := extensionFile(t, control, "/api/v1/extensions/theme/active", nil)
 
-	if served.Status != http.StatusNotFound {
+	if served.Status != http.StatusNoContent {
 		t.Fatalf("active theme before activation: %d", served.Status)
 	}
 
@@ -1052,7 +1052,7 @@ func TestExtensionThemesActivationExportAndCustom(t *testing.T) {
 
 	served, _ = extensionFile(t, control, "/api/v1/extensions/theme/active", nil)
 
-	if served.Status != http.StatusNotFound {
+	if served.Status != http.StatusNoContent {
 		t.Fatalf("active theme while disabled: %d", served.Status)
 	}
 
@@ -1083,7 +1083,7 @@ func TestExtensionThemesActivationExportAndCustom(t *testing.T) {
 
 	served, _ = extensionFile(t, control, "/api/v1/extensions/theme/active", nil)
 
-	if served.Status != http.StatusNotFound {
+	if served.Status != http.StatusNoContent {
 		t.Fatalf("active theme after deactivation: %d", served.Status)
 	}
 

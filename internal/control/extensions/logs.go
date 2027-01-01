@@ -13,7 +13,6 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/vontask/runtime/internal/control/database"
-	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
@@ -188,8 +187,4 @@ func (handler *Handler) ListExtensionLogs(
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, result)
-}
-
-func missingActivation() error {
-	return fault.Missing("activation")
 }

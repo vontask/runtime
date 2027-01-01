@@ -355,6 +355,16 @@ func (handler *Handler) settleApprovedActivation(
 			return "pending_approval", nil
 		}
 
+		version, err := loadVersionRecord(ctx, tx, record.VersionID)
+
+		if err != nil {
+			return "", err
+		}
+
+		if err := handler.checkDependencies(ctx, tx, record.WorkspaceID, record.ScopeID, &version.Manifest); err != nil {
+			return "", err
+		}
+
 		const activate = `UPDATE extension_activations
 			SET state = 'active', failure_count = 0, failure_window_at = NULL, circuit_until = NULL,
 				degraded_reason = NULL, revision = revision + 1, updated_at = now()
@@ -391,6 +401,10 @@ func (handler *Handler) settleApprovedActivation(
 		target, err := loadVersionRecord(ctx, tx, *record.PendingVersionID)
 
 		if err != nil {
+			return "", err
+		}
+
+		if err := handler.checkDependencies(ctx, tx, record.WorkspaceID, record.ScopeID, &target.Manifest); err != nil {
 			return "", err
 		}
 

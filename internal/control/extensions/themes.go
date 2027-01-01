@@ -723,7 +723,7 @@ func (handler *Handler) GetActiveTheme(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
 	if handler.options.Disabled {
-		httpapi.Fail(w, r, fault.Missing("theme"))
+		w.WriteHeader(http.StatusNoContent)
 
 		return
 	}
@@ -750,7 +750,7 @@ func (handler *Handler) GetActiveTheme(w http.ResponseWriter, r *http.Request) {
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
-		httpapi.Fail(w, r, fault.Missing("theme"))
+		w.WriteHeader(http.StatusNoContent)
 
 		return
 	}

@@ -21,15 +21,6 @@ func (failure *allowError) Error() string {
 	return failure.message
 }
 
-func (state *callState) hostApproved(hostname string) bool {
-	approved, err := state.approvalsFor(context.Background())
-	if err != nil {
-		return false
-	}
-
-	return approved.Hosts[strings.ToLower(hostname)]
-}
-
 func (service *Service) httpFetch(
 	ctx context.Context,
 	state *callState,
