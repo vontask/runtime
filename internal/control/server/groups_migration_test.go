@@ -2,13 +2,11 @@ package server_test
 
 import (
 	"fmt"
-	"os"
 	"slices"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
 	"github.com/vontask/runtime/internal/control/databasetest"
@@ -19,31 +17,7 @@ func TestGroupsMigrationMovesBothWays(t *testing.T) {
 	const before, after = 148, 149
 
 	pool := databasetest.Open(t)
-	connection := stdlib.OpenDBFromPool(pool)
-
-	t.Cleanup(func() { _ = connection.Close() })
-
-	provider, err := goose.NewProvider(goose.DialectPostgres, connection, os.DirFS("../database/migrations"))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	move := func(version int64, up bool) {
-		t.Helper()
-
-		if up {
-			_, err = provider.UpTo(t.Context(), version)
-		} else {
-			_, err = provider.DownTo(t.Context(), version)
-		}
-
-		pool.Reset()
-
-		if err != nil {
-			t.Fatalf("move to %d: %v", version, err)
-		}
-	}
+	move := databasetest.Migrations(t, pool, goose.MaxVersion)
 
 	run := func(statement string, arguments ...any) {
 		t.Helper()
