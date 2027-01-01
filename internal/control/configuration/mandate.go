@@ -53,6 +53,45 @@ func entrusted(ctx context.Context) (Mandate, bool) {
 	return mandate, ok && access.Current(ctx) == Loop
 }
 
+// Entrusted reports whether Loop acts with a mandate.
+func Entrusted(ctx context.Context) bool {
+	_, ok := entrusted(ctx)
+
+	return ok
+}
+
+// entrustedTarget returns the application of the mandate that applies, or nil without one.
+func entrustedTarget(ctx context.Context) *uuid.UUID {
+	mandate, ok := entrusted(ctx)
+
+	if !ok {
+		return nil
+	}
+
+	application, _ := mandate.Target()
+
+	return &application
+}
+
+// assignTarget ties a new draft to the target of the mandate that applies. Without one it does nothing.
+func assignTarget(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	const assign = "UPDATE drafts SET loop_application_id = $2, loop_environment_id = $3 WHERE id = $1"
+
+	mandate, ok := entrusted(ctx)
+
+	if !ok {
+		return nil
+	}
+
+	application, environment := mandate.Target()
+
+	if _, err := tx.Exec(ctx, assign, id, application, environment); err != nil {
+		return fmt.Errorf("assign draft to Loop: %w", err)
+	}
+
+	return nil
+}
+
 // Composition is the complete content of a draft that turns live changes into configuration.
 type Composition struct {
 	Workspace uuid.UUID
@@ -78,8 +117,6 @@ func (handler *Handler) ComposeDraft(
 ) (uuid.UUID, error) {
 	const describe = "UPDATE drafts SET provenance = $2, base_revision = $3, title = $4 WHERE id = $1"
 
-	const assign = "UPDATE drafts SET loop_application_id = $2, loop_environment_id = $3 WHERE id = $1"
-
 	const contribute = `
 		INSERT INTO draft_contributors (workspace_id, draft_id, kind, principal_id, name)
 		VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`
@@ -99,12 +136,8 @@ func (handler *Handler) ComposeDraft(
 			return uuid.Nil, err
 		}
 
-		if mandate, ok := entrusted(ctx); ok {
-			application, environment := mandate.Target()
-
-			if _, err := tx.Exec(ctx, assign, id, application, environment); err != nil {
-				return uuid.Nil, fmt.Errorf("assign draft to Loop: %w", err)
-			}
+		if err := assignTarget(ctx, tx, id); err != nil {
+			return uuid.Nil, err
 		}
 	} else if _, err := lockDraft(ctx, tx, workspace, id); err != nil {
 		return uuid.Nil, err

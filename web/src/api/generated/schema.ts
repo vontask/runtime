@@ -4673,6 +4673,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/discovery/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List files that exist on instances and belong to no release.
+         * @description Covers every instance the caller can read, newest finds first. Filters combine. Nothing here takes part in a release until somebody imports it into a draft and publishes that draft.
+         */
+        get: operations["listDiscoveredFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/discovery/files/{fileId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the collected text of a discovered file.
+         * @description Requires permission to read the instance's files and the target's configuration. References stand in the text for every credential that the agent recognised. Fails with `content_unavailable` when nothing was collected or the content has expired. Every reading is recorded.
+         */
+        get: operations["getDiscoveredContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/discovery/inventories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the latest search of each instance.
+         * @description Instances that were never searched, and for which nobody requested a search, are absent.
+         */
+        get: operations["listInventories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/discovery/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask instances to search for unmanaged files again.
+         * @description Decides each instance on its own. An agent searches when it next receives its policy, and only where a loop policy configures discovery.
+         */
+        post: operations["requestSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/discovery/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put discovered files into a draft.
+         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
+         */
+        post: operations["importFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/discovery/dismissals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss discovered files, or bring them back.
+         * @description Decides each file on its own. The decision covers the path on every instance of the same application and environment, including instances that are added later, and stays when a search finds the file again.
+         */
+        post: operations["dismissFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/events": {
         parameters: {
             query?: never;
@@ -7818,6 +7951,206 @@ export interface components {
             items: components["schemas"]["BulkResult"][];
             nextCursor?: string;
         };
+        /**
+         * @description `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
+         * @enum {string}
+         */
+        DiscoveredState: "candidate" | "imported" | "dismissed" | "managed" | "gone";
+        /**
+         * @description Why the content was not collected. `off` means that no policy asks for content. `world` marks a folder that holds a game world, which is listed as one entry.
+         * @enum {string}
+         */
+        WithheldReason: "binary" | "too_large" | "credentials" | "log" | "database" | "session" | "world" | "off";
+        DiscoveredFile: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            path: string;
+            /** Format: int64 */
+            size: number;
+            /** @description The SHA-256 digest of the content. It is absent for a file that consists of credentials or was too large to read. For a file that holds some credentials it is keyed, so it identifies equal content on one machine only. */
+            digest?: string;
+            /** Format: date-time */
+            modifiedAt: string;
+            /**
+             * Format: date-time
+             * @description When a search first found the file.
+             */
+            firstAt: string;
+            /**
+             * Format: date-time
+             * @description When a search last found the file.
+             */
+            latestAt: string;
+            state: components["schemas"]["DiscoveredState"];
+            withheld?: components["schemas"]["WithheldReason"];
+            /** @description The text is stored now, so that it can be read and imported. */
+            content: boolean;
+            /**
+             * Format: date-time
+             * @description When the collected content is deleted.
+             */
+            expiresAt?: string;
+            /**
+             * Format: uuid
+             * @description The draft that holds the file, if the caller can read it.
+             */
+            draftId?: string;
+            upload?: components["schemas"]["DiscoveredUpload"];
+            /** @description How many instances of the target that the caller can read hold this path with the same content, including this one. */
+            instances: number;
+        };
+        /** @description What became of the upload that an import of this content requested. It is absent when nobody asked for one, and after the upload was withdrawn or forgotten. */
+        DiscoveredUpload: {
+            /**
+             * @description A `stored` file can be imported. The import of a `failed` one requests the upload again.
+             * @enum {string}
+             */
+            state: "wanted" | "stored" | "failed";
+            /** @description Why the upload failed. */
+            code?: string;
+        };
+        DiscoveredFilePage: {
+            items: components["schemas"]["DiscoveredFile"][];
+            nextCursor?: string;
+        };
+        DiscoveredContent: {
+            /** @description The text as it was found. With findings it is a template instead, in which `${name}` stands for each credential, and other text of that form is escaped as `$${name}`. */
+            content: string;
+            digest: string;
+            /** Format: date-time */
+            expiresAt: string;
+            findings: components["schemas"]["SensitiveFinding"][];
+        };
+        /** @description A credential that was recognised. It never contains or describes the value. */
+        SensitiveFinding: {
+            /**
+             * @description The strongest evidence.
+             * @enum {string}
+             */
+            kind: "name" | "section" | "address" | "format" | "file" | "random" | "rule";
+            /** @enum {string} */
+            confidence: "certain" | "likely" | "possible";
+            /** @description The key in a structured file. Absent in other text. */
+            key?: string[];
+            /** @description The variable that stands in the content in place of the value. */
+            reference?: string;
+            /** @description The line of the value in the file on the machine. */
+            line?: number;
+        };
+        DiscoveryFolder: {
+            /** @description Empty for the live directory itself. */
+            path: string;
+            files: number;
+            /** Format: int64 */
+            bytes: number;
+        };
+        DiscoveryInventory: {
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /**
+             * Format: date-time
+             * @description When the latest search ended. Absent until the first one arrives.
+             */
+            at?: string;
+            /** @description False when a limit ended the search early, so other files may exist. */
+            complete: boolean;
+            limit?: components["schemas"]["DiscoveryLimit"];
+            /** @description The files that the latest search reported. */
+            files: number;
+            /** @description The folders that contributed most, largest first. */
+            folders: components["schemas"]["DiscoveryFolder"][];
+            /**
+             * Format: date-time
+             * @description When somebody asked for a search that has not arrived yet.
+             */
+            requestedAt?: string;
+        };
+        /**
+         * @description What kept the result from holding everything. `unreadable` means that a folder could not be opened. `stored` means that the control plane keeps no more files for the instance. `content` means that every file is listed, but the text of some was left out.
+         * @enum {string}
+         */
+        DiscoveryLimit: "files" | "folders" | "depth" | "time" | "bytes" | "unreadable" | "content" | "stored";
+        DiscoveryInventoryPage: {
+            items: components["schemas"]["DiscoveryInventory"][];
+            nextCursor?: string;
+        };
+        SearchRequest: {
+            instanceIds: string[];
+        };
+        SearchOutcome: {
+            /** Format: uuid */
+            instanceId: string;
+            accepted: boolean;
+            /** @description Why the instance was refused. */
+            code?: string;
+            message?: string;
+        };
+        SearchResult: {
+            items: components["schemas"]["SearchOutcome"][];
+        };
+        FileImport: {
+            fileIds: string[];
+            /**
+             * Format: uuid
+             * @description An open draft of the caller. A new one is created without it.
+             */
+            draftId?: string;
+            /** @description The title of a new draft. */
+            title?: string;
+            /**
+             * Format: uuid
+             * @description The application of the files, or a group or the workspace above it. Every application beneath receives the files. Without it, each file goes to its own application.
+             */
+            scopeId?: string;
+            /**
+             * Format: uuid
+             * @description The environment that receives the files. Without it, every environment does.
+             */
+            environmentId?: string;
+            /** @description True keeps text such as `${name}` as references that a release resolves. Otherwise such text is escaped, so that a release contains exactly what the instance holds. */
+            template: boolean;
+        };
+        FileOutcome: {
+            /** Format: uuid */
+            fileId: string;
+            accepted: boolean;
+            /** @description Why the file was refused. */
+            code?: string;
+            message?: string;
+            /** @description The credentials that caused `credentials_detected`, if the content was collected. */
+            findings?: components["schemas"]["SensitiveFinding"][];
+            /** @description How many applications beneath the scope of an import would receive the file as well. Those that replace or exclude the path themselves are not counted. */
+            otherApplications?: number;
+        };
+        FileImportResult: {
+            /**
+             * Format: uuid
+             * @description Absent when the request named no draft and every file it could use must be uploaded first.
+             */
+            draftId?: string;
+            items: components["schemas"]["FileOutcome"][];
+        };
+        FileDismissal: {
+            fileIds: string[];
+            /** @description False returns the files to the candidates. */
+            dismissed: boolean;
+            reason: string;
+        };
+        FileDismissalResult: {
+            items: components["schemas"]["FileOutcome"][];
+        };
         /** @enum {string} */
         AgentState: "online" | "offline" | "incompatible" | "revoked";
         Agent: {
@@ -8833,7 +9166,7 @@ export interface components {
             secretVersions: number;
             /**
              * Format: int64
-             * @description Credentials of audit destinations and image registries, and signing secrets of webhooks.
+             * @description Credentials of audit destinations and image registries, signing secrets of webhooks, and the collected text of discovered files.
              */
             credentials: number;
             /**
@@ -9137,6 +9470,11 @@ export interface components {
         /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
         MetricScopeFilter: string;
         BulkPath: string;
+        /** @description Return what this scope and everything beneath it holds. */
+        DiscoveryScopeFilter: string;
+        /** @description Return what the group and the groups beneath it hold, included members as well. */
+        DiscoveryGroupFilter: string;
+        DiscoveryInstanceFilter: string;
         /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
         IdempotencyKey: string;
     };
@@ -16408,6 +16746,181 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditHealth"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDiscoveredFiles: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Return what this scope and everything beneath it holds. */
+                scopeId?: components["parameters"]["DiscoveryScopeFilter"];
+                /** @description Return what the group and the groups beneath it hold, included members as well. */
+                groupId?: components["parameters"]["DiscoveryGroupFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                instanceId?: components["parameters"]["DiscoveryInstanceFilter"];
+                /** @description Return paths that contain this text, regardless of letter case. */
+                path?: string;
+                /** @description Repeat it for several states. Without it, every state is returned. */
+                state?: components["schemas"]["DiscoveredState"][];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Files */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveredFilePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDiscoveredContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Content */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveredContent"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listInventories: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Return what this scope and everything beneath it holds. */
+                scopeId?: components["parameters"]["DiscoveryScopeFilter"];
+                /** @description Return what the group and the groups beneath it hold, included members as well. */
+                groupId?: components["parameters"]["DiscoveryGroupFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                instanceId?: components["parameters"]["DiscoveryInstanceFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Searches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryInventoryPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    requestSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description One result for each instance */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    importFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileImport"];
+            };
+        };
+        responses: {
+            /** @description One result for each file */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileImportResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    dismissFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileDismissal"];
+            };
+        };
+        responses: {
+            /** @description One result for each file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDismissalResult"];
                 };
             };
             default: components["responses"]["Error"];

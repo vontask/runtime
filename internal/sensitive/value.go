@@ -12,36 +12,54 @@ import (
 type format struct {
 	pattern *regexp.Regexp
 
+	// hints are texts in lower case of which every match contains one. Searching for them is far cheaper than matching.
+	// Without any, the pattern stays within a line and matches at least minimal characters.
+	hints []string
+
 	proof proof
 }
 
-func compile(kind string, pattern string) format {
-	return format{pattern: regexp.MustCompile(pattern), proof: proof{kind: kind, confidence: Certain}}
+// minimal is the length of the shortest credential whose format has no hint.
+const minimal = 44
+
+func compile(kind string, pattern string, hints ...string) format {
+	return format{
+		pattern: regexp.MustCompile(pattern), hints: hints, proof: proof{kind: kind, confidence: Certain},
+	}
+}
+
+// suits reports whether the pattern could match in a text, which is given in lower case.
+func (format format) suits(lowered string) bool {
+	if len(format.hints) == 0 {
+		return len(lowered) >= minimal
+	}
+
+	return slices.ContainsFunc(format.hints, func(hint string) bool { return strings.Contains(lowered, hint) })
 }
 
 // formats must match at least ten characters each, which rest relies on.
 var formats = []format{
-	compile(KindFormat, `-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----`),
-	compile(KindFormat, `PuTTY-User-Key-File-\d|AGE-SECRET-KEY-1[0-9A-Z]*`),
-	compile(KindFormat, `\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`),
-	compile(KindFormat, `\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{22,}|\bglpat-[\w\-]{20,}`),
-	compile(KindFormat, `\bxox[abeprs]-[A-Za-z0-9\-]{10,}|\bxapp-\d-[A-Za-z0-9\-]{10,}`),
-	compile(KindFormat, `\bAIza[0-9A-Za-z_\-]{35}|\bya29\.[0-9A-Za-z_\-]{20,}|\bGOCSPX-[\w\-]{20,}`),
-	compile(KindFormat, `\b[sr]k_(?:live|test)_[0-9A-Za-z]{16,}|\bwhsec_[0-9A-Za-z+/=]{16,}`),
-	compile(KindFormat, `\bsk-[A-Za-z0-9_\-]*[A-Za-z0-9]{20,}|\bnpm_[A-Za-z0-9]{36}\b|\bSG\.[\w\-]{22}\.[\w\-]{43}`),
+	compile(KindFormat, `-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----`, "-----begin"),
+	compile(KindFormat, `PuTTY-User-Key-File-\d|AGE-SECRET-KEY-1[0-9A-Z]*`, "putty-user-key-file-", "age-secret-key-"),
+	compile(KindFormat, `\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`, "akia", "asia"),
+	compile(KindFormat, `\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{22,}|\bglpat-[\w\-]{20,}`, "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-"),
+	compile(KindFormat, `\bxox[abeprs]-[A-Za-z0-9\-]{10,}|\bxapp-\d-[A-Za-z0-9\-]{10,}`, "xox", "xapp-"),
+	compile(KindFormat, `\bAIza[0-9A-Za-z_\-]{35}|\bya29\.[0-9A-Za-z_\-]{20,}|\bGOCSPX-[\w\-]{20,}`, "aiza", "ya29.", "gocspx-"),
+	compile(KindFormat, `\b[sr]k_(?:live|test)_[0-9A-Za-z]{16,}|\bwhsec_[0-9A-Za-z+/=]{16,}`, "k_live_", "k_test_", "whsec_"),
+	compile(KindFormat, `\bsk-[A-Za-z0-9_\-]*[A-Za-z0-9]{20,}|\bnpm_[A-Za-z0-9]{36}\b|\bSG\.[\w\-]{22}\.[\w\-]{43}`, "sk-", "npm_", "sg."),
 	compile(KindFormat, `\b(?:hv[sbr]\.[A-Za-z0-9_\-]{20,}|dop_v1_[a-f0-9]{64}|vt[a-z]_[A-Z2-7]{26,})|`+
-		`\bpypi-[\w\-]{40,}`),
+		`\bpypi-[\w\-]{40,}`, "hvs.", "hvb.", "hvr.", "dop_v1_", "vt", "pypi-"),
 	compile(KindFormat, `\b[MNO][A-Za-z\d_\-]{23,27}\.[A-Za-z\d_\-]{6}\.[A-Za-z\d_\-]{27,}`),
 	compile(KindFormat, `\b\d{8,10}:[A-Za-z0-9_\-]{35}\b`),
-	compile(KindFormat, `\beyJ[\w\-]{8,}\.eyJ[\w\-]{8,}\.[\w\-]{8,}`),
+	compile(KindFormat, `\beyJ[\w\-]{8,}\.eyJ[\w\-]{8,}\.[\w\-]{8,}`, "eyj"),
 	compile(KindFormat, `\$2[abxy]\$\d\d\$[./A-Za-z0-9]{53}|\$argon2(?:id|i|d)\$[^\s"'<>;]+|`+
-		`\$(?:5|6|y|7)\$[^\s$]+\$[^\s"':]+`),
-	compile(KindFormat, `(?i)\bauthorization["']?\s*[:=]\s*["']?(?:basic|bearer)\s+(?P<value>[\w+/=.~\-]{8,})`),
-	compile(KindFormat, `(?i)(?:^|["'\s])bearer\s+(?P<value>[\w+/=.~\-]{20,})`),
-	compile(KindAddress, `(?i)(?:https?://)?(?:\w+\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w\-]{20,}`),
-	compile(KindAddress, `(?i)(?:https?://)?hooks\.slack\.com/services/\w+/\w+/\w+`),
-	compile(KindAddress, `(?i)https://[\w.\-]*webhook\.office\.com/[^\s"'<>]{20,}`),
-	compile(KindAddress, `(?i)https://[0-9a-f]{32}(?::[0-9a-f]{32})?@[\w.\-]+/\d+`),
+		`\$(?:5|6|y|7)\$[^\s$]+\$[^\s"':]+`, "$2", "$argon2", "$5$", "$6$", "$y$", "$7$"),
+	compile(KindFormat, `(?i)\bauthorization["']?\s*[:=]\s*["']?(?:basic|bearer)\s+(?P<value>[\w+/=.~\-]{8,})`, "authorization"),
+	compile(KindFormat, `(?i)(?:^|["'\s])bearer\s+(?P<value>[\w+/=.~\-]{20,})`, "bearer"),
+	compile(KindAddress, `(?i)(?:https?://)?(?:\w+\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w\-]{20,}`, "webhooks/"),
+	compile(KindAddress, `(?i)(?:https?://)?hooks\.slack\.com/services/\w+/\w+/\w+`, "hooks.slack.com"),
+	compile(KindAddress, `(?i)https://[\w.\-]*webhook\.office\.com/[^\s"'<>]{20,}`, "webhook.office.com"),
+	compile(KindAddress, `(?i)https://[0-9a-f]{32}(?::[0-9a-f]{32})?@[\w.\-]+/\d+`, "https://"),
 }
 
 var (
@@ -51,11 +69,12 @@ var (
 	// parameter finds a name and a value in the query of an address, a list of options, or a command line.
 	parameter = regexp.MustCompile(`(?:[?&;]|(?:^|[\s"'])--?)([A-Za-z][\w.\-]*)[= ]["']?([^\s&"';,<>]+)`)
 
-	reference = regexp.MustCompile(`^(\$\{[^}]*\}|\$\{\{.*\}\}|\$\([^)]*\)|\$[A-Z_][A-Z0-9_]*|\$\d|%[\w.\-]+%|` +
+	// reference finds a value that only refers to another one, also when a template escapes it.
+	reference = regexp.MustCompile(`^(\$+\{[^}]*\}|\$+\{\{.*\}\}|\$\([^)]*\)|\$[A-Z_][A-Z0-9_]*|\$\d|%[\w.\-]+%|` +
 		`\{\{.*\}\}|<[^<>]*>|\[[A-Za-z _\-]+\]|\{[\w.\-]*\})$`)
 
 	// fallback finds the value that applies when a referenced variable is absent.
-	fallback = regexp.MustCompile(`^\$\{[\w.\-]+:-?([^{}]+)\}$`)
+	fallback = regexp.MustCompile(`^\$+\{[\w.\-]+:-?([^{}]+)\}$`)
 
 	// sentence matches words that a message contains and a passphrase rarely does.
 	sentence = regexp.MustCompile(`(?i)\b(your|enter|the|is|must|please|invalid|incorrect|wrong|for|to|a|an|new|not|` +
@@ -88,16 +107,24 @@ func proveFormat(value string) proof {
 		return found
 	}
 
+	lowered := strings.ToLower(value)
+
 	for _, format := range formats {
-		if format.pattern.MatchString(value) {
+		if format.suits(lowered) && format.pattern.MatchString(value) {
 			return format.proof
 		}
 	}
 
-	for _, match := range login.FindAllStringSubmatch(value, -1) {
-		if !isPlaceholder(match[1]) {
-			return proof{kind: KindAddress, confidence: Certain}
+	if hasLogin(value) {
+		for _, match := range login.FindAllStringSubmatch(value, -1) {
+			if !isPlaceholder(match[1]) {
+				return proof{kind: KindAddress, confidence: Certain}
+			}
 		}
+	}
+
+	if !hasParameter(value) {
+		return found
 	}
 
 	for _, match := range parameter.FindAllStringSubmatch(value, -1) {
@@ -105,6 +132,16 @@ func proveFormat(value string) proof {
 	}
 
 	return found
+}
+
+// hasLogin reports whether login could match.
+func hasLogin(text string) bool {
+	return strings.IndexByte(text, '@') > 0
+}
+
+// hasParameter reports whether parameter could match.
+func hasParameter(text string) bool {
+	return strings.ContainsAny(text, "?&;-") && strings.ContainsAny(text, "= ")
 }
 
 func proveParameter(name string, value string) proof {

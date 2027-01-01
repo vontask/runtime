@@ -55,9 +55,10 @@ Keep the old key for as long as you keep any database backup made before it reti
 ## Lost master keys
 
 If nobody holds the active key, `--abandon` activates another one. Secrets, credentials, sign-in secrets, and webhook
-signing secrets that only the lost key could decrypt stay unreadable, and need new values. This includes the passwords of
-image registries. Each audit log that it signed
-continues in a new segment with the cause `key`. Runtime refuses this while any running server holds the old key.
+signing secrets that only the lost key could decrypt stay unreadable, and need new values. This includes the passwords
+of image registries. Discovered text becomes unreadable as well, and returns with the next search of its instance. Each
+audit log that it signed continues in a new segment with the cause `key`. Runtime refuses this while any running server
+holds the old key.
 
 ## Adding protected data
 

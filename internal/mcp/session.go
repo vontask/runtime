@@ -34,6 +34,12 @@ type fileInput struct {
 	Offset    int    `json:"offset,omitempty" jsonschema:"bytes to skip"`
 }
 
+type discoveryInput struct {
+	Reference string `json:"id" jsonschema:"ID of a discovered_file from find"`
+	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
+	Offset    int    `json:"offset,omitempty" jsonschema:"bytes to skip"`
+}
+
 func (link *bridge) sessions() {
 	register(link, "read_console",
 		"Read or search an instance's recent console output, oldest first. It is audited, and the output may "+
@@ -48,6 +54,42 @@ func (link *bridge) sessions() {
 		"Read a text file of at most 1 MiB in an instance's live directory. The call is audited. Files into which "+
 			"Runtime substituted variables are refused, because they may contain secrets.",
 		reads, nil, bounded(link, link.file))
+
+	register(link, "read_discovered_file",
+		"Read the collected text of a file that no release owns. The call is audited. References and "+
+			"findings stand in for recognised credentials, but others may remain; do not repeat them.",
+		reads, nil, bounded(link, link.discovery))
+}
+
+func (link *bridge) discovery(ctx context.Context, input discoveryInput) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+
+	space, found, err := link.target(ctx, input.Workspace, "discovered file", input.Reference)
+
+	if err != nil {
+		return result, err
+	}
+
+	file, err := fetch[client.DiscoveredContent](link.api.GetDiscoveredContent(ctx, space, found))
+
+	if err != nil {
+		return result, err
+	}
+
+	text, next := window([]byte(file.Content), input.Offset)
+
+	result.Record = map[string]any{"digest": file.Digest, "expiresAt": file.ExpiresAt, "content": text}
+
+	if len(file.Findings) > 0 {
+		result.Record["findings"] = file.Findings
+	}
+
+	if next > 0 {
+		result.Record["nextOffset"] = next
+		result.Next = "Call again with offset set to nextOffset for the rest of the file."
+	}
+
+	return result, nil
 }
 
 func (link *bridge) console(ctx context.Context, input consoleInput) (report, error) {

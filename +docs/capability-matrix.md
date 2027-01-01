@@ -81,6 +81,7 @@ commits and replace the source table in the same change.
 | Upload and download through signed links | `W:router/router_download.go`, `W:router/tokens/upload.go` | **Implemented** | Authenticated requests instead of links. They resume, and folders can be downloaded as archives. `internal/control/transfers/files_test.go::TestUploadSurvivesEveryInterruption`, `internal/control/transfers/files_test.go::TestDownloadSurvivesEveryInterruption` |
 | Compress and extract | `W:server/filesystem/compress.go` | **Implemented** | ZIP and gzip-compressed TAR. `internal/agent/files/files_test.go::TestHostileArchivesAreRefusedWhole` |
 | Fetch a remote URL into a server | `W:router/downloader/downloader.go` | **Required** | Needs protection against internal addresses |
+| List files that no release owns, and import them | None | **Partial** | Neither panel offers it. The agent's search waits for policy bundles. `internal/agent/discovery_test.go`, `internal/control/discovery/discovery_test.go` |
 | Search files | `LW:router/router_server_files.go` | **Planned** | Pelican only. Part of browsing in [17C](../ROADMAP.md#phase-c-operational-management) |
 | Paths hidden from users | `W:server/filesystem/ignore.go` | **Required** | An egg's file denylist, which an import reports as unsupported. Ownership covers managed paths, but nothing protects chosen data paths |
 | SFTP with panel identities | `W:sftp/server.go`, `W:sftp/handler.go` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |

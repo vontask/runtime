@@ -35,7 +35,8 @@ var (
 
 	reading = []string{
 		"find", "follow", "inspect", "inspect_proposal", "list_files", "preview_draft", "read_configuration",
-		"read_console", "read_file", "read_live_changes", "read_policies", "search_audit", "verify_audit",
+		"read_console", "read_discovered_file", "read_file", "read_live_changes", "read_policies", "search_audit",
+		"verify_audit",
 	}
 	changing = []string{
 		"control", "create_draft", "decide", "decide_live_changes", "deploy", "edit_draft", "publish_draft",

@@ -114,7 +114,8 @@ func checkAssets(ctx context.Context, source database.Source, workspace uuid.UUI
 	return nil
 }
 
-// usableAssets tells for each change whether it may keep its reference. One without a reference always may.
+// usableAssets tells for each change whether it may keep its reference. One without a reference always may. Loop, which
+// holds no grant, may refer to what its target inherits.
 func usableAssets(
 	ctx context.Context,
 	source database.Source,
@@ -126,7 +127,7 @@ func usableAssets(
 		JOIN assets a ON a.workspace_id = $1 AND a.id = wanted.asset
 		JOIN asset_versions v ON v.asset_id = a.id AND v.version = wanted.version
 			AND (v.object_id IS NOT NULL OR v.verification = 'declared')
-		WHERE ` + ReadableAsset(4)
+		WHERE a.scope_id = ANY ((SELECT s.lineage FROM scopes s WHERE s.id = $7)::uuid[]) OR ` + ReadableAsset(4)
 
 	var positions []int
 
@@ -147,7 +148,9 @@ func usableAssets(
 	assets, versions := listAssets(changes)
 	subject, roles := access.Current(ctx).ID, access.Roles(access.ConfigRead)
 
-	rows, err := source.Query(ctx, statement, workspace, assets, versions, subject, roles, positions)
+	rows, err := source.Query(
+		ctx, statement, workspace, assets, versions, subject, roles, positions, entrustedTarget(ctx),
+	)
 
 	if err != nil {
 		return nil, fmt.Errorf("read referenced assets: %w", err)

@@ -23,7 +23,8 @@ registry is recorded with its host, and deleting the data of a removed instance 
 that an instance takes over is recorded with both instances, and the versions and imports of a template with their
 digest. A transfer is recorded when it begins, is paused or resumed, and ends, as `file-transfers.md` defines, and an
 import from DVC when it begins and ends. Archiving, restoring, and deleting a scope are each one record with its path
-and the number of scopes covered. Ordinary reads are not.
+and the number of scopes covered. Requesting a search for unmanaged files, and importing, dismissing, or reading one of
+them, is recorded for each application and environment. Ordinary reads are not.
 
 A record contains the time, actor, action, resource, scope, environment, outcome and code, request correlation ID,
 relevant revision, release, or operation, and the policy versions that decided it. It names secrets and versions, never

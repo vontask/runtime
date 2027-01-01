@@ -6,6 +6,7 @@ import (
 	"github.com/vontask/runtime/internal/control/bulk"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/delivery"
+	"github.com/vontask/runtime/internal/control/discovery"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/governance"
@@ -49,6 +50,7 @@ type (
 	importsHandler    = imports.Handler
 	groupsHandler     = groups.Handler
 	bulkHandler       = bulk.Handler
+	discoveryHandler  = discovery.Handler
 	loopHandler       = loop.Handler
 )
 
@@ -75,6 +77,7 @@ type handlers struct {
 	*importsHandler
 	*groupsHandler
 	*bulkHandler
+	*discoveryHandler
 	*loopHandler
 }
 

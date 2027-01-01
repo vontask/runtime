@@ -30,7 +30,7 @@ its own.
 
 | Tool | Changes | Purpose |
 | --- | --- | --- |
-| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, and assets, or summarise application metrics |
+| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, assets, discovered files, and searches, or summarise application metrics |
 | `inspect` | No | One resource, with an application's targets, an instance's application metrics, a draft's changes, or what a waiting deployment needs |
 | `read_configuration` | No | Effective files, variables, and workload with their origins, or one file's content |
 | `preview_draft` | No | Changes, affected applications, violations, conflicts, readiness, and one application's diff |
@@ -39,6 +39,7 @@ its own.
 | `follow` | No | Wait for a deployment or operation, with progress |
 | `read_console` | No | Read or search an instance's recent console output |
 | `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
+| `read_discovered_file` | No | The collected text of a file that no release owns, with references for recognised credentials |
 | `read_live_changes` | No | Live changes that Loop recorded, or one of them with its difference |
 | `search_audit`, `verify_audit` | No | Workspace audit history and its integrity |
 | `create_draft` | Adds | Start a draft |

@@ -116,6 +116,9 @@ type Settings struct {
 
 	// booted replaces the time when the machine started.
 	booted func() time.Time
+
+	// mandate replaces the mandate of an instance in tests.
+	mandate func(instance string) *protocol.Mandate
 }
 
 // Archive limits one archive.
@@ -355,6 +358,7 @@ func (agent *Agent) Run(ctx context.Context) error {
 	background.Go(func() { agent.attune(work) })
 	background.Go(func() { agent.listen(work) })
 	background.Go(func() { agent.patrol(work) })
+	background.Go(func() { agent.seek(ctx) })
 
 	// An unfinished transfer continues after the next start, so shutdown does not wait for one.
 	background.Go(func() { agent.exchange(ctx) })

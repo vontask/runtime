@@ -99,6 +99,9 @@ type Options struct {
 	// Transfers moves large files. Without it, agents take part in none.
 	Transfers Transfers
 
+	// Inventories receives the results of searches for unmanaged files. Without it, agents cannot send any.
+	Inventories Inventories
+
 	// Observations stores what agents found in live files. Without it, agents report none.
 	Observations Observations
 
@@ -140,6 +143,8 @@ type Handler struct {
 
 	transfers Transfers
 
+	inventories Inventories
+
 	observations Observations
 
 	policies Policies
@@ -175,6 +180,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		gate:          options.Gate,
 		sessions:      options.Sessions,
 		transfers:     options.Transfers,
+		inventories:   options.Inventories,
 		observations:  options.Observations,
 		policies:      options.Policies,
 		refuse:        options.Refuse,
