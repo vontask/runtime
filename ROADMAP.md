@@ -514,6 +514,9 @@ and credentials. No feature that uses it may need object storage, which only tak
 - [x] One record for each transfer, with progress, cancellation, and recovery, the same in the API, CLI, and dashboard
 - [x] Cleanup of abandoned transfers, unfinished multipart uploads, and temporary objects
 - [x] Limits for transfers and archives set by the operator, instead of fixed ceilings
+- [ ] **Partial:** Operation behind a proxy that limits requests. Parts fit a configured size, uploads resume through
+  gateway failures and lost completions, and agents can be given another address. Verified with a test proxy and the CLI.
+  Long file changes and storage acceptance still need a connection without the proxy
 
 **Faster routes.** Not needed before instances move:
 

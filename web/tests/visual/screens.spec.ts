@@ -1544,6 +1544,7 @@ const SCREENS: readonly Screen[] = [
                     expiresAt: "2026-11-30T05:20:00Z",
                 },
                 token: "rte_EXAMPLE_ONLY_9f2c",
+                serverUrl: "http://127.0.0.1:4173",
             },
         },
         act: async page => {

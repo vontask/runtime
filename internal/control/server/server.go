@@ -211,7 +211,14 @@ func New(
 
 	mandates.Register(inventories)
 
+	reached := settings.Origin
+
+	if settings.Agents != nil {
+		reached = settings.Agents
+	}
+
 	agents := fleet.NewHandler(pool, fleet.Options{
+		Address: reached.String(),
 		Settle: func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
 			change := access.Change{Workspace: workspace, Action: "instance_access.approve"}
 

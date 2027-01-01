@@ -56,6 +56,11 @@ func rejected(response *http.Response, body []byte) error {
 			Code:    "unexpected_response",
 			Message: "The server answered " + response.Status + ".",
 		}
+
+		if response.StatusCode == http.StatusRequestEntityTooLarge {
+			fault.Message = "A proxy in front of Runtime refused the request as too large. The operator can set " +
+				"RUNTIME_TRANSFER_REQUEST_BYTES to the proxy's limit. Start the transfer again afterwards."
+		}
 	}
 
 	fault.status = response.StatusCode

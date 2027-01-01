@@ -6962,7 +6962,10 @@ type EnrolmentCreate struct {
 // EnrolmentCreated defines model for EnrolmentCreated.
 type EnrolmentCreated struct {
 	Enrolment Enrolment `json:"enrolment"`
-	Token     string    `json:"token"`
+
+	// ServerURL Address of this server that the agent should connect to.
+	ServerURL string `json:"serverUrl"`
+	Token     string `json:"token"`
 }
 
 // EnrolmentPage defines model for EnrolmentPage.

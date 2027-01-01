@@ -102,7 +102,9 @@ func transient(err error) bool {
 	}
 
 	switch failure.Status {
-	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout,
+		// A proxy such as Cloudflare answers these when it loses or gives up on the server.
+		520, 521, 522, 523, 524:
 		return true
 	default:
 		return false

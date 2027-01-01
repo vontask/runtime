@@ -60,8 +60,13 @@ const (
 )
 
 const (
-	// partFloor is the smallest part, and partCount stays below the 10,000 parts that S3 accepts.
+	// partFloor is the part size unless the operator prefers another, and partLeast is the smallest that stores accept
+	// before the last part. partCount stays below the 10,000 parts that S3 accepts.
 	partFloor = 16 << 20
+
+	partLeast = 5 << 20
+
+	partUnit = 1 << 20
 
 	partCount = 9000
 
@@ -324,17 +329,28 @@ func (transfer *Transfer) partAt(offset int64) (int64, bool) {
 	return min(*transfer.PartSize, *transfer.Size-offset), true
 }
 
-// ChoosePart returns whole mebibytes, large enough for the content to fit in the number of parts that storage accepts.
-func ChoosePart(size int64) int64 {
-	const unit = 1 << 20
-
+// ChoosePart returns whole mebibytes: the preferred size, or as much more as it takes for the content to fit in the
+// number of parts that storage accepts, and never more than the largest request. It reports false when the content
+// cannot fit within both.
+func (limits Limits) ChoosePart(size int64) (int64, bool) {
 	needed := size / partCount
 
 	if size%partCount > 0 {
 		needed++
 	}
 
-	return max(partFloor, (needed+unit-1)/unit*unit)
+	needed = (needed + partUnit - 1) / partUnit * partUnit
+
+	preferred := (max(limits.Part, partLeast) + partUnit - 1) / partUnit * partUnit
+	part := max(preferred, needed)
+
+	if limits.Request == 0 {
+		return part, true
+	}
+
+	ceiling := limits.Request / partUnit * partUnit
+
+	return min(part, ceiling), needed <= ceiling
 }
 
 // Begin records a transfer that its author may make, and audits nothing until it starts. The caller has checked what
@@ -405,7 +421,13 @@ func (handler *Handler) Begin(ctx context.Context, tx pgx.Tx, draft Draft) (*Tra
 			return nil, handler.oversized()
 		}
 
-		part = new(ChoosePart(*draft.Size))
+		chosen, fits := handler.limits.ChoosePart(*draft.Size)
+
+		if !fits {
+			return nil, handler.unsendable()
+		}
+
+		part = &chosen
 	}
 
 	id, err := uuid.NewV7()
@@ -738,6 +760,15 @@ func (handler *Handler) oversized() error {
 	return fault.New(
 		http.StatusRequestEntityTooLarge, "transfer_too_large", "The content is larger than this installation allows.",
 	).Detailed(map[string]any{"setting": "RUNTIME_TRANSFER_LIMIT_BYTES", "limit": handler.limits.Size})
+}
+
+func (handler *Handler) unsendable() error {
+	ceiling := handler.limits.Request / partUnit * partUnit
+
+	return fault.New(
+		http.StatusRequestEntityTooLarge, "transfer_too_large",
+		"The content cannot be sent in requests as small as the proxy in front of this installation accepts.",
+	).Detailed(map[string]any{"setting": "RUNTIME_TRANSFER_REQUEST_BYTES", "limit": ceiling * partCount})
 }
 
 func collect[Item any](
