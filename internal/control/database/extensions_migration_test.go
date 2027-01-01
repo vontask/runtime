@@ -12,7 +12,7 @@ import (
 // The extension migrations apply, undo and apply again, and the tables enforce workspace isolation and activation
 // cascades.
 func TestExtensionMigrationsMoveBothWays(t *testing.T) {
-	const before, latest = 234, 255
+	const before, latest = 234, 261
 
 	pool := databasetest.Open(t)
 	move := databasetest.Migrations(t, pool, latest)
@@ -41,7 +41,7 @@ func TestExtensionMigrationsMoveBothWays(t *testing.T) {
 
 	move(latest, true)
 
-	if tables() != 18 {
+	if tables() != 19 {
 		t.Fatalf("found %d extension tables", tables())
 	}
 
@@ -53,7 +53,7 @@ func TestExtensionMigrationsMoveBothWays(t *testing.T) {
 
 	move(latest, true)
 
-	if tables() != 18 {
+	if tables() != 19 {
 		t.Fatalf("reapplying found %d extension tables", tables())
 	}
 
