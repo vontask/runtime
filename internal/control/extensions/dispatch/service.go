@@ -70,13 +70,13 @@ type Service struct {
 	options Options
 	logger  *slog.Logger
 
-	runtime *host.Runtime
-	modules *moduleCache
-	outbound *outbound.Client
-	fetchTimeout time.Duration
-	lease        time.Duration
-	freshness    time.Duration
-	pollInterval time.Duration
+	runtime       *host.Runtime
+	modules       *moduleCache
+	outbound      *outbound.Client
+	fetchTimeout  time.Duration
+	lease         time.Duration
+	freshness     time.Duration
+	pollInterval  time.Duration
 	pruneInterval time.Duration
 
 	enabled atomic.Bool
@@ -109,14 +109,14 @@ func New(pool *pgxpool.Pool, options Options) (*Service, error) {
 
 	service := &Service{
 		pool: pool, options: options, logger: logger, runtime: runtime,
-		modules: newModuleCache(runtime, options.Idle),
-		outbound: outbound.NewClient(options.Permit),
-		fetchTimeout: valueOrDefault(options.FetchTimeout, defaultFetchTimeout),
-		lease: valueOrDefault(options.Lease, defaultLease),
-		freshness: valueOrDefault(options.Freshness, defaultFreshness),
-		pollInterval: valueOrDefault(options.PollInterval, defaultPoll),
+		modules:       newModuleCache(runtime, options.Idle),
+		outbound:      outbound.NewClient(options.Permit),
+		fetchTimeout:  valueOrDefault(options.FetchTimeout, defaultFetchTimeout),
+		lease:         valueOrDefault(options.Lease, defaultLease),
+		freshness:     valueOrDefault(options.Freshness, defaultFreshness),
+		pollInterval:  valueOrDefault(options.PollInterval, defaultPoll),
 		pruneInterval: valueOrDefault(options.PruneInterval, defaultPruneInterval),
-		calls: make(map[uuid.UUID]map[*callHandle]struct{}),
+		calls:         make(map[uuid.UUID]map[*callHandle]struct{}),
 	}
 	service.enabled.Store(!options.Disabled)
 	service.metrics = newPluginMetrics(options.Registry)

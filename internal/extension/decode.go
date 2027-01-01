@@ -41,7 +41,6 @@ const (
 )
 
 type jsonLimits struct {
-	depth int
 	nodes int
 }
 

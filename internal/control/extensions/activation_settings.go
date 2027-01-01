@@ -33,16 +33,16 @@ var ActivationSettings = secrets.Shelf{
 }
 
 type settingRow struct {
-	ID          uuid.UUID
-	Key         string
-	Value       []byte
-	Secret      bool
-	Version     int
-	Ciphertext  []byte
-	Nonce       []byte
-	WrappedKey  []byte
-	KeyNonce    []byte
-	KeyID       string
+	ID         uuid.UUID
+	Key        string
+	Value      []byte
+	Secret     bool
+	Version    int
+	Ciphertext []byte
+	Nonce      []byte
+	WrappedKey []byte
+	KeyNonce   []byte
+	KeyID      string
 }
 
 func decodeJSONValue(data []byte) (any, error) {

@@ -34,17 +34,6 @@ var pluginAvailableView = view[client.ExtensionAvailablePlugin]{
 	name: func(item client.ExtensionAvailablePlugin) string { return item.PackageID },
 }
 
-var pluginApprovalView = view[client.ExtensionApproval]{
-	titles: []string{"ID", "KIND", "VALUE", "STATE", "VERSION", "REQUESTED"},
-	row: func(item client.ExtensionApproval) []string {
-		return []string{
-			item.ID.String(), string(item.Kind), item.Value, string(item.State), item.RequestedVersion,
-			moment(item.RequestedAt),
-		}
-	},
-	name: func(item client.ExtensionApproval) string { return item.ID.String() },
-}
-
 var pluginLogView = view[client.ExtensionLog]{
 	titles: []string{"ID", "LEVEL", "AT", "MESSAGE"},
 	row: func(item client.ExtensionLog) []string {
@@ -435,10 +424,10 @@ func (cli *console) pluginSettings() *cobra.Command {
 					return usage("The settings file must hold a JSON or YAML object of setting values.")
 				}
 
-				current, err := cli.activationRevision(ctx, api, space, found, revision)
+				current, revisionErr := cli.activationRevision(ctx, api, space, found, revision)
 
-				if err != nil {
-					return err
+				if revisionErr != nil {
+					return revisionErr
 				}
 
 				settings, err = fetch[client.ExtensionActivationSettings](

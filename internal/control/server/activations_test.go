@@ -665,3 +665,118 @@ func TestActivationCircuitOpensAndRetryCloses(t *testing.T) {
 		t.Fatalf("retry did not restore dispatch: %+v", running)
 	}
 }
+
+func TestActivationApprovalAndDispatchRequireDependencies(t *testing.T) {
+	control := extensionTestStart(t)
+	root := control.Setup(t)
+	_, prefix := controltest.Tenant(t, root, "main")
+
+	baseManifest := pluginManifest("acme/base", "1.0.0")
+	baseManifest.Requests = nil
+	installActivationPlugin(t, root, baseManifest)
+	base := createActivation(t, root, prefix, "acme/base", "1.0.0")
+	base = approvePendingApprovals(t, root, prefix, base.ID)
+
+	consumerManifest := pluginManifest("acme/consumer", "1.0.0")
+	consumerManifest.Requests = nil
+	consumerManifest.Dependencies = map[string]string{"acme/base": "^1.0.0"}
+	installActivationPlugin(t, root, consumerManifest)
+	consumer := createActivation(t, root, prefix, "acme/consumer", "1.0.0")
+
+	basePath := prefix + "/extensions/activations/" + base.ID.String()
+	base = read[generated.ExtensionActivation](t, root, basePath)
+	put := root.Send(t, http.MethodPatch, basePath, object{
+		"revision": base.Revision, "state": "disabled",
+	})
+
+	if put.Status != http.StatusOK {
+		t.Fatalf("disable dependency: %d %s", put.Status, put.Body)
+	}
+
+	approvals := activationApprovals(t, root, prefix, consumer.ID)
+	approval := findApproval(t, approvals, generated.ExtensionApprovalKindStorage, "1048576")
+	consumer = read[generated.ExtensionActivation](t, root, prefix+"/extensions/activations/"+consumer.ID.String())
+	refused := root.Send(t, http.MethodPost,
+		prefix+"/extensions/activations/"+consumer.ID.String()+"/approvals/"+approval.ID.String(),
+		object{"revision": consumer.Revision, "decision": "approve"})
+
+	if refused.Status != http.StatusConflict || !strings.Contains(string(refused.Body), "dependency_unsatisfied") {
+		t.Fatalf("approval without dependency: %d %s", refused.Status, refused.Body)
+	}
+
+	base = read[generated.ExtensionActivation](t, root, basePath)
+	put = root.Send(t, http.MethodPatch, basePath, object{"revision": base.Revision, "state": "active"})
+
+	if put.Status != http.StatusOK {
+		t.Fatalf("reactivate dependency: %d %s", put.Status, put.Body)
+	}
+
+	consumer = approvePendingApprovals(t, root, prefix, consumer.ID)
+
+	if consumer.State != generated.ExtensionActivationStateActive {
+		t.Fatalf("consumer state = %s", consumer.State)
+	}
+
+	if _, err := control.Pool.Exec(t.Context(),
+		`UPDATE extension_activations SET state = 'disabled' WHERE id = $1`, base.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	dispatch := root.Send(t, http.MethodPost,
+		prefix+"/extensions/activations/"+consumer.ID.String()+"/requests",
+		object{"method": "ping", "params": object{}})
+
+	if dispatch.Status != http.StatusConflict || !strings.Contains(string(dispatch.Body), "dependency_unsatisfied") {
+		t.Fatalf("dispatch without dependency: %d %s", dispatch.Status, dispatch.Body)
+	}
+}
+
+func TestExtensionsDisabledStopsRuntimeButAllowsManagement(t *testing.T) {
+	control := extensionTestStart(t)
+	root := control.Setup(t)
+	_, prefix := controltest.Tenant(t, root, "main")
+
+	manifest := pluginManifest("acme/offline", "1.0.0")
+	manifest.Requests = nil
+	installed := installActivationPlugin(t, root, manifest)
+
+	state := read[generated.ExtensionState](t, root, "/extensions/state")
+	state = putExtensionState(t, root, object{"revision": state.Revision, "enabled": false}, http.StatusOK)
+
+	if state.Enabled {
+		t.Fatal("extensions still enabled")
+	}
+
+	activation := createActivation(t, root, prefix, "acme/offline", "1.0.0")
+	activation = approvePendingApprovals(t, root, prefix, activation.ID)
+
+	if activation.State != generated.ExtensionActivationStateActive {
+		t.Fatalf("management while disabled: %s", activation.State)
+	}
+
+	path := prefix + "/extensions/activations/" + activation.ID.String()
+	request := root.Send(t, http.MethodPost, path+"/requests", object{
+		"method": "ping", "params": object{},
+	})
+
+	if request.Status != http.StatusServiceUnavailable || !strings.Contains(string(request.Body), "extension_disabled") {
+		t.Fatalf("dispatch while disabled: %d %s", request.Status, request.Body)
+	}
+
+	served, _ := extensionFile(t, control, "/extensions/"+installed.Digest+"/dashboard/index.html", nil)
+	if served.Status != http.StatusNotFound {
+		t.Fatalf("package file while disabled: %d", served.Status)
+	}
+
+	updated := read[generated.ExtensionActivation](t, root, path)
+	put := root.Send(t, http.MethodPatch, path, object{"revision": updated.Revision, "state": "disabled"})
+	if put.Status != http.StatusOK {
+		t.Fatalf("deactivate while disabled: %d %s", put.Status, put.Body)
+	}
+
+	updated = read[generated.ExtensionActivation](t, root, path)
+	removed := root.Send(t, http.MethodDelete, path+"?revision="+fmt.Sprint(updated.Revision), nil)
+	if removed.Status != http.StatusNoContent {
+		t.Fatalf("remove while disabled: %d %s", removed.Status, removed.Body)
+	}
+}

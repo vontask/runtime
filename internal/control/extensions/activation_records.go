@@ -600,10 +600,7 @@ func (handler *Handler) checkDependencies(
 			return err
 		}
 
-		parsedRange, rangeErr := extension.ParseRange(dependencyRange)
-		parsedVersion, versionErr := extension.ParseVersion(version.Version)
-
-		if rangeErr != nil || versionErr != nil || !parsedRange.Matches(parsedVersion) {
+		if dependencyBlocker(manifest, dependency, &version) != "" {
 			return fault.Conflict(
 				"dependency_unsatisfied",
 				"Plugin "+manifest.ID+" needs "+dependency+" "+dependencyRange+", but "+version.Version+
@@ -767,15 +764,6 @@ func dependantMessage(blockers []generated.ExtensionDependant) string {
 	return "Active plugins depend on this activation: " + strings.Join(names, ", ") + "."
 }
 
-func (handler *Handler) ensureActivationsEnabled() error {
-	if handler.options.Disabled {
-		// Management remains possible while disabled; this helper only records that runtime work is paused.
-		return nil
-	}
-
-	return nil
-}
-
 func (handler *Handler) listAvailable(
 	ctx context.Context, source database.Source, workspace uuid.UUID,
 ) ([]generated.ExtensionAvailablePlugin, error) {
@@ -884,10 +872,6 @@ func settleExpiredCircuit(ctx context.Context, tx pgx.Tx, record activationRecor
 	return record, nil
 }
 
-func activationFault(code, message string) error {
-	return fault.New(http.StatusConflict, code, message)
-}
-
 func (handler *Handler) checkDependantList(
 	ctx context.Context, source database.Source, record activationRecord, candidate *versionRecord,
 ) error {
@@ -900,17 +884,6 @@ func (handler *Handler) checkDependantList(
 	if len(blockers) > 0 {
 		return fault.New(http.StatusConflict, "activation_in_use", dependantMessage(blockers)).
 			Detailed(map[string]any{"dependants": blockers})
-	}
-
-	return nil
-}
-
-func (handler *Handler) updateDependencyState(
-	ctx context.Context, source database.Source, workspace uuid.UUID, scopeID uuid.UUID, packageID string,
-	version *versionRecord, manifest *extension.Manifest,
-) error {
-	if err := handler.checkDependencies(ctx, source, workspace, scopeID, manifest); err != nil {
-		return err
 	}
 
 	return nil
