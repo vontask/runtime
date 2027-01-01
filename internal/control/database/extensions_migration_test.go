@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/pressly/goose/v3"
 
 	"github.com/vontask/runtime/internal/control/databasetest"
 )
@@ -12,10 +13,10 @@ import (
 // The extension migrations apply, undo and apply again, and the tables enforce workspace isolation and activation
 // cascades.
 func TestExtensionMigrationsMoveBothWays(t *testing.T) {
-	const before, latest = 234, 261
+	const before, latest = 231, 261
 
 	pool := databasetest.Open(t)
-	move := databasetest.Migrations(t, pool, latest)
+	move := databasetest.Migrations(t, pool, goose.MaxVersion)
 
 	exec := func(statement string, arguments ...any) {
 		t.Helper()
@@ -38,10 +39,6 @@ func TestExtensionMigrationsMoveBothWays(t *testing.T) {
 
 		return count
 	}
-
-	// The database starts empty, because moving down fails while a later migration is applied.
-	exec("DROP SCHEMA public CASCADE")
-	exec("CREATE SCHEMA public")
 
 	move(latest, true)
 
