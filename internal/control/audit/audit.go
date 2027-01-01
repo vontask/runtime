@@ -96,19 +96,24 @@ func write(ctx context.Context, tx pgx.Tx, record Record) (uuid.UUID, error) {
 	})
 }
 
+// insert adds the owner of a token that the principal leaves out, because background work knows only whose name it uses.
 func insert(ctx context.Context, tx pgx.Tx, record Record) (uuid.UUID, error) {
 	const statement = `
 		INSERT INTO audits (id, workspace_id, actor_kind, actor_id, actor_name, owner_id, owner_name, reporter_id,
 			action, outcome, code, resource_kind, resource_id, scope_id, lineage, environment_id, revision, release_id,
 			operation_id, policies, request_id, details)
-		SELECT $1::uuid, $2::uuid, $3::text, $4::uuid, $5::text, $6::uuid, $7::text, $8::uuid,
+		SELECT $1::uuid, $2::uuid, $3::text, $4::uuid, $5::text, coalesce($6::uuid, sponsor.id),
+			CASE WHEN $6::uuid IS NULL THEN sponsor.name ELSE $7::text END, $8::uuid,
 			$9::text, $10::text, $11::text, $12::text, $13::uuid, place.id, place.lineage, $15::uuid, $16::bigint,
 			$17::uuid, $18::uuid, $19::jsonb, $20::text, $21::jsonb
 		FROM (VALUES (1)) AS single
 		LEFT JOIN (
 			SELECT s.id, s.lineage FROM workspaces w JOIN scopes s ON s.workspace_id = w.id
 			WHERE w.id = $2 AND s.id = coalesce($14::uuid, w.root_scope_id)
-		) AS place ON true`
+		) AS place ON true
+		LEFT JOIN (
+			SELECT u.id, u.name FROM tokens t JOIN users u ON u.id = t.owner_id WHERE $3 = 'token' AND t.id = $4
+		) AS sponsor ON true`
 
 	id, err := uuid.NewV7()
 

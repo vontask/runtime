@@ -52,7 +52,8 @@ workspace's log. A contradiction between an operation and the evidence of its ag
 `operation.contradicted` by `system`, with the agent as the reporter. Access given or taken by a provider's groups is
 recorded as `system` with the mapping, as are `agent.offline` and `agent.online`. A live edit found by an agent is recorded with an `unknown` actor and the agent
 as its reporter. Runtime never guesses an author from file ownership, timing, or whoever last signed in. Names are
-copied when the record is written so later renames do not rewrite history.
+copied when the record is written so later renames do not rewrite history. Background work in the name of a token
+records the token's owner as well, also when the work itself knows only the token.
 
 ## Reliability
 
