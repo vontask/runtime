@@ -106,8 +106,8 @@ machines.
 Each relocation uses two passes of the same tree job, named by the migration ID. A clone uses one complete pass.
 
 - **Initial pass while running.** The source agent walks the live files directory and every volume, writes a manifest
-  with each entry's path, kind, size, mode, modification time and SHA-256 digest for files and its link target for
-  symbolic links, then appends every file's content. The whole stream is one transfer with parts, offsets, retries,
+  with each entry's path, kind, size, mode, owner, modification time and SHA-256 digest for files and its link target
+  for symbolic links, then appends every file's content. The whole stream is one transfer with parts, offsets, retries,
   relay, verification, and placement from the transfer core. Files are hashed during the survey and again as they
   are packed; a file that changes between the two fails with `source_changed`, and the operator can retry. Packing is
   deterministic for unchanged input. The destination unpacks into a staging directory for the job and keeps it after
@@ -119,8 +119,8 @@ Each relocation uses two passes of the same tree job, named by the migration ID.
   path, kind, size, and digest equal a file from the previous manifest is marked `reuse`: its content is not sent.
   Changed, new, and missing files carry their full content. The destination deletes entries that the final manifest no
   longer contains only inside the job's staging directory, replaces changed files by writing a temporary file and
-  renaming it, restores modes, times, and links, then reads every reused file back and hashes it. It verifies the
-  complete tree against the final manifest before committing. A reused file that is missing, damaged, or changed
+  renaming it, restores owners, modes, times, and links, then reads every reused file back and hashes it. It verifies
+  the complete tree against the final manifest before committing. A reused file that is missing, damaged, or changed
   fails with `tree_invalid` rather than completing a partial copy. The final pass is a verified stream carrying a full
   manifest, not a separate per-file request protocol; the manifest list digest, entry count, and total bytes go into
   the transfer, the migration record, and the audit log.
@@ -143,6 +143,9 @@ Each relocation uses two passes of the same tree job, named by the migration ID.
   inside staging and verifies the whole tree. A change during survey or packing fails that transfer with
   `source_changed`; before the stop such a failure leaves the running source alone, and after the stop it restores the
   source through the normal failure path.
+- **Access.** Each entry, including the files directory and every volume root, carries its mode and its numeric owner
+  and group. An application that runs as another user can therefore use its data after the move. Only an agent that runs
+  as root can assign owners; any other agent leaves the files to its own user. Windows records no owners.
 - **Verification limits.** Modes and modification times are restored, symbolic links are recreated without being
   followed, and hard links become separate files. Sockets, pipes and devices are left out. The report names special
   files as not moved. Windows filesystems do not preserve Unix permission bits; the content, kind, links, and list
@@ -268,7 +271,8 @@ agent IDs, never file contents or secrets. The transfer's own audit records foll
   workspace gives nobody permission by itself.
 - **Policies.** The only shared policy added here is the optional moved-data retention rule. It is a workspace
   setting, not a per-group policy; there is no exemption model yet because there is no policy object yet.
-  [Administrative holds](administrative-holds.md) refuse a request and end an open move before its switch.
+  [Administrative holds](administrative-holds.md) refuse a request and end an open move before its switch. The
+  retention rule leaves the data of a held instance alone until the hold ends.
 - **Counts.** Moved data totals are shown per entry and summed by the dashboard where shown; unknown sizes stay
   "not measured" and are never counted as zero. Migrations are counted per state for the records the caller can see.
 - **Filters and indexes.** `GET /instance-migrations` filters by instance, kind, state, and cursor; the indexes

@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/tree"
 )
 
 const (
@@ -82,6 +83,10 @@ type Bundle struct {
 	// Volumes lists persistent volumes to archive beside the live directory.
 	Volumes []VolumeRoot
 }
+
+// OwnerRecord is the header record with the numeric user and group of an archived entry. Archives of other programs lack
+// it, and their owners mean nothing on this machine.
+const OwnerRecord = "VONTASK.owner"
 
 // PackedFile describes one file as an archive holds it.
 type PackedFile struct {
@@ -601,6 +606,10 @@ func (packing *Packing) begin(name string, info fs.FileInfo, file PackedFile) er
 	header := &tar.Header{
 		Name: name, Mode: int64(info.Mode().Perm()), ModTime: info.ModTime().Truncate(time.Second),
 		Typeflag: tar.TypeReg, Size: info.Size(),
+	}
+
+	if owner := tree.Owner(info); owner != "" {
+		header.PAXRecords = map[string]string{OwnerRecord: owner}
 	}
 
 	if info.IsDir() {

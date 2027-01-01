@@ -25,6 +25,7 @@ import (
 	"github.com/vontask/runtime/internal/deploy"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/tree"
 )
 
 const (
@@ -496,13 +497,29 @@ func (task *errand) restoreBackup() error {
 		}
 	}
 
-	if err := extractBackup(archive, staging, volumeStaging, listed, task.agent.settings.Archive); err != nil {
+	original, err := extractBackup(archive, staging, volumeStaging, listed, task.agent.settings.Archive)
+
+	if err != nil {
 		abandon()
 
 		return fail("archive_invalid", err)
 	}
 
 	if err := preserveManaged(item.directory, location, staging); err != nil {
+		abandon()
+
+		return fail(codeInternal, err)
+	}
+
+	err = settleAccess(staging, location, original[""])
+
+	for _, name := range listed.Volumes {
+		if err == nil {
+			err = settleAccess(volumeStaging[name], filepath.Join(volumeBase, name), original[name])
+		}
+	}
+
+	if err != nil {
 		abandon()
 
 		return fail(codeInternal, err)
@@ -1014,17 +1031,26 @@ func safeSegments(name string) bool {
 	return true
 }
 
+// standing is who may use a restored entry. An empty owner means that the archive does not say.
+type standing struct {
+	mode fs.FileMode
+
+	owner string
+}
+
+// extractBackup unpacks a verified archive and returns the access its entries had. Until that is settled, only the agent
+// can open them.
 func extractBackup(
 	archive string,
 	staging string,
 	volumeStaging map[string]string,
 	manifest *backupManifest,
 	limits Archive,
-) error {
+) (map[string]map[string]standing, error) {
 	file, err := os.Open(archive)
 
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	defer file.Close()
@@ -1032,23 +1058,26 @@ func extractBackup(
 	compressed, err := gzip.NewReader(file)
 
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	defer compressed.Close()
 
 	if err := os.MkdirAll(staging, 0o700); err != nil {
-		return err
+		return nil, err
 	}
 
 	for _, name := range manifest.Volumes {
 		if err := os.MkdirAll(volumeStaging[name], 0o700); err != nil {
-			return err
+			return nil, err
 		}
 	}
 
 	reader := tar.NewReader(compressed)
 	seen := map[manifestKey]bool{}
+
+	// The live files are under an empty volume name.
+	original := map[string]map[string]standing{}
 	count := 0
 
 	var extracted int64
@@ -1061,20 +1090,20 @@ func extractBackup(
 		}
 
 		if err != nil {
-			return err
+			return nil, err
 		}
 
 		count++
 
 		if limits.Entries > 0 && count > limits.Entries {
-			return fmt.Errorf("the archive holds more than %d entries", limits.Entries)
+			return nil, fmt.Errorf("the archive holds more than %d entries", limits.Entries)
 		}
 
 		raw := strings.TrimSuffix(header.Name, "/")
 		name := path.Clean(raw)
 
 		if raw != name {
-			return fmt.Errorf("the archive names an unsafe path")
+			return nil, fmt.Errorf("the archive names an unsafe path")
 		}
 
 		if name == ".pelicanconfig" {
@@ -1082,7 +1111,7 @@ func extractBackup(
 		}
 
 		if !safeName(name) {
-			return fmt.Errorf("the archive names an unsafe path")
+			return nil, fmt.Errorf("the archive names an unsafe path")
 		}
 
 		var (
@@ -1095,16 +1124,17 @@ func extractBackup(
 			volumeName, relative, nested := strings.Cut(rest, "/")
 
 			if !manifest.hasVolume(volumeName) {
-				return fmt.Errorf("the archive holds a volume that is not in its list")
+				return nil, fmt.Errorf("the archive holds a volume that is not in its list")
 			}
 
 			destination = volumeStaging[volumeName]
 
 			if !nested || relative == "" {
 				volumeRoot = true
+				key = manifestKey{Volume: volumeName}
 			} else {
 				if !safeName(relative) || reservedPath(relative) {
-					return fmt.Errorf("the archive names an unsafe path")
+					return nil, fmt.Errorf("the archive names an unsafe path")
 				}
 
 				destination = filepath.Join(volumeStaging[volumeName], filepath.FromSlash(relative))
@@ -1112,16 +1142,24 @@ func extractBackup(
 			}
 		} else {
 			if reservedPath(name) {
-				return fmt.Errorf("the archive names an unsafe path")
+				return nil, fmt.Errorf("the archive names an unsafe path")
 			}
 
 			destination = filepath.Join(staging, filepath.FromSlash(name))
 			key = manifestKey{Path: name}
 		}
 
+		if original[key.Volume] == nil {
+			original[key.Volume] = map[string]standing{}
+		}
+
+		original[key.Volume][key.Path] = standing{
+			mode: fs.FileMode(header.Mode).Perm(), owner: header.PAXRecords[files.OwnerRecord],
+		}
+
 		if volumeRoot {
 			if header.Typeflag != tar.TypeDir {
-				return fmt.Errorf("the archive holds a file at a volume root")
+				return nil, fmt.Errorf("the archive holds a file at a volume root")
 			}
 
 			continue
@@ -1130,33 +1168,33 @@ func extractBackup(
 		switch header.Typeflag {
 		case tar.TypeDir:
 			if err := os.MkdirAll(destination, 0o700); err != nil {
-				return err
+				return nil, err
 			}
 		case tar.TypeReg:
 			entry, listed := manifest.Files[key]
 
 			if !listed || entry.Rendered || seen[key] {
-				return fmt.Errorf("the archive holds a file that is not in its list")
+				return nil, fmt.Errorf("the archive holds a file that is not in its list")
 			}
 
 			if header.Size < 0 || header.Size != entry.Size {
-				return fmt.Errorf("a restored file differs from its listed size")
+				return nil, fmt.Errorf("a restored file differs from its listed size")
 			}
 
 			extracted += header.Size
 
 			if limits.Bytes > 0 && extracted > limits.Bytes {
-				return fmt.Errorf("the archive is larger than %d bytes", limits.Bytes)
+				return nil, fmt.Errorf("the archive is larger than %d bytes", limits.Bytes)
 			}
 
 			if err := os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
-				return err
+				return nil, err
 			}
 
 			target, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, fs.FileMode(header.Mode).Perm())
 
 			if err != nil {
-				return err
+				return nil, err
 			}
 
 			whole := sha256.New()
@@ -1165,20 +1203,20 @@ func extractBackup(
 			closeErr := target.Close()
 
 			if copyErr != nil {
-				return copyErr
+				return nil, copyErr
 			}
 
 			if closeErr != nil {
-				return closeErr
+				return nil, closeErr
 			}
 
 			if written != entry.Size || hex.EncodeToString(whole.Sum(nil)) != entry.Digest {
-				return fmt.Errorf("a restored file differs from its list")
+				return nil, fmt.Errorf("a restored file differs from its list")
 			}
 
 			seen[key] = true
 		default:
-			return fmt.Errorf("the archive holds a link or special file")
+			return nil, fmt.Errorf("the archive holds a link or special file")
 		}
 	}
 
@@ -1188,11 +1226,66 @@ func extractBackup(
 		}
 
 		if !seen[key] {
-			return fmt.Errorf("the archive is missing %q from its list", key.Path)
+			return nil, fmt.Errorf("the archive is missing %q from its list", key.Path)
 		}
 	}
 
-	return nil
+	return original, nil
+}
+
+// openMode is the mode of a directory that an application of any user must be able to change.
+const openMode fs.FileMode = 0o777
+
+// settleAccess gives restored entries the access that the archive recorded. What it does not say comes from the live
+// entry at the same path, and then from the live root, whose owner is the user of the application.
+func settleAccess(staging string, location string, original map[string]standing) error {
+	base := standing{mode: openMode}
+
+	if info, err := os.Lstat(location); err == nil {
+		base = standing{mode: info.Mode().Perm(), owner: tree.Owner(info)}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
+	return filepath.WalkDir(staging, func(name string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+
+		relative, err := filepath.Rel(staging, name)
+
+		if err != nil {
+			return err
+		}
+
+		wanted, known := original[filepath.ToSlash(relative)]
+
+		if relative == "." {
+			wanted, known = base, true
+		}
+
+		if !known {
+			wanted = base
+
+			info, err := os.Lstat(filepath.Join(location, relative))
+
+			if err == nil && info.IsDir() == entry.IsDir() {
+				wanted = standing{mode: info.Mode().Perm(), owner: tree.Owner(info)}
+			} else if !entry.IsDir() {
+				wanted.mode &^= 0o111
+			}
+		}
+
+		if wanted.owner == "" {
+			wanted.owner = base.owner
+		}
+
+		if err := tree.Assign(name, wanted.owner); err != nil {
+			return err
+		}
+
+		return os.Chmod(name, wanted.mode)
+	})
 }
 
 func preserveManaged(directory string, location string, staging string) error {

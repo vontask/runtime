@@ -67,6 +67,9 @@ type Entry struct {
 
 	Link string `json:"link,omitempty"`
 
+	// Owner is the numeric user and group as "user:group". It is empty when the source system has none.
+	Owner string `json:"owner,omitempty"`
+
 	// Reuse says that a later pass did not carry this file's content because the destination already holds the same
 	// digest from an earlier verified pass. It is transport state and is not part of the list digest.
 	Reuse bool `json:"reuse,omitempty"`
@@ -92,8 +95,8 @@ func digestList(entries []Entry) string {
 	hash := sha256.New()
 
 	for _, entry := range entries {
-		fmt.Fprintf(hash, "%s\x00%s\x00%d\x00%s\x00%s\x00%d\x00%d\n",
-			entry.Path, entry.Kind, entry.Size, entry.Digest, entry.Link, entry.Mode, entry.ModTime)
+		fmt.Fprintf(hash, "%s\x00%s\x00%d\x00%s\x00%s\x00%d\x00%d\x00%s\n",
+			entry.Path, entry.Kind, entry.Size, entry.Digest, entry.Link, entry.Mode, entry.ModTime, entry.Owner)
 	}
 
 	return hex.EncodeToString(hash.Sum(nil))
@@ -220,18 +223,17 @@ func SpoolPass(ctx context.Context, roots []Root, previous []Entry, target strin
 				return err
 			}
 
-			if relative == "." {
-				return nil
-			}
-
-			prefixed := root.Prefix + "/" + filepath.ToSlash(relative)
+			// The root itself is listed too, because an application may own it or depend on its mode.
+			prefixed := path.Join(root.Prefix, filepath.ToSlash(relative))
 			info, err := entry.Info()
 
 			if err != nil {
 				return err
 			}
 
-			listed := Entry{Path: prefixed, Mode: uint32(info.Mode().Perm()), ModTime: info.ModTime().UnixNano()}
+			listed := Entry{
+				Path: prefixed, Mode: uint32(info.Mode().Perm()), ModTime: info.ModTime().UnixNano(), Owner: Owner(info),
+			}
 
 			switch {
 			case entry.Type()&os.ModeSymlink != 0:
@@ -602,6 +604,10 @@ func UnpackPass(ctx context.Context, spool string, destination string, increment
 			if err := os.Symlink(entry.Link, target); err != nil {
 				return Header{}, err
 			}
+
+			if err := Assign(target, entry.Owner); err != nil {
+				return Header{}, err
+			}
 		case "file":
 			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 				return Header{}, err
@@ -612,6 +618,10 @@ func UnpackPass(ctx context.Context, spool string, destination string, increment
 					return Header{}, err
 				}
 			} else if err := unpackFile(ctx, reader, target, entry); err != nil {
+				return Header{}, err
+			}
+
+			if err := Assign(target, entry.Owner); err != nil {
 				return Header{}, err
 			}
 
@@ -639,6 +649,10 @@ func UnpackPass(ctx context.Context, spool string, destination string, increment
 	for index := len(directories) - 1; index >= 0; index-- {
 		entry := directories[index]
 		target := filepath.Join(destination, filepath.FromSlash(entry.Path))
+
+		if err := Assign(target, entry.Owner); err != nil {
+			return Header{}, err
+		}
 
 		if err := os.Chmod(target, fs.FileMode(entry.Mode)); err != nil {
 			return Header{}, err
@@ -850,6 +864,10 @@ func verifyTree(ctx context.Context, destination string, header Header) error {
 
 		if err != nil {
 			return err
+		}
+
+		if !owned(info, wanted.Owner) {
+			return fmt.Errorf("%w: owner differs for %s", ErrChanged, entryPath)
 		}
 
 		switch wanted.Kind {

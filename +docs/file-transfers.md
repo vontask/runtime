@@ -227,7 +227,7 @@ not been acknowledged and journals where each one began, so a restart continues 
 - A file that grows while it is packed is included with the size it had when its turn came. If it becomes shorter, or
   a restart finds that the part already packed has changed, the transfer fails with `source_changed`. Stop the
   application for an archive whose files belong to one moment.
-- Beside the sections the agent keeps a list with the path, size, mode, time of change, and SHA-256 digest of every
+- Beside the sections the agent keeps a list with the path, size, mode, owner, time of change, and SHA-256 digest of every
   file. Backups send the same list with their archive.
 
 ## Directory trees
@@ -237,7 +237,7 @@ implementation each pass is one verified stream carried by the transfer core; a 
 replace the manifest inside the same job without changing the record or the final verification.
 
 1. **Manifest and content in one stream.** The source walks the tree and writes a manifest with every entry's path,
-   kind, size, mode, modification time, and SHA-256 digest for files, and link target for symbolic links. The manifest
+   kind, size, mode, owner, modification time, and SHA-256 digest for files, and link target for symbolic links. The manifest
    carries a list digest and the whole stream is one transfer with parts, offsets, retries, relay, and verification.
    The content follows in path order and the destination accepts each file only after calculating the same digest and
    flushing it.
@@ -263,7 +263,7 @@ identity and times to skip hashing unchanged files, and does not have a `full` s
 for every file. The destination:
 
 1. deletes whatever is not in the final list, only within the staging tree;
-2. applies modes and times, and creates links and folders;
+2. applies owners, modes, and times, and creates links and folders;
 3. reads and hashes its own tree;
 4. compares its own list and digests with the source's manifest.
 

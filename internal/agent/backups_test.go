@@ -186,7 +186,7 @@ func TestExtractBackupVerifiesVolumesAndRefusesDamage(t *testing.T) {
 		"empty": filepath.Join(t.TempDir(), "empty"),
 	}
 
-	if err := extractBackup(valid, liveStaging, volumeStaging, manifest, Archive{Entries: 100, Bytes: 1024}); err != nil {
+	if _, err := extractBackup(valid, liveStaging, volumeStaging, manifest, Archive{Entries: 100, Bytes: 1024}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -249,7 +249,7 @@ func TestExtractBackupVerifiesVolumesAndRefusesDamage(t *testing.T) {
 				"empty": filepath.Join(t.TempDir(), "empty"),
 			}
 
-			if err := extractBackup(writeArchive(t, entries...), live, volumes, manifest,
+			if _, err := extractBackup(writeArchive(t, entries...), live, volumes, manifest,
 				Archive{Entries: 100, Bytes: 1024}); err == nil {
 				t.Fatal("the archive was accepted")
 			}

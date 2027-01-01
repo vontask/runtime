@@ -187,7 +187,10 @@ volume names, so the agent can check that a selection is present in the list. Th
    digest mismatches are refused. An empty declared volume gets an empty staging directory from its declaration. Rendered
    live entries may be absent from the archive by design;
 4. preserves the current Runtime-managed files, including rendered ones, in the unpacked live tree; volumes have no
-   managed files;
+   managed files. Then it gives every entry the mode and the numeric owner and group recorded in the archive. An archive
+   without them, such as a panel backup, takes those of the live entry at the same path, or otherwise of the live
+   directory. The directory itself always keeps the access of the one it replaces. Only an agent that runs as root can
+   assign owners, and Windows records none;
 5. stops the application when its provider controls a process, and records that it must stay stopped;
 6. writes a restore journal and swaps the live directory and every volume declared by the list, each by renames on its
    own filesystem. Existing live data becomes `files.replaced-<restoreId>` and each existing replaced volume becomes

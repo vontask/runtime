@@ -58,7 +58,7 @@ func (tree *Tree) SetMode(name string, mode int) error {
 		return refuse(CodeSecret, "The path may contain secrets, which need permission to reveal them.")
 	}
 
-	file, err := parent.root.Open(path.Base(name))
+	file, err := parent.root.OpenFile(path.Base(name), os.O_RDONLY|unblocked, 0)
 
 	if errors.Is(err, fs.ErrNotExist) {
 		return translate(err)
