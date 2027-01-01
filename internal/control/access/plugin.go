@@ -60,6 +60,18 @@ func NewPluginPrincipal(
 	return principal
 }
 
+// Author returns the principal credited with resources and decisions: the caller behind a triggered plugin, or the
+// current principal for background work and every other principal. Audit records still name the plugin actor.
+func Author(ctx context.Context) Principal {
+	principal := Current(ctx)
+
+	if principal.Kind == KindPlugin && principal.Caller != nil {
+		return *principal.Caller
+	}
+
+	return principal
+}
+
 // Subject returns the principal whose grants decide access: the triggering caller for a plugin, and the principal
 // itself otherwise.
 func Subject(ctx context.Context) uuid.UUID {

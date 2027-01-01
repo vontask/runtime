@@ -631,7 +631,7 @@ func insertRevision(ctx context.Context, tx pgx.Tx, edition edition) (uuid.UUID,
 		return uuid.Nil, fmt.Errorf("create revision ID: %w", err)
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	_, err = tx.Exec(
 		ctx,
