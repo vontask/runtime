@@ -191,6 +191,11 @@ func (change change) author() access.Principal {
 		author.ID = *change.ActorID
 	}
 
+	if author.Kind == access.KindPlugin {
+		author.Activation = author.ID
+		author.Workspace = change.Workspace
+	}
+
 	return author
 }
 

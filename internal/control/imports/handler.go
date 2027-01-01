@@ -39,12 +39,12 @@ const presented = `
 		WHERE e.import_id = i.id
 	) p`
 
-// visible is true for an import, i, of the caller, or for which they hold the permission at every scope. The parameters
-// are the caller's ID and the roles with the permission.
+// visible is true for an import, i, of the acting author, or for which they hold the permission at every scope. The
+// parameters are the acting author's ID and the caller's roles.
 func visible(ctx context.Context, first int) string {
-	return fmt.Sprintf(`(i.author_id = $%d OR NOT EXISTS (
+	return fmt.Sprintf(`((i.author_kind = '%s' AND i.author_id = $%d) OR NOT EXISTS (
 		SELECT 1 FROM unnest(i.scopes) AS place (id) WHERE NOT %s))`,
-		first, access.ScopedClause(ctx, "place.id", "NULL::uuid", first))
+		access.Author(ctx).Kind, first, access.ScopedClause(ctx, "place.id", "NULL::uuid", first))
 }
 
 func (handler *Handler) ListAssetImports(
@@ -73,7 +73,7 @@ func (handler *Handler) ListAssetImports(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Subject(ctx)
+	subject := access.Author(ctx).ID
 	roles := access.Allowed(ctx, access.ConfigWrite)
 	found, err := collect(ctx, handler.pool, scanImport, statement, workspace, before, subject, roles, limit+1)
 
@@ -253,7 +253,7 @@ func (handler *Handler) record(
 
 	var known uuid.UUID
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	err := tx.QueryRow(ctx, repeat, workspace, author.ID, fingerprint).Scan(&known)
 
 	if err == nil || !errors.Is(err, pgx.ErrNoRows) {
@@ -333,7 +333,7 @@ func (handler *Handler) read(ctx context.Context, workspace uuid.UUID, id uuid.U
 	}
 
 	found, err := collect(
-		ctx, handler.pool, scanImport, statement, workspace, id, access.Subject(ctx),
+		ctx, handler.pool, scanImport, statement, workspace, id, access.Author(ctx).ID,
 		access.Allowed(ctx, access.ConfigWrite),
 	)
 

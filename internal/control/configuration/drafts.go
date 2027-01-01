@@ -23,9 +23,10 @@ const draftColumns = `d.id, d.title, d.state, d.base_revision, d.revision,
 	d.author_name, d.created_at, d.updated_at`
 
 // ReadableDraft returns a condition that keeps a draft, d, only when the caller may read every change in it. An empty
-// draft is visible to its author alone. Parameters are the caller's ID and their roles, starting at first.
+// draft is visible to its author alone. Parameters are the acting author's ID and the caller's roles, starting at
+// first.
 func ReadableDraft(ctx context.Context, first int) string {
-	return `(d.author_id = $` + strconv.Itoa(first) + ` OR EXISTS (
+	return `(d.author_kind = '` + access.Author(ctx).Kind + `' AND d.author_id = $` + strconv.Itoa(first) + ` OR EXISTS (
 			SELECT 1 FROM draft_changes held_change WHERE held_change.draft_id = d.id
 		)) AND NOT EXISTS (
 			SELECT 1 FROM draft_changes c
@@ -61,7 +62,7 @@ func (handler *Handler) ListDrafts(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	subject := access.Subject(ctx)
+	subject := access.Author(ctx).ID
 	roles := access.Allowed(ctx, access.ConfigRead)
 
 	rows, err := handler.pool.Query(ctx, statement, workspace, before, params.State, subject, roles, limit+1)
@@ -151,7 +152,7 @@ func startDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, title strin
 		return generated.Draft{}, fmt.Errorf("create draft ID: %w", err)
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	rows, err := tx.Query(ctx, statement, workspace, id, title, author.Kind, author.Identifier(), author.Name)
 
@@ -249,7 +250,7 @@ func findDraft(
 		return generated.Draft{}, err
 	}
 
-	subject := access.Subject(ctx)
+	subject := access.Author(ctx).ID
 	roles := access.Allowed(ctx, access.ConfigRead)
 
 	rows, err := source.Query(ctx, statement, workspace, id, subject, roles)
@@ -358,7 +359,7 @@ func creditEditor(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.U
 		INSERT INTO draft_contributors (workspace_id, draft_id, kind, principal_id, name)
 		VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`
 
-	editor := access.Current(ctx)
+	editor := access.Author(ctx)
 
 	if _, err := tx.Exec(ctx, statement, workspace, id, editor.Kind, editor.ID, editor.Name); err != nil {
 		return fmt.Errorf("record contributor: %w", err)
@@ -368,7 +369,9 @@ func creditEditor(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.U
 }
 
 func ownsDraft(ctx context.Context, draft generated.Draft) bool {
-	return draft.Author.ID != nil && *draft.Author.ID == access.Current(ctx).ID
+	author := access.Author(ctx)
+
+	return draft.Author.ID != nil && *draft.Author.ID == author.ID && string(draft.Author.Kind) == author.Kind
 }
 
 func closedDraft() error {
@@ -395,7 +398,7 @@ func requireChanges(
 
 	var allowed bool
 
-	subject := access.Subject(ctx)
+	subject := access.Author(ctx).ID
 
 	err := source.QueryRow(ctx, statement, workspace, id, subject, access.Allowed(ctx, permission)).Scan(&allowed)
 

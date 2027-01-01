@@ -286,7 +286,7 @@ func (handler *Handler) PutBackupPolicySchedule(
 				return err
 			}
 
-			author := access.Current(ctx)
+			author := access.Author(ctx)
 			const insert = `
 				INSERT INTO backup_schedules (id, workspace_id, policy_id, cron, time_zone, enabled, missed_run,
 					overlap, next_run_at, author_kind, author_id, author_name, created_at, updated_at)
@@ -301,7 +301,7 @@ func (handler *Handler) PutBackupPolicySchedule(
 		} else {
 			id = existing.ID
 			action = "backup.schedule_updated"
-			author := access.Current(ctx)
+			author := access.Author(ctx)
 			const update = `
 				UPDATE backup_schedules SET cron = $3, time_zone = $4, enabled = $5, missed_run = $6, overlap = $7,
 					next_run_at = $8, updated_at = $9, author_kind = $10, author_id = $11, author_name = $12

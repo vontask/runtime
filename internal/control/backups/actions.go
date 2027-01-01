@@ -159,7 +159,7 @@ func (handler *Handler) createBackup(
 		return nil, fault.Unavailable("transfer_unavailable", "Transfers are not available.", nil)
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	id, err := uuid.NewV7()
 
 	if err != nil {
@@ -541,7 +541,7 @@ func (handler *Handler) setProtection(
 			return err
 		}
 
-		author := access.Current(ctx)
+		author := access.Author(ctx)
 		action := "backup.unprotected"
 
 		if protected {
@@ -844,7 +844,7 @@ func (handler *Handler) createRestore(
 			return err
 		}
 
-		author := access.Current(ctx)
+		author := access.Author(ctx)
 
 		_, err = tx.Exec(ctx, `
 			INSERT INTO backup_restores (id, workspace_id, backup_id, instance_id, application_id, environment_id,

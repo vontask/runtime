@@ -184,8 +184,12 @@ func (handler *Handler) fireSchedule(
 		Kind: item.AuthorKind, ID: item.AuthorID, Name: item.AuthorName,
 	}
 
-	if item.AuthorKind == access.KindToken {
+	if item.AuthorKind == access.KindToken || item.AuthorKind == access.KindPlugin {
 		author.Workspace = item.Workspace
+	}
+
+	if item.AuthorKind == access.KindPlugin {
+		author.Activation = author.ID
 	}
 
 	for _, target := range targets {
@@ -612,8 +616,12 @@ func (handler *Handler) processOccurrence(ctx context.Context, run *scheduleRunR
 
 	author := access.Principal{Kind: run.AuthorKind, ID: run.AuthorID, Name: run.AuthorName}
 
-	if run.AuthorKind == access.KindToken {
+	if run.AuthorKind == access.KindToken || run.AuthorKind == access.KindPlugin {
 		author.Workspace = run.Workspace
+	}
+
+	if run.AuthorKind == access.KindPlugin {
+		author.Activation = author.ID
 	}
 
 	if err := ensureAuthorActive(ctx, handler.pool, run.Workspace, author); err != nil {

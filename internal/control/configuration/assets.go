@@ -168,7 +168,7 @@ func usableAssets(
 	}
 
 	assets, versions := listAssets(changes)
-	subject, roles := access.Subject(ctx), access.Allowed(ctx, access.ConfigRead)
+	subject, roles := access.Author(ctx).ID, access.Allowed(ctx, access.ConfigRead)
 
 	rows, err := source.Query(
 		ctx, statement, workspace, assets, versions, subject, roles, positions, entrustedTarget(ctx),

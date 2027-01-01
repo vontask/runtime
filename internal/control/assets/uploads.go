@@ -92,7 +92,7 @@ func (handler *Handler) ListUploads(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	author := access.Current(ctx).ID
+	author := access.Author(ctx).ID
 	found, err := collect(ctx, handler.pool, scanUpload, statement, workspace, author, before, limit+1)
 
 	if err != nil {
@@ -212,7 +212,7 @@ func (handler *Handler) createUpload(
 		return openedUpload{}, err
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	resumed, err := collect(
 		ctx, tx, scanUpload, resume, workspace, author.ID, body.ScopeID, body.Name, body.Digest, body.Size, body.Label,
@@ -322,7 +322,7 @@ func cancelUpload(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.U
 		return err
 	}
 
-	if transfer.Author.ID != access.Current(ctx).ID || transfer.Source.Kind != transfers.KindClient {
+	if transfer.Author.ID != access.Author(ctx).ID || transfer.Source.Kind != transfers.KindClient {
 		return fault.Missing("upload")
 	}
 
@@ -742,7 +742,7 @@ func appendVersion(
 
 	const advance = "UPDATE assets SET latest_version = $2 WHERE id = $1"
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 
 	id, err := uuid.NewV7()
 
@@ -812,7 +812,7 @@ func (handler *Handler) readUpload(ctx context.Context, workspace uuid.UUID, id 
 	const statement = "SELECT " + uploadColumns + " FROM " + openUpload + `
 		WHERE u.workspace_id = $1 AND u.id = $2 AND t.author_id = $3`
 
-	found, err := collect(ctx, handler.pool, scanUpload, statement, workspace, id, access.Current(ctx).ID)
+	found, err := collect(ctx, handler.pool, scanUpload, statement, workspace, id, access.Author(ctx).ID)
 
 	if err != nil {
 		return generated.Upload{}, err

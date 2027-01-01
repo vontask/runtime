@@ -321,7 +321,7 @@ func (handler *Handler) storeTarget(
 		}
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	err = runStatement(
 		ctx, tx, "update target", update, id, body.Replicas, body.Provider, *body.Labels, allowance, now,
 		author.Kind, author.Identifier(),

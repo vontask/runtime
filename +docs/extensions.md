@@ -206,7 +206,10 @@ Representation extends the existing access model:
 - `audit.Write` records the plugin as actor: `actor_kind` is `plugin`, `actor_id` is the activation UUID, and
   `actor_name` is the package ID. When a person triggered the call, `owner_id` and `owner_name` name that person, so both
   appear on one record. Details add `activationId`, `packageId` and, when present, `callerKind` and `callerName`. A
-  background call has no owner. The package version in details keeps a change traceable across updates.
+  background call has no owner. The package version in details keeps a change traceable across updates. Resources,
+  drafts, proposals and decisions record the calling principal as their author when a person or token triggered the
+  call, and the plugin activation for background work, so quotas, ownership and authorship checks use that identity.
+  Audit records still name the plugin itself.
 
 ## Dashboard isolation and bridge
 
