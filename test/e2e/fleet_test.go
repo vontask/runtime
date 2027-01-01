@@ -272,6 +272,12 @@ func (outlet *outlet) becomes(index int, path, content string) {
 	err := eventually(outlet.ctx, patience, func() (bool, error) { return outlet.read(index, path) == content, nil })
 
 	if err != nil {
+		for _, change := range outlet.changes() {
+			if change.text("path") == path {
+				outlet.t.Logf("live change: %v", change)
+			}
+		}
+
 		outlet.t.Fatalf("%s of instance %d is %q, want %q: %v", path, index, outlet.read(index, path), content, err)
 	}
 }
