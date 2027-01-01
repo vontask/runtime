@@ -1654,6 +1654,111 @@ func (e ExtensionPackageVersionState) Valid() bool {
 	}
 }
 
+// Defines values for FileJobAction.
+const (
+	FileJobCompress FileJobAction = "compress"
+	FileJobCopy     FileJobAction = "copy"
+	FileJobDelete   FileJobAction = "delete"
+	FileJobExtract  FileJobAction = "extract"
+	FileJobFetch    FileJobAction = "fetch"
+)
+
+// Valid indicates whether the value is a known member of the FileJobAction enum.
+func (e FileJobAction) Valid() bool {
+	switch e {
+	case FileJobCompress:
+		return true
+	case FileJobCopy:
+		return true
+	case FileJobDelete:
+		return true
+	case FileJobExtract:
+		return true
+	case FileJobFetch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileJobCreateAction.
+const (
+	StartFileCompress FileJobCreateAction = "compress"
+	StartFileCopy     FileJobCreateAction = "copy"
+	StartFileDelete   FileJobCreateAction = "delete"
+	StartFileExtract  FileJobCreateAction = "extract"
+	StartFileFetch    FileJobCreateAction = "fetch"
+)
+
+// Valid indicates whether the value is a known member of the FileJobCreateAction enum.
+func (e FileJobCreateAction) Valid() bool {
+	switch e {
+	case StartFileCompress:
+		return true
+	case StartFileCopy:
+		return true
+	case StartFileDelete:
+		return true
+	case StartFileExtract:
+		return true
+	case StartFileFetch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileJobPhase.
+const (
+	FileJobErasing   FileJobPhase = "erasing"
+	FileJobPlacing   FileJobPhase = "placing"
+	FileJobPreparing FileJobPhase = "preparing"
+	FileJobRestoring FileJobPhase = "restoring"
+)
+
+// Valid indicates whether the value is a known member of the FileJobPhase enum.
+func (e FileJobPhase) Valid() bool {
+	switch e {
+	case FileJobErasing:
+		return true
+	case FileJobPlacing:
+		return true
+	case FileJobPreparing:
+		return true
+	case FileJobRestoring:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileJobState.
+const (
+	FileJobCancelled FileJobState = "cancelled"
+	FileJobFailed    FileJobState = "failed"
+	FileJobQueued    FileJobState = "queued"
+	FileJobRunning   FileJobState = "running"
+	FileJobSucceeded FileJobState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the FileJobState enum.
+func (e FileJobState) Valid() bool {
+	switch e {
+	case FileJobCancelled:
+		return true
+	case FileJobFailed:
+		return true
+	case FileJobQueued:
+		return true
+	case FileJobRunning:
+		return true
+	case FileJobSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileKind.
 const (
 	EntryFile   FileKind = "file"
@@ -8549,6 +8654,131 @@ type FileInput struct {
 	Text       *string `json:"text,omitempty"`
 }
 
+// FileJob defines model for FileJob.
+type FileJob struct {
+	Action        FileJobAction      `json:"action"`
+	AgentID       openapi_types.UUID `json:"agentId"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Bytes Content that the current phase has processed.
+	Bytes int64 `json:"bytes"`
+
+	// Cancelling Somebody asked the job to stop and it has not ended yet.
+	Cancelling bool `json:"cancelling"`
+
+	// Changed Files that were written, or named items that were deleted.
+	Changed int `json:"changed"`
+
+	// Code Why the job did not succeed. `outcome_unknown` means that nobody can say how it ended.
+	Code *string `json:"code,omitempty"`
+
+	// Concealed A protected path is involved and somebody else started the job, so its paths and message are left out.
+	Concealed bool `json:"concealed"`
+
+	// Connected Whether the agent reported on the job recently. Without contact, an unfinished job keeps the progress that was last known. Always true once it has finished.
+	Connected bool      `json:"connected"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Digest A SHA-256 digest in lowercase hexadecimal.
+	Digest        *ContentDigest     `json:"digest,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// ExpiresAt An unfinished job ends at this time.
+	ExpiresAt  time.Time  `json:"expiresAt"`
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+
+	// ID Also names the change in the audit log, as `sessionId`.
+	ID         openapi_types.UUID `json:"id"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+
+	// Items Files and folders that the current phase has processed.
+	Items   int64   `json:"items"`
+	Managed bool    `json:"managed"`
+	Message *string `json:"message,omitempty"`
+
+	// Partial The job ended early and part of its effect remains, or may remain.
+	Partial bool    `json:"partial"`
+	Path    *string `json:"path,omitempty"`
+
+	// Paths At most 100.
+	Paths *[]string `json:"paths,omitempty"`
+
+	// Phase `preparing` reads and writes beside the destination, where nothing is visible yet. `placing` puts the result in place or takes the deleted items out of it. `erasing` frees the space of deleted items. `restoring` puts back what a stopped deletion has not erased.
+	Phase   *FileJobPhase `json:"phase,omitempty"`
+	Replace bool          `json:"replace"`
+
+	// Result Where the new file or folder is. A fetch into a folder decides it itself.
+	Result *string `json:"result,omitempty"`
+
+	// Skipped Links, special files, and files with secrets that an archive leaves out.
+	Skipped int `json:"skipped"`
+
+	// Source The scheme and host of a fetched address.
+	//
+	// Example: https://example.com
+	Source    *string    `json:"source,omitempty"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+
+	// State `queued` and `running` are unfinished. `failed` and `cancelled` may have had a partial effect, see `partial`.
+	State  FileJobState `json:"state"`
+	Target *string      `json:"target,omitempty"`
+
+	// TotalBytes Absent when it is unknown or would take long to count.
+	TotalBytes *int64 `json:"totalBytes,omitempty"`
+
+	// TotalItems Absent when it is unknown or would take long to count.
+	TotalItems *int64  `json:"totalItems,omitempty"`
+	Volume     *string `json:"volume,omitempty"`
+}
+
+// FileJobAction defines model for FileJobAction.
+type FileJobAction string
+
+// FileJobCreate defines model for FileJobCreate.
+type FileJobCreate struct {
+	// Action Copying and compressing can put a secret where another tool would read it.
+	Action FileJobCreateAction `json:"action"`
+
+	// Digest The SHA-256 digest that fetched content must have.
+	Digest *string `json:"digest,omitempty"`
+
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+
+	// Path The source of a copy, the archive to extract, or the destination of a fetch.
+	Path *string `json:"path,omitempty"`
+
+	// Paths What to delete or compress.
+	Paths *[]LivePath `json:"paths,omitempty"`
+
+	// Replace Replace existing files. A deletion has no such choice.
+	Replace *bool `json:"replace,omitempty"`
+
+	// Target The destination of a copy, the new archive, or the folder to extract into.
+	Target *string `json:"target,omitempty"`
+
+	// URL The public HTTP or HTTPS address to fetch, without credentials. The job keeps only its scheme and host.
+	URL *string `json:"url,omitempty"`
+}
+
+// FileJobCreateAction Copying and compressing can put a secret where another tool would read it.
+type FileJobCreateAction string
+
+// FileJobPage defines model for FileJobPage.
+type FileJobPage struct {
+	Items      []FileJob `json:"items"`
+	NextCursor *string   `json:"nextCursor,omitempty"`
+}
+
+// FileJobPhase `preparing` reads and writes beside the destination, where nothing is visible yet. `placing` puts the result in place or takes the deleted items out of it. `erasing` frees the space of deleted items. `restoring` puts back what a stopped deletion has not erased.
+type FileJobPhase string
+
+// FileJobState `queued` and `running` are unfinished. `failed` and `cancelled` may have had a partial effect, see `partial`.
+type FileJobState string
+
 // FileKind defines model for FileKind.
 type FileKind string
 
@@ -14484,6 +14714,9 @@ type EnvironmentPath = openapi_types.UUID
 // ExtensionPackageID defines model for ExtensionPackageId.
 type ExtensionPackageID = string
 
+// FileJobPath defines model for FileJobPath.
+type FileJobPath = openapi_types.UUID
+
 // FilePath defines model for FilePath.
 type FilePath = string
 
@@ -15221,6 +15454,27 @@ type StreamEventsParams struct {
 	LastEventID *string `json:"Last-Event-ID,omitempty"`
 }
 
+// ListFileJobsParams defines parameters for ListFileJobs.
+type ListFileJobsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Covers everything beneath the scope.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Also covers the members that the group includes.
+	GroupID       *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	AgentID       *AgentFilter        `form:"agentId,omitempty" json:"agentId,omitempty"`
+	InstanceID    *InstanceFilter     `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	Action        *FileJobAction      `form:"action,omitempty" json:"action,omitempty"`
+
+	// State Keep jobs in any of these states.
+	State *[]FileJobState `form:"state,omitempty" json:"state,omitempty"`
+}
+
 // ListGrantsParams defines parameters for ListGrants.
 type ListGrantsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -15411,6 +15665,15 @@ type FetchFileParams struct {
 type CreateFolderParams struct {
 	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
+// StartFileJobParams defines parameters for StartFileJob.
+type StartFileJobParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ChangeFileModeParams defines parameters for ChangeFileMode.
@@ -16394,22 +16657,35 @@ type CommandInstanceJSONRequestBody = InstanceCommand
 type SendConsoleCommandJSONRequestBody = ConsoleCommand
 
 // CompressFilesJSONRequestBody defines body for CompressFiles for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CompressFilesJSONRequestBody = FileCompress
 
 // CopyFileJSONRequestBody defines body for CopyFile for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type CopyFileJSONRequestBody = FileCopy
 
 // DeleteFilesJSONRequestBody defines body for DeleteFiles for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type DeleteFilesJSONRequestBody = FileDelete
 
 // ExtractFileJSONRequestBody defines body for ExtractFile for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type ExtractFileJSONRequestBody = FileExtract
 
 // FetchFileJSONRequestBody defines body for FetchFile for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type FetchFileJSONRequestBody = FileFetch
 
 // CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
 type CreateFolderJSONRequestBody = FolderCreate
+
+// StartFileJobJSONRequestBody defines body for StartFileJob for application/json ContentType.
+type StartFileJobJSONRequestBody = FileJobCreate
 
 // ChangeFileModeJSONRequestBody defines body for ChangeFileMode for application/json ContentType.
 type ChangeFileModeJSONRequestBody = FileMode
@@ -18964,6 +19240,25 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/events (the `StreamEvents` operationId).
 	StreamEvents(ctx context.Context, workspaceID WorkspaceID, params *StreamEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListFileJobs List file jobs, newest first.
+	//
+	// Contains the caller's own jobs, and those of every instance at which the caller has `file.read`. Finished jobs are kept for 30 days.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/file-jobs (the `ListFileJobs` operationId).
+	ListFileJobs(ctx context.Context, workspaceID WorkspaceID, params *ListFileJobsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFileJob Read the state, progress, and result of a file job.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/file-jobs/{fileJobId} (the `GetFileJob` operationId).
+	GetFileJob(ctx context.Context, workspaceID WorkspaceID, fileJobID FileJobPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelFileJob Ask a file job to stop.
+	//
+	// Needs `file.write` at the instance. The request is kept until the agent can receive it. A copy, archive, extraction, or fetch that is not in place yet leaves nothing behind. A deletion puts back what it has not erased and reports `partial` when something is gone. A job whose result is already being put in place finishes instead, so read its final state. Repeating the request changes nothing. Fails with `file_job_finished` afterwards.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/file-jobs/{fileJobId}/cancel (the `CancelFileJob` operationId).
+	CancelFileJob(ctx context.Context, workspaceID WorkspaceID, fileJobID FileJobPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListGrants List grants the caller may manage.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/grants (the `ListGrants` operationId).
@@ -19385,20 +19680,26 @@ type ClientInterface interface {
 
 	// CompressFilesWithBody Pack files and folders into a new archive.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CompressFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CompressFiles Pack files and folders into a new archive.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CompressFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DownloadFile Download a file.
@@ -19419,70 +19720,96 @@ type ClientInterface interface {
 
 	// CopyFileWithBody Copy a file or folder within the live directory or one volume.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CopyFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CopyFile Copy a file or folder within the live directory or one volume.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CopyFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, body CopyFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteFilesWithBody Delete files and folders with everything in them.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	DeleteFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteFiles Delete files and folders with everything in them.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	DeleteFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExtractFileWithBody Unpack an archive into a folder.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ExtractFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExtractFile Unpack an archive into a folder.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ExtractFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// FetchFileWithBody Download a public HTTP or HTTPS address into a file or folder.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	FetchFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// FetchFile Download a public HTTP or HTTPS address into a file or folder.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	FetchFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, body FetchFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateFolderWithBody Create a folder in an existing one.
@@ -19498,6 +19825,28 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
 	CreateFolder(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartFileJobWithBody Start deleting, copying, compressing, extracting, or fetching files in the background.
+	//
+	// Returns as soon as the instance's agent holds the job, which then needs neither this request nor its client. A quick job may already be finished in the response. Otherwise follow it with `getFileJob`. Needs `file.write`, `config.write` with `managed`, and `secret.reveal` when what is copied may hold secrets. The author's access is checked again until the job ends, and losing it cancels the job. Only one job or deployment changes an instance at a time, and a job waits for its turn.
+	// `delete` takes `paths`. `copy` takes `path` and `target`. `compress` takes `paths` and a `target` that ends in `.zip`, `.tar.gz`, or `.tgz`. `extract` takes the archive as `path` and a folder as `target`, which is the live directory or volume itself when absent. `fetch` takes `url`, and `path` with the meaning that it has in `FileFetch`. A property that belongs to another action is refused.
+	// Fails with `agent_unsupported` when the agent is too old, with `agent_unreachable` when it is not connected, and with `file_job_limit` when the instance has 20 unfinished jobs.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/jobs (the `StartFileJob` operationId).
+	StartFileJobWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StartFileJobParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartFileJob Start deleting, copying, compressing, extracting, or fetching files in the background.
+	//
+	// Returns as soon as the instance's agent holds the job, which then needs neither this request nor its client. A quick job may already be finished in the response. Otherwise follow it with `getFileJob`. Needs `file.write`, `config.write` with `managed`, and `secret.reveal` when what is copied may hold secrets. The author's access is checked again until the job ends, and losing it cancels the job. Only one job or deployment changes an instance at a time, and a job waits for its turn.
+	// `delete` takes `paths`. `copy` takes `path` and `target`. `compress` takes `paths` and a `target` that ends in `.zip`, `.tar.gz`, or `.tgz`. `extract` takes the archive as `path` and a folder as `target`, which is the live directory or volume itself when absent. `fetch` takes `url`, and `path` with the meaning that it has in `FileFetch`. A property that belongs to another action is refused.
+	// Fails with `agent_unsupported` when the agent is too old, with `agent_unreachable` when it is not connected, and with `file_job_limit` when the instance has 20 unfinished jobs.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/jobs (the `StartFileJob` operationId).
+	StartFileJob(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StartFileJobParams, body StartFileJobJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeFileModeWithBody Change the permission bits of a file or folder.
 	//
@@ -26775,6 +27124,55 @@ func (c *Client) StreamEvents(ctx context.Context, workspaceID WorkspaceID, para
 	return c.Client.Do(req)
 }
 
+// ListFileJobs List file jobs, newest first.
+//
+// Contains the caller's own jobs, and those of every instance at which the caller has `file.read`. Finished jobs are kept for 30 days.
+//
+// Corresponds with GET /workspaces/{workspaceId}/file-jobs (the `ListFileJobs` operationId).
+func (c *Client) ListFileJobs(ctx context.Context, workspaceID WorkspaceID, params *ListFileJobsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFileJobsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFileJob Read the state, progress, and result of a file job.
+//
+// Corresponds with GET /workspaces/{workspaceId}/file-jobs/{fileJobId} (the `GetFileJob` operationId).
+func (c *Client) GetFileJob(ctx context.Context, workspaceID WorkspaceID, fileJobID FileJobPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFileJobRequest(c.Server, workspaceID, fileJobID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelFileJob Ask a file job to stop.
+//
+// Needs `file.write` at the instance. The request is kept until the agent can receive it. A copy, archive, extraction, or fetch that is not in place yet leaves nothing behind. A deletion puts back what it has not erased and reports `partial` when something is gone. A job whose result is already being put in place finishes instead, so read its final state. Repeating the request changes nothing. Fails with `file_job_finished` afterwards.
+//
+// Corresponds with POST /workspaces/{workspaceId}/file-jobs/{fileJobId}/cancel (the `CancelFileJob` operationId).
+func (c *Client) CancelFileJob(ctx context.Context, workspaceID WorkspaceID, fileJobID FileJobPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelFileJobRequest(c.Server, workspaceID, fileJobID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListGrants List grants the caller may manage.
 //
 // Corresponds with GET /workspaces/{workspaceId}/grants (the `ListGrants` operationId).
@@ -27746,11 +28144,13 @@ func (c *Client) ListFiles(ctx context.Context, workspaceID WorkspaceID, instanc
 
 // CompressFilesWithBody Pack files and folders into a new archive.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) CompressFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCompressFilesRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
 	if err != nil {
@@ -27765,11 +28165,13 @@ func (c *Client) CompressFilesWithBody(ctx context.Context, workspaceID Workspac
 
 // CompressFiles Pack files and folders into a new archive.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) CompressFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCompressFilesRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
@@ -27820,11 +28222,13 @@ func (c *Client) UploadFileWithBody(ctx context.Context, workspaceID WorkspaceID
 
 // CopyFileWithBody Copy a file or folder within the live directory or one volume.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) CopyFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCopyFileRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
 	if err != nil {
@@ -27839,11 +28243,13 @@ func (c *Client) CopyFileWithBody(ctx context.Context, workspaceID WorkspaceID, 
 
 // CopyFile Copy a file or folder within the live directory or one volume.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) CopyFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, body CopyFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCopyFileRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
@@ -27858,9 +28264,12 @@ func (c *Client) CopyFile(ctx context.Context, workspaceID WorkspaceID, instance
 
 // DeleteFilesWithBody Delete files and folders with everything in them.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) DeleteFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteFilesRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
 	if err != nil {
@@ -27875,9 +28284,12 @@ func (c *Client) DeleteFilesWithBody(ctx context.Context, workspaceID WorkspaceI
 
 // DeleteFiles Delete files and folders with everything in them.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) DeleteFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteFilesRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
@@ -27892,11 +28304,13 @@ func (c *Client) DeleteFiles(ctx context.Context, workspaceID WorkspaceID, insta
 
 // ExtractFileWithBody Unpack an archive into a folder.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ExtractFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExtractFileRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
 	if err != nil {
@@ -27911,11 +28325,13 @@ func (c *Client) ExtractFileWithBody(ctx context.Context, workspaceID WorkspaceI
 
 // ExtractFile Unpack an archive into a folder.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) ExtractFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExtractFileRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
@@ -27930,11 +28346,13 @@ func (c *Client) ExtractFile(ctx context.Context, workspaceID WorkspaceID, insta
 
 // FetchFileWithBody Download a public HTTP or HTTPS address into a file or folder.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) FetchFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewFetchFileRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
 	if err != nil {
@@ -27949,11 +28367,13 @@ func (c *Client) FetchFileWithBody(ctx context.Context, workspaceID WorkspaceID,
 
 // FetchFile Download a public HTTP or HTTPS address into a file or folder.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) FetchFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, body FetchFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewFetchFileRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
@@ -27990,6 +28410,48 @@ func (c *Client) CreateFolderWithBody(ctx context.Context, workspaceID Workspace
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
 func (c *Client) CreateFolder(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateFolderRequest(c.Server, workspaceID, instanceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartFileJobWithBody Start deleting, copying, compressing, extracting, or fetching files in the background.
+//
+// Returns as soon as the instance's agent holds the job, which then needs neither this request nor its client. A quick job may already be finished in the response. Otherwise follow it with `getFileJob`. Needs `file.write`, `config.write` with `managed`, and `secret.reveal` when what is copied may hold secrets. The author's access is checked again until the job ends, and losing it cancels the job. Only one job or deployment changes an instance at a time, and a job waits for its turn.
+// `delete` takes `paths`. `copy` takes `path` and `target`. `compress` takes `paths` and a `target` that ends in `.zip`, `.tar.gz`, or `.tgz`. `extract` takes the archive as `path` and a folder as `target`, which is the live directory or volume itself when absent. `fetch` takes `url`, and `path` with the meaning that it has in `FileFetch`. A property that belongs to another action is refused.
+// Fails with `agent_unsupported` when the agent is too old, with `agent_unreachable` when it is not connected, and with `file_job_limit` when the instance has 20 unfinished jobs.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/jobs (the `StartFileJob` operationId).
+func (c *Client) StartFileJobWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StartFileJobParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartFileJobRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartFileJob Start deleting, copying, compressing, extracting, or fetching files in the background.
+//
+// Returns as soon as the instance's agent holds the job, which then needs neither this request nor its client. A quick job may already be finished in the response. Otherwise follow it with `getFileJob`. Needs `file.write`, `config.write` with `managed`, and `secret.reveal` when what is copied may hold secrets. The author's access is checked again until the job ends, and losing it cancels the job. Only one job or deployment changes an instance at a time, and a job waits for its turn.
+// `delete` takes `paths`. `copy` takes `path` and `target`. `compress` takes `paths` and a `target` that ends in `.zip`, `.tar.gz`, or `.tgz`. `extract` takes the archive as `path` and a folder as `target`, which is the live directory or volume itself when absent. `fetch` takes `url`, and `path` with the meaning that it has in `FileFetch`. A property that belongs to another action is refused.
+// Fails with `agent_unsupported` when the agent is too old, with `agent_unreachable` when it is not connected, and with `file_job_limit` when the instance has 20 unfinished jobs.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/jobs (the `StartFileJob` operationId).
+func (c *Client) StartFileJob(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StartFileJobParams, body StartFileJobJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartFileJobRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -44890,6 +45352,245 @@ func NewStreamEventsRequest(server string, workspaceID WorkspaceID, params *Stre
 	return req, nil
 }
 
+// NewListFileJobsRequest constructs an http.Request for the ListFileJobs method
+func NewListFileJobsRequest(server string, workspaceID WorkspaceID, params *ListFileJobsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/file-jobs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AgentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "agentId", *params.AgentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Action != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetFileJobRequest constructs an http.Request for the GetFileJob method
+func NewGetFileJobRequest(server string, workspaceID WorkspaceID, fileJobID FileJobPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "fileJobId", fileJobID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/file-jobs/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCancelFileJobRequest constructs an http.Request for the CancelFileJob method
+func NewCancelFileJobRequest(server string, workspaceID WorkspaceID, fileJobID FileJobPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "fileJobId", fileJobID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/file-jobs/" + pathParam1 + "/cancel"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListGrantsRequest constructs an http.Request for the ListGrants method
 func NewListGrantsRequest(server string, workspaceID WorkspaceID, params *ListGrantsParams) (*http.Request, error) {
 	var err error
@@ -47976,6 +48677,102 @@ func NewCreateFolderRequestWithBody(server string, workspaceID WorkspaceID, inst
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStartFileJobRequest calls the generic StartFileJob builder with application/json body
+func NewStartFileJobRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *StartFileJobParams, body StartFileJobJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartFileJobRequestWithBody(server, workspaceID, instanceID, params, "application/json", bodyReader)
+}
+
+// NewStartFileJobRequestWithBody constructs an http.Request for the StartFileJob method, with any body, and a specified content type
+func NewStartFileJobRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *StartFileJobParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/jobs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -62462,6 +63259,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/events (the `StreamEvents` operationId).
 	StreamEventsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *StreamEventsParams, reqEditors ...RequestEditorFn) (*StreamEventsResponse, error)
 
+	// ListFileJobsWithResponse List file jobs, newest first.
+	//
+	// Contains the caller's own jobs, and those of every instance at which the caller has `file.read`. Finished jobs are kept for 30 days.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/file-jobs (the `ListFileJobs` operationId).
+	ListFileJobsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListFileJobsParams, reqEditors ...RequestEditorFn) (*ListFileJobsResponse, error)
+
+	// GetFileJobWithResponse Read the state, progress, and result of a file job.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/file-jobs/{fileJobId} (the `GetFileJob` operationId).
+	GetFileJobWithResponse(ctx context.Context, workspaceID WorkspaceID, fileJobID FileJobPath, reqEditors ...RequestEditorFn) (*GetFileJobResponse, error)
+
+	// CancelFileJobWithResponse Ask a file job to stop.
+	//
+	// Needs `file.write` at the instance. The request is kept until the agent can receive it. A copy, archive, extraction, or fetch that is not in place yet leaves nothing behind. A deletion puts back what it has not erased and reports `partial` when something is gone. A job whose result is already being put in place finishes instead, so read its final state. Repeating the request changes nothing. Fails with `file_job_finished` afterwards.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/file-jobs/{fileJobId}/cancel (the `CancelFileJob` operationId).
+	CancelFileJobWithResponse(ctx context.Context, workspaceID WorkspaceID, fileJobID FileJobPath, reqEditors ...RequestEditorFn) (*CancelFileJobResponse, error)
+
 	// ListGrantsWithResponse List grants the caller may manage.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -62933,20 +63755,26 @@ type ClientWithResponsesInterface interface {
 
 	// CompressFilesWithBodyWithResponse Pack files and folders into a new archive.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CompressFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error)
 
 	// CompressFilesWithResponse Pack files and folders into a new archive.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CompressFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error)
 
 	// DownloadFileWithResponse Download a file.
@@ -62969,70 +63797,96 @@ type ClientWithResponsesInterface interface {
 
 	// CopyFileWithBodyWithResponse Copy a file or folder within the live directory or one volume.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CopyFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyFileResponse, error)
 
 	// CopyFileWithResponse Copy a file or folder within the live directory or one volume.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	CopyFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, body CopyFileJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyFileResponse, error)
 
 	// DeleteFilesWithBodyWithResponse Delete files and folders with everything in them.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	DeleteFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error)
 
 	// DeleteFilesWithResponse Delete files and folders with everything in them.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	DeleteFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error)
 
 	// ExtractFileWithBodyWithResponse Unpack an archive into a folder.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ExtractFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error)
 
 	// ExtractFileWithResponse Unpack an archive into a folder.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	ExtractFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error)
 
 	// FetchFileWithBodyWithResponse Download a public HTTP or HTTPS address into a file or folder.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	FetchFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FetchFileResponse, error)
 
 	// FetchFileWithResponse Download a public HTTP or HTTPS address into a file or folder.
 	//
+	// Use `startFileJob`, which does not keep a request open that a proxy may end.
 	// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	FetchFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, body FetchFileJSONRequestBody, reqEditors ...RequestEditorFn) (*FetchFileResponse, error)
 
 	// CreateFolderWithBodyWithResponse Create a folder in an existing one.
@@ -63048,6 +63902,28 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
 	CreateFolderWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error)
+
+	// StartFileJobWithBodyWithResponse Start deleting, copying, compressing, extracting, or fetching files in the background.
+	//
+	// Returns as soon as the instance's agent holds the job, which then needs neither this request nor its client. A quick job may already be finished in the response. Otherwise follow it with `getFileJob`. Needs `file.write`, `config.write` with `managed`, and `secret.reveal` when what is copied may hold secrets. The author's access is checked again until the job ends, and losing it cancels the job. Only one job or deployment changes an instance at a time, and a job waits for its turn.
+	// `delete` takes `paths`. `copy` takes `path` and `target`. `compress` takes `paths` and a `target` that ends in `.zip`, `.tar.gz`, or `.tgz`. `extract` takes the archive as `path` and a folder as `target`, which is the live directory or volume itself when absent. `fetch` takes `url`, and `path` with the meaning that it has in `FileFetch`. A property that belongs to another action is refused.
+	// Fails with `agent_unsupported` when the agent is too old, with `agent_unreachable` when it is not connected, and with `file_job_limit` when the instance has 20 unfinished jobs.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/jobs (the `StartFileJob` operationId).
+	StartFileJobWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StartFileJobParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartFileJobResponse, error)
+
+	// StartFileJobWithResponse Start deleting, copying, compressing, extracting, or fetching files in the background.
+	//
+	// Returns as soon as the instance's agent holds the job, which then needs neither this request nor its client. A quick job may already be finished in the response. Otherwise follow it with `getFileJob`. Needs `file.write`, `config.write` with `managed`, and `secret.reveal` when what is copied may hold secrets. The author's access is checked again until the job ends, and losing it cancels the job. Only one job or deployment changes an instance at a time, and a job waits for its turn.
+	// `delete` takes `paths`. `copy` takes `path` and `target`. `compress` takes `paths` and a `target` that ends in `.zip`, `.tar.gz`, or `.tgz`. `extract` takes the archive as `path` and a folder as `target`, which is the live directory or volume itself when absent. `fetch` takes `url`, and `path` with the meaning that it has in `FileFetch`. A property that belongs to another action is refused.
+	// Fails with `agent_unsupported` when the agent is too old, with `agent_unreachable` when it is not connected, and with `file_job_limit` when the instance has 20 unfinished jobs.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/jobs (the `StartFileJob` operationId).
+	StartFileJobWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StartFileJobParams, body StartFileJobJSONRequestBody, reqEditors ...RequestEditorFn) (*StartFileJobResponse, error)
 
 	// ChangeFileModeWithBodyWithResponse Change the permission bits of a file or folder.
 	//
@@ -76120,6 +76996,150 @@ func (r StreamEventsResponse) ContentType() string {
 	return ""
 }
 
+type ListFileJobsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileJobPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFileJobsResponse) GetJSON200() *FileJobPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListFileJobsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFileJobsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFileJobsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFileJobsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFileJobsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetFileJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileJob
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFileJobResponse) GetJSON200() *FileJob {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetFileJobResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFileJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFileJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFileJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFileJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelFileJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *FileJob
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r CancelFileJobResponse) GetJSON202() *FileJob {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelFileJobResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelFileJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelFileJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelFileJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelFileJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListGrantsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -78369,6 +79389,54 @@ func (r CreateFolderResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateFolderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartFileJobResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *FileJob
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartFileJobResponse) GetJSON202() *FileJob {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StartFileJobResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartFileJobResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartFileJobResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartFileJobResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartFileJobResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -91902,6 +92970,49 @@ func (c *ClientWithResponses) StreamEventsWithResponse(ctx context.Context, work
 	return ParseStreamEventsResponse(rsp)
 }
 
+// ListFileJobsWithResponse List file jobs, newest first.
+//
+// Contains the caller's own jobs, and those of every instance at which the caller has `file.read`. Finished jobs are kept for 30 days.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/file-jobs (the `ListFileJobs` operationId).
+func (c *ClientWithResponses) ListFileJobsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListFileJobsParams, reqEditors ...RequestEditorFn) (*ListFileJobsResponse, error) {
+	rsp, err := c.ListFileJobs(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFileJobsResponse(rsp)
+}
+
+// GetFileJobWithResponse Read the state, progress, and result of a file job.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/file-jobs/{fileJobId} (the `GetFileJob` operationId).
+func (c *ClientWithResponses) GetFileJobWithResponse(ctx context.Context, workspaceID WorkspaceID, fileJobID FileJobPath, reqEditors ...RequestEditorFn) (*GetFileJobResponse, error) {
+	rsp, err := c.GetFileJob(ctx, workspaceID, fileJobID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFileJobResponse(rsp)
+}
+
+// CancelFileJobWithResponse Ask a file job to stop.
+//
+// Needs `file.write` at the instance. The request is kept until the agent can receive it. A copy, archive, extraction, or fetch that is not in place yet leaves nothing behind. A deletion puts back what it has not erased and reports `partial` when something is gone. A job whose result is already being put in place finishes instead, so read its final state. Repeating the request changes nothing. Fails with `file_job_finished` afterwards.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/file-jobs/{fileJobId}/cancel (the `CancelFileJob` operationId).
+func (c *ClientWithResponses) CancelFileJobWithResponse(ctx context.Context, workspaceID WorkspaceID, fileJobID FileJobPath, reqEditors ...RequestEditorFn) (*CancelFileJobResponse, error) {
+	rsp, err := c.CancelFileJob(ctx, workspaceID, fileJobID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelFileJobResponse(rsp)
+}
+
 // ListGrantsWithResponse List grants the caller may manage.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -92703,11 +93814,14 @@ func (c *ClientWithResponses) ListFilesWithResponse(ctx context.Context, workspa
 
 // CompressFilesWithBodyWithResponse Pack files and folders into a new archive.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) CompressFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error) {
 	rsp, err := c.CompressFilesWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
 	if err != nil {
@@ -92718,11 +93832,13 @@ func (c *ClientWithResponses) CompressFilesWithBodyWithResponse(ctx context.Cont
 
 // CompressFilesWithResponse Pack files and folders into a new archive.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) CompressFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error) {
 	rsp, err := c.CompressFiles(ctx, workspaceID, instanceID, params, body, reqEditors...)
 	if err != nil {
@@ -92763,11 +93879,14 @@ func (c *ClientWithResponses) UploadFileWithBodyWithResponse(ctx context.Context
 
 // CopyFileWithBodyWithResponse Copy a file or folder within the live directory or one volume.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) CopyFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyFileResponse, error) {
 	rsp, err := c.CopyFileWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
 	if err != nil {
@@ -92778,11 +93897,13 @@ func (c *ClientWithResponses) CopyFileWithBodyWithResponse(ctx context.Context, 
 
 // CopyFileWithResponse Copy a file or folder within the live directory or one volume.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) CopyFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, body CopyFileJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyFileResponse, error) {
 	rsp, err := c.CopyFile(ctx, workspaceID, instanceID, params, body, reqEditors...)
 	if err != nil {
@@ -92793,9 +93914,13 @@ func (c *ClientWithResponses) CopyFileWithResponse(ctx context.Context, workspac
 
 // DeleteFilesWithBodyWithResponse Delete files and folders with everything in them.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) DeleteFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error) {
 	rsp, err := c.DeleteFilesWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
 	if err != nil {
@@ -92806,9 +93931,12 @@ func (c *ClientWithResponses) DeleteFilesWithBodyWithResponse(ctx context.Contex
 
 // DeleteFilesWithResponse Delete files and folders with everything in them.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) DeleteFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error) {
 	rsp, err := c.DeleteFiles(ctx, workspaceID, instanceID, params, body, reqEditors...)
 	if err != nil {
@@ -92819,11 +93947,14 @@ func (c *ClientWithResponses) DeleteFilesWithResponse(ctx context.Context, works
 
 // ExtractFileWithBodyWithResponse Unpack an archive into a folder.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ExtractFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error) {
 	rsp, err := c.ExtractFileWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
 	if err != nil {
@@ -92834,11 +93965,13 @@ func (c *ClientWithResponses) ExtractFileWithBodyWithResponse(ctx context.Contex
 
 // ExtractFileWithResponse Unpack an archive into a folder.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) ExtractFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error) {
 	rsp, err := c.ExtractFile(ctx, workspaceID, instanceID, params, body, reqEditors...)
 	if err != nil {
@@ -92849,11 +93982,14 @@ func (c *ClientWithResponses) ExtractFileWithResponse(ctx context.Context, works
 
 // FetchFileWithBodyWithResponse Download a public HTTP or HTTPS address into a file or folder.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) FetchFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FetchFileResponse, error) {
 	rsp, err := c.FetchFileWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
 	if err != nil {
@@ -92864,11 +94000,13 @@ func (c *ClientWithResponses) FetchFileWithBodyWithResponse(ctx context.Context,
 
 // FetchFileWithResponse Download a public HTTP or HTTPS address into a file or folder.
 //
+// Use `startFileJob`, which does not keep a request open that a proxy may end.
 // Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) FetchFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, body FetchFileJSONRequestBody, reqEditors ...RequestEditorFn) (*FetchFileResponse, error) {
 	rsp, err := c.FetchFile(ctx, workspaceID, instanceID, params, body, reqEditors...)
 	if err != nil {
@@ -92901,6 +94039,40 @@ func (c *ClientWithResponses) CreateFolderWithResponse(ctx context.Context, work
 		return nil, err
 	}
 	return ParseCreateFolderResponse(rsp)
+}
+
+// StartFileJobWithBodyWithResponse Start deleting, copying, compressing, extracting, or fetching files in the background.
+//
+// Returns as soon as the instance's agent holds the job, which then needs neither this request nor its client. A quick job may already be finished in the response. Otherwise follow it with `getFileJob`. Needs `file.write`, `config.write` with `managed`, and `secret.reveal` when what is copied may hold secrets. The author's access is checked again until the job ends, and losing it cancels the job. Only one job or deployment changes an instance at a time, and a job waits for its turn.
+// `delete` takes `paths`. `copy` takes `path` and `target`. `compress` takes `paths` and a `target` that ends in `.zip`, `.tar.gz`, or `.tgz`. `extract` takes the archive as `path` and a folder as `target`, which is the live directory or volume itself when absent. `fetch` takes `url`, and `path` with the meaning that it has in `FileFetch`. A property that belongs to another action is refused.
+// Fails with `agent_unsupported` when the agent is too old, with `agent_unreachable` when it is not connected, and with `file_job_limit` when the instance has 20 unfinished jobs.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/jobs (the `StartFileJob` operationId).
+func (c *ClientWithResponses) StartFileJobWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StartFileJobParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartFileJobResponse, error) {
+	rsp, err := c.StartFileJobWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartFileJobResponse(rsp)
+}
+
+// StartFileJobWithResponse Start deleting, copying, compressing, extracting, or fetching files in the background.
+//
+// Returns as soon as the instance's agent holds the job, which then needs neither this request nor its client. A quick job may already be finished in the response. Otherwise follow it with `getFileJob`. Needs `file.write`, `config.write` with `managed`, and `secret.reveal` when what is copied may hold secrets. The author's access is checked again until the job ends, and losing it cancels the job. Only one job or deployment changes an instance at a time, and a job waits for its turn.
+// `delete` takes `paths`. `copy` takes `path` and `target`. `compress` takes `paths` and a `target` that ends in `.zip`, `.tar.gz`, or `.tgz`. `extract` takes the archive as `path` and a folder as `target`, which is the live directory or volume itself when absent. `fetch` takes `url`, and `path` with the meaning that it has in `FileFetch`. A property that belongs to another action is refused.
+// Fails with `agent_unsupported` when the agent is too old, with `agent_unreachable` when it is not connected, and with `file_job_limit` when the instance has 20 unfinished jobs.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/jobs (the `StartFileJob` operationId).
+func (c *ClientWithResponses) StartFileJobWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StartFileJobParams, body StartFileJobJSONRequestBody, reqEditors ...RequestEditorFn) (*StartFileJobResponse, error) {
+	rsp, err := c.StartFileJob(ctx, workspaceID, instanceID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartFileJobResponse(rsp)
 }
 
 // ChangeFileModeWithBodyWithResponse Change the permission bits of a file or folder.
@@ -104251,6 +105423,105 @@ func ParseStreamEventsResponse(rsp *http.Response) (*StreamEventsResponse, error
 	return response, nil
 }
 
+// ParseListFileJobsResponse parses an HTTP response from a ListFileJobsWithResponse call
+func ParseListFileJobsResponse(rsp *http.Response) (*ListFileJobsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFileJobsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileJobPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFileJobResponse parses an HTTP response from a GetFileJobWithResponse call
+func ParseGetFileJobResponse(rsp *http.Response) (*GetFileJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFileJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileJob
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelFileJobResponse parses an HTTP response from a CancelFileJobWithResponse call
+func ParseCancelFileJobResponse(rsp *http.Response) (*CancelFileJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelFileJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest FileJob
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListGrantsResponse parses an HTTP response from a ListGrantsWithResponse call
 func ParseListGrantsResponse(rsp *http.Response) (*ListGrantsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -105788,6 +107059,39 @@ func ParseCreateFolderResponse(rsp *http.Response) (*CreateFolderResponse, error
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartFileJobResponse parses an HTTP response from a StartFileJobWithResponse call
+func ParseStartFileJobResponse(rsp *http.Response) (*StartFileJobResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartFileJobResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest FileJob
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

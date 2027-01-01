@@ -240,6 +240,9 @@ An emergency override also needs the control plane. There is no offline override
 Sessions and [file transfers](file-transfers.md#interfaces) use separate channels and do not wait for this order. The
 server authorises each of them at the moment the agent asks.
 
+[File jobs](instance-sessions.md#file-jobs) keep preparing without contact, but put nothing in place until the server has
+confirmed the author's access again. A cancellation made during an outage reaches the job when the channel is open.
+
 The server checks the gate again when an agent claims a deployment operation. If its approval was invalidated, or a
 stricter policy applies, the deployment returns to `awaiting_approval` and the operation is not issued. Agents that
 reconnect together spread their requests with random delays.

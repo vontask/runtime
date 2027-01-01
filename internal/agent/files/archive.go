@@ -190,6 +190,10 @@ func (tree *Tree) Compress(ctx context.Context, names []string, target string, l
 		return nil, 0, err
 	}
 
+	if total, known := tree.Survey(ctx, names); known {
+		tree.options.Meter.expect(total)
+	}
+
 	current := &collection{ctx: ctx, tree: tree, owned: owned, limit: limit}
 
 	err = staged.fill(func(file io.Writer) error {
@@ -200,6 +204,9 @@ func (tree *Tree) Compress(ctx context.Context, names []string, target string, l
 		}
 
 		budget.writer = file
+
+		// What was read says more about the progress than the size of the archive.
+		budget.meter = nil
 
 		buffered := bufio.NewWriterSize(budget, 64<<10)
 		current.packer, err = newPacker(target, buffered)
@@ -286,6 +293,8 @@ func (collection *collection) include(parent *os.Root, name string, label string
 		return refuse(CodeArchive, "An archive can hold at most %d files and folders.", collection.tree.entries())
 	}
 
+	collection.tree.options.Meter.addItem()
+
 	resumed, able := collection.packer.(resumer)
 	wanted := !able || resumed.resume(collection.volume, location)
 	archiveName := path.Join(collection.prefix, label)
@@ -359,7 +368,9 @@ func (collection *collection) include(parent *os.Root, name string, label string
 
 	content := io.NewSectionReader(file, 0, info.Size())
 
-	source := excerpt{contextual: contextual{collection.ctx, content}, Seeker: content, file: file}
+	source := excerpt{
+		contextual: contextual{collection.ctx, metered{content, collection.tree.options.Meter}}, Seeker: content, file: file,
+	}
 
 	return collection.packer.add(archiveName, info, source, listed)
 }
@@ -652,6 +663,15 @@ func (extraction *Extraction) unpackZip(ctx context.Context, file *os.File, size
 
 	bounded.remaining = 1 << 62
 
+	total := Total{Items: int64(len(reader.File))}
+
+	for _, item := range reader.File {
+		// The sizes in the index are only claims, and a hostile one must not overflow the sum.
+		total.Bytes += int64(min(item.UncompressedSize64, 1<<40))
+	}
+
+	extraction.staged.tree.options.Meter.expect(total)
+
 	for _, item := range reader.File {
 		const encrypted = 1
 
@@ -756,6 +776,8 @@ func (extraction *Extraction) store(
 	if limit := extraction.staged.tree.entries(); len(extraction.members) == limit {
 		return refuse(CodeArchive, "The archive holds more than %d files and folders.", limit)
 	}
+
+	extraction.staged.tree.options.Meter.addItem()
 
 	extraction.members = append(extraction.members, member{name: name, folder: mode.IsDir(), mode: mode.Perm()})
 

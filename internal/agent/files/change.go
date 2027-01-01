@@ -155,6 +155,7 @@ type budget struct {
 	written int64
 	limit   int64
 	reason  error
+	meter   *Meter
 }
 
 func (tree *Tree) budget(limit int64) (*budget, error) {
@@ -166,11 +167,14 @@ func (tree *Tree) budget(limit int64) (*budget, error) {
 
 	if available := max(free-headroom, 0); available < limit {
 		return &budget{
-			limit: available, reason: refuse(CodeSpace, "The machine does not have enough free space for this change."),
+			limit: available, meter: tree.options.Meter,
+			reason: refuse(CodeSpace, "The machine does not have enough free space for this change."),
 		}, nil
 	}
 
-	return &budget{limit: limit, reason: refuse(CodeSize, "The content is larger than %d bytes.", limit)}, nil
+	return &budget{
+		limit: limit, meter: tree.options.Meter, reason: refuse(CodeSize, "The content is larger than %d bytes.", limit),
+	}, nil
 }
 
 func (budget *budget) Write(content []byte) (int, error) {
@@ -181,6 +185,8 @@ func (budget *budget) Write(content []byte) (int, error) {
 	count, err := budget.writer.Write(content)
 
 	budget.written += int64(count)
+
+	budget.meter.addBytes(int64(count))
 
 	return count, err
 }
@@ -441,24 +447,8 @@ func (tree *Tree) Delete(names []string) (int, func() error, error) {
 		return errors.Join(failures...)
 	}
 
-	for _, name := range names {
-		if err := checkOld(name); err != nil {
-			return 0, erase, err
-		}
-
-		if name == "." {
-			return 0, erase, refuse(CodePath, "The live directory itself cannot be deleted.")
-		}
-	}
-
-	if err := tree.admit(names...); err != nil {
+	if err := tree.releasable(names); err != nil {
 		return 0, erase, err
-	}
-
-	for _, name := range names {
-		if err := tree.overlaps(name); err != nil {
-			return 0, erase, err
-		}
 	}
 
 	for _, name := range names {
@@ -472,6 +462,31 @@ func (tree *Tree) Delete(names []string) (int, func() error, error) {
 	}
 
 	return len(removed), erase, nil
+}
+
+// releasable refuses names that must not be deleted.
+func (tree *Tree) releasable(names []string) error {
+	for _, name := range names {
+		if err := checkOld(name); err != nil {
+			return err
+		}
+
+		if name == "." {
+			return refuse(CodePath, "The live directory itself cannot be deleted.")
+		}
+	}
+
+	if err := tree.admit(names...); err != nil {
+		return err
+	}
+
+	for _, name := range names {
+		if err := tree.overlaps(name); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (tree *Tree) withdraw(name string) (*Staged, error) {

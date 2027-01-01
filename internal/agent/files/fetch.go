@@ -60,11 +60,17 @@ func (tree *Tree) Fetch(
 		return nil, refuse(CodeSize, "The content is larger than %d bytes.", limit)
 	}
 
+	if response.ContentLength >= 0 {
+		tree.options.Meter.expect(Total{Items: 1, Bytes: response.ContentLength})
+	}
+
 	staged, err := tree.Stage(ctx, target, fetchBody{source: response.Body, ctx: ctx}, limit, digest)
 
 	if err != nil {
 		return nil, err
 	}
+
+	tree.options.Meter.addItem()
 
 	return staged, nil
 }

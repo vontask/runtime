@@ -460,7 +460,7 @@ func New(
 
 	loops := []func(context.Context){
 		hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, agents.RunLive, content.Run, prune,
-		exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run, archives.Run,
+		exchange.Run, sessionHandler.RunJobs, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run, archives.Run,
 		panelImports.Run, copies.Run, live.Run, inventories.Run, software.Run,
 	}
 

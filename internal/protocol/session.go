@@ -28,6 +28,12 @@ const (
 	AccessFileRead Access = "file.read"
 
 	AccessFileWrite Access = "file.write"
+
+	// AccessFileJob hands over one change that outlives the session.
+	AccessFileJob Access = "file.job"
+
+	// AccessFileJobs follows all file jobs of an agent, so it names no instance.
+	AccessFileJobs Access = "file.jobs"
 )
 
 // Session opens a stream. The agent refuses whatever lies outside it.
@@ -59,6 +65,12 @@ type Session struct {
 	Console *ConsoleRequest `json:"console,omitempty"`
 
 	File *FileRequest `json:"file,omitempty"`
+
+	// Until is when an unfinished job ends. ExpiresAt is only the first period in which it may change the instance, and
+	// every JobOrder extends that.
+	Until time.Time `json:"until,omitzero"`
+
+	Jobs []JobOrder `json:"jobs,omitempty"`
 }
 
 // ConsoleRequest asks for output, or carries one command when the session may write.

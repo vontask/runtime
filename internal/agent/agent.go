@@ -171,6 +171,7 @@ type Agent struct {
 	admission admission
 	audience  audience
 	supplies  *supplies
+	jobs      *jobs
 	valve     valve
 
 	// testifying allows one evidence request at a time.
@@ -268,6 +269,9 @@ func New(settings Settings) (*Agent, error) {
 		scraper:   newScraper(),
 		supplies:  &supplies{asked: make(chan struct{}, 1)},
 		tally:     newTally(),
+		jobs: &jobs{
+			directory: filepath.Join(directory, "jobs"), wake: make(chan struct{}, 1), held: map[string]*job{},
+		},
 		zone:      detectTimezone("/"),
 		severed:   make(chan struct{}, 1),
 		changed:   make(chan struct{}, 1),
@@ -305,7 +309,7 @@ func New(settings Settings) (*Agent, error) {
 // Run works until ctx ends. It then finishes operations that have begun changing an instance, within the grace period,
 // and abandons the rest. It never stops an application because of its own shutdown or an unreachable control plane.
 func (agent *Agent) Run(ctx context.Context) error {
-	for _, name := range []string{"", "instances", "ledger", "outbox", "retired", "transfers", "volumes"} {
+	for _, name := range []string{"", "instances", "jobs", "ledger", "outbox", "retired", "transfers", "volumes"} {
 		if err := os.MkdirAll(filepath.Join(agent.settings.Directory, name), 0o700); err != nil {
 			return fmt.Errorf("create data directory: %w", err)
 		}
@@ -386,6 +390,10 @@ func (agent *Agent) Run(ctx context.Context) error {
 
 	agent.pledge()
 
+	if err := agent.jobs.load(); err != nil {
+		agent.logger.Error("Some records of file jobs could not be read.", "error", err)
+	}
+
 	if err := agent.prove(ctx); err != nil {
 		return nil //nolint:nilerr // Only the end of ctx interrupts a trial.
 	}
@@ -418,6 +426,7 @@ func (agent *Agent) Run(ctx context.Context) error {
 	// An unfinished transfer continues after the next start, so shutdown does not wait for one.
 	background.Go(func() { agent.exchange(ctx) })
 	background.Go(func() { agent.supplyFiles(ctx) })
+	background.Go(func() { agent.employ(ctx) })
 
 	for name, provider := range agent.providers {
 		if overseer, able := provider.(Overseer); able {

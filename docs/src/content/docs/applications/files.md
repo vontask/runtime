@@ -97,6 +97,36 @@ whole.
 
 There is no undo. Download a file before you replace or delete it if you may need it again.
 
+### Long changes run in the background
+
+Deleting, copying, compressing, extracting, and fetching from an address run as file jobs on the instance's machine. A
+job continues when you close the dashboard, sign out, or lose your connection, and the dashboard lists it above the
+files, also on another device. Each instance can have 20 unfinished jobs, and two of them work at the same time.
+
+The command line waits and shows progress. Interrupting it with Ctrl+C ends only the waiting. Add `--detach` to return
+at once:
+
+```sh
+runtime file compress store-production-0 world.tar.gz world --detach --app storefront/store --env production
+runtime file job list --instance store-production-0 --app storefront/store --env production
+runtime file job wait <job-id>
+runtime file job cancel <job-id>
+```
+
+If a job is cancelled or fails:
+
+- A copy, an archive, or a fetched file is either complete or not there at all.
+- A deletion puts back whatever it has not erased yet. If something is already gone, the job is marked as partly done.
+- An archive that was being unpacked can leave some of its files, and the job is then marked as partly done.
+
+If the agent is not connected, a job waits, and so does your cancellation. A job ends after 24 hours at the latest.
+Runtime keeps the list for 30 days and the [audit log](/docs/runtime/security/audit-log) for longer. If a job ends with
+`outcome_unknown`, the agent stopped at a moment when nobody could tell whether the change was complete, so check the
+files before you repeat it.
+
+Jobs need an agent of the same version or later. Runtime refuses to start one on an older agent and asks you to update
+it.
+
 ### Changing a managed file
 
 A change to a managed file is refused at first:

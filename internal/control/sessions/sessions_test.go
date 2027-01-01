@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -62,7 +63,9 @@ type estate struct {
 	directory string
 	token     string
 	route     channeltest.Route
-	stop      func()
+	// entrance is where the agent reaches the control plane. It is the address of near when it is empty.
+	entrance string
+	stop     func()
 }
 
 func build(t *testing.T, options ...func(*settings.Settings)) *estate {
@@ -73,12 +76,19 @@ func build(t *testing.T, options ...func(*settings.Settings)) *estate {
 // span builds an estate whose agent reaches its server through a route.
 func span(t *testing.T, route channeltest.Route, options ...func(*settings.Settings)) *estate {
 	t.Helper()
+	return raise(t, route, func(*estate) {}, options...)
+}
+
+// raise lets a test choose the entrance before the agent enrols, which binds it to that address.
+func raise(t *testing.T, route channeltest.Route, prepare func(*estate), options ...func(*settings.Settings)) *estate {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("needs Docker")
 	}
 	e := &estate{T: t, near: controltest.Start(t, options...), directory: t.TempDir(), route: route}
 	e.far = controltest.Join(t, e.near)
 	t.Cleanup(e.remove)
+	prepare(e)
 	e.root = e.far.Setup(t)
 	e.space, e.prefix = controltest.Tenant(t, e.root, "main")
 	e.app = controltest.Expect[generated.Scope](t, e.root, 201, post, e.prefix+"/scopes", object{
@@ -116,7 +126,7 @@ func (e *estate) join() {
 	if err != nil {
 		e.Fatal(err)
 	}
-	address := e.near.URL
+	address := cmp.Or(e.entrance, e.near.URL)
 	if e.route != (channeltest.Route{}) {
 		address = "http://" + channeltest.Relay(e, strings.TrimPrefix(address, "http://"), e.route)
 	}

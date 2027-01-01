@@ -140,7 +140,7 @@ instance once through the same membership rules as the rest of the group model.
 | Backups | Coverage, failures, storage used, and shared policies | Policies, coverage, and bulk backup and restore | Backups, restore, protection, and exemptions |
 | Monitoring | Health and use of the whole fleet, and alert policies | Combined use, health, and comparison of members | Metrics, console, and history |
 | Transfers | Every transfer, its limits, and failures | Transfers to and from its members, and one file sent to many | Its uploads, downloads, and moves |
-| Files and consoles | Search for an instance | Commands and files sent to many, with each answer | Browser, editor, and live console |
+| Files and consoles | Search for an instance, and every file job | Commands and files sent to many, with each answer, and file jobs of its members | Browser, editor, file jobs, and live console |
 | Deployments | Versions in use, and rollouts | Versions of its members, and which are behind | Release, history, and rollback |
 | Datastores | Registry, use, and rotation | Which members use which | Its bindings |
 | Audit | All activity | Activity that concerns the group or a member | Its own activity |
