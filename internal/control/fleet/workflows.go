@@ -82,3 +82,43 @@ func (handler *Handler) DeployRelease(
 
 	return id, nil
 }
+
+// DeployCreated deploys a release that the caller creates in the same transaction, so that a refused deployment leaves
+// no release behind. The key identifies the deployment as it does when a release is deployed on its own.
+func (handler *Handler) DeployCreated(
+	ctx context.Context,
+	workspace uuid.UUID,
+	body generated.ReleaseDeploymentCreate,
+	key *string,
+	create func(context.Context, pgx.Tx) (uuid.UUID, error),
+) (generated.Deployment, error) {
+	var id, target uuid.UUID
+
+	choice := deploymentChoice{live: body.Live != nil && *body.Live, hooks: body.ChangeHooks}
+
+	if choice.hooks != nil && !choice.hooks.Valid() {
+		return generated.Deployment{}, fault.Invalid("changeHooks must be skip, automatic, or deferred.")
+	}
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		release, err := create(ctx, tx)
+
+		if err != nil {
+			return err
+		}
+
+		id, target, err = handler.createDeployment(ctx, tx, workspace, release, choice, key)
+
+		return err
+	})
+
+	if err != nil {
+		return generated.Deployment{}, err
+	}
+
+	if target != uuid.Nil {
+		handler.settleTarget(ctx, target)
+	}
+
+	return handler.readDeployment(ctx, workspace, id)
+}

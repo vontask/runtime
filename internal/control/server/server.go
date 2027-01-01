@@ -310,6 +310,7 @@ func New(
 			Vault: vault, Gate: gate, Drivers: drivers,
 		}),
 		releasesHandler:     releases.NewHandler(pool),
+		releaseDeployments:  releaseDeployments{fleet: agents},
 		fleetHandler:        agents,
 		governanceHandler:   rulers,
 		deliveryHandler:     destinations,

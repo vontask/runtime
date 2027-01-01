@@ -78,6 +78,7 @@ type handlers struct {
 	*secretsHandler
 	*datastoresHandler
 	*releasesHandler
+	releaseDeployments
 	*fleetHandler
 	*governanceHandler
 	*deliveryHandler

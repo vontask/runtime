@@ -19,6 +19,9 @@ in steps, so that the application stays available as long as enough instances ar
    [ready](/docs/runtime/deployment/readiness).
 5. As soon as an instance is ready, the next one follows. When all of them are, the release becomes the **active** one.
 
+If the deployment cannot start, for example because the application has no target in the environment or an instance is
+on hold, `runtime deploy` fails without creating a release.
+
 New instances, for example after scaling, receive the active release. A deployment that fails halfway does not change
 which release is active.
 

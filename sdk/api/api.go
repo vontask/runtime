@@ -10087,6 +10087,25 @@ type ReleaseCreate struct {
 	Revision *int64 `json:"revision,omitempty"`
 }
 
+// ReleaseDeployment defines model for ReleaseDeployment.
+type ReleaseDeployment struct {
+	Deployment Deployment `json:"deployment"`
+	Release    Release    `json:"release"`
+}
+
+// ReleaseDeploymentCreate defines model for ReleaseDeploymentCreate.
+type ReleaseDeploymentCreate struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	ChangeHooks   *ChangeHookMode    `json:"changeHooks,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// Live Replace the files while the application keeps running. It is refused with `restart_required` when more than files changed.
+	Live *bool `json:"live,omitempty"`
+
+	// Revision Defaults to the latest revision.
+	Revision *int64 `json:"revision,omitempty"`
+}
+
 // ReleasePage defines model for ReleasePage.
 type ReleasePage struct {
 	Items      []Release `json:"items"`
@@ -13124,6 +13143,12 @@ type PreviewQuotasParams struct {
 	PrincipalID   *openapi_types.UUID `form:"principalId,omitempty" json:"principalId,omitempty"`
 }
 
+// CreateReleaseDeploymentParams defines parameters for CreateReleaseDeployment.
+type CreateReleaseDeploymentParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListReleasesParams defines parameters for ListReleases.
 type ListReleasesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -13808,6 +13833,9 @@ type UpdateQuotaJSONRequestBody = QuotaUpdate
 
 // PutRegistryJSONRequestBody defines body for PutRegistry for application/json ContentType.
 type PutRegistryJSONRequestBody = RegistryPut
+
+// CreateReleaseDeploymentJSONRequestBody defines body for CreateReleaseDeployment for application/json ContentType.
+type CreateReleaseDeploymentJSONRequestBody = ReleaseDeploymentCreate
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
@@ -16986,6 +17014,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/registries/{host} (the `PutRegistry` operationId).
 	PutRegistry(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, body PutRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateReleaseDeploymentWithBody Resolve a revision into a release and roll it out, or do neither.
+	//
+	// Both are created in one transaction, so a deployment that cannot start leaves no release behind. It needs the permissions of both. A key also covers a release that was created on its own with that key and the suffix `-release`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/release-deployments (the `CreateReleaseDeployment` operationId).
+	CreateReleaseDeploymentWithBody(ctx context.Context, workspaceID WorkspaceID, params *CreateReleaseDeploymentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateReleaseDeployment Resolve a revision into a release and roll it out, or do neither.
+	//
+	// Both are created in one transaction, so a deployment that cannot start leaves no release behind. It needs the permissions of both. A key also covers a release that was created on its own with that key and the suffix `-release`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/release-deployments (the `CreateReleaseDeployment` operationId).
+	CreateReleaseDeployment(ctx context.Context, workspaceID WorkspaceID, params *CreateReleaseDeploymentParams, body CreateReleaseDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListReleases List releases, newest first.
 	//
@@ -25061,6 +25107,44 @@ func (c *Client) PutRegistryWithBody(ctx context.Context, workspaceID WorkspaceI
 // Corresponds with PUT /workspaces/{workspaceId}/registries/{host} (the `PutRegistry` operationId).
 func (c *Client) PutRegistry(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, body PutRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutRegistryRequest(c.Server, workspaceID, host, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateReleaseDeploymentWithBody Resolve a revision into a release and roll it out, or do neither.
+//
+// Both are created in one transaction, so a deployment that cannot start leaves no release behind. It needs the permissions of both. A key also covers a release that was created on its own with that key and the suffix `-release`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/release-deployments (the `CreateReleaseDeployment` operationId).
+func (c *Client) CreateReleaseDeploymentWithBody(ctx context.Context, workspaceID WorkspaceID, params *CreateReleaseDeploymentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateReleaseDeploymentRequestWithBody(c.Server, workspaceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateReleaseDeployment Resolve a revision into a release and roll it out, or do neither.
+//
+// Both are created in one transaction, so a deployment that cannot start leaves no release behind. It needs the permissions of both. A key also covers a release that was created on its own with that key and the suffix `-release`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/release-deployments (the `CreateReleaseDeployment` operationId).
+func (c *Client) CreateReleaseDeployment(ctx context.Context, workspaceID WorkspaceID, params *CreateReleaseDeploymentParams, body CreateReleaseDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateReleaseDeploymentRequest(c.Server, workspaceID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -45091,6 +45175,68 @@ func NewPutRegistryRequestWithBody(server string, workspaceID WorkspaceID, host 
 	return req, nil
 }
 
+// NewCreateReleaseDeploymentRequest calls the generic CreateReleaseDeployment builder with application/json body
+func NewCreateReleaseDeploymentRequest(server string, workspaceID WorkspaceID, params *CreateReleaseDeploymentParams, body CreateReleaseDeploymentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateReleaseDeploymentRequestWithBody(server, workspaceID, params, "application/json", bodyReader)
+}
+
+// NewCreateReleaseDeploymentRequestWithBody constructs an http.Request for the CreateReleaseDeployment method, with any body, and a specified content type
+func NewCreateReleaseDeploymentRequestWithBody(server string, workspaceID WorkspaceID, params *CreateReleaseDeploymentParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/release-deployments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewListReleasesRequest constructs an http.Request for the ListReleases method
 func NewListReleasesRequest(server string, workspaceID WorkspaceID, params *ListReleasesParams) (*http.Request, error) {
 	var err error
@@ -54983,6 +55129,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/registries/{host} (the `PutRegistry` operationId).
 	PutRegistryWithResponse(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, body PutRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*PutRegistryResponse, error)
+
+	// CreateReleaseDeploymentWithBodyWithResponse Resolve a revision into a release and roll it out, or do neither.
+	//
+	// Both are created in one transaction, so a deployment that cannot start leaves no release behind. It needs the permissions of both. A key also covers a release that was created on its own with that key and the suffix `-release`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/release-deployments (the `CreateReleaseDeployment` operationId).
+	CreateReleaseDeploymentWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateReleaseDeploymentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateReleaseDeploymentResponse, error)
+
+	// CreateReleaseDeploymentWithResponse Resolve a revision into a release and roll it out, or do neither.
+	//
+	// Both are created in one transaction, so a deployment that cannot start leaves no release behind. It needs the permissions of both. A key also covers a release that was created on its own with that key and the suffix `-release`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/release-deployments (the `CreateReleaseDeployment` operationId).
+	CreateReleaseDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateReleaseDeploymentParams, body CreateReleaseDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateReleaseDeploymentResponse, error)
 
 	// ListReleasesWithResponse List releases, newest first.
 	//
@@ -70111,6 +70275,54 @@ func (r PutRegistryResponse) ContentType() string {
 	return ""
 }
 
+type CreateReleaseDeploymentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ReleaseDeployment
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateReleaseDeploymentResponse) GetJSON201() *ReleaseDeployment {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateReleaseDeploymentResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateReleaseDeploymentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateReleaseDeploymentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateReleaseDeploymentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateReleaseDeploymentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListReleasesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -81067,6 +81279,36 @@ func (c *ClientWithResponses) PutRegistryWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParsePutRegistryResponse(rsp)
+}
+
+// CreateReleaseDeploymentWithBodyWithResponse Resolve a revision into a release and roll it out, or do neither.
+//
+// Both are created in one transaction, so a deployment that cannot start leaves no release behind. It needs the permissions of both. A key also covers a release that was created on its own with that key and the suffix `-release`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/release-deployments (the `CreateReleaseDeployment` operationId).
+func (c *ClientWithResponses) CreateReleaseDeploymentWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateReleaseDeploymentParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateReleaseDeploymentResponse, error) {
+	rsp, err := c.CreateReleaseDeploymentWithBody(ctx, workspaceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateReleaseDeploymentResponse(rsp)
+}
+
+// CreateReleaseDeploymentWithResponse Resolve a revision into a release and roll it out, or do neither.
+//
+// Both are created in one transaction, so a deployment that cannot start leaves no release behind. It needs the permissions of both. A key also covers a release that was created on its own with that key and the suffix `-release`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/release-deployments (the `CreateReleaseDeployment` operationId).
+func (c *ClientWithResponses) CreateReleaseDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateReleaseDeploymentParams, body CreateReleaseDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateReleaseDeploymentResponse, error) {
+	rsp, err := c.CreateReleaseDeployment(ctx, workspaceID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateReleaseDeploymentResponse(rsp)
 }
 
 // ListReleasesWithResponse List releases, newest first.
@@ -92786,6 +93028,39 @@ func ParsePutRegistryResponse(rsp *http.Response) (*PutRegistryResponse, error) 
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateReleaseDeploymentResponse parses an HTTP response from a CreateReleaseDeploymentWithResponse call
+func ParseCreateReleaseDeploymentResponse(rsp *http.Response) (*CreateReleaseDeploymentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateReleaseDeploymentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ReleaseDeployment
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

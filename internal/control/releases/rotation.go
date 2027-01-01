@@ -187,7 +187,7 @@ func (handler *Handler) renewRelease(
 			return fault.Conflict("version_pinned", "Its configuration names an older version of the secret.")
 		}
 
-		release, err := createRelease(ctx, tx, workspace, generated.ReleaseCreate{
+		release, err := Create(ctx, tx, workspace, generated.ReleaseCreate{
 			ApplicationID: place.Application, EnvironmentID: place.Environment, Revision: &found[0].revision,
 		}, nil)
 

@@ -10084,6 +10084,25 @@ type ReleaseCreate struct {
 	Revision *int64 `json:"revision,omitempty"`
 }
 
+// ReleaseDeployment defines model for ReleaseDeployment.
+type ReleaseDeployment struct {
+	Deployment Deployment `json:"deployment"`
+	Release    Release    `json:"release"`
+}
+
+// ReleaseDeploymentCreate defines model for ReleaseDeploymentCreate.
+type ReleaseDeploymentCreate struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	ChangeHooks   *ChangeHookMode    `json:"changeHooks,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// Live Replace the files while the application keeps running. It is refused with `restart_required` when more than files changed.
+	Live *bool `json:"live,omitempty"`
+
+	// Revision Defaults to the latest revision.
+	Revision *int64 `json:"revision,omitempty"`
+}
+
 // ReleasePage defines model for ReleasePage.
 type ReleasePage struct {
 	Items      []Release `json:"items"`
@@ -13121,6 +13140,12 @@ type PreviewQuotasParams struct {
 	PrincipalID   *openapi_types.UUID `form:"principalId,omitempty" json:"principalId,omitempty"`
 }
 
+// CreateReleaseDeploymentParams defines parameters for CreateReleaseDeployment.
+type CreateReleaseDeploymentParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListReleasesParams defines parameters for ListReleases.
 type ListReleasesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -13805,6 +13830,9 @@ type UpdateQuotaJSONRequestBody = QuotaUpdate
 
 // PutRegistryJSONRequestBody defines body for PutRegistry for application/json ContentType.
 type PutRegistryJSONRequestBody = RegistryPut
+
+// CreateReleaseDeploymentJSONRequestBody defines body for CreateReleaseDeployment for application/json ContentType.
+type CreateReleaseDeploymentJSONRequestBody = ReleaseDeploymentCreate
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
@@ -14792,6 +14820,9 @@ type ServerInterface interface {
 	// PutRegistry Store the access to an image registry, or replace it.
 	// (PUT /workspaces/{workspaceId}/registries/{host})
 	PutRegistry(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, host RegistryHost)
+	// CreateReleaseDeployment Resolve a revision into a release and roll it out, or do neither.
+	// (POST /workspaces/{workspaceId}/release-deployments)
+	CreateReleaseDeployment(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params CreateReleaseDeploymentParams)
 	// ListReleases List releases, newest first.
 	// (GET /workspaces/{workspaceId}/releases)
 	ListReleases(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListReleasesParams)
@@ -28563,6 +28594,56 @@ func (siw *ServerInterfaceWrapper) PutRegistry(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// CreateReleaseDeployment operation middleware
+func (siw *ServerInterfaceWrapper) CreateReleaseDeployment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateReleaseDeploymentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateReleaseDeployment(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListReleases operation middleware
 func (siw *ServerInterfaceWrapper) ListReleases(w http.ResponseWriter, r *http.Request) {
 
@@ -33974,6 +34055,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/variables/conversions/preview", wrapper.PreviewVariableConversion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/releases", wrapper.ListReleases)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/releases", wrapper.CreateRelease)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/release-deployments", wrapper.CreateReleaseDeployment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/releases/{releaseId}", wrapper.GetRelease)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/releases/{releaseId}/manifest", wrapper.GetManifest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/releases/{releaseId}/content", wrapper.ReadRelease)

@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -68,6 +69,11 @@ func (cli *console) launch(
 		return err
 	}
 
+	return cli.observe(ctx, space, created, wait)
+}
+
+// observe shows a deployment that was just requested, or follows it to its end.
+func (cli *console) observe(ctx context.Context, space uuid.UUID, created record[client.Deployment], wait bool) error {
 	if !wait {
 		return show(cli, deployments, created)
 	}
@@ -75,6 +81,51 @@ func (cli *console) launch(
 	cli.note("Deployment %s created.", created.value.ID)
 
 	return cli.follow(ctx, space, created.value.ID)
+}
+
+// ship creates the release and its deployment in one request, so a refusal leaves no release behind.
+func (cli *console) ship(
+	ctx context.Context,
+	space uuid.UUID,
+	scope uuid.UUID,
+	stage uuid.UUID,
+	plan rollout,
+	key string,
+) error {
+	choice, err := plan.creation(uuid.Nil)
+
+	if err != nil {
+		return err
+	}
+
+	body := client.ReleaseDeploymentCreate{
+		ApplicationID: scope, EnvironmentID: stage, Live: choice.Live, ChangeHooks: choice.ChangeHooks,
+	}
+
+	if plan.revision > 0 {
+		body.Revision = &plan.revision
+	}
+
+	params := &client.CreateReleaseDeploymentParams{IdempotencyKey: &key}
+
+	both, err := fetch[struct {
+		Release    client.Release  `json:"release"`
+		Deployment json.RawMessage `json:"deployment"`
+	}](cli.api.CreateReleaseDeployment(ctx, space, params, body))
+
+	if err != nil {
+		return err
+	}
+
+	created, err := decode[client.Deployment](both.value.Deployment)
+
+	if err != nil {
+		return err
+	}
+
+	cli.note("Release %s holds revision %d.", both.value.Release.ID, both.value.Release.Revision)
+
+	return cli.observe(ctx, space, created, plan.wait)
 }
 
 func (cli *console) deploy() *cobra.Command {
@@ -105,45 +156,24 @@ func (cli *console) deploy() *cobra.Command {
 
 			key := keyed(plan.key)
 
-			var release uuid.UUID
+			if plan.release == "" {
+				return cli.ship(ctx, space, scope, stage, plan, key)
+			}
 
-			if plan.release != "" {
-				release, err = identifier(plan.release)
+			release, err := identifier(plan.release)
 
-				if err != nil {
-					return err
-				}
+			if err != nil {
+				return err
+			}
 
-				current, err := fetch[client.Release](api.GetRelease(ctx, space, release))
+			current, err := fetch[client.Release](api.GetRelease(ctx, space, release))
 
-				if err != nil {
-					return err
-				}
+			if err != nil {
+				return err
+			}
 
-				if current.value.ApplicationID != scope || current.value.EnvironmentID != stage {
-					return usage("That release belongs to another application or environment.")
-				}
-			} else {
-				body := client.ReleaseCreate{ApplicationID: scope, EnvironmentID: stage}
-
-				if plan.revision > 0 {
-					body.Revision = &plan.revision
-				}
-
-				// The two creations need distinct keys that both follow from the caller's one.
-				token := key + "-release"
-
-				params := &client.CreateReleaseParams{IdempotencyKey: &token}
-
-				created, err := fetch[client.Release](api.CreateRelease(ctx, space, params, body))
-
-				if err != nil {
-					return err
-				}
-
-				release = created.value.ID
-
-				cli.note("Release %s holds revision %d.", release, created.value.Revision)
+			if current.value.ApplicationID != scope || current.value.EnvironmentID != stage {
+				return usage("That release belongs to another application or environment.")
 			}
 
 			body, err := plan.creation(release)

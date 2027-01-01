@@ -139,27 +139,30 @@ function DeployForm({node, environment, target, initial, onClose}: FormProps): R
 
     const mutation = useMutation({
         mutationFn: async () => {
-            const release: string = choice === LATEST
-                ? (await unwrap(api.POST("/workspaces/{workspaceId}/releases", {
-                    params: {path: {workspaceId: id}, header: {"Idempotency-Key": `${key}-release`}},
+            const options = {
+                ...(live ? {live} : {}),
+                ...(hookMode === undefined ? {} : {changeHooks: hookMode}),
+            };
+
+            const variant = `${live}-${hookMode ?? "configured"}`;
+
+            if (choice === LATEST) {
+                const created = await unwrap(api.POST("/workspaces/{workspaceId}/release-deployments", {
+                    params: {path: {workspaceId: id}, header: {"Idempotency-Key": `${key}-${variant}`}},
                     body: {
                         applicationId: scope.id,
                         environmentId: environment.id,
                         ...(revision === undefined ? {} : {revision}),
+                        ...options,
                     },
-                }))).id
-                : choice;
+                }));
+
+                return created.deployment;
+            }
 
             return unwrap(api.POST("/workspaces/{workspaceId}/deployments", {
-                params: {
-                    path: {workspaceId: id},
-                    header: {"Idempotency-Key": `${key}-${release}-${live}-${hookMode ?? "configured"}`},
-                },
-                body: {
-                    releaseId: release,
-                    ...(live ? {live} : {}),
-                    ...(hookMode === undefined ? {} : {changeHooks: hookMode}),
-                },
+                params: {path: {workspaceId: id}, header: {"Idempotency-Key": `${key}-${choice}-${variant}`}},
+                body: {releaseId: choice, ...options},
             }));
         },
         onSuccess: async deployment => {

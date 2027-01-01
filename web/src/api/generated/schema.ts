@@ -2771,6 +2771,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/release-deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a revision into a release and roll it out, or do neither.
+         * @description Both are created in one transaction, so a deployment that cannot start leaves no release behind. It needs the permissions of both. A key also covers a release that was created on its own with that key and the suffix `-release`.
+         */
+        post: operations["createReleaseDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/releases/{releaseId}": {
         parameters: {
             query?: never;
@@ -9115,6 +9137,27 @@ export interface components {
              */
             live?: boolean;
             changeHooks?: components["schemas"]["ChangeHookMode"];
+        };
+        ReleaseDeploymentCreate: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /**
+             * Format: int64
+             * @description Defaults to the latest revision.
+             */
+            revision?: number;
+            /**
+             * @description Replace the files while the application keeps running. It is refused with `restart_required` when more than files changed.
+             * @default false
+             */
+            live?: boolean;
+            changeHooks?: components["schemas"]["ChangeHookMode"];
+        };
+        ReleaseDeployment: {
+            release: components["schemas"]["Release"];
+            deployment: components["schemas"]["Deployment"];
         };
         /**
          * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, delegated quotas, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` keeps live files, and everything beneath them, from people without `secret.reveal` where the policy is defined.
@@ -18252,6 +18295,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Release"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createReleaseDeployment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseDeploymentCreate"];
+            };
+        };
+        responses: {
+            /** @description Release and deployment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseDeployment"];
                 };
             };
             default: components["responses"]["Error"];

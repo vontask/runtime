@@ -60,6 +60,13 @@ Creating a deployment and starting it are separate steps. Starting asks the gate
 rollout, and the gate allows, holds, or refuses. Without a configured gate every deployment starts when it is created. A
 gate that fails returns `policy_unavailable`.
 
+A client that releases a revision in order to deploy it creates both with one request,
+`POST /release-deployments`, in one transaction. A refusal therefore leaves neither, and a held deployment exists
+together with its release. It needs `release.create` and `deployment.create`, and records both in the audit log. Its
+idempotency key belongs to the deployment, and the release takes the same key with the suffix `-release`, which also
+finds a release that was created separately with that key. Deploying a release is refused with `workload_incomplete`
+when the target's provider is not `files` and the release's workload has no image.
+
 A held deployment is `awaiting_approval`. It has no operations, does not change the active release, and neither replaces
 nor blocks another deployment. It can be cancelled. It keeps the provider, labels, and unavailability limit it was
 requested with, and starting it after any of them changed fails with `deployment_outdated`. The number of replicas may

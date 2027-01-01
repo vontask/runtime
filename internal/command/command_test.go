@@ -757,8 +757,15 @@ func TestDeployWaits(test *testing.T) {
 
 		stub := newFake(test, func(received call) reply {
 			switch {
-			case strings.HasSuffix(received.path, "/releases"):
-				return automatic(received)
+			case strings.HasSuffix(received.path, "/release-deployments"):
+				return reply{status: http.StatusCreated, body: map[string]any{
+					"release": map[string]any{
+						"id": otherID, "applicationId": firstID, "environmentId": firstID, "revision": 3, "digest": "a",
+						"fileCount": 1, "author": map[string]any{"kind": "user", "name": "Ada"},
+						"createdAt": "2026-12-31T00:00:00Z",
+					},
+					"deployment": deployment("pending"),
+				}}
 			case received.method == http.MethodPost:
 				return reply{status: http.StatusCreated, body: deployment("pending")}
 			}
@@ -781,10 +788,8 @@ func TestDeployWaits(test *testing.T) {
 			test.Errorf("%s output: %q", state, result.output)
 		}
 
-		calls := stub.recorded()
-
-		if calls[0].header.Get("Idempotency-Key") == calls[1].header.Get("Idempotency-Key") {
-			test.Error("release and deployment share an idempotency key")
+		if calls := stub.recorded(); calls[0].header.Get("Idempotency-Key") == "" {
+			test.Error("the release and deployment were requested without an idempotency key")
 		}
 	}
 }

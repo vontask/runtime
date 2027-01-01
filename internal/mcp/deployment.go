@@ -192,13 +192,7 @@ func (link *bridge) launch(
 		return result, err
 	}
 
-	result.Next = "Call follow with this deployment ID."
-
-	if result.Record["state"] == "awaiting_approval" {
-		result.Next = awaiting
-	}
-
-	return result, nil
+	return result.await(), nil
 }
 
 func (link *bridge) deploy(ctx context.Context, input deployInput) (report, error) {
@@ -242,36 +236,61 @@ func (link *bridge) deploy(ctx context.Context, input deployInput) (report, erro
 		key = uuid.NewString()
 	}
 
-	var release uuid.UUID
-
-	if input.Release != "" {
-		release, err = link.owned(ctx, space, scope, stage, input.Release)
-	} else {
-		body := client.ReleaseCreate{ApplicationID: scope, EnvironmentID: stage}
-
-		if input.Revision > 0 {
-			body.Revision = &input.Revision
+	if input.Release == "" {
+		requested := client.ReleaseDeploymentCreate{
+			ApplicationID: scope, EnvironmentID: stage, Live: body.Live, ChangeHooks: body.ChangeHooks,
 		}
 
-		// The two creations need distinct keys that both follow from the caller's one.
-		token := key + "-release"
+		if input.Revision > 0 {
+			requested.Revision = &input.Revision
+		}
 
-		params := &client.CreateReleaseParams{IdempotencyKey: &token}
-
-		var created client.Release
-
-		created, err = fetch[client.Release](link.api.CreateRelease(ctx, space, params, body))
-
-		release = created.ID
+		return link.ship(ctx, space, requested, key)
 	}
+
+	body.ReleaseID, err = link.owned(ctx, space, scope, stage, input.Release)
 
 	if err != nil {
 		return result, err
 	}
 
-	body.ReleaseID = release
-
 	return link.launch(ctx, space, body, key)
+}
+
+// ship creates the release and its deployment in one request, so a refusal leaves no release behind.
+func (link *bridge) ship(
+	ctx context.Context,
+	space uuid.UUID,
+	body client.ReleaseDeploymentCreate,
+	key string,
+) (report, error) {
+	result := report{Record: map[string]any{}, Related: map[string]any{"idempotencyKey": key}, Notice: notice}
+	params := &client.CreateReleaseDeploymentParams{IdempotencyKey: &key}
+
+	both, err := fetch[struct {
+		Deployment map[string]any `json:"deployment"`
+	}](link.api.CreateReleaseDeployment(ctx, space, params, body))
+
+	if err != nil {
+		return result, err
+	}
+
+	clip(both.Deployment)
+
+	result.Record = both.Deployment
+
+	return result.await(), nil
+}
+
+// await says what is outstanding for a deployment that was just requested.
+func (result report) await() report {
+	result.Next = "Call follow with this deployment ID."
+
+	if result.Record["state"] == "awaiting_approval" {
+		result.Next = awaiting
+	}
+
+	return result
 }
 
 // owned checks that a named release belongs to the application and environment the caller meant.

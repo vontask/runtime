@@ -113,7 +113,7 @@ func (handler *Handler) EnsureRelease(
 	var created generated.Release
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		created, err = createRelease(ctx, tx, workspace, generated.ReleaseCreate{
+		created, err = Create(ctx, tx, workspace, generated.ReleaseCreate{
 			ApplicationID: application, EnvironmentID: environment, Revision: &revision,
 		}, &key)
 
@@ -142,7 +142,7 @@ func (handler *Handler) CreateRelease(
 	var created generated.Release
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		created, err = createRelease(ctx, tx, workspace, body, params.IdempotencyKey)
+		created, err = Create(ctx, tx, workspace, body, params.IdempotencyKey)
 
 		return err
 	})
@@ -156,7 +156,9 @@ func (handler *Handler) CreateRelease(
 	httpapi.Respond(w, r, http.StatusCreated, created)
 }
 
-func createRelease(
+// Create does the work of CreateRelease inside the transaction of a caller. It authorises the current principal and
+// returns the existing release when the key is repeated.
+func Create(
 	ctx context.Context,
 	tx pgx.Tx,
 	workspace uuid.UUID,

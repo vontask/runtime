@@ -2641,6 +2641,28 @@ paths:
         '201': {description: Release, content: {application/json: {schema: {$ref: '#/components/schemas/Release'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/release-deployments:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: createReleaseDeployment
+      x-rate-limit: expensive
+      x-audit: deployment.created
+      tags: [fleet]
+      summary: Resolve a revision into a release and roll it out, or do neither.
+      description: >-
+        Both are created in one transaction, so a deployment that cannot start leaves no release behind. It needs the
+        permissions of both. A key also covers a release that was created on its own with that key and the suffix
+        `-release`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReleaseDeploymentCreate'}}}
+      responses:
+        '201': {description: Release and deployment, content: {application/json: {schema: {$ref: '#/components/schemas/ReleaseDeployment'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/releases/{releaseId}:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8733,6 +8755,27 @@ components:
             Replace the files while the application keeps running. It is refused with `restart_required` when more than
             files changed.
         changeHooks: {$ref: '#/components/schemas/ChangeHookMode'}
+
+    ReleaseDeploymentCreate:
+      type: object
+      required: [applicationId, environmentId]
+      properties:
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        revision: {type: integer, format: int64, minimum: 1, description: Defaults to the latest revision.}
+        live:
+          type: boolean
+          default: false
+          description: >-
+            Replace the files while the application keeps running. It is refused with `restart_required` when more than
+            files changed.
+        changeHooks: {$ref: '#/components/schemas/ChangeHookMode'}
+    ReleaseDeployment:
+      type: object
+      required: [release, deployment]
+      properties:
+        release: {$ref: '#/components/schemas/Release'}
+        deployment: {$ref: '#/components/schemas/Deployment'}
 
     PolicyKind:
       type: string
