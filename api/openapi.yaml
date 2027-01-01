@@ -5972,6 +5972,24 @@ paths:
         '200': {description: Installation state, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionState'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /extensions/themes/validate:
+    post:
+      operationId: validateCustomTheme
+      x-audit: theme.validation_requested
+      tags: [extensions]
+      x-experimental: true
+      summary: Validate custom theme CSS without saving it.
+      description: >-
+        Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS
+        that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and
+        the number of problems, never the stylesheet text. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionCustomTheme'}}}
+      responses:
+        '200': {description: Validation result, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionThemeValidation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /extensions/themes/{versionId}/activate:
     parameters:
       - {name: versionId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -15564,6 +15582,9 @@ components:
         state: {$ref: '#/components/schemas/ExtensionPackageVersionState'}
         signature: {$ref: '#/components/schemas/ExtensionSignatureInfo'}
         manifest: {$ref: '#/components/schemas/ExtensionManifest'}
+        compatibility:
+          allOf: [{$ref: '#/components/schemas/ExtensionCompatibility'}]
+          description: Whether this server accepts the version's runtime range.
         createdBy: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
     ExtensionVersionUse:
@@ -15573,6 +15594,7 @@ components:
         kind: {type: string, description: 'Such as `activation`, `dependency`, or `active_theme`.'}
         id: {type: string, format: uuid}
         name: {type: string}
+        version: {type: string, description: "The package version this use refers to, when known."}
         detail: {type: string}
     ExtensionPackage:
       type: object
@@ -15710,6 +15732,7 @@ components:
         light: {type: object, additionalProperties: {type: string}}
         dark: {type: object, additionalProperties: {type: string}}
         css: {type: string, description: Validated CSS with package references rewritten to the package path.}
+        cssUrl: {type: string, description: "The validated stylesheet at the package's immutable address, when it has one."}
         sourceCss: {type: string, description: The CSS as it was packaged or written.}
         previewUrl: {type: string}
         assetCount: {type: integer}
@@ -15746,7 +15769,21 @@ components:
         light: {type: object, additionalProperties: {type: string}}
         dark: {type: object, additionalProperties: {type: string}}
         css: {type: string}
+        cssUrl: {type: string, description: "The validated stylesheet at the package's immutable address, when it has one."}
         previewUrl: {type: string}
+    ExtensionCSSProblem:
+      type: object
+      required: [line, message]
+      properties:
+        line: {type: integer}
+        message: {type: string}
+    ExtensionThemeValidation:
+      type: object
+      required: [valid, problems]
+      properties:
+        valid: {type: boolean}
+        css: {type: string, description: "Rewritten CSS that a preview may use, present when the CSS is valid."}
+        problems: {type: array, items: {$ref: '#/components/schemas/ExtensionCSSProblem'}}
     ExtensionState:
       type: object
       required: [enabled, effectiveEnabled, environmentDisabled, signaturesRequired, revision]

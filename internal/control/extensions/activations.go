@@ -1133,11 +1133,13 @@ func (handler *Handler) reconcileApprovals(
 				}
 			}
 		case "withdrawn":
-			const restore = `UPDATE extension_approvals SET state = 'approved', requested_version_id = $2
-				WHERE id = $1`
+			// A person withdrew this right deliberately; changing version must not grant it again.
+			if current.RequestedVersionID != version.ID {
+				const touch = `UPDATE extension_approvals SET requested_version_id = $2 WHERE id = $1`
 
-			if _, err := tx.Exec(ctx, restore, current.ID, version.ID); err != nil {
-				return "", fmt.Errorf("restore approval: %w", err)
+				if _, err := tx.Exec(ctx, touch, current.ID, version.ID); err != nil {
+					return "", fmt.Errorf("update approval version: %w", err)
+				}
 			}
 		default:
 			pending = true
