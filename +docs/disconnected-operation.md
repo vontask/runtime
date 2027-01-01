@@ -237,6 +237,9 @@ An emergency override also needs the control plane. There is no offline override
 6. It claims work once policy is current and the journal has ordinary space. A long journal continues to drain
    meanwhile.
 
+Sessions and [file transfers](file-transfers.md#interfaces) use separate channels and do not wait for this order. The
+server authorises each of them at the moment the agent asks.
+
 The server checks the gate again when an agent claims a deployment operation. If its approval was invalidated, or a
 stricter policy applies, the deployment returns to `awaiting_approval` and the operation is not issued. Agents that
 reconnect together spread their requests with random delays.

@@ -306,7 +306,12 @@ func (agent *Agent) admit(ctx context.Context) bool {
 
 	for agent.barrier.pass(ctx) {
 		if agent.journal.Admits() {
-			return true
+			// Asking the journal can wait for the disk, and contact may have been lost in the meantime.
+			if agent.barrier.lifted() {
+				return true
+			}
+
+			continue
 		}
 
 		if !warned {

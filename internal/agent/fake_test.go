@@ -209,7 +209,12 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	parts := strings.Split(strings.TrimPrefix(request.URL.Path, "/agent/v1/"), "/")
-	fake.order = append(fake.order, parts[len(parts)-1])
+	// Transfers have a claim of their own, which must not pass for a claim of work.
+	if parts[0] == "transfers" {
+		fake.order = append(fake.order, parts[0])
+	} else {
+		fake.order = append(fake.order, parts[len(parts)-1])
+	}
 	switch {
 	case request.URL.Path == protocol.PathEvidence:
 		var batch protocol.Batch
