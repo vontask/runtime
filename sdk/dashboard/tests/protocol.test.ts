@@ -64,15 +64,21 @@ void test("accepts valid frame messages and rejects unsafe navigation and oversi
     assert.equal(parseFrameMessage({v: PROTOCOL_VERSION, id, type: "ready"})?.type, "ready");
     assert.equal(parseFrameMessage({v: PROTOCOL_VERSION, id, type: "resize", height: 320})?.type, "resize");
 
-    assert.equal(parseFrameMessage({
+    const backend = parseFrameMessage({
         v: PROTOCOL_VERSION,
         id,
         type: "request",
         requestId: createMessageId(),
-        method: "storage.get",
-        params: {key: "demo"},
+        method: "POST /notes",
+        params: {body: "note", method: "manual", query: "keep"},
         idempotencyKey: "key-1",
-    })?.type, "request");
+    });
+
+    assert.equal(backend?.type, "request");
+
+    if (backend?.type === "request" && "method" in backend) {
+        assert.deepEqual(backend.params, {body: "note", method: "manual", query: "keep"});
+    }
 
     const hostile: readonly unknown[] = [
         {v: PROTOCOL_VERSION, id, type: "navigate", path: "//evil.example"},

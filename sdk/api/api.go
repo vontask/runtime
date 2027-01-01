@@ -8557,15 +8557,15 @@ type ExtensionPublisherKeyPage struct {
 	NextCursor *string                 `json:"nextCursor,omitempty"`
 }
 
-// ExtensionRequest Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body.
+// ExtensionRequest Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. For a backend call, `method` names the HTTP method and path, such as `POST /notes`, and `params` is sent whole as the JSON body, or URL-encoded as the query for GET and DELETE. Backend parameters are never interpreted as request controls.
 type ExtensionRequest struct {
-	// Body The JSON body of the dispatched operation or backend call.
+	// Body The JSON body of the dispatched API operation.
 	Body        any             `json:"body,omitempty"`
 	Method      *string         `json:"method,omitempty"`
 	OperationID *string         `json:"operationId,omitempty"`
 	Parameters  *map[string]any `json:"parameters,omitempty"`
 
-	// Params Backend method parameters.
+	// Params Backend parameters, sent whole as the JSON body or query.
 	Params any `json:"params,omitempty"`
 }
 

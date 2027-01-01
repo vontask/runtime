@@ -16526,16 +16526,16 @@ export interface components {
             changedAt?: string;
             changedBy?: components["schemas"]["Actor"];
         };
-        /** @description Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body. */
+        /** @description Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. For a backend call, `method` names the HTTP method and path, such as `POST /notes`, and `params` is sent whole as the JSON body, or URL-encoded as the query for GET and DELETE. Backend parameters are never interpreted as request controls. */
         ExtensionRequest: {
             operationId?: string;
             parameters?: {
                 [key: string]: unknown;
             };
-            /** @description The JSON body of the dispatched operation or backend call. */
+            /** @description The JSON body of the dispatched API operation. */
             body?: unknown;
             method?: string;
-            /** @description Backend method parameters. */
+            /** @description Backend parameters, sent whole as the JSON body or query. */
             params?: unknown;
         };
         ExtensionRequestReply: {
