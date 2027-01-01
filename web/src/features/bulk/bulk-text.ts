@@ -6,7 +6,9 @@ export type BulkAction = Schema<"BulkAction">;
 
 type Operation = Schema<"BulkOperation">;
 
-export const VERBS: Readonly<Record<BulkAction, string>> = {start: "Start", stop: "Stop", restart: "Restart"};
+export const VERBS: Readonly<Record<BulkAction, string>> = {
+    start: "Start", stop: "Stop", restart: "Restart", "run-hooks": "Run hooks",
+};
 
 export interface Standing {
     readonly tone: StatusTone;

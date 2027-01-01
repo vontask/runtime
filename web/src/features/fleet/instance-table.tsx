@@ -7,6 +7,7 @@ import {api, createKey, unwrap, type Schema} from "@/api/client";
 import {agentsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {IncludeDialog} from "@/features/groups/include-dialog";
+import {HooksDialog} from "@/features/hooks/hooks-dialog";
 import {ReleaseName} from "@/features/releases/release-name";
 import {AccessDialog} from "@/features/settings/instance-access";
 import {Button} from "@/ui/button";
@@ -26,7 +27,7 @@ import {ReinstallDialog, ReinstallItem} from "./reinstall-dialog";
 import {ScopeLink} from "./scope-link";
 
 type Instance = Schema<"Instance">;
-type Action = Schema<"InstanceCommand">["action"];
+type Action = Exclude<Schema<"InstanceCommand">["action"], "run-hooks">;
 
 export type InstanceColumn = "application" | "environment" | "agent";
 
@@ -232,7 +233,7 @@ export function InstanceMenu({instance, linked = false}: MenuProps): ReactElemen
     const {id, slug, can, holds, findScope, findEnvironment} = useWorkspace();
     const {applicationId, environmentId, desired, observed, name, operationId} = instance;
     const [confirming, setConfirmAction] = useState<Action>();
-    const [opened, setMenuDialog] = useState<"reinstall" | "include" | "access">();
+    const [opened, setMenuDialog] = useState<"reinstall" | "include" | "access" | "hooks">();
     const client = useQueryClient();
     const announce = useToast();
     const navigate = useNavigate();
@@ -302,6 +303,7 @@ export function InstanceMenu({instance, linked = false}: MenuProps): ReactElemen
                         <>
                             <Item icon="restart" onSelect={() => setConfirmAction("restart")}>Restart</Item>
                             <Item icon="stop" onSelect={() => setConfirmAction("stop")}>Stop</Item>
+                            <Item icon="run-hooks" onSelect={() => setMenuDialog("hooks")}>Run hooks</Item>
                         </>
                     )}
                     {controllable && desired.releaseId !== undefined && (
@@ -322,6 +324,7 @@ export function InstanceMenu({instance, linked = false}: MenuProps): ReactElemen
                     )}
                 </Menu>
             )}
+            {opened === "hooks" && <HooksDialog instance={instance} onClose={() => setMenuDialog(undefined)} />}
             {opened === "reinstall" && (
                 <ReinstallDialog instance={instance} onClose={() => setMenuDialog(undefined)} />
             )}

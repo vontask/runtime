@@ -21,8 +21,9 @@ export function describeHook(hook: Schema<"HookPassage">): string | undefined {
     const span: string = `${(milliseconds / 1000).toLocaleString("en-AU", {maximumFractionDigits: 1})} s`;
     const run: string = hook.try > 1 ? `, run ${hook.try}` : "";
     const reason: string = code === undefined ? "" : ` with ${code}`;
+    const named: string = hook.rule === undefined ? "" : `hook ${hook.rule}, `;
 
-    return `${state === "succeeded" ? "Succeeded" : "Failed"} after ${span}${reason} (${KINDS[kind]}${run})`;
+    return `${state === "succeeded" ? "Succeeded" : "Failed"} after ${span}${reason} (${named}${KINDS[kind]}${run})`;
 }
 
 const PROCEDURES: ReadonlySet<string> = new Set(["install", "upgrade"]);

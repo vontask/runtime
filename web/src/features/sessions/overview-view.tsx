@@ -1,5 +1,6 @@
 import {useQuery} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
+import {useState} from "react";
 import type {ReactElement} from "react";
 
 import type {Schema} from "@/api/client";
@@ -11,11 +12,15 @@ import type {LimitName} from "@/features/configuration/workload-drafts";
 import {formatLimit} from "@/features/configuration/workload-limits";
 import {writeSize} from "@/features/configuration/workload-values";
 import {formatCores} from "@/features/fleet/capacity-bar";
+import {REASONS} from "@/features/hooks/hook-text";
+import {HooksDialog} from "@/features/hooks/hooks-dialog";
 import {ReleaseName} from "@/features/releases/release-name";
+import {Button} from "@/ui/button";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
+import {Status} from "@/ui/status";
 
 import {CrashList} from "./crash-list";
 import {MetricSection} from "./metric-section";
@@ -31,6 +36,7 @@ export function OverviewView({instance}: {readonly instance: Instance}): ReactEl
     return (
         <>
             <Deviations instance={instance} />
+            <PendingSection instance={instance} />
             <UseSection instance={instance} terms={terms} />
             <MetricSection instance={instance} />
             <PortSection instance={instance} terms={terms} />
@@ -70,6 +76,42 @@ export function OverviewView({instance}: {readonly instance: Instance}): ReactEl
                 <CrashList instance={instance} />
             </Section>
         </>
+    );
+}
+
+/** Change hooks whose files are on the instance, while the application has not yet been told about them. */
+function PendingSection({instance}: {readonly instance: Instance}): ReactElement | null {
+    const {can} = useWorkspace();
+    const [confirming, setRunOpen] = useState(false);
+    const {applicationId, environmentId, observed: {pendingHooks = []}} = instance;
+
+    if (pendingHooks.length === 0) {
+        return null;
+    }
+
+    const controllable: boolean = can("instance.control", {
+        scopeId: applicationId,
+        environmentId,
+        instanceId: instance.id,
+    });
+
+    return (
+        <Section title="Pending hooks" note="Their files are in place, and the application has not been told yet.">
+            <ul className="border-t border-edge">
+                {pendingHooks.map(({name, reason}) => (
+                    <li key={name} className="flex flex-wrap items-center gap-x-4 border-b border-rule py-2">
+                        <span className="w-36"><Status tone={REASONS[reason].tone}>{REASONS[reason].label}</Status></span>
+                        <span className="min-w-0 flex-1 font-mono text-code font-semibold break-all">{name}</span>
+                    </li>
+                ))}
+            </ul>
+            {controllable && (
+                <div className="mt-3">
+                    <Button small tone="primary" icon="run-hooks" onClick={() => setRunOpen(true)}>Run hooks</Button>
+                </div>
+            )}
+            {confirming && <HooksDialog instance={instance} onClose={() => setRunOpen(false)} />}
+        </Section>
     );
 }
 
