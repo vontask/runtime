@@ -729,6 +729,10 @@ func (handler *Handler) InstallExtensionPackage(
 	var installed *generated.ExtensionPackageVersion
 
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := lockPackageGraph(ctx, tx); err != nil {
+			return err
+		}
+
 		state, err := loadState(ctx, tx, "FOR SHARE")
 
 		if err != nil {
@@ -1585,6 +1589,10 @@ func (handler *Handler) RemoveExtensionPackageVersion(
 	deleteStorage := params.DeleteStorage != nil && *params.DeleteStorage
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := lockPackageGraph(ctx, tx); err != nil {
+			return err
+		}
+
 		const find = `SELECT id, digest, state FROM extension_package_versions
 			WHERE package_id = $1 AND version = $2 FOR UPDATE`
 

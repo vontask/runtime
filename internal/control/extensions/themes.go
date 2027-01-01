@@ -242,6 +242,10 @@ func (handler *Handler) ActivateExtensionTheme(
 	var activated generated.ExtensionTheme
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := lockPackageGraph(ctx, tx); err != nil {
+			return err
+		}
+
 		current, err := loadState(ctx, tx, "FOR UPDATE")
 
 		if err != nil {
@@ -315,6 +319,10 @@ func (handler *Handler) DeactivateExtensionTheme(
 	var result generated.ExtensionState
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := lockPackageGraph(ctx, tx); err != nil {
+			return err
+		}
+
 		current, err := loadState(ctx, tx, "FOR UPDATE")
 
 		if err != nil {

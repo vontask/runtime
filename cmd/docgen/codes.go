@@ -35,6 +35,7 @@ var explanations = map[string]string{
 	"update_blocked":       "Something prevents the update of Runtime. The preview lists every blocker.",
 	"scope_cycle":          "The group would contain itself. The details show the path.",
 	"scope_in_use":         "Instances still exist here. Remove them first.",
+	"version_in_use":       "Activations, the active theme, or other users still use this version. The details name them.",
 
 	"credential_required": "The Git mirror was redirected and has no credential for its new address. Enter one.",
 	"mirror_changed":      "The mirror has another address than the recovery. Create a new recovery.",

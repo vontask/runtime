@@ -65,6 +65,7 @@ var harmless = map[string]string{
 	"DatastoreOutputPut.secret":         "whether it is one",
 	"DestinationStorage.accessKeyId":    "the public half of a key pair",
 	"DestinationUpdate.accessKeyId":     "the public half of a key pair",
+	"ExtensionThemeDefinition.tokens":   "theme design tokens, not credentials",
 	"DetectionRule.key":                 "the name of a field",
 	"FileSearchSkips.secret":            "a number of files",
 	"IdentityProvider.clientSecretSet":  "whether there is one",

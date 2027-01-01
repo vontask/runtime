@@ -122,6 +122,8 @@ func ValidateCSS(source []byte, files []string, prefix string) ([]byte, []CSSPro
 				addProblem(tokenLine, "invalid escape in function name")
 			} else if lower == "url" {
 				addProblem(tokenLine, "url() with an escaped name is not supported")
+			} else if (lower == "var" || lower == "env") && withinURLStrings(stack) {
+				addProblem(tokenLine, lower+"() is not allowed inside a URL-string function")
 			}
 
 			stack = append(stack, cssFrame{
@@ -208,6 +210,16 @@ func closeFrame(stack []cssFrame, opener byte, line int, addProblem func(int, st
 	}
 
 	return stack[:len(stack)-1]
+}
+
+func withinURLStrings(stack []cssFrame) bool {
+	for index := len(stack) - 1; index >= 0; index-- {
+		if stack[index].urlStrings {
+			return true
+		}
+	}
+
+	return false
 }
 
 func openerClosing(opener byte) byte {
