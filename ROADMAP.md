@@ -52,6 +52,7 @@ Milestones are ordered by what later work relies on. Work may overlap where the 
 | 16. [Managed cloud readiness](#16-managed-cloud-readiness) | 15 |
 | 17. [Native execution and operations](#17-native-execution-and-operations) | Listed per phase |
 | 18. [Documentation and developer experience](#18-documentation-and-developer-experience) | Each page follows its capability |
+| 19. [Branding, themes, and extensions](#19-branding-themes-and-extensions) | 2, 7 |
 
 ## 1. Foundation and tooling
 
@@ -859,6 +860,29 @@ capabilities they describe, so this milestone advances with every other one.
 **Complete when** somebody who has never seen Runtime can install it, deploy an application, recover from a failed
 deployment, and update Runtime using only the site, every available capability has a page, and no example or reference
 can differ from the product without failing a check.
+
+## 19. Branding, themes, and extensions
+
+Installation identity, followed by themes and packages that change how the dashboard looks and extend what the server
+can do. Branding needs no package and stays available in safe mode.
+
+- [x] Installation-wide branding stored in PostgreSQL: optional application and short names, light and dark accent
+  colours with derived WCAG AA tones, light and dark logos, a square mark, a favicon, an optional support link and
+  label, and a plain-text sign-in message, with a public read endpoint that exposes nothing else, an installation
+  administrator permission, optimistic version checks, a reset to defaults, and an audit action for every change.
+  **Verified:** `internal/control/branding/branding_test.go` covers the public read across two servers, updates,
+  conflicts, reset, refusal of a non-administrator, and audit records; `internal/command/branding_test.go` and
+  `internal/command/command_test.go` cover the commands
+- [x] Branding images accepted as PNG, WebP, SVG, or ICO by content up to 512 KiB and 2048 pixels a side, with SVG
+  scripts, event handlers, foreignObject, and external references refused, served from digest addresses with immutable
+  caching, `nosniff`, and a policy that blocks scripts. **Verified:** `internal/control/branding/image_test.go` and
+  the image cases of `internal/control/branding/branding_test.go`
+- [x] Branding shown in the shell, sign-in and setup pages, document title, favicon, and the issuer of new authenticator
+  enrolments, with a branding screen offering a live preview of the shell and sign-in page in both themes, colour
+  contrast feedback, and image pickers and drop targets. **Verified:** `internal/control/branding/branding_test.go`
+  checks the authenticator issuer; `web/tests/unit/branding.test.ts` checks colour derivation and contrast;
+  `web/tests/visual/branding-screens.ts` checks the screen and its accessibility
+- [ ] Themes, packages, and their management screens
 
 ## Next workstreams
 

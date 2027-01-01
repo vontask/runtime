@@ -6,6 +6,7 @@ import type {ReactElement} from "react";
 import {signOut} from "@/api/client";
 import {principalQuery} from "@/api/queries";
 import {readPreference} from "@/app/preference";
+import {useBranding} from "@/features/branding/branding";
 import {WorkspaceDialog} from "@/features/settings/workspace-dialog";
 import {Button} from "@/ui/button";
 import {Failure} from "@/ui/notice";
@@ -15,6 +16,7 @@ import {Frame} from "./frame";
 /** Opens the last workspace this browser used. Only someone who belongs to none stays here. */
 export function WelcomePage(): ReactElement | null {
     const {data, error, refetch} = useQuery(principalQuery);
+    const {applicationName} = useBranding();
     const [creating, setCreatorOpen] = useState(false);
     const client = useQueryClient();
     const navigate = useNavigate();
@@ -35,7 +37,7 @@ export function WelcomePage(): ReactElement | null {
     });
 
     if (error !== null) {
-        return <Frame title="Runtime"><Failure error={error} subject="your account" retry={refetch} /></Frame>;
+        return <Frame title={applicationName}><Failure error={error} subject="your account" retry={refetch} /></Frame>;
     }
 
     if (data === undefined) {

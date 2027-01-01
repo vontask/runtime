@@ -74,6 +74,7 @@ function answerAudit(part: string | undefined): unknown {
 }
 
 const INSTALLATION: Readonly<Record<string, unknown>> = {
+    branding: data.branding,
     "identity-providers": {items: data.providers},
     users: page(data.accounts),
     "master-keys": data.masterKeys,

@@ -4,6 +4,7 @@ import {expect, test, type Page} from "@playwright/test";
 import type {Schema} from "../../src/api/client";
 
 import {accessBulkPreview} from "./access-fixtures";
+import {BRANDING_SCREENS} from "./branding-screens";
 import * as data from "./fixtures";
 import {assetVersions, changes, credentialFindings, heldVersion, preview, principal, uuid} from "./fixtures";
 import {
@@ -300,6 +301,7 @@ const NIGHTLY = `${base}/workflows/${uuid("workflow/nightly")}`;
 
 const SCREENS: readonly Screen[] = [
     ...UPDATE_SCREENS,
+    ...BRANDING_SCREENS,
     {name: "workflows", path: `${base}/workflows`},
     {name: "workflows-empty", path: `${base}/workflows`, overrides: {workflows: EMPTY}},
     {

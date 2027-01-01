@@ -385,7 +385,21 @@ func (handler *Handler) prepare(
 
 	if body.Kind == generated.FactorTOTP {
 		secret := mint()
-		address := describe("Runtime "+handler.origin.Host, user.Email, secret)
+		issuer := "Runtime " + handler.origin.Host
+
+		if handler.applicationName != nil {
+			name, err := handler.applicationName(ctx, tx)
+
+			if err != nil {
+				return setup, err
+			}
+
+			if name != "" {
+				issuer = name + " " + handler.origin.Host
+			}
+		}
+
+		address := describe(issuer, user.Email, secret)
 
 		setup.Secret = &secret
 		setup.URI = &address
