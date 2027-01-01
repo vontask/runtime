@@ -114,8 +114,13 @@ func TestLoopImport(t *testing.T) {
 		manifest[file.text("path")] = file.text("digest")
 	}
 
-	for _, path := range []string{"notes.txt", "extras/lamps.yml", "plugins/crane.jar"} {
-		if manifest[path] != digest(files[path]) {
+	// Text that only looks like a reference is escaped in the release, so that the live file stays as it was found.
+	for path, source := range map[string]string{
+		"notes.txt":         strings.ReplaceAll(files["notes.txt"], "${", "$${"),
+		"extras/lamps.yml":  files["extras/lamps.yml"],
+		"plugins/crane.jar": files["plugins/crane.jar"],
+	} {
+		if manifest[path] != digest(source) {
 			t.Errorf("the release holds other content for %s", path)
 		}
 	}
