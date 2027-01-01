@@ -447,6 +447,12 @@ func TestConsoleAcrossServers(t *testing.T) {
 	if missing != dropped {
 		t.Errorf("%d lines are missing, but %d were counted. Refused: %q. First differences: %q. Last: %q", missing, dropped,
 			refused, account[:min(5, len(account))], account[max(0, len(account)-3):])
+		// Which of the two ends lacks the lines tells whether the engine, the agent's log, or the stream lost them.
+		kept := controltest.Expect[generated.ConsoleOutput](t, operator, 200, get, e.instance+"/console/history?limit=15", nil)
+		for _, line := range kept.Lines {
+			t.Logf("kept: %q, dropped %d, at %s", line.Text, line.Dropped, line.At.Format(time.RFC3339Nano))
+		}
+		e.recite(15)
 	}
 
 	never := func(generated.ConsoleLine) bool { return false }
@@ -812,6 +818,23 @@ func (e *estate) container() string {
 		e.Fatal(err)
 	}
 	return strings.TrimSpace(string(output))
+}
+
+// recite logs the end of what the engine recorded of every container of the agent.
+func (e *estate) recite(count int) {
+	var id string
+	if err := e.near.Pool.QueryRow(context.Background(), "SELECT id FROM agents").Scan(&id); err != nil {
+		e.Error(err)
+		return
+	}
+	found, err := exec.Command("docker", "container", "ls", "-aq", "--filter", "label=com.vontask.runtime.agent="+id).Output()
+	if err != nil {
+		e.Error(err)
+	}
+	for name := range strings.FieldsSeq(string(found)) {
+		output, err := exec.Command("docker", "logs", "--timestamps", "--tail", strconv.Itoa(count), name).CombinedOutput()
+		e.Logf("container %s: %v\n%s", name, err, output)
+	}
 }
 
 func (e *estate) remove() {
