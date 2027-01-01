@@ -18,7 +18,6 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
-	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
@@ -336,9 +335,7 @@ func (handler *Handler) create(
 		return generated.Datastore{}, err
 	}
 
-	return created.Datastore, events.Append(ctx, tx, events.Event{
-		Workspace: workspace, Type: "datastore.created", Resource: id, Scope: body.ScopeID,
-	})
+	return created.Datastore, nil
 }
 
 func (handler *Handler) GetDatastore(
@@ -489,14 +486,8 @@ func (handler *Handler) UpdateDatastore(
 
 		changed = updated.Datastore
 
-		if err := record(ctx, tx, space, datastoreID, current.ScopeID, "datastore.updated", map[string]any{
+		return record(ctx, tx, space, datastoreID, current.ScopeID, "datastore.updated", map[string]any{
 			"name": name, "driver": driver,
-		}); err != nil {
-			return err
-		}
-
-		return events.Append(ctx, tx, events.Event{
-			Workspace: space, Type: "datastore.updated", Resource: datastoreID, Scope: current.ScopeID,
 		})
 	})
 
@@ -554,15 +545,9 @@ func (handler *Handler) DeleteDatastore(
 			return fmt.Errorf("delete datastore: %w", err)
 		}
 
-		if err := audit.Write(ctx, tx, audit.Record{
+		return audit.Write(ctx, tx, audit.Record{
 			Workspace: space, Action: "datastore.deleted", Kind: "datastore", Resource: datastoreID,
 			Scope: current.ScopeID, Details: map[string]any{"name": current.Name},
-		}); err != nil {
-			return err
-		}
-
-		return events.Append(ctx, tx, events.Event{
-			Workspace: space, Type: "datastore.deleted", Resource: datastoreID, Scope: current.ScopeID,
 		})
 	})
 
@@ -1135,12 +1120,6 @@ func (handler *Handler) rotateDriverCredential(
 			"operationId": operationID, "driver": current.Driver, "action": "rotate_credential", "state": state,
 			"database": databaseName, "account": outputName, "failureCode": failureCode,
 		},
-	}); err != nil {
-		return nil, err
-	}
-
-	if err := events.Append(ctx, tx, events.Event{
-		Workspace: workspace, Type: "datastore.operation_" + state, Resource: current.ID, Scope: current.ScopeID,
 	}); err != nil {
 		return nil, err
 	}

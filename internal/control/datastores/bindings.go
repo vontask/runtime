@@ -13,7 +13,6 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
-	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
@@ -195,17 +194,10 @@ func (handler *Handler) CreateDatastoreBinding(
 			return err
 		}
 
-		if err := audit.Write(ctx, tx, audit.Record{
+		return audit.Write(ctx, tx, audit.Record{
 			Workspace: space, Action: "datastore.binding_created", Kind: "datastore", Resource: datastoreID,
 			Scope: body.ScopeID, Environment: body.EnvironmentID,
 			Details: map[string]any{"bindingId": bindingID, "items": itemFacts(items)},
-		}); err != nil {
-			return err
-		}
-
-		return events.Append(ctx, tx, events.Event{
-			Workspace: space, Type: "datastore.binding_created", Resource: bindingID, Scope: body.ScopeID,
-			Environment: body.EnvironmentID,
 		})
 	})
 
@@ -310,16 +302,10 @@ func (handler *Handler) UpdateDatastoreBinding(
 			return err
 		}
 
-		if err := audit.Write(ctx, tx, audit.Record{
+		return audit.Write(ctx, tx, audit.Record{
 			Workspace: space, Action: "datastore.binding_updated", Kind: "datastore", Resource: datastoreID,
 			Scope: scope, Environment: environment,
 			Details: map[string]any{"bindingId": binding, "items": itemFacts(items)},
-		}); err != nil {
-			return err
-		}
-
-		return events.Append(ctx, tx, events.Event{
-			Workspace: space, Type: "datastore.binding_updated", Resource: binding, Scope: scope, Environment: environment,
 		})
 	})
 
@@ -383,15 +369,9 @@ func (handler *Handler) DeleteDatastoreBinding(
 			return fmt.Errorf("delete datastore binding: %w", err)
 		}
 
-		if err := audit.Write(ctx, tx, audit.Record{
+		return audit.Write(ctx, tx, audit.Record{
 			Workspace: space, Action: "datastore.binding_deleted", Kind: "datastore", Resource: datastoreID,
 			Scope: scope, Environment: environment, Details: map[string]any{"bindingId": binding},
-		}); err != nil {
-			return err
-		}
-
-		return events.Append(ctx, tx, events.Event{
-			Workspace: space, Type: "datastore.binding_deleted", Resource: binding, Scope: scope, Environment: environment,
 		})
 	})
 

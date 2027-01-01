@@ -14,7 +14,6 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
-	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
@@ -225,19 +224,13 @@ func (handler *Handler) CreateDatastoreOperation(
 			return err
 		}
 
-		if err := audit.Write(ctx, tx, audit.Record{
+		return audit.Write(ctx, tx, audit.Record{
 			Workspace: space, Action: "datastore.operation_" + state, Kind: "datastore", Resource: datastoreID,
 			Scope: current.ScopeID,
 			Details: map[string]any{
 				"operationId": operationID, "driver": current.Driver, "action": action, "state": state,
 				"database": databaseName, "account": accountName, "failureCode": failureCode,
 			},
-		}); err != nil {
-			return err
-		}
-
-		return events.Append(ctx, tx, events.Event{
-			Workspace: space, Type: "datastore.operation_" + state, Resource: datastoreID, Scope: current.ScopeID,
 		})
 	})
 
