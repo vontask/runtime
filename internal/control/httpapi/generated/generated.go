@@ -8215,6 +8215,24 @@ type ExtensionPublisherKeyPage struct {
 	NextCursor *string                 `json:"nextCursor,omitempty"`
 }
 
+// ExtensionRequest Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body.
+type ExtensionRequest struct {
+	// Body The JSON body of the dispatched operation or backend call.
+	Body        any             `json:"body,omitempty"`
+	Method      *string         `json:"method,omitempty"`
+	OperationID *string         `json:"operationId,omitempty"`
+	Parameters  *map[string]any `json:"parameters,omitempty"`
+
+	// Params Backend method parameters.
+	Params any `json:"params,omitempty"`
+}
+
+// ExtensionRequestReply defines model for ExtensionRequestReply.
+type ExtensionRequestReply struct {
+	// Result The JSON result returned by the plugin backend or dispatched operation.
+	Result any `json:"result"`
+}
+
 // ExtensionRequestSummary defines model for ExtensionRequestSummary.
 type ExtensionRequestSummary struct {
 	// DeadlineSeconds The effective backend call deadline.
@@ -16345,6 +16363,9 @@ type CreateEnvironmentJSONRequestBody = EnvironmentCreate
 // UpdateEnvironmentJSONRequestBody defines body for UpdateEnvironment for application/json ContentType.
 type UpdateEnvironmentJSONRequestBody = EnvironmentUpdate
 
+// CreateExtensionActivationRequestJSONRequestBody defines body for CreateExtensionActivationRequest for application/json ContentType.
+type CreateExtensionActivationRequestJSONRequestBody = ExtensionRequest
+
 // CreateGrantJSONRequestBody defines body for CreateGrant for application/json ContentType.
 type CreateGrantJSONRequestBody = GrantCreate
 
@@ -17295,6 +17316,9 @@ type ServerInterface interface {
 	// StreamEvents Stream changes as server-sent events.
 	// (GET /workspaces/{workspaceId}/events)
 	StreamEvents(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params StreamEventsParams)
+	// CreateExtensionActivationRequest Call a plugin backend or a public API operation for an activation.
+	// (POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests)
+	CreateExtensionActivationRequest(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
 	// ListGrants List grants the caller may manage.
 	// (GET /workspaces/{workspaceId}/grants)
 	ListGrants(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListGrantsParams)
@@ -27172,6 +27196,41 @@ func (siw *ServerInterfaceWrapper) StreamEvents(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StreamEvents(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateExtensionActivationRequest operation middleware
+func (siw *ServerInterfaceWrapper) CreateExtensionActivationRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateExtensionActivationRequest(w, r, workspaceID, activationID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39391,6 +39450,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/theme/active", wrapper.GetActiveTheme)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/extensions/state", wrapper.GetExtensionState)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/extensions/state", wrapper.SetExtensionState)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/requests", wrapper.CreateExtensionActivationRequest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files", wrapper.ListDiscoveredFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files/{fileId}/content", wrapper.GetDiscoveredContent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/inventories", wrapper.ListInventories)

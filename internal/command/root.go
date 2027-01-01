@@ -166,6 +166,7 @@ func (cli *console) root() *cobra.Command {
 		cli.registries(), cli.retained(), cli.backups(), cli.metrics(), cli.discovery(), cli.policies(),
 		cli.proposals(), cli.loops(), cli.events(), cli.protocol(), cli.workflows(), cli.monitoringCommand(),
 		cli.panels(), cli.mirror(), cli.explorer(), cli.importProfiles(), cli.updates(), cli.branding(), cli.extension(),
+		cli.plugin(),
 	)
 
 	return root

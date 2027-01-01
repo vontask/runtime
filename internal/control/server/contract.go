@@ -101,7 +101,12 @@ func (contract *contract) wrap(next http.Handler) http.Handler {
 			contract.record(r, operation, attempt{principal: principal, refused: refused(), failure: failure})
 		}))
 
-		if !public {
+		current := access.Current(r.Context())
+		if current.Kind == access.KindPlugin {
+			// An in-process plugin API request already carries its authenticated plugin principal. No external request
+			// can supply one, because authentication never yields KindPlugin.
+			principal = current
+		} else if !public {
 			caller, err := contract.identity.Authenticate(r)
 
 			if caller.Kind != "" {
