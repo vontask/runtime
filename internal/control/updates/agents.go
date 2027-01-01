@@ -422,7 +422,7 @@ func witness(ctx context.Context, tx pgx.Tx, item result) error {
 		Details: map[string]any{"from": item.FromVersion, "to": item.ToVersion, "state": item.State},
 	}
 
-	if item.State != generated.UpdateResultSucceeded {
+	if item.State == generated.UpdateResultFailed || item.State == generated.UpdateResultRestored {
 		entry.Outcome, entry.Code = audit.Failed, "update_failed"
 	}
 

@@ -74,7 +74,8 @@ skipped and updated by a later run. When enough agents fail, the run stops and w
 
 Runtime offers a release only after it has verified the signed record of the release, which proves which build workflow
 produced it from which commit. Each downloaded file or image has to match that record, and the updater checks it again
-on the machine. A release that fails a check is refused, and no setting skips a check. This does not prove that the code
+on the machine. A release that fails a check is refused, and no setting skips a check. When a newer release is refused,
+the update page names it and says why. This does not prove that the code
 is free of faults.
 
 ## What happens to the database

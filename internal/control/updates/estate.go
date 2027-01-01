@@ -354,7 +354,38 @@ func (estate *estate) notices() []generated.UpdateNotice {
 		})
 	}
 
+	if notice := estate.rejected(); notice != nil {
+		notices = append(notices, *notice)
+	}
+
 	return notices
+}
+
+// rejected names the newest release that would have been offered had it passed verification. Without it such a release
+// looks like one that was never published.
+func (estate *estate) rejected() *generated.UpdateNotice {
+	for _, release := range estate.releases {
+		version := release.parsed.String()
+		wanted := update.Channel(estate.settings.Channel).Offers(release.parsed.Channel())
+
+		if pin := estate.settings.Pin; pin != nil {
+			wanted = version == pin.Version
+		}
+
+		current, err := update.ParseVersion(estate.current)
+
+		if release.manifest != nil || !wanted || err != nil || release.parsed.Compare(current) <= 0 {
+			continue
+		}
+
+		return &generated.UpdateNotice{
+			Code: "release_refused",
+			Message: "Version " + version + " is not offered. " + *release.refusal +
+				" Nothing was changed. Do not install it by hand. The log of the control plane names the failed check.",
+		}
+	}
+
+	return nil
 }
 
 func severalServers() generated.UpdateNotice {

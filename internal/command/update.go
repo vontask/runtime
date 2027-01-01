@@ -122,7 +122,9 @@ var updateSteps = view[client.UpdateStep]{
 }
 
 var updateSettings = view[client.UpdateSettings]{
-	titles: []string{"REVISION", "CHANNEL", "AUTOMATIC", "PIN", "WINDOWS", "TIME ZONE", "BATCH", "FAILURE LIMIT"},
+	titles: []string{
+		"REVISION", "CHANNEL", "AUTOMATIC", "PIN", "WINDOWS", "TIME ZONE", "BATCH", "FAILURE LIMIT",
+		"SETTLE SECONDS", "SNAPSHOT DAYS"},
 	row: func(item client.UpdateSettings) []string {
 		pin := ""
 
@@ -139,6 +141,7 @@ var updateSettings = view[client.UpdateSettings]{
 		return []string{
 			number(item.Revision), string(item.Channel), string(item.Automatic), pin, strings.Join(windows, " "),
 			item.TimeZone, number(item.BatchSize), number(item.FailureLimit),
+			number(item.SettleSeconds), number(item.SnapshotDays),
 		}
 	},
 	name: func(item client.UpdateSettings) string { return number(item.Revision) },
@@ -391,9 +394,15 @@ func (cli *console) startUpdate() *cobra.Command {
 
 			cli.explainPlan(plan.value)
 
+			server := "is replaced"
+
+			if !plan.value.ServerChanges {
+				server = "stays"
+			}
+
 			cli.note(
-				"Update from %s to %s: control plane %t, %d agents, %d migrations.", plan.value.FromVersion,
-				plan.value.ToVersion, plan.value.ServerChanges, plan.value.Agents, plan.value.PendingMigrations,
+				"Update from %s to %s: the control plane %s, agents to update: %d, database migrations: %d.",
+				plan.value.FromVersion, plan.value.ToVersion, server, plan.value.Agents, plan.value.PendingMigrations,
 			)
 
 			if !confirmed {
