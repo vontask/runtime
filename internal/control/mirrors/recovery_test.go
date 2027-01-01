@@ -106,6 +106,29 @@ func (estate *estate) find(t *testing.T, slug string) uuid.UUID {
 	return id
 }
 
+// Everything beneath the holder uses one asset, so one upload where it was held has to satisfy all of it.
+func TestRecoveryExpectsAssetsWhereTheyWereHeld(t *testing.T) {
+	host := serveGit(t)
+	target := host.create(t, "main")
+	source := open(t, host)
+	asset := source.upload(t, source.network, "shared.jar", []byte("shared content"))
+
+	source.publish(t, object{
+		"scopeId": source.lobby, "kind": "asset", "path": "plugins/shared.jar",
+		"asset": object{"id": asset.AssetID, "version": asset.Version},
+	})
+	source.connect(t, target)
+	source.reach(t, generated.MirrorCurrent)
+
+	fresh := vacant(t, host, target)
+	plan := fresh.recovery(t, fresh.plan(t, object{}).ID, generated.MirrorRecoverySucceeded)
+	missing := fresh.items(t, plan.ID, "&status=missing")
+
+	if len(missing) != 1 || missing[0].ScopePath != "network" {
+		t.Errorf("got the missing items %s", encode(missing))
+	}
+}
+
 // vacant is a fresh installation with an empty workspace and a disabled mirror of the repository.
 func vacant(t *testing.T, host *host, repository *repository) *estate {
 	t.Helper()

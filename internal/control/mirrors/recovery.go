@@ -575,7 +575,9 @@ func (assembly *assembly) planEntry(
 
 	switch {
 	case entry.Asset != nil:
-		needed.kind, needed.source = generated.MirrorItemAsset, entry.Asset.Digest+"/"+scope.ID.String()
+		holder := assembly.source.holder(entry.Asset.ID, scope.ID)
+		needed.kind, needed.source = generated.MirrorItemAsset, entry.Asset.Digest+"/"+holder.String()
+		needed.path = paths[holder]
 		needed.name, needed.original = entry.Asset.Name, &entry.Asset.ID
 		needed.version, needed.digest, needed.size = &entry.Asset.Version, &entry.Asset.Digest, entry.Size
 		needed.environment = nil
@@ -1201,7 +1203,8 @@ func (assembly *assembly) translate(entry entrySource, scope uuid.UUID) (generat
 
 		return change, code, err
 	case generated.EntryKindAsset:
-		line := assembly.find(generated.MirrorItemAsset, entry.Asset.Digest+"/"+scope.String())
+		holder := assembly.source.holder(entry.Asset.ID, scope)
+		line := assembly.find(generated.MirrorItemAsset, entry.Asset.Digest+"/"+holder.String())
 
 		if line == nil || line.target == nil {
 			return change, codeDependency, nil

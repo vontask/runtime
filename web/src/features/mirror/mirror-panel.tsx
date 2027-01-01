@@ -17,7 +17,7 @@ import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
 import {MirrorForm} from "./mirror-form";
-import {explainCode, explainDivergence, stateLabel, stateTone, stepLabel} from "./mirror-state";
+import {explainDivergence, stateLabel, stateTone, stepLabel} from "./mirror-state";
 import {OmissionList} from "./omission-list";
 import {RecoveryList} from "./recovery-list";
 
@@ -178,7 +178,7 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
                                     {step.outcome}
                                 </Status>
                                 {step.code !== undefined && (
-                                    <span className="text-ink-soft">{explainCode(step.code, step.message)}</span>
+                                    <span className="text-ink-soft">{step.message}</span>
                                 )}
                             </li>
                         ))}
@@ -246,7 +246,7 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
             {mirror.code !== undefined && mirror.state !== "credential_required" && (
                 <div className="mb-4 max-w-3xl">
                     <Callout tone="warning">
-                        {explainCode(mirror.code, mirror.message)}{" "}
+                        {mirror.message}{" "}
                         <span className="font-mono text-code">{mirror.code}</span>
                     </Callout>
                 </div>
@@ -255,7 +255,9 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
                 <Fact label="State"><Status tone={stateTone(mirror.state)}>{stateLabel(mirror.state)}</Status></Fact>
                 <Fact label="Revisions">{mirror.mirroredRevision} of {mirror.publishedRevision} mirrored</Fact>
                 <Fact label="Waiting">
-                    {mirror.pendingRevisions === 0 ? "None" : `${mirror.pendingRevisions} revisions`}
+                    {mirror.pendingRevisions === 0
+                        ? "None"
+                        : `${mirror.pendingRevisions} revision${mirror.pendingRevisions === 1 ? "" : "s"}`}
                 </Fact>
                 <Fact label="Behind since">
                     {mirror.behindSince === undefined ? "Not behind" : <Moment at={mirror.behindSince} />}

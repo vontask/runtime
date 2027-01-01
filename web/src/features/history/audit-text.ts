@@ -69,6 +69,61 @@ const PHRASES: Readonly<Record<string, string>> = {
     "storage.accepted": "Accepted a new location of a storage profile",
     "destination.failed": "Could not deliver audit records",
     "destination.recovered": "Delivered audit records again",
+    "mirror.created": "Set up the mirror",
+    "mirror.updated": "Changed the mirror",
+    "mirror.deleted": "Deleted the mirror",
+    "mirror.tested": "Tested the mirror",
+    "mirror.host_scanned": "Scanned the keys of the mirror's host",
+    "mirror.sync_requested": "Asked the mirror to copy now",
+    "mirror.divergence_accepted": "Accepted the mirror's other commits",
+    "mirror.diverged": "Mirror stopped",
+    "mirror.failed": "Could not copy to the mirror",
+    "mirror.recovered": "Copied to the mirror again",
+    "mirror_recovery.created": "Started a recovery from the mirror",
+    "mirror_recovery.executed": "Carried out a recovery plan from the mirror",
+    "mirror_recovery.resumed": "Resumed a recovery from the mirror",
+    "mirror_recovery.cancelled": "Cancelled a recovery from the mirror",
+    "mirror_recovery.completed": "Completed a recovery from the mirror",
+    "mirror_recovery.failed": "Could not recover from the mirror",
+};
+
+/** A plan changes nothing, so it must not read like a recovery that did. */
+const PLANS: Readonly<Record<string, string>> = {
+    "mirror_recovery.created": "Asked for a plan of a recovery from the mirror",
+    "mirror_recovery.completed": "Planned a recovery from the mirror",
+};
+
+/** Why the mirror or a recovery from it went wrong, which follows the title in place of the code. */
+const MIRROR_REASONS: Readonly<Record<string, string>> = {
+    address_forbidden: "Runtime may not connect to that address",
+    unreachable: "the host could not be reached",
+    timed_out: "the host did not answer in time",
+    tls_failed: "the host's certificate could not be verified",
+    redirected: "the host redirected to another address",
+    host_key_mismatch: "the host presented an unknown key",
+    access_denied: "access was denied",
+    repository_missing: "the repository was not found",
+    push_refused: "the host refused the commits",
+    protocol_failed: "the host's answer could not be understood",
+    credential_required: "a credential is needed",
+    credential_unreadable: "the stored credential cannot be decrypted",
+    commit_missing: "the commit was not found",
+    repository_too_large: "the repository is too large",
+    internal_error: "an unexpected error occurred",
+    foreign_commits: "the branch has commits that Runtime did not make",
+    history_rewritten: "the history of the branch was rewritten",
+    revision_ahead: "the repository has revisions that Runtime lacks",
+    other_workspace: "the branch mirrors another workspace",
+    foreign_repository: "the branch holds something other than a mirror",
+    format_unsupported: "the commit uses an unknown format",
+    mirror_invalid: "the commit is not a valid mirror",
+    workspace_not_empty: "the workspace is no longer empty",
+    forbidden: "the permissions it needs are missing",
+    mirror_changed: "the mirror has another address now",
+    content_withheld: "the repository does not hold the content",
+    archived: "the item was archived",
+    datastore_required: "a datastore has to be registered",
+    dependency_missing: "something it needs is missing",
 };
 
 const NAMING_KEYS: readonly string[] = ["name", "title", "path", "role", "message"];
@@ -81,7 +136,9 @@ function capitalise(text: string): string {
  * Reads an action such as `grant.created`. The API leaves the set of actions open, so the words come from the action
  * itself instead of a list that would silently miss new ones.
  */
-export function describeAudit({action, details = {}}: Pick<AuditRecord, "action" | "details">): AuditText {
+export function describeAudit(
+    {action, code, details = {}}: Pick<AuditRecord, "action" | "code" | "details">,
+): AuditText {
     const [resource = action, verb = ""] = action.split(".");
     const words: string = verb.replaceAll("_", " ");
 
@@ -96,14 +153,22 @@ export function describeAudit({action, details = {}}: Pick<AuditRecord, "action"
         ...(typeof version === "number" ? [`${resource === "revision" ? "r" : "v"}${version}`] : []),
     ];
 
+    const plan: string | undefined = details["dryRun"] === true ? PLANS[action] : undefined;
+    const title: string = plan ?? PHRASES[action] ?? capitalise(`${words} ${RESOURCES[resource] ?? resource}`.trim());
+    const reason: string | undefined = findReason(action, code);
+
     return {
-        title: PHRASES[action] ?? capitalise(`${words} ${RESOURCES[resource] ?? resource}`.trim()),
+        title: reason === undefined ? title : `${title}: ${reason}`,
         subject: parts.length === 0 ? undefined : parts.join(" "),
     };
 }
 
+function findReason(action: string, code: string | undefined): string | undefined {
+    return action.startsWith("mirror") && code !== undefined ? MIRROR_REASONS[code] : undefined;
+}
+
 /** Says what went differently from an ordinary success. Undefined when nothing did. */
-export function describeOutcome({outcome, code, occurrences}: AuditRecord): string | undefined {
+export function describeOutcome({action, outcome, code, occurrences}: AuditRecord): string | undefined {
     const repeats: string = occurrences > 1 ? `, ${occurrences} times` : "";
 
     if (outcome === "succeeded") {
@@ -112,5 +177,8 @@ export function describeOutcome({outcome, code, occurrences}: AuditRecord): stri
 
     const verb: string = outcome === "denied" ? "Refused" : "Failed";
 
-    return `${verb}${code === undefined ? "" : ` (${code})`}${repeats}`;
+    // A code that the title already puts into words would only repeat it.
+    const raw: string = code === undefined || findReason(action, code) !== undefined ? "" : ` (${code})`;
+
+    return `${verb}${raw}${repeats}`;
 }

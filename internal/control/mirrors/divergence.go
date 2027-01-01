@@ -52,7 +52,7 @@ type divergence struct {
 func (handler *Handler) diverge(ctx context.Context, claimed *job, target remote.Target, found *tip) error {
 	const statement = `
 		UPDATE mirrors SET divergence = $3, next_at = now() + make_interval(secs => $4), attempts = 0,
-			failing_since = NULL, code = NULL, lease_id = NULL, leased_until = NULL
+			failing_since = NULL, code = NULL, lease_id = NULL, leased_until = NULL, announced = true
 		WHERE id = $1 AND lease_id = $2`
 
 	noticed, err := handler.inspect(ctx, claimed, target, found)
