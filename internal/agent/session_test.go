@@ -280,11 +280,14 @@ func TestSessionConsole(t *testing.T) {
 		}
 	}
 	equal(t, "commands", h.speaker.heard, []string{"stop now"})
+	before := h.current()
 	stop()
 	if h.stored("stop now") {
 		t.Error("a command was stored on the machine")
 	}
 	h.start()
+	// The old link can still look open for a moment after the agent stopped.
+	h.until("the channel is open again", func() bool { return h.current() != before })
 	h.connected()
 	h.speaker.say(1, "after a restart")
 	h.until("the output after a restart is recorded", func() bool { return h.stored("after a restart") })
