@@ -56,7 +56,9 @@ These events are the most useful ones:
 | `proposal.approval_required` | A change of the configuration waits for an approval |
 | `revision.published` | Somebody published configuration |
 | `instance.updated` | The state of an instance changed |
-| `agent.updated` | A machine reports again after an interruption, or its settings changed. Losing the connection causes no event, so use [monitoring](/docs/runtime/integrations/monitoring) for that |
+| `agent.offline` | A machine has been silent for 90 seconds. Its applications continue, but cannot be changed |
+| `agent.online` | A machine that was announced as offline reports again |
+| `agent.updated` | A machine reports again after an interruption, or its settings changed |
 | `attention.raised`, `attention.resolved` | A problem with [live changes](/docs/runtime/loop) has lasted for five minutes, and has ended |
 
 To find the names of other events, run `runtime events` and carry out the action that interests you.
@@ -106,7 +108,7 @@ matches. The comparison of the time prevents somebody from recording a message a
 ### Replacing the secret
 
 ```cli
-runtime webhook rotate-secret <webhook-id> --overlap 24h
+runtime webhook rotate-secret <webhook> --overlap 24h
 ```
 
 During the overlap, each message carries a signature with the old and one with the new secret, and the code above
@@ -119,7 +121,7 @@ Runtime repeats a message with increasing delays for three days. `runtime webhoo
 and its latest problem, and the history shows single messages:
 
 ```cli
-runtime webhook deliveries <webhook-id> --state failed
+runtime webhook deliveries <webhook> --state failed
 ```
 
 | Problem | Meaning |
@@ -133,7 +135,7 @@ runtime webhook deliveries <webhook-id> --state failed
 `runtime webhook retry` sends a message again, including one that had been delivered.
 
 If a receiver accepts nothing for three days, Runtime stops sending, and the webhook becomes `suspended`. Enable it
-again with `runtime webhook update <webhook-id> --enabled`. It then receives the messages that were still waiting, but
+again with `runtime webhook update <webhook> --enabled`. It then receives the messages that were still waiting, but
 not the events that happened in between, so let the receiver read the current state once.
 
 ## Approvals from another system

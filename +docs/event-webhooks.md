@@ -10,6 +10,7 @@ never contain configuration, so the receiver reads the details through the API w
 - [Delivery](#delivery) - **Mandatory:** Duplicates, order, retries, and what several servers do.
 - [Failing endpoints](#failing-endpoints) - **Mandatory:** When a webhook is disabled, and how to resume it.
 - [Attention](#attention) - **Mandatory:** Problems with live changes that somebody should look at.
+- [Agents](#agents) - **Mandatory:** When an agent is announced as offline or online.
 - [Approvals](#approvals) - **Mandatory:** How an outside system learns of a pending decision and records one.
 - [Management](#management) - **Mandatory:** Permissions, policies, limits, and permitted addresses.
 
@@ -89,6 +90,19 @@ Two further events are meant for alerts:
 | `attention.resolved` | A problem that was raised has ended |
 
 Each problem is announced once, however often Loop runs into it again.
+
+## Agents
+
+| Event | Meaning |
+| --- | --- |
+| `agent.offline` | An agent has been silent for 90 seconds |
+| `agent.online` | An agent that was announced as offline has reported again |
+
+Screens show an agent as offline after 35 seconds. The events wait longer, so that a short interruption announces
+nothing. The announced state is stored with the agent and changes in the transaction that records the event, which is
+also an audit record by `system`. Several servers therefore announce each change once. A server judges silence only after
+it has run, and reached the database without a pause, for 90 seconds. Revoked agents and agents that never reported are
+not announced. There is one event for an agent and none for its instances.
 
 ## Approvals
 

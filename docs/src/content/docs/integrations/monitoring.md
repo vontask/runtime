@@ -54,6 +54,10 @@ If you run several servers, all of them report the same numbers for agents, inst
 `max` and not with `sum`, which would count everything several times. Only the metrics for requests and database
 connections belong to a single server and can be added up.
 
+A [webhook](/docs/runtime/integrations/webhooks) for `agent.offline` and `agent.online` tells another system about the
+same, without Prometheus. Runtime waits 90 seconds before it announces a silent machine, and again after the server
+has started, so a restart announces nothing.
+
 Agents continue to answer while the server is down. `runtime_agent_connected` therefore shows an interruption from their
 side, and `runtime_agent_policy_age_seconds` shows for how long it has lasted.
 
@@ -63,11 +67,11 @@ Every agent measures its machine and instances every 30 seconds. The dashboard s
 and network, and the client shows the current values:
 
 ```cli
-runtime agent usage <agent-id>
+runtime agent usage <agent>
 ```
 
 ```cli
-runtime instance usage <instance-id>
+runtime instance usage <instance>
 ```
 
 A value that could not be measured is shown as unknown and never as zero. This concerns rates directly after a start,

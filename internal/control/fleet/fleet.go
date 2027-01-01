@@ -178,6 +178,8 @@ type Handler struct {
 
 	grace grace
 
+	watch watch
+
 	verify func(*http.Request) error
 
 	closing <-chan struct{}
@@ -258,6 +260,10 @@ func (handler *Handler) RunLoops(ctx context.Context) {
 
 		if err := handler.AdvanceMigrations(ctx); err != nil && ctx.Err() == nil {
 			slog.ErrorContext(ctx, "Relocations could not be advanced.", "error", err)
+		}
+
+		if err := handler.AnnounceAgents(ctx); err != nil && ctx.Err() == nil {
+			slog.ErrorContext(ctx, "Agents could not be announced.", "error", err)
 		}
 
 		select {

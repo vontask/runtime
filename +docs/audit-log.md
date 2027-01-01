@@ -50,7 +50,7 @@ A rejected sign-in or credential has an `unknown` actor and the caller's network
 was not proven. A token used from outside its networks is named, because it did prove itself, and the refusal is in its
 workspace's log. A contradiction between an operation and the evidence of its agent is recorded as
 `operation.contradicted` by `system`, with the agent as the reporter. Access given or taken by a provider's groups is
-recorded as `system` with the mapping. A live edit found by an agent is recorded with an `unknown` actor and the agent
+recorded as `system` with the mapping, as are `agent.offline` and `agent.online`. A live edit found by an agent is recorded with an `unknown` actor and the agent
 as its reporter. Runtime never guesses an author from file ownership, timing, or whoever last signed in. Names are
 copied when the record is written so later renames do not rewrite history.
 
