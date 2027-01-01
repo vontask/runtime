@@ -87,6 +87,10 @@ func (state *callState) SecretsGet(ctx context.Context, name string) (string, bo
 		return "", false, coded(abi.CodeInvalidRequest, "secret name is not valid")
 	}
 
+	if definition, found := state.act.Manifest.Settings[name]; !found || !definition.Secret {
+		return "", false, nil
+	}
+
 	if state.service.options.Vault == nil {
 		return "", false, coded(abi.CodeUnavailable, "secret storage is unavailable")
 	}

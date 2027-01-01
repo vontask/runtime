@@ -6828,6 +6828,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/extensions/activations/{activationId}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call a plugin backend or a public API operation for an activation.
+         * @description Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+         */
+        post: operations["createExtensionActivationRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/discovery/files": {
         parameters: {
             query?: never;
@@ -16462,6 +16485,22 @@ export interface components {
             /** Format: date-time */
             changedAt?: string;
             changedBy?: components["schemas"]["Actor"];
+        };
+        /** @description Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body. */
+        ExtensionRequest: {
+            operationId?: string;
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /** @description The JSON body of the dispatched operation or backend call. */
+            body?: unknown;
+            method?: string;
+            /** @description Backend method parameters. */
+            params?: unknown;
+        };
+        ExtensionRequestReply: {
+            /** @description The JSON result returned by the plugin backend or dispatched operation. */
+            result: unknown;
         };
         ExtensionStatePut: {
             /** Format: int64 */
@@ -27297,6 +27336,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtensionLogPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createExtensionActivationRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionRequest"];
+            };
+        };
+        responses: {
+            /** @description Result of the backend or the dispatched operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionRequestReply"];
                 };
             };
             default: components["responses"]["Error"];
