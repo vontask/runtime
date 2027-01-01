@@ -90,6 +90,9 @@ type settlement struct {
 	// Halted says why the agent itself has stopped the application.
 	Halted string `json:"halted,omitempty"`
 
+	// Backlog holds what is known about change hooks.
+	Backlog backlog `json:"backlog,omitzero"`
+
 	// Lapse is what policy did because current policy or space for evidence was lacking. It outlives operations.
 	Lapse lapse `json:"lapse,omitzero"`
 }
@@ -162,6 +165,9 @@ type instance struct {
 	// attempts that failed.
 	returning time.Duration
 	setbacks  int
+
+	// hooking is the change hook that runs now, which is not waiting although it is recorded as pending.
+	hooking string
 
 	// fence is a newer placement that the control plane reported and that is not yet in the settlement.
 	fence int64
@@ -309,6 +315,14 @@ func (item *instance) describe() protocol.Instance {
 
 		if item.settled.Halted == haltPolicy {
 			described.Message = "Policy stopped the application because the agent lacked current policy or space for evidence."
+		}
+	}
+
+	if observed.running() {
+		for _, pending := range item.settled.Backlog.current(observed.Process) {
+			if pending.Name != item.hooking {
+				described.PendingHooks = append(described.PendingHooks, pending)
+			}
 		}
 	}
 

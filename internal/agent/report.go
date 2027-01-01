@@ -101,6 +101,7 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 
 		Capabilities: []protocol.Capability{
 			protocol.CapabilityTransfers, protocol.CapabilityLive, protocol.CapabilityProtection,
+			protocol.CapabilityChangeHooks,
 			protocol.CapabilityLoop,
 		},
 	}

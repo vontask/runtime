@@ -24,6 +24,10 @@ const FormatAssets = 2
 // manifest may also name assets.
 const FormatHooks = 3
 
+// FormatChanges adds change hooks, which an agent that does not know them must refuse instead of leaving out. Such a
+// manifest may also have everything that earlier formats add.
+const FormatChanges = 8
+
 // ErrPath reports a path that cannot be written safely on every supported filesystem.
 var ErrPath = errors.New("invalid path")
 

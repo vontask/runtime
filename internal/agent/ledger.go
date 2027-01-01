@@ -85,6 +85,9 @@ type deed struct {
 	// Hooks lists the hooks that have run or may have run.
 	Hooks []rite `json:"hooks,omitempty"`
 
+	// Applied is what the operation's files, or its command, mean for change hooks.
+	Applied *applied `json:"applied,omitempty"`
+
 	// Installation is what a reinstallation has produced, so that a later attempt does not run the procedure again.
 	Installation string `json:"installation,omitempty"`
 

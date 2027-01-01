@@ -593,7 +593,7 @@ func (source Package) resolve() (*valueSet, string, error) {
 	manifest := source.Manifest
 
 	// Format 6 belongs to file patterns, which this version does not know.
-	if manifest.Format < release.Format || manifest.Format > release.FormatMetrics || manifest.Format == 6 {
+	if manifest.Format < release.Format || manifest.Format > release.FormatChanges || manifest.Format == 6 {
 		return nil, "", fmt.Errorf("%w: unsupported manifest format %d", ErrInvalid, manifest.Format)
 	}
 

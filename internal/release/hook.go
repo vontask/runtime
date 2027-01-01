@@ -1,6 +1,7 @@
 package release
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 )
@@ -15,6 +16,9 @@ const (
 
 	// PhaseRestore returns traffic.
 	PhaseRestore = "restore"
+
+	// PhaseChange tells a running application that files were replaced. It belongs to no stop or start.
+	PhaseChange = "change"
 )
 
 // The adapters that can carry out a hook.
@@ -31,6 +35,21 @@ const (
 // FailureContinue lets an operation go on after its drain hook failed.
 const FailureContinue = "continue"
 
+// FailureRollback puts the previous files back after a change hook failed.
+const FailureRollback = "rollback"
+
+// The modes of change hooks.
+const (
+	// ModeSkip runs nothing and keeps nothing. It applies where no mode is named.
+	ModeSkip = "skip"
+
+	// ModeAutomatic runs the hooks once the files are in place.
+	ModeAutomatic = "automatic"
+
+	// ModeDeferred keeps the hooks on the instance until somebody runs them.
+	ModeDeferred = "deferred"
+)
+
 // Hooks run around an application's stop and start. A nil hook does nothing.
 type Hooks struct {
 	Drain *Hook `json:"drain,omitempty"`
@@ -38,6 +57,31 @@ type Hooks struct {
 	Validate *Hook `json:"validate,omitempty"`
 
 	Restore *Hook `json:"restore,omitempty"`
+
+	Changes *ChangeHooks `json:"changes,omitempty"`
+}
+
+// ChangeHooks run when the files of a running application change.
+type ChangeHooks struct {
+	// Mode applies to every rule that names none. Empty means ModeSkip.
+	Mode string `json:"mode,omitempty"`
+
+	Rules map[string]ChangeHook `json:"rules,omitempty"`
+}
+
+// ChangeHook is a hook that runs when a file that it covers was written or removed.
+type ChangeHook struct {
+	Hook
+
+	Mode string `json:"mode,omitempty"`
+
+	// Order decides which hook runs first. Hooks of the same order run by name.
+	Order int `json:"order,omitempty"`
+
+	// Paths holds patterns like those of Loop policies. Exclude takes matching paths out again.
+	Paths []string `json:"paths"`
+
+	Exclude []string `json:"exclude,omitempty"`
 }
 
 // Hook is one step outside the application. Its text fields may refer to variables.
@@ -103,6 +147,26 @@ func (hooks Hooks) SelectPhase(phase string) *Hook {
 	}
 }
 
+// Names returns the names of the rules in the order their hooks run.
+func (changes *ChangeHooks) Names() []string {
+	if changes == nil {
+		return nil
+	}
+
+	return slices.SortedFunc(maps.Keys(changes.Rules), func(first string, second string) int {
+		return cmp.Or(cmp.Compare(changes.Rules[first].Order, changes.Rules[second].Order), cmp.Compare(first, second))
+	})
+}
+
+// SelectMode returns the mode of one rule. A mode that a deployment chose replaces every configured one.
+func (changes *ChangeHooks) SelectMode(name string, chosen string) string {
+	if changes == nil {
+		return ModeSkip
+	}
+
+	return cmp.Or(chosen, changes.Rules[name].Mode, changes.Mode, ModeSkip)
+}
+
 // ExpandText returns a copy in which replace has rewritten every text that may refer to a variable. A place names the
 // field, as in hooks.drain.url.
 func (hooks Hooks) ExpandText(replace func(place string, text string) (string, error)) (Hooks, error) {
@@ -122,6 +186,27 @@ func (hooks Hooks) ExpandText(replace func(place string, text string) (string, e
 
 		*phase.hook = &expanded
 	}
+
+	if hooks.Changes == nil {
+		return hooks, nil
+	}
+
+	changes := *hooks.Changes
+	changes.Rules = maps.Clone(changes.Rules)
+
+	for _, name := range slices.Sorted(maps.Keys(changes.Rules)) {
+		rule := changes.Rules[name]
+		expanded, err := rule.expandText("hooks.changes.rules."+name+".", replace)
+
+		if err != nil {
+			return Hooks{}, err
+		}
+
+		rule.Hook = expanded
+		changes.Rules[name] = rule
+	}
+
+	hooks.Changes = &changes
 
 	return hooks, nil
 }
