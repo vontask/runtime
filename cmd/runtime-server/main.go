@@ -20,6 +20,7 @@ import (
 	"github.com/vontask/runtime/internal/control/server"
 	"github.com/vontask/runtime/internal/control/settings"
 	"github.com/vontask/runtime/internal/telemetry"
+	"github.com/vontask/runtime/internal/update"
 )
 
 func main() {
@@ -30,8 +31,10 @@ func main() {
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx)
+	supervised, release := update.Supervise(ctx)
+	err := run(supervised)
 
+	release()
 	stop()
 
 	if err != nil {
@@ -87,6 +90,10 @@ func run(ctx context.Context) error {
 			return reset(ctx, os.Args[2:])
 		}
 
+		if os.Args[1] == "update" {
+			return prepare(ctx, os.Args[2:])
+		}
+
 		return errors.New("usage: runtime-server [version | reset-account [--clear-second-factors] <email>]")
 	}
 
@@ -108,7 +115,20 @@ func run(ctx context.Context) error {
 
 	defer pool.Close()
 
-	if err := database.Migrate(ctx, pool); err != nil {
+	tried, err := configured.Mailbox.Trial(build.Version())
+
+	if err != nil {
+		return fmt.Errorf("read the status of the updater: %w", err)
+	}
+
+	// The updater has already run the migrations of a version that is being tried, and can still undo them.
+	if tried == nil {
+		err = database.Migrate(ctx, pool)
+	} else {
+		err = database.CheckSchema(ctx, pool)
+	}
+
+	if err != nil {
 		return err
 	}
 

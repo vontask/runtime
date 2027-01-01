@@ -90,6 +90,9 @@ Whatever was deployed after the backup is unknown to the restored server. Deploy
 An upgrade builds newer images and starts them. The server changes its tables by itself when it starts, and it is
 unavailable for a few seconds. Applications are not restarted.
 
+These are the steps for an installation built from source. [Update Runtime](/docs/runtime/getting-started/updating-runtime)
+describes how releases are to be installed once there are any.
+
 1. Read what changed since your version in the
    [commit history](https://github.com/vontask/runtime/commits/main/). Until there are releases, there are no release
    notes.
@@ -132,9 +135,9 @@ interrupted.
 
 ### Return to the earlier version
 
-**Do not start an older server on the upgraded database.** It does not refuse to start, but it does not know the new
-tables and may write data that the newer version misunderstands. Set `RUNTIME_VERSION` back to the old version, and
-[restore the backup](#restore-a-backup) that you made before the upgrade.
+**An older server does not start on the upgraded database.** It exits with `schema_newer` and changes nothing, because it
+does not know the new tables. Versions from before this check existed do start and may damage the data. Set
+`RUNTIME_VERSION` back to the old version, and [restore the backup](#restore-a-backup) that you made before the upgrade.
 
 ## Replace the master key
 

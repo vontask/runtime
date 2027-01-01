@@ -59,6 +59,7 @@ func (handler *Handler) Gateway() http.Handler {
 	router.HandleFunc("POST "+protocol.PathEvidence, handler.authenticated(handler.serveEvidence))
 	router.HandleFunc("POST "+protocol.PathInventories, handler.authenticated(handler.serveInventory))
 	router.HandleFunc("POST "+protocol.PathObservations, handler.authenticated(handler.serveObservations))
+	router.HandleFunc("POST "+protocol.PathUpdates, handler.recognised(handler.serveUpdates))
 	router.HandleFunc("POST "+protocol.PathSecrets, handler.authenticated(handler.serveSecrets))
 	router.HandleFunc("GET "+protocol.PathPolicies, handler.authenticated(handler.servePolicies))
 	router.HandleFunc("GET "+protocol.PathSessions, handler.authenticated(handler.serveSessions))
@@ -74,7 +75,21 @@ func (handler *Handler) Gateway() http.Handler {
 	return router
 }
 
+// authenticated serves agents whose protocol this server understands.
 func (handler *Handler) authenticated(
+	next func(http.ResponseWriter, *http.Request, agentIdentity) error,
+) http.HandlerFunc {
+	return handler.recognised(func(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {
+		if err := checkVersion(caller.version); err != nil {
+			return err
+		}
+
+		return next(w, r, caller)
+	})
+}
+
+// recognised serves agents of every protocol version.
+func (handler *Handler) recognised(
 	next func(http.ResponseWriter, *http.Request, agentIdentity) error,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -94,6 +109,7 @@ func (handler *Handler) authenticated(
 	}
 }
 
+// identifyAgent does not decide whether the protocol of the agent is supported.
 func (handler *Handler) identifyAgent(r *http.Request) (agentIdentity, error) {
 	const find = `
 		SELECT id, workspace_id, name, protocol, revoked_at IS NOT NULL FROM agents WHERE digest = $1`
@@ -154,7 +170,7 @@ func (handler *Handler) identifyAgent(r *http.Request) (agentIdentity, error) {
 		}
 	}
 
-	return caller, checkVersion(caller.version)
+	return caller, nil
 }
 
 func (handler *Handler) reportRefusal(ctx context.Context, record audit.Record) {
@@ -188,11 +204,13 @@ func readVersion(r *http.Request) (int, error) {
 }
 
 func checkVersion(version int) error {
-	if version == protocol.Version {
+	if protocol.Accepts(version) {
 		return nil
 	}
 
-	message := fmt.Sprintf("This server supports agent protocol %d and the agent uses %d.", protocol.Version, version)
+	message := fmt.Sprintf(
+		"This server supports agent protocols %d to %d and the agent uses %d.", protocol.Minimum, protocol.Version, version,
+	)
 
 	return fault.New(http.StatusBadRequest, "protocol_unsupported", message)
 }

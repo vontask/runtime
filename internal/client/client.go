@@ -4150,6 +4150,405 @@ func (e TransferState) Valid() bool {
 	}
 }
 
+// Defines values for UpdateArtifactKind.
+const (
+	UpdateArtifactArchive UpdateArtifactKind = "archive"
+	UpdateArtifactImage   UpdateArtifactKind = "image"
+)
+
+// Valid indicates whether the value is a known member of the UpdateArtifactKind enum.
+func (e UpdateArtifactKind) Valid() bool {
+	switch e {
+	case UpdateArtifactArchive:
+		return true
+	case UpdateArtifactImage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateChannel.
+const (
+	UpdateChannelAlpha  UpdateChannel = "alpha"
+	UpdateChannelBeta   UpdateChannel = "beta"
+	UpdateChannelStable UpdateChannel = "stable"
+)
+
+// Valid indicates whether the value is a known member of the UpdateChannel enum.
+func (e UpdateChannel) Valid() bool {
+	switch e {
+	case UpdateChannelAlpha:
+		return true
+	case UpdateChannelBeta:
+		return true
+	case UpdateChannelStable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateComponent.
+const (
+	UpdateComponentAgent  UpdateComponent = "agent"
+	UpdateComponentServer UpdateComponent = "server"
+)
+
+// Valid indicates whether the value is a known member of the UpdateComponent enum.
+func (e UpdateComponent) Valid() bool {
+	switch e {
+	case UpdateComponentAgent:
+		return true
+	case UpdateComponentServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdatePolicy.
+const (
+	UpdateAll   UpdatePolicy = "all"
+	UpdateMinor UpdatePolicy = "minor"
+	UpdateOff   UpdatePolicy = "off"
+	UpdatePatch UpdatePolicy = "patch"
+)
+
+// Valid indicates whether the value is a known member of the UpdatePolicy enum.
+func (e UpdatePolicy) Valid() bool {
+	switch e {
+	case UpdateAll:
+		return true
+	case UpdateMinor:
+		return true
+	case UpdateOff:
+		return true
+	case UpdatePatch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateReleaseState.
+const (
+	UpdateReleaseApplicable UpdateReleaseState = "applicable"
+	UpdateReleaseBlocked    UpdateReleaseState = "blocked"
+	UpdateReleaseInstalled  UpdateReleaseState = "installed"
+	UpdateReleaseOlder      UpdateReleaseState = "older"
+	UpdateReleaseRefused    UpdateReleaseState = "refused"
+)
+
+// Valid indicates whether the value is a known member of the UpdateReleaseState enum.
+func (e UpdateReleaseState) Valid() bool {
+	switch e {
+	case UpdateReleaseApplicable:
+		return true
+	case UpdateReleaseBlocked:
+		return true
+	case UpdateReleaseInstalled:
+		return true
+	case UpdateReleaseOlder:
+		return true
+	case UpdateReleaseRefused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateResultState.
+const (
+	UpdateResultCancelled UpdateResultState = "cancelled"
+	UpdateResultFailed    UpdateResultState = "failed"
+	UpdateResultPending   UpdateResultState = "pending"
+	UpdateResultRestored  UpdateResultState = "restored"
+	UpdateResultRunning   UpdateResultState = "running"
+	UpdateResultSkipped   UpdateResultState = "skipped"
+	UpdateResultSucceeded UpdateResultState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the UpdateResultState enum.
+func (e UpdateResultState) Valid() bool {
+	switch e {
+	case UpdateResultCancelled:
+		return true
+	case UpdateResultFailed:
+		return true
+	case UpdateResultPending:
+		return true
+	case UpdateResultRestored:
+		return true
+	case UpdateResultRunning:
+		return true
+	case UpdateResultSkipped:
+		return true
+	case UpdateResultSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateRunState.
+const (
+	UpdateRunCancelled UpdateRunState = "cancelled"
+	UpdateRunFailed    UpdateRunState = "failed"
+	UpdateRunPaused    UpdateRunState = "paused"
+	UpdateRunRunning   UpdateRunState = "running"
+	UpdateRunStopped   UpdateRunState = "stopped"
+	UpdateRunSucceeded UpdateRunState = "succeeded"
+	UpdateRunWaiting   UpdateRunState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the UpdateRunState enum.
+func (e UpdateRunState) Valid() bool {
+	switch e {
+	case UpdateRunCancelled:
+		return true
+	case UpdateRunFailed:
+		return true
+	case UpdateRunPaused:
+		return true
+	case UpdateRunRunning:
+		return true
+	case UpdateRunStopped:
+		return true
+	case UpdateRunSucceeded:
+		return true
+	case UpdateRunWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateSelection.
+const (
+	UpdateSelectAgents UpdateSelection = "agents"
+	UpdateSelectAll    UpdateSelection = "all"
+	UpdateSelectServer UpdateSelection = "server"
+)
+
+// Valid indicates whether the value is a known member of the UpdateSelection enum.
+func (e UpdateSelection) Valid() bool {
+	switch e {
+	case UpdateSelectAgents:
+		return true
+	case UpdateSelectAll:
+		return true
+	case UpdateSelectServer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateSnapshot.
+const (
+	UpdateSnapshotAutomatic UpdateSnapshot = "automatic"
+	UpdateSnapshotExternal  UpdateSnapshot = "external"
+)
+
+// Valid indicates whether the value is a known member of the UpdateSnapshot enum.
+func (e UpdateSnapshot) Valid() bool {
+	switch e {
+	case UpdateSnapshotAutomatic:
+		return true
+	case UpdateSnapshotExternal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateStage.
+const (
+	UpdateStageAgents    UpdateStage = "agents"
+	UpdateStageChecking  UpdateStage = "checking"
+	UpdateStageCommitted UpdateStage = "committed"
+	UpdateStageDraining  UpdateStage = "draining"
+	UpdateStageEnded     UpdateStage = "ended"
+	UpdateStageMigrating UpdateStage = "migrating"
+	UpdateStageRestoring UpdateStage = "restoring"
+	UpdateStageSnapshot  UpdateStage = "snapshot"
+	UpdateStageStaging   UpdateStage = "staging"
+	UpdateStageStopping  UpdateStage = "stopping"
+	UpdateStageVerifying UpdateStage = "verifying"
+	UpdateStageWaiting   UpdateStage = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the UpdateStage enum.
+func (e UpdateStage) Valid() bool {
+	switch e {
+	case UpdateStageAgents:
+		return true
+	case UpdateStageChecking:
+		return true
+	case UpdateStageCommitted:
+		return true
+	case UpdateStageDraining:
+		return true
+	case UpdateStageEnded:
+		return true
+	case UpdateStageMigrating:
+		return true
+	case UpdateStageRestoring:
+		return true
+	case UpdateStageSnapshot:
+		return true
+	case UpdateStageStaging:
+		return true
+	case UpdateStageStopping:
+		return true
+	case UpdateStageVerifying:
+		return true
+	case UpdateStageWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateStanding.
+const (
+	UpdateStandingAhead   UpdateStanding = "ahead"
+	UpdateStandingBehind  UpdateStanding = "behind"
+	UpdateStandingCurrent UpdateStanding = "current"
+	UpdateStandingUnknown UpdateStanding = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the UpdateStanding enum.
+func (e UpdateStanding) Valid() bool {
+	switch e {
+	case UpdateStandingAhead:
+		return true
+	case UpdateStandingBehind:
+		return true
+	case UpdateStandingCurrent:
+		return true
+	case UpdateStandingUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateStartTiming.
+const (
+	UpdateTimingNow    UpdateStartTiming = "now"
+	UpdateTimingWindow UpdateStartTiming = "window"
+)
+
+// Valid indicates whether the value is a known member of the UpdateStartTiming enum.
+func (e UpdateStartTiming) Valid() bool {
+	switch e {
+	case UpdateTimingNow:
+		return true
+	case UpdateTimingWindow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateStepOutcome.
+const (
+	UpdateStepFailed    UpdateStepOutcome = "failed"
+	UpdateStepStarted   UpdateStepOutcome = "started"
+	UpdateStepSucceeded UpdateStepOutcome = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the UpdateStepOutcome enum.
+func (e UpdateStepOutcome) Valid() bool {
+	switch e {
+	case UpdateStepFailed:
+		return true
+	case UpdateStepStarted:
+		return true
+	case UpdateStepSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateWeekday.
+const (
+	Friday    UpdateWeekday = "friday"
+	Monday    UpdateWeekday = "monday"
+	Saturday  UpdateWeekday = "saturday"
+	Sunday    UpdateWeekday = "sunday"
+	Thursday  UpdateWeekday = "thursday"
+	Tuesday   UpdateWeekday = "tuesday"
+	Wednesday UpdateWeekday = "wednesday"
+)
+
+// Valid indicates whether the value is a known member of the UpdateWeekday enum.
+func (e UpdateWeekday) Valid() bool {
+	switch e {
+	case Friday:
+		return true
+	case Monday:
+		return true
+	case Saturday:
+		return true
+	case Sunday:
+		return true
+	case Thursday:
+		return true
+	case Tuesday:
+		return true
+	case Wednesday:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdaterKind.
+const (
+	UpdaterDocker  UpdaterKind = "docker"
+	UpdaterProcess UpdaterKind = "process"
+)
+
+// Valid indicates whether the value is a known member of the UpdaterKind enum.
+func (e UpdaterKind) Valid() bool {
+	switch e {
+	case UpdaterDocker:
+		return true
+	case UpdaterProcess:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdaterState.
+const (
+	UpdaterBusy    UpdaterState = "busy"
+	UpdaterMissing UpdaterState = "missing"
+	UpdaterReady   UpdaterState = "ready"
+	UpdaterSilent  UpdaterState = "silent"
+)
+
+// Valid indicates whether the value is a known member of the UpdaterState enum.
+func (e UpdaterState) Valid() bool {
+	switch e {
+	case UpdaterBusy:
+		return true
+	case UpdaterMissing:
+		return true
+	case UpdaterReady:
+		return true
+	case UpdaterSilent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UsageAggregation.
 const (
 	UsageAggregationAverage UsageAggregation = "avg"
@@ -11097,6 +11496,11 @@ type ReleasePage struct {
 	NextCursor *string   `json:"nextCursor,omitempty"`
 }
 
+// ReleaseVersion A semantic version without a leading `v` or build metadata.
+//
+// Example: 0.2.0-alpha.1
+type ReleaseVersion = string
+
 // Requirement What one policy version asks of this change when the caller carries it out.
 type Requirement struct {
 	// Approvals How many people must approve.
@@ -12248,6 +12652,555 @@ type UnenforcedAction struct {
 	Provider string   `json:"provider"`
 }
 
+// UpdateAgent defines model for UpdateAgent.
+type UpdateAgent struct {
+	AgentID    openapi_types.UUID `json:"agentId"`
+	LastResult *UpdateResult      `json:"lastResult,omitempty"`
+	Name       string             `json:"name"`
+	Platform   *string            `json:"platform,omitempty"`
+	Protocol   *int               `json:"protocol,omitempty"`
+
+	// Standing The version of an agent compared with that of the control plane.
+	Standing UpdateStanding `json:"standing"`
+	State    AgentState     `json:"state"`
+
+	// Updater The separate program that replaces a component.
+	Updater       Updater            `json:"updater"`
+	Version       *string            `json:"version,omitempty"`
+	WorkspaceID   openapi_types.UUID `json:"workspaceId"`
+	WorkspaceName string             `json:"workspaceName"`
+}
+
+// UpdateAgentPage defines model for UpdateAgentPage.
+type UpdateAgentPage struct {
+	Items      []UpdateAgent `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// UpdateAgentSummary defines model for UpdateAgentSummary.
+type UpdateAgentSummary struct {
+	Ahead  int `json:"ahead"`
+	Behind int `json:"behind"`
+
+	// Current Agents with the version of the control plane.
+	Current int `json:"current"`
+
+	// Incompatible Agents whose protocol the control plane does not accept.
+	Incompatible int `json:"incompatible"`
+	Offline      int `json:"offline"`
+
+	// Total Agents that are not revoked.
+	Total int `json:"total"`
+
+	// Unknown Agents that have never reported a version or run a development build.
+	Unknown int `json:"unknown"`
+
+	// Unmanaged Agents without a working updater. They have to be updated by hand.
+	Unmanaged int `json:"unmanaged"`
+
+	// Versions The 20 most common versions, most common first.
+	Versions []UpdateVersionCount `json:"versions"`
+}
+
+// UpdateArtifact defines model for UpdateArtifact.
+type UpdateArtifact struct {
+	// Digest Example: sha256:0000000000000000000000000000000000000000000000000000000000000000
+	Digest string             `json:"digest"`
+	Kind   UpdateArtifactKind `json:"kind"`
+
+	// Name Example: ghcr.io/vontask/runtime-server
+	Name string `json:"name"`
+
+	// Platform Absent for an image that covers several.
+	//
+	// Example: linux/amd64
+	Platform  *string `json:"platform,omitempty"`
+	SizeBytes *int64  `json:"sizeBytes,omitempty"`
+}
+
+// UpdateArtifactKind defines model for UpdateArtifact.Kind.
+type UpdateArtifactKind string
+
+// UpdateAssurance defines model for UpdateAssurance.
+type UpdateAssurance struct {
+	// Automatic Whether a failure here is recovered without a person.
+	Automatic bool   `json:"automatic"`
+	Message   string `json:"message"`
+
+	// Stage Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the previous version returns by itself, except after migrations with an `external` backup.
+	Stage UpdateStage `json:"stage"`
+}
+
+// UpdateChannel What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and `alpha` adds `-alpha`.
+type UpdateChannel string
+
+// UpdateComponent defines model for UpdateComponent.
+type UpdateComponent string
+
+// UpdateInstruction defines model for UpdateInstruction.
+type UpdateInstruction struct {
+	// Command A command for the machine of the component. It never contains a secret.
+	Command *string `json:"command,omitempty"`
+	Text    string  `json:"text"`
+}
+
+// UpdateNotice A reason that prevents an update, or something to know before it.
+type UpdateNotice struct {
+	// Code Stable, for example `updater_missing`, `agents_incompatible`, or `source_too_old`.
+	Code string `json:"code"`
+
+	// Count How many agents it concerns.
+	Count   *int   `json:"count,omitempty"`
+	Message string `json:"message"`
+}
+
+// UpdateOverview defines model for UpdateOverview.
+type UpdateOverview struct {
+	ActiveRun *UpdateRun         `json:"activeRun,omitempty"`
+	Agents    UpdateAgentSummary `json:"agents"`
+	Available *UpdateRelease     `json:"available,omitempty"`
+
+	// Channel What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and `alpha` adds `-alpha`.
+	Channel UpdateChannel `json:"channel"`
+
+	// CheckFailure A reason that prevents an update, or something to know before it.
+	CheckFailure *UpdateNotice `json:"checkFailure,omitempty"`
+
+	// CheckedAt The last successful check. Absent before the first.
+	CheckedAt *time.Time `json:"checkedAt,omitempty"`
+
+	// Development Whether it is a build that no release contains. Such a build is never updated.
+	Development bool `json:"development"`
+
+	// InstalledChannel The channel of the installed version. Absent for a development build.
+	InstalledChannel *UpdateChannel `json:"installedChannel,omitempty"`
+	LastRun          *UpdateRun     `json:"lastRun,omitempty"`
+
+	// NextAutomaticAt When the available release will be installed without a request.
+	NextAutomaticAt *time.Time     `json:"nextAutomaticAt,omitempty"`
+	Notices         []UpdateNotice `json:"notices"`
+	Pin             *UpdatePin     `json:"pin,omitempty"`
+
+	// Updater The separate program that replaces a component.
+	Updater Updater `json:"updater"`
+
+	// Version The version of the server that answers.
+	Version string `json:"version"`
+}
+
+// UpdatePin defines model for UpdatePin.
+type UpdatePin struct {
+	// UntilChannelRelease Ends the pin as soon as the channel has a release above the pinned version. This allows a pre-release while `stable` has none yet, and follows `stable` afterwards.
+	UntilChannelRelease bool `json:"untilChannelRelease"`
+
+	// Version A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	Version ReleaseVersion `json:"version"`
+}
+
+// UpdatePlan defines model for UpdatePlan.
+type UpdatePlan struct {
+	// Agents Agents that would be replaced.
+	Agents int `json:"agents"`
+
+	// Assurances Which failures are recovered automatically and which need a person.
+	Assurances []UpdateAssurance `json:"assurances"`
+	Batches    int               `json:"batches"`
+
+	// Blockers The update cannot start until this list is empty.
+	Blockers []UpdateNotice `json:"blockers"`
+
+	// DatabaseBytes Space that the copy of the database needs, when one is taken.
+	DatabaseBytes     *int64 `json:"databaseBytes,omitempty"`
+	Digest            string `json:"digest"`
+	FromVersion       string `json:"fromVersion"`
+	PendingMigrations int    `json:"pendingMigrations"`
+
+	// Selection `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later. `agents` brings agents to the version of the control plane.
+	Selection UpdateSelection `json:"selection"`
+
+	// ServerChanges Whether the control plane is replaced and stops answering for a short time.
+	ServerChanges bool `json:"serverChanges"`
+
+	// SkippedAgents Chosen agents that are left out, because they are current, offline, or have no updater.
+	SkippedAgents int `json:"skippedAgents"`
+
+	// Snapshot How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+	Snapshot UpdateSnapshot `json:"snapshot"`
+
+	// ToVersion A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	ToVersion ReleaseVersion `json:"toVersion"`
+	Warnings  []UpdateNotice `json:"warnings"`
+}
+
+// UpdatePolicy What is installed without a request, compared with the installed version. `off` installs nothing, `patch` stays within the same major and minor version, `minor` within the same major version, and `all` takes every release of the channel.
+type UpdatePolicy string
+
+// UpdatePreviewRequest defines model for UpdatePreviewRequest.
+type UpdatePreviewRequest struct {
+	// AgentIds Only these agents.
+	AgentIds *[]openapi_types.UUID `json:"agentIds,omitempty"`
+
+	// Selection `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later. `agents` brings agents to the version of the control plane.
+	Selection *UpdateSelection `json:"selection,omitempty"`
+
+	// Snapshot How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+	Snapshot *UpdateSnapshot `json:"snapshot,omitempty"`
+
+	// Version The default is the available release, or the version of the control plane when only agents are selected.
+	Version *ReleaseVersion `json:"version,omitempty"`
+
+	// WorkspaceID Only agents of this workspace.
+	WorkspaceID *openapi_types.UUID `json:"workspaceId,omitempty"`
+}
+
+// UpdateRelease defines model for UpdateRelease.
+type UpdateRelease struct {
+	// Channel What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and `alpha` adds `-alpha`.
+	Channel UpdateChannel `json:"channel"`
+
+	// NotesURL The release notes in the official repository.
+	NotesURL    *string   `json:"notesUrl,omitempty"`
+	PublishedAt time.Time `json:"publishedAt"`
+
+	// Reason A reason that prevents an update, or something to know before it.
+	Reason *UpdateNotice `json:"reason,omitempty"`
+
+	// State `applicable` when the installation can move to it directly, `installed`, `older`, `blocked` when it needs an intermediate version or newer agents first, and `refused` when it failed verification.
+	State UpdateReleaseState `json:"state"`
+
+	// Version A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	Version ReleaseVersion `json:"version"`
+}
+
+// UpdateReleaseState `applicable` when the installation can move to it directly, `installed`, `older`, `blocked` when it needs an intermediate version or newer agents first, and `refused` when it failed verification.
+type UpdateReleaseState string
+
+// UpdateReleaseDetail defines model for UpdateReleaseDetail.
+type UpdateReleaseDetail struct {
+	// Artifacts Empty for a refused release.
+	Artifacts []UpdateArtifact `json:"artifacts"`
+
+	// MigrationLevel The highest migration that the release contains.
+	MigrationLevel *int64 `json:"migrationLevel,omitempty"`
+
+	// MinimumSource A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	MinimumSource *ReleaseVersion `json:"minimumSource,omitempty"`
+
+	// PendingMigrations Migrations that the update would run here.
+	PendingMigrations *int `json:"pendingMigrations,omitempty"`
+	ProtocolMaximum   *int `json:"protocolMaximum,omitempty"`
+
+	// ProtocolMinimum The oldest agent protocol that its server accepts.
+	ProtocolMinimum *int          `json:"protocolMinimum,omitempty"`
+	Release         UpdateRelease `json:"release"`
+
+	// Signature The identity that the verified signature proves.
+	Signature *UpdateSignature `json:"signature,omitempty"`
+}
+
+// UpdateReleasePage defines model for UpdateReleasePage.
+type UpdateReleasePage struct {
+	Items      []UpdateRelease `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// UpdateRemedy What became of a component whose update failed, and what a person has to do.
+type UpdateRemedy struct {
+	// Automatic Whether the updater restored the previous version by itself.
+	Automatic bool `json:"automatic"`
+
+	// Instructions Steps in order. Empty when nothing is left to do.
+	Instructions []UpdateInstruction `json:"instructions"`
+	Message      string              `json:"message"`
+}
+
+// UpdateResult defines model for UpdateResult.
+type UpdateResult struct {
+	AgentID     *openapi_types.UUID `json:"agentId,omitempty"`
+	Code        *string             `json:"code,omitempty"`
+	Component   UpdateComponent     `json:"component"`
+	FinishedAt  *time.Time          `json:"finishedAt,omitempty"`
+	FromVersion *string             `json:"fromVersion,omitempty"`
+	Message     *string             `json:"message,omitempty"`
+
+	// Name The name of the agent.
+	Name *string `json:"name,omitempty"`
+
+	// Remedy What became of a component whose update failed, and what a person has to do.
+	Remedy *UpdateRemedy       `json:"remedy,omitempty"`
+	RunID  *openapi_types.UUID `json:"runId,omitempty"`
+
+	// Stage Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the previous version returns by itself, except after migrations with an `external` backup.
+	Stage     *UpdateStage `json:"stage,omitempty"`
+	StartedAt *time.Time   `json:"startedAt,omitempty"`
+
+	// State `restored` means that the update failed and the previous version runs again.
+	State       UpdateResultState   `json:"state"`
+	ToVersion   string              `json:"toVersion"`
+	WorkspaceID *openapi_types.UUID `json:"workspaceId,omitempty"`
+}
+
+// UpdateResultCounts defines model for UpdateResultCounts.
+type UpdateResultCounts struct {
+	Cancelled int `json:"cancelled"`
+	Failed    int `json:"failed"`
+	Pending   int `json:"pending"`
+	Restored  int `json:"restored"`
+	Running   int `json:"running"`
+	Skipped   int `json:"skipped"`
+	Succeeded int `json:"succeeded"`
+	Total     int `json:"total"`
+}
+
+// UpdateResultPage defines model for UpdateResultPage.
+type UpdateResultPage struct {
+	Items      []UpdateResult `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
+}
+
+// UpdateResultState `restored` means that the update failed and the previous version runs again.
+type UpdateResultState string
+
+// UpdateResume defines model for UpdateResume.
+type UpdateResume struct {
+	// RetryFailed Try the agents that failed or were restored again.
+	RetryFailed *bool `json:"retryFailed,omitempty"`
+}
+
+// UpdateRun defines model for UpdateRun.
+type UpdateRun struct {
+	Agents UpdateResultCounts `json:"agents"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author *Actor `json:"author,omitempty"`
+
+	// Automatic Whether the automatic policy started it.
+	Automatic bool `json:"automatic"`
+	BatchSize int  `json:"batchSize"`
+
+	// Code Why the run stopped or failed.
+	Code         *string            `json:"code,omitempty"`
+	CreatedAt    time.Time          `json:"createdAt"`
+	FailureLimit int                `json:"failureLimit"`
+	FinishedAt   *time.Time         `json:"finishedAt,omitempty"`
+	FromVersion  string             `json:"fromVersion"`
+	ID           openapi_types.UUID `json:"id"`
+	Message      *string            `json:"message,omitempty"`
+	Reason       *string            `json:"reason,omitempty"`
+
+	// Remedy What became of a component whose update failed, and what a person has to do.
+	Remedy *UpdateRemedy `json:"remedy,omitempty"`
+
+	// Selection `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later. `agents` brings agents to the version of the control plane.
+	Selection UpdateSelection `json:"selection"`
+	Server    *UpdateResult   `json:"server,omitempty"`
+
+	// Snapshot How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+	Snapshot UpdateSnapshot `json:"snapshot"`
+
+	// Stage Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the previous version returns by itself, except after migrations with an `external` backup.
+	Stage     UpdateStage `json:"stage"`
+	StartedAt *time.Time  `json:"startedAt,omitempty"`
+
+	// StartsAt When a waiting run may begin.
+	StartsAt *time.Time `json:"startsAt,omitempty"`
+
+	// State `stopped` means that failures ended the progress and somebody has to resume or cancel the run.
+	State UpdateRunState `json:"state"`
+
+	// ToVersion A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	ToVersion ReleaseVersion `json:"toVersion"`
+}
+
+// UpdateRunPage defines model for UpdateRunPage.
+type UpdateRunPage struct {
+	Items      []UpdateRun `json:"items"`
+	NextCursor *string     `json:"nextCursor,omitempty"`
+}
+
+// UpdateRunState `stopped` means that failures ended the progress and somebody has to resume or cancel the run.
+type UpdateRunState string
+
+// UpdateSelection `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later. `agents` brings agents to the version of the control plane.
+type UpdateSelection string
+
+// UpdateSettings defines model for UpdateSettings.
+type UpdateSettings struct {
+	// Automatic What is installed without a request, compared with the installed version. `off` installs nothing, `patch` stays within the same major and minor version, `minor` within the same major version, and `all` takes every release of the channel.
+	Automatic UpdatePolicy `json:"automatic"`
+
+	// BatchSize The most agents that are replaced at the same time.
+	BatchSize int        `json:"batchSize"`
+	ChangedAt *time.Time `json:"changedAt,omitempty"`
+
+	// ChangedBy Who performed an action. The name is the one recorded at the time.
+	ChangedBy *Actor `json:"changedBy,omitempty"`
+
+	// Channel What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and `alpha` adds `-alpha`.
+	Channel UpdateChannel `json:"channel"`
+
+	// FailureLimit Failed agents after which a run stops. One that was restored counts as failed.
+	FailureLimit int `json:"failureLimit"`
+
+	// NextWindowAt When the next window opens. Absent while one is open or none is set.
+	NextWindowAt *time.Time `json:"nextWindowAt,omitempty"`
+	Pin          *UpdatePin `json:"pin,omitempty"`
+	Revision     int64      `json:"revision"`
+
+	// SettleSeconds How long a batch has to stay healthy before the next one begins.
+	SettleSeconds int `json:"settleSeconds"`
+
+	// SnapshotDays Days to keep the copy of the database after a successful update.
+	SnapshotDays int `json:"snapshotDays"`
+
+	// TimeZone An IANA time zone.
+	//
+	// Example: Australia/Sydney
+	TimeZone string `json:"timeZone"`
+
+	// Windows When automatic runs may begin a replacement. Without a window they may at any time.
+	Windows []UpdateWindow `json:"windows"`
+}
+
+// UpdateSettingsPut defines model for UpdateSettingsPut.
+type UpdateSettingsPut struct {
+	// Automatic What is installed without a request, compared with the installed version. `off` installs nothing, `patch` stays within the same major and minor version, `minor` within the same major version, and `all` takes every release of the channel.
+	Automatic UpdatePolicy `json:"automatic"`
+	BatchSize *int         `json:"batchSize,omitempty"`
+
+	// Channel What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and `alpha` adds `-alpha`.
+	Channel       UpdateChannel `json:"channel"`
+	FailureLimit  *int          `json:"failureLimit,omitempty"`
+	Pin           *UpdatePin    `json:"pin,omitempty"`
+	Revision      int64         `json:"revision"`
+	SettleSeconds *int          `json:"settleSeconds,omitempty"`
+	SnapshotDays  *int          `json:"snapshotDays,omitempty"`
+
+	// TimeZone Example: Australia/Sydney
+	TimeZone string         `json:"timeZone"`
+	Windows  []UpdateWindow `json:"windows"`
+}
+
+// UpdateSignature The identity that the verified signature proves.
+type UpdateSignature struct {
+	Commit string `json:"commit"`
+
+	// Repository Example: vontask/runtime
+	Repository string    `json:"repository"`
+	VerifiedAt time.Time `json:"verifiedAt"`
+
+	// Workflow Example: .github/workflows/release.yml
+	Workflow string `json:"workflow"`
+}
+
+// UpdateSnapshot How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+type UpdateSnapshot string
+
+// UpdateStage Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the previous version returns by itself, except after migrations with an `external` backup.
+type UpdateStage string
+
+// UpdateStanding The version of an agent compared with that of the control plane.
+type UpdateStanding string
+
+// UpdateStart defines model for UpdateStart.
+type UpdateStart struct {
+	AgentIds *[]openapi_types.UUID `json:"agentIds,omitempty"`
+
+	// Digest The digest of the preview with the same choices.
+	Digest string  `json:"digest"`
+	Reason *string `json:"reason,omitempty"`
+
+	// Selection `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later. `agents` brings agents to the version of the control plane.
+	Selection *UpdateSelection `json:"selection,omitempty"`
+
+	// Snapshot How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+	Snapshot *UpdateSnapshot `json:"snapshot,omitempty"`
+
+	// Timing `window` waits for the next maintenance window.
+	Timing *UpdateStartTiming `json:"timing,omitempty"`
+
+	// Version A semantic version without a leading `v` or build metadata.
+	//
+	// Example: 0.2.0-alpha.1
+	Version     ReleaseVersion      `json:"version"`
+	WorkspaceID *openapi_types.UUID `json:"workspaceId,omitempty"`
+}
+
+// UpdateStartTiming `window` waits for the next maintenance window.
+type UpdateStartTiming string
+
+// UpdateStep defines model for UpdateStep.
+type UpdateStep struct {
+	AgentID   *openapi_types.UUID `json:"agentId,omitempty"`
+	At        time.Time           `json:"at"`
+	Code      *string             `json:"code,omitempty"`
+	Component UpdateComponent     `json:"component"`
+	ID        string              `json:"id"`
+	Message   string              `json:"message"`
+	Outcome   UpdateStepOutcome   `json:"outcome"`
+
+	// Stage Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the previous version returns by itself, except after migrations with an `external` backup.
+	Stage UpdateStage `json:"stage"`
+}
+
+// UpdateStepOutcome defines model for UpdateStep.Outcome.
+type UpdateStepOutcome string
+
+// UpdateStepPage defines model for UpdateStepPage.
+type UpdateStepPage struct {
+	Items      []UpdateStep `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// UpdateVersionCount defines model for UpdateVersionCount.
+type UpdateVersionCount struct {
+	Agents  int    `json:"agents"`
+	Version string `json:"version"`
+}
+
+// UpdateWeekday defines model for UpdateWeekday.
+type UpdateWeekday string
+
+// UpdateWindow defines model for UpdateWindow.
+type UpdateWindow struct {
+	Days []UpdateWeekday `json:"days"`
+
+	// DurationMinutes A window can last past midnight.
+	DurationMinutes int `json:"durationMinutes"`
+
+	// Start Local time in the time zone of the settings.
+	//
+	// Example: 03:00
+	Start string `json:"start"`
+}
+
+// Updater The separate program that replaces a component.
+type Updater struct {
+	// Kind Whether it replaces a container or a program.
+	Kind       *UpdaterKind `json:"kind,omitempty"`
+	ReportedAt *time.Time   `json:"reportedAt,omitempty"`
+
+	// State `missing` when the component was installed without one, and `silent` when it has stopped reporting.
+	State   UpdaterState `json:"state"`
+	Version *string      `json:"version,omitempty"`
+}
+
+// UpdaterKind Whether it replaces a container or a program.
+type UpdaterKind string
+
+// UpdaterState `missing` when the component was installed without one, and `silent` when it has stopped reporting.
+type UpdaterState string
+
 // Upload defines model for Upload.
 type Upload struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -13108,6 +14061,9 @@ type TemplatePath = openapi_types.UUID
 // TransferPath defines model for TransferPath.
 type TransferPath = openapi_types.UUID
 
+// UpdateRunPath defines model for UpdateRunPath.
+type UpdateRunPath = openapi_types.UUID
+
 // UploadPath defines model for UploadPath.
 type UploadPath = openapi_types.UUID
 
@@ -13190,6 +14146,59 @@ type FinishProviderSignInParams struct {
 	Code  *string `form:"code,omitempty" json:"code,omitempty"`
 	Iss   *string `form:"iss,omitempty" json:"iss,omitempty"`
 	Error *string `form:"error,omitempty" json:"error,omitempty"`
+}
+
+// ListUpdateAgentsParams defines parameters for ListUpdateAgents.
+type ListUpdateAgentsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor      *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	WorkspaceID *openapi_types.UUID `form:"workspaceId,omitempty" json:"workspaceId,omitempty"`
+	Standing    *UpdateStanding     `form:"standing,omitempty" json:"standing,omitempty"`
+}
+
+// ListUpdateReleasesParams defines parameters for ListUpdateReleases.
+type ListUpdateReleasesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Channel Only what an installation on this channel is offered: `beta` includes stable releases, and `alpha` every release.
+	Channel *UpdateChannel `form:"channel,omitempty" json:"channel,omitempty"`
+}
+
+// ListUpdateRunsParams defines parameters for ListUpdateRuns.
+type ListUpdateRunsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor         `form:"cursor,omitempty" json:"cursor,omitempty"`
+	State  *UpdateRunState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// StartUpdateParams defines parameters for StartUpdate.
+type StartUpdateParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListUpdateResultsParams defines parameters for ListUpdateResults.
+type ListUpdateResultsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor            `form:"cursor,omitempty" json:"cursor,omitempty"`
+	State  *UpdateResultState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// ListUpdateStepsParams defines parameters for ListUpdateSteps.
+type ListUpdateStepsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListUsersParams defines parameters for ListUsers.
@@ -14625,6 +15634,18 @@ type StartProviderSignInJSONRequestBody = ProviderSignIn
 // CheckStorageJSONRequestBody defines body for CheckStorage for application/json ContentType.
 type CheckStorageJSONRequestBody = StorageCheckRequest
 
+// PreviewUpdateJSONRequestBody defines body for PreviewUpdate for application/json ContentType.
+type PreviewUpdateJSONRequestBody = UpdatePreviewRequest
+
+// StartUpdateJSONRequestBody defines body for StartUpdate for application/json ContentType.
+type StartUpdateJSONRequestBody = UpdateStart
+
+// ResumeUpdateJSONRequestBody defines body for ResumeUpdate for application/json ContentType.
+type ResumeUpdateJSONRequestBody = UpdateResume
+
+// SetUpdateSettingsJSONRequestBody defines body for SetUpdateSettings for application/json ContentType.
+type SetUpdateSettingsJSONRequestBody = UpdateSettingsPut
+
 // CreateAccountResetJSONRequestBody defines body for CreateAccountReset for application/json ContentType.
 type CreateAccountResetJSONRequestBody = AccountResetCreate
 
@@ -15629,6 +16650,162 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /storage/profiles/{profileName}/accept (the `AcceptStorageProfile` operationId).
 	AcceptStorageProfile(ctx context.Context, profileName string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUpdates Read which version runs, what is available, and what needs attention.
+	//
+	// The overview of the whole installation: the control plane, its updater, how many agents run which version, the active run, and how to recover when the last one failed. Requires an installation administrator.
+	//
+	// Corresponds with GET /updates (the `GetUpdates` operationId).
+	GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListUpdateAgents List the version of every agent of the installation and whether it can be updated.
+	//
+	// Covers the agents of every workspace that are not revoked. An entry names the machine and its workspace, and nothing that runs there. Requires an installation administrator.
+	//
+	// Corresponds with GET /updates/agents (the `ListUpdateAgents` operationId).
+	ListUpdateAgents(ctx context.Context, params *ListUpdateAgentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckUpdates Look for published releases now.
+	//
+	// Reads the releases of the official repository and verifies the manifest of each new one. Releases that fail the verification are listed as `refused` and can never be installed. Fails with `update_source_unavailable` when the releases cannot be read, and keeps what was known. Requires an installation administrator.
+	//
+	// Corresponds with POST /updates/checks (the `CheckUpdates` operationId).
+	CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewUpdateWithBody Show what an update would do, what prevents it, and what can be recovered.
+	//
+	// Changes nothing. The `digest` covers the release, the migrations, the chosen agents, and the recovery that is promised, and `startUpdate` needs it. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /updates/preview (the `PreviewUpdate` operationId).
+	PreviewUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewUpdate Show what an update would do, what prevents it, and what can be recovered.
+	//
+	// Changes nothing. The `digest` covers the release, the migrations, the chosen agents, and the recovery that is promised, and `startUpdate` needs it. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /updates/preview (the `PreviewUpdate` operationId).
+	PreviewUpdate(ctx context.Context, body PreviewUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListUpdateReleases List published releases, the highest version first.
+	//
+	// Lists what the last check found, including releases of other channels and those that were refused. Requires an installation administrator.
+	//
+	// Corresponds with GET /updates/releases (the `ListUpdateReleases` operationId).
+	ListUpdateReleases(ctx context.Context, params *ListUpdateReleasesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUpdateRelease Read one release with its compatibility, migrations, and artifacts.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with GET /updates/releases/{releaseVersion} (the `GetUpdateRelease` operationId).
+	GetUpdateRelease(ctx context.Context, releaseVersion ReleaseVersion, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListUpdateRuns List past and present update runs, newest first.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with GET /updates/runs (the `ListUpdateRuns` operationId).
+	ListUpdateRuns(ctx context.Context, params *ListUpdateRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartUpdateWithBody Update the control plane, its agents, or both.
+	//
+	// Starts what was previewed. Fails with `update_plan_changed` when the digest no longer describes the outcome, with `update_blocked` and the blockers while something prevents it, and with `update_active` while another run has not ended. The control plane stops answering for a short time while it is replaced, so read the run again until it answers. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /updates/runs (the `StartUpdate` operationId).
+	StartUpdateWithBody(ctx context.Context, params *StartUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartUpdate Update the control plane, its agents, or both.
+	//
+	// Starts what was previewed. Fails with `update_plan_changed` when the digest no longer describes the outcome, with `update_blocked` and the blockers while something prevents it, and with `update_active` while another run has not ended. The control plane stops answering for a short time while it is replaced, so read the run again until it answers. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /updates/runs (the `StartUpdate` operationId).
+	StartUpdate(ctx context.Context, params *StartUpdateParams, body StartUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUpdateRun Read the progress or outcome of an update run.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with GET /updates/runs/{runId} (the `GetUpdateRun` operationId).
+	GetUpdateRun(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListUpdateResults List the result for each agent of a run, failures first.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with GET /updates/runs/{runId}/agents (the `ListUpdateResults` operationId).
+	ListUpdateResults(ctx context.Context, runID UpdateRunPath, params *ListUpdateResultsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelUpdate End a run without touching what is left.
+	//
+	// A component whose replacement has begun finishes it or is restored first. Components that were updated keep their new version. Fails with `update_ended` when the run has ended. Requires an installation administrator.
+	//
+	// Corresponds with POST /updates/runs/{runId}/cancel (the `CancelUpdate` operationId).
+	CancelUpdate(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PauseUpdate Begin no further replacement in a run.
+	//
+	// A component whose replacement has begun finishes it or is restored. Fails with `update_ended` when the run has ended. Requires an installation administrator.
+	//
+	// Corresponds with POST /updates/runs/{runId}/pause (the `PauseUpdate` operationId).
+	PauseUpdate(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResumeUpdateWithBody Continue a run that somebody paused or that stopped after failures.
+	//
+	// Checks everything that the preview checked again, and fails with `update_blocked` if something prevents the rest. Earlier failures no longer count towards the limit. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /updates/runs/{runId}/resume (the `ResumeUpdate` operationId).
+	ResumeUpdateWithBody(ctx context.Context, runID UpdateRunPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResumeUpdate Continue a run that somebody paused or that stopped after failures.
+	//
+	// Checks everything that the preview checked again, and fails with `update_blocked` if something prevents the rest. Earlier failures no longer count towards the limit. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /updates/runs/{runId}/resume (the `ResumeUpdate` operationId).
+	ResumeUpdate(ctx context.Context, runID UpdateRunPath, body ResumeUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListUpdateSteps List the journal of a run, oldest first.
+	//
+	// Contains the steps that the updaters recorded, including those taken while the control plane was not running. Requires an installation administrator.
+	//
+	// Corresponds with GET /updates/runs/{runId}/steps (the `ListUpdateSteps` operationId).
+	ListUpdateSteps(ctx context.Context, runID UpdateRunPath, params *ListUpdateStepsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUpdateSettings Read the release channel, pin, automatic policy, and maintenance windows.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with GET /updates/settings (the `GetUpdateSettings` operationId).
+	GetUpdateSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetUpdateSettingsWithBody Replace the update settings.
+	//
+	// Names the `revision` that was read and fails with `update_settings_changed` if there is a newer one. A pin to a version below the installed one fails with `downgrade_unsupported`. A run that has begun keeps the settings it began with. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /updates/settings (the `SetUpdateSettings` operationId).
+	SetUpdateSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetUpdateSettings Replace the update settings.
+	//
+	// Names the `revision` that was read and fails with `update_settings_changed` if there is a newer one. A pin to a version below the installed one fails with `downgrade_unsupported`. A run that has begun keeps the settings it began with. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /updates/settings (the `SetUpdateSettings` operationId).
+	SetUpdateSettings(ctx context.Context, body SetUpdateSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListUsers List the accounts of the installation.
 	//
@@ -20650,6 +21827,362 @@ func (c *Client) CheckStorage(ctx context.Context, body CheckStorageJSONRequestB
 // Corresponds with POST /storage/profiles/{profileName}/accept (the `AcceptStorageProfile` operationId).
 func (c *Client) AcceptStorageProfile(ctx context.Context, profileName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAcceptStorageProfileRequest(c.Server, profileName)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUpdates Read which version runs, what is available, and what needs attention.
+//
+// The overview of the whole installation: the control plane, its updater, how many agents run which version, the active run, and how to recover when the last one failed. Requires an installation administrator.
+//
+// Corresponds with GET /updates (the `GetUpdates` operationId).
+func (c *Client) GetUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUpdatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListUpdateAgents List the version of every agent of the installation and whether it can be updated.
+//
+// Covers the agents of every workspace that are not revoked. An entry names the machine and its workspace, and nothing that runs there. Requires an installation administrator.
+//
+// Corresponds with GET /updates/agents (the `ListUpdateAgents` operationId).
+func (c *Client) ListUpdateAgents(ctx context.Context, params *ListUpdateAgentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUpdateAgentsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckUpdates Look for published releases now.
+//
+// Reads the releases of the official repository and verifies the manifest of each new one. Releases that fail the verification are listed as `refused` and can never be installed. Fails with `update_source_unavailable` when the releases cannot be read, and keeps what was known. Requires an installation administrator.
+//
+// Corresponds with POST /updates/checks (the `CheckUpdates` operationId).
+func (c *Client) CheckUpdates(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckUpdatesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewUpdateWithBody Show what an update would do, what prevents it, and what can be recovered.
+//
+// Changes nothing. The `digest` covers the release, the migrations, the chosen agents, and the recovery that is promised, and `startUpdate` needs it. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /updates/preview (the `PreviewUpdate` operationId).
+func (c *Client) PreviewUpdateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewUpdateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewUpdate Show what an update would do, what prevents it, and what can be recovered.
+//
+// Changes nothing. The `digest` covers the release, the migrations, the chosen agents, and the recovery that is promised, and `startUpdate` needs it. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /updates/preview (the `PreviewUpdate` operationId).
+func (c *Client) PreviewUpdate(ctx context.Context, body PreviewUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewUpdateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListUpdateReleases List published releases, the highest version first.
+//
+// Lists what the last check found, including releases of other channels and those that were refused. Requires an installation administrator.
+//
+// Corresponds with GET /updates/releases (the `ListUpdateReleases` operationId).
+func (c *Client) ListUpdateReleases(ctx context.Context, params *ListUpdateReleasesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUpdateReleasesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUpdateRelease Read one release with its compatibility, migrations, and artifacts.
+//
+// Requires an installation administrator.
+//
+// Corresponds with GET /updates/releases/{releaseVersion} (the `GetUpdateRelease` operationId).
+func (c *Client) GetUpdateRelease(ctx context.Context, releaseVersion ReleaseVersion, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUpdateReleaseRequest(c.Server, releaseVersion)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListUpdateRuns List past and present update runs, newest first.
+//
+// Requires an installation administrator.
+//
+// Corresponds with GET /updates/runs (the `ListUpdateRuns` operationId).
+func (c *Client) ListUpdateRuns(ctx context.Context, params *ListUpdateRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUpdateRunsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartUpdateWithBody Update the control plane, its agents, or both.
+//
+// Starts what was previewed. Fails with `update_plan_changed` when the digest no longer describes the outcome, with `update_blocked` and the blockers while something prevents it, and with `update_active` while another run has not ended. The control plane stops answering for a short time while it is replaced, so read the run again until it answers. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /updates/runs (the `StartUpdate` operationId).
+func (c *Client) StartUpdateWithBody(ctx context.Context, params *StartUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartUpdateRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartUpdate Update the control plane, its agents, or both.
+//
+// Starts what was previewed. Fails with `update_plan_changed` when the digest no longer describes the outcome, with `update_blocked` and the blockers while something prevents it, and with `update_active` while another run has not ended. The control plane stops answering for a short time while it is replaced, so read the run again until it answers. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /updates/runs (the `StartUpdate` operationId).
+func (c *Client) StartUpdate(ctx context.Context, params *StartUpdateParams, body StartUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartUpdateRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUpdateRun Read the progress or outcome of an update run.
+//
+// Requires an installation administrator.
+//
+// Corresponds with GET /updates/runs/{runId} (the `GetUpdateRun` operationId).
+func (c *Client) GetUpdateRun(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUpdateRunRequest(c.Server, runID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListUpdateResults List the result for each agent of a run, failures first.
+//
+// Requires an installation administrator.
+//
+// Corresponds with GET /updates/runs/{runId}/agents (the `ListUpdateResults` operationId).
+func (c *Client) ListUpdateResults(ctx context.Context, runID UpdateRunPath, params *ListUpdateResultsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUpdateResultsRequest(c.Server, runID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelUpdate End a run without touching what is left.
+//
+// A component whose replacement has begun finishes it or is restored first. Components that were updated keep their new version. Fails with `update_ended` when the run has ended. Requires an installation administrator.
+//
+// Corresponds with POST /updates/runs/{runId}/cancel (the `CancelUpdate` operationId).
+func (c *Client) CancelUpdate(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelUpdateRequest(c.Server, runID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PauseUpdate Begin no further replacement in a run.
+//
+// A component whose replacement has begun finishes it or is restored. Fails with `update_ended` when the run has ended. Requires an installation administrator.
+//
+// Corresponds with POST /updates/runs/{runId}/pause (the `PauseUpdate` operationId).
+func (c *Client) PauseUpdate(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPauseUpdateRequest(c.Server, runID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResumeUpdateWithBody Continue a run that somebody paused or that stopped after failures.
+//
+// Checks everything that the preview checked again, and fails with `update_blocked` if something prevents the rest. Earlier failures no longer count towards the limit. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /updates/runs/{runId}/resume (the `ResumeUpdate` operationId).
+func (c *Client) ResumeUpdateWithBody(ctx context.Context, runID UpdateRunPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResumeUpdateRequestWithBody(c.Server, runID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResumeUpdate Continue a run that somebody paused or that stopped after failures.
+//
+// Checks everything that the preview checked again, and fails with `update_blocked` if something prevents the rest. Earlier failures no longer count towards the limit. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /updates/runs/{runId}/resume (the `ResumeUpdate` operationId).
+func (c *Client) ResumeUpdate(ctx context.Context, runID UpdateRunPath, body ResumeUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResumeUpdateRequest(c.Server, runID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListUpdateSteps List the journal of a run, oldest first.
+//
+// Contains the steps that the updaters recorded, including those taken while the control plane was not running. Requires an installation administrator.
+//
+// Corresponds with GET /updates/runs/{runId}/steps (the `ListUpdateSteps` operationId).
+func (c *Client) ListUpdateSteps(ctx context.Context, runID UpdateRunPath, params *ListUpdateStepsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUpdateStepsRequest(c.Server, runID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUpdateSettings Read the release channel, pin, automatic policy, and maintenance windows.
+//
+// Requires an installation administrator.
+//
+// Corresponds with GET /updates/settings (the `GetUpdateSettings` operationId).
+func (c *Client) GetUpdateSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUpdateSettingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetUpdateSettingsWithBody Replace the update settings.
+//
+// Names the `revision` that was read and fails with `update_settings_changed` if there is a newer one. A pin to a version below the installed one fails with `downgrade_unsupported`. A run that has begun keeps the settings it began with. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /updates/settings (the `SetUpdateSettings` operationId).
+func (c *Client) SetUpdateSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetUpdateSettingsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetUpdateSettings Replace the update settings.
+//
+// Names the `revision` that was read and fails with `update_settings_changed` if there is a newer one. A pin to a version below the installed one fails with `downgrade_unsupported`. A run that has begun keeps the settings it began with. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /updates/settings (the `SetUpdateSettings` operationId).
+func (c *Client) SetUpdateSettings(ctx context.Context, body SetUpdateSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetUpdateSettingsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -31672,6 +33205,809 @@ func NewAcceptStorageProfileRequest(server string, profileName string) (*http.Re
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetUpdatesRequest constructs an http.Request for the GetUpdates method
+func NewGetUpdatesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListUpdateAgentsRequest constructs an http.Request for the ListUpdateAgents method
+func NewListUpdateAgentsRequest(server string, params *ListUpdateAgentsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/agents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.WorkspaceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "workspaceId", *params.WorkspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Standing != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "standing", *params.Standing, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCheckUpdatesRequest constructs an http.Request for the CheckUpdates method
+func NewCheckUpdatesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/checks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPreviewUpdateRequest calls the generic PreviewUpdate builder with application/json body
+func NewPreviewUpdateRequest(server string, body PreviewUpdateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewUpdateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewUpdateRequestWithBody constructs an http.Request for the PreviewUpdate method, with any body, and a specified content type
+func NewPreviewUpdateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListUpdateReleasesRequest constructs an http.Request for the ListUpdateReleases method
+func NewListUpdateReleasesRequest(server string, params *ListUpdateReleasesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/releases"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Channel != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "channel", *params.Channel, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUpdateReleaseRequest constructs an http.Request for the GetUpdateRelease method
+func NewGetUpdateReleaseRequest(server string, releaseVersion ReleaseVersion) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "releaseVersion", releaseVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/releases/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListUpdateRunsRequest constructs an http.Request for the ListUpdateRuns method
+func NewListUpdateRunsRequest(server string, params *ListUpdateRunsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartUpdateRequest calls the generic StartUpdate builder with application/json body
+func NewStartUpdateRequest(server string, params *StartUpdateParams, body StartUpdateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartUpdateRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewStartUpdateRequestWithBody constructs an http.Request for the StartUpdate method, with any body, and a specified content type
+func NewStartUpdateRequestWithBody(server string, params *StartUpdateParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewGetUpdateRunRequest constructs an http.Request for the GetUpdateRun method
+func NewGetUpdateRunRequest(server string, runID UpdateRunPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/runs/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListUpdateResultsRequest constructs an http.Request for the ListUpdateResults method
+func NewListUpdateResultsRequest(server string, runID UpdateRunPath, params *ListUpdateResultsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/runs/" + pathParam0 + "/agents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCancelUpdateRequest constructs an http.Request for the CancelUpdate method
+func NewCancelUpdateRequest(server string, runID UpdateRunPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/runs/" + pathParam0 + "/cancel"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPauseUpdateRequest constructs an http.Request for the PauseUpdate method
+func NewPauseUpdateRequest(server string, runID UpdateRunPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/runs/" + pathParam0 + "/pause"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewResumeUpdateRequest calls the generic ResumeUpdate builder with application/json body
+func NewResumeUpdateRequest(server string, runID UpdateRunPath, body ResumeUpdateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewResumeUpdateRequestWithBody(server, runID, "application/json", bodyReader)
+}
+
+// NewResumeUpdateRequestWithBody constructs an http.Request for the ResumeUpdate method, with any body, and a specified content type
+func NewResumeUpdateRequestWithBody(server string, runID UpdateRunPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/runs/" + pathParam0 + "/resume"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListUpdateStepsRequest constructs an http.Request for the ListUpdateSteps method
+func NewListUpdateStepsRequest(server string, runID UpdateRunPath, params *ListUpdateStepsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/runs/" + pathParam0 + "/steps"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUpdateSettingsRequest constructs an http.Request for the GetUpdateSettings method
+func NewGetUpdateSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/settings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetUpdateSettingsRequest calls the generic SetUpdateSettings builder with application/json body
+func NewSetUpdateSettingsRequest(server string, body SetUpdateSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetUpdateSettingsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetUpdateSettingsRequestWithBody constructs an http.Request for the SetUpdateSettings method, with any body, and a specified content type
+func NewSetUpdateSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/updates/settings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -55916,6 +58252,186 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /storage/profiles/{profileName}/accept (the `AcceptStorageProfile` operationId).
 	AcceptStorageProfileWithResponse(ctx context.Context, profileName string, reqEditors ...RequestEditorFn) (*AcceptStorageProfileResponse, error)
 
+	// GetUpdatesWithResponse Read which version runs, what is available, and what needs attention.
+	//
+	// The overview of the whole installation: the control plane, its updater, how many agents run which version, the active run, and how to recover when the last one failed. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /updates (the `GetUpdates` operationId).
+	GetUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdatesResponse, error)
+
+	// ListUpdateAgentsWithResponse List the version of every agent of the installation and whether it can be updated.
+	//
+	// Covers the agents of every workspace that are not revoked. An entry names the machine and its workspace, and nothing that runs there. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /updates/agents (the `ListUpdateAgents` operationId).
+	ListUpdateAgentsWithResponse(ctx context.Context, params *ListUpdateAgentsParams, reqEditors ...RequestEditorFn) (*ListUpdateAgentsResponse, error)
+
+	// CheckUpdatesWithResponse Look for published releases now.
+	//
+	// Reads the releases of the official repository and verifies the manifest of each new one. Releases that fail the verification are listed as `refused` and can never be installed. Fails with `update_source_unavailable` when the releases cannot be read, and keeps what was known. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/checks (the `CheckUpdates` operationId).
+	CheckUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckUpdatesResponse, error)
+
+	// PreviewUpdateWithBodyWithResponse Show what an update would do, what prevents it, and what can be recovered.
+	//
+	// Changes nothing. The `digest` covers the release, the migrations, the chosen agents, and the recovery that is promised, and `startUpdate` needs it. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/preview (the `PreviewUpdate` operationId).
+	PreviewUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewUpdateResponse, error)
+
+	// PreviewUpdateWithResponse Show what an update would do, what prevents it, and what can be recovered.
+	//
+	// Changes nothing. The `digest` covers the release, the migrations, the chosen agents, and the recovery that is promised, and `startUpdate` needs it. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/preview (the `PreviewUpdate` operationId).
+	PreviewUpdateWithResponse(ctx context.Context, body PreviewUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewUpdateResponse, error)
+
+	// ListUpdateReleasesWithResponse List published releases, the highest version first.
+	//
+	// Lists what the last check found, including releases of other channels and those that were refused. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /updates/releases (the `ListUpdateReleases` operationId).
+	ListUpdateReleasesWithResponse(ctx context.Context, params *ListUpdateReleasesParams, reqEditors ...RequestEditorFn) (*ListUpdateReleasesResponse, error)
+
+	// GetUpdateReleaseWithResponse Read one release with its compatibility, migrations, and artifacts.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /updates/releases/{releaseVersion} (the `GetUpdateRelease` operationId).
+	GetUpdateReleaseWithResponse(ctx context.Context, releaseVersion ReleaseVersion, reqEditors ...RequestEditorFn) (*GetUpdateReleaseResponse, error)
+
+	// ListUpdateRunsWithResponse List past and present update runs, newest first.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /updates/runs (the `ListUpdateRuns` operationId).
+	ListUpdateRunsWithResponse(ctx context.Context, params *ListUpdateRunsParams, reqEditors ...RequestEditorFn) (*ListUpdateRunsResponse, error)
+
+	// StartUpdateWithBodyWithResponse Update the control plane, its agents, or both.
+	//
+	// Starts what was previewed. Fails with `update_plan_changed` when the digest no longer describes the outcome, with `update_blocked` and the blockers while something prevents it, and with `update_active` while another run has not ended. The control plane stops answering for a short time while it is replaced, so read the run again until it answers. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/runs (the `StartUpdate` operationId).
+	StartUpdateWithBodyWithResponse(ctx context.Context, params *StartUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartUpdateResponse, error)
+
+	// StartUpdateWithResponse Update the control plane, its agents, or both.
+	//
+	// Starts what was previewed. Fails with `update_plan_changed` when the digest no longer describes the outcome, with `update_blocked` and the blockers while something prevents it, and with `update_active` while another run has not ended. The control plane stops answering for a short time while it is replaced, so read the run again until it answers. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/runs (the `StartUpdate` operationId).
+	StartUpdateWithResponse(ctx context.Context, params *StartUpdateParams, body StartUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*StartUpdateResponse, error)
+
+	// GetUpdateRunWithResponse Read the progress or outcome of an update run.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /updates/runs/{runId} (the `GetUpdateRun` operationId).
+	GetUpdateRunWithResponse(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*GetUpdateRunResponse, error)
+
+	// ListUpdateResultsWithResponse List the result for each agent of a run, failures first.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /updates/runs/{runId}/agents (the `ListUpdateResults` operationId).
+	ListUpdateResultsWithResponse(ctx context.Context, runID UpdateRunPath, params *ListUpdateResultsParams, reqEditors ...RequestEditorFn) (*ListUpdateResultsResponse, error)
+
+	// CancelUpdateWithResponse End a run without touching what is left.
+	//
+	// A component whose replacement has begun finishes it or is restored first. Components that were updated keep their new version. Fails with `update_ended` when the run has ended. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/runs/{runId}/cancel (the `CancelUpdate` operationId).
+	CancelUpdateWithResponse(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*CancelUpdateResponse, error)
+
+	// PauseUpdateWithResponse Begin no further replacement in a run.
+	//
+	// A component whose replacement has begun finishes it or is restored. Fails with `update_ended` when the run has ended. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/runs/{runId}/pause (the `PauseUpdate` operationId).
+	PauseUpdateWithResponse(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*PauseUpdateResponse, error)
+
+	// ResumeUpdateWithBodyWithResponse Continue a run that somebody paused or that stopped after failures.
+	//
+	// Checks everything that the preview checked again, and fails with `update_blocked` if something prevents the rest. Earlier failures no longer count towards the limit. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/runs/{runId}/resume (the `ResumeUpdate` operationId).
+	ResumeUpdateWithBodyWithResponse(ctx context.Context, runID UpdateRunPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResumeUpdateResponse, error)
+
+	// ResumeUpdateWithResponse Continue a run that somebody paused or that stopped after failures.
+	//
+	// Checks everything that the preview checked again, and fails with `update_blocked` if something prevents the rest. Earlier failures no longer count towards the limit. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /updates/runs/{runId}/resume (the `ResumeUpdate` operationId).
+	ResumeUpdateWithResponse(ctx context.Context, runID UpdateRunPath, body ResumeUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*ResumeUpdateResponse, error)
+
+	// ListUpdateStepsWithResponse List the journal of a run, oldest first.
+	//
+	// Contains the steps that the updaters recorded, including those taken while the control plane was not running. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /updates/runs/{runId}/steps (the `ListUpdateSteps` operationId).
+	ListUpdateStepsWithResponse(ctx context.Context, runID UpdateRunPath, params *ListUpdateStepsParams, reqEditors ...RequestEditorFn) (*ListUpdateStepsResponse, error)
+
+	// GetUpdateSettingsWithResponse Read the release channel, pin, automatic policy, and maintenance windows.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /updates/settings (the `GetUpdateSettings` operationId).
+	GetUpdateSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdateSettingsResponse, error)
+
+	// SetUpdateSettingsWithBodyWithResponse Replace the update settings.
+	//
+	// Names the `revision` that was read and fails with `update_settings_changed` if there is a newer one. A pin to a version below the installed one fails with `downgrade_unsupported`. A run that has begun keeps the settings it began with. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /updates/settings (the `SetUpdateSettings` operationId).
+	SetUpdateSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetUpdateSettingsResponse, error)
+
+	// SetUpdateSettingsWithResponse Replace the update settings.
+	//
+	// Names the `revision` that was read and fails with `update_settings_changed` if there is a newer one. A pin to a version below the installed one fails with `downgrade_unsupported`. A run that has begun keeps the settings it began with. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /updates/settings (the `SetUpdateSettings` operationId).
+	SetUpdateSettingsWithResponse(ctx context.Context, body SetUpdateSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetUpdateSettingsResponse, error)
+
 	// ListUsersWithResponse List the accounts of the installation.
 	//
 	// Requires a signed-in installation administrator.
@@ -62520,6 +65036,774 @@ func (r AcceptStorageProfileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AcceptStorageProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateOverview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUpdatesResponse) GetJSON200() *UpdateOverview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUpdatesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUpdatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUpdatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUpdatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListUpdateAgentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateAgentPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListUpdateAgentsResponse) GetJSON200() *UpdateAgentPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListUpdateAgentsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListUpdateAgentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUpdateAgentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUpdateAgentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListUpdateAgentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateOverview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckUpdatesResponse) GetJSON200() *UpdateOverview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CheckUpdatesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckUpdatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckUpdatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckUpdatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckUpdatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdatePlan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewUpdateResponse) GetJSON200() *UpdatePlan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewUpdateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListUpdateReleasesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateReleasePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListUpdateReleasesResponse) GetJSON200() *UpdateReleasePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListUpdateReleasesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListUpdateReleasesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUpdateReleasesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUpdateReleasesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListUpdateReleasesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUpdateReleaseResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateReleaseDetail
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUpdateReleaseResponse) GetJSON200() *UpdateReleaseDetail {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUpdateReleaseResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUpdateReleaseResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUpdateReleaseResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUpdateReleaseResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUpdateReleaseResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListUpdateRunsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateRunPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListUpdateRunsResponse) GetJSON200() *UpdateRunPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListUpdateRunsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListUpdateRunsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUpdateRunsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUpdateRunsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListUpdateRunsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *UpdateRun
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartUpdateResponse) GetJSON202() *UpdateRun {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StartUpdateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUpdateRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateRun
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUpdateRunResponse) GetJSON200() *UpdateRun {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUpdateRunResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUpdateRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUpdateRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUpdateRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUpdateRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListUpdateResultsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateResultPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListUpdateResultsResponse) GetJSON200() *UpdateResultPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListUpdateResultsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListUpdateResultsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUpdateResultsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUpdateResultsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListUpdateResultsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateRun
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CancelUpdateResponse) GetJSON200() *UpdateRun {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelUpdateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PauseUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateRun
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PauseUpdateResponse) GetJSON200() *UpdateRun {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PauseUpdateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PauseUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PauseUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PauseUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PauseUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ResumeUpdateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateRun
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ResumeUpdateResponse) GetJSON200() *UpdateRun {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ResumeUpdateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ResumeUpdateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResumeUpdateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResumeUpdateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResumeUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListUpdateStepsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateStepPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListUpdateStepsResponse) GetJSON200() *UpdateStepPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListUpdateStepsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListUpdateStepsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUpdateStepsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUpdateStepsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListUpdateStepsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUpdateSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateSettings
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUpdateSettingsResponse) GetJSON200() *UpdateSettings {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUpdateSettingsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUpdateSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUpdateSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUpdateSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUpdateSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetUpdateSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpdateSettings
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetUpdateSettingsResponse) GetJSON200() *UpdateSettings {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetUpdateSettingsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetUpdateSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetUpdateSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetUpdateSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetUpdateSettingsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -81668,6 +84952,306 @@ func (c *ClientWithResponses) AcceptStorageProfileWithResponse(ctx context.Conte
 	return ParseAcceptStorageProfileResponse(rsp)
 }
 
+// GetUpdatesWithResponse Read which version runs, what is available, and what needs attention.
+//
+// The overview of the whole installation: the control plane, its updater, how many agents run which version, the active run, and how to recover when the last one failed. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /updates (the `GetUpdates` operationId).
+func (c *ClientWithResponses) GetUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdatesResponse, error) {
+	rsp, err := c.GetUpdates(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUpdatesResponse(rsp)
+}
+
+// ListUpdateAgentsWithResponse List the version of every agent of the installation and whether it can be updated.
+//
+// Covers the agents of every workspace that are not revoked. An entry names the machine and its workspace, and nothing that runs there. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /updates/agents (the `ListUpdateAgents` operationId).
+func (c *ClientWithResponses) ListUpdateAgentsWithResponse(ctx context.Context, params *ListUpdateAgentsParams, reqEditors ...RequestEditorFn) (*ListUpdateAgentsResponse, error) {
+	rsp, err := c.ListUpdateAgents(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUpdateAgentsResponse(rsp)
+}
+
+// CheckUpdatesWithResponse Look for published releases now.
+//
+// Reads the releases of the official repository and verifies the manifest of each new one. Releases that fail the verification are listed as `refused` and can never be installed. Fails with `update_source_unavailable` when the releases cannot be read, and keeps what was known. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/checks (the `CheckUpdates` operationId).
+func (c *ClientWithResponses) CheckUpdatesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CheckUpdatesResponse, error) {
+	rsp, err := c.CheckUpdates(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckUpdatesResponse(rsp)
+}
+
+// PreviewUpdateWithBodyWithResponse Show what an update would do, what prevents it, and what can be recovered.
+//
+// Changes nothing. The `digest` covers the release, the migrations, the chosen agents, and the recovery that is promised, and `startUpdate` needs it. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/preview (the `PreviewUpdate` operationId).
+func (c *ClientWithResponses) PreviewUpdateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewUpdateResponse, error) {
+	rsp, err := c.PreviewUpdateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewUpdateResponse(rsp)
+}
+
+// PreviewUpdateWithResponse Show what an update would do, what prevents it, and what can be recovered.
+//
+// Changes nothing. The `digest` covers the release, the migrations, the chosen agents, and the recovery that is promised, and `startUpdate` needs it. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/preview (the `PreviewUpdate` operationId).
+func (c *ClientWithResponses) PreviewUpdateWithResponse(ctx context.Context, body PreviewUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewUpdateResponse, error) {
+	rsp, err := c.PreviewUpdate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewUpdateResponse(rsp)
+}
+
+// ListUpdateReleasesWithResponse List published releases, the highest version first.
+//
+// Lists what the last check found, including releases of other channels and those that were refused. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /updates/releases (the `ListUpdateReleases` operationId).
+func (c *ClientWithResponses) ListUpdateReleasesWithResponse(ctx context.Context, params *ListUpdateReleasesParams, reqEditors ...RequestEditorFn) (*ListUpdateReleasesResponse, error) {
+	rsp, err := c.ListUpdateReleases(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUpdateReleasesResponse(rsp)
+}
+
+// GetUpdateReleaseWithResponse Read one release with its compatibility, migrations, and artifacts.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /updates/releases/{releaseVersion} (the `GetUpdateRelease` operationId).
+func (c *ClientWithResponses) GetUpdateReleaseWithResponse(ctx context.Context, releaseVersion ReleaseVersion, reqEditors ...RequestEditorFn) (*GetUpdateReleaseResponse, error) {
+	rsp, err := c.GetUpdateRelease(ctx, releaseVersion, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUpdateReleaseResponse(rsp)
+}
+
+// ListUpdateRunsWithResponse List past and present update runs, newest first.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /updates/runs (the `ListUpdateRuns` operationId).
+func (c *ClientWithResponses) ListUpdateRunsWithResponse(ctx context.Context, params *ListUpdateRunsParams, reqEditors ...RequestEditorFn) (*ListUpdateRunsResponse, error) {
+	rsp, err := c.ListUpdateRuns(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUpdateRunsResponse(rsp)
+}
+
+// StartUpdateWithBodyWithResponse Update the control plane, its agents, or both.
+//
+// Starts what was previewed. Fails with `update_plan_changed` when the digest no longer describes the outcome, with `update_blocked` and the blockers while something prevents it, and with `update_active` while another run has not ended. The control plane stops answering for a short time while it is replaced, so read the run again until it answers. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/runs (the `StartUpdate` operationId).
+func (c *ClientWithResponses) StartUpdateWithBodyWithResponse(ctx context.Context, params *StartUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartUpdateResponse, error) {
+	rsp, err := c.StartUpdateWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartUpdateResponse(rsp)
+}
+
+// StartUpdateWithResponse Update the control plane, its agents, or both.
+//
+// Starts what was previewed. Fails with `update_plan_changed` when the digest no longer describes the outcome, with `update_blocked` and the blockers while something prevents it, and with `update_active` while another run has not ended. The control plane stops answering for a short time while it is replaced, so read the run again until it answers. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/runs (the `StartUpdate` operationId).
+func (c *ClientWithResponses) StartUpdateWithResponse(ctx context.Context, params *StartUpdateParams, body StartUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*StartUpdateResponse, error) {
+	rsp, err := c.StartUpdate(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartUpdateResponse(rsp)
+}
+
+// GetUpdateRunWithResponse Read the progress or outcome of an update run.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /updates/runs/{runId} (the `GetUpdateRun` operationId).
+func (c *ClientWithResponses) GetUpdateRunWithResponse(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*GetUpdateRunResponse, error) {
+	rsp, err := c.GetUpdateRun(ctx, runID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUpdateRunResponse(rsp)
+}
+
+// ListUpdateResultsWithResponse List the result for each agent of a run, failures first.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /updates/runs/{runId}/agents (the `ListUpdateResults` operationId).
+func (c *ClientWithResponses) ListUpdateResultsWithResponse(ctx context.Context, runID UpdateRunPath, params *ListUpdateResultsParams, reqEditors ...RequestEditorFn) (*ListUpdateResultsResponse, error) {
+	rsp, err := c.ListUpdateResults(ctx, runID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUpdateResultsResponse(rsp)
+}
+
+// CancelUpdateWithResponse End a run without touching what is left.
+//
+// A component whose replacement has begun finishes it or is restored first. Components that were updated keep their new version. Fails with `update_ended` when the run has ended. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/runs/{runId}/cancel (the `CancelUpdate` operationId).
+func (c *ClientWithResponses) CancelUpdateWithResponse(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*CancelUpdateResponse, error) {
+	rsp, err := c.CancelUpdate(ctx, runID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelUpdateResponse(rsp)
+}
+
+// PauseUpdateWithResponse Begin no further replacement in a run.
+//
+// A component whose replacement has begun finishes it or is restored. Fails with `update_ended` when the run has ended. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/runs/{runId}/pause (the `PauseUpdate` operationId).
+func (c *ClientWithResponses) PauseUpdateWithResponse(ctx context.Context, runID UpdateRunPath, reqEditors ...RequestEditorFn) (*PauseUpdateResponse, error) {
+	rsp, err := c.PauseUpdate(ctx, runID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePauseUpdateResponse(rsp)
+}
+
+// ResumeUpdateWithBodyWithResponse Continue a run that somebody paused or that stopped after failures.
+//
+// Checks everything that the preview checked again, and fails with `update_blocked` if something prevents the rest. Earlier failures no longer count towards the limit. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/runs/{runId}/resume (the `ResumeUpdate` operationId).
+func (c *ClientWithResponses) ResumeUpdateWithBodyWithResponse(ctx context.Context, runID UpdateRunPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ResumeUpdateResponse, error) {
+	rsp, err := c.ResumeUpdateWithBody(ctx, runID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResumeUpdateResponse(rsp)
+}
+
+// ResumeUpdateWithResponse Continue a run that somebody paused or that stopped after failures.
+//
+// Checks everything that the preview checked again, and fails with `update_blocked` if something prevents the rest. Earlier failures no longer count towards the limit. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /updates/runs/{runId}/resume (the `ResumeUpdate` operationId).
+func (c *ClientWithResponses) ResumeUpdateWithResponse(ctx context.Context, runID UpdateRunPath, body ResumeUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*ResumeUpdateResponse, error) {
+	rsp, err := c.ResumeUpdate(ctx, runID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResumeUpdateResponse(rsp)
+}
+
+// ListUpdateStepsWithResponse List the journal of a run, oldest first.
+//
+// Contains the steps that the updaters recorded, including those taken while the control plane was not running. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /updates/runs/{runId}/steps (the `ListUpdateSteps` operationId).
+func (c *ClientWithResponses) ListUpdateStepsWithResponse(ctx context.Context, runID UpdateRunPath, params *ListUpdateStepsParams, reqEditors ...RequestEditorFn) (*ListUpdateStepsResponse, error) {
+	rsp, err := c.ListUpdateSteps(ctx, runID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUpdateStepsResponse(rsp)
+}
+
+// GetUpdateSettingsWithResponse Read the release channel, pin, automatic policy, and maintenance windows.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /updates/settings (the `GetUpdateSettings` operationId).
+func (c *ClientWithResponses) GetUpdateSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetUpdateSettingsResponse, error) {
+	rsp, err := c.GetUpdateSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUpdateSettingsResponse(rsp)
+}
+
+// SetUpdateSettingsWithBodyWithResponse Replace the update settings.
+//
+// Names the `revision` that was read and fails with `update_settings_changed` if there is a newer one. A pin to a version below the installed one fails with `downgrade_unsupported`. A run that has begun keeps the settings it began with. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /updates/settings (the `SetUpdateSettings` operationId).
+func (c *ClientWithResponses) SetUpdateSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetUpdateSettingsResponse, error) {
+	rsp, err := c.SetUpdateSettingsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetUpdateSettingsResponse(rsp)
+}
+
+// SetUpdateSettingsWithResponse Replace the update settings.
+//
+// Names the `revision` that was read and fails with `update_settings_changed` if there is a newer one. A pin to a version below the installed one fails with `downgrade_unsupported`. A run that has begun keeps the settings it began with. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /updates/settings (the `SetUpdateSettings` operationId).
+func (c *ClientWithResponses) SetUpdateSettingsWithResponse(ctx context.Context, body SetUpdateSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetUpdateSettingsResponse, error) {
+	rsp, err := c.SetUpdateSettings(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetUpdateSettingsResponse(rsp)
+}
+
 // ListUsersWithResponse List the accounts of the installation.
 //
 // Requires a signed-in installation administrator.
@@ -90739,6 +94323,534 @@ func ParseAcceptStorageProfileResponse(rsp *http.Response) (*AcceptStorageProfil
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUpdatesResponse parses an HTTP response from a GetUpdatesWithResponse call
+func ParseGetUpdatesResponse(rsp *http.Response) (*GetUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateOverview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListUpdateAgentsResponse parses an HTTP response from a ListUpdateAgentsWithResponse call
+func ParseListUpdateAgentsResponse(rsp *http.Response) (*ListUpdateAgentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUpdateAgentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateAgentPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckUpdatesResponse parses an HTTP response from a CheckUpdatesWithResponse call
+func ParseCheckUpdatesResponse(rsp *http.Response) (*CheckUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateOverview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewUpdateResponse parses an HTTP response from a PreviewUpdateWithResponse call
+func ParsePreviewUpdateResponse(rsp *http.Response) (*PreviewUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdatePlan
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListUpdateReleasesResponse parses an HTTP response from a ListUpdateReleasesWithResponse call
+func ParseListUpdateReleasesResponse(rsp *http.Response) (*ListUpdateReleasesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUpdateReleasesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateReleasePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUpdateReleaseResponse parses an HTTP response from a GetUpdateReleaseWithResponse call
+func ParseGetUpdateReleaseResponse(rsp *http.Response) (*GetUpdateReleaseResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUpdateReleaseResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateReleaseDetail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListUpdateRunsResponse parses an HTTP response from a ListUpdateRunsWithResponse call
+func ParseListUpdateRunsResponse(rsp *http.Response) (*ListUpdateRunsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUpdateRunsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateRunPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartUpdateResponse parses an HTTP response from a StartUpdateWithResponse call
+func ParseStartUpdateResponse(rsp *http.Response) (*StartUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest UpdateRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUpdateRunResponse parses an HTTP response from a GetUpdateRunWithResponse call
+func ParseGetUpdateRunResponse(rsp *http.Response) (*GetUpdateRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUpdateRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListUpdateResultsResponse parses an HTTP response from a ListUpdateResultsWithResponse call
+func ParseListUpdateResultsResponse(rsp *http.Response) (*ListUpdateResultsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUpdateResultsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateResultPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelUpdateResponse parses an HTTP response from a CancelUpdateWithResponse call
+func ParseCancelUpdateResponse(rsp *http.Response) (*CancelUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePauseUpdateResponse parses an HTTP response from a PauseUpdateWithResponse call
+func ParsePauseUpdateResponse(rsp *http.Response) (*PauseUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PauseUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResumeUpdateResponse parses an HTTP response from a ResumeUpdateWithResponse call
+func ParseResumeUpdateResponse(rsp *http.Response) (*ResumeUpdateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResumeUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListUpdateStepsResponse parses an HTTP response from a ListUpdateStepsWithResponse call
+func ParseListUpdateStepsResponse(rsp *http.Response) (*ListUpdateStepsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUpdateStepsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateStepPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUpdateSettingsResponse parses an HTTP response from a GetUpdateSettingsWithResponse call
+func ParseGetUpdateSettingsResponse(rsp *http.Response) (*GetUpdateSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUpdateSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateSettings
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetUpdateSettingsResponse parses an HTTP response from a SetUpdateSettingsWithResponse call
+func ParseSetUpdateSettingsResponse(rsp *http.Response) (*SetUpdateSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetUpdateSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpdateSettings
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

@@ -3,6 +3,10 @@
 #   openssl rand -base64 32 > master.key && chmod 0444 master.key
 #   RUNTIME_VERSION=... RUNTIME_PUBLIC_URL=https://runtime.example.com \
 #   RUNTIME_DATABASE_PASSWORD=... RUNTIME_SETUP_TOKEN=... docker compose up --detach
+#
+# Keep these variables in a file named .env beside this one. With COMPOSE_PROFILES=updates in it, an updater replaces the
+# server when you ask for a newer release, and COMPOSE_PROFILES=updates,agent,agent-updates covers the agent as well.
+# An updater records what it installed as RUNTIME_SERVER_IMAGE or RUNTIME_AGENT_IMAGE in .env. See +docs/installation.md.
 name: vontask-runtime
 
 services:
@@ -22,7 +26,9 @@ services:
       retries: 20
 
   server:
-    image: ghcr.io/vontask/runtime-server:${RUNTIME_VERSION:?set the release to run}
+    image: ${RUNTIME_SERVER_IMAGE:-ghcr.io/vontask/runtime-server:${RUNTIME_VERSION:?set the release to run}}
+    labels:
+      com.vontask.runtime.updater: ${COMPOSE_PROJECT_NAME}-server
     restart: unless-stopped
     depends_on:
       postgres:
@@ -42,10 +48,13 @@ services:
       # S3-compatible storage lets agents download without passing through this server. See +docs/asset-storage.md.
       # A later change of this location has to be accepted with runtime storage accept.
       RUNTIME_ASSET_DIRECTORY: /var/lib/runtime/assets
+      RUNTIME_UPDATE_DIRECTORY: /var/lib/runtime/updates
     secrets:
       - master-key
     volumes:
       - assets:/var/lib/runtime/assets
+      - server-requests:/var/lib/runtime/updates/requests
+      - server-status:/var/lib/runtime/updates/status:ro
     ports:
       - "127.0.0.1:8080:8080"
     read_only: true
@@ -55,7 +64,9 @@ services:
   # The enrolment token is needed only until the agent has enrolled. Containers create files as users of their own, so
   # the agent runs as root to manage them. The Docker socket already gives it the same power over the machine.
   agent:
-    image: ghcr.io/vontask/runtime-agent:${RUNTIME_VERSION}
+    image: ${RUNTIME_AGENT_IMAGE:-ghcr.io/vontask/runtime-agent:${RUNTIME_VERSION}}
+    labels:
+      com.vontask.runtime.updater: ${COMPOSE_PROJECT_NAME}-agent
     profiles: [agent]
     restart: unless-stopped
     # Readiness checks reach application ports on the host's loopback address.
@@ -68,9 +79,53 @@ services:
       RUNTIME_AGENT_NAME: ${RUNTIME_AGENT_NAME:-local}
       # On the host's network the agent cannot recognise its own container, so it is told where ports are published.
       RUNTIME_PROBE_ADDRESS: 127.0.0.1
+      RUNTIME_UPDATE_DIRECTORY: /var/lib/runtime/updates
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /var/lib/vontask-agent:/var/lib/vontask-agent
+      - agent-requests:/var/lib/runtime/updates/requests
+      - agent-status:/var/lib/runtime/updates/status:ro
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+
+  # An updater accepts only a version from its component and verifies the release itself. It changes only the container
+  # with its label, and the variable of that image in .env, which needs the directory of this file. To update an updater,
+  # raise RUNTIME_VERSION and run docker compose up --detach for its service.
+  server-updater:
+    image: ghcr.io/vontask/runtime-updater:${RUNTIME_VERSION}
+    profiles: [updates]
+    restart: unless-stopped
+    command: [server]
+    environment:
+      RUNTIME_UPDATER_CONTAINER: ${COMPOSE_PROJECT_NAME}-server
+      RUNTIME_UPDATER_SETTINGS: /project/.env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/project
+      - server-updater:/var/lib/runtime/updater
+      - server-requests:/var/lib/runtime/updates/requests
+      - server-status:/var/lib/runtime/updates/status
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+
+  agent-updater:
+    image: ghcr.io/vontask/runtime-updater:${RUNTIME_VERSION}
+    profiles: [agent-updates]
+    restart: unless-stopped
+    command: [agent]
+    environment:
+      RUNTIME_UPDATER_CONTAINER: ${COMPOSE_PROJECT_NAME}-agent
+      RUNTIME_UPDATER_SETTINGS: /project/.env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/project
+      - agent-updater:/var/lib/runtime/updater
+      - agent-requests:/var/lib/runtime/updates/requests
+      - agent-status:/var/lib/runtime/updates/status
+    read_only: true
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     security_opt: ["no-new-privileges:true"]
@@ -80,5 +135,11 @@ secrets:
     file: ${RUNTIME_MASTER_KEY_PATH:-./master.key}
 
 volumes:
+  agent-requests:
+  agent-status:
+  agent-updater:
   assets:
   postgres:
+  server-requests:
+  server-status:
+  server-updater:

@@ -273,7 +273,7 @@ func TestOnlyMarkedRequestsCountAsReading(t *testing.T) {
 
 	expected := []string{
 		"previewAccessBulk", "previewBackupPolicy", "previewBulkOperation", "previewGroupContents",
-		"previewVariableConversion", "scanMirrorHost", "testMirror",
+		"previewUpdate", "previewVariableConversion", "scanMirrorHost", "testMirror",
 	}
 
 	if !slices.Equal(marked, expected) {

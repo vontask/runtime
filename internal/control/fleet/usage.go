@@ -69,7 +69,7 @@ func (handler *Handler) GetInstanceUsage(
 ) {
 	const statement = `
 		SELECT i.application_id, i.environment_id, i.agent_id,
-			coalesce(a.revoked_at IS NULL AND a.protocol = $3 AND a.reported_at > $4, false)
+			coalesce(a.revoked_at IS NULL AND a.protocol = ANY ($3) AND a.reported_at > $4, false)
 		FROM instances i LEFT JOIN agents a ON a.id = i.agent_id
 		WHERE i.workspace_id = $1 AND i.id = $2`
 
@@ -102,7 +102,7 @@ func (handler *Handler) GetInstanceUsage(
 	}
 
 	environment, err := collectOne(
-		ctx, handler.pool, scan, "instance", statement, workspaceID, instanceID, protocol.Version, freshAfter(now),
+		ctx, handler.pool, scan, "instance", statement, workspaceID, instanceID, protocol.Supported(), freshAfter(now),
 	)
 
 	if err != nil {
@@ -397,7 +397,7 @@ func loadUsages(
 	const statement = `
 		SELECT a.id, coalesce(u.source, ''), coalesce(u.measured_at, 'epoch'), u.cpu_millis, u.memory_bytes,
 			u.memory_total, u.disk_bytes, u.disk_total, u.received_rate, u.sent_rate,
-			coalesce(a.protocol = $3 AND a.reported_at > $4, false)
+			coalesce(a.protocol = ANY ($3) AND a.reported_at > $4, false)
 		FROM agents a
 		LEFT JOIN LATERAL (
 			SELECT * FROM usage_points p WHERE p.subject_id = a.id AND p.measured_at > $2
@@ -405,7 +405,7 @@ func loadUsages(
 		) u ON true
 		WHERE a.workspace_id = $1 AND a.revoked_at IS NULL`
 
-	rows, err := source.Query(ctx, statement, workspace, now.Add(-usageRetention), protocol.Version, freshAfter(now))
+	rows, err := source.Query(ctx, statement, workspace, now.Add(-usageRetention), protocol.Supported(), freshAfter(now))
 
 	if err != nil {
 		return nil, fmt.Errorf("read machine usage: %w", err)

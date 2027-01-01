@@ -26,11 +26,13 @@ when an operation changes in a way that breaks clients. After the first stable r
 | CLI or SDK with a server of the same version | Everything works |
 | Older CLI or SDK, newer server | Works unless a version in between lists a breaking change that the client is affected by |
 | Newer CLI or SDK, older server | Existing operations work. New ones return `not_found`, and new request properties are refused |
-| Agent with another version | Works while both sides have the same protocol number |
+| Agent with another version | Works while its protocol number is in the range of the server |
 
 The protocol between agents and servers is not part of the public API. Its integer changes only when one side could
-misinterpret the other. A server accepts exactly its own number and refuses every other with `protocol_unsupported`,
-so that no work is given to an agent that would do something else. Agents of the same protocol can still differ.
+misinterpret the other. A server accepts a range that ends with its own number and refuses every other with
+`protocol_unsupported`, so that no work is given to an agent that would do something else. The range contains only its
+own number at present. Whoever raises the number decides in `internal/protocol` how far back the range reaches, because
+an update needs every agent to be in the range of the new server. Agents of the same protocol can still differ.
 `agent-protocol.md` and `native-execution.md` explain how capabilities and the number of the manifest format keep work
 away from an agent that cannot do it.
 

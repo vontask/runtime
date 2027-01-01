@@ -52,8 +52,13 @@ func Open(ctx context.Context, address string) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-// Migrate applies pending migrations. An advisory lock lets several servers start at once.
+// Migrate applies pending migrations, and refuses a database that a newer version has changed. An advisory lock lets
+// several servers start at once.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) (failure error) {
+	if err := CheckSchema(ctx, pool); err != nil {
+		return err
+	}
+
 	files, err := fs.Sub(migrations, "migrations")
 
 	if err != nil {

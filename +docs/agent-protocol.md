@@ -34,6 +34,7 @@ locally, including archive members, even after the control plane has checked the
 | `POST /agent/v1/claims` | Wait for one operation. Returns `204` when the wait ends without work |
 | `POST /agent/v1/operations/{id}/renewals` | Extend a lease and deliver progress events |
 | `POST /agent/v1/operations/{id}/results` | Record the final result |
+| `POST /agent/v1/updates` | Send the version and the status of the updater, and receive the version to install. Accepted with every protocol number, as [runtime-updates.md](runtime-updates.md#agents) defines |
 | `POST /agent/v1/evidence` | Deliver journalled audit events. Returns the highest sequence committed |
 | `GET /agent/v1/policies` | Read the signed policy bundle for this agent |
 | `POST /agent/v1/observations` | Send live changes, and receive which of them were stored |

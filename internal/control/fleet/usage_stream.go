@@ -217,7 +217,7 @@ func (handler *Handler) usageAccess(
 ) (access.Request, *uuid.UUID, bool, error) {
 	const statement = `
 		SELECT i.application_id, i.environment_id, i.agent_id,
-			coalesce(a.revoked_at IS NULL AND a.protocol = $3 AND a.reported_at > $4, false)
+			coalesce(a.revoked_at IS NULL AND a.protocol = ANY ($3) AND a.reported_at > $4, false)
 		FROM instances i LEFT JOIN agents a ON a.id = i.agent_id
 		WHERE i.workspace_id = $1 AND i.id = $2 AND i.removed_at IS NULL`
 
@@ -233,7 +233,7 @@ func (handler *Handler) usageAccess(
 	}
 
 	environment, err := collectOne(
-		ctx, handler.pool, scan, "instance", statement, workspaceID, instanceID, protocol.Version, freshAfter(now),
+		ctx, handler.pool, scan, "instance", statement, workspaceID, instanceID, protocol.Supported(), freshAfter(now),
 	)
 
 	if err != nil {

@@ -10,6 +10,26 @@ import (
 // Version changes when an older agent or server could misinterpret a message.
 const Version = 3
 
+// Minimum is the oldest version that a server still accepts. Raise it only when every release that an installation can
+// update from already has a newer one.
+const Minimum = 3
+
+// Accepts reports whether this build's server understands an agent.
+func Accepts(version int) bool {
+	return version >= Minimum && version <= Version
+}
+
+// Supported returns every version that Accepts accepts, for a comparison in the database.
+func Supported() []int {
+	versions := make([]int, 0, Version-Minimum+1)
+
+	for version := Minimum; version <= Version; version++ {
+		versions = append(versions, version)
+	}
+
+	return versions
+}
+
 const (
 	// LeaseDuration is how long an attempt remains valid without renewal.
 	LeaseDuration = 30 * time.Second
@@ -38,6 +58,9 @@ const (
 	PathBlobs = "/agent/v1/blobs"
 
 	PathEvidence = "/agent/v1/evidence"
+
+	// PathUpdates is answered whatever version the agent speaks, so that an agent which is too old can still be updated.
+	PathUpdates = "/agent/v1/updates"
 )
 
 // Kind names the work an operation performs.

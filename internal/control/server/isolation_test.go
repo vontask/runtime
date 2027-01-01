@@ -66,9 +66,9 @@ var itemised = []string{
 // was used.
 var (
 	passing = []string{
-		"agent_channels", "audits", "audit_chains", "audit_checkpoints", "audit_positions", "audit_queue",
+		"agent_channels", "agent_updaters", "audits", "audit_chains", "audit_checkpoints", "audit_positions", "audit_queue",
 		"audit_repeats", "audit_seals", "event_horizon", "events", "goose_db_version", "known_browsers",
-		"server_replicas", "sessions", "sign_in_flows", "usage_points", "usage_windows",
+		"server_replicas", "sessions", "sign_in_flows", "update_checks", "usage_points", "usage_windows",
 	}
 
 	usage = []string{"last_used_at", "last_seen_at"}
@@ -234,9 +234,27 @@ func newEstate(t *testing.T) *estate {
 	estate.panels(t, environment)
 	estate.sources(t)
 	estate.intakes(t)
+	estate.updates(t)
 	estate.propose()
 
 	return estate
+}
+
+// updates records a release that was refused and a finished run, which only administrators of the installation see.
+func (estate *estate) updates(t *testing.T) {
+	t.Helper()
+
+	run := uuid.New()
+
+	execute(t, estate.control, `INSERT INTO update_releases (version, channel, published_at, notes_url, refusal)
+		VALUES ('9.9.9', 'stable', now(), 'https://192.0.2.1/hidden', 'hidden refusal')`)
+	execute(t, estate.control, `INSERT INTO update_runs (id, state, selection, from_version, to_version, automatic,
+		snapshot, windowed, batch_size, failure_limit, settle_seconds, reason, author_kind, author_name, started_at,
+		finished_at) VALUES ($1, 'succeeded', 'server', '9.9.8', '9.9.9', false, 'automatic', false, 1, 1, 60,
+		'hidden update', 'system', 'Runtime', now(), now())`, run)
+
+	estate.hide("installation runId", run)
+	estate.values["releaseVersion"] = "9.9.9"
 }
 
 // workflows adds a paused workflow with a failed run, and a schedule on another workflow of its own.
@@ -1203,6 +1221,7 @@ func (estate *estate) example(t *testing.T, endpoint *endpoint, name string, sch
 	known := map[string]string{
 		"email": "stolen@example.com", "url": "https://192.0.2.1/stolen", "issuer": "https://192.0.2.1",
 		"path": "hidden.txt", "currentPassword": "not the password", "hash": strings.Repeat("a", 64),
+		"version": "9.9.9", "timeZone": "UTC",
 	}
 
 	if value, ok := known[name]; ok {

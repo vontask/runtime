@@ -32,6 +32,7 @@ var explanations = map[string]string{
 	"approval_required":    "A policy demands an approval that is missing. The details list what is needed.",
 	"protocol_unsupported": "The agent and the server speak different versions of the protocol. Update the older one.",
 	"scope_archived":       "The application or group is archived. Restore it first.",
+	"update_blocked":       "Something prevents the update of Runtime. The preview lists every blocker.",
 	"scope_cycle":          "The group would contain itself. The details show the path.",
 	"scope_in_use":         "Instances still exist here. Remove them first.",
 

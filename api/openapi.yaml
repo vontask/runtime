@@ -32,6 +32,7 @@ tags:
   - name: templates
   - name: assets
   - name: storage
+  - name: updates
   - name: transfers
   - name: secrets
   - name: releases
@@ -5570,6 +5571,245 @@ paths:
         '200': {description: Audit health, content: {application/json: {schema: {$ref: '#/components/schemas/AuditHealth'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /updates:
+    get:
+      operationId: getUpdates
+      tags: [updates]
+      summary: Read which version runs, what is available, and what needs attention.
+      description: >-
+        The overview of the whole installation: the control plane, its updater, how many agents run which version, the
+        active run, and how to recover when the last one failed. Requires an installation administrator.
+      responses:
+        '200': {description: Overview, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateOverview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/settings:
+    get:
+      operationId: getUpdateSettings
+      tags: [updates]
+      summary: Read the release channel, pin, automatic policy, and maintenance windows.
+      description: Requires an installation administrator.
+      responses:
+        '200': {description: Settings, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateSettings'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setUpdateSettings
+      x-audit: update.settings_changed
+      tags: [updates]
+      summary: Replace the update settings.
+      description: >-
+        Names the `revision` that was read and fails with `update_settings_changed` if there is a newer one. A pin to a
+        version below the installed one fails with `downgrade_unsupported`. A run that has begun keeps the settings it
+        began with. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateSettingsPut'}}}
+      responses:
+        '200': {description: Settings, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateSettings'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/checks:
+    post:
+      operationId: checkUpdates
+      x-audit: update.checked
+      x-rate-limit: expensive
+      tags: [updates]
+      summary: Look for published releases now.
+      description: >-
+        Reads the releases of the official repository and verifies the manifest of each new one. Releases that fail the
+        verification are listed as `refused` and can never be installed. Fails with `update_source_unavailable` when
+        the releases cannot be read, and keeps what was known. Requires an installation administrator.
+      responses:
+        '200': {description: Overview after the check, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateOverview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/releases:
+    get:
+      operationId: listUpdateReleases
+      tags: [updates]
+      summary: List published releases, the highest version first.
+      description: >-
+        Lists what the last check found, including releases of other channels and those that were refused. Requires an
+        installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: channel, in: query, description: 'Only what an installation on this channel is offered: `beta` includes stable releases, and `alpha` every release.', schema: {$ref: '#/components/schemas/UpdateChannel'}}
+      responses:
+        '200': {description: Releases, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateReleasePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/releases/{releaseVersion}:
+    parameters:
+      - $ref: '#/components/parameters/ReleaseVersion'
+    get:
+      operationId: getUpdateRelease
+      tags: [updates]
+      summary: Read one release with its compatibility, migrations, and artifacts.
+      description: Requires an installation administrator.
+      responses:
+        '200': {description: Release, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateReleaseDetail'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/agents:
+    get:
+      operationId: listUpdateAgents
+      tags: [updates]
+      summary: List the version of every agent of the installation and whether it can be updated.
+      description: >-
+        Covers the agents of every workspace that are not revoked. An entry names the machine and its workspace, and
+        nothing that runs there. Requires an installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: workspaceId, in: query, schema: {type: string, format: uuid}}
+        - {name: standing, in: query, schema: {$ref: '#/components/schemas/UpdateStanding'}}
+      responses:
+        '200': {description: Agents, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateAgentPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/preview:
+    post:
+      operationId: previewUpdate
+      x-read-only: true
+      x-audit: update.previewed
+      tags: [updates]
+      summary: Show what an update would do, what prevents it, and what can be recovered.
+      description: >-
+        Changes nothing. The `digest` covers the release, the migrations, the chosen agents, and the recovery that is
+        promised, and `startUpdate` needs it. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdatePreviewRequest'}}}
+      responses:
+        '200': {description: Plan, content: {application/json: {schema: {$ref: '#/components/schemas/UpdatePlan'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/runs:
+    get:
+      operationId: listUpdateRuns
+      tags: [updates]
+      summary: List past and present update runs, newest first.
+      description: Requires an installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/UpdateRunState'}}
+      responses:
+        '200': {description: Runs, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateRunPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: startUpdate
+      x-audit: update.started
+      tags: [updates]
+      summary: Update the control plane, its agents, or both.
+      description: >-
+        Starts what was previewed. Fails with `update_plan_changed` when the digest no longer describes the outcome,
+        with `update_blocked` and the blockers while something prevents it, and with `update_active` while another run
+        has not ended. The control plane stops answering for a short time while it is replaced, so read the run again
+        until it answers. Requires an installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateStart'}}}
+      responses:
+        '202': {description: Accepted, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/runs/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/UpdateRunPath'
+    get:
+      operationId: getUpdateRun
+      tags: [updates]
+      summary: Read the progress or outcome of an update run.
+      description: Requires an installation administrator.
+      responses:
+        '200': {description: Run, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/runs/{runId}/agents:
+    parameters:
+      - $ref: '#/components/parameters/UpdateRunPath'
+    get:
+      operationId: listUpdateResults
+      tags: [updates]
+      summary: List the result for each agent of a run, failures first.
+      description: Requires an installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/UpdateResultState'}}
+      responses:
+        '200': {description: Results, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateResultPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/runs/{runId}/steps:
+    parameters:
+      - $ref: '#/components/parameters/UpdateRunPath'
+    get:
+      operationId: listUpdateSteps
+      tags: [updates]
+      summary: List the journal of a run, oldest first.
+      description: >-
+        Contains the steps that the updaters recorded, including those taken while the control plane was not running.
+        Requires an installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Steps, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateStepPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/runs/{runId}/pause:
+    parameters:
+      - $ref: '#/components/parameters/UpdateRunPath'
+    post:
+      operationId: pauseUpdate
+      x-audit: update.paused
+      tags: [updates]
+      summary: Begin no further replacement in a run.
+      description: >-
+        A component whose replacement has begun finishes it or is restored. Fails with `update_ended` when the run has
+        ended. Requires an installation administrator.
+      responses:
+        '200': {description: Run, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/runs/{runId}/resume:
+    parameters:
+      - $ref: '#/components/parameters/UpdateRunPath'
+    post:
+      operationId: resumeUpdate
+      x-audit: update.resumed
+      tags: [updates]
+      summary: Continue a run that somebody paused or that stopped after failures.
+      description: >-
+        Checks everything that the preview checked again, and fails with `update_blocked` if something prevents the
+        rest. Earlier failures no longer count towards the limit. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UpdateResume'}}}
+      responses:
+        '200': {description: Run, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /updates/runs/{runId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/UpdateRunPath'
+    post:
+      operationId: cancelUpdate
+      x-audit: update.cancelled
+      tags: [updates]
+      summary: End a run without touching what is left.
+      description: >-
+        A component whose replacement has begun finishes it or is restored first. Components that were updated keep
+        their new version. Fails with `update_ended` when the run has ended. Requires an installation administrator.
+      responses:
+        '200': {description: Run, content: {application/json: {schema: {$ref: '#/components/schemas/UpdateRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/discovery/files:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -6896,6 +7136,8 @@ components:
         Only instances of this application or group, including the members that a group includes. Absent means the whole
         workspace.
       schema: {type: string, format: uuid}
+    UpdateRunPath: {name: runId, in: path, required: true, schema: {type: string, format: uuid}}
+    ReleaseVersion: {name: releaseVersion, in: path, required: true, schema: {$ref: '#/components/schemas/ReleaseVersion'}}
     BulkPath: {name: bulkId, in: path, required: true, schema: {type: string, format: uuid}}
     DiscoveryScopeFilter: {name: scopeId, in: query, description: Return what this scope and everything beneath it holds., schema: {type: string, format: uuid}}
     DiscoveryGroupFilter: {name: groupId, in: query, description: 'Return what the group and the groups beneath it hold, included members as well.', schema: {type: string, format: uuid}}
@@ -12604,6 +12846,427 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/WebhookDelivery'}}
         nextCursor: {type: string}
+    ReleaseVersion:
+      type: string
+      description: A semantic version without a leading `v` or build metadata.
+      pattern: '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.(0|[1-9][0-9]*))?$'
+      maxLength: 64
+      example: 0.2.0-alpha.1
+    UpdateChannel:
+      type: string
+      description: >-
+        What an installation is offered. `stable` has versions without a suffix, `beta` adds `-beta` and `-rc`, and
+        `alpha` adds `-alpha`.
+      enum: [stable, beta, alpha]
+      x-enum-varnames: [UpdateChannelStable, UpdateChannelBeta, UpdateChannelAlpha]
+    UpdatePolicy:
+      type: string
+      description: >-
+        What is installed without a request, compared with the installed version. `off` installs nothing, `patch` stays
+        within the same major and minor version, `minor` within the same major version, and `all` takes every release
+        of the channel.
+      enum: ['off', patch, minor, all]
+      x-enum-varnames: [UpdateOff, UpdatePatch, UpdateMinor, UpdateAll]
+    UpdateComponent:
+      type: string
+      enum: [server, agent]
+      x-enum-varnames: [UpdateComponentServer, UpdateComponentAgent]
+    UpdateSelection:
+      type: string
+      description: >-
+        `all`, the default, updates the control plane and then every agent. `server` leaves the agents for later.
+        `agents` brings agents to the version of the control plane.
+      enum: [all, server, agents]
+      x-enum-varnames: [UpdateSelectAll, UpdateSelectServer, UpdateSelectAgents]
+    UpdateSnapshot:
+      type: string
+      description: >-
+        How the database can be recovered when migrations run. `automatic`, the default, copies the database on its own
+        server after the control plane has stopped, and returns to that copy if the update fails. `external` relies on
+        a backup that the caller vouches for, and nothing is restored automatically once a migration has begun.
+      enum: [automatic, external]
+      x-enum-varnames: [UpdateSnapshotAutomatic, UpdateSnapshotExternal]
+      x-manual-values: [external]
+    UpdateWeekday: {type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]}
+    UpdateWindow:
+      type: object
+      required: [days, start, durationMinutes]
+      properties:
+        days: {type: array, minItems: 1, maxItems: 7, uniqueItems: true, items: {$ref: '#/components/schemas/UpdateWeekday'}}
+        start:
+          type: string
+          description: Local time in the time zone of the settings.
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: '03:00'
+        durationMinutes: {type: integer, minimum: 15, maximum: 1440, description: A window can last past midnight.}
+    UpdatePin:
+      type: object
+      required: [version, untilChannelRelease]
+      properties:
+        version: {$ref: '#/components/schemas/ReleaseVersion'}
+        untilChannelRelease:
+          type: boolean
+          description: >-
+            Ends the pin as soon as the channel has a release above the pinned version. This allows a pre-release while
+            `stable` has none yet, and follows `stable` afterwards.
+    UpdateSettings:
+      type: object
+      x-bounded: At most 14 maintenance windows.
+      required: [revision, channel, automatic, timeZone, windows, batchSize, failureLimit, settleSeconds, snapshotDays]
+      properties:
+        revision: {type: integer, format: int64}
+        channel: {$ref: '#/components/schemas/UpdateChannel'}
+        automatic: {$ref: '#/components/schemas/UpdatePolicy'}
+        pin: {$ref: '#/components/schemas/UpdatePin'}
+        timeZone: {type: string, description: An IANA time zone., example: Australia/Sydney}
+        windows:
+          type: array
+          description: When automatic runs may begin a replacement. Without a window they may at any time.
+          items: {$ref: '#/components/schemas/UpdateWindow'}
+        batchSize: {type: integer, description: The most agents that are replaced at the same time.}
+        failureLimit: {type: integer, description: Failed agents after which a run stops. One that was restored counts as failed.}
+        settleSeconds: {type: integer, description: How long a batch has to stay healthy before the next one begins.}
+        snapshotDays: {type: integer, description: Days to keep the copy of the database after a successful update.}
+        nextWindowAt: {type: string, format: date-time, description: When the next window opens. Absent while one is open or none is set.}
+        changedBy: {$ref: '#/components/schemas/Actor'}
+        changedAt: {type: string, format: date-time}
+    UpdateSettingsPut:
+      type: object
+      required: [revision, channel, automatic, timeZone, windows]
+      properties:
+        revision: {type: integer, format: int64, minimum: 0}
+        channel: {$ref: '#/components/schemas/UpdateChannel'}
+        automatic: {$ref: '#/components/schemas/UpdatePolicy'}
+        pin: {$ref: '#/components/schemas/UpdatePin'}
+        timeZone: {type: string, minLength: 1, maxLength: 100, example: Australia/Sydney}
+        windows: {type: array, maxItems: 14, items: {$ref: '#/components/schemas/UpdateWindow'}}
+        batchSize: {type: integer, minimum: 1, maximum: 100, default: 1}
+        failureLimit: {type: integer, minimum: 1, maximum: 1000, default: 1}
+        settleSeconds: {type: integer, minimum: 0, maximum: 3600, default: 60}
+        snapshotDays: {type: integer, minimum: 1, maximum: 90, default: 7}
+    UpdateNotice:
+      type: object
+      description: A reason that prevents an update, or something to know before it.
+      required: [code, message]
+      properties:
+        code: {type: string, description: 'Stable, for example `updater_missing`, `agents_incompatible`, or `source_too_old`.'}
+        message: {type: string}
+        count: {type: integer, description: How many agents it concerns.}
+    UpdateInstruction:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string}
+        command: {type: string, description: A command for the machine of the component. It never contains a secret.}
+    UpdateRemedy:
+      type: object
+      description: What became of a component whose update failed, and what a person has to do.
+      required: [automatic, message, instructions]
+      properties:
+        automatic: {type: boolean, description: Whether the updater restored the previous version by itself.}
+        message: {type: string}
+        instructions:
+          type: array
+          description: Steps in order. Empty when nothing is left to do.
+          items: {$ref: '#/components/schemas/UpdateInstruction'}
+    Updater:
+      type: object
+      description: The separate program that replaces a component.
+      required: [state]
+      properties:
+        state:
+          type: string
+          description: '`missing` when the component was installed without one, and `silent` when it has stopped reporting.'
+          enum: [ready, busy, silent, missing]
+          x-enum-varnames: [UpdaterReady, UpdaterBusy, UpdaterSilent, UpdaterMissing]
+        kind:
+          type: string
+          description: Whether it replaces a container or a program.
+          enum: [docker, process]
+          x-enum-varnames: [UpdaterDocker, UpdaterProcess]
+        version: {type: string}
+        reportedAt: {type: string, format: date-time}
+    UpdateVersionCount:
+      type: object
+      required: [version, agents]
+      properties:
+        version: {type: string}
+        agents: {type: integer}
+    UpdateAgentSummary:
+      type: object
+      required: [total, current, behind, ahead, unknown, incompatible, offline, unmanaged, versions]
+      properties:
+        total: {type: integer, description: Agents that are not revoked.}
+        current: {type: integer, description: Agents with the version of the control plane.}
+        behind: {type: integer}
+        ahead: {type: integer}
+        unknown: {type: integer, description: Agents that have never reported a version or run a development build.}
+        incompatible: {type: integer, description: Agents whose protocol the control plane does not accept.}
+        offline: {type: integer}
+        unmanaged: {type: integer, description: Agents without a working updater. They have to be updated by hand.}
+        versions: {type: array, description: 'The 20 most common versions, most common first.', items: {$ref: '#/components/schemas/UpdateVersionCount'}}
+    UpdateRelease:
+      type: object
+      required: [version, channel, state, publishedAt]
+      properties:
+        version: {$ref: '#/components/schemas/ReleaseVersion'}
+        channel: {$ref: '#/components/schemas/UpdateChannel'}
+        state:
+          type: string
+          description: >-
+            `applicable` when the installation can move to it directly, `installed`, `older`, `blocked` when it needs an
+            intermediate version or newer agents first, and `refused` when it failed verification.
+          enum: [applicable, installed, older, blocked, refused]
+          x-enum-varnames: [UpdateReleaseApplicable, UpdateReleaseInstalled, UpdateReleaseOlder, UpdateReleaseBlocked, UpdateReleaseRefused]
+        reason: {$ref: '#/components/schemas/UpdateNotice'}
+        publishedAt: {type: string, format: date-time}
+        notesUrl: {type: string, description: The release notes in the official repository.}
+    UpdateReleasePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/UpdateRelease'}}
+        nextCursor: {type: string}
+    UpdateArtifact:
+      type: object
+      required: [kind, name, digest]
+      properties:
+        kind: {type: string, enum: [archive, image], x-enum-varnames: [UpdateArtifactArchive, UpdateArtifactImage]}
+        name: {type: string, example: ghcr.io/vontask/runtime-server}
+        platform: {type: string, example: linux/amd64, description: Absent for an image that covers several.}
+        digest:
+          type: string
+          pattern: '^sha256:[0-9a-f]{64}$'
+          example: sha256:0000000000000000000000000000000000000000000000000000000000000000
+        sizeBytes: {type: integer, format: int64}
+    UpdateSignature:
+      type: object
+      description: The identity that the verified signature proves.
+      required: [repository, workflow, commit, verifiedAt]
+      properties:
+        repository: {type: string, example: vontask/runtime}
+        workflow: {type: string, example: .github/workflows/release.yml}
+        commit: {type: string}
+        verifiedAt: {type: string, format: date-time}
+    UpdateReleaseDetail:
+      type: object
+      x-bounded: The artifacts of one release.
+      required: [release, artifacts]
+      properties:
+        release: {$ref: '#/components/schemas/UpdateRelease'}
+        protocolMinimum: {type: integer, description: The oldest agent protocol that its server accepts.}
+        protocolMaximum: {type: integer}
+        minimumSource: {$ref: '#/components/schemas/ReleaseVersion'}
+        migrationLevel: {type: integer, format: int64, description: The highest migration that the release contains.}
+        pendingMigrations: {type: integer, description: Migrations that the update would run here.}
+        signature: {$ref: '#/components/schemas/UpdateSignature'}
+        artifacts: {type: array, description: Empty for a refused release., items: {$ref: '#/components/schemas/UpdateArtifact'}}
+    UpdateStanding:
+      type: string
+      description: The version of an agent compared with that of the control plane.
+      enum: [current, behind, ahead, unknown]
+      x-enum-varnames: [UpdateStandingCurrent, UpdateStandingBehind, UpdateStandingAhead, UpdateStandingUnknown]
+    UpdateStage:
+      type: string
+      description: >-
+        Where a run or a replacement is. `committed` is the point after which the new version stays. Before it, the
+        previous version returns by itself, except after migrations with an `external` backup.
+      enum: [waiting, verifying, staging, draining, stopping, snapshot, migrating, checking, committed, restoring, agents, ended]
+      x-enum-varnames: [UpdateStageWaiting, UpdateStageVerifying, UpdateStageStaging, UpdateStageDraining, UpdateStageStopping, UpdateStageSnapshot, UpdateStageMigrating, UpdateStageChecking, UpdateStageCommitted, UpdateStageRestoring, UpdateStageAgents, UpdateStageEnded]
+    UpdateResultState:
+      type: string
+      description: '`restored` means that the update failed and the previous version runs again.'
+      enum: [pending, running, succeeded, restored, failed, skipped, cancelled]
+      x-enum-varnames: [UpdateResultPending, UpdateResultRunning, UpdateResultSucceeded, UpdateResultRestored, UpdateResultFailed, UpdateResultSkipped, UpdateResultCancelled]
+    UpdateResult:
+      type: object
+      required: [component, state, toVersion]
+      properties:
+        component: {$ref: '#/components/schemas/UpdateComponent'}
+        agentId: {type: string, format: uuid}
+        name: {type: string, description: The name of the agent.}
+        workspaceId: {type: string, format: uuid}
+        runId: {type: string, format: uuid}
+        state: {$ref: '#/components/schemas/UpdateResultState'}
+        stage: {$ref: '#/components/schemas/UpdateStage'}
+        fromVersion: {type: string}
+        toVersion: {type: string}
+        code: {type: string}
+        message: {type: string}
+        remedy: {$ref: '#/components/schemas/UpdateRemedy'}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    UpdateResultPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/UpdateResult'}}
+        nextCursor: {type: string}
+    UpdateAgent:
+      type: object
+      required: [agentId, name, workspaceId, workspaceName, state, standing, updater]
+      properties:
+        agentId: {type: string, format: uuid}
+        name: {type: string}
+        workspaceId: {type: string, format: uuid}
+        workspaceName: {type: string}
+        state: {$ref: '#/components/schemas/AgentState'}
+        standing: {$ref: '#/components/schemas/UpdateStanding'}
+        version: {type: string}
+        protocol: {type: integer}
+        platform: {type: string}
+        updater: {$ref: '#/components/schemas/Updater'}
+        lastResult: {$ref: '#/components/schemas/UpdateResult'}
+    UpdateAgentPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/UpdateAgent'}}
+        nextCursor: {type: string}
+    UpdatePreviewRequest:
+      type: object
+      properties:
+        version:
+          allOf: [{$ref: '#/components/schemas/ReleaseVersion'}]
+          description: The default is the available release, or the version of the control plane when only agents are selected.
+        selection: {$ref: '#/components/schemas/UpdateSelection'}
+        workspaceId: {type: string, format: uuid, description: Only agents of this workspace.}
+        agentIds: {type: array, minItems: 1, maxItems: 1000, uniqueItems: true, description: Only these agents., items: {type: string, format: uuid}}
+        snapshot: {$ref: '#/components/schemas/UpdateSnapshot'}
+    UpdateAssurance:
+      type: object
+      required: [stage, automatic, message]
+      properties:
+        stage: {$ref: '#/components/schemas/UpdateStage'}
+        automatic: {type: boolean, description: Whether a failure here is recovered without a person.}
+        message: {type: string}
+    UpdatePlan:
+      type: object
+      x-bounded: One assurance for each stage, and one notice for each kind of problem.
+      required: [digest, fromVersion, toVersion, selection, snapshot, serverChanges, agents, skippedAgents, batches, pendingMigrations, blockers, warnings, assurances]
+      properties:
+        digest: {type: string, pattern: '^[0-9a-f]{64}$'}
+        fromVersion: {type: string}
+        toVersion: {$ref: '#/components/schemas/ReleaseVersion'}
+        selection: {$ref: '#/components/schemas/UpdateSelection'}
+        snapshot: {$ref: '#/components/schemas/UpdateSnapshot'}
+        serverChanges: {type: boolean, description: Whether the control plane is replaced and stops answering for a short time.}
+        agents: {type: integer, description: Agents that would be replaced.}
+        skippedAgents: {type: integer, description: 'Chosen agents that are left out, because they are current, offline, or have no updater.'}
+        batches: {type: integer}
+        pendingMigrations: {type: integer}
+        databaseBytes: {type: integer, format: int64, description: 'Space that the copy of the database needs, when one is taken.'}
+        blockers: {type: array, description: The update cannot start until this list is empty., items: {$ref: '#/components/schemas/UpdateNotice'}}
+        warnings: {type: array, items: {$ref: '#/components/schemas/UpdateNotice'}}
+        assurances: {type: array, description: Which failures are recovered automatically and which need a person., items: {$ref: '#/components/schemas/UpdateAssurance'}}
+    UpdateStart:
+      type: object
+      required: [version, digest]
+      properties:
+        version: {$ref: '#/components/schemas/ReleaseVersion'}
+        digest: {type: string, pattern: '^[0-9a-f]{64}$', description: The digest of the preview with the same choices.}
+        selection: {$ref: '#/components/schemas/UpdateSelection'}
+        workspaceId: {type: string, format: uuid}
+        agentIds: {type: array, minItems: 1, maxItems: 1000, uniqueItems: true, items: {type: string, format: uuid}}
+        snapshot: {$ref: '#/components/schemas/UpdateSnapshot'}
+        timing:
+          type: string
+          description: '`window` waits for the next maintenance window.'
+          enum: [now, window]
+          x-enum-varnames: [UpdateTimingNow, UpdateTimingWindow]
+          default: now
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    UpdateResume:
+      type: object
+      properties:
+        retryFailed: {type: boolean, default: false, description: Try the agents that failed or were restored again.}
+    UpdateRunState:
+      type: string
+      description: '`stopped` means that failures ended the progress and somebody has to resume or cancel the run.'
+      enum: [waiting, running, paused, stopped, succeeded, failed, cancelled]
+      x-enum-varnames: [UpdateRunWaiting, UpdateRunRunning, UpdateRunPaused, UpdateRunStopped, UpdateRunSucceeded, UpdateRunFailed, UpdateRunCancelled]
+    UpdateResultCounts:
+      type: object
+      required: [total, pending, running, succeeded, restored, failed, skipped, cancelled]
+      properties:
+        total: {type: integer}
+        pending: {type: integer}
+        running: {type: integer}
+        succeeded: {type: integer}
+        restored: {type: integer}
+        failed: {type: integer}
+        skipped: {type: integer}
+        cancelled: {type: integer}
+    UpdateRun:
+      type: object
+      required: [id, state, stage, selection, fromVersion, toVersion, automatic, snapshot, batchSize, failureLimit, agents, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        state: {$ref: '#/components/schemas/UpdateRunState'}
+        stage: {$ref: '#/components/schemas/UpdateStage'}
+        selection: {$ref: '#/components/schemas/UpdateSelection'}
+        fromVersion: {type: string}
+        toVersion: {$ref: '#/components/schemas/ReleaseVersion'}
+        automatic: {type: boolean, description: Whether the automatic policy started it.}
+        snapshot: {$ref: '#/components/schemas/UpdateSnapshot'}
+        batchSize: {type: integer}
+        failureLimit: {type: integer}
+        server: {$ref: '#/components/schemas/UpdateResult'}
+        agents: {$ref: '#/components/schemas/UpdateResultCounts'}
+        code: {type: string, description: Why the run stopped or failed.}
+        message: {type: string}
+        remedy: {$ref: '#/components/schemas/UpdateRemedy'}
+        reason: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        startsAt: {type: string, format: date-time, description: When a waiting run may begin.}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    UpdateRunPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/UpdateRun'}}
+        nextCursor: {type: string}
+    UpdateStep:
+      type: object
+      required: [id, component, stage, outcome, message, at]
+      properties:
+        id: {type: string}
+        component: {$ref: '#/components/schemas/UpdateComponent'}
+        agentId: {type: string, format: uuid}
+        stage: {$ref: '#/components/schemas/UpdateStage'}
+        outcome: {type: string, enum: [started, succeeded, failed], x-enum-varnames: [UpdateStepStarted, UpdateStepSucceeded, UpdateStepFailed]}
+        code: {type: string}
+        message: {type: string}
+        at: {type: string, format: date-time}
+    UpdateStepPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/UpdateStep'}}
+        nextCursor: {type: string}
+    UpdateOverview:
+      type: object
+      x-bounded: One notice for each kind of problem.
+      required: [version, development, channel, updater, agents, notices]
+      properties:
+        version: {type: string, description: The version of the server that answers.}
+        development: {type: boolean, description: Whether it is a build that no release contains. Such a build is never updated.}
+        installedChannel:
+          allOf: [{$ref: '#/components/schemas/UpdateChannel'}]
+          description: The channel of the installed version. Absent for a development build.
+        channel: {$ref: '#/components/schemas/UpdateChannel'}
+        pin: {$ref: '#/components/schemas/UpdatePin'}
+        updater: {$ref: '#/components/schemas/Updater'}
+        available: {$ref: '#/components/schemas/UpdateRelease'}
+        agents: {$ref: '#/components/schemas/UpdateAgentSummary'}
+        activeRun: {$ref: '#/components/schemas/UpdateRun'}
+        lastRun: {$ref: '#/components/schemas/UpdateRun'}
+        nextAutomaticAt: {type: string, format: date-time, description: When the available release will be installed without a request.}
+        checkedAt: {type: string, format: date-time, description: The last successful check. Absent before the first.}
+        checkFailure: {$ref: '#/components/schemas/UpdateNotice'}
+        notices: {type: array, items: {$ref: '#/components/schemas/UpdateNotice'}}
     MasterKeyUsage:
       type: object
       required: [secretVersions, credentials, signInSecrets, auditChains]

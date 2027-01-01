@@ -2,6 +2,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,6 +21,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/vontask/runtime/internal/asset"
+	"github.com/vontask/runtime/internal/build"
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
@@ -56,6 +59,7 @@ import (
 	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/templates"
 	"github.com/vontask/runtime/internal/control/transfers"
+	"github.com/vontask/runtime/internal/control/updates"
 	"github.com/vontask/runtime/internal/control/webhooks"
 	"github.com/vontask/runtime/internal/control/workflows"
 	"github.com/vontask/runtime/internal/control/workspace"
@@ -89,6 +93,11 @@ type Server struct {
 	exchange *sessions.Exchange
 
 	sftp *sftp.Server
+
+	// trial is used only by Run, and trying is true while an updater has not accepted this version.
+	trial *trial
+
+	trying atomic.Bool
 }
 
 // New wires every domain. It starts nothing.
@@ -213,6 +222,12 @@ func New(
 
 	mandates.Register(inventories)
 
+	software := updates.NewHandler(pool, updates.Options{
+		Version: cmp.Or(settings.Updates.Version, build.Version()), Source: settings.Updates.Source,
+		Verifier: settings.Updates.Verifier, Mailbox: settings.Mailbox, Discard: database.RecoveryFor(pool).Discard,
+		Interval: settings.Updates.Interval, Logger: logger,
+	})
+
 	reached := settings.Origin
 
 	if settings.Agents != nil {
@@ -254,6 +269,7 @@ func New(
 		Deliveries: func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error {
 			return live.ServeSecrets(w, r, agent, workspace)
 		},
+		Updates:     software.ServeAgent,
 		Obligations: governance.ResolveObligations,
 		Settling:    settings.Settling,
 		Permits: func(ctx context.Context, tx pgx.Tx, operation uuid.UUID) (protocol.Permit, error) {
@@ -348,6 +364,7 @@ func New(
 		registriesHandler:   shelves,
 		templatesHandler:    templateHandler,
 		storageHandler:      storage.NewHandler(depot),
+		updatesHandler:      software,
 		catalogueHandler:    catalogue,
 		sessionsHandler:     sessionHandler,
 		transfersHandler:    carrier,
@@ -424,7 +441,7 @@ func New(
 	loops := []func(context.Context){
 		hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, agents.RunLive, content.Run, prune,
 		exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run, archives.Run,
-		panelImports.Run, copies.Run, live.Run, inventories.Run,
+		panelImports.Run, copies.Run, live.Run, inventories.Run, software.Run,
 	}
 
 	var gateway *sftp.Server
@@ -442,15 +459,21 @@ func New(
 		loops = append(loops, gateway.Run)
 	}
 
-	return &Server{
-		handler:  locate(settings.Proxies, observe(logger, requests, heaviest(settings.Transfers), router)),
+	composed := &Server{
 		logger:   logger,
 		registry: registry,
 		exchange: exchange,
 		sftp:     gateway,
 		loops:    loops,
 		closing:  closing,
-	}, nil
+		trial:    newTrial(pool, depot, ring, settings.Mailbox),
+	}
+
+	composed.handler = locate(
+		settings.Proxies, observe(logger, requests, heaviest(settings.Transfers), composed.guard(router)),
+	)
+
+	return composed, nil
 }
 
 // SFTPAddress returns the SFTP listener address while one is configured and bound, or an empty string.
@@ -493,13 +516,16 @@ func (server *Server) Close() {
 	})
 }
 
-// Run serves the listener until the context ends, then drains requests and stops the background loops.
+// Run serves the listener until the context ends, then drains requests and stops the background loops. During a trial it
+// refuses requests and starts nothing else.
 func (server *Server) Run(ctx context.Context, listener net.Listener) error {
 	background, cancel := context.WithCancel(context.WithoutCancel(ctx))
 
-	wait := server.Start(background)
+	server.trying.Store(true)
 
-	defer wait()
+	wait := func() {}
+
+	defer func() { wait() }()
 
 	defer cancel()
 
@@ -520,6 +546,20 @@ func (server *Server) Run(ctx context.Context, listener net.Listener) error {
 	go func() {
 		served <- transport.Serve(listener)
 	}()
+
+	if err := server.trial.hold(ctx); err != nil && ctx.Err() == nil {
+		return errors.Join(err, transport.Close())
+	}
+
+	if ctx.Err() == nil {
+		server.trying.Store(false)
+
+		wait = server.Start(background)
+
+		if err := server.trial.confirm(ctx); err != nil {
+			server.logger.Warn("The updater could not be told that this version works.", "error", err)
+		}
+	}
 
 	select {
 	case err := <-served:

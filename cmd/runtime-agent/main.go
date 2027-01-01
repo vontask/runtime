@@ -20,6 +20,7 @@ import (
 	"github.com/vontask/runtime/internal/agent"
 	"github.com/vontask/runtime/internal/build"
 	"github.com/vontask/runtime/internal/resolve"
+	"github.com/vontask/runtime/internal/update"
 )
 
 const usage = `Usage: runtime-agent <command> [flags]
@@ -127,7 +128,11 @@ func run(arguments []string) error {
 	// A second signal ends the process at once. The journal makes that safe.
 	context.AfterFunc(ctx, stop)
 
-	return process.Run(ctx)
+	supervised, release := update.Supervise(ctx)
+
+	defer release()
+
+	return process.Run(supervised)
 }
 
 // choice is what parse returns for the providers.
@@ -144,6 +149,7 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 		Token:      lookup("RUNTIME_ENROLMENT_TOKEN"),
 		Build:      build.Version(),
 		Substitute: resolve.Substitute,
+		Mailbox:    update.NewMailbox(lookup(update.DirectoryVariable)),
 	}
 
 	flags := flag.NewFlagSet("runtime-agent run", flag.ContinueOnError)

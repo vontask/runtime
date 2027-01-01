@@ -45,6 +45,7 @@ import {ImportPage} from "@/features/templates/import-page";
 import {ListPage} from "@/features/templates/list-page";
 import {TemplatePage} from "@/features/templates/template-page";
 import {TransfersPage} from "@/features/transfers/transfers-page";
+import {RunPage} from "@/features/updates/run-page";
 import {WorkflowPage, WorkflowRunPage} from "@/features/workflows/workflow-page";
 import {WorkflowsPage} from "@/features/workflows/workflows-page";
 import {buttonClass} from "@/ui/button";
@@ -248,6 +249,7 @@ const pages = [
     createRoute({getParentRoute, path: "/access/$view", component: AccessPage}),
     createRoute({getParentRoute, path: "/settings", component: SettingsPage}),
     createRoute({getParentRoute, path: "/settings/$section", component: SettingsPage}),
+    createRoute({getParentRoute, path: "/updates/$runId", component: RunPage}),
 ] as const;
 
 export const router = createRouter({

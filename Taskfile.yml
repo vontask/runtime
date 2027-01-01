@@ -31,6 +31,7 @@ tasks:
       - pnpm -C web build
       - go build -trimpath -o bin/runtime-server{{.EXE}} ./cmd/runtime-server
       - go build -trimpath -o bin/runtime-agent{{.EXE}} ./cmd/runtime-agent
+      - go build -trimpath -o bin/runtime-updater{{.EXE}} ./cmd/runtime-updater
       - go build -trimpath -o bin/runtime{{.EXE}} ./cmd/runtime
 
   test:

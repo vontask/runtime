@@ -77,7 +77,7 @@ func describeMetrics(position int) string {
 		SELECT i.id AS instance_id, i.name AS instance_name, i.application_id, i.environment_id, d.name, d.unit, d.kind,
 			d.interval_seconds, r.value, r.rate, r.measured_at, r.problem,
 			CASE WHEN r.value IS NULL THEN 'missing'
-				WHEN r.agent_id = i.agent_id AND a.revoked_at IS NULL AND a.protocol = ` + strconv.Itoa(protocol.Version) + `
+				WHEN r.agent_id = i.agent_id AND a.revoked_at IS NULL AND ` + protocolCondition() + `
 					AND a.reported_at > ` + after + `::timestamptz
 					AND r.problem IS DISTINCT FROM '` + protocol.ProblemStopped + `'
 					AND r.measured_at > ` + now + `::timestamptz

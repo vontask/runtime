@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -239,6 +240,17 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"panel", "imports", "apply", id, "--scope", id, "--env", id},
 		{"panel", "imports", "execute", id},
 		{"panel", "imports", "retry", id},
+		{"update", "status"}, {"update", "check"}, {"update", "releases", "--channel", "beta"}, {"update", "release", "1.2.3"},
+		{"update", "agents", "--standing", "behind", "--only-workspace"},
+		{"update", "preview", "--version", "1.2.3", "--only", "agents", "--agent", id, "--snapshot", "external"},
+		{"update", "start", "--yes", "--in-window", "--reason", "test"},
+		{"update", "start", "--version", "1.2.3", "--digest", strings.Repeat("0", 64), "--only-workspace"},
+		{"update", "run", "list", "--state", "failed"}, {"update", "run", "get", id}, {"update", "run", "agents", id},
+		{"update", "run", "steps", id}, {"update", "pause", id}, {"update", "resume", id, "--retry-failed"},
+		{"update", "cancel", id}, {"update", "settings", "get"},
+		{"update", "settings", "set", "--channel", "beta", "--automatic", "minor", "--pin", "1.2.3",
+			"--until-channel-release", "--time-zone", "Australia/Sydney", "--window", "saturday,sunday@03:00/2h", "--window",
+			"daily@01:00/30m", "--batch", "2", "--failure-limit", "3", "--settle-seconds", "0", "--snapshot-days", "3"},
 		{"storage", "list"}, {"storage", "check"}, {"storage", "check", "assets"}, {"storage", "accept", "assets"},
 		{"registry", "list"}, {"registry", "delete", "registry.example.com:5000"},
 		{"registry", "set", "registry.example.com", "--username", "deploy"},
@@ -314,6 +326,23 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 
 		if result := run.exec(arguments...); result.code != 0 {
 			test.Errorf("%v exited %d: %s", arguments, result.code, result.errors)
+		}
+	}
+
+	// Whoever updates a remote installation may have nothing but this client, so no operation may be missing.
+	used := map[string]bool{}
+
+	for _, received := range stub.calls {
+		used[received.route.Operation.OperationID] = true
+	}
+
+	document, _ := contract()
+
+	for path, item := range document.Paths.Map() {
+		for method, operation := range item.Operations() {
+			if slices.Contains(operation.Tags, "updates") && !used[operation.OperationID] {
+				test.Errorf("no command uses %s %s", method, path)
+			}
 		}
 	}
 }

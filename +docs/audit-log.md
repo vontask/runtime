@@ -29,7 +29,9 @@ and the number of scopes covered. Requesting a search for unmanaged files, and i
 them, is recorded for each application and environment. A preview of a conversion between plaintext and secrets is
 recorded, and its publication once for each variable, as `sensitive-values.md` defines. A credential that somebody keeps
 in configuration is recorded as `credential.allowed`, and one in an asset as `asset.credentials_allowed`, with the path
-and key. Ordinary reads are not.
+and key. Changed update settings, checks for releases, and the start, pause, resumption, cancellation, and end of an
+update are recorded in the installation's log as `update.*`, and the result for an agent as `agent.update_finished` in
+the log of its workspace. Ordinary reads are not.
 
 A record contains the time, actor, action, resource, scope, environment, outcome and code, request correlation ID,
 relevant revision, release, or operation, and the policy versions that decided it. It names secrets and versions, never

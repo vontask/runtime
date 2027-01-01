@@ -78,6 +78,15 @@ func (handler *Handler) serveSecrets(w http.ResponseWriter, r *http.Request, cal
 	return handler.deliveries(w, r, caller.id, caller.workspace)
 }
 
+// serveUpdates is the one exchange that an agent with an unsupported protocol still has, because it ends that state.
+func (handler *Handler) serveUpdates(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {
+	if handler.updates == nil {
+		return fault.Missing("endpoint")
+	}
+
+	return handler.updates(w, r, caller.id, caller.workspace)
+}
+
 func (handler *Handler) serveTransfers(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {
 	if handler.transfers == nil {
 		return fault.Missing("endpoint")
