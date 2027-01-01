@@ -8027,7 +8027,10 @@ type Event struct {
 
 // ExtensionActiveTheme defines model for ExtensionActiveTheme.
 type ExtensionActiveTheme struct {
-	CSS        *string            `json:"css,omitempty"`
+	CSS *string `json:"css,omitempty"`
+
+	// CSSURL The validated stylesheet at the package's immutable address, when it has one.
+	CSSURL     *string            `json:"cssUrl,omitempty"`
 	Dark       map[string]string  `json:"dark"`
 	Digest     string             `json:"digest"`
 	Light      map[string]string  `json:"light"`
@@ -8046,6 +8049,12 @@ type ExtensionBlocker struct {
 	Field      *string                `json:"field,omitempty"`
 	Message    string                 `json:"message"`
 	Uses       *[]ExtensionVersionUse `json:"uses,omitempty"`
+}
+
+// ExtensionCSSProblem defines model for ExtensionCSSProblem.
+type ExtensionCSSProblem struct {
+	Line    int    `json:"line"`
+	Message string `json:"message"`
 }
 
 // ExtensionCompatibility defines model for ExtensionCompatibility.
@@ -8160,7 +8169,9 @@ type ExtensionPackagePage struct {
 
 // ExtensionPackageVersion defines model for ExtensionPackageVersion.
 type ExtensionPackageVersion struct {
-	CreatedAt time.Time `json:"createdAt"`
+	// Compatibility Whether this server accepts the version's runtime range.
+	Compatibility *ExtensionCompatibility `json:"compatibility,omitempty"`
+	CreatedAt     time.Time               `json:"createdAt"`
 
 	// CreatedBy Who performed an action. The name is the one recorded at the time.
 	CreatedBy     *Actor                       `json:"createdBy,omitempty"`
@@ -8327,6 +8338,9 @@ type ExtensionTheme struct {
 	// CSS Validated CSS with package references rewritten to the package path.
 	CSS *string `json:"css,omitempty"`
 
+	// CSSURL The validated stylesheet at the package's immutable address, when it has one.
+	CSSURL *string `json:"cssUrl,omitempty"`
+
 	// Custom Whether this version belongs to local/custom-theme.
 	Custom      bool              `json:"custom"`
 	Dark        map[string]string `json:"dark"`
@@ -8368,6 +8382,14 @@ type ExtensionThemeTokens struct {
 	Light map[string]string `json:"light"`
 }
 
+// ExtensionThemeValidation defines model for ExtensionThemeValidation.
+type ExtensionThemeValidation struct {
+	// CSS Rewritten CSS that a preview may use, present when the CSS is valid.
+	CSS      *string               `json:"css,omitempty"`
+	Problems []ExtensionCSSProblem `json:"problems"`
+	Valid    bool                  `json:"valid"`
+}
+
 // ExtensionVersionUse defines model for ExtensionVersionUse.
 type ExtensionVersionUse struct {
 	Detail *string             `json:"detail,omitempty"`
@@ -8376,6 +8398,9 @@ type ExtensionVersionUse struct {
 	// Kind Such as `activation`, `dependency`, or `active_theme`.
 	Kind string `json:"kind"`
 	Name string `json:"name"`
+
+	// Version The package version this use refers to, when known.
+	Version *string `json:"version,omitempty"`
 }
 
 // FileChange The result of a change to live files. Every change needs `file.write` and is audited with its paths before the agent receives it. A change to a file that the active release owns fails with `path_managed` unless the request sets `managed`. That also needs `config.write`, fails with `approval_required` where a policy demands an approval, and is reported as drift until a deployment replaces it. A change waits up to 5 seconds for a running deployment and then fails with `instance_busy`.
@@ -16141,6 +16166,9 @@ type SetExtensionStateJSONRequestBody = ExtensionStatePut
 // CreateCustomThemeJSONRequestBody defines body for CreateCustomTheme for application/json ContentType.
 type CreateCustomThemeJSONRequestBody = ExtensionCustomTheme
 
+// ValidateCustomThemeJSONRequestBody defines body for ValidateCustomTheme for application/json ContentType.
+type ValidateCustomThemeJSONRequestBody = ExtensionCustomTheme
+
 // ActivateExtensionThemeJSONRequestBody defines body for ActivateExtensionTheme for application/json ContentType.
 type ActivateExtensionThemeJSONRequestBody = ExtensionThemeActivate
 
@@ -17027,6 +17055,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
 	CreateCustomTheme(ctx context.Context, body CreateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ValidateCustomThemeWithBody Validate custom theme CSS without saving it.
+	//
+	// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+	ValidateCustomThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ValidateCustomTheme Validate custom theme CSS without saving it.
+	//
+	// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+	ValidateCustomTheme(ctx context.Context, body ValidateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ActivateExtensionThemeWithBody Make one installed theme version active for the installation.
 	//
@@ -22189,6 +22235,44 @@ func (c *Client) CreateCustomThemeWithBody(ctx context.Context, contentType stri
 // Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
 func (c *Client) CreateCustomTheme(ctx context.Context, body CreateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateCustomThemeRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ValidateCustomThemeWithBody Validate custom theme CSS without saving it.
+//
+// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+func (c *Client) ValidateCustomThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewValidateCustomThemeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ValidateCustomTheme Validate custom theme CSS without saving it.
+//
+// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+func (c *Client) ValidateCustomTheme(ctx context.Context, body ValidateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewValidateCustomThemeRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -34126,6 +34210,46 @@ func NewCreateCustomThemeRequestWithBody(server string, contentType string, body
 	}
 
 	operationPath := "/extensions/themes/custom"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewValidateCustomThemeRequest calls the generic ValidateCustomTheme builder with application/json body
+func NewValidateCustomThemeRequest(server string, body ValidateCustomThemeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewValidateCustomThemeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewValidateCustomThemeRequestWithBody constructs an http.Request for the ValidateCustomTheme method, with any body, and a specified content type
+func NewValidateCustomThemeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/extensions/themes/validate"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -60274,6 +60398,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /extensions/themes/custom (the `CreateCustomTheme` operationId).
 	CreateCustomThemeWithResponse(ctx context.Context, body CreateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateCustomThemeResponse, error)
 
+	// ValidateCustomThemeWithBodyWithResponse Validate custom theme CSS without saving it.
+	//
+	// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+	ValidateCustomThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ValidateCustomThemeResponse, error)
+
+	// ValidateCustomThemeWithResponse Validate custom theme CSS without saving it.
+	//
+	// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+	ValidateCustomThemeWithResponse(ctx context.Context, body ValidateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*ValidateCustomThemeResponse, error)
+
 	// ActivateExtensionThemeWithBodyWithResponse Make one installed theme version active for the installation.
 	//
 	// Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
@@ -66851,6 +66993,54 @@ func (r CreateCustomThemeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateCustomThemeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ValidateCustomThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionThemeValidation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ValidateCustomThemeResponse) GetJSON200() *ExtensionThemeValidation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ValidateCustomThemeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ValidateCustomThemeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ValidateCustomThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ValidateCustomThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ValidateCustomThemeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -88130,6 +88320,36 @@ func (c *ClientWithResponses) CreateCustomThemeWithResponse(ctx context.Context,
 	return ParseCreateCustomThemeResponse(rsp)
 }
 
+// ValidateCustomThemeWithBodyWithResponse Validate custom theme CSS without saving it.
+//
+// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+func (c *ClientWithResponses) ValidateCustomThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ValidateCustomThemeResponse, error) {
+	rsp, err := c.ValidateCustomThemeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseValidateCustomThemeResponse(rsp)
+}
+
+// ValidateCustomThemeWithResponse Validate custom theme CSS without saving it.
+//
+// Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /extensions/themes/validate (the `ValidateCustomTheme` operationId).
+func (c *ClientWithResponses) ValidateCustomThemeWithResponse(ctx context.Context, body ValidateCustomThemeJSONRequestBody, reqEditors ...RequestEditorFn) (*ValidateCustomThemeResponse, error) {
+	rsp, err := c.ValidateCustomTheme(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseValidateCustomThemeResponse(rsp)
+}
+
 // ActivateExtensionThemeWithBodyWithResponse Make one installed theme version active for the installation.
 //
 // Experimental. Names the `revision` that was read and fails with `extension_state_changed` if the installation settings changed meanwhile. Requires an installation administrator.
@@ -97750,6 +97970,39 @@ func ParseCreateCustomThemeResponse(rsp *http.Response) (*CreateCustomThemeRespo
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseValidateCustomThemeResponse parses an HTTP response from a ValidateCustomThemeWithResponse call
+func ParseValidateCustomThemeResponse(rsp *http.Response) (*ValidateCustomThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ValidateCustomThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionThemeValidation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

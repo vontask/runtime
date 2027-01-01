@@ -270,7 +270,14 @@ administrator. A preview applies only in the previewing person's browser and exp
 unless they activate it. Editing custom CSS in the dashboard creates an immutable version of the generated package
 `local/custom-theme` from the previous styles and tokens, and any installed theme can be exported as a `.vrpkg`. The
 dashboard reads the public `GET /api/v1/extensions/theme/active` response and applies the theme without server-side
-page templates.
+page templates. The active theme and every listed theme carry `cssUrl`, the immutable `/extensions/<digest>/<path>`
+address of the theme's validated stylesheet, which the dashboard loads as a link after the product stylesheet; theme
+tokens are applied in a root style sheet so a configured branding accent, which is inline on the root, still wins.
+
+`POST /extensions/themes/validate` runs the same CSS checks as creation on unsaved editor CSS and returns the rewritten
+CSS for a preview or line-numbered problems. It changes nothing. Because a non-GET operation must name an audit action,
+it records `theme.validation_requested` with only the validity, problem count and input size, never the stylesheet
+text; a preview that keeps failing validation is still only an administrator reading their own draft.
 
 Safe mode works through every entry point without depending on a theme to render recovery controls:
 
@@ -371,6 +378,7 @@ administration requires `access.Principal.Administrator`; its audit records have
 | `POST /extensions/themes/{versionId}/activate` | Administrator | `theme.activated` | installation |
 | `DELETE /extensions/themes/active` | Administrator | `theme.deactivated` | installation |
 | `POST /extensions/themes/custom` | Administrator | `theme.customised` | installation |
+| `POST /extensions/themes/validate` | Administrator | `theme.validation_requested` | installation |
 | `GET /extensions/themes/{versionId}/export` | Administrator | none | installation |
 | `GET /extensions/theme/active` | public | none | installation |
 | `GET /extensions/state` | Administrator | none | installation |

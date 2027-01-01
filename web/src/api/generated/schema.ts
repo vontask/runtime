@@ -6475,6 +6475,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/extensions/themes/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate custom theme CSS without saving it.
+         * @description Experimental. Checks the CSS with the same rules and line reporting as creation and returns the rewritten CSS that a preview may use. Changes no stored theme. Each request writes an audit record with only the outcome and the number of problems, never the stylesheet text. Requires an installation administrator.
+         */
+        post: operations["validateCustomTheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/extensions/themes/{versionId}/activate": {
         parameters: {
             query?: never;
@@ -16015,6 +16035,8 @@ export interface components {
             state: components["schemas"]["ExtensionPackageVersionState"];
             signature: components["schemas"]["ExtensionSignatureInfo"];
             manifest?: components["schemas"]["ExtensionManifest"];
+            /** @description Whether this server accepts the version's runtime range. */
+            compatibility?: components["schemas"]["ExtensionCompatibility"];
             createdBy?: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;
@@ -16025,6 +16047,8 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name: string;
+            /** @description The package version this use refers to, when known. */
+            version?: string;
             detail?: string;
         };
         ExtensionPackage: {
@@ -16155,6 +16179,8 @@ export interface components {
             };
             /** @description Validated CSS with package references rewritten to the package path. */
             css?: string;
+            /** @description The validated stylesheet at the package's immutable address, when it has one. */
+            cssUrl?: string;
             /** @description The CSS as it was packaged or written. */
             sourceCss?: string;
             previewUrl?: string;
@@ -16200,7 +16226,19 @@ export interface components {
                 [key: string]: string;
             };
             css?: string;
+            /** @description The validated stylesheet at the package's immutable address, when it has one. */
+            cssUrl?: string;
             previewUrl?: string;
+        };
+        ExtensionCSSProblem: {
+            line: number;
+            message: string;
+        };
+        ExtensionThemeValidation: {
+            valid: boolean;
+            /** @description Rewritten CSS that a preview may use, present when the CSS is valid. */
+            css?: string;
+            problems: components["schemas"]["ExtensionCSSProblem"][];
         };
         ExtensionState: {
             /** @description The stored installation setting. */
@@ -26356,6 +26394,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtensionState"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    validateCustomTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionCustomTheme"];
+            };
+        };
+        responses: {
+            /** @description Validation result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionThemeValidation"];
                 };
             };
             default: components["responses"]["Error"];

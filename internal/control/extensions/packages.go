@@ -1183,11 +1183,13 @@ func (handler *Handler) loadVersion(
 	kind := generated.ExtensionKind(manifest.Kind)
 	managed := managedManifest(&manifest)
 	createdBy := generated.Actor{Kind: generated.ActorKind(authorKind), ID: authorID, Name: authorName}
+	compatibility, _ := handler.compatibility(&manifest)
 
 	return generated.ExtensionPackageVersion{
 		VersionID: id, PackageID: packageID, Version: version, Kind: kind, Digest: digest, SizeBytes: sizeBytes,
 		ExpandedBytes: expanded, FileCount: fileCount, State: generated.ExtensionPackageVersionState(state),
-		Signature: signatureInfo, Manifest: &managed, CreatedBy: &createdBy, CreatedAt: createdAt,
+		Signature: signatureInfo, Manifest: &managed, Compatibility: &compatibility, CreatedBy: &createdBy,
+		CreatedAt: createdAt,
 	}, nil
 }
 
@@ -1283,7 +1285,8 @@ func (handler *Handler) collectUses(
 
 	if active {
 		uses = append(uses, generated.ExtensionVersionUse{
-			Kind: "active_theme", ID: &versionID, Name: name, Detail: new("The active theme cannot be removed."),
+			Kind: "active_theme", ID: &versionID, Name: name, Version: new(version),
+			Detail: new("The active theme cannot be removed."),
 		})
 	}
 
@@ -1313,7 +1316,8 @@ func (handler *Handler) collectUses(
 		}
 
 		uses = append(uses, generated.ExtensionVersionUse{
-			Kind: "activation", ID: &id, Name: state, Detail: new("Workspace " + workspace.String()),
+			Kind: "activation", ID: &id, Name: state, Version: new(version),
+			Detail: new("Workspace " + workspace.String()),
 		})
 	}
 
