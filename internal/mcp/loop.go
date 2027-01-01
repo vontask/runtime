@@ -10,8 +10,8 @@ import (
 )
 
 type driftInput struct {
-	View      string   `json:"view" jsonschema:"changes, targets, or events"`
-	Change    string   `json:"change,omitempty" jsonschema:"change ID: the change with its content, or its events"`
+	View      string   `json:"view" jsonschema:"changes, credentials of one change, targets, or events"`
+	Change    string   `json:"change,omitempty" jsonschema:"change ID: the change with its content, its credentials, or its events"`
 	States    []string `json:"states,omitempty" jsonschema:"only changes in these states, such as held, conflict, or proposed"`
 	Path      string   `json:"path,omitempty" jsonschema:"only changes whose path has this text"`
 	Workspace string   `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
@@ -30,11 +30,26 @@ type settleInput struct {
 	Workspace string   `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 }
 
+type keepInput struct {
+	Change      string   `json:"change" jsonschema:"ID of a live change"`
+	Digest      string   `json:"digest" jsonschema:"digest from the view credentials, so that newer content is refused"`
+	Key         []string `json:"key" jsonschema:"key exactly as listed, empty for a whole file"`
+	Decision    string   `json:"decision" jsonschema:"adopt stores the live value as a secret, map uses an existing one"`
+	Action      string   `json:"action" jsonschema:"publish at once, or propose for review"`
+	Reason      string   `json:"reason" jsonschema:"why, for the audit log"`
+	Secret      string   `json:"secret,omitempty" jsonschema:"for map: secret name or ID"`
+	Name        string   `json:"name,omitempty" jsonschema:"name of the new secret, or of the variable to map"`
+	Scope       string   `json:"scope,omitempty" jsonschema:"for adopt: the application or a scope above it that holds the secret"`
+	Environment string   `json:"environment,omitempty" jsonschema:"for adopt with scope: only this environment"`
+	Workspace   string   `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
+}
+
 func (link *bridge) drift() {
 	register(link, "read_live_changes",
 		"List live edits of managed files and what Loop did with them, the state of Loop for each application, or its "+
-			"history. With a change ID and the view changes, show its patch, conflicts, and content.",
-		reads, choices[driftInput](map[string][]string{"view": {"changes", "targets", "events"}}),
+			"history. With a change ID, the view changes shows its patch, conflicts, and content, and the view "+
+			"credentials shows what can be decided about credentials that stayed on the machine. Their values are never shown.",
+		reads, choices[driftInput](map[string][]string{"view": {"changes", "credentials", "targets", "events"}}),
 		bounded(link, link.readChanges))
 
 	register(link, "decide_live_changes",
@@ -43,6 +58,16 @@ func (link *bridge) drift() {
 		replaces, choices[settleInput](map[string][]string{
 			"action": {"publish", "propose", "restore", "keep", "retry"},
 		}), bounded(link, link.decideChanges))
+
+	register(link, "decide_live_credential",
+		"Replace one credential in a live change with a reference to a secret, as the owner of your token. Adopt "+
+			"stores the live value as a new secret. Map refers to an existing secret, whose value replaces the live "+
+			"one with the next deployment if they differ. No value is shown or taken. Only decide when the user asked "+
+			"you to, and say what happens to the live value first.",
+		replaces, choices[keepInput](map[string][]string{
+			"decision": {string(client.CredentialAdopt), string(client.CredentialMap)},
+			"action":   {string(client.CredentialPublish), string(client.CredentialPropose)},
+		}), bounded(link, link.decideCredential))
 }
 
 func (link *bridge) readChanges(ctx context.Context, input driftInput) (report, error) {
@@ -88,6 +113,16 @@ func (link *bridge) readChanges(ctx context.Context, input driftInput) (report, 
 
 	if input.View == "changes" && change != nil {
 		result.Record, err = record(link.api.GetLoopChange(ctx, space, *change))
+
+		return result, err
+	}
+
+	if input.View == "credentials" {
+		if change == nil {
+			return result, invalid("The view credentials needs a change ID.")
+		}
+
+		result.Record, err = record(link.api.ListLoopCredentials(ctx, space, *change))
 
 		return result, err
 	}
@@ -159,6 +194,80 @@ func (link *bridge) decideChanges(ctx context.Context, input settleInput) (repor
 
 	result.Record, err = record(link.api.DecideLoopChanges(ctx, space, body))
 	result.Next = "Each item says whether it was accepted. A refused one has a code and a message."
+
+	return result, err
+}
+
+func (link *bridge) decideCredential(ctx context.Context, input keepInput) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+
+	// The schema allows nothing else. Exceptions and rotations of a secret in use belong to a person.
+	if input.Decision != string(client.CredentialAdopt) && input.Decision != string(client.CredentialMap) {
+		return result, invalid("Only adopt and map can be decided here.")
+	}
+
+	space, err := link.workspace(ctx, input.Workspace)
+
+	if err != nil {
+		return result, err
+	}
+
+	found, err := identifier("change", input.Change)
+
+	if err != nil {
+		return result, err
+	}
+
+	item := client.LoopCredentialItem{
+		ChangeID: found, Digest: input.Digest, Key: append([]string{}, input.Key...),
+		Decision: client.LoopCredentialChoice(input.Decision),
+	}
+
+	if input.Name != "" {
+		item.Name = &input.Name
+	}
+
+	if input.Secret != "" {
+		secret, err := link.vault(ctx, space, input.Secret)
+
+		if err != nil {
+			return result, err
+		}
+
+		item.SecretID = &secret
+	}
+
+	if input.Scope != "" {
+		scope, err := link.scope(ctx, space, input.Scope)
+
+		if err != nil {
+			return result, err
+		}
+
+		item.Place = &client.LoopPlace{ScopeID: scope}
+	}
+
+	if input.Environment != "" {
+		if item.Place == nil {
+			return result, invalid("An environment needs a scope.")
+		}
+
+		stage, err := link.environment(ctx, space, input.Environment)
+
+		if err != nil {
+			return result, err
+		}
+
+		item.Place.EnvironmentID = &stage
+	}
+
+	result.Record, err = record(link.api.DecideLoopCredentials(ctx, space, client.LoopCredentialDecision{
+		Action: client.LoopCredentialAction(input.Action), Reason: input.Reason,
+		Items: []client.LoopCredentialItem{item},
+	}))
+
+	result.Next = "A decision that is waiting continues by itself once the agent has answered. Read the view " +
+		"credentials of the change for its result. A refused one has a code and a message."
 
 	return result, err
 }

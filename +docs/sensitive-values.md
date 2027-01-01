@@ -11,6 +11,7 @@ Encrypted secrets, templates, and variables remain the only mechanism that holds
 - [Detection policies](#detection-policies) - **Mandatory:** Inherited rules, mappings, and exceptions.
 - [Content that people enter](#content-that-people-enter) - **Mandatory:** Drafts, imports, uploads, and variables.
 - [Adopting credentials](#adopting-credentials) - **Mandatory:** The policy, the protected path, names, and scope.
+- [Decisions about one credential](#decisions-about-one-credential) - **Mandatory:** What a person may decide, and when.
 - [Conversion](#conversion) - **Mandatory:** Variables into secrets and back, one at a time or in bulk.
 - [Limits](#limits) - **Mandatory:** What detection cannot promise.
 
@@ -124,8 +125,7 @@ What stays excluded by default is state: the files in which a database stores it
 The `credentials` setting of a `loop` policy decides what happens to credentials that Loop finds:
 
 - `protect`, the default, withholds each one with the reason `credential`. All other changes of the file continue. A
-  person handles it in configuration, for example by creating the secret and the reference. Decisions that adopt, map,
-  or except a withheld credential directly are not built yet.
+  person [decides about it](#decisions-about-one-credential).
 - `adopt` lets Loop turn them into secrets without a person. Whoever creates or changes such a policy needs
   `secret.write` at its place. The policy must be limited to an environment or one instance, as for `adopt` in
   discovery.
@@ -137,7 +137,8 @@ sends them to `/agent/v1/secrets` only if its rule allows it, the file still mat
 While a value is awaited, its change is `pending` with the reason `credential_requested`. An agent that has not answered
 after one minute delays nothing further: the change continues without the credential, which stays withheld. A later
 answer is still used. The server accepts an answer only from the agent that holds the instance in the same placement,
-for a change that is still current, and while policy still adopts. Repeating an answer has no effect.
+for a change that is still current, and while policy still adopts or a person's decision waits for the value. Repeating
+an answer has no effect.
 
 - **Structured files.** The value becomes a secret and a variable that refers to it. The patch or file receives
   `${name}`, and other text that looks like a reference is escaped. The file becomes a template if it was none. A value
@@ -169,6 +170,61 @@ for a change that is still current, and while policy still adopts. Repeating an 
 
 Instances are compared after the values have been received, inside the vault. Different values for one key are a
 `conflict` that names the key and nothing more. In a `proposal` reviewers see that a secret was added or replaced.
+
+## Decisions about one credential
+
+`GET /loop/changes/{loopChangeId}/credentials` lists the credentials of a live change that stayed on the machine, with
+the decisions that its state leaves open, the default name and place, and the latest decision about each.
+`POST /loop/credentials/decisions` decides up to 200 of them, on any number of changes, and answers each item by itself.
+
+| Decision | Effect | Needs, besides what publishing or proposing needs |
+| --- | --- | --- |
+| `adopt` | The live value becomes a new secret with a variable, by the rules for adoption above. Name and place can be chosen | `secret.write` at the chosen place |
+| `map` | The configuration refers to an existing secret that reaches the application | `secret.use` for that secret |
+| `rotate` | The live value becomes the next version of the secret to which the key already refers | `secret.write` at the secret, and the right to change the variable |
+| `except` | A detection rule states that exactly this path and key are `ordinary` | `policy.manage` and `secret.declassify` at the chosen place |
+
+A place is the application or a scope above it, with the environment of the change or with none.
+
+**One content.** Each item repeats the digest of the change that the person saw. A decision is refused with
+`content_changed` once the file differs, and with `change_closed` once the change is settled or superseded. Repeating a
+decision returns its stored result while that still holds and does nothing twice. `adopt`, `map`, and `rotate` are
+refused while Loop is suspended.
+
+**Waiting.** `adopt` and `rotate` are stored as `waiting` and put a request for exactly this value into the policy
+bundle of the instance, which marks it as `decided`. That entitles the agent to answer although its rule protects
+credentials. All other conditions stay the same. Once the value has arrived, Runtime carries out the decision as its
+author and repeats every check: the digest, the placement of the instance, the author's account or token, and each
+permission. A decision that fails then, or has no answer after 15 minutes, becomes `refused` with a code. An author
+cannot finish through a decision what they may no longer do directly.
+
+**The rest of the file.** Other edits in the same file become part of the same revision or proposal. Credentials that
+nobody has decided about stay on the machine, and the change remains open for them. If another key conflicts with the
+source, that conflict has to be settled first. Decisions of one request for the same application and environment become
+one revision. Instances with different credentials in one file are refused with `instances_diverge`.
+
+**Mapping reveals nothing.** The value of the chosen secret replaces the live one with the next deployment. The agent is
+not asked for the live value, and the secret is not opened. Runtime says that the two may differ and never whether they
+do, because the answer would confirm a guess. A secret that does not exist, is out of reach, or may not be used by the
+caller gives the same `not_found`.
+
+**Shared secrets.** A rotation reaches every variable that refers to the secret without a fixed version. The list names
+those uses, counts the ones that the caller may not read, and returns a `confirmation` that depends on all of them. The
+decision fails with `confirmation_required` unless it repeats the current one, and the check runs again when the value
+has arrived. Whether the live value equals the present version is not reported.
+
+**Exceptions.** The rule joins the detection policy of the chosen place, or a new one. It follows the rules for any
+policy edit, including administrative approvals, and can also be proposed. An exception is refused with
+`mandatory_policy` or `exception_overridden` if a rule above it would still mark the key, and with `policy_full` if the
+policy holds no further rule. Nothing else suppresses a finding, so whoever removes the rule protects the value again.
+
+A credential whose key cannot be told apart from the rest of the file has the code `credential_inseparable` and can only
+be excepted, or handled in configuration. The agent delivers only what its own detection finds at the requested key.
+These decisions exist for live changes of managed files. A discovered file with credentials still needs the secret and
+the reference to be created by hand.
+
+Audit records of `loop.credential_decided` and `loop.credential_refused` name the path, the key, the decision, the
+secret or policy, and the reason. Neither they nor errors, events, and lists say anything about a value.
 
 ## Conversion
 

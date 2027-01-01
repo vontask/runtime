@@ -607,8 +607,9 @@ func (app *journey) verify(stream *journal) {
 	fmt.Fprint(app.journals["client"], stream.text())
 }
 
-// search looks for every private value in everything a person or a log collector could read.
-func (app *journey) search() {
+// search looks for every private value in everything a person or a log collector could read. Further values are private
+// in addition to those that every test uses.
+func (app *journey) search(further ...string) {
 	t := app.t
 
 	t.Helper()
@@ -636,7 +637,13 @@ func (app *journey) search() {
 	app.must("", "effective", "show", application, "--env", environment)
 	app.run("", "effective", "content", application, "index.txt", "--env", environment)
 
-	app.examine(nil)
+	planted := make(map[string]string, len(further))
+
+	for index, value := range further {
+		planted[fmt.Sprintf("further value %d", index+1)] = value
+	}
+
+	app.examine(planted)
 }
 
 // examine looks for private values in the database, the journals, and the evidence of every agent. The planted ones are

@@ -77,7 +77,7 @@ func (handler *Handler) acceptSecret(
 		WHERE g.id = $1 AND g.workspace_id = $2`
 
 	const confirm = `
-		SELECT g.answered_at IS NOT NULL, c.path FROM secret_stages g
+		SELECT g.answered_at IS NOT NULL, c.path, ` + chosenStage + ` FROM secret_stages g
 		JOIN loop_changes c ON c.id = g.change_id
 		JOIN instances i ON i.id = c.instance_id
 		WHERE g.id = $1 AND g.workspace_id = $2 AND i.id = $3 AND i.agent_id = $4 AND i.removed_at IS NULL
@@ -111,11 +111,11 @@ func (handler *Handler) acceptSecret(
 		return err
 	}
 
-	var answered bool
+	var answered, chosen bool
 	var path string
 
 	row := tx.QueryRow(ctx, confirm, stage, workspace, instance, agent, delivery.Placement)
-	err = row.Scan(&answered, &path)
+	err = row.Scan(&answered, &path, &chosen)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fault.Missing("request")
@@ -136,7 +136,7 @@ func (handler *Handler) acceptSecret(
 		return err
 	}
 
-	if rule := chooseRule(policies[place], path); !rule.adopts() {
+	if rule := chooseRule(policies[place], path); !chosen && !rule.adopts() {
 		return fault.Missing("request")
 	}
 

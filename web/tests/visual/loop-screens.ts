@@ -142,8 +142,48 @@ export const LOOP_SCREENS: readonly Screen[] = [
         path: changePath(loop.guarded),
         overrides: LOOPED,
         act: async (page: Page): Promise<void> => {
-            await page.getByRole("button", {name: "Not a credential: session.salt"}).click();
-            await page.getByLabel("Reason").fill("The salt is public.");
+            await page.getByRole("button", {name: "Not a credential: notify.webhook"}).click();
+            await page.getByLabel("Reason").fill("The address belongs to a public test channel.");
+        },
+    },
+    {
+        name: "loop-credential-adopt",
+        path: changePath(loop.guarded),
+        overrides: LOOPED,
+        act: async (page: Page): Promise<void> => {
+            await page.getByRole("button", {name: "Store as secret: notify.webhook"}).click();
+            await page.getByLabel("Reason").fill("The bridge reports to a new channel.");
+        },
+    },
+    {
+        name: "loop-credential-refused",
+        path: changePath(loop.guarded),
+        overrides: LOOPED,
+        act: async (page: Page): Promise<void> => {
+            await page.getByRole("button", {name: "Store all 2 as secrets"}).click();
+            await page.getByLabel("Reason").fill("The bridge moved to another database.");
+            await page.getByRole("dialog").getByRole("button", {name: "Store as secret"}).click();
+            await expect(page.getByText("Look at it again.")).toBeVisible();
+        },
+    },
+    {
+        name: "loop-credential-map",
+        path: changePath(loop.guarded),
+        overrides: LOOPED,
+        act: async (page: Page): Promise<void> => {
+            await page.getByRole("button", {name: "Use existing secret: database.password"}).click();
+            await page.getByLabel("Secret", {exact: true}).selectOption({index: 1});
+            await page.getByLabel("Reason").fill("The bridge shares the database of the application.");
+        },
+    },
+    {
+        name: "loop-credential-rotate",
+        path: changePath(loop.secretive),
+        overrides: LOOPED,
+        act: async (page: Page): Promise<void> => {
+            await page.getByRole("button", {name: "Update the secret: auth.signing-key"}).click();
+            await page.getByRole("checkbox", {name: /all of these places/}).check({force: true});
+            await page.getByLabel("Reason").fill("The key was replaced after the audit.");
         },
     },
     {name: "loop-change-withheld", path: changePath(loop.secretive), overrides: LOOPED},

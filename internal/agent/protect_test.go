@@ -226,6 +226,28 @@ func TestWantedSecretIsDelivered(t *testing.T) {
 	r.absent("minecraft", "terraria", release.HashContent([]byte(first)))
 }
 
+// A person may ask for one credential where policy protects all of them. Nothing else about the request gets easier.
+func TestDecidedSecretNeedsNoPermission(t *testing.T) {
+	r := newRig(t)
+	r.nested(ruled(rule(protocol.LoopObserve, protocol.DriftTolerate)), func(*release.File) {})
+	r.edit("app.yml", strings.Replace(nested, "ordinary", "minecraft", 1))
+	change := r.change("app.yml", anything)
+	wanted := protocol.WantedSecret{
+		Request: "q1", Path: "app.yml", Digest: change.Digest, Reference: change.Findings[0].Reference, Decided: true,
+	}
+	outdated := wanted
+	outdated.Request, outdated.Digest = "q2", "other"
+	mandate := ruled(rule(protocol.LoopObserve, protocol.DriftTolerate))
+	mandate.Secrets = []protocol.WantedSecret{outdated, wanted}
+	r.issue(2, mandate)
+	r.until("the credential arrives", func() bool { return len(r.deliveries()) > 0 })
+	r.pass(3 * time.Minute)
+	if got := r.deliveries(); len(got) != 1 || got[0].Request != "q1" || string(got[0].Value) != "minecraft" {
+		t.Fatalf("deliveries = %d", len(got))
+	}
+	r.absent("minecraft")
+}
+
 // A request does not outlive the freshness of the policy that carries it.
 func TestStaleRequestIsRefused(t *testing.T) {
 	r := newRig(t)

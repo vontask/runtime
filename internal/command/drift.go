@@ -96,7 +96,8 @@ func (cli *console) loops() *cobra.Command {
 		})
 
 	return group("loop", "Review live changes to managed files, and what became of them.",
-		cli.liveChanges(), show, cli.decideChanges(), cli.loopTargets(), cli.releaseTargets(), cli.loopEvents())
+		cli.liveChanges(), show, cli.decideChanges(), cli.changeCredentials(), cli.decideCredentials(), cli.loopTargets(),
+		cli.releaseTargets(), cli.loopEvents())
 }
 
 // area holds the flags that limit a listing to a part of the workspace.

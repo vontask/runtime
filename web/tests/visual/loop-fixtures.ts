@@ -199,6 +199,94 @@ export const liveChanges: readonly LiveChange[] = [
     diverged, rival, overtaken, edited, guarded, missing, secretive, noisy, proposed, observed, published,
 ];
 
+/** What can be decided about each credential of the two changes that hold some. */
+const guardedCredentials: Schema<"LoopCredentialList"> = {
+    changeId: guarded.id,
+    digest: digest("a"),
+    items: [
+        {
+            key: ["database", "password"],
+            reason: "credential",
+            confidence: "likely",
+            decisions: ["adopt", "map", "except"],
+            name: "bridge.database.password",
+            place: {scopeId: place("northreach"), environmentId: production},
+            hiddenUses: 0,
+            latest: {
+                decision: "adopt",
+                action: "publish",
+                state: "refused",
+                reason: "The bridge moved to another database.",
+                author: jonas,
+                decidedAt: ago(30),
+                code: "agent_unanswered",
+                message: "The agent did not deliver the credential in time. Check that it is connected.",
+            },
+        },
+        {
+            key: ["notify", "webhook"],
+            reason: "credential",
+            confidence: "certain",
+            decisions: ["adopt", "map", "except"],
+            name: "bridge.notify.webhook",
+            place: {scopeId: place("northreach"), environmentId: production},
+            hiddenUses: 0,
+        },
+        {
+            key: ["session", "salt"],
+            reason: "credential",
+            confidence: "possible",
+            decisions: ["adopt", "map", "except"],
+            name: "bridge.session.salt",
+            place: {scopeId: place("northreach"), environmentId: production},
+            hiddenUses: 0,
+            latest: {
+                decision: "adopt",
+                action: "publish",
+                state: "waiting",
+                reason: "The bridge needs it on every instance.",
+                author: mira,
+                decidedAt: ago(1),
+            },
+        },
+    ],
+};
+
+const secretiveCredentials: Schema<"LoopCredentialList"> = {
+    changeId: secretive.id,
+    digest: digest("a"),
+    items: [{
+        key: ["auth", "signing-key"],
+        reason: "secret_changed",
+        decisions: ["rotate", "map"],
+        name: "status.signing-key",
+        place: {scopeId: place("status-api"), environmentId: production},
+        secret: {
+            variable: "SIGNING_KEY",
+            secretId: uuid("secret/session"),
+            name: "session-key",
+            scopeId: place("web"),
+        },
+        uses: [{scopeId: place("website"), variable: "SESSION_KEY"}],
+        hiddenUses: 2,
+        confirmation: digest("d"),
+    }],
+};
+
+/** One credential is stored while the other is refused, as it happens when a file changes meanwhile. */
+export const credentialAnswer: Schema<"LoopCredentialResult"> = {
+    items: [
+        {changeId: guarded.id, key: ["database", "password"], accepted: true, state: "waiting"},
+        {
+            changeId: guarded.id,
+            key: ["notify", "webhook"],
+            accepted: false,
+            code: "content_changed",
+            message: "The file is not the one you looked at any more. Look at it again.",
+        },
+    ],
+};
+
 export const liveEvents: readonly Schema<"LoopEvent">[] = [
     {state: "held", reason: "destructive", actor: system, at: ago(11)},
     {state: "pending", reason: "settling", actor: system, at: ago(12)},
@@ -553,6 +641,9 @@ export const LOOPED: Overrides = {
     }),
     "loop/changes": chooseChanges,
     ...Object.fromEntries(liveChanges.map(item => [`loop/changes/${item.id}`, item])),
+    [`loop/changes/${guarded.id}/credentials`]: guardedCredentials,
+    [`loop/changes/${secretive.id}/credentials`]: secretiveCredentials,
+    "loop/credentials/decisions": credentialAnswer,
     "loop/targets": (address: URL) => ({
         items: loopTargets.filter(item => inScope(item, address)
             && (address.searchParams.get("suspended") !== "true" || item.suspension !== undefined)),

@@ -38,6 +38,8 @@ const PHRASES: Readonly<Record<string, string>> = {
     "file.folder_created": "Created a folder",
     "file.written": "Saved a file",
     "loop.decided": "Decided about a live change",
+    "loop.credential_decided": "Decided about a credential in a live change",
+    "loop.credential_refused": "Could not carry out a decision about a credential",
     "loop.suspended": "Suspended Loop",
     "loop.released": "Ended a suspension of Loop",
     "loop_change.observed": "Detected a live change",

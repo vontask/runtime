@@ -38,6 +38,9 @@ type decision struct {
 	reason string
 
 	verdicts map[uuid.UUID]generated.LoopVerdict
+
+	// complete records what else the decision settled, in the transaction that concludes it. It may be nil.
+	complete func(tx pgx.Tx) error
 }
 
 func (decision *decision) refuse(id uuid.UUID, code string, message string) {
@@ -613,17 +616,8 @@ func chooseGroups(
 	target target,
 	changes []change,
 ) (map[string][]change, error) {
-	const statement = `
-		SELECT suspended_at IS NOT NULL FROM loop_targets WHERE application_id = $1 AND environment_id = $2`
-
-	var suspended bool
-
-	if err := source.QueryRow(ctx, statement, target.application, target.environment).Scan(&suspended); err != nil {
-		return nil, fmt.Errorf("read suspension: %w", err)
-	}
-
-	if suspended {
-		return nil, fault.Conflict("loop_suspended", "Loop is suspended here. End the suspension first.")
+	if err := refuseSuspended(ctx, source, target); err != nil {
+		return nil, err
 	}
 
 	current, own, err := readDecidable(ctx, source, changes, true)
@@ -659,6 +653,24 @@ func chooseGroups(
 	}
 
 	return groups, nil
+}
+
+func refuseSuspended(ctx context.Context, source database.Source, target target) error {
+	const statement = `
+		SELECT coalesce((SELECT suspended_at IS NOT NULL FROM loop_targets
+			WHERE application_id = $1 AND environment_id = $2), false)`
+
+	var suspended bool
+
+	if err := source.QueryRow(ctx, statement, target.application, target.environment).Scan(&suspended); err != nil {
+		return fmt.Errorf("read suspension: %w", err)
+	}
+
+	if suspended {
+		return fault.Conflict("loop_suspended", "Loop is suspended here. End the suspension first.")
+	}
+
+	return nil
 }
 
 // finishDraft publishes or proposes the caller's draft and completes the outcome.
@@ -765,6 +777,8 @@ func (handler *Handler) concludeDecision(
 			// Newer content may have arrived. This one was published all the same.
 			move.change = latest[move.change.ID]
 			move.verdict.closed = !move.change.Current
+			move.verdict.remains = move.verdict.state == generated.LoopPublished && len(move.verdict.conflicts) > 0 &&
+				move.change.Current
 
 			if err := auditDecision(ctx, tx, decided, move.change); err != nil {
 				return err
@@ -773,6 +787,12 @@ func (handler *Handler) concludeDecision(
 			decided.verdicts[move.change.ID] = generated.LoopVerdict{
 				ChangeID: move.change.ID, Accepted: true, State: &move.verdict.state, DraftID: move.verdict.draft,
 				ProposalID: move.verdict.proposal, Revision: move.verdict.revision,
+			}
+		}
+
+		if decided.complete != nil {
+			if err := decided.complete(tx); err != nil {
+				return err
 			}
 		}
 
@@ -785,7 +805,7 @@ func (handler *Handler) concludeDecision(
 		for _, move := range moves {
 			outcome := move.verdict
 
-			if outcome.state == generated.LoopPublished && len(outcome.conflicts) > 0 && !outcome.closed {
+			if outcome.remains {
 				remaining = append(remaining, move.change.continueWith(outcome, outcome.reason, outcome.conflicts))
 			}
 		}

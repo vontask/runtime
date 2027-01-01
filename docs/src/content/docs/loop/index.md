@@ -35,7 +35,7 @@ environment.
 
 - A changed plugin or other binary is reported but cannot be published by Loop.
 - New files are never adopted automatically. Somebody has to import them.
-- A person cannot yet turn a single withheld credential into a secret from Loop. Only a policy can.
+- An unmanaged file that holds a credential cannot be imported until you have moved the credential into a secret.
 
 The remaining work is listed under
 [milestone 13](https://github.com/vontask/runtime/blob/main/ROADMAP.md#13-loop-and-discovery) of the roadmap.

@@ -244,6 +244,9 @@ type WantedSecret struct {
 
 	// Reference repeats the finding's. It is empty for the whole text of a dedicated file.
 	Reference string `json:"reference,omitempty"`
+
+	// Decided is true when a person asked for this credential, which needs no policy that adopts.
+	Decided bool `json:"decided,omitempty"`
 }
 
 // SecretDelivery is the only message in which an agent sends a credential. Neither side logs it.

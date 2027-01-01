@@ -238,6 +238,12 @@ func (handler *Handler) reconcileTarget(ctx context.Context, claim claim) (time.
 		return time.Time{}, handler.holdAll(ctx, claim, changes)
 	}
 
+	waiting, next, err := handler.advanceChoices(ctx, claim, uuid.Nil)
+
+	if err != nil {
+		return time.Time{}, err
+	}
+
 	var planned plan
 
 	err = handler.readStage(ctx, func(tx pgx.Tx) error {
@@ -247,7 +253,19 @@ func (handler *Handler) reconcileTarget(ctx context.Context, claim claim) (time.
 			return err
 		}
 
+		changes, err := readOpen(ctx, tx, claim.target)
+
+		if err != nil {
+			return err
+		}
+
+		// What a person decided waits for the agent, and policy must not overtake it.
+		changes = slices.DeleteFunc(changes, func(change change) bool { return waiting[change.ID] })
 		planned, err = handler.planTarget(ctx, tx, claim.target, changes, now)
+
+		if !next.IsZero() {
+			planned.wait(next)
+		}
 
 		return err
 	})

@@ -3690,6 +3690,43 @@ paths:
         '200': {description: One result for each change, content: {application/json: {schema: {$ref: '#/components/schemas/LoopDecisionResult'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/loop/changes/{loopChangeId}/credentials:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: loopChangeId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listLoopCredentials
+      tags: [loop]
+      summary: List the credentials of a live change, and what can be decided about each.
+      description: >-
+        Names places and never values. The list is empty for a protected path that the caller may not read.
+      responses:
+        '200': {description: Credentials, content: {application/json: {schema: {$ref: '#/components/schemas/LoopCredentialList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/loop/credentials/decisions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: decideLoopCredentials
+      x-audit: loop.credential_decided
+      tags: [loop]
+      summary: Decide about individual credentials that stayed on the machines.
+      description: >-
+        Decides each item on its own. `adopt`, `map`, and `rotate` need `config.write` where the change belongs, and
+        `config.publish` as well to publish it. `adopt` and `rotate` also need `secret.write` where the secret belongs,
+        and `map` needs `secret.use`. `except` needs `policy.manage` and `secret.declassify` where the exception
+        applies. An item is refused unless the file still has the digest that the caller saw. Publishing or proposing
+        includes the other keys of the change that are not in question. When a value has to come from an agent, the
+        answer is `waiting`, and Runtime continues as the caller once the agent has delivered it. It checks every
+        permission again then.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/LoopCredentialDecision'}}}
+      responses:
+        '200': {description: One result for each item, content: {application/json: {schema: {$ref: '#/components/schemas/LoopCredentialResult'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/loop/targets:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -7349,6 +7386,129 @@ components:
         message: {type: string}
         state: {$ref: '#/components/schemas/LoopState'}
         draftId: {type: string, format: uuid}
+        proposalId: {type: string, format: uuid}
+        revision: {type: integer, format: int64}
+    LoopCredentialList:
+      type: object
+      x-bounded: The credentials of one file, which an agent reports up to a fixed number of.
+      required: [changeId, digest, items]
+      properties:
+        changeId: {type: string, format: uuid}
+        digest: {type: string, description: The content that the list is about. A decision repeats it.}
+        items: {type: array, items: {$ref: '#/components/schemas/LoopCredential'}}
+    LoopCredential:
+      type: object
+      description: One credential that stayed on the machine. Nothing here says anything about its value.
+      required: [key, reason, decisions, hiddenUses]
+      properties:
+        key: {type: array, description: The fields from the root of the document. Empty for the whole file., items: {type: string}}
+        reason: {type: string, description: '`credential` was recognised, and `secret_changed` replaces the value of a secret.', example: credential}
+        confidence: {type: string, enum: [certain, likely, possible], x-enum-varnames: [CredentialCertain, CredentialLikely, CredentialPossible]}
+        line: {type: integer}
+        decisions: {type: array, description: What the state of the change allows. The permissions of the caller are checked with the decision., items: {$ref: '#/components/schemas/LoopCredentialChoice'}}
+        code: {type: string, description: Why nothing can be adopted or mapped here.}
+        message: {type: string}
+        name: {type: string, description: The name that a new secret and its variable get by default.}
+        place: {$ref: '#/components/schemas/LoopPlace'}
+        secret: {$ref: '#/components/schemas/LoopCredentialSecret'}
+        uses:
+          type: array
+          description: Everywhere else that a new version of the secret would reach and that the caller can read.
+          items: {$ref: '#/components/schemas/LoopCredentialUse'}
+        hiddenUses: {type: integer, description: Further uses that the caller may not read.}
+        confirmation: {type: string, description: A rotation must repeat this while the secret is used elsewhere as well. It changes with the uses.}
+        latest: {$ref: '#/components/schemas/LoopCredentialOutcome'}
+    LoopCredentialSecret:
+      type: object
+      description: The secret that the configuration refers to at this place. Without `secret.read`, only the variable is named.
+      required: [variable]
+      properties:
+        variable: {type: string}
+        secretId: {type: string, format: uuid}
+        name: {type: string}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+    LoopCredentialUse:
+      type: object
+      description: A variable that refers to the secret. It reaches everything beneath its scope.
+      required: [scopeId, variable]
+      properties:
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        variable: {type: string}
+    LoopCredentialOutcome:
+      type: object
+      description: The latest decision about a credential, and what became of it.
+      required: [decision, action, state, reason, author, decidedAt]
+      properties:
+        decision: {$ref: '#/components/schemas/LoopCredentialChoice'}
+        action: {$ref: '#/components/schemas/LoopCredentialAction'}
+        state: {$ref: '#/components/schemas/LoopCredentialState'}
+        reason: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        decidedAt: {type: string, format: date-time}
+        code: {type: string, description: Why it was refused.}
+        message: {type: string}
+        policyId: {type: string, format: uuid}
+        proposalId: {type: string, format: uuid}
+        revision: {type: integer, format: int64}
+    LoopCredentialChoice:
+      type: string
+      description: >-
+        `adopt` stores the live value as a new secret. `map` refers to an existing secret, whose value replaces the live
+        one with the next deployment. `rotate` makes the live value the next version of the secret that is already in
+        use there. `except` adds a detection rule that says that this is no credential.
+      enum: [adopt, map, rotate, except]
+      x-enum-varnames: [CredentialAdopt, CredentialMap, CredentialRotate, CredentialExcept]
+    LoopCredentialAction:
+      type: string
+      enum: [publish, propose]
+      x-enum-varnames: [CredentialPublish, CredentialPropose]
+    LoopCredentialState:
+      type: string
+      description: '`waiting` continues by itself once the agent has answered.'
+      enum: [waiting, done, refused]
+      x-enum-varnames: [CredentialWaiting, CredentialDone, CredentialRefused]
+    LoopCredentialDecision:
+      type: object
+      required: [action, reason, items]
+      properties:
+        action: {$ref: '#/components/schemas/LoopCredentialAction'}
+        reason: {type: string, minLength: 1, maxLength: 500}
+        items: {type: array, minItems: 1, maxItems: 200, items: {$ref: '#/components/schemas/LoopCredentialItem'}}
+    LoopCredentialItem:
+      type: object
+      required: [changeId, digest, key, decision]
+      properties:
+        changeId: {type: string, format: uuid}
+        digest: {type: string, minLength: 1, maxLength: 200, description: The digest of the change that the caller looked at.}
+        key: {type: array, maxItems: 100, description: The key as the change lists it. Empty for the whole file., items: {type: string, maxLength: 1000}}
+        decision: {$ref: '#/components/schemas/LoopCredentialChoice'}
+        name: {type: string, minLength: 1, maxLength: 255, description: For `adopt` the name of the secret and of its variable. For `map` only the name of the variable.}
+        place:
+          allOf: [{$ref: '#/components/schemas/LoopPlace'}]
+          description: >-
+            Where a new secret or an exception belongs, which is the application or a scope above it. The default is the
+            application and environment of the change. Without an environment, it applies to all of them.
+        secretId: {type: string, format: uuid, description: The secret that `map` refers to.}
+        confirmation: {type: string, maxLength: 200, description: The confirmation that the list gave for a shared secret.}
+    LoopCredentialResult:
+      type: object
+      x-bounded: One answer for each item of the request.
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/LoopCredentialVerdict'}}
+    LoopCredentialVerdict:
+      type: object
+      required: [changeId, key, accepted]
+      properties:
+        changeId: {type: string, format: uuid}
+        key: {type: array, items: {type: string}}
+        accepted: {type: boolean}
+        state: {$ref: '#/components/schemas/LoopCredentialState'}
+        code: {type: string, description: Why the decision was refused.}
+        message: {type: string}
+        policyId: {type: string, format: uuid, description: The policy that holds the exception.}
         proposalId: {type: string, format: uuid}
         revision: {type: integer, format: int64}
     LoopTarget:

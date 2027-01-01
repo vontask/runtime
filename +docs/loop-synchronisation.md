@@ -144,7 +144,10 @@ harmless. If a secret has several lines, each line of at least eight characters 
 A value that [detection](sensitive-values.md) recognises is withheld with `credential`. Withheld changes are reported by
 path, key, and reason. They stay on the machine and never appear in a draft as they are. Where policy or a person allows
 it, credentials reach the vault on the separate path in `sensitive-values.md`, and the draft receives a reference. Such
-a change waits with the reason `credential_requested` until the agent has answered, for at most a minute.
+a change waits with the reason `credential_requested` until the agent has answered, for at most a minute. A person can
+decide about each withheld credential, and about a value under `secret_changed`, by
+[its key and the digest of the change](sensitive-values.md#decisions-about-one-credential). The file stays in place while
+such a decision waits for the agent.
 
 Content that is not text, exceeds 256 KiB, or belongs to an asset is withheld as `binary`, `too_large`, or `asset`. A
 baseline or template above 1 MiB is `too_large` as well. A release that was prepared before positions were recorded has

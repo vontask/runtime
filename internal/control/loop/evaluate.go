@@ -134,6 +134,12 @@ type evaluator struct {
 
 	// taken holds the names that other files of the same reconciliation use.
 	taken map[string]bool
+
+	// mapped holds the secrets that variables of the same decision refer to, by their names.
+	mapped map[string]uuid.UUID
+
+	// personal is true when a person decides about credentials, and not about conflicts.
+	personal bool
 }
 
 func openEvaluator(ctx context.Context, source database.Source, target target, forced bool) (*evaluator, error) {
@@ -146,6 +152,7 @@ func openEvaluator(ctx context.Context, source database.Source, target target, f
 	return &evaluator{
 		source: source, target: target, bench: bench, files: map[uuid.UUID]map[string]release.File{}, forced: forced,
 		known: map[string][]credential{}, refusals: map[string]verdict{}, taken: map[string]bool{},
+		mapped: map[string]uuid.UUID{},
 	}, nil
 }
 
@@ -341,9 +348,10 @@ func (evaluator *evaluator) inspectChange(
 	}
 
 	base, current := *found.base, present
-	converted := present.template && latest.Ancestor != nil
+	converted := present.template && (latest.Ancestor != nil || latest.Template)
 
-	// Either this change or an earlier one makes a template of the file, so its versions are compared as templates.
+	// This change, a decision about one of its credentials, or an earlier change makes a template of the file, so its
+	// versions are compared as templates.
 	if !released.template && (wanted.template || converted) {
 		wanted, base, current = wanted.lift(), base.lift(), current.lift()
 	}
@@ -353,6 +361,10 @@ func (evaluator *evaluator) inspectChange(
 	if err == nil && len(known) > 0 {
 		versions := comparison{original: original, base: base, present: current, merged: merged}
 		merged, protected, err = evaluator.adoptKeys(ctx, &found.item, place, versions, protected)
+	}
+
+	if err == nil {
+		protected, err = evaluator.dropSettled(ctx, latest, current, protected)
 	}
 
 	if errors.As(err, &failure) {
@@ -391,7 +403,7 @@ func (evaluator *evaluator) inspectChange(
 	found.item.contested = conflicts
 	found.item.protected = protected
 
-	if own != nil && own.Mandatory && !evaluator.forced {
+	if own != nil && own.Mandatory && !evaluator.forced && !evaluator.personal {
 		return found.hold(
 			"mandatory_configuration", "The destination is mandatory, so only a person can change it.",
 		), nil
@@ -418,7 +430,9 @@ func (evaluator *evaluator) inspectChange(
 	}
 
 	for _, adopted := range found.item.adoptions {
-		entries = append(entries, adopted.entry)
+		if adopted.entry.Path != "" {
+			entries = append(entries, adopted.entry)
+		}
 	}
 
 	return evaluator.chooseEntries(ctx, found, [][]generated.ChangePut{entries})
@@ -492,7 +506,7 @@ func (evaluator *evaluator) amendLayers(
 		if above != nil {
 			item.owners = append(item.owners, above.Revision)
 
-			if above.Mandatory && !evaluator.forced {
+			if above.Mandatory && !evaluator.forced && !evaluator.personal {
 				return nil, fault.Conflict(
 					"mandatory_configuration", "The environment's entry is mandatory, so only a person can change it.",
 				)
@@ -688,7 +702,7 @@ func (evaluator *evaluator) inspectAbsence(
 		return found.conflict([]string{""}, "The source changed since the release, and the live file is gone."), nil
 	}
 
-	if own != nil && own.Mandatory && !evaluator.forced {
+	if own != nil && own.Mandatory && !evaluator.forced && !evaluator.personal {
 		return found.hold(
 			"mandatory_configuration", "The destination is mandatory, so only a person can change it.",
 		), nil
@@ -1058,19 +1072,7 @@ func (handler *Handler) planPath(
 	}
 
 	rule := rules[changes[0].ID]
-	route := rule.route()
-
-	// Where policies of the instances differ, the one that reaches less decides.
-	for _, change := range changes {
-		other := rules[change.ID].route()
-		route.whole = route.whole && other.whole
-
-		if other.destination != route.destination {
-			route.destination = generated.DestinationEnvironment
-		}
-	}
-
-	found, err := evaluator.inspectChange(ctx, changes, route)
+	found, err := evaluator.inspectChange(ctx, changes, combineRoutes(rules, changes))
 
 	if err != nil {
 		return nil, err
@@ -1129,6 +1131,23 @@ func (handler *Handler) planPath(
 	}
 
 	return &found.item, nil
+}
+
+// combineRoutes returns where the changes of one path go. Where policies of the instances differ, the one that reaches
+// less decides.
+func combineRoutes(rules map[uuid.UUID]rule, changes []change) route {
+	combined := rules[changes[0].ID].route()
+
+	for _, change := range changes {
+		other := rules[change.ID].route()
+		combined.whole = combined.whole && other.whole
+
+		if other.destination != combined.destination {
+			combined.destination = generated.DestinationEnvironment
+		}
+	}
+
+	return combined
 }
 
 // assessTogether returns the items that are valid in combination, and holds the ones that are not.

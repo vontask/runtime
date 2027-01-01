@@ -110,12 +110,12 @@ func (agent *Agent) yield(ctx context.Context, item *instance, mandate *mandate,
 	return reply{settled: true}
 }
 
-// disclose reads a credential, provided that policy allows it now and the file is still the one that the control plane
-// knows. The caller must hold busy.
+// disclose reads a credential, provided that policy or a person allows it now and the file is still the one that the
+// control plane knows. The caller must hold busy.
 func (agent *Agent) disclose(item *instance, mandate *mandate, wanted protocol.WantedSecret) ([]byte, error) {
 	rule := mandate.rule(wanted.Path)
 
-	if rule == nil || !rule.Credentials || mandate.lapsed(agent.tenure.state()) > 0 {
+	if rule == nil || (!rule.Credentials && !wanted.Decided) || mandate.lapsed(agent.tenure.state()) > 0 {
 		return nil, errIneligible
 	}
 
