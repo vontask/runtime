@@ -139,6 +139,9 @@ working meanwhile, use the container images.
 - `web/tests/visual/` shows the dashboard with fixtures. `web/tests/live/` drives it against the real server, so only
   `test/e2e/` can start it. Its screenshots and Playwright output are written to per-test directories under
   `.data/screenshots/live/` and `.data/playwright-live/`.
+- A test that looks at a running file job holds it with `agent.Settings.Hold` and never relies on how long the disk
+  takes. The agent that `test/e2e/` builds holds its jobs while the file that `RUNTIME_TEST_HOLD` names exists. A
+  released agent does not contain this.
 - A test creates its own containers, databases, ports, and directories, and removes them even when it fails. It never
   depends on a running development environment.
 

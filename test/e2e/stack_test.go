@@ -40,6 +40,9 @@ const (
 	// exported is the file of audit records that the browser saves.
 	exported = "exported.ndjson"
 
+	// held is the file that keeps the file jobs of every agent unfinished while it exists.
+	held = "held"
+
 	email    = "ada@example.com"
 	password = "correct-horse-battery-staple-e2e"
 	setup    = "setup-token-for-end-to-end-tests"
@@ -328,7 +331,7 @@ func (stack *stack) build() {
 		defer cancel()
 
 		command := exec.CommandContext(
-			ctx, "go", "build", "-o", directory+string(filepath.Separator),
+			ctx, "go", "build", "-tags=e2e", "-o", directory+string(filepath.Separator),
 			"./cmd/runtime-server", "./cmd/runtime-agent", "./cmd/runtime",
 		)
 
@@ -403,6 +406,7 @@ func (stack *stack) web(arguments ...string) {
 		clean(), "LIVE_ADDRESS="+stack.address, "LIVE_EMAIL="+email, "LIVE_PASSWORD="+password,
 		"LIVE_SETUP_TOKEN="+setup, "LIVE_REVIEWER_EMAIL="+reviewerEmail, "LIVE_REVIEWER_PASSWORD="+reviewerPassword,
 		"LIVE_EXPORT="+filepath.Join(stack.directory, exported),
+		"LIVE_HOLD="+filepath.Join(stack.directory, held),
 		"LIVE_OUTPUT="+results, "LIVE_SCREENSHOTS="+screenshots,
 	)
 
@@ -659,6 +663,7 @@ func (stack *stack) attach(name, enrolment string, settings ...string) *exec.Cmd
 		"RUNTIME_AGENT_LABELS=region=au",
 		"RUNTIME_PROVIDERS=docker,files",
 		"RUNTIME_PORT_RANGE=" + stack.ports(name),
+		"RUNTIME_TEST_HOLD=" + filepath.Join(stack.directory, held),
 	}, settings...))
 }
 

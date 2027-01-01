@@ -58,6 +58,10 @@ func (agent *Agent) perform(ctx context.Context, job *job) {
 
 	scope, cancel := context.WithCancelCause(ctx)
 
+	if agent.settings.Hold != nil {
+		job.meter.Hold(func() { agent.settings.Hold(scope) })
+	}
+
 	var watching sync.WaitGroup
 
 	watching.Go(func() { agent.accompany(scope, job, cancel) })

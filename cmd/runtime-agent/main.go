@@ -95,6 +95,8 @@ func run(arguments []string) error {
 
 	settings.Logger = logger
 
+	hold(&settings)
+
 	for _, name := range chosen.providers {
 		provider, release, err := connect(name, settings.Directory, chosen.probe, chosen.networks, os.Getenv)
 

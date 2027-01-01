@@ -29,11 +29,17 @@ type Meter struct {
 	items atomic.Int64
 	bytes atomic.Int64
 	total atomic.Pointer[Total]
+	hold  func()
 }
 
 // Read returns what was done, and how much there is in all, or nil when that is unknown.
 func (meter *Meter) Read() (Total, *Total) {
 	return Total{Items: meter.items.Load(), Bytes: meter.bytes.Load()}, meter.total.Load()
+}
+
+// Hold sets what runs after each item is counted. It must be called before the work begins.
+func (meter *Meter) Hold(hold func()) {
+	meter.hold = hold
 }
 
 // Reset begins another phase.
@@ -50,8 +56,14 @@ func (meter *Meter) expect(total Total) {
 }
 
 func (meter *Meter) addItem() {
-	if meter != nil {
-		meter.items.Add(1)
+	if meter == nil {
+		return
+	}
+
+	meter.items.Add(1)
+
+	if meter.hold != nil {
+		meter.hold()
 	}
 }
 

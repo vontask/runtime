@@ -1,6 +1,7 @@
 package sessions_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -22,8 +24,40 @@ import (
 	"github.com/vontask/runtime/internal/protocol/channel/channeltest"
 )
 
-// plenty is how many files make a job last for several seconds.
-const plenty = 16_000
+// plenty is how many files a job works on. How long that takes says nothing, so a gate keeps a job unfinished.
+const plenty = 600
+
+// gate holds file jobs after their next item while it is shut. A job that is stopped passes.
+type gate struct {
+	mutex sync.Mutex
+	shut  chan struct{}
+}
+
+func (gate *gate) close() {
+	gate.mutex.Lock()
+	defer gate.mutex.Unlock()
+	gate.shut = make(chan struct{})
+}
+
+func (gate *gate) open() {
+	gate.mutex.Lock()
+	defer gate.mutex.Unlock()
+	close(gate.shut)
+	gate.shut = nil
+}
+
+func (gate *gate) pass(ctx context.Context) {
+	gate.mutex.Lock()
+	shut := gate.shut
+	gate.mutex.Unlock()
+	if shut == nil {
+		return
+	}
+	select {
+	case <-shut:
+	case <-ctx.Done():
+	}
+}
 
 func (e *estate) jobs() string { return e.prefix + "/file-jobs" }
 
@@ -90,30 +124,10 @@ func (e *estate) place(name string) string {
 	return filepath.Join(e.directory, "instances", path.Base(e.instance), "files", filepath.FromSlash(name))
 }
 
-// enough returns how many small files take about ten seconds to copy. The agent syncs each of them, which takes a hundred
-// times longer on some disks than on others.
-func (e *estate) enough() int {
+// crowd fills a folder of the instance with small files.
+func (e *estate) crowd(name string) {
 	e.Helper()
-	const sample = 100
-	folder := e.TempDir()
-	started := time.Now()
-	for range sample {
-		file, err := os.CreateTemp(folder, "sync")
-		if err != nil {
-			e.Fatal(err)
-		}
-		_, err = file.WriteString("content")
-		if err := errors.Join(err, file.Sync(), file.Close()); err != nil {
-			e.Fatal(err)
-		}
-	}
-	return min(max(int(10*time.Second/(time.Since(started)/sample)), 2000), plenty)
-}
-
-// crowd fills a folder of the instance with many small files, which takes long to work on.
-func (e *estate) crowd(name string, size int) {
-	e.Helper()
-	for index := range size {
+	for index := range plenty {
 		folder := e.place(fmt.Sprintf("%s/%d", name, index/500))
 		if index%500 == 0 {
 			if err := os.MkdirAll(folder, 0o755); err != nil {
@@ -180,12 +194,12 @@ func TestFileJobsOutliveWhatStartedThem(t *testing.T) {
 	var target *atomic.Pointer[url.URL]
 	e := raise(t, channeltest.Route{}, func(e *estate) { target = e.front() }, advertise)
 	e.connected()
-	size := e.enough()
-	e.crowd("world", size)
+	e.crowd("world")
 	e.member("olive", "operator")
 	operator := e.far.Enter(t, "olive@example.com")
 
 	// The person signs out at once. The job goes on, and is there when the same person returns on another device.
+	e.gate.close()
 	job := e.labour(operator, "", object{"action": "copy", "path": "world", "target": "first"})
 	if job.FinishedAt != nil {
 		t.Fatalf("the job is too short to prove anything: %s", describe(job))
@@ -194,17 +208,19 @@ func TestFileJobsOutliveWhatStartedThem(t *testing.T) {
 	http.DefaultClient.CloseIdleConnections()
 	operator = e.far.Enter(t, "olive@example.com")
 	running := e.watched(operator, job.ID, "progress is reported", progressing)
-	// A slow machine cannot count that many files in the time that the agent allows itself. TestFileJobRules requires
-	// the total of a small job.
-	if total := running.TotalItems; total != nil && (*total < int64(size) || running.Items > *total) || !running.Connected {
+	// A slow machine may not count the files in the time that the agent allows itself. TestFileJobRules requires the
+	// total of a smaller job.
+	if total := running.TotalItems; total != nil && (*total < plenty || running.Items > *total) || !running.Connected {
 		t.Errorf("progress: %+v", running)
 	}
+	e.gate.open()
 	job = e.ended(operator, job.ID, generated.FileJobSucceeded)
-	if job.Changed != size || e.count("first") != size || job.Result == nil || *job.Result != "first" {
+	if job.Changed != plenty || e.count("first") != plenty || job.Result == nil || *job.Result != "first" {
 		t.Errorf("first: %s", describe(job))
 	}
 
 	// Every control plane ends in the middle of a job, and another one finds out how it went.
+	e.gate.close()
 	job = e.labour(operator, "", object{"action": "copy", "path": "world", "target": "second"})
 	e.watched(operator, job.ID, "the second copy has begun", progressing)
 	e.far.Stop()
@@ -217,26 +233,30 @@ func TestFileJobsOutliveWhatStartedThem(t *testing.T) {
 	target.Store(address)
 	e.far = controltest.Join(t, e.near, advertise)
 	operator = e.far.Enter(t, "olive@example.com")
+	e.gate.open()
 	job = e.ended(operator, job.ID, generated.FileJobSucceeded)
-	if job.Changed != size || e.count("second") != size {
+	if job.Changed != plenty || e.count("second") != plenty {
 		t.Errorf("second: %s", describe(job))
 	}
 
 	// The agent ends in the middle of a job. The copy was not in place yet, so the next start makes it again.
+	e.gate.close()
 	job = e.labour(operator, "", object{"action": "copy", "path": "world", "target": "third"})
 	e.watched(operator, job.ID, "the third copy has begun", progressing)
 	e.stop()
 	if count := e.count("third"); count != 0 {
 		t.Errorf("%d files of an unfinished copy are in place", count)
 	}
+	e.gate.open()
 	e.join()
 	job = e.ended(operator, job.ID, generated.FileJobSucceeded)
-	if job.Changed != size || e.count("third") != size {
+	if job.Changed != plenty || e.count("third") != plenty {
 		t.Errorf("third: %s", describe(job))
 	}
 	e.clean()
 
 	// Cancelling reaches an agent that is away as soon as it returns.
+	e.gate.close()
 	job = e.labour(operator, "", object{"action": "copy", "path": "world", "target": "fourth"})
 	e.watched(operator, job.ID, "the fourth copy has begun", progressing)
 	e.stop()
@@ -246,14 +266,17 @@ func TestFileJobsOutliveWhatStartedThem(t *testing.T) {
 	}
 	e.join()
 	job = e.ended(operator, job.ID, generated.FileJobCancelled)
+	e.gate.open()
 	if job.Partial || e.count("fourth") != 0 {
 		t.Errorf("fourth: %s", describe(job))
 	}
 	e.clean()
 
+	e.gate.close()
 	job = e.labour(operator, "", object{"action": "delete", "paths": []string{"first", "second"}})
 	e.watched(operator, job.ID, "the deletion has begun", progressing)
 	e.stop()
+	e.gate.open()
 	e.join()
 	job = e.ended(operator, job.ID, generated.FileJobSucceeded)
 	if job.Changed != 2 || e.count("first")+e.count("second") != 0 {
@@ -265,10 +288,12 @@ func TestFileJobsOutliveWhatStartedThem(t *testing.T) {
 func TestCancelledFileJobsLeaveNothingHalfDone(t *testing.T) {
 	e := build(t, advertise)
 	e.connected()
-	e.crowd("world", plenty)
+	e.crowd("world")
 	operator := e.member("olive", "operator")
 	viewer := e.member("vera", "viewer")
 
+	// Every job here is held until it is cancelled.
+	e.gate.close()
 	cancel := func(job generated.FileJob) {
 		t.Helper()
 		controltest.Refuse(t, viewer, "not_found", post, e.jobs()+"/"+job.ID.String()+"/cancel", nil)
@@ -489,8 +514,9 @@ func TestFileJobRules(t *testing.T) {
 func TestFileJobsEndWithTheAccessOfTheirAuthor(t *testing.T) {
 	e := build(t, advertise)
 	e.connected()
-	e.crowd("world", plenty)
+	e.crowd("world")
 	operator := e.member("olive", "operator")
+	e.gate.close()
 	job := e.labour(operator, "", object{"action": "compress", "paths": []string{"world"}, "target": "world.zip"})
 	e.watched(operator, job.ID, "the job has begun", progressing)
 	for _, grant := range controltest.Expect[generated.GrantPage](t, e.root, 200, get, e.prefix+"/grants", nil).Items {

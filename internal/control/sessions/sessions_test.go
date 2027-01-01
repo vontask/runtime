@@ -66,6 +66,7 @@ type estate struct {
 	// entrance is where the agent reaches the control plane. It is the address of near when it is empty.
 	entrance string
 	stop     func()
+	gate     gate
 }
 
 func build(t *testing.T, options ...func(*settings.Settings)) *estate {
@@ -133,7 +134,7 @@ func (e *estate) join() {
 	process, err := agent.New(agent.Settings{
 		Address: address, Token: e.token, Directory: e.directory, Name: "agent", Substitute: resolve.Substitute,
 		Providers: []agent.Provider{docker}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Ports: agent.Range{First: 31000, Last: 31099}, Grace: 30 * time.Second,
+		Ports: agent.Range{First: 31000, Last: 31099}, Grace: 30 * time.Second, Hold: e.gate.pass,
 	})
 	if err != nil {
 		e.Fatal(err)

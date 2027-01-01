@@ -127,6 +127,10 @@ type Settings struct {
 	// fault runs before every change to disk, so that tests can interrupt one.
 	fault func(step string) error
 
+	// Hold runs after each item of a file job, so that tests can keep one unfinished until they have looked at it. It is
+	// not a configuration setting, and must return once the context ends.
+	Hold func(ctx context.Context)
+
 	// booted replaces the time when the machine started.
 	booted func() time.Time
 

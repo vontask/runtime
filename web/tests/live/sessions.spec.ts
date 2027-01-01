@@ -1,10 +1,10 @@
 import {randomUUID} from "node:crypto";
-import {readFile} from "node:fs/promises";
+import {readFile, rm, writeFile} from "node:fs/promises";
 import {gunzipSync, gzipSync} from "node:zlib";
 
 import {expect, type Page} from "@playwright/test";
 
-import {capture, refusals, test} from "./session";
+import {capture, readSetting, refusals, test} from "./session";
 
 async function openInstance(page: Page, view: "Console" | "Files"): Promise<void> {
     await page.goto("/tidewater/instances");
@@ -204,6 +204,7 @@ test("continues an upload after the page was closed, and downloads a folder", as
 test("copies a folder in the background, finds the job after a reload, and cancels it", async ({ada}) => {
     const jobs = ada.getByRole("region", {name: "File jobs"});
     const crates = 300;
+    const hold: string = readSetting("LIVE_HOLD");
 
     await openInstance(ada, "Files");
 
@@ -223,10 +224,8 @@ test("copies a folder in the background, finds the job after a reload, and cance
     const root: string = address.href.replace(/\/file-jobs\?.*$/, "");
     const start: string = `${root}/instances/${address.searchParams.get("instanceId")}/files/jobs`;
 
-    /** Runs a job that only prepares the test, and returns how many milliseconds it took. */
-    async function prepare(body: Readonly<Record<string, string>>): Promise<number> {
-        const begun = Date.now();
-
+    /** Runs a job that only prepares the test. */
+    async function prepare(body: Readonly<Record<string, string>>): Promise<void> {
         const answer = await ada.request.post(start, {
             data: body,
             headers: {"Idempotency-Key": randomUUID(), "Origin": address.origin},
@@ -241,20 +240,12 @@ test("copies a folder in the background, finds the job after a reload, and cance
 
             return (await current.json() as {state: string}).state;
         }, {timeout: 60_000, intervals: [100]}).toBe("succeeded");
-
-        return Date.now() - begun;
     }
 
-    await prepare({action: "extract", path: "crates.tar.gz", target: "hold/0"});
+    await prepare({action: "extract", path: "crates.tar.gz", target: "hold"});
 
-    // A disk decides how long a copy takes, so the folder grows until copying it takes long enough to look at the job.
-    let parts = 1;
-
-    while (parts < 64 && await prepare({action: "copy", path: "hold", target: `spare-${parts}`}) < 10_000) {
-        await prepare({action: "copy", path: `spare-${parts}`, target: `hold/${parts}`});
-
-        parts *= 2;
-    }
+    // While this file exists, the agent holds every file job after its first entry, which is the folder itself.
+    await writeFile(hold, "");
 
     await ada.reload();
 
@@ -268,12 +259,13 @@ test("copies a folder in the background, finds the job after a reload, and cance
     await ada.reload();
     await expect(jobs.getByText("1 file job is running. It goes on when you leave this page.")).toBeVisible();
     await expect(jobs.getByRole("progressbar", {name: "Progress: Copy hold to lighter"})).toBeVisible();
-    await expect(jobs.getByText(/^[\d,]+ (of [\d,]+ )?entries, /).first()).toBeVisible();
+    await expect(jobs.getByText("1 of 301 entries")).toBeVisible();
 
     await jobs.getByRole("button", {name: "Cancel: Copy hold to lighter"}).click();
     await expect(jobs.getByText("Cancelled", {exact: true})).toBeVisible();
     await capture(ada, "file-job");
     await expect(ada.getByRole("link", {name: "lighter/"})).toBeHidden();
+    await rm(hold);
 
     // A short job answers in its dialog, and the listing follows.
     await ada.getByRole("button", {name: "Actions for crates.tar.gz"}).click();
