@@ -178,3 +178,42 @@ func TestInstanceWaitsForItsOwnPort(t *testing.T) {
 		t.Fatalf("held = %v, %v", held, err)
 	}
 }
+
+func TestPortWithAnAddressLeavesTheOthersFree(t *testing.T) {
+	first, second := release.Port{Name: "game", Host: 100, Address: "203.0.113.7"}, release.Port{Name: "game", Host: 100, Address: "203.0.113.8"}
+	every, packets := release.Port{Name: "game", Host: 100}, release.Port{Name: "game", Host: 100, Address: "203.0.113.7", Protocol: "udp"}
+	for name, item := range map[string]struct {
+		one, two release.Port
+		clash    bool
+	}{
+		"same": {first, first, true}, "apart": {first, second, false}, "every address": {first, every, true},
+		"from every address": {every, first, true}, "protocol": {first, packets, false},
+	} {
+		ports := &registry{limits: Range{200, 204}, held: map[string]map[string]int{}, fixed: map[string][]release.Port{}, taken: func(release.Port) bool { return false }}
+		if _, err := ports.assign("a", []release.Port{item.one}, nil); err != nil {
+			t.Fatal(name, err)
+		}
+		if _, err := ports.assign("b", []release.Port{item.two}, nil); errors.Is(err, errConflict) != item.clash {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+}
+
+func TestOccupiedLooksOnlyAtThePortsAddress(t *testing.T) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	number := listener.Addr().(*net.TCPAddr).Port
+	if !occupied(release.Port{Host: number, Address: "127.0.0.1"}) {
+		t.Error("a port in use on its own address counts as free")
+	}
+	// No network here has this address, so only the engine could tell.
+	if occupied(release.Port{Host: number, Address: "203.0.113.7"}) {
+		t.Error("a port in use on another address counts as used")
+	}
+	if !attached("127.0.0.1") || attached("203.0.113.7") || attached("") {
+		t.Error("attached does not follow the interfaces")
+	}
+}

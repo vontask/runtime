@@ -355,6 +355,10 @@ func TestResolveValidatesWorkloads(t *testing.T) {
 			`{"ports":[{"name":"a","container":1},{"name":"a","container":1,"protocol":"tcp"},{"container":70000,"host":-1,"protocol":"icmp"},{"name":"d","container":1,"protocol":"udp","host":5}]}`,
 			[]string{"ports.1 repeats the name", "ports.1 repeats the container", "ports.2 needs a name", "ports.2 must use", "ports.2 needs a container", "ports.2 needs a host"},
 		},
+		"port address": {
+			`{"ports":[{"name":"a","container":1,"address":"203.0.113.7"},{"name":"b","container":2,"address":"0.0.0.0"},{"name":"c","container":3,"address":"fd00::1"},{"name":"d","container":4,"address":"host"},{"name":"e","container":5,"address":"224.0.0.1"}]}`,
+			[]string{"ports.1 needs an IPv4 address", "ports.2 needs an IPv4 address", "ports.3 needs an IPv4 address", "ports.4 needs an IPv4 address"},
+		},
 		"mount":               {`{"mount":"/data/../etc"}`, []string{"mount must"}},
 		"relative mount":      {`{"mount":"data"}`, []string{"mount must"}},
 		"root mount":          {`{"mount":"/"}`, []string{"mount must"}},

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/netip"
 	"net/url"
 	"path"
 	"slices"
@@ -310,12 +311,23 @@ func checkPortRules(ports []release.Port) []string {
 			report("repeats the host port of another port")
 		}
 
+		if port.Address != "" && !validPortAddress(port.Address) {
+			report("needs an IPv4 address of the machine, or none to use every address")
+		}
+
 		names[port.Name] = true
 		containers[container] = true
 		hosts[host] = true
 	}
 
 	return problems
+}
+
+// validPortAddress accepts only the usual spelling of an address, so that two ports with the same one compare as equal.
+func validPortAddress(text string) bool {
+	address, err := netip.ParseAddr(text)
+
+	return err == nil && address.Is4() && !address.IsUnspecified() && !address.IsMulticast()
 }
 
 func checkReadinessRules(workload release.Workload) []string {

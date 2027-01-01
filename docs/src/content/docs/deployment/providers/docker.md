@@ -37,7 +37,7 @@ stopSeconds: 20
 | --- | --- |
 | `image` | The image. Use an exact version or a digest. With `latest`, two machines can run different programs under the same release |
 | `command` | Replaces the command of the image |
-| `user` | The numeric user in the container. Set it if the image starts as root without needing to |
+| `user` | The numeric user in the container. Set it if the image starts as root without needing to. Runtime adds a user that the image does not know, called `container`, with `mount` as its home |
 | `mount` | Where Runtime's files appear in the container. Required |
 | `environment` | Variables for the process, which can contain secrets |
 | `ports` | Ports to [publish](/docs/runtime/applications/networking) |
@@ -90,3 +90,5 @@ Do not change these containers with `docker` commands. The next deployment repla
   [pipeline](/docs/runtime/integrations/continuous-integration).
 - The networks need free address ranges. The agent takes them from `10.213.0.0/16` and `172.30.0.0/16`, and skips parts
   that the machine already uses. Set `RUNTIME_NETWORK_RANGES` if other machines in your network have such addresses.
+- Containers use the name servers of the machine. Set `RUNTIME_DNS_SERVERS` on the agent, for example to `10.0.0.53`, if
+  your applications need others to find private names.

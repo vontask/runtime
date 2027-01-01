@@ -568,6 +568,7 @@ func observeInstance(id uuid.UUID, instance protocol.Instance) observation {
 
 	for _, port := range instance.Ports {
 		port.Name = cleanText(port.Name, 100)
+		port.Address = cleanText(port.Address, 15)
 		port.Protocol = cleanText(port.Protocol, 10)
 		seen.Ports = append(seen.Ports, port)
 	}

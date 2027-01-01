@@ -81,6 +81,9 @@ const (
 	// CapabilitySettings changes values in an application's own files before every start.
 	CapabilitySettings Capability = "settings"
 
+	// CapabilityAddresses publishes a port on one address of the machine. An agent without it would use every address.
+	CapabilityAddresses Capability = "ports.address"
+
 	// The capabilities below depend on the machine as well as on the provider. One that is missing means that the limit
 	// would have no effect there.
 
@@ -237,6 +240,8 @@ func ListNeeds(workload release.Workload) []Capability {
 		}
 	}
 
+	bound := slices.ContainsFunc(workload.Ports, func(port release.Port) bool { return port.Address != "" })
+
 	limited := func(uses func(limits release.Limits) bool) bool { return slices.ContainsFunc(limits, uses) }
 
 	for _, volume := range workload.Volumes {
@@ -259,6 +264,7 @@ func ListNeeds(workload release.Workload) []Capability {
 		{CapabilityRequests, workload.Stop != (release.Halt{})},
 		{CapabilityPatterns, workload.Readiness.Kind == release.ReadyConsole},
 		{CapabilitySettings, len(workload.Settings) > 0},
+		{CapabilityAddresses, bound},
 	} {
 		if need.applies {
 			needed = append(needed, need.capability)

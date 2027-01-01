@@ -248,7 +248,10 @@ func (registry *registry) release(id string) {
 // overlaps reports whether one of the ports listens where port does.
 func overlaps(ports []release.Port, port release.Port) bool {
 	return slices.ContainsFunc(ports, func(candidate release.Port) bool {
-		return candidate.Host == port.Host && cmp.Or(candidate.Protocol, "tcp") == cmp.Or(port.Protocol, "tcp")
+		apart := candidate.Address != "" && port.Address != "" && candidate.Address != port.Address
+
+		return !apart && candidate.Host == port.Host &&
+			cmp.Or(candidate.Protocol, "tcp") == cmp.Or(port.Protocol, "tcp")
 	})
 }
 
@@ -262,9 +265,17 @@ func publishes(published []release.Port, port release.Port) bool {
 	return false
 }
 
-// occupied asks only on the loopback address, because listening elsewhere makes some firewalls ask the user.
+// occupied asks only on the loopback address, because listening elsewhere makes some firewalls ask the user. A port with
+// an address of its own may be free there while something else uses it on another address, so only that one counts.
 func occupied(port release.Port) bool {
-	address := net.JoinHostPort(loopback, strconv.Itoa(port.Host))
+	host := cmp.Or(port.Address, loopback)
+
+	// An agent in a network of its own cannot listen on the machine's addresses, so the engine finds out instead.
+	if host != loopback && !attached(host) {
+		return false
+	}
+
+	address := net.JoinHostPort(host, strconv.Itoa(port.Host))
 
 	if port.Protocol == "udp" {
 		connection, err := net.ListenPacket("udp4", address)
@@ -292,6 +303,17 @@ func occupied(port release.Port) bool {
 	return listener.Close() != nil
 }
 
+// attached reports whether an address belongs to a network that this process can use.
+func attached(host string) bool {
+	addresses, err := net.InterfaceAddrs()
+
+	return err == nil && slices.ContainsFunc(addresses, func(candidate net.Addr) bool {
+		network, _, err := net.ParseCIDR(candidate.String())
+
+		return err == nil && network.String() == host
+	})
+}
+
 // supply returns the values that only this agent knows about the instance, and the host ports it allocated.
 func (task *errand) supply(source release.Workload) (map[string]string, map[string]int, error) {
 	var allocation map[string]int
@@ -309,6 +331,12 @@ func (task *errand) supply(source release.Workload) (map[string]string, map[stri
 
 		if observation.running() {
 			published = observation.Ports
+		}
+
+		// A release can arrive before the application that it replaces has stopped, as in a migration from a panel.
+		// The engine refuses the start while something else still uses a port.
+		if !task.operation.Running {
+			published = append(slices.Clone(published), source.Ports...)
 		}
 
 		task.agent.vacate(task.soft, task.item.id, source.Ports, published)

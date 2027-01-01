@@ -10473,6 +10473,8 @@ export interface components {
             name: string;
             container: number;
             host?: number;
+            /** @description The only IPv4 address of the machine that publishes the port. Every address of the machine does when this is missing. */
+            address?: string;
             protocol?: string;
         };
         Resources: {

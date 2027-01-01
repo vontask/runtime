@@ -170,8 +170,16 @@ port is fixed when a release is staged, so a rollback finds the port its files n
 moment after its container has stopped, so a deployment waits up to five seconds for the instance's own ports before it
 treats them as taken. Fixed host ports should lie outside the range. Before anything is stopped, a deployment that names
 a host port already given to another instance of the agent fails with `port_conflict`, and one that finds no free port
-fails with `ports_exhausted`. A value that cannot be determined fails a deployment that refers to it with
+fails with `ports_exhausted`. A deployment that leaves the instance stopped does not ask whether a fixed port is free, so
+it can prepare the successor of an application that still runs elsewhere on the machine. The engine refuses the later
+start if the port is still in use. A value that cannot be determined fails a deployment that refers to it with
 `variable_undefined`.
+
+A port is published on every address of the machine unless its `address` names one. Two instances of an agent may then
+use the same number on different addresses, and a program that listens on another address of the machine is not in the
+way. Placement still counts a host port once for each machine, because it does not know a machine's addresses. Only a
+provider with the capability `ports.address` receives such a workload. Readiness probes and forwarded ports use the
+port's own address.
 
 A change in one of these values affects a running application only when a deployment renders its files again, and only
 if the release refers to the value.
@@ -269,7 +277,7 @@ capabilities add an interface of their own:
 | `quarantine` | `Isolator` | The provider withdraws the published ports of a running application, and returns them later |
 
 The other capabilities need no interface of their own. They are `volumes`, `volumes.files` for sessions in volumes,
-`volumes.takeover`, `stop.requests`, `readiness.console`, `settings`, and those that begin with `limits.`. `protocol.ListNeeds`
+`volumes.takeover`, `stop.requests`, `readiness.console`, `settings`, `ports.address`, and those that begin with `limits.`. `protocol.ListNeeds`
 derives them from a workload, and both the server and the agent use it.
 
 **Manifest format.** A release's manifest carries the lowest format that has everything it uses. An agent refuses a
@@ -303,7 +311,7 @@ killed.
 published. An agent in a container finds its own container by its host name and reaches the machine through the gateway
 of its network. On the machine's own network its host name is the machine's, so the search fails, and
 `RUNTIME_PROBE_ADDRESS` has to name the loopback address, as `deploy/compose.yaml` does. With a remote engine the agent
-uses the engine's host. The setting replaces every one of these choices.
+uses the engine's host. The setting replaces every one of these choices, except for a port that names its own address.
 
 ## Limits and storage
 
@@ -426,6 +434,15 @@ reports the most instances it can hold, so the server normally stops placing ins
 
 The agent sees the routes of the system it runs in. With a remote engine, with Docker Desktop, or inside a container
 without host networking, set ranges that the engine's own machine does not use.
+
+Containers ask the name servers that the engine chooses, which are usually the machine's. `RUNTIME_DNS_SERVERS` names
+others, separated by commas, for applications and procedures alike. A container keeps the servers it was created with, so
+a changed setting reaches an application with its next release. The containers ask them from their own networks, so the
+machine's firewall has to allow it.
+
+A workload's `user` is a number, and programs such as Node.js and OpenSSH fail when their own user has no name. If the
+image's `/etc/passwd` lacks the number, the agent therefore adds it to the new container as `container`, with the
+workload's `mount` as its home. Images without that file, or with a link in its place, stay as they are.
 
 The agent also labels what it creates with its own ID. Every hour it removes each network that carries its ID, has no
 container, and belongs to an instance it has no record or files of. It never removes a network without its ID, and it
