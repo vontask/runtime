@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import {expect, test, type Page} from "@playwright/test";
 
 import * as data from "./fixtures";
-import {assetVersions, changes, preview, principal, uuid} from "./fixtures";
+import {assetVersions, changes, credentialFindings, heldVersion, preview, principal, uuid} from "./fixtures";
 import {
     bulkOperations,
     bulkResults,
@@ -82,6 +82,47 @@ function review(update: Partial<typeof data.proposal>, decisions = data.decision
 
 function hold(received: number): Overrides {
     return {...GOVERNED, [HELD]: data.heldDeployment, [`${HELD}/approval`]: data.deploymentApproval(received)};
+}
+
+/** A draft whose file holds credentials under rules that are newer than the draft. */
+const DETECTED: Overrides = {
+    [`drafts/${uuid("draft")}/preview`]: {
+        ...preview,
+        conflicts: [],
+        violations: [{
+            introduced: true,
+            code: "credentials_detected",
+            message: "This change seems to hold credentials. Decide what happens to them.",
+            path: "plugins/claims.json",
+            changeId: changes[0]!.id,
+        }],
+    },
+    [`PUT drafts/${uuid("draft")}/changes/${changes[0]!.id}/credentials`]: new Status(422, {
+        error: {
+            code: "credentials_detected",
+            message: "This content seems to hold credentials.",
+            details: {findings: credentialFindings},
+            requestId: "req_01HZX3",
+        },
+    }),
+};
+
+async function decideCredentials(page: Page): Promise<void> {
+    await page.getByRole("button", {name: "Decide about plugins/claims.json"}).click();
+    await expect(page.getByRole("dialog")).toContainText("3 values look like credentials");
+}
+
+const EXAMINED: Overrides = {
+    [`assets/${uuid("asset/claims")}/versions`]: {items: [
+        heldVersion,
+        {...assetVersions[1]!, examination: "pending"},
+        assetVersions[2]!,
+    ]},
+};
+
+async function openHeld(page: Page): Promise<void> {
+    await page.getByRole("button", {name: "claims.jar"}).click();
+    await expect(page.getByRole("dialog").getByText("Holds credentials")).toBeVisible();
 }
 
 const NEEDS_APPROVAL = new Status(409, {
@@ -952,6 +993,34 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "claims.jar"}).click();
             await expect(page.getByRole("dialog").getByText("Failed verification")).toBeVisible();
+        },
+    },
+    {name: "asset-credentials", path: `${base}/assets`, overrides: EXAMINED, act: openHeld},
+    {
+        name: "asset-credentials-allow",
+        path: `${base}/assets`,
+        overrides: EXAMINED,
+        act: async page => {
+            await openHeld(page);
+            await page.getByRole("button", {name: "Review credentials in v3"}).click();
+            await expect(page.getByRole("dialog").getByText("bot-token, line 3")).toBeVisible();
+        },
+    },
+    {
+        name: "draft-credentials",
+        path: `${base}/drafts/${uuid("draft")}`,
+        overrides: DETECTED,
+        act: page => expect(page.getByRole("button", {name: "Decide about plugins/claims.json"})).toBeVisible(),
+    },
+    {
+        name: "credentials-decision",
+        path: `${base}/drafts/${uuid("draft")}`,
+        overrides: DETECTED,
+        act: async page => {
+            await decideCredentials(page);
+            await expect(page.getByRole("dialog").getByRole("button", {name: "Save"})).toBeDisabled();
+            await page.getByRole("dialog").getByText("Keep readable", {exact: true}).last().click();
+            await expect(page.getByRole("dialog")).toContainText("the history keeps it permanently");
         },
     },
     {

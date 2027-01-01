@@ -8,6 +8,7 @@ import {loadBytes, revisionQuery, writtenQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {ContentView, PayloadView} from "@/features/configuration/item-pane";
 import {ScopeLink} from "@/features/fleet/scope-link";
+import {useCredentialGate} from "@/features/secrets/credential-gate";
 import {Button} from "@/ui/button";
 import {Icon} from "@/ui/icon";
 import {Moment} from "@/ui/moment";
@@ -91,6 +92,7 @@ export function RevisionPage(): ReactElement {
     const client = useQueryClient();
     const navigate = useNavigate();
     const announce = useToast();
+    const gate = useCredentialGate();
 
     const reversal = useMutation({
         mutationFn: async (entries: readonly Entry[]) => {
@@ -100,10 +102,12 @@ export function RevisionPage(): ReactElement {
             }));
 
             for (const entry of entries) {
-                await unwrap(api.PUT("/workspaces/{workspaceId}/drafts/{draftId}/changes", {
+                const change: Schema<"ChangePut"> = await reverseEntry(id, entry, number);
+
+                await gate(change, decided => unwrap(api.PUT("/workspaces/{workspaceId}/drafts/{draftId}/changes", {
                     params: {path: {workspaceId: id, draftId: draft.id}},
-                    body: await reverseEntry(id, entry, number),
-                }));
+                    body: {...change, ...decided},
+                })));
             }
 
             return draft;

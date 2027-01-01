@@ -287,6 +287,11 @@ export function conversionQuery(workspaceId: string, body: Schema<"ConversionPre
 
 const VERIFICATION_PERIOD = 3000;
 
+/** Whether the server still verifies a version or looks for credentials in it. */
+function isChecking({verification, examination, available}: Schema<"AssetVersion">): boolean {
+    return verification === "declared" || (available && examination === "pending");
+}
+
 export function assetsQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "asset"],
@@ -294,7 +299,7 @@ export function assetsQuery(workspaceId: string) {
             signal,
             params: {path: {workspaceId}, query: {limit, cursor}},
         }))),
-        refetchInterval: ({state}) => state.data?.some(({latest}) => latest.verification === "declared") === true
+        refetchInterval: ({state}) => state.data?.some(({latest}) => isChecking(latest)) === true
             && VERIFICATION_PERIOD,
     });
 }
@@ -306,7 +311,7 @@ export function assetVersionsQuery(workspaceId: string, assetId: string) {
             "/workspaces/{workspaceId}/assets/{assetId}/versions",
             {signal, params: {path: {workspaceId, assetId}, query: {limit, cursor}}},
         ))),
-        refetchInterval: ({state}) => state.data?.some(({verification}) => verification === "declared") === true
+        refetchInterval: ({state}) => state.data?.some(isChecking) === true
             && VERIFICATION_PERIOD,
     });
 }

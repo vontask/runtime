@@ -671,6 +671,39 @@ export const assetVersions: Schema<"AssetVersion">[] = [
     assetVersion(1, "1.3.9", 60 * 24 * 60),
 ];
 
+/** Credentials in the configuration inside a plugin, which its examination found. */
+export const heldVersion: Schema<"AssetVersion"> = {
+    ...assetVersions[0]!,
+    examination: "held",
+    partial: true,
+    findings: [
+        {
+            id: "6f1c", kind: "address", confidence: "certain", path: "config/storage.yaml",
+            key: ["storage", "url"], line: 12, extractable: false, whole: false,
+        },
+        {
+            id: "90ab", kind: "format", confidence: "certain", path: "config/discord.yaml",
+            key: ["bot-token"], line: 3, extractable: false, whole: false,
+        },
+    ],
+};
+
+/** What the server finds in a drafted file: a value it can replace, one it cannot, and one in an address. */
+export const credentialFindings: Schema<"CredentialFinding">[] = [
+    {
+        id: "1a2b", kind: "name", confidence: "likely", path: "plugins/claims.json",
+        key: ["database", "password"], line: 14, reference: "DATABASE_PASSWORD", extractable: true, whole: false,
+    },
+    {
+        id: "3c4d", kind: "address", confidence: "certain", path: "plugins/claims.json",
+        key: ["metrics", "push-url"], line: 31, reference: "METRICS_PUSH_URL", extractable: true, whole: false,
+    },
+    {
+        id: "5e6f", kind: "format", confidence: "certain", path: "plugins/claims.json",
+        line: 52, extractable: false, whole: false,
+    },
+];
+
 export const assets: Schema<"Asset">[] = [
     {
         id: uuid("asset/claims"),

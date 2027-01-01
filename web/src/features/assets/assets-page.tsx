@@ -17,6 +17,7 @@ import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 
+import {AllowDialog} from "./allow-dialog";
 import {AssetState, explainState} from "./asset-state";
 import {UploadDialog} from "./upload-dialog";
 
@@ -83,9 +84,10 @@ export function AssetsPage(): ReactElement {
 interface RowProps {
     readonly name: string;
     readonly item: Schema<"AssetVersion">;
+    readonly onReview: () => void;
 }
 
-function VersionRow({name, item}: RowProps): ReactElement {
+function VersionRow({name, item, onReview}: RowProps): ReactElement {
     const {id, slug} = useWorkspace();
     const {assetId, version, label, digest, size, available, author, createdAt, sourceInstanceId} = item;
 
@@ -113,6 +115,9 @@ function VersionRow({name, item}: RowProps): ReactElement {
                 <div><AssetState version={item} /></div>
                 <Digest value={digest} />
             </div>
+            {available && item.examination === "held" && (
+                <Button small aria-label={`Review credentials in v${version}`} onClick={onReview}>Review</Button>
+            )}
             {available
                 ? (
                     <a
@@ -139,6 +144,7 @@ function AssetDialog({asset, onClose}: DialogProps): ReactElement {
     const {name, scopeId} = asset;
     const versions = useQuery(assetVersionsQuery(id, asset.id));
     const [step, setDialogStep] = useState<"versions" | "upload" | "archive">("versions");
+    const [reviewed, setReviewedVersion] = useState<Schema<"AssetVersion">>();
     const client = useQueryClient();
     const announce = useToast();
 
@@ -154,6 +160,10 @@ function AssetDialog({asset, onClose}: DialogProps): ReactElement {
             await client.invalidateQueries({queryKey: [id, "asset"]});
         },
     });
+
+    if (reviewed !== undefined) {
+        return <AllowDialog asset={asset} version={reviewed} onClose={() => setReviewedVersion(undefined)} />;
+    }
 
     if (step === "upload") {
         return <UploadDialog asset={asset} onClose={() => setDialogStep("versions")} />;
@@ -186,7 +196,14 @@ function AssetDialog({asset, onClose}: DialogProps): ReactElement {
                     && <Failure error={versions.error} subject="versions" retry={versions.refetch} />}
                 {versions.isPending && <Pending rows={2} />}
                 <ul className="border-t border-edge">
-                    {versions.data?.map(item => <VersionRow key={item.version} name={name} item={item} />)}
+                    {versions.data?.map(item => (
+                        <VersionRow
+                            key={item.version}
+                            name={name}
+                            item={item}
+                            onReview={() => setReviewedVersion(item)}
+                        />
+                    ))}
                 </ul>
             </div>
             {can("config.write", {scopeId}) && (
