@@ -1,0 +1,538 @@
+package host
+
+import (
+	"container/list"
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"sync"
+	"sync/atomic"
+
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+
+	"github.com/vontask/runtime/sdk/plugin/abi"
+)
+
+// Config configures a Runtime. Zero values take the documented defaults.
+type Config struct {
+	MaxConcurrentCalls int
+	MaxQueuedCalls     int
+	MaxCacheBytes      int
+
+	Breaker BreakerConfig
+	Clock   Clock
+}
+
+// Normalize fills zero fields with defaults and validates their ranges.
+func (c Config) Normalize() (Config, error) {
+	normalized := c
+
+	if normalized.MaxConcurrentCalls == 0 {
+		normalized.MaxConcurrentCalls = DefaultGlobalConcurrency
+	}
+
+	if normalized.MaxQueuedCalls == 0 {
+		normalized.MaxQueuedCalls = DefaultGlobalQueue
+	}
+
+	if normalized.MaxCacheBytes == 0 {
+		normalized.MaxCacheBytes = DefaultCacheBytes
+	}
+
+	if normalized.MaxConcurrentCalls < 0 || normalized.MaxConcurrentCalls > MaxGlobalConcurrency {
+		return Config{}, fmt.Errorf("global concurrency is %d, allowed range is 1 to %d", normalized.MaxConcurrentCalls, MaxGlobalConcurrency)
+	}
+
+	if normalized.MaxQueuedCalls < 0 || normalized.MaxQueuedCalls > MaxGlobalQueue {
+		return Config{}, fmt.Errorf("global queue is %d, allowed range is 1 to %d", normalized.MaxQueuedCalls, MaxGlobalQueue)
+	}
+
+	if normalized.MaxCacheBytes < 0 || normalized.MaxCacheBytes > MaxCacheBytes {
+		return Config{}, fmt.Errorf("module cache is %d bytes, allowed range is 1 to %d", normalized.MaxCacheBytes, MaxCacheBytes)
+	}
+
+	breaker, err := normalized.Breaker.Normalize()
+	if err != nil {
+		return Config{}, err
+	}
+
+	normalized.Breaker = breaker
+	if normalized.Clock == nil {
+		normalized.Clock = systemClock{}
+	}
+
+	return normalized, nil
+}
+
+// Runtime owns the WebAssembly engine, its bounded compiled module cache and
+// the concurrency limits shared by every backend it loads. It knows nothing of
+// storage, HTTP handlers or Runtime's public API; those are supplied through
+// Caller.
+type Runtime struct {
+	config Config
+	clock  Clock
+	global *limiter
+
+	mu          sync.Mutex
+	closed      bool
+	buckets     map[uint32]*bucket
+	entries     map[cacheKey]*cacheEntry
+	live        map[*cacheEntry]struct{}
+	invocations map[string]*invocation
+	lru         *list.List
+	cacheBytes  int
+	active      map[uint64]context.CancelFunc
+	inflight    int
+	idle        chan struct{}
+	nextID      atomic.Uint64
+}
+
+type cacheKey struct {
+	digest [32]byte
+	pages  uint32
+}
+
+type cacheEntry struct {
+	key       cacheKey
+	bucket    *bucket
+	compiled  wazero.CompiledModule
+	size      int
+	refs      int
+	cached    bool
+	destroyed bool
+	elem      *list.Element
+}
+
+type bucket struct {
+	pages   uint32
+	runtime wazero.Runtime
+	entries int
+	refs    int
+	closed  bool
+}
+
+type closeAction struct {
+	compiled    wazero.CompiledModule
+	bucket      *bucket
+	closeBucket bool
+}
+
+// NewRuntime creates a runtime with the given configuration.
+func NewRuntime(ctx context.Context, config Config) (*Runtime, error) {
+	normalized, err := config.Normalize()
+	if err != nil {
+		return nil, err
+	}
+
+	runtime := &Runtime{
+		config:      normalized,
+		clock:       normalized.Clock,
+		global:      newLimiter(normalized.MaxConcurrentCalls, normalized.MaxQueuedCalls),
+		buckets:     make(map[uint32]*bucket),
+		entries:     make(map[cacheKey]*cacheEntry),
+		live:        make(map[*cacheEntry]struct{}),
+		invocations: make(map[string]*invocation),
+		lru:         list.New(),
+		active:      make(map[uint64]context.CancelFunc),
+		idle:        closedChannel(),
+	}
+
+	return runtime, nil
+}
+
+func closedChannel() chan struct{} {
+	ch := make(chan struct{})
+	close(ch)
+
+	return ch
+}
+
+// Open checks a WebAssembly backend against the v0alpha1 ABI, compiles it and
+// caches the compiled module while the cache has room for its estimated
+// footprint. It returns a Module that owns its own circuit breaker and
+// concurrency limiter. Invalid modules are refused with an *Error.
+func (r *Runtime) Open(ctx context.Context, source []byte, limits Limits) (*Module, error) {
+	if len(source) == 0 {
+		return nil, hostError(KindInvalidModule, "open", "module is empty")
+	}
+
+	normalized, err := limits.Normalize()
+	if err != nil {
+		return nil, hostError(KindInvalid, "open", "%s", err.Error())
+	}
+
+	if err := ctx.Err(); err != nil {
+		return nil, contextError(ctx)
+	}
+
+	sourceCopy := append([]byte(nil), source...)
+	if err := validateImports(sourceCopy); err != nil {
+		return nil, err
+	}
+
+	digest := sha256.Sum256(sourceCopy)
+	pages := memoryPages(normalized.MemoryBytes)
+	key := cacheKey{digest: digest, pages: pages}
+
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+
+		return nil, hostError(KindClosed, "open", "runtime is shut down")
+	}
+
+	if entry := r.entries[key]; entry != nil {
+		r.touchLocked(entry)
+		entry.refs++
+		r.mu.Unlock()
+
+		return r.newModule(entry, normalized), nil
+	}
+
+	b, err := r.acquireBucketLocked(ctx, pages)
+	if err != nil {
+		r.mu.Unlock()
+
+		return nil, err
+	}
+
+	r.mu.Unlock()
+
+	entry, compileErr := r.compile(ctx, sourceCopy, key, b)
+
+	r.mu.Lock()
+	b.refs--
+
+	if compileErr != nil {
+		cleanup := r.maybeCloseBucketLocked(b)
+		r.mu.Unlock()
+		runCloseActions(ctx, cleanup)
+
+		return nil, compileErr
+	}
+
+	entry.size = estimateCompiledBytes(len(sourceCopy))
+
+	if r.closed {
+		cleanup := r.maybeCloseBucketLocked(b)
+		r.mu.Unlock()
+		runCloseActions(ctx, append(cleanup, closeAction{compiled: entry.compiled}))
+
+		return nil, hostError(KindClosed, "open", "runtime is shut down")
+	}
+
+	if existing := r.entries[key]; existing != nil {
+		cleanup := r.maybeCloseBucketLocked(b)
+		r.touchLocked(existing)
+		existing.refs++
+		r.mu.Unlock()
+		runCloseActions(ctx, append(cleanup, closeAction{compiled: entry.compiled}))
+
+		return r.newModule(existing, normalized), nil
+	}
+
+	entry.refs = 1
+	entry.cached = true
+	entry.elem = r.lru.PushFront(entry)
+	r.entries[key] = entry
+	r.live[entry] = struct{}{}
+	entry.bucket.entries++
+	r.cacheBytes += entry.size
+
+	evicted := r.evictLocked()
+	r.mu.Unlock()
+	runCloseActions(ctx, evicted)
+
+	return r.newModule(entry, normalized), nil
+}
+
+func (r *Runtime) acquireBucketLocked(ctx context.Context, pages uint32) (*bucket, error) {
+	if existing := r.buckets[pages]; existing != nil {
+		existing.refs++
+
+		return existing, nil
+	}
+
+	runtime := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
+		WithCloseOnContextDone(true).
+		WithMemoryLimitPages(pages))
+
+	if _, err := wasi_snapshot_preview1.Instantiate(ctx, runtime); err != nil {
+		_ = runtime.Close(ctx)
+
+		return nil, hostError(KindInvalidModule, "open", "instantiate WASI: %v", err)
+	}
+
+	hostBuilder := runtime.NewHostModuleBuilder(abi.HostModule).
+		NewFunctionBuilder().
+		WithFunc(r.hostCall).
+		Export(abi.HostFunction)
+
+	if _, err := hostBuilder.Instantiate(ctx); err != nil {
+		_ = runtime.Close(ctx)
+
+		return nil, hostError(KindInvalidModule, "open", "instantiate host module: %v", err)
+	}
+
+	created := &bucket{pages: pages, runtime: runtime, refs: 1}
+	r.buckets[pages] = created
+
+	return created, nil
+}
+
+func (r *Runtime) compile(ctx context.Context, source []byte, key cacheKey, b *bucket) (*cacheEntry, error) {
+	compiled, err := b.runtime.CompileModule(ctx, source)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, contextError(ctx)
+		}
+
+		return nil, hostError(KindInvalidModule, "open", "compile module: %v", err)
+	}
+
+	if err := validateCompiled(compiled); err != nil {
+		_ = compiled.Close(context.WithoutCancel(ctx))
+
+		return nil, err
+	}
+
+	return &cacheEntry{key: key, bucket: b, compiled: compiled}, nil
+}
+
+// estimateCompiledBytes estimates the retained heap of one compiled module.
+// TestMeasureCompiledFootprint measures wazero retaining about 1.7 times the
+// source bytes for a 5.9 MiB Go guest (9.99 MB retained) and about 2.7 KiB for
+// a 140 byte hand-written module. The estimate charges twice the source size
+// plus 4 KiB so that both kinds are covered without undercounting.
+func estimateCompiledBytes(sourceLen int) int {
+	const (
+		overhead = 4 << 10
+		factor   = 2
+	)
+
+	return sourceLen*factor + overhead
+}
+
+func (r *Runtime) touchLocked(entry *cacheEntry) {
+	if entry.elem != nil && entry.cached {
+		r.lru.MoveToFront(entry.elem)
+	}
+}
+
+func (r *Runtime) evictLocked() []closeAction {
+	var actions []closeAction
+
+	for r.cacheBytes > r.config.MaxCacheBytes && r.lru.Len() > 0 {
+		elem := r.lru.Back()
+		entry := elem.Value.(*cacheEntry)
+		r.lru.Remove(elem)
+		delete(r.entries, entry.key)
+		entry.cached = false
+		entry.elem = nil
+		r.cacheBytes -= entry.size
+
+		if entry.refs == 0 && !entry.destroyed {
+			entry.destroyed = true
+			delete(r.live, entry)
+			entry.bucket.entries--
+
+			action := closeAction{compiled: entry.compiled}
+			if entry.bucket.entries == 0 && entry.bucket.refs == 0 && !entry.bucket.closed {
+				entry.bucket.closed = true
+				if r.buckets[entry.bucket.pages] == entry.bucket {
+					delete(r.buckets, entry.bucket.pages)
+				}
+
+				action.bucket = entry.bucket
+				action.closeBucket = true
+			}
+
+			actions = append(actions, action)
+		}
+	}
+
+	return actions
+}
+
+func (r *Runtime) maybeCloseBucketLocked(b *bucket) []closeAction {
+	if b.entries == 0 && b.refs == 0 && !b.closed {
+		b.closed = true
+		if r.buckets[b.pages] == b {
+			delete(r.buckets, b.pages)
+		}
+
+		return []closeAction{{bucket: b, closeBucket: true}}
+	}
+
+	return nil
+}
+
+func (r *Runtime) newModule(entry *cacheEntry, limits Limits) *Module {
+	return newModule(r, entry, limits)
+}
+
+func (r *Runtime) dropEntryLocked(entry *cacheEntry) []closeAction {
+	if entry.cached {
+		delete(r.entries, entry.key)
+		if entry.elem != nil {
+			r.lru.Remove(entry.elem)
+			entry.elem = nil
+		}
+
+		entry.cached = false
+		r.cacheBytes -= entry.size
+	}
+
+	if entry.destroyed || entry.refs > 0 {
+		return nil
+	}
+
+	entry.destroyed = true
+	delete(r.live, entry)
+	entry.bucket.entries--
+
+	action := closeAction{compiled: entry.compiled}
+	if entry.bucket.entries == 0 && entry.bucket.refs == 0 && !entry.bucket.closed {
+		entry.bucket.closed = true
+		if r.buckets[entry.bucket.pages] == entry.bucket {
+			delete(r.buckets, entry.bucket.pages)
+		}
+
+		action.bucket = entry.bucket
+		action.closeBucket = true
+	}
+
+	return []closeAction{action}
+}
+
+func runCloseActions(ctx context.Context, actions []closeAction) {
+	closeCtx := context.WithoutCancel(ctx)
+	for _, action := range actions {
+		if action.compiled != nil {
+			_ = action.compiled.Close(closeCtx)
+		}
+
+		if action.closeBucket && action.bucket != nil {
+			_ = action.bucket.runtime.Close(closeCtx)
+		}
+	}
+}
+
+// Shutdown stops accepting new calls, waits for running calls up to the context
+// limit, then cancels any remaining calls and releases engine resources. It
+// returns nil when all calls finished and ctx.Err() when the wait limit
+// expired. Repeated calls return nil.
+func (r *Runtime) Shutdown(ctx context.Context) error {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+
+		return nil
+	}
+
+	r.closed = true
+	idle := r.idle
+	cancels := make([]context.CancelFunc, 0, len(r.active))
+	for _, cancel := range r.active {
+		cancels = append(cancels, cancel)
+	}
+
+	r.mu.Unlock()
+
+	select {
+	case <-idle:
+		r.closeResources(ctx)
+
+		return nil
+	case <-ctx.Done():
+		for _, cancel := range cancels {
+			cancel()
+		}
+
+		r.closeResources(context.WithoutCancel(ctx))
+
+		return ctx.Err()
+	}
+}
+
+func (r *Runtime) closeResources(ctx context.Context) {
+	r.mu.Lock()
+	buckets := r.buckets
+	live := r.live
+	r.buckets = make(map[uint32]*bucket)
+	r.entries = make(map[cacheKey]*cacheEntry)
+	r.live = make(map[*cacheEntry]struct{})
+	r.lru = list.New()
+	r.cacheBytes = 0
+
+	actions := make([]closeAction, 0, len(live)+len(buckets))
+	for entry := range live {
+		if !entry.destroyed {
+			entry.destroyed = true
+			actions = append(actions, closeAction{compiled: entry.compiled})
+		}
+	}
+
+	for _, b := range buckets {
+		if !b.closed {
+			b.closed = true
+			actions = append(actions, closeAction{bucket: b, closeBucket: true})
+		}
+	}
+
+	r.mu.Unlock()
+	runCloseActions(ctx, actions)
+}
+
+// registerInvocation adds a running call to the shutdown accounting and returns
+// its cleanup function. It refuses calls after Shutdown started.
+func (r *Runtime) registerInvocation(cancel context.CancelFunc) (uint64, func(), error) {
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+
+		return 0, nil, hostError(KindClosed, "invoke", "runtime is shut down")
+	}
+
+	if r.inflight == 0 {
+		r.idle = make(chan struct{})
+	}
+
+	r.inflight++
+	id := r.nextID.Add(1)
+	r.active[id] = cancel
+	r.mu.Unlock()
+
+	unregister := func() {
+		r.mu.Lock()
+		delete(r.active, id)
+		r.inflight--
+		if r.inflight == 0 {
+			close(r.idle)
+		}
+		r.mu.Unlock()
+		cancel()
+	}
+
+	return id, unregister, nil
+}
+
+// hostCall is the single import every backend uses for host calls. It looks up
+// the invocation by the module instance name and delegates to that invocation.
+func (r *Runtime) hostCall(ctx context.Context, mod api.Module, ptr, length uint32) uint64 {
+	invocation := r.invocationFor(mod.Name())
+	if invocation == nil {
+		return 0
+	}
+
+	return invocation.hostCall(mod, ptr, length)
+}
+
+func (r *Runtime) invocationFor(name string) *invocation {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return r.invocations[name]
+}

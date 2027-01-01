@@ -1,0 +1,18 @@
+//go:build !wasip1
+
+package plugin
+
+import (
+	"context"
+	"encoding/json"
+)
+
+type nativeHost struct{}
+
+func defaultHost() Host {
+	return nativeHost{}
+}
+
+func (nativeHost) Call(_ context.Context, _ string, _ json.RawMessage) (json.RawMessage, error) {
+	return nil, &Error{Code: CodeUnavailable, Message: "plugin: host calls are only available in a WASI guest; supply Options.Host for native tests"}
+}
