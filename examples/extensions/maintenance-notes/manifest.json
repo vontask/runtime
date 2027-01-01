@@ -1,0 +1,31 @@
+{
+  "api": "v0alpha1",
+  "id": "examples/maintenance-notes",
+  "name": "Maintenance notes",
+  "version": "1.0.0",
+  "kind": "plugin",
+  "runtime": ">=0.1.0 <0.2.0",
+  "publisher": {"name": "Vontask Runtime examples"},
+  "description": "Keeps shared maintenance notes on workspace, group, application and instance pages, with a summary widget and a small WebAssembly backend.",
+  "license": "MIT",
+  "backend": "backend/plugin.wasm",
+  "dashboard": {
+    "extensionPoints": [
+      {"id": "notes-page", "type": "workspace.page", "title": "Maintenance notes", "entry": "dashboard/workspace.html", "navigation": "Maintenance", "icon": "file"},
+      {"id": "notes-overview", "type": "workspace.overview.widget", "title": "Maintenance notes", "entry": "dashboard/overview.html", "icon": "overview"},
+      {"id": "notes-group", "type": "group.page.panel", "title": "Maintenance notes", "entry": "dashboard/panel.html", "icon": "group"},
+      {"id": "notes-application", "type": "application.page.panel", "title": "Maintenance notes", "entry": "dashboard/panel.html", "icon": "application"},
+      {"id": "notes-instance", "type": "instance.page.panel", "title": "Maintenance notes", "entry": "dashboard/panel.html", "icon": "instance"}
+    ]
+  },
+  "requests": {
+    "permissions": ["instance.read"],
+    "storage": {"bytes": 262144},
+    "memoryBytes": 67108864,
+    "deadlineSeconds": 15
+  },
+  "settings": {
+    "authorName": {"type": "string", "label": "Fallback author", "description": "Author shown when Runtime does not name the caller.", "default": "Maintenance"},
+    "defaultSeverity": {"type": "string", "label": "Default severity", "description": "Severity used when a note leaves it empty.", "default": "info", "enum": ["info", "warn", "critical"]}
+  }
+}
