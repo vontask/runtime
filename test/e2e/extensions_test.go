@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -346,7 +347,31 @@ func (stack *stack) psql(statement string) string {
 		stack.t.Fatalf("psql: %v (exit %d)\n%s", err, code, content)
 	}
 
-	return strings.TrimSpace(string(content))
+	return strings.TrimSpace(decodeDockerOutput(content))
+}
+
+// decodeDockerOutput removes the stream frame headers that the Docker API places around container output.
+func decodeDockerOutput(raw []byte) string {
+	var decoded strings.Builder
+
+	for len(raw) >= 8 {
+		if (raw[0] != 1 && raw[0] != 2) || raw[1] != 0 || raw[2] != 0 || raw[3] != 0 {
+			return string(raw)
+		}
+
+		size := int(binary.BigEndian.Uint32(raw[4:8]))
+
+		if 8+size > len(raw) {
+			return string(raw)
+		}
+
+		decoded.Write(raw[8 : 8+size])
+		raw = raw[8+size:]
+	}
+
+	decoded.Write(raw)
+
+	return decoded.String()
 }
 
 func (session *extensionSession) public(path string, headers http.Header) (int, http.Header, []byte) {
