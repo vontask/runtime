@@ -218,7 +218,7 @@ func (handler *Handler) serve(ctx context.Context, claimed *job) error {
 
 	// A server that is stopping leaves the mirror to the next one, which waits for the lease to end.
 	if ctx.Err() != nil || lost || errors.Is(err, errLost) {
-		return nil
+		return nil //nolint:nilerr // Whoever has the mirror next records how it ends.
 	}
 
 	if err != nil {

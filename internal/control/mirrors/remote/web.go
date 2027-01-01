@@ -51,6 +51,7 @@ func (link *webLink) send(method string, path string, body []byte, kind string) 
 		request.Header.Set("Accept", "application/x-"+link.service+"-result")
 	}
 
+	//nolint:bodyclose // The link closes it before the next request and when it ends.
 	response, err := link.client.Do(request)
 
 	if err != nil {

@@ -474,7 +474,7 @@ func readOrigin(objects storer.EncodedObjectStorer, commit plumbing.Hash) (*obje
 	var origin header
 
 	if json.Unmarshal([]byte(content), &origin) != nil || origin.Format < 1 || origin.Workspace.ID == uuid.Nil {
-		return found, nil, nil
+		return found, nil, nil //nolint:nilerr // Another program wrote this file.
 	}
 
 	if origin.Format != formatVersion {

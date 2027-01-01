@@ -18,7 +18,7 @@ import {
 import {LOOP_SCREENS} from "./loop-screens";
 import {SIZES, type Screen} from "./screen";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
-import {divergedMirror, failingMirror, mirror, recovery} from "./mirror-fixtures";
+import {divergedMirror, failingMirror, mirror, recovery, redirectedMirror} from "./mirror-fixtures";
 import {panelImport} from "./panel-fixtures";
 import {savedSearch, searchResult} from "./search-fixtures";
 import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
@@ -1050,6 +1050,7 @@ const SCREENS: readonly Screen[] = [
     {name: "mirror-empty", path: `${base}/settings/mirror`, overrides: {mirror: NO_MIRROR}},
     {name: "mirror-failing", path: `${base}/settings/mirror`, overrides: {mirror: failingMirror}},
     {name: "mirror-diverged", path: `${base}/settings/mirror`, overrides: {mirror: divergedMirror}},
+    {name: "mirror-redirected", path: `${base}/settings/mirror`, overrides: {mirror: redirectedMirror}},
     {
         name: "mirror-host-keys",
         path: `${base}/settings/mirror`,

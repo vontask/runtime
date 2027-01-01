@@ -185,7 +185,7 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
                     </ul>
                 </div>
             )}
-            {mirror.credential.publicKey !== undefined && (
+            {mirror.credential?.publicKey !== undefined && (
                 <div className="mb-4 max-w-3xl">
                     <p className="mb-1 text-ink-soft">
                         {mirror.enabled
@@ -194,6 +194,22 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
                                 + "connection and enable the mirror."}
                     </p>
                     <Snippet value={mirror.credential.publicKey} label="Copy public key" />
+                </div>
+            )}
+            {mirror.state === "credential_required" && (
+                <div className="mb-4 max-w-3xl">
+                    <Callout tone="warning">
+                        <p className="font-medium">The mirror needs a credential for its new address.</p>
+                        <p>
+                            Runtime discarded the earlier one when the mirror was redirected, so that it could not reach
+                            another host. Copying continues as soon as you enter one, which needs no further approval.
+                        </p>
+                        {manages && (
+                            <Button small className="mt-2" disabled={stale} onClick={() => onIntent("edit")}>
+                                Enter the credential
+                            </Button>
+                        )}
+                    </Callout>
                 </div>
             )}
             {divergence !== undefined && (
@@ -227,7 +243,7 @@ function Overview({mirror, manages, stale, onIntent}: OverviewProps): ReactEleme
                     </Callout>
                 </div>
             )}
-            {mirror.code !== undefined && (
+            {mirror.code !== undefined && mirror.state !== "credential_required" && (
                 <div className="mb-4 max-w-3xl">
                     <Callout tone="warning">
                         {explainCode(mirror.code, mirror.message)}{" "}

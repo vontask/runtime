@@ -29,8 +29,8 @@ const describe = `
 		greatest(w.revision - m.revision, 0),
 		(SELECT r.created_at FROM revisions r WHERE r.workspace_id = w.id AND r.number = m.revision + 1),
 		m.commit, jsonb_array_length(m.omissions), m.mirrored_at, m.checked_at, m.divergence, m.attempts,
-		m.failing_since, m.code, CASE WHEN m.enabled AND m.ciphertext IS NOT NULL THEN m.next_at END, m.author_kind, m.author_id, m.author_name,
-		m.created_at, m.updated_at
+		m.failing_since, m.code, CASE WHEN m.enabled AND m.ciphertext IS NOT NULL THEN m.next_at END, m.author_kind,
+		m.author_id, m.author_name, m.created_at, m.updated_at
 	FROM mirrors m JOIN workspaces w ON w.id = m.workspace_id WHERE m.workspace_id = $1`
 
 // messages explains the codes of failures. None of them repeats what a host said.

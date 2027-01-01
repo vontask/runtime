@@ -33,7 +33,7 @@ export function MirrorForm({mirror, onClose}: FormProps): ReactElement {
     const [url, setUrlText] = useState(mirror?.url ?? "");
     const [branch, setBranchText] = useState(mirror?.branch ?? "main");
     const [source, setSource] = useState<Source>(mirror === undefined ? "generate" : "keep");
-    const [username, setUserName] = useState(mirror?.credential.username ?? "");
+    const [username, setUserName] = useState(mirror?.credential?.username ?? "");
     const [token, setTokenText] = useState("");
     const [privateKey, setKeyText] = useState("");
     const [scan, setScan] = useState<Scan>();
@@ -41,6 +41,7 @@ export function MirrorForm({mirror, onClose}: FormProps): ReactElement {
     const [rescan, setRescan] = useState(false);
     const [allowed, setAllowed] = useState(mirror?.includeAllowed ?? false);
     const [proposal, setProposal] = useState<Schema<"MirrorUpdate">>();
+    const [parted, setParted] = useState(false);
     const pending = useRef<Schema<"MirrorCreate"> | Schema<"MirrorUpdate">>(undefined);
     const client = useQueryClient();
     const announce = useToast();
@@ -128,8 +129,9 @@ export function MirrorForm({mirror, onClose}: FormProps): ReactElement {
             ? {url: url.trim(), branch: branch.trim(), credential, includeAllowed: allowed, enabled: false, ...keys}
             : {...update, ...(credential === undefined ? {} : {credential})};
 
-        // A proposal never holds a credential, so only a change without one can be proposed.
-        setProposal(credential === undefined ? update : undefined);
+        // A proposal never holds a credential, so it covers only the rest of the change.
+        setParted(credential !== undefined);
+        setProposal(Object.keys(update).length === 0 ? undefined : update);
         setTokenText("");
         setKeyText("");
 
@@ -141,6 +143,9 @@ export function MirrorForm({mirror, onClose}: FormProps): ReactElement {
             <ProposeDialog
                 subject={{kind: "change", change: {action: "mirror.update", resourceId: mirror.id, mirror: proposal}}}
                 refusal={save.error}
+                note={parted
+                    ? "The proposal does not hold the credential. Enter it again once the change has been applied."
+                    : undefined}
                 onClose={onClose}
             />
         );
@@ -213,7 +218,11 @@ export function MirrorForm({mirror, onClose}: FormProps): ReactElement {
                 )}
                 {mirror !== undefined && address !== undefined && !keepable && (
                     <p className="text-note text-ink-mute">
-                        The stored credential was meant for the current address, so enter one for the new address.
+                        {mirror.credential === undefined
+                            ? "The mirror has no credential for its address. Entering one needs no further approval."
+                            : "The stored credential was meant for the current address, so enter one for the new "
+                                + "address. If a policy requires approval, the proposal leaves the credential out, and "
+                                + "you enter it again once the change has been applied."}
                     </p>
                 )}
                 {address?.kind === "ssh" && chosen === "generate" && (

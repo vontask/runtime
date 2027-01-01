@@ -6967,7 +6967,7 @@ export interface paths {
         head?: never;
         /**
          * Enable, disable, or redirect the mirror, or replace its credential.
-         * @description Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address needs the credential again, unless that is an SSH key, and the keys of an SSH host. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
+         * @description Another address or branch starts the copy again from the first revision and leaves the earlier one as it is. Another address discards the stored credential, unless an SSH key goes on to another SSH address, and needs the keys of an SSH host. Without a new credential in the same request, the mirror waits in the state `credential_required`. A credential alone never needs an approval. Requires `workspace.manage` and `config.read` for the whole workspace, and a recent sign-in.
          */
         patch: operations["updateMirror"];
         trace?: never;
@@ -14211,10 +14211,10 @@ export interface components {
             nextCursor?: string;
         };
         /**
-         * @description `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects.
+         * @description `pending` while revisions wait to be copied, `current` when the repository has everything, and `failing` while the latest attempt failed and another follows. A `diverged` mirror waits for a person, because the branch does not end with the commit that Runtime expects. One with `credential_required` was redirected without the credential for its new address, and continues as soon as that is sent.
          * @enum {string}
          */
-        MirrorState: "disabled" | "pending" | "current" | "failing" | "diverged";
+        MirrorState: "disabled" | "pending" | "current" | "failing" | "diverged" | "credential_required";
         /** @enum {string} */
         MirrorCredentialKind: "token" | "ssh_key";
         /** @description A `token` is for HTTPS addresses and needs `token`. An `ssh_key` is for SSH addresses. Without `privateKey`, Runtime generates an Ed25519 key and returns its public half with the mirror. */
@@ -14274,7 +14274,8 @@ export interface components {
             branch: string;
             enabled: boolean;
             state: components["schemas"]["MirrorState"];
-            credential: components["schemas"]["MirrorCredential"];
+            /** @description Absent after a redirection that discarded it, until another one is sent. */
+            credential?: components["schemas"]["MirrorCredential"];
             /** @description Empty for an HTTPS address. */
             hostKeys: components["schemas"]["MirrorHostKey"][];
             /** @description Whether content with a detected credential is copied where somebody allowed it. */

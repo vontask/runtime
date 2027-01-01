@@ -79,7 +79,9 @@ Content-Type: application/json
 ```
 
 If a policy governs administration, enabling, disabling, redirecting, and deleting the mirror go through a
-[proposal](/docs/runtime/security/approvals).
+[proposal](/docs/runtime/security/approvals). A proposal never holds a credential. Once a new address has been approved
+and applied, Runtime discards the earlier token, so that it cannot reach the new host, and the page asks for the next one.
+Entering it needs no further approval.
 
 ## Checking that it works
 
@@ -93,6 +95,7 @@ revision is one commit with the message, author, and time of the revision, and n
 | Up to date | The repository has every revision |
 | Failing | The latest attempt failed, and Runtime tries again with a growing delay |
 | Diverged | Copying has stopped until you decide how to continue |
+| Credential required | The address has changed, and copying continues once you enter a credential for it |
 
 Publishing never waits for the mirror. While the repository is unreachable, revisions queue up and nothing is lost.
 **Sync now** tries again at once. A webhook for `mirror.failed` and `mirror.diverged` tells you when copying stops.

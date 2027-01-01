@@ -50,6 +50,18 @@ export const failingMirror: Schema<"Mirror"> = {
     withheldEntries: 0,
 };
 
+const {credential: _discarded, ...redirected} = mirror;
+
+export const redirectedMirror: Schema<"Mirror"> = {
+    ...redirected,
+    url: "https://git.example.com/studio/runtime-mirror.git",
+    hostKeys: [],
+    state: "credential_required",
+    mirroredRevision: 0,
+    pendingRevisions: 42,
+    withheldEntries: 0,
+};
+
 export const divergedMirror: Schema<"Mirror"> = {
     ...mirror,
     state: "diverged",

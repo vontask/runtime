@@ -35,6 +35,9 @@ var explanations = map[string]string{
 	"scope_cycle":          "The group would contain itself. The details show the path.",
 	"scope_in_use":         "Instances still exist here. Remove them first.",
 
+	"credential_required": "The Git mirror was redirected and has no credential for its new address. Enter one.",
+	"mirror_changed":      "The mirror has another address than the recovery. Create a new recovery.",
+
 	"archive_invalid":    "The archive cannot be read, or contains a path that leaves the folder.",
 	"fetch_failed":       "The source of the file refused the request, answered with an error, or could not be reached.",
 	"fetch_timeout":      "The source of the file did not answer, or stopped sending, within its time limit.",

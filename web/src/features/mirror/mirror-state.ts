@@ -36,8 +36,8 @@ export function parseAddress(text: string): Address | undefined {
 
 /** Whether the stored credential may stay for another address. A token never follows an address. */
 export function keepsCredential(mirror: Mirror, url: string): boolean {
-    if (url.trim() === mirror.url) {
-        return true;
+    if (mirror.credential === undefined || url.trim() === mirror.url) {
+        return mirror.credential !== undefined;
     }
 
     return mirror.credential.kind === "ssh_key" && parseAddress(url)?.kind === "ssh";
@@ -68,6 +68,7 @@ export function stateTone(state: Mirror["state"]): StatusTone {
         case "failing":
             return "failed";
         case "diverged":
+        case "credential_required":
             return "warning";
         case "disabled":
             return "idle";
@@ -84,6 +85,8 @@ export function stateLabel(state: Mirror["state"]): string {
             return "Failing";
         case "diverged":
             return "Diverged";
+        case "credential_required":
+            return "Credential required";
         case "disabled":
             return "Disabled";
     }
@@ -100,6 +103,7 @@ const CODES: Readonly<Record<string, string>> = {
     repository_missing: "The host knows no such repository, or hides it from this credential.",
     push_refused: "The host refused the commits. Check branch protection and size limits.",
     protocol_failed: "The answer of the host could not be understood.",
+    credential_required: "The mirror has no credential for its address. Enter one.",
     credential_unreadable: "The stored credential cannot be decrypted. Enter it again.",
 };
 
