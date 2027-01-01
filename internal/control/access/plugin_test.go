@@ -456,3 +456,17 @@ func TestPluginAuditAttribution(t *testing.T) {
 	}
 
 }
+
+func TestPluginBlockedPermissionRefusedByAnywhere(t *testing.T) {
+	world := newPluginWorld(t)
+	world.approve(string(access.AccessManage))
+	admin := world.human(access.KindUser, world.person, "Admin", true)
+
+	for _, principal := range []access.Principal{world.plugin(nil), world.plugin(&admin)} {
+		ctx := access.Attach(t.Context(), principal)
+
+		if err := access.Anywhere(ctx, world.pool, world.workspace, access.AccessManage); err == nil {
+			t.Fatal("a plugin exercised a blocked permission through Anywhere")
+		}
+	}
+}
