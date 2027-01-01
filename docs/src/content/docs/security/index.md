@@ -19,6 +19,8 @@ from the first sign-in, and the audit log, which cannot be switched off.
 | Who did what, and can I trust the record? | [Audit log](/docs/runtime/security/audit-log) |
 | What does a compromised machine or server expose? | [Agents and trust](/docs/runtime/security/agent-trust) |
 | What is still enforced without a connection? | [Disconnected operation](/docs/runtime/security/offline-enforcement) |
+| How do I name and style the installation? | [Branding](/docs/runtime/security/branding) and [themes](/docs/runtime/security/themes) |
+| How do I install and run extensions safely? | [Plugins and packages](/docs/runtime/security/plugins) |
 
 ## Three boundaries to plan around
 

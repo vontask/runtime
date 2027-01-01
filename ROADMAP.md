@@ -894,6 +894,19 @@ in `v0alpha1`. Branding needs no package and stays available in safe mode.
   resolution
 - [x] Chunked archive storage in PostgreSQL, package management endpoints, theme activation, state and CLI
 - [ ] Dashboard screens for installed packages, publisher keys, themes and safe mode
+- [x] Workspace plugin management and placement: a Plugins area lists activations with their state, scope and degradation
+  reason and the installed plugins a workspace manager may activate at a chosen scope; one activation page reviews and
+  decides permissions, outbound hosts, events, schedules and storage with plain explanations, edits settings with
+  write-only secrets, shows recent logs, and offers update, rollback, retry, deactivation, reactivation and removal with
+  explicit storage deletion confirmation; active activations place workspace pages in navigation, overview widgets and
+  group, application and instance panels in sandboxed frames, while safe mode, disabled extensions, degraded activations
+  and workspaces without plugins load no frame and leave pages unchanged; plugins are marked experimental throughout.
+  **Verified:** `pnpm -C web typecheck`; `pnpm -C web lint`; `pnpm -C web exec vitest run
+  tests/unit/plugin-screens.test.ts` (5 tests); `pnpm -C web exec playwright test
+  tests/visual/plugin-screens.spec.ts` (10 tests covering activation at a chosen scope with approval, a degraded plugin
+  and retry, write-only secret settings, update, rollback, deactivation, reactivation, removal with storage
+  confirmation, a placed widget and plugin page with instance panel and frame request, a failed frame's error card,
+  safe mode, disabled extensions, and an unchanged page without plugins)
 - [ ] Workspace activations at chosen scopes, approvals that refuse permissions the approver lacks, and audit records
   naming both plugin and person
 - [ ] Plugin principals in the access model, with intersection against the calling person's permissions

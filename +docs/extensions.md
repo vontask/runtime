@@ -303,6 +303,25 @@ The v0alpha1 extension points are `workspace.page` with a navigation entry, `wor
 `group.page.panel`, `application.page.panel` and `instance.page.panel`. An activation applies at its scope and every
 descendant scope through the existing scope lineage; a more specific activation of the same plugin shadows an ancestor.
 
+Workspace plugin management lives at `/<workspace>/extensions`. It lists every activation in the workspace with its
+state, scope and any degradation reason, and links to one page per activation at `/<workspace>/extensions/<activationId>`.
+Someone who may manage the workspace root also sees the installed, compatible plugins from
+`GET /workspaces/{workspaceId}/extensions/available` and can request activation at any scope they may manage. The
+activation page shows the requests grouped by decision state with plain explanations, settings and recent logs. Secret
+settings are write-only: the dashboard shows only whether a value is stored, never the value, and saving a new value
+replaces it. Owners with `scope.manage` at the activation scope see the controls for approval decisions, updates,
+rollback, retry, deactivation, reactivation and removal, including the explicit confirmation before stored data is
+deleted. Settings and approvals read-only states remain visible to people with `config.read`. Plugins are marked as
+experimental wherever they appear.
+
+Placement reads `GET /workspaces/{workspaceId}/extensions/activations?scopeId=...` for workspace, group and application
+pages and `?instanceId=...` for instance pages, and places only activations whose state is `active`. A workspace page adds
+its navigation entry to the shell and renders at `/<workspace>/plugin-pages/<activationId>/<pointId>`. Widgets
+follow the overview content and panels follow group, application and instance page content. With no placements a page
+renders exactly as before, with no empty section and no blocking query. In safe mode or while extensions are switched
+off, no placement query or frame is loaded. Each placed frame receives the existing error card with a link to its
+activation page if it fails, so the surrounding page and its own content keep working.
+
 ## Themes and safe mode
 
 A theme package holds design tokens for light and dark, optional CSS, and local images and fonts. CSS is parsed with a

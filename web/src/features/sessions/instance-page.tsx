@@ -6,6 +6,7 @@ import type {ReactElement} from "react";
 import type {Schema} from "@/api/client";
 import {agentsQuery, instanceQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {InstancePluginPanels} from "@/features/extensions/placement/plugin-slot";
 import {assessInstance} from "@/features/fleet/condition";
 import {AgentLink, InstanceMenu} from "@/features/fleet/instance-table";
 import {ScopeLink} from "@/features/fleet/scope-link";
@@ -148,6 +149,12 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
                 view={view}
                 commands={commands}
                 onCommand={command => setSentCommands(current => rememberCommand(current, command))}
+            />
+            <InstancePluginPanels
+                scopeId={applicationId}
+                scopeName={findScope(applicationId)?.scope.name ?? "Application"}
+                instanceId={instance.id}
+                instanceName={instance.name}
             />
         </Page>
     );

@@ -8,6 +8,7 @@ import {ApiError} from "@/api/client";
 import {groupQuery, policiesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {useBranding} from "@/features/branding/branding";
+import {ScopePluginPanels} from "@/features/extensions/placement/plugin-slot";
 import {ConfigurationView} from "@/features/configuration/configuration-view";
 import {PolicyView} from "@/features/governance/policy-view";
 import {AlsoLine} from "@/features/groups/also-line";
@@ -252,6 +253,12 @@ export function ScopePage(): ReactElement {
                 <div className="px-4 pt-6 sm:px-8">
                     <ScopeActivity key={scopeId} node={node} />
                 </div>
+            )}
+            {scope.kind === "group" && (
+                <ScopePluginPanels scopeId={scope.id} scopeKind="group" scopeName={scope.name} />
+            )}
+            {scope.kind === "application" && (
+                <ScopePluginPanels scopeId={scope.id} scopeKind="application" scopeName={scope.name} />
             )}
             {deploying && environment !== undefined && (
                 <DeployDialog node={node} environment={environment} onClose={() => setDeployOpen(false)} />

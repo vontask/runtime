@@ -20,6 +20,7 @@ import {assessDeployment, assessInstance, needsAttention} from "@/features/fleet
 import {describeProgress} from "@/features/fleet/deployment-table";
 import {FleetTable} from "@/features/fleet/fleet-table";
 import {ScopeLink} from "@/features/fleet/scope-link";
+import {WorkspacePluginWidgets} from "@/features/extensions/placement/plugin-slot";
 import {useConcerned} from "@/features/loop/loop-use";
 import {ReleaseName} from "@/features/releases/release-name";
 import {buttonClass} from "@/ui/button";
@@ -417,6 +418,9 @@ export function OverviewPage(): ReactElement {
                 </Section>
             )}
             <DraftList />
+            {tree.root !== undefined && (
+                <WorkspacePluginWidgets scopeId={tree.root.scope.id} scopeName={name} />
+            )}
         </Page>
     );
 }
