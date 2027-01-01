@@ -53,15 +53,10 @@ func Reserve(ctx context.Context, tx pgx.Tx, claim Claim) (uuid.UUID, bool, erro
 	}
 
 	digest := sha256.Sum256(body)
-	principal := access.Current(ctx).ID
 
-	if current := access.Current(ctx); current.Kind == access.KindPlugin {
-		principal = current.ID
-
-		if current.Caller != nil {
-			principal = current.Caller.ID
-		}
-	}
+	// A triggered plugin acts as its caller, so both share one idempotency namespace. A background plugin uses its
+	// own activation.
+	principal := access.Author(ctx).ID
 
 	tag, err := tx.Exec(
 		ctx, insert, claim.Workspace, principal, claim.Action, *claim.Key, digest[:], claim.Resource,

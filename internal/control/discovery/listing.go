@@ -98,7 +98,7 @@ func (handler *Handler) ListDiscoveredFiles(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	caller := access.Subject(ctx)
+	caller := access.Author(ctx).ID
 
 	found, err := collect(
 		ctx, handler.pool, scanFile, statement, workspace, caller, access.Allowed(ctx, access.InstanceRead), before,
@@ -406,7 +406,7 @@ func findFiles(
 			AND ($11 OR ` + access.ScopedInstanceClause(ctx, "i.id", "i.application_id", "i.environment_id", 3) + `)
 		ORDER BY f.id ` + locking
 
-	caller := access.Subject(ctx)
+	caller := access.Author(ctx).ID
 
 	rows, err := source.Query(
 		ctx, statement, workspace, ids, caller, access.Allowed(ctx, access.InstanceRead), caller,

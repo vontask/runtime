@@ -6603,6 +6603,251 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/extensions/available": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List installed plugins that the workspace can activate.
+         * @description Experimental. Returns installed and compatible plugin versions with their manifest and request summary, so a workspace manager can choose what to activate without installation administration. Requires `scope.manage` on the workspace root. Package archives, signatures, digests, and other installations' packages are absent.
+         */
+        get: operations["listAvailablePlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/extensions/activations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List plugin activations in the workspace, or those that apply at a scope or instance.
+         * @description Experimental. Requires `config.read` at each activation scope. With neither filter it lists every activation in the workspace, newest first. When `scopeId` or `instanceId` is present it returns only running activations that apply at that place: an activation applies at its own scope and every descendant, and a more specific activation of the same package, including a disabled or pending one, shadows every ancestor for that package. `instanceId` resolves the application scope of that instance, so the result places widgets and panels.
+         */
+        get: operations["listExtensionActivations"];
+        put?: never;
+        /**
+         * Activate an installed plugin in the workspace.
+         * @description Experimental. Requires `scope.manage` at the chosen scope. Without `version` the highest installed compatible version is chosen. A new activation waits in `pending_approval` for every requested permission, outbound host, event, schedule, and storage amount to be approved; nothing runs before then. Fails with `activation_exists` when the plugin is already activated at that scope, and with `dependency_unsatisfied` when an installed dependency is not running at a compatible version that applies there.
+         */
+        post: operations["createExtensionActivation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/extensions/activations/{activationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read one activation with its running manifest and state.
+         * @description Experimental. Requires `config.read` at the activation scope.
+         */
+        get: operations["getExtensionActivation"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove an activation, keeping or discarding its plugin storage.
+         * @description Experimental. Requires `scope.manage` at the activation scope. Names the `revision` that was read and fails with `extension_activation_changed` if it changed. Without `deleteStorage=true` storage of the package at the activation scope remains for a future activation; `deleteStorage=true` deletes it in the same transaction. Refused with `activation_in_use` while an active plugin depends on this one. Audit history remains.
+         */
+        delete: operations["removeExtensionActivation"];
+        options?: never;
+        head?: never;
+        /**
+         * Update activation settings or configuration, including deactivation and reactivation.
+         * @description Experimental. Requires `scope.manage` at the activation scope and names the `revision` that was read, failing with `extension_activation_changed` if the activation changed meanwhile. `state` set to `disabled` deactivates a running activation and cancels a pending update; `state` set to `active` reactivates a disabled activation, reusing approvals that match the current version and asking again for any that do not. `settings` validates and stores values like the settings endpoint, with `null` removing a key. A secret value requires a signed-in user and is marked `x-secret`. Deactivation is refused with `activation_in_use` while an active plugin depends on this one.
+         */
+        patch: operations["updateExtensionActivation"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/extensions/activations/{activationId}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch an activation to another installed version of its plugin.
+         * @description Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the highest installed compatible version is chosen. When the target requests nothing beyond the approvals already granted, the version switches in one transaction and the old version stays available for rollback. When it requests more, the activation becomes `update_pending`, the old version keeps serving, and the additional requests wait for approval. Refused with `version_in_use` or `dependency_conflict` when a dependant or dependency would no longer be satisfied, or when the target version was removed or is incompatible.
+         */
+        post: operations["updateExtensionActivationVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/extensions/activations/{activationId}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return an activation to a previously approved version.
+         * @description Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Without `version` the previous version is restored. No approval is asked again for a version this activation already ran, but the target is refused with `version_removed`, `runtime_incompatible`, or `dependency_conflict` when it can no longer run, and with `version_not_approved` when the activation never ran that version.
+         */
+        post: operations["rollbackExtensionActivation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/extensions/activations/{activationId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a degraded activation's circuit and let it run again.
+         * @description Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Only a degraded activation can be retried; it returns to `active` with its failure count and circuit cleared.
+         */
+        post: operations["retryExtensionActivation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/extensions/activations/{activationId}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List every requested permission, host, event, schedule, and storage amount of an activation.
+         * @description Experimental. Requires `config.read` at the activation scope. The list is bounded by the manifest request limits.
+         */
+        get: operations["listExtensionApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/extensions/activations/{activationId}/approvals/{approvalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve, reject, or withdraw one request of an activation.
+         * @description Experimental. Only a signed-in person (`KindUser`) may decide, needing `scope.manage` at the activation scope and holding every Runtime permission they approve. Names the `revision` that was read. Rejecting a first activation deletes it; rejecting or withdrawing a pending update keeps the old version. Approving the last pending request activates the plugin or switches it to the pending version. Withdrawing an approved request takes effect at once, so the plugin loses that permission, host, event, schedule, or storage amount immediately. Changing who may act through a plugin also passes the administration policy gate.
+         */
+        post: operations["decideExtensionApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/extensions/activations/{activationId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read an activation's settings without secret values.
+         * @description Experimental. Requires `config.read` at the activation scope. Returns non-secret values, including manifest defaults, and for each secret setting only whether a value is set.
+         */
+        get: operations["getExtensionActivationSettings"];
+        /**
+         * Validate and store an activation's settings.
+         * @description Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Settings are validated against the manifest of the running version: keys, types, bounds, and enumerated values; omitted keys remain unchanged and `null` removes a value. Secret settings are sealed with the master key, are never returned, and require a signed-in user (`KindUser` with a browser session). Audit and events contain only changed keys.
+         */
+        put: operations["putExtensionActivationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/extensions/activations/{activationId}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read an activation's recent log lines, newest first.
+         * @description Experimental. Requires `config.read` at the activation scope.
+         */
+        get: operations["listExtensionLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/discovery/files": {
         parameters: {
             query?: never;
@@ -16263,6 +16508,177 @@ export interface components {
             enabled?: boolean;
             /** @description Omit to leave the signature requirement unchanged. */
             signaturesRequired?: boolean;
+        };
+        /** @enum {string} */
+        ExtensionActivationState: "pending_approval" | "active" | "update_pending" | "degraded" | "disabled";
+        /** @enum {string} */
+        ExtensionActivationTargetState: "active" | "disabled";
+        ExtensionActivation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scopeId: string;
+            packageId: string;
+            /** @description The running package version. */
+            version: string;
+            /** Format: uuid */
+            versionId: string;
+            /** @description The version a rollback would return to unless another is named. */
+            previousVersion?: string;
+            /** Format: uuid */
+            previousVersionId?: string;
+            /** @description The requested version waiting in update_pending. */
+            pendingVersion?: string;
+            /** Format: uuid */
+            pendingVersionId?: string;
+            state: components["schemas"]["ExtensionActivationState"];
+            /** @description Non-secret settings of the running version. Secret values never appear here. */
+            settings: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: int64
+             * @description The revision to send with the next change.
+             */
+            revision: number;
+            failureCount: number;
+            /** Format: date-time */
+            circuitUntil?: string;
+            degradedReason?: string;
+            manifest: components["schemas"]["ExtensionManifest"];
+            /** @description Requests waiting for a person's decision. */
+            pendingApprovals: number;
+            createdBy?: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ExtensionActivationPage: {
+            items: components["schemas"]["ExtensionActivation"][];
+            nextCursor?: string;
+        };
+        ExtensionActivationCreate: {
+            /** @description The installed plugin identity, such as `acme/server-status`. */
+            packageId: string;
+            /** @description An installed version; absent selects the highest compatible installed version. */
+            version?: string;
+            /**
+             * Format: uuid
+             * @description The scope where the plugin applies, defaulting to the workspace root.
+             */
+            scopeId?: string;
+        };
+        ExtensionActivationUpdate: {
+            /** Format: int64 */
+            revision: number;
+            state?: components["schemas"]["ExtensionActivationTargetState"];
+            /** @description Typed setting values to change, validated like the settings endpoint. `null` removes a key. */
+            settings?: {
+                [key: string]: unknown;
+            };
+        };
+        ExtensionActivationVersionUpdate: {
+            /** Format: int64 */
+            revision: number;
+            /** @description An installed version; absent selects the highest compatible installed version. */
+            version?: string;
+        };
+        ExtensionActivationRollback: {
+            /** Format: int64 */
+            revision: number;
+            /** @description A version this activation previously ran; absent means the previous version. */
+            version?: string;
+        };
+        ExtensionActivationRetry: {
+            /** Format: int64 */
+            revision: number;
+        };
+        /** @enum {string} */
+        ExtensionApprovalKind: "permission" | "outbound_host" | "event" | "schedule" | "storage";
+        /** @enum {string} */
+        ExtensionApprovalState: "pending" | "approved" | "rejected" | "withdrawn";
+        ExtensionApproval: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activationId: string;
+            kind: components["schemas"]["ExtensionApprovalKind"];
+            /** @description A permission name, host, event pattern, schedule JSON, or storage byte count. */
+            value: string;
+            state: components["schemas"]["ExtensionApprovalState"];
+            requestedVersion: string;
+            /** Format: uuid */
+            requestedVersionId: string;
+            /** Format: date-time */
+            requestedAt: string;
+            decidedBy?: components["schemas"]["Actor"];
+            /** Format: date-time */
+            decidedAt?: string;
+            reason?: string;
+        };
+        ExtensionApprovalList: {
+            items: components["schemas"]["ExtensionApproval"][];
+        };
+        /** @enum {string} */
+        ExtensionApprovalDecisionValue: "approve" | "reject" | "withdraw";
+        ExtensionApprovalDecision: {
+            /** Format: int64 */
+            revision: number;
+            decision: components["schemas"]["ExtensionApprovalDecisionValue"];
+            reason?: string;
+        };
+        ExtensionActivationSettings: {
+            /** Format: uuid */
+            activationId: string;
+            /** Format: int64 */
+            revision: number;
+            /** @description Non-secret values, with manifest defaults applied. */
+            values: {
+                [key: string]: unknown;
+            };
+            /** @description For each secret setting, whether a value is stored. */
+            secretSet: {
+                [key: string]: boolean;
+            };
+        };
+        ExtensionActivationSettingsPut: {
+            /** Format: int64 */
+            revision: number;
+            /** @description Typed setting values to change. Omitted keys remain, and `null` removes a key. */
+            values: {
+                [key: string]: unknown;
+            };
+        };
+        ExtensionAvailablePlugin: {
+            packageId: string;
+            /** Format: uuid */
+            versionId: string;
+            version: string;
+            name: string;
+            description: string;
+            manifest: components["schemas"]["ExtensionManifest"];
+            requests: components["schemas"]["ExtensionRequestSummary"];
+            compatible: boolean;
+        };
+        ExtensionAvailablePluginList: {
+            items: components["schemas"]["ExtensionAvailablePlugin"][];
+        };
+        /** @enum {string} */
+        ExtensionLogLevel: "debug" | "info" | "warn" | "error";
+        ExtensionLog: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uuid */
+            invocationId?: string;
+            /** Format: date-time */
+            at: string;
+            level: components["schemas"]["ExtensionLogLevel"];
+            message: string;
+        };
+        ExtensionLogPage: {
+            items: components["schemas"]["ExtensionLog"][];
+            nextCursor?: string;
         };
     };
     responses: {
@@ -26571,6 +26987,379 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtensionState"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listAvailablePlugins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Available plugins */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionAvailablePluginList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listExtensionActivations: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Return only activations that apply at this scope or, with instanceId, at its instance. */
+                scopeId?: string;
+                /** @description Return only activations that apply at this instance's application scope. */
+                instanceId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionActivationPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createExtensionActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionActivationCreate"];
+            };
+        };
+        responses: {
+            /** @description Activation */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionActivation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getExtensionActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionActivation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeExtensionActivation: {
+        parameters: {
+            query: {
+                deleteStorage?: boolean;
+                revision: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateExtensionActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionActivationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Activation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionActivation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateExtensionActivationVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionActivationVersionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Activation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionActivation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rollbackExtensionActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionActivationRollback"];
+            };
+        };
+        responses: {
+            /** @description Activation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionActivation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    retryExtensionActivation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionActivationRetry"];
+            };
+        };
+        responses: {
+            /** @description Activation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionActivation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listExtensionApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approvals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionApprovalList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    decideExtensionApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionApprovalDecision"];
+            };
+        };
+        responses: {
+            /** @description Decided */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getExtensionActivationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionActivationSettings"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putExtensionActivationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtensionActivationSettingsPut"];
+            };
+        };
+        responses: {
+            /** @description Settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionActivationSettings"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listExtensionLogs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                activationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Log lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionLogPage"];
                 };
             };
             default: components["responses"]["Error"];

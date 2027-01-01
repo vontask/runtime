@@ -328,11 +328,17 @@ func (handler *Handler) restoreAuthor(ctx context.Context, choice choice) (conte
 
 	author := access.Principal{Kind: choice.AuthorKind, ID: choice.AuthorID, Name: choice.AuthorName}
 
-	if author.Kind != access.KindToken {
+	if author.Kind != access.KindToken && author.Kind != access.KindPlugin {
 		return access.Attach(ctx, author), true, nil
 	}
 
 	author.Workspace = choice.Workspace
+
+	if author.Kind == access.KindPlugin {
+		author.Activation = author.ID
+
+		return access.Attach(ctx, author), true, nil
+	}
 
 	err := handler.pool.QueryRow(ctx, statement, author.ID).Scan(&author.Owner, &author.OwnerName)
 

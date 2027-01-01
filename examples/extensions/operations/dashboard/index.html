@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Operations watch</title>
+        <link rel="stylesheet" href="./runtime-extension.css">
+        <link rel="stylesheet" href="./operations.css">
+    </head>
+    <body>
+        <main id="app">
+            <div class="page-header">
+                <h1>Operations watch</h1>
+                <p id="scope-label"></p>
+            </div>
+            <dl id="cards" class="cards"></dl>
+            <section class="panel" aria-labelledby="check-heading">
+                <h2 id="check-heading">Status check</h2>
+                <dl class="config">
+                    <div><dt>Endpoint</dt><dd id="status-url"></dd></div>
+                    <div><dt>Secret token</dt><dd id="token-state"></dd></div>
+                    <div><dt>Last check</dt><dd id="last-check"></dd></div>
+                </dl>
+                <div class="actions">
+                    <button id="run-check" type="button">Run check now</button>
+                    <button id="acknowledge" type="button">Acknowledge alerts</button>
+                    <button id="open-instances" type="button">Open instances</button>
+                    <p id="status" class="status-line" role="status" aria-live="polite"></p>
+                </div>
+            </section>
+            <section class="panel" aria-labelledby="events-heading">
+                <h2 id="events-heading">Recent events</h2>
+                <ul id="events" class="event-list" aria-live="polite"></ul>
+            </section>
+        </main>
+        <script type="module" src="./operations.js"></script>
+    </body>
+</html>

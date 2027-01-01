@@ -76,8 +76,8 @@ func (cli *console) extension() *cobra.Command {
 	status, enable, disable := cli.extensionState()
 
 	command := group("extension",
-		"Build, inspect, verify, and sign extension packages, and manage installed packages and themes.",
-		cli.extensionPack(), cli.extensionInspect(), cli.extensionVerify(), cli.extensionSign(), cli.extensionKeygen(),
+		"Scaffold, build, inspect, verify, and sign extension packages, and manage installed packages and themes.",
+		cli.extensionNew(), cli.extensionPack(), cli.extensionInspect(), cli.extensionVerify(), cli.extensionSign(), cli.extensionKeygen(),
 		cli.extensionInstall(), cli.extensionList(), cli.extensionShow(), cli.extensionRemove(),
 		cli.extensionPublisherKeys(), cli.extensionThemes(), status, enable, disable,
 	)

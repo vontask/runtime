@@ -73,6 +73,14 @@ func (found job) context(ctx context.Context) context.Context {
 		principal.OwnerName = found.OwnerName
 	}
 
+	if principal.Kind == access.KindToken || principal.Kind == access.KindPlugin {
+		principal.Workspace = found.Workspace
+	}
+
+	if principal.Kind == access.KindPlugin {
+		principal.Activation = principal.ID
+	}
+
 	return access.Attach(ctx, principal)
 }
 

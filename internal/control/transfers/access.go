@@ -256,7 +256,7 @@ func (handler *Handler) observe(ctx context.Context, workspace uuid.UUID, id uui
 
 	var seen bool
 
-	row := handler.pool.QueryRow(ctx, statement, access.Current(ctx).ID, holders[0], holders[1], workspace, id)
+	row := handler.pool.QueryRow(ctx, statement, access.Author(ctx).ID, holders[0], holders[1], workspace, id)
 
 	if err := row.Scan(&seen); err != nil {
 		return nil, fmt.Errorf("read visibility of transfer: %w", err)
@@ -277,7 +277,7 @@ func (handler *Handler) possess(ctx context.Context, workspace uuid.UUID, id uui
 		return nil, err
 	}
 
-	if found.Author.ID != access.Current(ctx).ID {
+	if found.Author.ID != access.Author(ctx).ID {
 		return nil, fault.Missing("transfer")
 	}
 

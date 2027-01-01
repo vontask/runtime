@@ -35,6 +35,18 @@ tasks:
       - go build -trimpath -o bin/runtime-updater{{.EXE}} ./cmd/runtime-updater
       - go build -trimpath -o bin/runtime{{.EXE}} ./cmd/runtime
 
+  examples:build:
+    desc: Build the dashboard SDK, example backends, and example .vrpkg archives into examples/extensions/dist/
+    cmds:
+      - node examples/extensions/scripts/build.mjs
+
+  examples:test:
+    desc: Run the example backend unit tests and archive checks
+    cmds:
+      - go -C examples/extensions/maintenance-notes/backend test -count=1 -timeout=2m ./...
+      - go -C examples/extensions/operations/backend test -count=1 -timeout=2m ./...
+      - go test -count=1 -timeout=3m ./internal/command -run 'TestExtensionNew|TestExamplePackages|TestCommittedDashboardSDK'
+
   test:
     desc: Run fast tests without Docker. Filter with -- ./internal/patch -run Name
     cmds:

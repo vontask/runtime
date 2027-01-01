@@ -470,3 +470,21 @@ func TestPluginBlockedPermissionRefusedByAnywhere(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthorResolvesTriggeredPluginToCaller(t *testing.T) {
+	activation := uuid.New()
+	workspace := uuid.New()
+	caller := access.Principal{Kind: access.KindToken, ID: uuid.New(), Owner: uuid.New(), Name: "Token"}
+
+	triggered := access.Attach(t.Context(), access.NewPluginPrincipal(activation, "acme/status", "1.0.0", workspace, caller))
+
+	if author := access.Author(triggered); author != caller {
+		t.Fatalf("triggered author = %+v, want caller %+v", author, caller)
+	}
+
+	background := access.Attach(t.Context(), access.NewPluginPrincipal(activation, "acme/status", "1.0.0", workspace, access.Principal{}))
+
+	if author := access.Author(background); author.Kind != access.KindPlugin || author.ID != activation {
+		t.Fatalf("background author = %+v, want activation %s", author, activation)
+	}
+}

@@ -8,6 +8,7 @@ Extensions are packages that add a theme or a plugin to one installation of Runt
 - [Vocabulary and boundaries](#vocabulary-and-boundaries) - **Mandatory:** Packages, themes, plugins, branding, and the trust boundaries between them.
 - [Rejected alternatives](#rejected-alternatives) - **Reference:** Why backends run as WebAssembly, dashboard parts run in sandboxed frames, and packages live in PostgreSQL.
 - [Package format](#package-format) - **Mandatory:** The archive, its manifest, identity, signatures, and dependency rules.
+- [Example packages and scaffolding](#example-packages-and-scaffolding) - **Reference:** Working examples, their build and tests, and `runtime extension new`.
 - [Backend sandbox](#backend-sandbox) - **Mandatory:** The WebAssembly runtime, ABI, host calls, limits, and circuit behaviour.
 - [Plugin principals and permissions](#plugin-principals-and-permissions) - **Mandatory:** How a plugin acts, how its authority intersects with a person's, and how both are audited.
 - [Dashboard isolation and bridge](#dashboard-isolation-and-bridge) - **Mandatory:** Sandboxed frames, headers, messages, extension points, and failure cards.
@@ -129,6 +130,33 @@ untrusted key, needs explicit confirmation for each installation unless the inst
 case it is refused. Dependency resolution picks the highest version that satisfies every range and explains conflicts
 with their paths. Removal or update that would break a dependant is refused with the list of dependants.
 
+## Example packages and scaffolding
+
+`examples/extensions/` holds three working packages that use only the public SDKs and permissions:
+
+| Package | Kind | Contract exercised |
+| --- | --- | --- |
+| `aurora` | theme | Light and dark tokens, a local stylesheet and a local SVG preview. |
+| `maintenance-notes` | plugin | A Go WebAssembly backend and all five dashboard extension points. The backend uses storage, logging, settings, the person's principal and an `instance.read` API request; the dashboard uses backend calls, navigation and theme tokens. |
+| `operations` | plugin | Lifecycle hooks, exact event subscriptions, a cron schedule, a secret setting and a guarded outbound fetch with a bearer token, plus a dashboard page for status and acknowledgement. |
+
+`node examples/extensions/scripts/build.mjs`, also exposed as `task examples:build`, rebuilds the dashboard SDK, copies
+the built `runtime-extension.js` and `runtime-extension.css` into each plugin's dashboard folder, builds each backend
+with `GOOS=wasip1 GOARCH=wasm go build -trimpath -buildmode=c-shared`, and packs every example into
+`examples/extensions/dist/` with the ordinary `runtime extension pack` command. Build output and compiled modules are
+not committed. The backend tests in each example use `plugin.FakeHost` and run with the ordinary Go test command; Go
+tests in `internal/command` pack copies of every example, inspect and open the resulting archives, and check that the
+committed SDK copies match the built SDK.
+
+`runtime extension new <publisher/name> --kind theme|backend|dashboard|plugin` creates a package from an embedded
+template in the named directory, or in a directory named after the package's name part when `--dir` is absent. `theme`
+produces tokens and a stylesheet, `backend` a Go module and a backend with a `/health` route, `dashboard` a plugin with a
+workspace page and no backend, and `plugin` both together. The command refuses a directory that already exists and is
+not empty, and validates the identifier and kind before writing. The embedded dashboard files are the same built SDK
+assets. When a Runtime repository root is found above the target or the working directory, a generated backend module
+records it in a `replace` directive so it builds against that checkout; otherwise its `go.mod` names the module without
+a replacement.
+
 ## Backend sandbox
 
 Guests are WASI preview 1 reactors built for example with `GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared`.
@@ -206,7 +234,10 @@ Representation extends the existing access model:
 - `audit.Write` records the plugin as actor: `actor_kind` is `plugin`, `actor_id` is the activation UUID, and
   `actor_name` is the package ID. When a person triggered the call, `owner_id` and `owner_name` name that person, so both
   appear on one record. Details add `activationId`, `packageId` and, when present, `callerKind` and `callerName`. A
-  background call has no owner. The package version in details keeps a change traceable across updates.
+  background call has no owner. The package version in details keeps a change traceable across updates. Resources,
+  drafts, proposals and decisions record the calling principal as their author when a person or token triggered the
+  call, and the plugin activation for background work, so quotas, ownership and authorship checks use that identity.
+  Audit records still name the plugin itself.
 
 ## Dashboard isolation and bridge
 

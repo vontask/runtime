@@ -900,7 +900,13 @@ in `v0alpha1`. Branding needs no package and stays available in safe mode.
   with durable claims across several servers
 - [ ] Activation lifecycle including updates, rollback, degradation, removal and storage confirmation
 - [ ] Safe mode through the dashboard address, CLI, server command and environment variable
-- [ ] Experimental Go backend SDK, TypeScript dashboard SDK, example packages and their tests
+- [x] Experimental Go backend SDK, TypeScript dashboard SDK, example packages and their tests, a reproducible example
+  build and pack task, and `runtime extension new <publisher/name>` scaffolding for theme, backend, dashboard and full
+  plugin packages. **Verified:** `go test -count=1 -timeout=180s ./internal/command -run
+  'TestExtensionNew|TestExamplePackages|TestCommittedDashboardSDK|TestExtensionPackInspect'`; example backend tests in
+  `examples/extensions/maintenance-notes/backend` and `examples/extensions/operations/backend` with `plugin.FakeHost`;
+  `task examples:build` packs all three archives. End-to-end installation, activation and dashboard rendering of the
+  examples still await the activation and frame workstreams.
 - [ ] **Partial:** Public documentation for branding, themes, extensions, package format and safe mode. Branding has a
   page; the others are planned
 
