@@ -40,6 +40,7 @@ const (
 	CodeLimitExceeded    = "limit_exceeded"
 	CodeUnavailable      = "unavailable"
 	CodeInternal         = "internal"
+	CodeConflict         = "conflict"
 )
 
 // Host call method names.
@@ -192,10 +193,15 @@ type StorageValue struct {
 	Found bool   `json:"found"`
 }
 
-// StoragePutParams are the parameters of storage.put.
+// StoragePutParams are the parameters of storage.put. When IfAbsent is true
+// the write succeeds only when the key is absent. When IfMatch is present the
+// write succeeds only when the current value equals it. A failed condition
+// returns the conflict error code.
 type StoragePutParams struct {
-	Key   string `json:"key"`
-	Value []byte `json:"value"`
+	Key      string  `json:"key"`
+	Value    []byte  `json:"value"`
+	IfAbsent bool    `json:"ifAbsent,omitempty"`
+	IfMatch  *[]byte `json:"ifMatch,omitempty"`
 }
 
 // StorageDeleteParams are the parameters of storage.delete.
@@ -203,15 +209,19 @@ type StorageDeleteParams struct {
 	Key string `json:"key"`
 }
 
-// StorageListParams are the parameters of storage.list.
+// StorageListParams are the parameters of storage.list. Keys are ordered
+// lexicographically and begin strictly after After when it is present.
 type StorageListParams struct {
 	Prefix string `json:"prefix,omitempty"`
+	After  string `json:"after,omitempty"`
 	Limit  int    `json:"limit,omitempty"`
 }
 
-// StorageListResult is the result of storage.list.
+// StorageListResult is the result of storage.list. Next is the cursor to pass
+// as After for the following page, and is empty when no keys remain.
 type StorageListResult struct {
 	Keys []string `json:"keys"`
+	Next string   `json:"next,omitempty"`
 }
 
 // SecretGetParams are the parameters of secrets.get.

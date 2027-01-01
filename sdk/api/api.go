@@ -8557,6 +8557,24 @@ type ExtensionPublisherKeyPage struct {
 	NextCursor *string                 `json:"nextCursor,omitempty"`
 }
 
+// ExtensionRequest Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body.
+type ExtensionRequest struct {
+	// Body The JSON body of the dispatched operation or backend call.
+	Body        any             `json:"body,omitempty"`
+	Method      *string         `json:"method,omitempty"`
+	OperationID *string         `json:"operationId,omitempty"`
+	Parameters  *map[string]any `json:"parameters,omitempty"`
+
+	// Params Backend method parameters.
+	Params any `json:"params,omitempty"`
+}
+
+// ExtensionRequestReply defines model for ExtensionRequestReply.
+type ExtensionRequestReply struct {
+	// Result The JSON result returned by the plugin backend or dispatched operation.
+	Result any `json:"result"`
+}
+
 // ExtensionRequestSummary defines model for ExtensionRequestSummary.
 type ExtensionRequestSummary struct {
 	// DeadlineSeconds The effective backend call deadline.
@@ -16741,6 +16759,9 @@ type UpdateExtensionActivationJSONRequestBody = ExtensionActivationUpdate
 // DecideExtensionApprovalJSONRequestBody defines body for DecideExtensionApproval for application/json ContentType.
 type DecideExtensionApprovalJSONRequestBody = ExtensionApprovalDecision
 
+// CreateExtensionActivationRequestJSONRequestBody defines body for CreateExtensionActivationRequest for application/json ContentType.
+type CreateExtensionActivationRequestJSONRequestBody = ExtensionRequest
+
 // RetryExtensionActivationJSONRequestBody defines body for RetryExtensionActivation for application/json ContentType.
 type RetryExtensionActivationJSONRequestBody = ExtensionActivationRetry
 
@@ -19475,6 +19496,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs (the `ListExtensionLogs` operationId).
 	ListExtensionLogs(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *ListExtensionLogsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateExtensionActivationRequestWithBody Call a plugin backend or a public API operation for an activation.
+	//
+	// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+	CreateExtensionActivationRequestWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateExtensionActivationRequest Call a plugin backend or a public API operation for an activation.
+	//
+	// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+	CreateExtensionActivationRequest(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RetryExtensionActivationWithBody Close a degraded activation's circuit and let it run again.
 	//
@@ -27600,6 +27639,44 @@ func (c *Client) DecideExtensionApproval(ctx context.Context, workspaceID Worksp
 // Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs (the `ListExtensionLogs` operationId).
 func (c *Client) ListExtensionLogs(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *ListExtensionLogsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListExtensionLogsRequest(c.Server, workspaceID, activationID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateExtensionActivationRequestWithBody Call a plugin backend or a public API operation for an activation.
+//
+// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+func (c *Client) CreateExtensionActivationRequestWithBody(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateExtensionActivationRequestRequestWithBody(c.Server, workspaceID, activationID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateExtensionActivationRequest Call a plugin backend or a public API operation for an activation.
+//
+// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+func (c *Client) CreateExtensionActivationRequest(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateExtensionActivationRequestRequest(c.Server, workspaceID, activationID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -46448,6 +46525,60 @@ func NewListExtensionLogsRequest(server string, workspaceID WorkspaceID, activat
 	return req, nil
 }
 
+// NewCreateExtensionActivationRequestRequest calls the generic CreateExtensionActivationRequest builder with application/json body
+func NewCreateExtensionActivationRequestRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateExtensionActivationRequestRequestWithBody(server, workspaceID, activationID, "application/json", bodyReader)
+}
+
+// NewCreateExtensionActivationRequestRequestWithBody constructs an http.Request for the CreateExtensionActivationRequest method, with any body, and a specified content type
+func NewCreateExtensionActivationRequestRequestWithBody(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "activationId", activationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/extensions/activations/" + pathParam1 + "/requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRetryExtensionActivationRequest calls the generic RetryExtensionActivation builder with application/json body
 func NewRetryExtensionActivationRequest(server string, workspaceID WorkspaceID, activationID openapi_types.UUID, body RetryExtensionActivationJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -64428,6 +64559,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs (the `ListExtensionLogs` operationId).
 	ListExtensionLogsWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, params *ListExtensionLogsParams, reqEditors ...RequestEditorFn) (*ListExtensionLogsResponse, error)
 
+	// CreateExtensionActivationRequestWithBodyWithResponse Call a plugin backend or a public API operation for an activation.
+	//
+	// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+	CreateExtensionActivationRequestWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateExtensionActivationRequestResponse, error)
+
+	// CreateExtensionActivationRequestWithResponse Call a plugin backend or a public API operation for an activation.
+	//
+	// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+	CreateExtensionActivationRequestWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateExtensionActivationRequestResponse, error)
+
 	// RetryExtensionActivationWithBodyWithResponse Close a degraded activation's circuit and let it run again.
 	//
 	// Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Only a degraded activation can be retried; it returns to `active` with its failure count and circuit cleared.
@@ -78588,6 +78737,54 @@ func (r ListExtensionLogsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListExtensionLogsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateExtensionActivationRequestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ExtensionRequestReply
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateExtensionActivationRequestResponse) GetJSON200() *ExtensionRequestReply {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateExtensionActivationRequestResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateExtensionActivationRequestResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateExtensionActivationRequestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateExtensionActivationRequestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateExtensionActivationRequestResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -94859,6 +95056,36 @@ func (c *ClientWithResponses) ListExtensionLogsWithResponse(ctx context.Context,
 	return ParseListExtensionLogsResponse(rsp)
 }
 
+// CreateExtensionActivationRequestWithBodyWithResponse Call a plugin backend or a public API operation for an activation.
+//
+// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+func (c *ClientWithResponses) CreateExtensionActivationRequestWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateExtensionActivationRequestResponse, error) {
+	rsp, err := c.CreateExtensionActivationRequestWithBody(ctx, workspaceID, activationID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateExtensionActivationRequestResponse(rsp)
+}
+
+// CreateExtensionActivationRequestWithResponse Call a plugin backend or a public API operation for an activation.
+//
+// Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused operation, a degraded backend and every other failure use the standard error body.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests (the `CreateExtensionActivationRequest` operationId).
+func (c *ClientWithResponses) CreateExtensionActivationRequestWithResponse(ctx context.Context, workspaceID WorkspaceID, activationID openapi_types.UUID, body CreateExtensionActivationRequestJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateExtensionActivationRequestResponse, error) {
+	rsp, err := c.CreateExtensionActivationRequest(ctx, workspaceID, activationID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateExtensionActivationRequestResponse(rsp)
+}
+
 // RetryExtensionActivationWithBodyWithResponse Close a degraded activation's circuit and let it run again.
 //
 // Experimental. Requires `scope.manage` at the activation scope and the `revision` that was read. Only a degraded activation can be retried; it returns to `active` with its failure count and circuit cleared.
@@ -107630,6 +107857,39 @@ func ParseListExtensionLogsResponse(rsp *http.Response) (*ListExtensionLogsRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ExtensionLogPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateExtensionActivationRequestResponse parses an HTTP response from a CreateExtensionActivationRequestWithResponse call
+func ParseCreateExtensionActivationRequestResponse(rsp *http.Response) (*CreateExtensionActivationRequestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateExtensionActivationRequestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ExtensionRequestReply
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

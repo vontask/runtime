@@ -8554,6 +8554,24 @@ type ExtensionPublisherKeyPage struct {
 	NextCursor *string                 `json:"nextCursor,omitempty"`
 }
 
+// ExtensionRequest Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the other fields of `params` as query parameters, headers and body.
+type ExtensionRequest struct {
+	// Body The JSON body of the dispatched operation or backend call.
+	Body        any             `json:"body,omitempty"`
+	Method      *string         `json:"method,omitempty"`
+	OperationID *string         `json:"operationId,omitempty"`
+	Parameters  *map[string]any `json:"parameters,omitempty"`
+
+	// Params Backend method parameters.
+	Params any `json:"params,omitempty"`
+}
+
+// ExtensionRequestReply defines model for ExtensionRequestReply.
+type ExtensionRequestReply struct {
+	// Result The JSON result returned by the plugin backend or dispatched operation.
+	Result any `json:"result"`
+}
+
 // ExtensionRequestSummary defines model for ExtensionRequestSummary.
 type ExtensionRequestSummary struct {
 	// DeadlineSeconds The effective backend call deadline.
@@ -16738,6 +16756,9 @@ type UpdateExtensionActivationJSONRequestBody = ExtensionActivationUpdate
 // DecideExtensionApprovalJSONRequestBody defines body for DecideExtensionApproval for application/json ContentType.
 type DecideExtensionApprovalJSONRequestBody = ExtensionApprovalDecision
 
+// CreateExtensionActivationRequestJSONRequestBody defines body for CreateExtensionActivationRequest for application/json ContentType.
+type CreateExtensionActivationRequestJSONRequestBody = ExtensionRequest
+
 // RetryExtensionActivationJSONRequestBody defines body for RetryExtensionActivation for application/json ContentType.
 type RetryExtensionActivationJSONRequestBody = ExtensionActivationRetry
 
@@ -17727,6 +17748,9 @@ type ServerInterface interface {
 	// ListExtensionLogs Read an activation's recent log lines, newest first.
 	// (GET /workspaces/{workspaceId}/extensions/activations/{activationId}/logs)
 	ListExtensionLogs(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID, params ListExtensionLogsParams)
+	// CreateExtensionActivationRequest Call a plugin backend or a public API operation for an activation.
+	// (POST /workspaces/{workspaceId}/extensions/activations/{activationId}/requests)
+	CreateExtensionActivationRequest(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
 	// RetryExtensionActivation Close a degraded activation's circuit and let it run again.
 	// (POST /workspaces/{workspaceId}/extensions/activations/{activationId}/retry)
 	RetryExtensionActivation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, activationID openapi_types.UUID)
@@ -28020,6 +28044,41 @@ func (siw *ServerInterfaceWrapper) ListExtensionLogs(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListExtensionLogs(w, r, workspaceID, activationID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateExtensionActivationRequest operation middleware
+func (siw *ServerInterfaceWrapper) CreateExtensionActivationRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "activationId" -------------
+	var activationID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activationId", r.PathValue("activationId"), &activationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateExtensionActivationRequest(w, r, workspaceID, activationID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40455,6 +40514,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/settings", wrapper.GetExtensionActivationSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/settings", wrapper.PutExtensionActivationSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/logs", wrapper.ListExtensionLogs)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/extensions/activations/{activationId}/requests", wrapper.CreateExtensionActivationRequest)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files", wrapper.ListDiscoveredFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files/{fileId}/content", wrapper.GetDiscoveredContent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/inventories", wrapper.ListInventories)

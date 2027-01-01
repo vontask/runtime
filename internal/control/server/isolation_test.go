@@ -73,7 +73,7 @@ var (
 		"server_replicas", "sessions", "sign_in_flows", "update_checks", "usage_points", "usage_windows",
 	}
 
-	usage = []string{"last_used_at", "last_seen_at"}
+	usage = []string{"last_used_at", "last_seen_at", "announced_offline_at"}
 )
 
 // endpoint is one operation of the OpenAPI document.
@@ -309,6 +309,7 @@ func (estate *estate) extensions(t *testing.T) {
 	estate.bodies["retryExtensionActivation"] = []any{object{"revision": 999}}
 	estate.bodies["decideExtensionApproval"] = []any{object{"revision": 999, "decision": "approve"}}
 	estate.bodies["putExtensionActivationSettings"] = []any{object{"revision": 999, "values": object{}}}
+	estate.bodies["createExtensionActivationRequest"] = []any{object{"operationId": "listWorkspaces"}}
 }
 
 // branding adds an uploaded image so that image paths and kinds name real values.

@@ -6356,6 +6356,28 @@ paths:
         '200': {description: Log lines, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionLogPage'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/extensions/activations/{activationId}/requests:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: activationId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: createExtensionActivationRequest
+      x-audit: extension.requested
+      tags: [extensions]
+      x-experimental: true
+      summary: Call a plugin backend or a public API operation for an activation.
+      description: >-
+        Experimental. Calls the backend of an active plugin activation, or dispatches a public API operation under the
+        plugin principal and the intersection of its approved permissions and the caller's own. The caller must be able
+        to see the activation scope. The `Idempotency-Key` header is passed to a dispatched operation. A refused
+        operation, a degraded backend and every other failure use the standard error body.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionRequest'}}}
+      responses:
+        '200': {description: Result of the backend or the dispatched operation, content: {application/json: {schema: {$ref: '#/components/schemas/ExtensionRequestReply'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/discovery/files:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -15774,6 +15796,23 @@ components:
         revision: {type: integer, format: int64}
         changedAt: {type: string, format: date-time}
         changedBy: {$ref: '#/components/schemas/Actor'}
+    ExtensionRequest:
+      type: object
+      description: >-
+        Either `operationId` with optional `parameters` and `body` for a public API operation, or `method` with optional
+        `params` for the plugin backend. An HTTP method such as `POST` calls the backend at `params.path`, with the
+        other fields of `params` as query parameters, headers and body.
+      properties:
+        operationId: {type: string, minLength: 1, maxLength: 200}
+        parameters: {type: object, additionalProperties: true}
+        body: {description: The JSON body of the dispatched operation or backend call.}
+        method: {type: string, minLength: 1, maxLength: 200}
+        params: {description: Backend method parameters.}
+    ExtensionRequestReply:
+      type: object
+      required: [result]
+      properties:
+        result: {description: The JSON result returned by the plugin backend or dispatched operation.}
     ExtensionStatePut:
       type: object
       required: [revision]

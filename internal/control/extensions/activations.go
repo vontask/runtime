@@ -363,6 +363,7 @@ func (handler *Handler) CreateExtensionActivation(
 	}
 
 	var result generated.ExtensionActivation
+	active := false
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		scopeID, err := handler.ensureScope(ctx, tx, workspaceID, body.ScopeID)
@@ -475,6 +476,8 @@ func (handler *Handler) CreateExtensionActivation(
 		}
 
 		if state == "active" {
+			active = true
+
 			const history = `INSERT INTO extension_activation_versions (workspace_id, activation_id, version_id)
 				VALUES ($1, $2, $3)`
 
@@ -505,6 +508,10 @@ func (handler *Handler) CreateExtensionActivation(
 		httpapi.Fail(w, r, err)
 
 		return
+	}
+
+	if active {
+		handler.notifyLifecycle(ctx, workspaceID, result.ID, "activate")
 	}
 
 	httpapi.Respond(w, r, http.StatusCreated, result)
@@ -568,6 +575,7 @@ func (handler *Handler) UpdateExtensionActivation(
 	}
 
 	var result generated.ExtensionActivation
+	lifecycleEvent := ""
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		record, err := lockActivation(ctx, tx, workspaceID, activationID)
@@ -658,6 +666,7 @@ func (handler *Handler) UpdateExtensionActivation(
 					return fmt.Errorf("disable activation: %w", err)
 				}
 
+				lifecycleEvent = "deactivate"
 				details["previousState"] = previousState
 			case generated.ExtensionActivationTargetStateActive:
 				if previousState != "disabled" {
@@ -689,6 +698,8 @@ func (handler *Handler) UpdateExtensionActivation(
 					if err := recordApprovedVersion(ctx, tx, record, version.ID); err != nil {
 						return err
 					}
+
+					lifecycleEvent = "activate"
 				}
 
 				details["state"] = state
@@ -728,6 +739,7 @@ func (handler *Handler) UpdateExtensionActivation(
 		return
 	}
 
+	handler.notifyLifecycle(ctx, workspaceID, activationID, lifecycleEvent)
 	httpapi.Respond(w, r, http.StatusOK, result)
 }
 
@@ -811,6 +823,7 @@ func (handler *Handler) UpdateExtensionActivationVersion(
 	}
 
 	var result generated.ExtensionActivation
+	lifecycleEvent := ""
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		record, err := lockActivation(ctx, tx, workspaceID, activationID)
@@ -926,6 +939,10 @@ func (handler *Handler) UpdateExtensionActivationVersion(
 			if err := switchActivationVersion(ctx, tx, record, current, target, nextState); err != nil {
 				return err
 			}
+
+			if nextState == "active" {
+				lifecycleEvent = "activate"
+			}
 		}
 
 		updated, err := loadActivation(ctx, tx, workspaceID, activationID)
@@ -949,6 +966,7 @@ func (handler *Handler) UpdateExtensionActivationVersion(
 		return
 	}
 
+	handler.notifyLifecycle(ctx, workspaceID, activationID, lifecycleEvent)
 	httpapi.Respond(w, r, http.StatusOK, result)
 }
 
@@ -1115,11 +1133,13 @@ func (handler *Handler) reconcileApprovals(
 				}
 			}
 		case "withdrawn":
-			const restore = `UPDATE extension_approvals SET state = 'approved', requested_version_id = $2
-				WHERE id = $1`
+			// A person withdrew this right deliberately; changing version must not grant it again.
+			if current.RequestedVersionID != version.ID {
+				const touch = `UPDATE extension_approvals SET requested_version_id = $2 WHERE id = $1`
 
-			if _, err := tx.Exec(ctx, restore, current.ID, version.ID); err != nil {
-				return "", fmt.Errorf("restore approval: %w", err)
+				if _, err := tx.Exec(ctx, touch, current.ID, version.ID); err != nil {
+					return "", fmt.Errorf("update approval version: %w", err)
+				}
 			}
 		default:
 			pending = true
@@ -1191,6 +1211,7 @@ func (handler *Handler) RollbackExtensionActivation(
 	}
 
 	var result generated.ExtensionActivation
+	lifecycleEvent := ""
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		record, err := lockActivation(ctx, tx, workspaceID, activationID)
@@ -1309,6 +1330,10 @@ func (handler *Handler) RollbackExtensionActivation(
 			return err
 		}
 
+		if nextState == "active" {
+			lifecycleEvent = "activate"
+		}
+
 		updated, err := loadActivation(ctx, tx, workspaceID, activationID)
 
 		if err != nil {
@@ -1332,6 +1357,7 @@ func (handler *Handler) RollbackExtensionActivation(
 		return
 	}
 
+	handler.notifyLifecycle(ctx, workspaceID, activationID, lifecycleEvent)
 	httpapi.Respond(w, r, http.StatusOK, result)
 }
 
@@ -1440,6 +1466,7 @@ func (handler *Handler) RetryExtensionActivation(
 		return
 	}
 
+	handler.notifyLifecycle(ctx, workspaceID, activationID, "activate")
 	httpapi.Respond(w, r, http.StatusOK, result)
 }
 
