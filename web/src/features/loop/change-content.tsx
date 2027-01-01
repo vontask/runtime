@@ -15,15 +15,17 @@ import type {LiveChange} from "./loop-text";
 
 interface ContentProps {
     readonly change: LiveChange;
+    /** What the change does, with the released values where they are known. */
+    readonly operations: readonly Operation[];
     /** What the application holds of its own for this file at the destination. */
     readonly own: Schema<"Entry"> | undefined;
-    /** False while it is still unknown whether there is such an entry. */
+    /** False while the released values or the application’s own ones are still being read. */
     readonly settled: boolean;
 }
 
 type ContentView = "keys" | "source";
 
-export function ChangeContent({change, own, settled}: ContentProps): ReactElement {
+export function ChangeContent({change, operations, own, settled}: ContentProps): ReactElement {
     const {path, form, size, detail} = change;
     const [chosen, setContentView] = useState<ContentView>("keys");
 
@@ -46,8 +48,7 @@ export function ChangeContent({change, own, settled}: ContentProps): ReactElemen
         );
     }
 
-    const {before, after, patch} = detail;
-    const operations: readonly Operation[] = readOperations(patch);
+    const {before, after} = detail;
     const structured: boolean = operations.length > 0;
     const view: ContentView = structured ? chosen : "source";
 

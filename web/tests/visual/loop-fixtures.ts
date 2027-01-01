@@ -91,13 +91,14 @@ export const edited = change("edited", "northreach", 1, {
     count: 3,
     origin: {kind: "session", actor: jonas, sessionId: uuid("session")},
     instances: [instances[1]!.id],
-    detail: patched(SERVER, [
-        {op: "set", path: ["network", "compression-threshold"], value: 512, expect: 256},
-        {op: "remove", path: ["network", "proxy-protocol"], expect: true},
-        {op: "set", path: ["storage", "autosave-seconds"], value: 300, expect: 60},
+    detail: patched(SERVER.replace("autosave-seconds: 300", "autosave-seconds: 60"), [
+        {op: "set", path: ["network", "compression-threshold"], value: 512},
+        {op: "remove", path: ["network", "proxy-protocol"]},
+        {op: "set", path: ["storage", "autosave-seconds"], value: 300},
     ], {
         "compression-threshold: 256": "compression-threshold: 512",
         "  proxy-protocol: true\n": "",
+        "autosave-seconds: 60": "autosave-seconds: 300",
     }),
 });
 
@@ -106,7 +107,7 @@ const divergent = {path: "plugins/claims.json", state: "conflict", reason: "inst
 export const diverged = change("diverged", "arena", 1, {
     ...divergent,
     detail: patched(CLAIMS, [
-        {op: "set", path: ["limits", "claims"], value: 16, expect: 12},
+        {op: "set", path: ["limits", "claims"], value: 16},
     ], {"\"claims\": 12": "\"claims\": 16"}),
 });
 
@@ -116,8 +117,8 @@ export const rival = change("rival", "arena", 3, {
     origin: {kind: "session", actor: jonas, sessionId: uuid("session")},
     latestAt: ago(26),
     detail: patched(CLAIMS, [
-        {op: "set", path: ["limits", "claims"], value: 20, expect: 12},
-        {op: "set", path: ["limits", "homes"], value: 8, expect: 5},
+        {op: "set", path: ["limits", "claims"], value: 20},
+        {op: "set", path: ["limits", "homes"], value: 8},
     ], {"\"claims\": 12": "\"claims\": 20", "\"homes\": 5": "\"homes\": 8"}),
 });
 
@@ -126,8 +127,8 @@ export const overtaken = change("overtaken", "southmere", 1, {
     state: "conflict",
     reason: "source_changed",
     detail: patched(SERVER, [
-        {op: "set", path: ["storage", "autosave-seconds"], value: 120, expect: 300},
-        {op: "set", path: ["storage", "backups", "keep"], value: 30, expect: 14},
+        {op: "set", path: ["storage", "autosave-seconds"], value: 120},
+        {op: "set", path: ["storage", "backups", "keep"], value: 30},
     ], {"autosave-seconds: 300": "autosave-seconds: 120", "keep: 14": "keep: 30"}, ["storage.autosave-seconds"]),
 });
 
@@ -142,7 +143,7 @@ export const guarded = change("guarded", "northreach", 2, {
     ],
     detail: patched(
         "database:\n  host: db-01.internal\n  password: ${bridge.database.password}\nnotify:\n  webhook: \"\"\n",
-        [{op: "set", path: ["database", "host"], value: "db-02.internal", expect: "db-01.internal"}],
+        [{op: "set", path: ["database", "host"], value: "db-02.internal"}],
         {"db-01": "db-02"},
     ),
 });

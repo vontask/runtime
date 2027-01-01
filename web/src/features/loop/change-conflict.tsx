@@ -5,7 +5,6 @@ import type {ReactElement} from "react";
 import {isCode} from "@/api/client";
 import {contentQuery, liveChangeQuery, siblingsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
-import type {Operation} from "@/features/configuration/patch-path";
 import {countNoun} from "@/features/groups/group-text";
 import {Button} from "@/ui/button";
 import {CodeView} from "@/ui/code";
@@ -18,6 +17,7 @@ import {findFormer, findValue, joinKey, readOperations, type KeyValue} from "./c
 import {DecisionDialog} from "./decision-dialog";
 import {groupChanges, listActions, nameInstances, type ChangeGroup, type LoopAction} from "./loop-actions";
 import type {LiveChange} from "./loop-text";
+import {useOperations} from "./source-values";
 
 interface SectionProps {
     readonly change: LiveChange;
@@ -33,7 +33,7 @@ export function ConflictSection({change}: SectionProps): ReactElement {
 function SourceConflict({change}: SectionProps): ReactElement {
     const {id} = useWorkspace();
     const {applicationId, environmentId, path, detail} = change;
-    const operations: readonly Operation[] = readOperations(detail?.patch);
+    const {operations} = useOperations(change);
     const present = useQuery(contentQuery(id, {kind: "effective", scopeId: applicationId, environmentId, path}));
 
     return (

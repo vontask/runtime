@@ -9,6 +9,7 @@ import {describePlace, explainEvidence} from "@/features/loop/finding-text";
 import {describeLive} from "@/features/loop/live-text";
 import {describeEvent, explainState, readView, type LiveChange} from "@/features/loop/loop-text";
 import {concernsPlace, writeCount} from "@/features/loop/loop-use";
+import {parseSource, restoreGuards} from "@/features/loop/source-values";
 
 import {scopes} from "./build";
 
@@ -147,6 +148,35 @@ describe("the keys of a live change", () => {
         expect(findFormer(operations, "b")).toEqual({kind: "unknown"});
         expect(findValue(operations, "c")).toEqual({kind: "unknown"});
         expect(joinKey(operation("set", ["a", "b"]))).toBe("a.b");
+    });
+
+    it("take the released value from the source, because the server stores none", async () => {
+        const source = await parseSource("a.yaml", "title: ${name}\nlimits:\n  players: 50\n  note: null\nlist: [1]\n");
+
+        const [title, players, note, fresh, item] = restoreGuards([
+            operation("set", ["title"], {value: "Harbour"}),
+            operation("remove", ["limits", "players"]),
+            operation("set", ["limits", "note"], {value: "x"}),
+            operation("set", ["limits", "toString"], {value: 1}),
+            operation("set", ["list", "0"], {value: 2}),
+        ], source);
+
+        expect(title?.expect).toBe("${name}");
+        expect(players?.expect).toBe(50);
+        expect(note).toMatchObject({expect: null});
+        expect(fresh?.expectAbsent).toBe(true);
+        expect(item).not.toHaveProperty("expect");
+        expect(item).not.toHaveProperty("expectAbsent");
+    });
+
+    it("stay without released values where the source cannot be read", async () => {
+        expect(await parseSource("a.yaml", "a: [")).toBeUndefined();
+        expect(await parseSource("a.json", "{\"a\": 1}")).toEqual({a: 1});
+        expect(await parseSource("a.toml", "a = 1")).toBeUndefined();
+
+        const operations = [operation("set", ["a"], {value: 1})];
+
+        expect(restoreGuards(operations, undefined)).toBe(operations);
     });
 
     it("are empty for a change without a patch", () => {

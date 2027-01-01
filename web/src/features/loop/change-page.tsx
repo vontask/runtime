@@ -6,7 +6,6 @@ import type {ReactElement} from "react";
 import type {Schema} from "@/api/client";
 import {entriesQuery, liveChangeQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
-import type {Operation} from "@/features/configuration/patch-path";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {Button} from "@/ui/button";
 import {Item, Menu} from "@/ui/menu";
@@ -18,12 +17,12 @@ import {Status} from "@/ui/status";
 import {ConflictSection} from "./change-conflict";
 import {ChangeContent} from "./change-content";
 import {ChangeFacts, ChangeOutcome, WithheldParts} from "./change-facts";
-import {readOperations} from "./change-keys";
 import {DecisionDialog} from "./decision-dialog";
 import {EventLog} from "./event-log";
 import {InstanceComparison} from "./instance-comparison";
 import {ACTIONS, listActions, type LoopAction} from "./loop-actions";
 import {explainState, STATES, type LiveChange} from "./loop-text";
+import {useOperations} from "./source-values";
 
 export function ChangePage(): ReactElement {
     const {id} = useWorkspace();
@@ -64,7 +63,7 @@ function ChangeReview({change}: {readonly change: LiveChange}): ReactElement {
     const {applicationId, path, state, detail} = change;
     const [decision, setOpenDecision] = useState<LoopAction>();
     const actions: readonly LoopAction[] = listActions(change, can);
-    const operations: readonly Operation[] = readOperations(detail?.patch);
+    const {operations, settled} = useOperations(change);
     const entries = useQuery({...entriesQuery(id, applicationId), enabled: operations.length > 0});
 
     return (
@@ -95,7 +94,8 @@ function ChangeReview({change}: {readonly change: LiveChange}): ReactElement {
             <ChangeContent
                 change={change}
                 own={findOwn(entries.data ?? [], change)}
-                settled={operations.length === 0 || !entries.isPending}
+                operations={operations}
+                settled={operations.length === 0 || (settled && !entries.isPending)}
             />
             <ChangeFacts change={change} />
             <InstanceComparison change={change} />

@@ -299,7 +299,7 @@ placed using only public interfaces.
   and suspends live application as well. Agents do not report changes or losses yet
 - [ ] **Partial:** Observable decisions and deferred changes. The API, CLI, MCP server, events, and metrics show them and
   people can decide. The dashboard lists changes, explains them by key, takes decisions for one or many, and ends
-  suspensions. Its tests use fixtures, because agents do not report changes yet
+  suspensions. An end-to-end test publishes a change that it reports itself, because agents do not report any yet
 - [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
 - [ ] Reviewed adoption of discovered files
 - [ ] Automatic adoption of new files where policy asks for it
