@@ -116,7 +116,7 @@ export function buildSidebar(apiGroup) {
         const pages = items.filter((item) => !item.items && item.slug !== "reference");
         const groups = items.filter((item) => item.items);
 
-        return { label: section.label, collapsed: true, items: [...overview, apiGroup, ...groups, ...pages] };
+        return { label: section.label, collapsed: true, items: [...overview, ...pages, apiGroup, ...groups] };
     }).filter((group) => group.items.length > 0);
 }
 

@@ -1,36 +1,37 @@
 ---
 title: Integrations
-description: Continuous integration, webhooks, object storage, panels, and the MCP server.
+description: How pipelines, monitoring, object storage, game panels, and AI assistants work together with Runtime.
 status: experimental
 ---
 
-Runtime is meant to be driven by other software as much as by people. Every public operation has a command-line
-equivalent with structured output and stable exit codes, and the same operations are available through the HTTP API. The
-model context protocol (MCP) server exposes them to compatible assistants under the caller's own Runtime permissions.
+The dashboard, the command line, and your own software all use the same HTTP API. A program with a token can therefore
+do nearly everything that a person can do in the dashboard, and it is subject to the same permissions, policies, and
+audit log. There is no separate interface for automation that could bypass an approval.
 
-## What you can do today
+## Which page you need
 
-- **Automate with the CLI and API.** The CLI supports table, JSON, YAML, and name output, non-interactive authentication,
-  and a documented set of exit codes. The API is described by an OpenAPI document, and the dashboard uses the same
-  operations.
-- **Receive events with webhooks.** Webhooks are signed and carry an event identity. Delivery is retried, delivery
-  history is recorded, and a webhook secret can be rotated.
-- **Follow events as a stream.** A resumable event stream lets an integration reconnect without missing the events it has
-  not seen.
-- **Store assets in object storage.** S3-compatible storage can hold assets and transfers, with named storage profiles
-  separated by purpose. The server can verify a storage profile before it is used.
-- **Work with panels.** Pterodactyl 2.x and Pelican 1.x installations are supported providers, so Runtime can manage
-  servers that already exist there. Importing a whole panel installation is still planned.
-- **Send audit records onward.** Audit delivery can reach HTTPS endpoints, a file, or standard output for a log
-  collector.
+| You want to | Read |
+| --- | --- |
+| Deploy from a pipeline after a build | [Continuous integration](/docs/runtime/integrations/continuous-integration) |
+| Be told when something happens, for example that a deployment waits for approval | [Webhooks and events](/docs/runtime/integrations/webhooks) |
+| Keep large files in S3-compatible storage | [Object storage](/docs/runtime/integrations/object-storage) |
+| Take over files that DVC tracks in a Git repository | [Import from DVC](/docs/runtime/integrations/dvc) |
+| Watch Runtime with Prometheus, or collect numbers from your applications | [Monitoring](/docs/runtime/integrations/monitoring) |
+| Let an AI assistant work with Runtime | [MCP server](/docs/runtime/integrations/mcp) |
 
-## Planned capabilities
+Some integrations are described with the subject they belong to:
 
-Email notices for chosen events are planned and do not work yet. Audit delivery to object storage and SIEM-specific
-formats is also planned. Generated client libraries for languages other than Go and a published API compatibility policy
-belong to the reference section and are planned as well.
+- [Pterodactyl and Pelican](/docs/runtime/deployment/providers/panels) explains how Runtime deploys game servers through
+  an existing panel.
+- [Audit log](/docs/runtime/security/audit-log) covers sending records to Splunk, a SIEM, or storage that cannot be
+  altered.
+- [Identity providers](/docs/runtime/security/identity-providers) covers signing in with the accounts of your
+  organisation.
 
-## Documents in this section
+## Giving a program access
 
-The pages that follow cover continuous integration, webhooks and events, storage profiles, panel providers, the MCP
-server, and the [planned email notices](/docs/runtime/integrations/email-notices).
+Create a token for each system, with a role that contains only what the system does. If one of them is compromised, you
+revoke a single token, and the audit log shows precisely what it was used for.
+[Permissions](/docs/runtime/security/permissions#api-tokens) describes how to create and replace tokens.
+
+[Email notices](/docs/runtime/integrations/email-notices) are planned and do not work yet.

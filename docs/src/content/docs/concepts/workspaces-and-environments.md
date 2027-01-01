@@ -35,8 +35,8 @@ differ are set for one environment:
 | Variable `database.password` | `production` | a secret |
 
 Each environment has its own instances, releases, and deployments. Publishing a change to a value without an environment
-affects the configuration of all of them, but every environment keeps running its present release until you deploy there.
-You can therefore try a change in `staging` and deploy it to `production` afterwards.
+affects the configuration of all of them, but every environment keeps running its present release until you deploy
+there. You can therefore try a change in `staging` and deploy it to `production` afterwards.
 
 You choose the names, and Runtime attaches no meaning to them. An environment named `production` is not protected more
 than another. What protects it are the permissions and approval rules that you set for it. Names such as `eu` and `au`
@@ -54,7 +54,9 @@ runtime environment create staging --name Staging
 ```
 
 An environment that is no longer needed can be archived. It then disappears from lists and cannot receive changes, and
-its history remains. An empty group can be deleted, but workspaces and applications cannot be archived or deleted yet.
-Promoting a release from one environment to the next along a fixed path is also only
+its history remains. Groups and applications can be archived too. Their configuration is kept and can be restored, until
+somebody deletes the archived group or application for good. `runtime scope archive` shows the effect beforehand with
+`--preview`. Workspaces cannot be archived or deleted yet. Promoting a release from one environment to the next along a
+fixed path is also only
 [planned](https://github.com/vontask/runtime/blob/main/ROADMAP.md#3-core-application-management). Today you deploy to
 each environment yourself.
