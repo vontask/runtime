@@ -56,12 +56,12 @@ walk:
 		delay := min(step, remaining)
 		if step == 0 {
 			var waiting bool
-			delay, waiting = r.clock.nextWait()
+			delay, waiting = r.nextWait()
 			if !waiting {
 				if r.waitQuiet(r.signals.watch(), passed, quietWait) {
 					break walk
 				}
-				delay, waiting = r.clock.nextWait()
+				delay, waiting = r.nextWait()
 				if !waiting {
 					delay = min(250*time.Millisecond, remaining)
 				}

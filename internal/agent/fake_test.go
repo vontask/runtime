@@ -11,7 +11,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -110,13 +109,6 @@ func (clock *fakeClock) clear() {
 	clock.mutex.Lock()
 	defer clock.mutex.Unlock()
 	clock.waiters = nil
-}
-
-func (clock *fakeClock) waiting() bool {
-	clock.mutex.Lock()
-	defer clock.mutex.Unlock()
-
-	return len(clock.waiters) > 0
 }
 
 func (clock *fakeClock) advance(delay time.Duration) int {
@@ -723,6 +715,9 @@ type rig struct {
 	signals  *progress
 	working  atomic.Int32
 	agents   atomic.Int32
+
+	// looping counts the agents whose background loops run.
+	looping atomic.Int32
 }
 
 func (r *rig) supplied() Provider {
@@ -781,6 +776,9 @@ const (
 
 	// tailWait lets work begun by the final timer of a pass finish before it returns.
 	tailWait = quietWait
+
+	// loopWait bounds how long the loops of an agent may take to set their timers.
+	loopWait = 5 * time.Second
 )
 
 // waitQuiet reports whether the condition holds, waiting while work remains active up to timeout.
@@ -838,7 +836,7 @@ func (r *rig) until(what string, condition func() bool) {
 		delay := step
 		if r.step == 0 {
 			var waiting bool
-			delay, waiting = r.clock.nextWait()
+			delay, waiting = r.nextWait()
 			if !waiting {
 				if r.waitQuiet(r.signals.watch(), condition, quietWait) {
 					return
@@ -865,10 +863,23 @@ func (r *rig) trip(step string) error {
 }
 
 // awaitTimers lets a freshly started agent register its first timers so virtual time waits for it.
-func (r *rig) awaitTimers() {
-	deadline := time.Now().Add(time.Second)
-	for !r.clock.waiting() && time.Now().Before(deadline) {
-		runtime.Gosched()
+// nextWait returns how long until the earliest timer fires. The loops of a running agent always include some that wait
+// for no longer than peering. A longer wait means that they have not set their timers yet, and skipping ahead would
+// then pass an hour at once, so it gives them real time first.
+func (r *rig) nextWait() (time.Duration, bool) {
+	timer := time.NewTimer(loopWait)
+	defer timer.Stop()
+	for {
+		watch := r.signals.watch()
+		delay, waiting := r.clock.nextWait()
+		if r.looping.Load() == 0 || (waiting && delay <= peering) {
+			return delay, waiting
+		}
+		select {
+		case <-watch:
+		case <-timer.C:
+			return delay, waiting
+		}
 	}
 }
 

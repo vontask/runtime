@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,12 +25,24 @@ func (r *rig) start() func() {
 	r.t.Helper()
 	run := uuid.NewString()
 	started := make(chan struct{}, 1)
+	const looping, ended = 1, 2
+	var phase atomic.Int32
+	// retire stops expecting timers from the agent's loops.
+	retire := func() {
+		if phase.Swap(ended) == looping {
+			r.looping.Add(-1)
+		}
+		r.signals.notify()
+	}
 	agent, err := New(Settings{
 		Address: r.plane.server.URL, Token: "token", Directory: r.directory, Name: "host", Build: "test", Transport: tagged(run),
 		Providers: []Provider{r.supplied(), Files{}}, Substitute: resolve.Substitute, Clock: r.clock, Concurrency: 2, Evidence: smallest, fault: r.trip, Location: r.location,
 		Commands: r.commands, Destinations: r.destinations, Metrics: r.metrics, Imports: r.imports, booted: r.booted, mandate: r.mandate,
 		fetch: r.fetch,
 		started: func() {
+			if phase.CompareAndSwap(0, looping) {
+				r.looping.Add(1)
+			}
 			select {
 			case started <- struct{}{}:
 			default:
@@ -49,7 +62,7 @@ func (r *rig) start() func() {
 	returned := make(chan struct{})
 	go func() {
 		failure := agent.Run(ctx)
-		r.signals.notify()
+		retire()
 		done <- failure
 		close(returned)
 	}()
@@ -59,6 +72,7 @@ func (r *rig) start() func() {
 			return
 		}
 		stopped = true
+		retire()
 		cancel()
 		var failure error
 		r.until("the agent stops", func() bool {
@@ -84,7 +98,7 @@ func (r *rig) start() func() {
 	if _, err := os.Stat(filepath.Join(r.directory, "identity.json")); err == nil {
 		select {
 		case <-started:
-			r.awaitTimers()
+			r.nextWait()
 		case <-returned:
 		}
 	}
