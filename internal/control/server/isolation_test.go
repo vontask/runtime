@@ -190,7 +190,7 @@ func newEstate(t *testing.T) *estate {
 	workspace, prefix := controltest.Tenant(t, root, "main")
 	estate := &estate{
 		control: control, root: root, workspace: workspace, prefix: prefix,
-		values: map[string]any{"workspaceId": workspace.ID}, bodies: map[string][]any{},
+		values: map[string]any{"workspaceId": workspace.ID, "releaseVersion": "9.9.9"}, bodies: map[string][]any{},
 		asked: map[*controltest.Caller]string{},
 	}
 
