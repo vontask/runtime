@@ -226,7 +226,7 @@ func createScope(
 		return generated.Scope{}, err
 	}
 
-	author := access.Current(ctx)
+	author := access.Author(ctx)
 	_, err = tx.Exec(ctx, insertScope, scopeID, workspace, body.ParentID, body.Kind, body.Slug, body.Name, lineage,
 		author.Kind, author.Identifier())
 

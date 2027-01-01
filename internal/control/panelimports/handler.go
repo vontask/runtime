@@ -325,7 +325,7 @@ func (handler *Handler) CreatePanelConnection(
 			return err
 		}
 
-		author := access.Current(ctx)
+		author := access.Author(ctx)
 
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO panel_connections (id, workspace_id, name, product, address, version, ciphertext, nonce,
@@ -872,7 +872,7 @@ func (handler *Handler) CreatePanelImport(
 			}
 		}
 
-		author := access.Current(ctx)
+		author := access.Author(ctx)
 
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO panel_imports (id, workspace_id, connection_id, scope_id, environment_id, provider, dry_run,
@@ -1163,7 +1163,7 @@ func (handler *Handler) ExecutePanelImport(
 		}
 
 		// The worker acts in the name of whoever asked for this run, never in the plan's author's.
-		author := access.Current(ctx)
+		author := access.Author(ctx)
 
 		if _, err := tx.Exec(ctx, `
 			UPDATE panel_imports SET dry_run = false, state = 'queued', code = NULL, message = NULL,
@@ -1235,7 +1235,7 @@ func (handler *Handler) RetryPanelImport(
 		}
 
 		// The worker acts in the name of whoever asked for this run, never in the plan's author's.
-		author := access.Current(ctx)
+		author := access.Author(ctx)
 
 		if _, err := tx.Exec(ctx, `
 			UPDATE panel_imports SET state = 'queued', code = NULL, message = NULL, finished_at = NULL,
