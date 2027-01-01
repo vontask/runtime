@@ -131,7 +131,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         const directory = address.searchParams.has("volume") ? volumeListings : data.listings;
 
         if (part === "usage" && detail === "stream") {
-            return data.usageStream;
+            return data.usageStream(data.usage);
         }
 
         if (part === "usage") {
@@ -517,6 +517,14 @@ export async function serve(target: Page, overrides: Overrides = {}): Promise<vo
 
         if (override !== undefined) {
             await answer(route, typeof override === "function" ? await (override as Handler)(address, []) : override);
+
+            return;
+        }
+
+        const measured = local.endsWith("/usage/stream") ? overrides[local.replace(/\/stream$/, "")] : undefined;
+
+        if (measured !== undefined) {
+            await answer(route, data.usageStream(measured as typeof data.usage));
 
             return;
         }

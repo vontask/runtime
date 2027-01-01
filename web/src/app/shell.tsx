@@ -32,10 +32,11 @@ function Navigation({wide = false, onOpen}: NavigationProps): ReactElement {
 
     const shape: string = wide
         ? "flex h-11 items-center gap-3 px-4"
-        : "relative flex h-[52px] flex-col items-center justify-center gap-1 text-tiny";
+        : "relative flex h-[52px] min-h-11 flex-col items-center justify-center gap-1 text-tiny";
 
+    // In a short window the entries move closer together before they scroll. The page itself never grows.
     return (
-        <nav aria-label="Workspace" className={wide ? "grid grid-cols-2" : "flex flex-1 flex-col"}>
+        <nav aria-label="Workspace" className={wide ? "grid grid-cols-2" : "flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-width:thin]"}>
             {AREAS.filter(area => (area.needs === undefined || holds(area.needs))
                 && (area.needsAny === undefined || area.needsAny.some(permission => holds(permission)))).map(area => (
                 <Link
@@ -159,8 +160,8 @@ export function Shell(): ReactElement {
             >
                 Skip to content
             </a>
-            <div className="hidden flex-col bg-rail pb-2 text-rail-ink md:flex">
-                <span className="grid h-14 place-items-center"><Mark /></span>
+            <div className="hidden min-h-0 flex-col bg-rail pb-2 text-rail-ink md:flex">
+                <span className="grid h-14 shrink-0 place-items-center"><Mark /></span>
                 <Navigation />
             </div>
             <aside aria-label="Applications" className="hidden min-h-0 flex-col md:flex">

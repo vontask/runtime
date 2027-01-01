@@ -824,6 +824,7 @@ const SCREENS: readonly Screen[] = [
         overrides: {
             me: principal(["config.read", "instance.read"]),
             [`${SESSION}/usage`]: {
+                ...data.usage,
                 current: {...data.usage.current, fresh: false, measuredAt: "2026-11-30T03:40:00Z", unknown: ["disk"]},
                 points: [],
             },
@@ -841,6 +842,7 @@ const SCREENS: readonly Screen[] = [
         overrides: {
             [SESSION]: {...STOPPED, observed: {...STOPPED.observed, ports: []}},
             [`${SESSION}/usage`]: {
+                ...data.usage,
                 current: {fresh: false, unknown: ["cpu", "memory", "disk", "network"]},
                 points: [],
             },

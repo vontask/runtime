@@ -1871,7 +1871,10 @@ export const usage: Schema<"UsageHistory"> = {
     freshnessDeadlineSeconds: 90,
 };
 
-export const usageStream = `id: ${usage.current.measuredAt}\nevent: usage\ndata: ${JSON.stringify(usage.current)}\n\n`;
+/** The live stream starts with the current measurement, as the server does. */
+export function usageStream({current}: Schema<"UsageHistory">): string {
+    return `id: ${current.measuredAt ?? ""}\nevent: usage\ndata: ${JSON.stringify(current)}\n\n`;
+}
 
 const monitoredInstances = instances.slice(0, 5);
 
