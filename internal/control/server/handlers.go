@@ -50,8 +50,8 @@ type (
 	importsHandler    = imports.Handler
 	groupsHandler     = groups.Handler
 	bulkHandler       = bulk.Handler
-	loopHandler       = loop.Handler
 	discoveryHandler  = discovery.Handler
+	loopHandler       = loop.Handler
 )
 
 // handlers serves the whole contract. Each domain promotes its own endpoints.
@@ -77,8 +77,8 @@ type handlers struct {
 	*importsHandler
 	*groupsHandler
 	*bulkHandler
-	*loopHandler
 	*discoveryHandler
+	*loopHandler
 }
 
 var _ generated.ServerInterface = handlers{}

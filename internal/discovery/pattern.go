@@ -1,103 +1,50 @@
 package discovery
 
 import (
-	"path"
+	"slices"
 	"strings"
+
+	"github.com/vontask/runtime/internal/protocol"
 )
 
 // spread is the segment that stands for any number of segments, including none.
-const spread = "**"
+const spread = "/**"
 
-// Pattern matches live paths. A * stays within one segment, as in every other path pattern of a policy.
-type Pattern struct {
-	parts []string
+// pattern matches live paths as every other path pattern of a policy does. It also decides which folders to enter.
+type pattern struct {
+	source string
+
+	// stems are the beginnings of the pattern after which something must follow. A folder that one of them covers may
+	// therefore hold a match.
+	stems []string
 }
 
-// ParsePatterns leaves out patterns that cannot match any path. The control plane refuses those when a policy is saved.
-func ParsePatterns(sources []string) []Pattern {
-	patterns := make([]Pattern, 0, len(sources))
+func parsePattern(source string) pattern {
+	var stems []string
 
-	for _, source := range sources {
-		if _, err := path.Match(source, ""); err == nil && source != "" {
-			patterns = append(patterns, Pattern{parts: strings.Split(source, "/")})
+	for index, character := range source {
+		if character == '/' {
+			stems = append(stems, source[:index])
 		}
 	}
 
-	return patterns
+	if source == "**" || strings.HasSuffix(source, spread) {
+		stems = append(stems, source)
+	}
+
+	return pattern{source: source, stems: stems}
 }
 
-// Matches reports whether one of the patterns covers the path.
-func Matches(patterns []Pattern, name string) bool {
-	for _, pattern := range patterns {
-		if ended, _ := pattern.follow(name); ended {
-			return true
-		}
-	}
-
-	return false
+func (pattern pattern) matches(name string) bool {
+	return protocol.MatchPath(pattern.source, name)
 }
 
-// Reaches reports whether one of the patterns could cover something inside the folder.
-func Reaches(patterns []Pattern, folder string) bool {
-	for _, pattern := range patterns {
-		if _, open := pattern.follow(folder); open {
-			return true
-		}
-	}
-
-	return false
+// reaches reports whether the pattern could cover something inside the folder.
+func (pattern pattern) reaches(folder string) bool {
+	return slices.ContainsFunc(pattern.stems, func(stem string) bool { return protocol.MatchPath(stem, folder) })
 }
 
-// follow keeps every position in the pattern that the path can have led to. It returns whether the pattern may end
-// there, and whether it may continue.
-func (pattern Pattern) follow(name string) (bool, bool) {
-	count := len(pattern.parts)
-	reached := make([]bool, count+1)
-	reached[0] = true
-
-	pattern.skip(reached)
-
-	for segment := range strings.SplitSeq(name, "/") {
-		next := make([]bool, count+1)
-		alive := false
-
-		for index, part := range pattern.parts {
-			if !reached[index] {
-				continue
-			}
-
-			if part == spread {
-				next[index] = true
-				alive = true
-			} else if matched, _ := path.Match(part, segment); matched {
-				next[index+1] = true
-				alive = true
-			}
-		}
-
-		if !alive {
-			return false, false
-		}
-
-		pattern.skip(next)
-
-		reached = next
-	}
-
-	for _, open := range reached[:count] {
-		if open {
-			return reached[count], true
-		}
-	}
-
-	return reached[count], false
-}
-
-// skip lets every ** stand for nothing.
-func (pattern Pattern) skip(reached []bool) {
-	for index, part := range pattern.parts {
-		if reached[index] && part == spread {
-			reached[index+1] = true
-		}
-	}
+// fills reports whether the pattern covers everything inside the folder.
+func (pattern pattern) fills(folder string) bool {
+	return (pattern.source == "**" || strings.HasSuffix(pattern.source, spread)) && pattern.matches(folder)
 }

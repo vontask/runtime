@@ -169,14 +169,17 @@ func New(
 	// The fleet's gateway hands observations over, and Loop publishes through handlers that need the fleet.
 	var live *loop.Handler
 
-	// It is also one of the sources of decisions for policy bundles.
-	inventories := discovery.NewHandler(pool, discovery.Options{Vault: vault, Logger: logger})
-
 	mandates := bundles.NewHandler(pool, ring)
 
 	mandates.Register(bundles.DecideUploads(content))
 
 	content.Announce(mandates)
+
+	inventories := discovery.NewHandler(pool, discovery.Options{
+		Vault: vault, Refresher: mandates, Uploads: content, Logger: logger,
+	})
+
+	mandates.Register(inventories)
 
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Settle: func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
@@ -205,11 +208,10 @@ func New(
 		Sessions:      exchange,
 		Transfers:     carrier,
 		Policies:      mandates,
+		Inventories:   inventories,
 		Observations: func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error {
 			return live.ServeObservations(w, r, agent, workspace)
 		},
-
-		Inventories: inventories,
 	})
 
 	scopes := workspace.NewHandler(pool, gate, agents)
@@ -254,8 +256,8 @@ func New(
 		importsHandler:   intake,
 		groupsHandler:    collections,
 		bulkHandler:      batches,
-		loopHandler:      live,
 		discoveryHandler: inventories,
+		loopHandler:      live,
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)

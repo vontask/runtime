@@ -53,9 +53,8 @@ export function readFileView(state: string | undefined): FileView {
 
 /** Why the text of a file stayed on the machine. */
 const WITHHELD: Readonly<Record<Schema<"WithheldReason">, string>> = {
-    binary: "The file is not text. It can be imported once an asset with the same content has been uploaded.",
-    too_large: "The file is too large to collect. It can be imported once an asset with the same content has been "
-        + "uploaded.",
+    binary: "The file is not text. Importing it first uploads it as an asset.",
+    too_large: "The file is too large to collect as text. Importing it first uploads it as an asset.",
     credentials: "The file seems to consist of credentials, so its content never left the machine.",
     log: "Log files are only listed, because they grow with everything that happens.",
     database: "Databases are only listed, because a copy taken while they are in use would be unreliable.",
@@ -75,9 +74,20 @@ export function explainWithheld({withheld, content}: Pick<FoundFile, "withheld" 
     return content ? undefined : "The collected content has expired. Search again to collect it anew.";
 }
 
+const UPLOADS: Readonly<Record<Schema<"DiscoveredUpload">["state"], string>> = {
+    wanted: "The agent uploads the file as an asset. It can be imported afterwards.",
+    stored: "The file has been uploaded as an asset and can be imported now.",
+    failed: "The upload as an asset failed. Importing the file requests it again.",
+};
+
+/** Why a file has to wait, or what stands in the way of its content. */
+export function explainFile(file: Pick<FoundFile, "withheld" | "content" | "upload">): string | undefined {
+    return file.upload === undefined ? explainWithheld(file) : UPLOADS[file.upload.state];
+}
+
 /** Whether an import has something to take over, either collected text or a digest that names an asset. */
-export function isImportable({state, withheld, content, digest}: FoundFile): boolean {
-    if (state !== "candidate" || (withheld !== undefined && BARRED.has(withheld))) {
+export function isImportable({state, withheld, content, digest, upload}: FoundFile): boolean {
+    if (state !== "candidate" || upload?.state === "wanted" || (withheld !== undefined && BARRED.has(withheld))) {
         return false;
     }
 

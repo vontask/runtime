@@ -4775,7 +4775,7 @@ export interface paths {
         put?: never;
         /**
          * Put discovered files into a draft.
-         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
          */
         post: operations["importFiles"];
         delete?: never;
@@ -7990,7 +7990,7 @@ export interface components {
             latestAt: string;
             state: components["schemas"]["DiscoveredState"];
             withheld?: components["schemas"]["WithheldReason"];
-            /** @description The content can be read and imported now. */
+            /** @description The text is stored now, so that it can be read and imported. */
             content: boolean;
             /**
              * Format: date-time
@@ -8002,8 +8002,19 @@ export interface components {
              * @description The draft that holds the file, if the caller can read it.
              */
             draftId?: string;
+            upload?: components["schemas"]["DiscoveredUpload"];
             /** @description How many instances of the target that the caller can read hold this path with the same content, including this one. */
             instances: number;
+        };
+        /** @description What became of the upload that an import of this content requested. It is absent when nobody asked for one, and after the upload was withdrawn or forgotten. */
+        DiscoveredUpload: {
+            /**
+             * @description A `stored` file can be imported. The import of a `failed` one requests the upload again.
+             * @enum {string}
+             */
+            state: "wanted" | "stored" | "failed";
+            /** @description Why the upload failed. */
+            code?: string;
         };
         DiscoveredFilePage: {
             items: components["schemas"]["DiscoveredFile"][];
@@ -8124,8 +8135,11 @@ export interface components {
             otherApplications?: number;
         };
         FileImportResult: {
-            /** Format: uuid */
-            draftId: string;
+            /**
+             * Format: uuid
+             * @description Absent when the request named no draft and every file it could use must be uploaded first.
+             */
+            draftId?: string;
             items: components["schemas"]["FileOutcome"][];
         };
         FileDismissal: {

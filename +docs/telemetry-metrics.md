@@ -54,6 +54,8 @@ Questions about one workspace belong to the API, which checks permissions.
 | `runtime_loop_targets` | Applications in an environment where Loop is `suspended`, or where its reconciliation is `failing` and repeated, by `state` |
 | `runtime_audit_destinations_failing` | Enabled audit destinations that do not accept records |
 | `runtime_audit_records_unsealed` | Audit records that wait to be sealed |
+| `runtime_discovered_files` | Files that no release owned when they were found, by `state` |
+| `runtime_discovery_searches` | Instances by the `result` of their latest search |
 | `runtime_inventory_up` | `0` when the numbers from the database could not be read |
 | `runtime_build_info` | Always `1`, with the `version` |
 

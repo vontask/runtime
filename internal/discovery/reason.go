@@ -27,6 +27,7 @@ const (
 
 	TooLarge Reason = "too_large"
 
+	// Credentials means that the file consists of credentials, or that one in it cannot be separated from the text.
 	Credentials Reason = "credentials"
 
 	Log Reason = "log"
@@ -35,14 +36,20 @@ const (
 
 	Session Reason = "session"
 
+	// World marks a folder that holds a game world. It is one entry, and nothing in it is examined.
+	World Reason = "world"
+
 	// Off means that no policy asks for content.
 	Off Reason = "off"
 )
 
 // Reasons lists every reason.
 func Reasons() []Reason {
-	return []Reason{Binary, TooLarge, Credentials, Log, Database, Session, Off}
+	return []Reason{Binary, TooLarge, Credentials, Log, Database, Session, World, Off}
 }
+
+// WorldFile is the name of the file that makes a folder a game world.
+const WorldFile = "level.dat"
 
 // Limits name what kept a search from being complete.
 const (
@@ -67,58 +74,38 @@ const (
 )
 
 var (
-	credentialFolders = []string{
-		".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", "secrets", ".secrets", "credentials",
-	}
-
-	credentialNames = []string{
-		".env", ".netrc", "_netrc", ".pgpass", "pgpass.conf", ".htpasswd", ".htdigest", ".pypirc", ".git-credentials",
-		".vault-token", ".dockercfg", ".my.cnf", ".mylogin.cnf", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
-		"shadow", "passwd", "kubeconfig", "wp-config.php", "rclone.conf", "credentials", "token", "apikey",
-	}
-
-	credentialEndings = []string{
-		".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".ppk", ".kdbx", ".gpg", ".pgp", ".tfstate", ".tfvars",
-		".ovpn", ".secret", ".token", ".age",
-	}
-
-	// exampleEndings mark a copy that shows which settings exist. Its content is still examined.
-	exampleEndings = []string{".example", ".sample", ".template", ".dist", ".default"}
-
-	// proseEndings and codeEndings belong to files whose names mention credentials without holding any.
-	proseEndings = []string{".html", ".htm", ".css", ".scss", ".md", ".rst", ".svg", ".ftl", ".hbs", ".ejs", ".vm"}
-
-	codeEndings = []string{
-		".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".py", ".lua", ".java", ".kt", ".go", ".rb", ".php", ".cs", ".c",
-		".h", ".cpp", ".rs", ".sk", ".groovy", ".pl",
-	}
-
+	// databaseEndings belong to the files in which a database stores its data. Settings and statements are ordinary
+	// text.
 	databaseEndings = []string{
 		".db", ".db3", ".sqlite", ".sqlite3", ".mdb", ".accdb", ".ldb", ".sst", ".frm", ".ibd", ".myd", ".myi", ".rdb",
-		".aof", ".sql", ".dump", ".mca", ".mcr", ".dbf", ".fdb", ".realm", ".wal", ".db-wal", ".db-shm", ".db-journal",
+		".aof", ".dump", ".mca", ".mcr", ".dbf", ".fdb", ".realm", ".wal", ".db-wal", ".db-shm", ".db-journal",
 		".sqlite-wal", ".sqlite-shm", ".sqlite-journal", ".sqlite3-wal", ".sqlite3-shm", ".sqlite3-journal",
 	}
 
 	sessionNames = []string{"session.lock", "session.json", "sessions.json", "cookies", "cookies.txt", "cookies.json"}
 
-	sessionEndings = []string{".session", ".sid", ".pid", ".lock", ".cookie", ".cookies"}
+	sessionEndings = []string{".session", ".sid", ".pid", ".cookie", ".cookies"}
 
 	logFolders = []string{"logs", "log", "crash-reports"}
 
 	logName = regexp.MustCompile(`(?i)(\.log([.\-_]\d[\d.\-_]*)?|\.log\.[\w\-]+|\.out|\.err)(\.(gz|xz|zst|bz2|zip))?$`)
 
-	wordBreak = regexp.MustCompile(`[^a-z0-9]+`)
+	// settingEndings belong to configuration, which stays eligible in a folder whose name suggests something else.
+	settingEndings = []string{".yml", ".yaml", ".toml", ".properties", ".conf", ".cfg", ".ini", ".xml"}
 )
 
-// JudgeName examines only the path. A file that it holds back as credentials need not be read at all.
+// JudgeName examines only the path. It recognises state, and leaves credentials to package sensitive.
 func JudgeName(name string) Reason {
 	lowered := strings.ToLower(name)
 	base := path.Base(lowered)
-	folders := strings.Split(path.Dir(lowered), "/")
+
+	var folders []string
+
+	if !endsWith(base, settingEndings) {
+		folders = strings.Split(path.Dir(lowered), "/")
+	}
 
 	switch {
-	case namesCredentials(base, folders):
-		return Credentials
 	case slices.Contains(sessionNames, base), strings.HasPrefix(base, "sess_"), endsWith(base, sessionEndings),
 		slices.Contains(folders, "sessions"), slices.Contains(folders, "session"):
 		return Session
@@ -131,49 +118,6 @@ func JudgeName(name string) Reason {
 	default:
 		return ""
 	}
-}
-
-func namesCredentials(base string, folders []string) bool {
-	if slices.ContainsFunc(folders, func(folder string) bool { return slices.Contains(credentialFolders, folder) }) {
-		return true
-	}
-
-	if endsWith(base, exampleEndings) {
-		return false
-	}
-
-	if slices.Contains(credentialNames, base) || endsWith(base, credentialEndings) || strings.HasPrefix(base, ".env.") {
-		return true
-	}
-
-	ending := path.Ext(base)
-
-	if ending == ".env" {
-		return true
-	}
-
-	if slices.Contains(proseEndings, ending) || slices.Contains(codeEndings, ending) || ending == ".jar" {
-		return false
-	}
-
-	words := strings.Fields(wordBreak.ReplaceAllString(strings.TrimSuffix(base, ending), " "))
-
-	for index, word := range words {
-		switch word {
-		case "credential", "credentials", "secret", "secrets", "passwords", "passwd":
-			return true
-		case "password", "apikey", "apikeys", "tokens":
-			if index == len(words)-1 {
-				return true
-			}
-		case "service":
-			if index+1 < len(words) && words[index+1] == "account" && ending == ".json" {
-				return true
-			}
-		}
-	}
-
-	return false
 }
 
 func endsWith(base string, endings []string) bool {
@@ -192,7 +136,8 @@ func JudgeHead(head []byte) Reason {
 	}
 }
 
-// Judge examines a file completely. Content beyond the limit counts as too large whatever it holds.
+// Judge examines everything about a file but the credentials in it. Content beyond the limit counts as too large,
+// whatever it holds.
 func Judge(name string, content []byte) Reason {
 	if reason := JudgeName(name); reason != "" {
 		return reason
@@ -208,10 +153,6 @@ func Judge(name string, content []byte) Reason {
 
 	if !utf8.Valid(content) {
 		return Binary
-	}
-
-	if holdsCredentials(name, string(content)) {
-		return Credentials
 	}
 
 	return ""

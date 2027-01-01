@@ -201,6 +201,20 @@ export const LOOP_SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "discovery-import-uploading",
+        path: `${base}/loop/files`,
+        overrides: {
+            ...LOOPED,
+            "discovery/imports": {items: [{fileId: loop.binaryFile.id, accepted: false, code: "needs_upload"}]},
+        },
+        act: async (page: Page): Promise<void> => {
+            await mark(page, "plugins/portals.jar");
+            await page.getByRole("button", {name: "Import", exact: true}).click();
+            await page.getByRole("dialog").getByRole("button", {name: "Add to draft"}).click();
+            await expect(page.getByText("1 file uploading first")).toBeVisible();
+        },
+    },
+    {
         name: "discovery-import-refused",
         path: `${base}/loop/files`,
         overrides: {

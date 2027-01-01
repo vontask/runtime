@@ -29,12 +29,15 @@ var (
 	statement = regexp.MustCompile(`(?i)\b(?:identified\s+(?:with\s+\S+\s+)?by|password)\s+'([^'\n]+)'`)
 
 	// directive finds a setting without a separator, as in many configuration files.
-	directive = regexp.MustCompile(`(?m)^[ \t]*([A-Za-z][\w.\-]*)([ \t]+)(?:"[^"\n]*"|'[^'\n]*'|[^\s"']+)[ \t;]*\r?$`)
+	directive = regexp.MustCompile(`^[ \t]*([A-Za-z][\w.\-]*)([ \t]+)(?:"[^"\n]*"|'[^'\n]*'|[^\s"']+)[ \t;]*\r?$`)
 
 	section = regexp.MustCompile(`^\s*\[+\s*["']?([^\]"']+)["']?\s*\]+`)
 
 	// closing ends a private key.
 	closing = regexp.MustCompile(`-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----`)
+
+	// substitution finds a reference at the beginning of a value, with nothing but punctuation after it.
+	substitution = regexp.MustCompile(`^(\$+\{\{[^{}]*\}\}|\$+\{[^{}]*\})[ \t}\])/>"',;]*$`)
 
 	naming = regexp.MustCompile(`^[A-Za-z_][\w.\-]*$`)
 
@@ -60,6 +63,9 @@ type place struct {
 type scanner struct {
 	path, text string
 
+	// lowered is the text in lower case. Its offsets may differ.
+	lowered string
+
 	// code is true when only a literal in quotes is a value, because everything else is an expression.
 	code bool
 
@@ -74,7 +80,8 @@ type scanner struct {
 }
 
 func newScanner(name string, text string) *scanner {
-	scanner := &scanner{path: name, text: text, lines: []int{0}, mapped: func(string) bool { return false }}
+	scanner := &scanner{path: name, text: text, lowered: strings.ToLower(text), lines: []int{0}}
+	scanner.mapped = func(string) bool { return false }
 	scanner.code = slices.Contains(codeEndings, strings.ToLower(path.Ext(name)))
 
 	for offset := range len(text) {
@@ -86,11 +93,36 @@ func newScanner(name string, text string) *scanner {
 	return scanner
 }
 
+// match finds a pattern that never spans lines, only in the lines that suit it. Short texts are matched much faster.
+func (scanner *scanner) match(pattern *regexp.Regexp, suits func(line string) bool, visit func(match []int)) {
+	for line, begin := range scanner.lines {
+		text := scanner.readLine(line)
+
+		if !suits(text) {
+			continue
+		}
+
+		for _, match := range pattern.FindAllStringSubmatchIndex(text, -1) {
+			for index := range match {
+				if match[index] >= 0 {
+					match[index] += begin
+				}
+			}
+
+			visit(match)
+		}
+	}
+}
+
 func (scanner *scanner) scan(visit func(place place)) {
 	scanner.scanFormats(visit)
 	scanner.scanSettings(visit)
 
 	if scanner.structured {
+		return
+	}
+
+	if !strings.Contains(scanner.lowered, "password") && !strings.Contains(scanner.lowered, "identified") {
 		return
 	}
 
@@ -107,87 +139,117 @@ func (scanner *scanner) scan(visit func(place place)) {
 // scanFormats finds credentials that need no name, and those within addresses and command lines.
 func (scanner *scanner) scanFormats(visit func(place place)) {
 	for _, format := range formats {
-		group := max(format.pattern.SubexpIndex("value"), 0) * 2
-		passed := 0
-
-		for _, match := range format.pattern.FindAllStringSubmatchIndex(scanner.text, -1) {
-			start, end := match[group], match[group+1]
-			value := scanner.text[start:end]
-
-			if start < passed {
-				continue
-			}
-
-			// PuTTY's format has several parts.
-			clear := !strings.HasPrefix(value, "PuTTY")
-
-			if strings.HasPrefix(value, "-----BEGIN") {
-				last := closing.FindStringIndex(scanner.text[end:])
-				clear = last != nil
-
-				// Without an end, the key may continue in a way that nobody can tell.
-				if passed = len(scanner.text); clear {
-					end += last[1]
-					passed = end
-				}
-			}
-
-			visit(place{proof: format.proof, start: start, end: end, clear: clear, label: scanner.nameLine(start)})
+		if len(format.hints) == 0 {
+			scanner.match(format.pattern, format.suits, func(match []int) {
+				visit(place{
+					proof: format.proof, start: match[0], end: match[1], clear: true, label: scanner.nameLine(match[0]),
+				})
+			})
+		} else if format.suits(scanner.lowered) {
+			scanner.scanFormat(format, visit)
 		}
 	}
 
-	for _, match := range login.FindAllStringSubmatchIndex(scanner.text, -1) {
+	scanner.match(login, hasLogin, func(match []int) {
 		if !isPlaceholder(scanner.text[match[2]:match[3]]) {
 			visit(place{
 				proof: proof{kind: KindAddress, confidence: Certain}, start: match[2], end: match[3], clear: true,
 				label: scanner.nameLine(match[0]),
 			})
 		}
-	}
+	})
 
-	for _, match := range parameter.FindAllStringSubmatchIndex(scanner.text, -1) {
+	scanner.match(parameter, hasParameter, func(match []int) {
 		name, value := scanner.text[match[2]:match[3]], scanner.text[match[4]:match[5]]
 
 		if evidence := proveParameter(name, value); evidence.confidence != "" {
 			visit(place{proof: evidence, start: match[4], end: match[5], clear: true, label: []string{name}})
 		}
+	})
+}
+
+func (scanner *scanner) scanFormat(format format, visit func(place place)) {
+	group := max(format.pattern.SubexpIndex("value"), 0) * 2
+	passed := 0
+
+	for _, match := range format.pattern.FindAllStringSubmatchIndex(scanner.text, -1) {
+		start, end := match[group], match[group+1]
+		value := scanner.text[start:end]
+
+		if start < passed {
+			continue
+		}
+
+		// PuTTY's format has several parts.
+		clear := !strings.HasPrefix(value, "PuTTY")
+
+		if strings.HasPrefix(value, "-----BEGIN") {
+			last := closing.FindStringIndex(scanner.text[end:])
+			clear = last != nil
+
+			// Without an end, the key may continue in a way that nobody can tell.
+			if passed = len(scanner.text); clear {
+				end += last[1]
+				passed = end
+			}
+		}
+
+		visit(place{proof: format.proof, start: start, end: end, clear: clear, label: scanner.nameLine(start)})
 	}
 }
 
 // scanSettings finds names that promise a credential, followed by a value.
 func (scanner *scanner) scanSettings(visit func(place place)) {
-	patterns := []*regexp.Regexp{setting}
+	consider := func(match []int, begin int) {
+		before, separator := byte(0), scanner.text[match[4]:match[5]]
 
-	if !scanner.structured {
-		patterns = append(patterns, element, entry, constant)
+		if match[2] > 0 {
+			before = scanner.text[match[2]-1]
+		}
 
-		if slices.Contains(directiveEndings, strings.ToLower(path.Ext(scanner.path))) && scanner.path != "" {
-			patterns = append(patterns, directive)
+		// The query of an address is examined as such, and a greater-than sign compares unless it ends an element.
+		if before == '?' || before == '&' || (separator == ">" && before != '<') {
+			return
+		}
+
+		scanner.judge(scanner.text[match[2]:match[3]], match[2], begin, separator, visit)
+	}
+
+	separated := func(line string) bool { return strings.ContainsAny(line, ":=>") }
+
+	scanner.match(setting, separated, func(match []int) { consider(match, match[1]) })
+
+	if scanner.structured {
+		return
+	}
+
+	// These can span lines.
+	for _, spanning := range []struct {
+		pattern *regexp.Regexp
+
+		hint string
+	}{{element, "<"}, {entry, "value"}, {constant, "("}} {
+		if !strings.Contains(scanner.lowered, spanning.hint) {
+			continue
+		}
+
+		for _, match := range spanning.pattern.FindAllStringSubmatchIndex(scanner.text, -1) {
+			consider(match, match[1])
 		}
 	}
 
-	for _, pattern := range patterns {
-		for _, match := range pattern.FindAllStringSubmatchIndex(scanner.text, -1) {
-			begin := match[1]
-
-			if pattern == directive {
-				begin = match[5]
-			}
-
-			before, separator := byte(0), scanner.text[match[4]:match[5]]
-
-			if match[2] > 0 {
-				before = scanner.text[match[2]-1]
-			}
-
-			// The query of an address is examined as such, and a greater-than sign compares unless it ends an element.
-			if before == '?' || before == '&' || (separator == ">" && before != '<') {
-				continue
-			}
-
-			scanner.judge(scanner.text[match[2]:match[3]], match[2], begin, separator, visit)
-		}
+	if scanner.path == "" || !slices.Contains(directiveEndings, strings.ToLower(path.Ext(scanner.path))) {
+		return
 	}
+
+	spaced := func(line string) bool { return strings.ContainsAny(line, " \t") }
+
+	scanner.match(directive, spaced, func(match []int) {
+		// What begins with a separator is a setting that was found as such.
+		if strings.IndexByte(":=", scanner.text[match[5]]) < 0 {
+			consider(match, match[5])
+		}
+	})
 }
 
 func (scanner *scanner) judge(name string, start int, begin int, separator string, visit func(place place)) {
@@ -453,6 +515,10 @@ func (scanner *scanner) readPlain(start int, begin int, end int) extent {
 	// The brace of a reference belongs to it, unlike one that ends an object around the value.
 	if whole := strings.TrimRight(rest, ",;"); isPlaceholder(whole) {
 		return extent{start: begin, end: begin + len(whole), clear: true}
+	}
+
+	if match := substitution.FindStringSubmatch(rest); match != nil {
+		return extent{start: begin, end: begin + len(match[1]), clear: true}
 	}
 
 	rest = strings.TrimRight(rest, ",;")

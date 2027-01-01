@@ -13,7 +13,7 @@ import {Dialog} from "@/ui/dialog";
 import {Moment} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
 
-import {explainWithheld, type FileAction, type FoundFile} from "./file-text";
+import {explainFile, type FileAction, type FoundFile} from "./file-text";
 
 interface DialogProps {
     readonly file: FoundFile;
@@ -28,7 +28,7 @@ export function PreviewDialog({file, readable, actions, onAct, onClose}: DialogP
     const {slug} = useWorkspace();
     const {path, size, instanceId, instanceName, instances, modifiedAt, firstAt, latestAt, expiresAt} = file;
     const {applicationId, environmentId, withheld} = file;
-    const reason: string | undefined = explainWithheld(file);
+    const reason: string | undefined = explainFile(file);
 
     return (
         <Dialog

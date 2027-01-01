@@ -52,6 +52,11 @@ var personal = []string{
 // someone who manages access to one application needs to find the member, token, or role to grant.
 var shared = []string{"getAgent", "getAgentUsage", "getCapacity", "listAgents", "listMembers", "listRoles", "listTokens"}
 
+// itemised lists the operations that decide each item of the request on its own.
+var itemised = []string{
+	"commandInstances", "decideLoopChanges", "dismissFiles", "importFiles", "releaseLoop", "requestSearch",
+}
+
 // passing holds tables that change with any request or on a timer. usage holds columns that record only when something
 // was used.
 var (
@@ -462,6 +467,30 @@ func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
 	estate.hide("agentId", read[generated.AgentPage](t, root, prefix+"/agents").Items[0].ID)
 
 	estate.observe(t, value, built.ID, instance)
+
+	var placement int64
+
+	err := estate.control.Pool.QueryRow(t.Context(), "SELECT placement FROM instances WHERE id = $1", instance).
+		Scan(&placement)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	live := []byte("hidden note")
+
+	estate.report(t, value, protocol.PathInventories, protocol.Inventory{
+		InstanceID: instance.String(), Placement: placement, ReleaseID: built.ID.String(), At: time.Now(), Complete: true,
+		Candidates: []protocol.Candidate{{
+			Path: "hidden-note.txt", Digest: release.HashContent(live), Size: int64(len(live)), Modified: time.Now(),
+			Content: live,
+		}},
+	})
+
+	discovered := read[generated.DiscoveredFilePage](t, root, prefix+"/discovery/files").Items[0].ID
+
+	estate.hide("fileId", discovered)
+	estate.hide("fileIds", discovered)
 
 	execute(t, estate.control, `INSERT INTO instance_crashes (instance_id, id, at, exit_code, memory_exhausted, restarted,
 		output) VALUES ($1, 'hidden-crash', now(), 1, false, true, 'hidden output')`, instance)
@@ -941,8 +970,8 @@ func (estate *estate) call(
 		code := failure(response)
 		sent := request.path
 
-		// A bulk command or decision answers with the identifiers that the caller named in the body.
-		if slices.Contains([]string{"commandInstances", "decideLoopChanges", "releaseLoop"}, endpoint.id) {
+		// These answer each identifier that the caller named in the body.
+		if slices.Contains(itemised, endpoint.id) {
 			sent += fmt.Sprint(request.body)
 		}
 

@@ -35,6 +35,11 @@ describe("a discovered file", () => {
         expect(isImportable(file({content: false, withheld: "binary"}))).toBe(true);
         expect(isImportable(file({content: false, withheld: "too_large"}))).toBe(true);
         expect(isImportable(file({content: false}))).toBe(false);
+
+        // While the agent uploads it, another import would change nothing.
+        expect(isImportable(file({content: false, withheld: "binary", upload: {state: "wanted"}}))).toBe(false);
+        expect(isImportable(file({content: false, withheld: "binary", upload: {state: "stored"}}))).toBe(true);
+        expect(isImportable(file({content: false, withheld: "binary", upload: {state: "failed"}}))).toBe(true);
         expect(isImportable(file({state: "dismissed"}))).toBe(false);
     });
 

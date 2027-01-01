@@ -18,8 +18,10 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/secrets"
+	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/discovery"
 	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/sensitive"
 )
 
 // beneath finds the instances of a group and of the groups beneath it. A group that the caller cannot see has none.
@@ -66,8 +68,14 @@ func (handler *Handler) ListDiscoveredFiles(
 				WHERE i.application_id = f.application_id AND i.environment_id = f.environment_id
 					AND i.removed_at IS NULL
 					AND (o.id = f.id OR (o.digest = f.digest AND NOT o.managed AND NOT o.gone))
-					AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 2) + `)
-		FROM page f ORDER BY f.id DESC`
+					AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 2) + `),
+			u.state, u.code
+		FROM page f LEFT JOIN LATERAL (
+			SELECT nullif(r.state, 'withdrawn') AS state, r.code FROM asset_requests r
+			WHERE r.workspace_id = f.workspace_id AND r.holder = '` + holder + `' AND r.reference = f.id
+				AND r.digest = f.digest
+			ORDER BY r.id DESC LIMIT 1
+		) u ON true ORDER BY f.id DESC`
 
 	ctx := r.Context()
 
@@ -115,12 +123,19 @@ func (handler *Handler) ListDiscoveredFiles(
 
 func scanFile(row pgx.CollectableRow) (generated.DiscoveredFile, error) {
 	var file generated.DiscoveredFile
+	var state *generated.DiscoveredUploadState
+	var code *string
 
 	err := row.Scan(
 		&file.ID, &file.ApplicationID, &file.EnvironmentID, &file.InstanceID, &file.InstanceName, &file.Path,
 		&file.Size, &file.Digest, &file.ModifiedAt, &file.FirstAt, &file.LatestAt, &file.State, &file.Withheld,
 		&file.Content, &file.ExpiresAt, &file.DraftID, &file.Instances,
+		&state, &code,
 	)
+
+	if state != nil {
+		file.Upload = &generated.DiscoveredUpload{State: *state, Code: code}
+	}
 
 	return file, err
 }
@@ -276,16 +291,22 @@ func (handler *Handler) reveal(
 		}
 	}
 
+	if file.hidden {
+		return body, sessions.Protected()
+	}
+
 	if file.refusal != nil {
 		return body, file.refusal
 	}
 
-	body.Content, err = handler.open(ctx, file)
+	held, err := handler.open(ctx, file)
 
 	if err != nil {
 		return body, err
 	}
 
+	body.Content = held.Content
+	body.Findings = describeFindings(held.Findings)
 	body.Digest = *file.digest
 	body.ExpiresAt = *file.expires
 
@@ -296,14 +317,20 @@ func (handler *Handler) reveal(
 	})
 }
 
-func (handler *Handler) open(ctx context.Context, file *stored) (string, error) {
-	content, err := handler.vault.Unseal(ctx, Contents, file.spot.workspace, file.id, file.version, file.sealed)
+func (handler *Handler) open(ctx context.Context, file *stored) (collected, error) {
+	var held collected
+
+	text, err := handler.vault.Unseal(ctx, Contents, file.spot.workspace, file.id, file.version, file.sealed)
 
 	if err != nil {
-		return "", fmt.Errorf("open discovered content: %w", err)
+		return held, fmt.Errorf("open discovered content: %w", err)
 	}
 
-	return content, nil
+	if err := json.Unmarshal([]byte(text), &held); err != nil {
+		return held, fmt.Errorf("decode discovered content: %w", err)
+	}
+
+	return held, nil
 }
 
 // stored is a file as an action on it needs it.
@@ -315,6 +342,10 @@ type stored struct {
 	path string
 
 	digest *string
+
+	size int64
+
+	placement int64
 
 	state generated.DiscoveredState
 
@@ -337,10 +368,16 @@ type stored struct {
 	reads bool
 
 	edits bool
+
+	// hidden is true when a policy protects the path from the caller.
+	hidden bool
+
+	// detector follows the detection policies of the target. Only an import sets it.
+	detector *sensitive.Detector
 }
 
-// findFiles reads the files whose instance the caller can read. Others are absent, as if they did not exist. Locking is
-// a clause for f, or empty.
+// findFiles reads the files whose instance the caller can read. Others are absent, as if they did not exist. The server
+// itself reads all of them when it acts for a policy. Locking is a clause for f, or empty.
 func findFiles(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -349,15 +386,15 @@ func findFiles(
 	locking string,
 ) (map[uuid.UUID]*stored, error) {
 	statement := `
-		SELECT f.id, i.id, i.application_id, i.environment_id, f.path, f.digest, f.state, f.withheld, f.version,
+		SELECT f.id, i.id, i.application_id, i.environment_id, f.path, f.digest, f.size, i.placement, f.state, f.withheld, f.version,
 			f.ciphertext, f.nonce, f.wrapped_key, f.key_nonce, f.key_id, f.expires_at,
 			coalesce(f.expires_at > now(), false), s.lineage,
-			` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 5) + `
-				AND ` + access.Clause("i.application_id", "i.environment_id", 7) + `,
-			` + access.Clause("i.application_id", "i.environment_id", 9) + `
+			$11 OR (` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 5) + `
+				AND ` + access.Clause("i.application_id", "i.environment_id", 7) + `),
+			$11 OR ` + access.Clause("i.application_id", "i.environment_id", 9) + `
 		FROM discovery_files f JOIN instances i ON i.id = f.instance_id JOIN scopes s ON s.id = i.application_id
 		WHERE f.workspace_id = $1 AND f.id = ANY ($2) AND i.removed_at IS NULL
-			AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 3) + `
+			AND ($11 OR ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 3) + `)
 		ORDER BY f.id ` + locking
 
 	caller := access.Current(ctx).ID
@@ -365,7 +402,7 @@ func findFiles(
 	rows, err := tx.Query(
 		ctx, statement, workspace, ids, caller, access.Roles(access.InstanceRead), caller,
 		access.Roles(access.FileRead), caller, access.Roles(access.ConfigRead), caller,
-		access.Roles(access.ConfigWrite),
+		access.Roles(access.ConfigWrite), configuration.Entrusted(ctx),
 	)
 
 	if err != nil {
@@ -384,7 +421,7 @@ func findFiles(
 
 		err := rows.Scan(
 			&file.id, &file.spot.instance, &file.spot.application, &file.spot.environment, &file.path, &file.digest,
-			&file.state, &withheld, &file.version, &file.sealed.Ciphertext, &file.sealed.Nonce, &file.sealed.Wrapped,
+			&file.size, &file.placement, &file.state, &withheld, &file.version, &file.sealed.Ciphertext, &file.sealed.Nonce, &file.sealed.Wrapped,
 			&file.sealed.Binding, &key, &file.expires, &available, &file.lineage, &file.reads,
 			&file.edits,
 		)
@@ -412,6 +449,27 @@ func findFiles(
 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read discovered files: %w", err)
+	}
+
+	// Loop holds no grant, and what it may do is up to its mandate.
+	if configuration.Entrusted(ctx) || len(files) == 0 {
+		return files, nil
+	}
+
+	instances := make([]uuid.UUID, 0, len(files))
+
+	for _, file := range files {
+		instances = append(instances, file.spot.instance)
+	}
+
+	protected, err := sessions.ProtectedPaths(ctx, tx, workspace, instances)
+
+	if err != nil {
+		return nil, err
+	}
+
+	for _, file := range files {
+		file.hidden = protected[file.spot.instance].Blocks(file.path, false)
 	}
 
 	return files, nil

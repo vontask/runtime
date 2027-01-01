@@ -15,13 +15,13 @@ import {Checkbox, Field, Input, Select} from "@/ui/field";
 import {Callout} from "@/ui/notice";
 
 import {countOthers, findShared, type FoundFile} from "./file-text";
-import {OutcomeList} from "./outcome-list";
+import {needsUpload, OutcomeList} from "./outcome-list";
 import {FILE_LIMIT} from "./review-dialog";
 
 type Outcome = Schema<"FileOutcome">;
 
 /** What an import can have changed. */
-const AFFECTED: ReadonlySet<string> = new Set(["discovery", "draft", "audit"]);
+const AFFECTED: ReadonlySet<string> = new Set(["discovery", "draft", "asset", "audit"]);
 
 interface DialogProps {
     readonly files: readonly FoundFile[];
@@ -82,47 +82,67 @@ export function ImportDialog({files, onDone, onClose}: DialogProps): ReactElemen
             },
         })),
         // Later edits belong with the files, so they continue in the same draft.
-        onSuccess: result => select(result.draftId),
+        onSuccess: result => {
+            if (result.draftId !== undefined) {
+                select(result.draftId);
+            }
+        },
         onSettled: () => refreshResources(client, id, resource => AFFECTED.has(resource)),
     });
 
     const refusals: readonly Outcome[] = readOutcomes(mutation.error);
 
     if (mutation.data !== undefined) {
-        const {items} = mutation.data;
+        const {items, draftId: target} = mutation.data;
         const imported: number = items.filter(item => item.accepted).length;
+        const uploading: number = items.filter(needsUpload).length;
+        const refused: number = items.length - imported - uploading;
 
         const leave = (): void => {
             onClose();
             onDone();
         };
 
+        const remainder: readonly string[] = [
+            ...(uploading > 0 && imported > 0 ? [`${countNoun(uploading, "file")} uploading first.`] : []),
+            ...(refused > 0 ? [`${countNoun(refused, "file")} refused.`] : []),
+        ];
+
         return (
             <Dialog
                 open
-                title={`${countNoun(imported, "file")} added to a draft`}
-                summary={imported < items.length && `${countNoun(items.length - imported, "file")} refused.`}
+                title={imported === 0
+                    ? `${countNoun(uploading, "file")} uploading first`
+                    : `${countNoun(imported, "file")} added to a draft`}
+                summary={remainder.length > 0 && remainder.join(" ")}
                 onClose={leave}
             >
                 <Form
-                    action="Open the draft"
+                    action={imported === 0 || target === undefined ? "Done" : "Open the draft"}
                     busy={false}
                     error={null}
                     dismissal="Stay here"
-                    onCancel={leave}
+                    {...(imported === 0 || target === undefined ? {} : {onCancel: leave})}
                     onSubmit={() => {
                         leave();
 
+                        if (imported === 0 || target === undefined) {
+                            return;
+                        }
+
                         void navigate({
                             to: "/$workspace/drafts/$draftId",
-                            params: {workspace: slug, draftId: mutation.data.draftId},
+                            params: {workspace: slug, draftId: target},
                             search: previous => ({env: previous.env}),
                         });
                     }}
                 >
                     <p>
-                        Nothing has been published yet. Until a deployment includes the files, they stay on their
-                        instances as they are.
+                        {imported === 0
+                            ? "Nothing has been added to a draft yet. Import the files again once their list says "
+                                + "that the upload is done."
+                            : "Nothing has been published yet. Until a deployment includes the files, they stay on "
+                                + "their instances as they are."}
                     </p>
                     <OutcomeList files={files} outcomes={items} />
                 </Form>

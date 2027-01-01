@@ -300,11 +300,15 @@ placed using only public interfaces.
 - [ ] **Partial:** Observable decisions and deferred changes. The API, CLI, MCP server, events, and metrics show them and
   people can decide. The dashboard lists changes, explains them by key, takes decisions for one or many, and ends
   suspensions. An end-to-end test publishes a change that it reports itself, because agents do not report any yet
-- [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
-- [ ] Reviewed adoption of discovered files
+- [ ] **Partial:** Discovery of unmanaged files with metadata, limits, and sensitive-file detection. The search, intake,
+  storage, API, CLI, and MCP tools work. Agents do not fetch their policy bundles yet, so none searches outside tests.
+  The dashboard lists files and searches, previews text, and imports or dismisses files in bulk
+- [ ] **Partial:** Reviewed adoption of discovered files. An import creates a draft for an application, a group, or the
+  workspace, and a release resolves it. A binary is requested for asset storage first. Files with credentials are
+  refused, and agents do not send binaries before they fetch their policy bundles
 - [ ] Automatic adoption of new files where policy asks for it
 - [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works and policy bundles ask for it, but
-  agents do not act on bundles yet, and no Loop change or discovered file requests an upload
+  agents do not act on bundles yet. The import of a discovered file requests an upload, and no Loop change does
 - [ ] Adoption of detected credentials as secrets, with references left in the configuration
 
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or

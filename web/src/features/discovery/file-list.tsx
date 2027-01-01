@@ -20,7 +20,7 @@ import {Status} from "@/ui/status";
 
 import {
     canPreview,
-    explainWithheld,
+    explainFile,
     FILE_STATES,
     FILE_VIEWS,
     listFileActions,
@@ -195,7 +195,7 @@ function FileRow({file, hidden, selectable, marked, onMark, onOpen}: RowProps): 
     const {slug, findEnvironment} = useWorkspace();
     const {path, size, state, instanceId, instanceName, instances, modifiedAt, draftId} = file;
     const {label, tone} = FILE_STATES[state];
-    const note: string | undefined = state === "candidate" ? explainWithheld(file) : undefined;
+    const note: string | undefined = state === "candidate" ? explainFile(file) : undefined;
 
     return (
         <tr>

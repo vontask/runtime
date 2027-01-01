@@ -374,23 +374,56 @@ files without repeating the rest. A mandatory policy's exclusions cannot be undo
 files, or collect the content of files in which a database stores its data, and of session data. Settings for connecting
 to a database are ordinary configuration.
 
-The agent searches the patterns of the policy when the policy or release changes, once a day, and on request. A search
-is bounded in files, folders, time, and bytes. A partial search is marked as such, and never removes files that an
-earlier one found.
+A pattern compares whole paths. `*` stays within one segment, and `**` stands for any number of them, so `*.yml` covers
+only the top folder and `**/*.yml` every folder. A rule that adopts files also collects their content.
+
+The agent searches the patterns of the policy when the policy or release changes, once a day, and on request. It never
+follows a link, enters only folders that a rule can reach, and gives way to an operation, after which it starts again. A
+partial search is marked with the limit that ended it, and never removes files that an earlier one found.
+
+| Limit | Value |
+| --- | --- |
+| Entries, folders, depth, and time of one search | 200,000, 20,000, 32, and two minutes |
+| Files in one inventory | 5,000 |
+| Encoded inventory | 3 MiB. Beyond it, files are listed without their text |
+| Files read for a digest | 256 MiB each, 2 GiB in total |
+| Files kept for an instance | 10,000 |
+| Text kept for an instance | 8 MiB |
 
 The agent reports path, size, digest, and kind. If policy collects content, it also sends text of at most 64 KiB, in
 which every detected credential is replaced by a reference and named as a finding. If a finding cannot be separated from
-the text, the content is left out. Binary files, larger files, logs, databases, and session data are listed with the
-reason. A folder that holds a game world is listed as one entry. Collected content is encrypted, needs `file.read` as
-well as `config.read`, and expires after seven days. The largest folders are listed for each instance, so that a pattern
-can be corrected.
+the text, or a secret value of the release appears where detection expects none, the content is left out. Binary files,
+larger files, logs, databases, and session data are listed with the reason. In a larger file, only the first 64 KiB are
+examined for credentials. A folder that holds a game world is listed as one entry, and nothing inside it is examined.
+
+The control plane judges every file again, with the detection policies in force, when it stores the file and when
+somebody imports it. It withholds text in which it still finds a credential, since the agent may be older than its own
+rules, and refuses an inventory of an earlier placement. Collected content is encrypted together
+with its findings and expires seven days after a search last found it. Lists need `instance.read`. The text needs
+`file.read` and `config.read` as well, and every reading is audited. The largest folders are listed for each instance,
+so that a pattern can be corrected.
+
+Dismissing a file is a decision about its path in the application and environment. It covers every instance, including
+those added later, and stays until somebody takes it back.
 
 Importing files creates or extends an ordinary draft, at the application or at any group or workspace above it where the
-caller may write, for one environment or all. Nothing is published by discovery. The agent takes ownership of the
-file when the deployment writes it, and backs up the earlier content as for any unowned file.
+caller may write, for one environment or all. The result says how many other applications would receive each file.
+Nothing is published by discovery. Text that looks like a reference is escaped, unless the caller imports the file as a
+template, so a release contains exactly what was found. The agent takes ownership of the file when the deployment writes
+it, and backs up the earlier content as for any unowned file.
 
-A binary can be imported as well. If asset storage does not have it, the file is uploaded first, and the draft
-receives it once the upload has been verified.
+Each file of a request is decided on its own. Files for the same place must have the same content, or all of them are
+refused with `content_differs`. A path that the published configuration already has is refused with `path_managed`. A
+file with credentials is refused with `credentials_detected` until its credentials have become secrets.
+
+A binary can be imported as well, as a reference to an asset with the same digest. If there is none that the caller can
+refer to, the import requests the content for an asset at the destination, named after the file, as `asset-storage.md`
+describes. The result is `needs_upload`, and the file shows in `upload` whether the content is wanted, stored, or
+failed. The caller imports the file again once it is stored. A new draft is created only when a file goes into it, and
+dismissing the file ends its upload.
+
+A path that a `protected` policy hides from the caller stays listed. Its text can be neither read nor imported, which is
+refused with `secret_protected`.
 
 ## Automatic adoption
 

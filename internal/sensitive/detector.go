@@ -28,6 +28,7 @@ const (
 	KindRule = "rule"
 )
 
+// The confidence of a finding says how strong its evidence is.
 const (
 	Certain = "certain"
 
@@ -35,6 +36,16 @@ const (
 
 	Possible = "possible"
 )
+
+// Kinds lists every kind.
+func Kinds() []string {
+	return []string{KindName, KindSection, KindAddress, KindFormat, KindFile, KindRandom, KindRule}
+}
+
+// Confidences lists every confidence, from the strongest.
+func Confidences() []string {
+	return []string{Certain, Likely, Possible}
+}
 
 // Finding is a credential in some content.
 type Finding struct {

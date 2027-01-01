@@ -658,6 +658,27 @@ func (e DiscoveredState) Valid() bool {
 	}
 }
 
+// Defines values for DiscoveredUploadState.
+const (
+	DiscoveredUploadFailed DiscoveredUploadState = "failed"
+	DiscoveredUploadStored DiscoveredUploadState = "stored"
+	DiscoveredUploadWanted DiscoveredUploadState = "wanted"
+)
+
+// Valid indicates whether the value is a known member of the DiscoveredUploadState enum.
+func (e DiscoveredUploadState) Valid() bool {
+	switch e {
+	case DiscoveredUploadFailed:
+		return true
+	case DiscoveredUploadStored:
+		return true
+	case DiscoveredUploadWanted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiscoveryLimit.
 const (
 	LimitBytes      DiscoveryLimit = "bytes"
@@ -3678,7 +3699,7 @@ type DiscoveredContent struct {
 type DiscoveredFile struct {
 	ApplicationID openapi_types.UUID `json:"applicationId"`
 
-	// Content The content can be read and imported now.
+	// Content The text is stored now, so that it can be read and imported.
 	Content bool `json:"content"`
 
 	// Digest The SHA-256 digest of the content. It is absent for a file that consists of credentials or was too large to read. For a file that holds some credentials it is keyed, so it identifies equal content on one machine only.
@@ -3709,6 +3730,9 @@ type DiscoveredFile struct {
 	// State `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
 	State DiscoveredState `json:"state"`
 
+	// Upload What became of the upload that an import of this content requested. It is absent when nobody asked for one, and after the upload was withdrawn or forgotten.
+	Upload *DiscoveredUpload `json:"upload,omitempty"`
+
 	// Withheld Why the content was not collected. `off` means that no policy asks for content. `world` marks a folder that holds a game world, which is listed as one entry.
 	Withheld *WithheldReason `json:"withheld,omitempty"`
 }
@@ -3721,6 +3745,18 @@ type DiscoveredFilePage struct {
 
 // DiscoveredState `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
 type DiscoveredState string
+
+// DiscoveredUpload What became of the upload that an import of this content requested. It is absent when nobody asked for one, and after the upload was withdrawn or forgotten.
+type DiscoveredUpload struct {
+	// Code Why the upload failed.
+	Code *string `json:"code,omitempty"`
+
+	// State A `stored` file can be imported. The import of a `failed` one requests the upload again.
+	State DiscoveredUploadState `json:"state"`
+}
+
+// DiscoveredUploadState A `stored` file can be imported. The import of a `failed` one requests the upload again.
+type DiscoveredUploadState string
 
 // DiscoveryFolder defines model for DiscoveryFolder.
 type DiscoveryFolder struct {
@@ -4136,8 +4172,9 @@ type FileImport struct {
 
 // FileImportResult defines model for FileImportResult.
 type FileImportResult struct {
-	DraftID openapi_types.UUID `json:"draftId"`
-	Items   []FileOutcome      `json:"items"`
+	// DraftID Absent when the request named no draft and every file it could use must be uploaded first.
+	DraftID *openapi_types.UUID `json:"draftId,omitempty"`
+	Items   []FileOutcome       `json:"items"`
 }
 
 // FileInput Exactly one of `text` and `base64` is required. Content is limited to 1 MiB.
@@ -10033,7 +10070,7 @@ type ClientInterface interface {
 
 	// ImportFilesWithBody Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -10042,7 +10079,7 @@ type ClientInterface interface {
 
 	// ImportFiles Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14183,7 +14220,7 @@ func (c *Client) GetDiscoveredContent(ctx context.Context, workspaceID Workspace
 
 // ImportFilesWithBody Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14202,7 +14239,7 @@ func (c *Client) ImportFilesWithBody(ctx context.Context, workspaceID WorkspaceI
 
 // ImportFiles Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -36210,7 +36247,7 @@ type ClientWithResponsesInterface interface {
 
 	// ImportFilesWithBodyWithResponse Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -36219,7 +36256,7 @@ type ClientWithResponsesInterface interface {
 
 	// ImportFilesWithResponse Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -53457,7 +53494,7 @@ func (c *ClientWithResponses) GetDiscoveredContentWithResponse(ctx context.Conte
 
 // ImportFilesWithBodyWithResponse Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -53472,7 +53509,7 @@ func (c *ClientWithResponses) ImportFilesWithBodyWithResponse(ctx context.Contex
 
 // ImportFilesWithResponse Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the results. A new draft is created only if a file goes into it.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

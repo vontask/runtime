@@ -4338,11 +4338,14 @@ paths:
       description: >-
         Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it.
         Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a
-        reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file
+        reference to an asset with the same digest. If there is none, the import asks the agent to upload the file as an
+        asset at the destination, named after the file, and its result is `needs_upload`. Import it again when its
+        `upload` is `stored`. A path that a policy protects from the caller is refused with `secret_protected`. A file
         with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a
         database, logs, and session data are never imported. When several of the files have the same path in one
         destination, their content must agree, or all of them are refused with `content_differs`. When every file is
-        refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+        refused and no upload was requested, the request fails with `nothing_imported`, and `details.items` holds the
+        results. A new draft is created only if a file goes into it.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/FileImport'}}}
@@ -7753,14 +7756,28 @@ components:
         latestAt: {type: string, format: date-time, description: When a search last found the file.}
         state: {$ref: '#/components/schemas/DiscoveredState'}
         withheld: {$ref: '#/components/schemas/WithheldReason'}
-        content: {type: boolean, description: The content can be read and imported now.}
+        content: {type: boolean, description: 'The text is stored now, so that it can be read and imported.'}
         expiresAt: {type: string, format: date-time, description: When the collected content is deleted.}
         draftId: {type: string, format: uuid, description: 'The draft that holds the file, if the caller can read it.'}
+        upload: {$ref: '#/components/schemas/DiscoveredUpload'}
         instances:
           type: integer
           description: >-
             How many instances of the target that the caller can read hold this path with the same content, including
             this one.
+    DiscoveredUpload:
+      type: object
+      description: >-
+        What became of the upload that an import of this content requested. It is absent when nobody asked for one, and
+        after the upload was withdrawn or forgotten.
+      required: [state]
+      properties:
+        state:
+          type: string
+          description: A `stored` file can be imported. The import of a `failed` one requests the upload again.
+          enum: [wanted, stored, failed]
+          x-enum-varnames: [DiscoveredUploadWanted, DiscoveredUploadStored, DiscoveredUploadFailed]
+        code: {type: string, description: Why the upload failed.}
     DiscoveredFilePage:
       type: object
       required: [items]
@@ -7769,6 +7786,7 @@ components:
         nextCursor: {type: string}
     DiscoveredContent:
       type: object
+      x-bounded: The findings of one text of at most 64 KiB.
       required: [content, digest, expiresAt, findings]
       properties:
         content:
@@ -7839,6 +7857,7 @@ components:
         message: {type: string}
     SearchResult:
       type: object
+      x-bounded: One result for each instance of the request, of which there are at most 200.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/SearchOutcome'}}
@@ -7883,9 +7902,13 @@ components:
             exclude the path themselves are not counted.
     FileImportResult:
       type: object
-      required: [draftId, items]
+      x-bounded: One result for each file of the request, of which there are at most 200.
+      required: [items]
       properties:
-        draftId: {type: string, format: uuid}
+        draftId:
+          type: string
+          format: uuid
+          description: Absent when the request named no draft and every file it could use must be uploaded first.
         items: {type: array, items: {$ref: '#/components/schemas/FileOutcome'}}
     FileDismissal:
       type: object
@@ -7896,6 +7919,7 @@ components:
         reason: {type: string, minLength: 1, maxLength: 500}
     FileDismissalResult:
       type: object
+      x-bounded: One result for each file of the request, of which there are at most 200.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/FileOutcome'}}

@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -13,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
@@ -23,7 +26,24 @@ import (
 	"github.com/vontask/runtime/internal/resolve"
 )
 
-const defaultTitle = "Import discovered files"
+const (
+	defaultTitle = "Import discovered files"
+
+	codeDetected = "credentials_detected"
+
+	codeUpload = "needs_upload"
+
+	// holder marks the uploads that discovery asked for.
+	holder = "discovery"
+
+	nameLimit = 100
+)
+
+var (
+	unsuitable = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+
+	errUnused = errors.New("no file belongs into the draft")
+)
 
 // slot is where an imported file belongs. The environment is zero for a file of every environment.
 type slot struct {
@@ -58,6 +78,9 @@ type intake struct {
 	body generated.FileImport
 
 	outcomes map[uuid.UUID]generated.FileOutcome
+
+	// awaiting is true when a file of the request is on its way to asset storage.
+	awaiting bool
 }
 
 func (handler *Handler) ImportFiles(w http.ResponseWriter, r *http.Request, workspace generated.WorkspaceID) {
@@ -79,7 +102,7 @@ func (handler *Handler) ImportFiles(w http.ResponseWriter, r *http.Request, work
 	}
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		result, err = handler.adopt(ctx, tx, workspace, body)
+		result, err = handler.Import(ctx, tx, workspace, body)
 
 		return err
 	})
@@ -93,8 +116,10 @@ func (handler *Handler) ImportFiles(w http.ResponseWriter, r *http.Request, work
 	httpapi.Respond(w, r, http.StatusCreated, result)
 }
 
-// adopt decides every file on its own. When none can be imported it fails, which also undoes a new draft.
-func (handler *Handler) adopt(
+// Import decides every file on its own. It fails when it can neither import nor request any. A new draft exists only if
+// a file went into it. It needs the permissions of the caller, or a context from configuration.Entrust when a policy asks
+// for the import.
+func (handler *Handler) Import(
 	ctx context.Context,
 	tx pgx.Tx,
 	workspace uuid.UUID,
@@ -108,7 +133,15 @@ func (handler *Handler) adopt(
 		title = *body.Title
 	}
 
-	if body.ScopeID != nil {
+	entrusted := configuration.Entrusted(ctx)
+
+	if !entrusted {
+		if err := access.Anywhere(ctx, tx, workspace, access.ConfigWrite); err != nil {
+			return result, err
+		}
+	}
+
+	if body.ScopeID != nil && !entrusted {
 		request := access.Request{
 			Workspace: workspace, Scope: *body.ScopeID, Environment: body.EnvironmentID, Permission: access.ConfigWrite,
 		}
@@ -119,10 +152,10 @@ func (handler *Handler) adopt(
 	}
 
 	// Discarding a draft locks it before its files, so this does as well.
-	draft, err := configuration.OpenDraft(ctx, tx, workspace, body.DraftID, title)
-
-	if err != nil {
-		return result, err
+	if body.DraftID != nil {
+		if _, err := configuration.OpenDraft(ctx, tx, workspace, body.DraftID, title); err != nil {
+			return result, err
+		}
 	}
 
 	files, err := findFiles(ctx, tx, workspace, body.FileIds, "FOR UPDATE OF f")
@@ -131,39 +164,94 @@ func (handler *Handler) adopt(
 		return result, err
 	}
 
+	if err := assignDetectors(ctx, tx, workspace, files); err != nil {
+		return result, err
+	}
+
 	work := &intake{workspace: workspace, body: body, outcomes: make(map[uuid.UUID]generated.FileOutcome, len(files))}
-	assets, err := work.stock(ctx, tx, files)
+	pins, err := work.stock(ctx, tx, files)
 
 	if err != nil {
 		return result, err
 	}
 
-	parcels, err := handler.sort(ctx, work, files, assets)
+	parcels, err := handler.sort(ctx, tx, work, files, pins)
 
 	if err != nil {
 		return result, err
 	}
 
-	if err := work.contribute(ctx, tx, draft, parcels); err != nil {
+	result.DraftID = body.DraftID
+
+	err = pgx.BeginFunc(ctx, tx, func(step pgx.Tx) error {
+		if len(parcels) == 0 {
+			return errUnused
+		}
+
+		draft, err := configuration.OpenDraft(ctx, step, workspace, body.DraftID, title)
+
+		if err != nil {
+			return err
+		}
+
+		accepted, err := work.contribute(ctx, step, draft, parcels)
+
+		if err != nil {
+			return err
+		}
+
+		if !accepted {
+			return errUnused
+		}
+
+		result.DraftID = &draft
+
+		return nil
+	})
+
+	unused := errors.Is(err, errUnused)
+
+	if err != nil && !unused {
 		return result, err
 	}
 
-	result.DraftID = draft
 	result.Items = make([]generated.FileOutcome, len(body.FileIds))
-
-	accepted := false
 
 	for index, id := range body.FileIds {
 		result.Items[index] = work.outcomes[id]
-		accepted = accepted || result.Items[index].Accepted
 	}
 
-	if !accepted {
+	if unused && !work.awaiting {
 		return result, fault.Conflict("nothing_imported", "None of the files can be imported.").
 			Detailed(map[string]any{"items": result.Items})
 	}
 
 	return result, nil
+}
+
+func assignDetectors(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	files map[uuid.UUID]*stored,
+) error {
+	spots := make([]place, 0, len(files))
+
+	for _, file := range files {
+		spots = append(spots, file.spot)
+	}
+
+	detectors, err := detect(ctx, source, workspace, spots)
+
+	if err != nil {
+		return err
+	}
+
+	for _, file := range files {
+		file.detector = detectors[file.spot.instance]
+	}
+
+	return nil
 }
 
 func (work *intake) refuse(id uuid.UUID, code string, message string) {
@@ -177,22 +265,25 @@ func (work *intake) stock(
 	files map[uuid.UUID]*stored,
 ) (map[string]configuration.AssetPin, error) {
 	var digests []string
+	var scopes []uuid.UUID
 
 	for _, file := range files {
 		if file.bulky() && file.digest != nil {
 			digests = append(digests, *file.digest)
+			scopes = append(scopes, file.lineage...)
 		}
 	}
 
-	return configuration.FindAssets(ctx, source, work.workspace, digests)
+	return configuration.FindAssets(ctx, source, work.workspace, digests, scopes)
 }
 
 // sort refuses the files that cannot be imported at all, and groups the others by where they belong.
 func (handler *Handler) sort(
 	ctx context.Context,
+	tx pgx.Tx,
 	work *intake,
 	files map[uuid.UUID]*stored,
-	assets map[string]configuration.AssetPin,
+	pins map[string]configuration.AssetPin,
 ) ([]*parcel, error) {
 	const differs = "The chosen files hold different content for this path. Choose one."
 
@@ -222,7 +313,7 @@ func (handler *Handler) sort(
 			continue
 		}
 
-		held, failure, err := handler.pack(ctx, file, assets)
+		held, failure, err := handler.pack(ctx, tx, work, file, key.scope, pins)
 
 		if err != nil {
 			return nil, err
@@ -230,6 +321,12 @@ func (handler *Handler) sort(
 
 		if failure != nil {
 			work.refuse(id, failure.Code, failure.Message)
+
+			if findings, ok := failure.Details["findings"].([]generated.SensitiveFinding); ok {
+				outcome := work.outcomes[id]
+				outcome.Findings = &findings
+				work.outcomes[id] = outcome
+			}
 
 			continue
 		}
@@ -280,22 +377,32 @@ func (file *stored) examine() *fault.Error {
 		return fault.Forbidden("You need the file.read and config.read permissions here.")
 	case !file.edits:
 		return fault.Forbidden("You need the config.write permission here.")
+	case file.hidden:
+		return fault.New(http.StatusForbidden, "secret_protected", "A policy protects this path from you.")
 	case file.state == generated.DiscoveredManaged:
 		return fault.Conflict("path_managed", "The active release already owns this path.")
 	case file.state == generated.DiscoveredGone:
 		return fault.Conflict("file_gone", "The file no longer exists on its instance.")
 	case file.bulky():
 		return nil
+	case file.withheld == discovery.Credentials:
+		return fault.Conflict(codeDetected, "The file holds credentials, so its content stayed on the machine.")
 	default:
 		return file.refusal
 	}
 }
 
-// bulky reports whether only the kind or the size of the content kept it from being collected. The name is judged
-// again, so that nothing else reaches a draft because an agent called it binary.
+// uncollected reports whether only the kind or the size of the content kept it from being collected, as the agent saw it.
+func (file *stored) uncollected() bool {
+	return file.withheld == discovery.Binary || file.withheld == discovery.TooLarge
+}
+
+// bulky reports whether the file can become an asset. The name is judged again, so that nothing else reaches a draft
+// because an agent called it binary.
 func (file *stored) bulky() bool {
-	return (file.withheld == discovery.Binary || file.withheld == discovery.TooLarge) &&
-		discovery.JudgeName(file.path) == ""
+	_, protected := file.detector.Name(file.path)
+
+	return file.uncollected() && discovery.JudgeName(file.path) == "" && !protected
 }
 
 // direct returns where the file belongs.
@@ -324,35 +431,111 @@ func (work *intake) direct(file *stored) (slot, *fault.Error) {
 // pack returns the content of one file, or why it cannot be imported.
 func (handler *Handler) pack(
 	ctx context.Context,
+	tx pgx.Tx,
+	work *intake,
 	file *stored,
-	assets map[string]configuration.AssetPin,
+	scope uuid.UUID,
+	pins map[string]configuration.AssetPin,
 ) (*parcel, *fault.Error, error) {
 	if file.bulky() {
 		if file.digest != nil {
-			if pin, exists := assets[*file.digest]; exists {
+			if pin, exists := pins[*file.digest]; exists {
 				return &parcel{asset: &pin}, nil, nil
 			}
 		}
 
-		return nil, fault.Conflict(
-			"asset_missing", "Binary and large files are imported from asset storage. Upload this file as an asset first.",
-		), nil
+		return handler.summon(ctx, tx, work, file, scope)
 	}
 
-	content, err := handler.open(ctx, file)
+	held, err := handler.open(ctx, file)
 
 	if err != nil {
 		return nil, nil, err
 	}
 
+	// The credentials themselves are still on the machine, so the references would name variables that do not exist.
+	if len(held.Findings) > 0 {
+		return nil, fault.Conflict(
+			codeDetected, "The file holds credentials. They must become secrets before it can be imported.",
+		).Detailed(map[string]any{"findings": describeFindings(held.Findings)}), nil
+	}
+
 	// What was stored may date from an earlier version of these rules.
-	if discovery.Judge(file.path, []byte(content)) != "" {
+	if discovery.Judge(file.path, []byte(held.Content)) != "" {
 		return nil, fault.Conflict(
 			"content_withheld", "This file cannot be imported because of what it appears to hold.",
 		), nil
 	}
 
-	return &parcel{content: content}, nil, nil
+	if len(file.detector.Inspect(file.path, []byte(held.Content)).Findings) > 0 {
+		return nil, fault.Conflict(
+			codeDetected, "The file holds credentials that were not recognised before. Search its instance again.",
+		), nil
+	}
+
+	return &parcel{content: held.Content}, nil, nil
+}
+
+// summon asks for the content of a file that asset storage does not have. It returns a parcel only if the workspace holds
+// that content after all, in an asset that the caller could not refer to.
+func (handler *Handler) summon(
+	ctx context.Context,
+	tx pgx.Tx,
+	work *intake,
+	file *stored,
+	scope uuid.UUID,
+) (*parcel, *fault.Error, error) {
+	if handler.uploads == nil || file.digest == nil {
+		return nil, fault.Conflict(
+			codeUpload, "Asset storage does not have this file. Upload it as an asset and refer to that.",
+		), nil
+	}
+
+	var errand assets.Errand
+
+	// What a refused request has written is undone.
+	err := pgx.BeginFunc(ctx, tx, func(step pgx.Tx) (err error) {
+		errand, err = handler.uploads.RequestContent(ctx, step, assets.Wish{
+			Workspace: work.workspace, Holder: holder, Reference: file.id, Instance: file.spot.instance,
+			Placement: file.placement, Path: file.path, Digest: *file.digest, Size: file.size, Scope: scope,
+			Name: nameAsset(file.path),
+		})
+
+		return err
+	})
+
+	var failure *fault.Error
+
+	if errors.As(err, &failure) && failure.Status < http.StatusInternalServerError {
+		return nil, failure, nil
+	}
+
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if errand.Published != nil {
+		return &parcel{
+			asset: &configuration.AssetPin{ID: errand.Published.Asset, Version: errand.Published.Version},
+		}, nil, nil
+	}
+
+	work.awaiting = true
+
+	return nil, fault.Conflict(
+		codeUpload, "The file is on its way to asset storage. Import it again once it has arrived there.",
+	), nil
+}
+
+// nameAsset turns the last segment of a path into a name that an asset can have.
+func nameAsset(name string) string {
+	name = strings.TrimLeft(unsuitable.ReplaceAllString(path.Base(name), "-"), "._-")
+
+	if name == "" {
+		return "file"
+	}
+
+	return name[:min(len(name), nameLimit)]
 }
 
 func (parcel *parcel) agrees(other *parcel) bool {
@@ -377,19 +560,25 @@ func (parcel *parcel) prepare(template bool) {
 	parcel.digest = release.HashContent([]byte(parcel.content))
 }
 
-func (work *intake) contribute(ctx context.Context, tx pgx.Tx, draft uuid.UUID, parcels []*parcel) error {
+// contribute puts the parcels into the draft, and reports whether it took any.
+func (work *intake) contribute(
+	ctx context.Context,
+	tx pgx.Tx,
+	draft uuid.UUID,
+	parcels []*parcel,
+) (bool, error) {
 	const assign = "UPDATE discovery_files SET draft_id = $2 WHERE id = ANY ($1)"
 
 	paths, err := work.published(ctx, tx, parcels)
 
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	others, err := work.count(ctx, tx, parcels)
 
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	var accepted []uuid.UUID
@@ -399,7 +588,7 @@ func (work *intake) contribute(ctx context.Context, tx pgx.Tx, draft uuid.UUID, 
 		failure, err := work.submit(ctx, tx, draft, parcel, paths)
 
 		if err != nil {
-			return err
+			return false, err
 		}
 
 		for _, file := range parcel.files {
@@ -419,11 +608,11 @@ func (work *intake) contribute(ctx context.Context, tx pgx.Tx, draft uuid.UUID, 
 	}
 
 	if len(accepted) == 0 {
-		return nil
+		return false, nil
 	}
 
 	if _, err := tx.Exec(ctx, assign, accepted, draft); err != nil {
-		return fmt.Errorf("assign draft: %w", err)
+		return false, fmt.Errorf("assign draft: %w", err)
 	}
 
 	details := map[string]any{"draftId": draft}
@@ -436,7 +625,7 @@ func (work *intake) contribute(ctx context.Context, tx pgx.Tx, draft uuid.UUID, 
 		details["environmentId"] = *work.body.EnvironmentID
 	}
 
-	return recordEach(ctx, tx, "discovered_file.imported", spots, details)
+	return true, recordEach(ctx, tx, "discovered_file.imported", spots, details)
 }
 
 // published returns the paths that each instance's target already has.

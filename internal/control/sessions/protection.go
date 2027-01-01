@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
@@ -55,6 +56,47 @@ func FileAccess(
 	}
 
 	return paths, reveal, nil
+}
+
+// ProtectedPaths returns the paths that policies protect from the caller, by instance. It is for content that the
+// control plane already holds, where no agent has to enforce anything.
+func ProtectedPaths(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	instances []uuid.UUID,
+) (map[uuid.UUID]protocol.Protection, error) {
+	statement := `
+		SELECT i.id, p.path FROM instances i JOIN scopes s ON s.id = i.application_id
+		JOIN policies p ON p.workspace_id = i.workspace_id AND p.kind = 'protected' AND p.deleted_at IS NULL
+			AND p.scope_id = ANY (s.lineage) AND (p.environment_id IS NULL OR p.environment_id = i.environment_id)
+			AND (p.instance_id IS NULL OR p.instance_id = i.id)
+		WHERE i.workspace_id = $1 AND i.id = ANY ($2) AND NOT ` + access.Clause("p.scope_id", "p.environment_id", 3)
+
+	rows, err := source.Query(
+		ctx, statement, workspace, instances, access.Current(ctx).ID, access.Roles(access.SecretReveal),
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("read protected paths: %w", err)
+	}
+
+	var instance uuid.UUID
+	var path string
+
+	protected := map[uuid.UUID]protocol.Protection{}
+
+	_, err = pgx.ForEachRow(rows, []any{&instance, &path}, func() error {
+		protected[instance] = append(protected[instance], path)
+
+		return nil
+	})
+
+	if err != nil {
+		return nil, fmt.Errorf("read protected paths: %w", err)
+	}
+
+	return protected, nil
 }
 
 func Protected() error {

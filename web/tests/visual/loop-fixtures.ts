@@ -434,6 +434,12 @@ function found(app: string, index: number, path: string, update: Partial<FoundFi
 
 export const bridgeFile = found("northreach", 1, "plugins/bridge/config.yaml", {instances: 3});
 
+export const binaryFile = found("lobby", 1, "plugins/portals.jar", {
+    size: 6_204_118,
+    content: false,
+    withheld: "binary",
+});
+
 export const plainFile = found("arena", 1, "plugins/kits/starter.yaml", {instances: 4, size: 884});
 
 export const keyFile = found("northreach", 1, "plugins/bridge/id_ed25519", {
@@ -446,7 +452,13 @@ export const foundFiles: readonly FoundFile[] = [
     bridgeFile,
     plainFile,
     keyFile,
-    found("lobby", 1, "plugins/portals.jar", {size: 6_204_118, content: false, withheld: "binary"}),
+    binaryFile,
+    found("lobby", 1, "plugins/arena-tools.jar", {
+        size: 2_818_046,
+        content: false,
+        withheld: "binary",
+        upload: {state: "wanted"},
+    }),
     found("lobby", 1, "worlds/lobby", {size: 812_400_128, content: false, withheld: "world"}),
     found("southmere", 1, "plugins/claims/claims.db", {size: 4_194_304, content: false, withheld: "database"}),
     found("website", 1, "nginx/redirects.conf", {content: false}),

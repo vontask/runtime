@@ -184,7 +184,7 @@ func (handler *Handler) DismissFiles(w http.ResponseWriter, r *http.Request, wor
 	}
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		items, err = dismiss(ctx, tx, workspace, body)
+		items, err = handler.dismiss(ctx, tx, workspace, body)
 
 		return err
 	})
@@ -198,13 +198,22 @@ func (handler *Handler) DismissFiles(w http.ResponseWriter, r *http.Request, wor
 	httpapi.Respond(w, r, http.StatusOK, generated.FileDismissalResult{Items: items})
 }
 
-func dismiss(
+func (handler *Handler) dismiss(
 	ctx context.Context,
 	tx pgx.Tx,
 	workspace uuid.UUID,
 	body generated.FileDismissal,
 ) ([]generated.FileOutcome, error) {
-	const statement = "UPDATE discovery_files SET dismissed = $2 WHERE id = ANY ($1)"
+	// The decision is about the target, so it covers the path on every instance, including those removed since. The
+	// order prevents deadlocks with an inventory that arrives meanwhile.
+	const statement = `
+		WITH decided AS (
+			SELECT o.id FROM discovery_files f JOIN instances i ON i.id = f.instance_id
+			JOIN instances n ON n.application_id = i.application_id AND n.environment_id = i.environment_id
+			JOIN discovery_files o ON o.instance_id = n.id AND o.path = f.path
+			WHERE f.id = ANY ($1) ORDER BY o.id FOR UPDATE OF o
+		)
+		UPDATE discovery_files SET dismissed = $2 WHERE id IN (SELECT id FROM decided) AND dismissed <> $2`
 
 	if err := access.Anywhere(ctx, tx, workspace, access.ConfigWrite); err != nil {
 		return nil, err
@@ -247,9 +256,39 @@ func dismiss(
 		return nil, fmt.Errorf("dismiss files: %w", err)
 	}
 
+	if err := handler.withdraw(ctx, tx, body, files); err != nil {
+		return nil, err
+	}
+
 	details := map[string]any{"dismissed": body.Dismissed, "reason": body.Reason}
 
 	return items, recordEach(ctx, tx, "discovered_file.dismissed", spots, details)
+}
+
+// withdraw ends the uploads of the files that somebody has just dismissed.
+func (handler *Handler) withdraw(
+	ctx context.Context,
+	tx pgx.Tx,
+	body generated.FileDismissal,
+	files map[uuid.UUID]*stored,
+) error {
+	if handler.uploads == nil || !body.Dismissed {
+		return nil
+	}
+
+	for _, id := range body.FileIds {
+		file := files[id]
+
+		if file == nil || !file.edits || !file.uncollected() {
+			continue
+		}
+
+		if err := handler.uploads.WithdrawContent(ctx, tx, file.spot.workspace, holder, id); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // recordEach writes one record for each application and environment, because their readers may differ. Every record
