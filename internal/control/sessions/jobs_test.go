@@ -42,6 +42,11 @@ func (e *estate) labour(caller *controltest.Caller, query string, body object) g
 func (e *estate) watched(caller *controltest.Caller, id uuid.UUID, what string, done func(generated.FileJob) bool) generated.FileJob {
 	e.Helper()
 	var job generated.FileJob
+	defer func() {
+		if e.Failed() {
+			e.Logf("waiting until %s: %s %+v", what, describe(job), job.Phase)
+		}
+	}()
 	e.until(what, 2*time.Minute, func() bool {
 		job = controltest.Expect[generated.FileJob](e, caller, 200, get, e.jobs()+"/"+id.String(), nil)
 		if done(job) {
@@ -85,10 +90,30 @@ func (e *estate) place(name string) string {
 	return filepath.Join(e.directory, "instances", path.Base(e.instance), "files", filepath.FromSlash(name))
 }
 
-// crowd fills a folder of the instance with many small files, which takes long to work on.
-func (e *estate) crowd(name string) {
+// enough returns how many small files take about ten seconds to copy. The agent syncs each of them, which takes a hundred
+// times longer on some disks than on others.
+func (e *estate) enough() int {
 	e.Helper()
-	for index := range plenty {
+	const sample = 100
+	folder := e.TempDir()
+	started := time.Now()
+	for range sample {
+		file, err := os.CreateTemp(folder, "sync")
+		if err != nil {
+			e.Fatal(err)
+		}
+		_, err = file.WriteString("content")
+		if err := errors.Join(err, file.Sync(), file.Close()); err != nil {
+			e.Fatal(err)
+		}
+	}
+	return min(max(int(10*time.Second/(time.Since(started)/sample)), 2000), plenty)
+}
+
+// crowd fills a folder of the instance with many small files, which takes long to work on.
+func (e *estate) crowd(name string, size int) {
+	e.Helper()
+	for index := range size {
 		folder := e.place(fmt.Sprintf("%s/%d", name, index/500))
 		if index%500 == 0 {
 			if err := os.MkdirAll(folder, 0o755); err != nil {
@@ -155,7 +180,8 @@ func TestFileJobsOutliveWhatStartedThem(t *testing.T) {
 	var target *atomic.Pointer[url.URL]
 	e := raise(t, channeltest.Route{}, func(e *estate) { target = e.front() }, advertise)
 	e.connected()
-	e.crowd("world")
+	size := e.enough()
+	e.crowd("world", size)
 	e.member("olive", "operator")
 	operator := e.far.Enter(t, "olive@example.com")
 
@@ -170,11 +196,11 @@ func TestFileJobsOutliveWhatStartedThem(t *testing.T) {
 	running := e.watched(operator, job.ID, "progress is reported", progressing)
 	// A slow machine cannot count that many files in the time that the agent allows itself. TestFileJobRules requires
 	// the total of a small job.
-	if total := running.TotalItems; total != nil && (*total < plenty || running.Items > *total) || !running.Connected {
+	if total := running.TotalItems; total != nil && (*total < int64(size) || running.Items > *total) || !running.Connected {
 		t.Errorf("progress: %+v", running)
 	}
 	job = e.ended(operator, job.ID, generated.FileJobSucceeded)
-	if job.Changed != plenty || e.count("first") != plenty || job.Result == nil || *job.Result != "first" {
+	if job.Changed != size || e.count("first") != size || job.Result == nil || *job.Result != "first" {
 		t.Errorf("first: %s", describe(job))
 	}
 
@@ -192,7 +218,7 @@ func TestFileJobsOutliveWhatStartedThem(t *testing.T) {
 	e.far = controltest.Join(t, e.near, advertise)
 	operator = e.far.Enter(t, "olive@example.com")
 	job = e.ended(operator, job.ID, generated.FileJobSucceeded)
-	if job.Changed != plenty || e.count("second") != plenty {
+	if job.Changed != size || e.count("second") != size {
 		t.Errorf("second: %s", describe(job))
 	}
 
@@ -205,7 +231,7 @@ func TestFileJobsOutliveWhatStartedThem(t *testing.T) {
 	}
 	e.join()
 	job = e.ended(operator, job.ID, generated.FileJobSucceeded)
-	if job.Changed != plenty || e.count("third") != plenty {
+	if job.Changed != size || e.count("third") != size {
 		t.Errorf("third: %s", describe(job))
 	}
 	e.clean()
@@ -239,7 +265,7 @@ func TestFileJobsOutliveWhatStartedThem(t *testing.T) {
 func TestCancelledFileJobsLeaveNothingHalfDone(t *testing.T) {
 	e := build(t, advertise)
 	e.connected()
-	e.crowd("world")
+	e.crowd("world", plenty)
 	operator := e.member("olive", "operator")
 	viewer := e.member("vera", "viewer")
 
@@ -463,7 +489,7 @@ func TestFileJobRules(t *testing.T) {
 func TestFileJobsEndWithTheAccessOfTheirAuthor(t *testing.T) {
 	e := build(t, advertise)
 	e.connected()
-	e.crowd("world")
+	e.crowd("world", plenty)
 	operator := e.member("olive", "operator")
 	job := e.labour(operator, "", object{"action": "compress", "paths": []string{"world"}, "target": "world.zip"})
 	e.watched(operator, job.ID, "the job has begun", progressing)

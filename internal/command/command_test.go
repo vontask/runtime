@@ -26,8 +26,12 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		}
 
 		// The smallest job has not ended, and the command would wait for it.
-		if slices.Contains([]string{"startFileJob", "getFileJob"}, received.route.Operation.OperationID) {
+		if received.route.Operation.OperationID == "startFileJob" {
 			return reply{status: http.StatusAccepted, body: fileJob("succeeded")}
+		}
+
+		if received.route.Operation.OperationID == "getFileJob" {
+			return reply{body: fileJob("succeeded")}
 		}
 
 		// The smallest test of an import profile failed, which the exit code tells.

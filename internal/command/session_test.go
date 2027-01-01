@@ -169,7 +169,19 @@ func TestFilesTravelWholeToOldAgents(test *testing.T) {
 		}
 	}
 
-	if calls := stub.recorded(); len(calls) != 4 {
-		test.Errorf("changes were repeated: %d calls", len(calls))
+	keys := map[string]bool{}
+	others := 0
+
+	for _, sent := range stub.recorded() {
+		if sent.route.Operation.OperationID == "startFileJob" {
+			keys[sent.header.Get("Idempotency-Key")] = true
+		} else {
+			others++
+		}
+	}
+
+	// Only a job may be sent again, because its key keeps it from starting twice.
+	if others != 3 || len(keys) != 1 || keys[""] {
+		test.Errorf("%d other changes were sent, and jobs with the keys %v", others, keys)
 	}
 }
