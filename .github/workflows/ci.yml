@@ -190,6 +190,8 @@ jobs:
       - run: pnpm -C sdk/dashboard typecheck
       - run: pnpm -C sdk/dashboard lint
       - run: pnpm -C sdk/dashboard test
+      - run: pnpm -C web exec playwright install --with-deps chromium
+      - run: pnpm -C web exec playwright test tests/visual/frame-egress.spec.ts
       - run: pnpm -C web build
 
   docs:

@@ -296,9 +296,12 @@ func startUpdateCompanion(
 		stopped = true
 		cancel()
 
-		done := make(chan error, 1)
+		done := make(chan struct{}, 1)
 
-		go func() { done <- command.Wait() }()
+		go func() {
+			_ = command.Wait()
+			done <- struct{}{}
+		}()
 
 		select {
 		case <-done:

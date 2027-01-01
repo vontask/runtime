@@ -84,6 +84,7 @@ function challengeFor(frame: FakeIframe): string {
 function connect(frame: FakeIframe, startId: string = crypto.randomUUID()): void {
     dispatchWindowMessage(message("start", {startId}), frame.contentWindow);
     frame.fireLoad();
+
     const challenge: string = challengeFor(frame);
 
     dispatchWindowMessage(
@@ -132,6 +133,7 @@ describe("the frame bridge handshake", () => {
 
         dispatchWindowMessage(message("start", {startId}), frame.contentWindow);
         frame.fireLoad();
+
         const challenge: string = challengeFor(frame);
 
         // A forged proof and a ready before the challenge arrives are ignored.
@@ -143,10 +145,12 @@ describe("the frame bridge handshake", () => {
             message("ready", {challenge, proof: frameProof(startId, challenge)}),
             frame.contentWindow,
         );
+
         dispatchWindowMessage(
             message("ready", {challenge, proof: frameProof(startId, challenge)}),
             frame.contentWindow,
         );
+
         expect(connectedPorts(frame)).toHaveLength(1);
         expect(onReady).toHaveBeenCalledTimes(1);
         expect(frame.posted.some(entry => (entry.message as {readonly type?: unknown}).type === "connect")).toBe(true);
@@ -181,6 +185,7 @@ describe("the frame bridge handshake", () => {
             const frame: FakeIframe = makeIframe();
             const onReady = vi.fn();
             const onFailure = vi.fn();
+
             const bridge: FrameBridge = new FrameBridge(frame.element, {
                 context,
                 request: () => Promise.resolve({ok: true, result: {}}),

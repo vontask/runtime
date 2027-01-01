@@ -194,6 +194,7 @@ describe("frame messages accepted by the dashboard", () => {
             challenge: ID,
             proof: "0123456789abcdef0123456789abcdef",
         }))).toMatchObject({type: "ready"});
+
         expect(parseFrameMessage(envelope("start", {startId: ID}))).toMatchObject({type: "start", startId: ID});
         expect(parseFrameMessage(envelope("ready"))).toBeUndefined();
         expect(parseFrameMessage(envelope("ready", {challenge: ID, proof: "short"}))).toBeUndefined();

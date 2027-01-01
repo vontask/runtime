@@ -239,6 +239,11 @@ async function readProbe(probe: string, headers: Record<string, string>): Promis
 
     if (!existsSync(executablePath)) {
         rmSync(profile, {recursive: true, force: true});
+
+        if (process.env["CI"] !== undefined && process.env["CI"] !== "") {
+            throw new Error("The DNS egress test requires the full Chromium build, not the headless shell.");
+        }
+
         test.skip(true, "DNS observability requires the full Chromium build, not the headless shell.");
     }
 
