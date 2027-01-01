@@ -1099,6 +1099,90 @@ func (e LoopApply) Valid() bool {
 	}
 }
 
+// Defines values for LoopCredentialConfidence.
+const (
+	CredentialCertain  LoopCredentialConfidence = "certain"
+	CredentialLikely   LoopCredentialConfidence = "likely"
+	CredentialPossible LoopCredentialConfidence = "possible"
+)
+
+// Valid indicates whether the value is a known member of the LoopCredentialConfidence enum.
+func (e LoopCredentialConfidence) Valid() bool {
+	switch e {
+	case CredentialCertain:
+		return true
+	case CredentialLikely:
+		return true
+	case CredentialPossible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopCredentialAction.
+const (
+	CredentialPropose LoopCredentialAction = "propose"
+	CredentialPublish LoopCredentialAction = "publish"
+)
+
+// Valid indicates whether the value is a known member of the LoopCredentialAction enum.
+func (e LoopCredentialAction) Valid() bool {
+	switch e {
+	case CredentialPropose:
+		return true
+	case CredentialPublish:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopCredentialChoice.
+const (
+	CredentialAdopt  LoopCredentialChoice = "adopt"
+	CredentialExcept LoopCredentialChoice = "except"
+	CredentialMap    LoopCredentialChoice = "map"
+	CredentialRotate LoopCredentialChoice = "rotate"
+)
+
+// Valid indicates whether the value is a known member of the LoopCredentialChoice enum.
+func (e LoopCredentialChoice) Valid() bool {
+	switch e {
+	case CredentialAdopt:
+		return true
+	case CredentialExcept:
+		return true
+	case CredentialMap:
+		return true
+	case CredentialRotate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopCredentialState.
+const (
+	CredentialDone    LoopCredentialState = "done"
+	CredentialRefused LoopCredentialState = "refused"
+	CredentialWaiting LoopCredentialState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the LoopCredentialState enum.
+func (e LoopCredentialState) Valid() bool {
+	switch e {
+	case CredentialDone:
+		return true
+	case CredentialRefused:
+		return true
+	case CredentialWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoopCredentials.
 const (
 	CredentialsAdopt   LoopCredentials = "adopt"
@@ -5126,6 +5210,162 @@ type LoopChurn struct {
 	WindowMinutes int `json:"windowMinutes"`
 }
 
+// LoopCredential One credential that stayed on the machine. Nothing here says anything about its value.
+type LoopCredential struct {
+	// Code Why nothing can be adopted or mapped here.
+	Code       *string                   `json:"code,omitempty"`
+	Confidence *LoopCredentialConfidence `json:"confidence,omitempty"`
+
+	// Confirmation A rotation must repeat this while the secret is used elsewhere as well. It changes with the uses.
+	Confirmation *string `json:"confirmation,omitempty"`
+
+	// Decisions What the state of the change allows. The permissions of the caller are checked with the decision.
+	Decisions []LoopCredentialChoice `json:"decisions"`
+
+	// HiddenUses Further uses that the caller may not read.
+	HiddenUses int `json:"hiddenUses"`
+
+	// Key The fields from the root of the document. Empty for the whole file.
+	Key []string `json:"key"`
+
+	// Latest The latest decision about a credential, and what became of it.
+	Latest  *LoopCredentialOutcome `json:"latest,omitempty"`
+	Line    *int                   `json:"line,omitempty"`
+	Message *string                `json:"message,omitempty"`
+
+	// Name The name that a new secret and its variable get by default.
+	Name  *string    `json:"name,omitempty"`
+	Place *LoopPlace `json:"place,omitempty"`
+
+	// Reason `credential` was recognised, and `secret_changed` replaces the value of a secret.
+	//
+	// Example: credential
+	Reason string `json:"reason"`
+
+	// Secret The secret that the configuration refers to at this place. Without `secret.read`, only the variable is named.
+	Secret *LoopCredentialSecret `json:"secret,omitempty"`
+
+	// Uses Everywhere else that a new version of the secret would reach and that the caller can read.
+	Uses *[]LoopCredentialUse `json:"uses,omitempty"`
+}
+
+// LoopCredentialConfidence defines model for LoopCredential.Confidence.
+type LoopCredentialConfidence string
+
+// LoopCredentialAction defines model for LoopCredentialAction.
+type LoopCredentialAction string
+
+// LoopCredentialChoice `adopt` stores the live value as a new secret. `map` refers to an existing secret, whose value replaces the live one with the next deployment. `rotate` makes the live value the next version of the secret that is already in use there. `except` adds a detection rule that says that this is no credential.
+type LoopCredentialChoice string
+
+// LoopCredentialDecision defines model for LoopCredentialDecision.
+type LoopCredentialDecision struct {
+	Action LoopCredentialAction `json:"action"`
+	Items  []LoopCredentialItem `json:"items"`
+	Reason string               `json:"reason"`
+}
+
+// LoopCredentialItem defines model for LoopCredentialItem.
+type LoopCredentialItem struct {
+	ChangeID openapi_types.UUID `json:"changeId"`
+
+	// Confirmation The confirmation that the list gave for a shared secret.
+	Confirmation *string `json:"confirmation,omitempty"`
+
+	// Decision `adopt` stores the live value as a new secret. `map` refers to an existing secret, whose value replaces the live one with the next deployment. `rotate` makes the live value the next version of the secret that is already in use there. `except` adds a detection rule that says that this is no credential.
+	Decision LoopCredentialChoice `json:"decision"`
+
+	// Digest The digest of the change that the caller looked at.
+	Digest string `json:"digest"`
+
+	// Key The key as the change lists it. Empty for the whole file.
+	Key []string `json:"key"`
+
+	// Name For `adopt` the name of the secret and of its variable. For `map` only the name of the variable.
+	Name *string `json:"name,omitempty"`
+
+	// Place Where a new secret or an exception belongs, which is the application or a scope above it. The default is the application and environment of the change. Without an environment, it applies to all of them.
+	Place *LoopPlace `json:"place,omitempty"`
+
+	// SecretID The secret that `map` refers to.
+	SecretID *openapi_types.UUID `json:"secretId,omitempty"`
+}
+
+// LoopCredentialList defines model for LoopCredentialList.
+type LoopCredentialList struct {
+	ChangeID openapi_types.UUID `json:"changeId"`
+
+	// Digest The content that the list is about. A decision repeats it.
+	Digest string           `json:"digest"`
+	Items  []LoopCredential `json:"items"`
+}
+
+// LoopCredentialOutcome The latest decision about a credential, and what became of it.
+type LoopCredentialOutcome struct {
+	Action LoopCredentialAction `json:"action"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Code Why it was refused.
+	Code      *string   `json:"code,omitempty"`
+	DecidedAt time.Time `json:"decidedAt"`
+
+	// Decision `adopt` stores the live value as a new secret. `map` refers to an existing secret, whose value replaces the live one with the next deployment. `rotate` makes the live value the next version of the secret that is already in use there. `except` adds a detection rule that says that this is no credential.
+	Decision   LoopCredentialChoice `json:"decision"`
+	Message    *string              `json:"message,omitempty"`
+	PolicyID   *openapi_types.UUID  `json:"policyId,omitempty"`
+	ProposalID *openapi_types.UUID  `json:"proposalId,omitempty"`
+	Reason     string               `json:"reason"`
+	Revision   *int64               `json:"revision,omitempty"`
+
+	// State `waiting` continues by itself once the agent has answered.
+	State LoopCredentialState `json:"state"`
+}
+
+// LoopCredentialResult defines model for LoopCredentialResult.
+type LoopCredentialResult struct {
+	Items []LoopCredentialVerdict `json:"items"`
+}
+
+// LoopCredentialSecret The secret that the configuration refers to at this place. Without `secret.read`, only the variable is named.
+type LoopCredentialSecret struct {
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	Name          *string             `json:"name,omitempty"`
+	ScopeID       *openapi_types.UUID `json:"scopeId,omitempty"`
+	SecretID      *openapi_types.UUID `json:"secretId,omitempty"`
+	Variable      string              `json:"variable"`
+}
+
+// LoopCredentialState `waiting` continues by itself once the agent has answered.
+type LoopCredentialState string
+
+// LoopCredentialUse A variable that refers to the secret. It reaches everything beneath its scope.
+type LoopCredentialUse struct {
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	ScopeID       openapi_types.UUID  `json:"scopeId"`
+	Variable      string              `json:"variable"`
+}
+
+// LoopCredentialVerdict defines model for LoopCredentialVerdict.
+type LoopCredentialVerdict struct {
+	Accepted bool               `json:"accepted"`
+	ChangeID openapi_types.UUID `json:"changeId"`
+
+	// Code Why the decision was refused.
+	Code    *string  `json:"code,omitempty"`
+	Key     []string `json:"key"`
+	Message *string  `json:"message,omitempty"`
+
+	// PolicyID The policy that holds the exception.
+	PolicyID   *openapi_types.UUID `json:"policyId,omitempty"`
+	ProposalID *openapi_types.UUID `json:"proposalId,omitempty"`
+	Revision   *int64              `json:"revision,omitempty"`
+
+	// State `waiting` continues by itself once the agent has answered.
+	State *LoopCredentialState `json:"state,omitempty"`
+}
+
 // LoopCredentials `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
 type LoopCredentials string
 
@@ -8867,6 +9107,9 @@ type SetInstanceLabelsJSONRequestBody = InstanceLabels
 // TakeVolumeJSONRequestBody defines body for TakeVolume for application/json ContentType.
 type TakeVolumeJSONRequestBody = VolumeTakeover
 
+// DecideLoopCredentialsJSONRequestBody defines body for DecideLoopCredentials for application/json ContentType.
+type DecideLoopCredentialsJSONRequestBody = LoopCredentialDecision
+
 // DecideLoopChangesJSONRequestBody defines body for DecideLoopChanges for application/json ContentType.
 type DecideLoopChangesJSONRequestBody = LoopDecision
 
@@ -9478,6 +9721,12 @@ type ServerInterface interface {
 	// GetLoopChange Read a live change with its content.
 	// (GET /workspaces/{workspaceId}/loop/changes/{loopChangeId})
 	GetLoopChange(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, loopChangeID openapi_types.UUID)
+	// ListLoopCredentials List the credentials of a live change, and what can be decided about each.
+	// (GET /workspaces/{workspaceId}/loop/changes/{loopChangeId}/credentials)
+	ListLoopCredentials(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, loopChangeID openapi_types.UUID)
+	// DecideLoopCredentials Decide about individual credentials that stayed on the machines.
+	// (POST /workspaces/{workspaceId}/loop/credentials/decisions)
+	DecideLoopCredentials(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// DecideLoopChanges Decide what happens to several live changes.
 	// (POST /workspaces/{workspaceId}/loop/decisions)
 	DecideLoopChanges(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -17134,6 +17383,67 @@ func (siw *ServerInterfaceWrapper) GetLoopChange(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListLoopCredentials operation middleware
+func (siw *ServerInterfaceWrapper) ListLoopCredentials(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "loopChangeId" -------------
+	var loopChangeID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "loopChangeId", r.PathValue("loopChangeId"), &loopChangeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "loopChangeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLoopCredentials(w, r, workspaceID, loopChangeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideLoopCredentials operation middleware
+func (siw *ServerInterfaceWrapper) DecideLoopCredentials(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideLoopCredentials(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DecideLoopChanges operation middleware
 func (siw *ServerInterfaceWrapper) DecideLoopChanges(w http.ResponseWriter, r *http.Request) {
 
@@ -22960,6 +23270,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/changes", wrapper.ListLoopChanges)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/changes/{loopChangeId}", wrapper.GetLoopChange)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/decisions", wrapper.DecideLoopChanges)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/changes/{loopChangeId}/credentials", wrapper.ListLoopCredentials)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/credentials/decisions", wrapper.DecideLoopCredentials)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/targets", wrapper.ListLoopTargets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/releases", wrapper.ReleaseLoop)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/events", wrapper.ListLoopEvents)

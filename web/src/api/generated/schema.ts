@@ -3980,6 +3980,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/loop/changes/{loopChangeId}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                loopChangeId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the credentials of a live change, and what can be decided about each.
+         * @description Names places and never values. The list is empty for a protected path that the caller may not read.
+         */
+        get: operations["listLoopCredentials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/credentials/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide about individual credentials that stayed on the machines.
+         * @description Decides each item on its own. `adopt`, `map`, and `rotate` need `config.write` where the change belongs, and `config.publish` as well to publish it. `adopt` and `rotate` also need `secret.write` where the secret belongs, and `map` needs `secret.use`. `except` needs `policy.manage` and `secret.declassify` where the exception applies. An item is refused unless the file still has the digest that the caller saw. Publishing or proposing includes the other keys of the change that are not in question. When a value has to come from an agent, the answer is `waiting`, and Runtime continues as the caller once the agent has delivered it. It checks every permission again then.
+         */
+        post: operations["decideLoopCredentials"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/loop/targets": {
         parameters: {
             query?: never;
@@ -7317,6 +7362,139 @@ export interface components {
             state?: components["schemas"]["LoopState"];
             /** Format: uuid */
             draftId?: string;
+            /** Format: uuid */
+            proposalId?: string;
+            /** Format: int64 */
+            revision?: number;
+        };
+        LoopCredentialList: {
+            /** Format: uuid */
+            changeId: string;
+            /** @description The content that the list is about. A decision repeats it. */
+            digest: string;
+            items: components["schemas"]["LoopCredential"][];
+        };
+        /** @description One credential that stayed on the machine. Nothing here says anything about its value. */
+        LoopCredential: {
+            /** @description The fields from the root of the document. Empty for the whole file. */
+            key: string[];
+            /**
+             * @description `credential` was recognised, and `secret_changed` replaces the value of a secret.
+             * @example credential
+             */
+            reason: string;
+            /** @enum {string} */
+            confidence?: "certain" | "likely" | "possible";
+            line?: number;
+            /** @description What the state of the change allows. The permissions of the caller are checked with the decision. */
+            decisions: components["schemas"]["LoopCredentialChoice"][];
+            /** @description Why nothing can be adopted or mapped here. */
+            code?: string;
+            message?: string;
+            /** @description The name that a new secret and its variable get by default. */
+            name?: string;
+            place?: components["schemas"]["LoopPlace"];
+            secret?: components["schemas"]["LoopCredentialSecret"];
+            /** @description Everywhere else that a new version of the secret would reach and that the caller can read. */
+            uses?: components["schemas"]["LoopCredentialUse"][];
+            /** @description Further uses that the caller may not read. */
+            hiddenUses: number;
+            /** @description A rotation must repeat this while the secret is used elsewhere as well. It changes with the uses. */
+            confirmation?: string;
+            latest?: components["schemas"]["LoopCredentialOutcome"];
+        };
+        /** @description The secret that the configuration refers to at this place. Without `secret.read`, only the variable is named. */
+        LoopCredentialSecret: {
+            variable: string;
+            /** Format: uuid */
+            secretId?: string;
+            name?: string;
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            environmentId?: string;
+        };
+        /** @description A variable that refers to the secret. It reaches everything beneath its scope. */
+        LoopCredentialUse: {
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            variable: string;
+        };
+        /** @description The latest decision about a credential, and what became of it. */
+        LoopCredentialOutcome: {
+            decision: components["schemas"]["LoopCredentialChoice"];
+            action: components["schemas"]["LoopCredentialAction"];
+            state: components["schemas"]["LoopCredentialState"];
+            reason: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            decidedAt: string;
+            /** @description Why it was refused. */
+            code?: string;
+            message?: string;
+            /** Format: uuid */
+            policyId?: string;
+            /** Format: uuid */
+            proposalId?: string;
+            /** Format: int64 */
+            revision?: number;
+        };
+        /**
+         * @description `adopt` stores the live value as a new secret. `map` refers to an existing secret, whose value replaces the live one with the next deployment. `rotate` makes the live value the next version of the secret that is already in use there. `except` adds a detection rule that says that this is no credential.
+         * @enum {string}
+         */
+        LoopCredentialChoice: "adopt" | "map" | "rotate" | "except";
+        /** @enum {string} */
+        LoopCredentialAction: "publish" | "propose";
+        /**
+         * @description `waiting` continues by itself once the agent has answered.
+         * @enum {string}
+         */
+        LoopCredentialState: "waiting" | "done" | "refused";
+        LoopCredentialDecision: {
+            action: components["schemas"]["LoopCredentialAction"];
+            reason: string;
+            items: components["schemas"]["LoopCredentialItem"][];
+        };
+        LoopCredentialItem: {
+            /** Format: uuid */
+            changeId: string;
+            /** @description The digest of the change that the caller looked at. */
+            digest: string;
+            /** @description The key as the change lists it. Empty for the whole file. */
+            key: string[];
+            decision: components["schemas"]["LoopCredentialChoice"];
+            /** @description For `adopt` the name of the secret and of its variable. For `map` only the name of the variable. */
+            name?: string;
+            /** @description Where a new secret or an exception belongs, which is the application or a scope above it. The default is the application and environment of the change. Without an environment, it applies to all of them. */
+            place?: components["schemas"]["LoopPlace"];
+            /**
+             * Format: uuid
+             * @description The secret that `map` refers to.
+             */
+            secretId?: string;
+            /** @description The confirmation that the list gave for a shared secret. */
+            confirmation?: string;
+        };
+        LoopCredentialResult: {
+            items: components["schemas"]["LoopCredentialVerdict"][];
+        };
+        LoopCredentialVerdict: {
+            /** Format: uuid */
+            changeId: string;
+            key: string[];
+            accepted: boolean;
+            state?: components["schemas"]["LoopCredentialState"];
+            /** @description Why the decision was refused. */
+            code?: string;
+            message?: string;
+            /**
+             * Format: uuid
+             * @description The policy that holds the exception.
+             */
+            policyId?: string;
             /** Format: uuid */
             proposalId?: string;
             /** Format: int64 */
@@ -15662,6 +15840,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoopDecisionResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listLoopCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                loopChangeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Credentials */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopCredentialList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    decideLoopCredentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopCredentialDecision"];
+            };
+        };
+        responses: {
+            /** @description One result for each item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopCredentialResult"];
                 };
             };
             default: components["responses"]["Error"];
