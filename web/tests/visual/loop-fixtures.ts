@@ -167,6 +167,39 @@ export const secretive = change("secretive", "status-api", 1, {
     latestAt: ago(200),
 });
 
+export const rebuilt = change("rebuilt", "lobby", 1, {
+    path: "plugins/portals.jar",
+    state: "held",
+    reason: "upload_pending",
+    form: "asset",
+    size: 4_718_592,
+    upload: {state: "wanted"},
+    latestAt: ago(3),
+});
+
+export const upgraded = change("upgraded", "arena", 1, {
+    path: "plugins/regions-7.0.9.jar",
+    state: "proposed",
+    form: "missing",
+    digest: undefined,
+    size: undefined,
+    successor: {path: "plugins/regions-7.0.10.jar", digest: digest("c"), size: 3_250_585},
+    upload: {state: "stored", assetId: uuid("asset/regions"), version: 4},
+    proposalId: uuid("proposal"),
+    latestAt: ago(25),
+});
+
+export const failing = change("failing", "lobby", 2, {
+    path: "plugins/holograms.jar",
+    state: "held",
+    reason: "upload_failed",
+    message: "The file changed on the machine before it was uploaded.",
+    form: "asset",
+    size: 812_004,
+    upload: {state: "failed", code: "source_changed"},
+    latestAt: ago(47),
+});
+
 const noisy = change("noisy", "arena", 2, {
     path: "data/standings.yaml",
     state: "suppressed",
@@ -196,7 +229,8 @@ const published = change("published", "website", 2, {
 });
 
 export const liveChanges: readonly LiveChange[] = [
-    diverged, rival, overtaken, edited, guarded, missing, secretive, noisy, proposed, observed, published,
+    diverged, rival, overtaken, edited, guarded, rebuilt, failing, missing, secretive, noisy, proposed, upgraded,
+    observed, published,
 ];
 
 export const liveEvents: readonly Schema<"LoopEvent">[] = [

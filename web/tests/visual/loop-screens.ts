@@ -146,6 +146,9 @@ export const LOOP_SCREENS: readonly Screen[] = [
             await page.getByLabel("Reason").fill("The salt is public.");
         },
     },
+    {name: "loop-change-binary", path: changePath(loop.rebuilt), overrides: LOOPED},
+    {name: "loop-change-binary-failed", path: changePath(loop.failing), overrides: LOOPED},
+    {name: "loop-change-replacement", path: changePath(loop.upgraded), overrides: LOOPED},
     {name: "loop-change-withheld", path: changePath(loop.secretive), overrides: LOOPED},
     {
         name: "loop-change-missing",

@@ -146,6 +146,9 @@ A refusal ends the request with its code, and the same content can be requested 
 the agent was away begins again when the agent returns. If storage fails, only the affected files wait.
 `asset.requested` records each request and each failure in the audit log.
 
+Loop learns in the same transaction that a request is settled, whether by a stored version, a failure, or a decision
+about credentials found in it. A change that waits for the content is therefore never left behind by a restart.
+
 A version from a live file names its instance as `sourceInstanceId`. The API, the CLI, and the dashboard show it.
 
 ## References

@@ -7,7 +7,14 @@ import {describeEffect, groupChanges, joinActions, listActions, nameInstances} f
 import {explainKeys, findFormer, findValue, joinKey, readOperations} from "@/features/loop/change-keys";
 import {describePlace, explainEvidence} from "@/features/loop/finding-text";
 import {describeLive} from "@/features/loop/live-text";
-import {describeEvent, explainState, readView, type LiveChange} from "@/features/loop/loop-text";
+import {
+    describeEvent,
+    describeForm,
+    explainState,
+    isBinary,
+    readView,
+    type LiveChange,
+} from "@/features/loop/loop-text";
 import {concernsPlace, writeCount} from "@/features/loop/loop-use";
 import {parseSource, restoreGuards} from "@/features/loop/source-values";
 
@@ -43,7 +50,9 @@ describe("decisions about a live change", () => {
     });
 
     it("never offer to publish content that Loop cannot use or did not receive", () => {
-        for (const reason of ["credential", "validation_failed", "upload_pending", "overridden"]) {
+        const barriers = ["credential", "validation_failed", "upload_pending", "credentials_detected", "overridden"];
+
+        for (const reason of barriers) {
             expect(listActions(change("1", {reason}), anyone)).toEqual(["restore", "keep", "retry"]);
         }
 
@@ -79,6 +88,25 @@ describe("decisions about a live change", () => {
 
         expect(describeEffect("keep", [change("1", {reason: "source_changed"})]).configuration)
             .not.toContain("wins");
+    });
+});
+
+describe("a binary under a new name", () => {
+    const upgraded: LiveChange = change("1", {
+        path: "plugins/maps-1.0.jar",
+        form: "missing",
+        successor: {path: "plugins/maps-1.1.jar", digest: "b", size: 4},
+    });
+
+    it("is listed as a replacement instead of a missing file", () => {
+        expect(describeForm(upgraded)).toBe("Replaced by maps-1.1.jar");
+        expect(isBinary(upgraded)).toBe(true);
+        expect(isBinary(change("2", {form: "missing"}))).toBe(false);
+    });
+
+    it("says that both files change, and that restoring leaves the new one", () => {
+        expect(describeEffect("propose", [upgraded]).configuration).toContain("adds the new version");
+        expect(describeEffect("restore", [upgraded]).file).toContain("stays as an unmanaged file");
     });
 });
 

@@ -33,7 +33,7 @@ environment.
 
 ## What does not work yet
 
-- A changed plugin or other binary is reported but cannot be published by Loop.
+- Changed plugins and other binaries have not yet been tested from a running agent to a deployment.
 - New files are never adopted automatically. Somebody has to import them.
 - A person cannot yet turn a single withheld credential into a secret from Loop. Only a policy can.
 

@@ -364,6 +364,9 @@ replacement cancels it.
 
 **Evidence:** 761d7e39a, `tests/test_hot_assets.py::test_replacement_across_polls_supersedes_pending_deletion`
 
+**Covered by:** `TestFileIsMissingAfterMinute` and `TestReplacedAssetNamesItsSuccessor` in `internal/agent`,
+`TestRenamedVersionIsOneProposal` in `internal/control/loop`
+
 ### RC-AST-05
 
 **Disposition:** preserve. A restart inside that period restored the old content and cancelled the deletion the operator
@@ -793,6 +796,17 @@ first edit led to.
 a conflict.
 
 **Covered by:** `TestLaterEditContinuesAnEarlierOne` in `internal/control/loop`
+
+### RC-LOOP-16
+
+**Disposition:** introduce. A revision that names a binary before its bytes are stored cannot be deployed, and a plugin
+update under a new file name leaves two versions in the folder.
+
+**Required:** Nothing refers to a changed binary before asset storage has verified it. A failed upload holds back only
+its own file. A renamed version replaces the old one in a single change, which is always proposed.
+
+**Covered by:** `TestBinaryBecomesAnAssetOnceItHasArrived`, `TestFailedUploadHoldsBackOnlyItsOwnFile`,
+`TestDivergentBinariesAreNotUploaded`, and `TestRenamedVersionIsOneProposal` in `internal/control/loop`
 
 ## Publication And Conflicts
 

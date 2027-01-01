@@ -46,6 +46,9 @@ type watch struct {
 	// assets remembers which files of the baseline are assets, as far as anybody asked.
 	assets map[string]bool
 
+	// heirs holds the files that may have replaced a missing asset, by the asset's path.
+	heirs map[string]heir
+
 	// unsteady holds every path whose content differed in the last look.
 	unsteady map[string]bool
 
@@ -162,6 +165,7 @@ func newWatch(directory string) *watch {
 		sightings: make(map[string]sighting),
 		same:      make(map[string]string),
 		assets:    make(map[string]bool),
+		heirs:     make(map[string]heir),
 		unsteady:  make(map[string]bool),
 		notices:   make(map[string][]protocol.Diagnostic),
 	}

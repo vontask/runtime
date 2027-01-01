@@ -84,6 +84,9 @@ type Handler struct {
 
 	// refresher is nil until something keeps bundles.
 	refresher Refresher
+
+	// awaiter is nil until something waits for content.
+	awaiter Awaiter
 }
 
 // NewHandler takes the shelf of assets. Limit bounds one asset in bytes. Core moves the content of uploads. Without

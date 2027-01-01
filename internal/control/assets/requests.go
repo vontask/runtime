@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,6 +44,8 @@ const (
 	requestRetention = 30 * 24 * time.Hour
 
 	offerSize = 16 << 10
+
+	nameLimit = 100
 )
 
 const (
@@ -56,7 +60,11 @@ const requestColumns = `
 	r.reference, r.state, r.transfer_id, coalesce(r.code, ''), r.asset_id, r.version, r.author_kind, r.author_id,
 	r.author_name, r.owner_id, r.owner_name`
 
-var digestPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+var (
+	digestPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+	unsuitable = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+)
 
 // Refresher issues new policy bundles, which tell agents what is wanted from them.
 type Refresher interface {
@@ -114,9 +122,50 @@ func (errand Errand) Open() bool {
 	return errand.state == stateWanted
 }
 
+// Receipt is the newest request for a record, with what keeps its stored content from being published.
+type Receipt struct {
+	Errand
+
+	// Checking is true while the content is still verified or examined for credentials.
+	Checking bool
+
+	// Held is true while somebody has to decide about credentials in the content.
+	Held bool
+}
+
+// Awaiter continues what waits for content. It is called whenever a request for it has ended, and whenever the content
+// may have become publishable, in the same transaction.
+type Awaiter interface {
+	ResumeAssets(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, digest string) error
+}
+
 // Announce names what issues policy bundles. Call it before the handler serves anything.
 func (handler *Handler) Announce(refresher Refresher) {
 	handler.refresher = refresher
+}
+
+// Notify names what waits for content. Call it before the handler serves anything.
+func (handler *Handler) Notify(awaiter Awaiter) {
+	handler.awaiter = awaiter
+}
+
+func (handler *Handler) inform(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, digest string) error {
+	if handler.awaiter == nil {
+		return nil
+	}
+
+	return handler.awaiter.ResumeAssets(ctx, tx, workspace, digest)
+}
+
+// DeriveName turns the last segment of a path into a name that an asset can have.
+func DeriveName(file string) string {
+	name := strings.TrimLeft(unsuitable.ReplaceAllString(path.Base(file), "-"), "._-")
+
+	if name == "" {
+		return "file"
+	}
+
+	return name[:min(len(name), nameLimit)]
 }
 
 // RequestContent asks for a file in the name of the current principal, or returns the open request of the same holder
@@ -250,6 +299,44 @@ func findErrand(
 	}
 
 	return &found[0], nil
+}
+
+// ListContent returns the newest request of a holder for each of its records. Withdrawn requests, and those whose content
+// has gone since, are left out.
+func (handler *Handler) ListContent(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	holder string,
+	references []uuid.UUID,
+) (map[uuid.UUID]Receipt, error) {
+	const statement = `
+		SELECT r.*, coalesce(v.verification = 'declared' OR v.examination = 'pending', false),
+			coalesce(v.examination = 'held', false)
+		FROM (
+			SELECT DISTINCT ON (r.reference) ` + requestColumns + ` FROM asset_requests r
+			WHERE r.workspace_id = $1 AND r.holder = $2 AND r.reference = ANY ($3) ORDER BY r.reference, r.id DESC
+		) r LEFT JOIN asset_versions v ON v.asset_id = r.asset_id AND v.version = r.version
+		WHERE r.state <> 'withdrawn'
+			AND (r.state <> 'stored' OR v.object_id IS NOT NULL OR v.verification = 'declared')`
+
+	receipts := map[uuid.UUID]Receipt{}
+
+	if len(references) == 0 {
+		return receipts, nil
+	}
+
+	found, err := collect(ctx, source, func(row pgx.CollectableRow) (receipt Receipt, err error) {
+		receipt.Errand, err = readErrand(row, &receipt.Checking, &receipt.Held)
+
+		return receipt, err
+	}, statement, workspace, holder, references)
+
+	for _, receipt := range found {
+		receipts[receipt.Reference] = receipt
+	}
+
+	return receipts, err
 }
 
 // WithdrawContent ends the open request of a holder for one of its records, together with its transfer. It does nothing
@@ -417,7 +504,7 @@ func (handler *Handler) acceptOffer(
 		return waiting, nil, err
 	}
 
-	if refused, err := errand.verify(ctx, tx, origin); refused != nil || err != nil {
+	if refused, err := handler.verify(ctx, tx, errand, origin); refused != nil || err != nil {
 		return waiting, refused, err
 	}
 
@@ -447,7 +534,7 @@ func (handler *Handler) acceptOffer(
 	}
 
 	if limit != nil && limit.Code == "transfer_too_large" {
-		return waiting, fault.Missing("upload"), errand.fail(ctx, tx, "asset_too_large")
+		return waiting, fault.Missing("upload"), handler.fail(ctx, tx, errand, "asset_too_large")
 	}
 
 	return protocol.UploadAnswer{State: protocol.UploadBegun}, nil, err
@@ -588,7 +675,7 @@ func (handler *Handler) reuse(ctx context.Context, tx pgx.Tx, errand *Errand) (b
 
 	errand.state, errand.Published = stateStored, &published
 
-	return true, nil
+	return true, handler.inform(ctx, tx, errand.Workspace, errand.Digest)
 }
 
 // followRequests settles requests that no agent settles, until the context ends.
@@ -663,7 +750,7 @@ func (handler *Handler) FollowRequests(ctx context.Context) error {
 		}
 
 		for _, errand := range found {
-			if err := errand.fail(ctx, tx, errand.Code); err != nil {
+			if err := handler.fail(ctx, tx, errand, errand.Code); err != nil {
 				return 0, err
 			}
 		}
@@ -692,7 +779,7 @@ func (handler *Handler) FollowRequests(ctx context.Context) error {
 				return err
 			}
 
-			if refused, err := found[0].verify(ctx, tx, origin); refused != nil || err != nil {
+			if refused, err := handler.verify(ctx, tx, found[0], origin); refused != nil || err != nil {
 				return err
 			}
 
@@ -712,7 +799,7 @@ func (handler *Handler) FollowRequests(ctx context.Context) error {
 
 // verify repeats the checks of the author, who may have lost a permission since. A refusal has ended the request, and
 // is returned beside a check that failed.
-func (errand Errand) verify(ctx context.Context, tx pgx.Tx, origin origin) (error, error) {
+func (handler *Handler) verify(ctx context.Context, tx pgx.Tx, errand Errand, origin origin) (error, error) {
 	err := errand.admit(ctx, tx, origin)
 
 	var refused *fault.Error
@@ -721,7 +808,7 @@ func (errand Errand) verify(ctx context.Context, tx pgx.Tx, origin origin) (erro
 		return nil, err
 	}
 
-	return fault.Missing("upload"), errand.fail(ctx, tx, "forbidden")
+	return fault.Missing("upload"), handler.fail(ctx, tx, errand, "forbidden")
 }
 
 // admit requires what reading the file and changing the destination take. The server decides itself for the system.
@@ -777,7 +864,7 @@ func (errand Errand) protect(ctx context.Context, source database.Source) (proto
 	return paths, nil
 }
 
-func (errand Errand) fail(ctx context.Context, tx pgx.Tx, code string) error {
+func (handler *Handler) fail(ctx context.Context, tx pgx.Tx, errand Errand, code string) error {
 	const statement = "UPDATE asset_requests SET state = 'failed', code = $2, finished_at = now() WHERE id = $1"
 
 	origin, err := findOrigin(ctx, tx, errand)
@@ -793,7 +880,11 @@ func (errand Errand) fail(ctx context.Context, tx pgx.Tx, code string) error {
 	record := errand.describe(origin)
 	record.Outcome, record.Code = audit.Failed, code
 
-	return audit.Write(access.Attach(ctx, access.System), tx, record)
+	if err := audit.Write(access.Attach(ctx, access.System), tx, record); err != nil {
+		return err
+	}
+
+	return handler.inform(ctx, tx, errand.Workspace, errand.Digest)
 }
 
 // describe belongs to the application, whose readers may see the path.

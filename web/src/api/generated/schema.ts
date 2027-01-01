@@ -7491,6 +7491,8 @@ export interface components {
             digest?: string;
             /** Format: int64 */
             size?: number;
+            successor?: components["schemas"]["LoopSuccessor"];
+            upload?: components["schemas"]["LoopUpload"];
             state: components["schemas"]["LoopState"];
             /**
              * @description A stable code that explains the state.
@@ -7530,6 +7532,31 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             detail?: components["schemas"]["LoopDetail"];
+        };
+        /** @description Another version of a missing asset that somebody installed under a different file name. Both files change together, and always through a proposal. */
+        LoopSuccessor: {
+            /** @example plugins/plugin-1.1.jar */
+            path: string;
+            /** @description The SHA-256 of the new file. */
+            digest: string;
+            /** Format: int64 */
+            size: number;
+        };
+        /** @description How far a changed binary is on its way to asset storage. */
+        LoopUpload: {
+            /**
+             * @description `wanted` until the agent has sent the file, `checking` while the server verifies and examines it, `held` while credentials in it need a decision, and `stored` once configuration can refer to it. A `failed` upload is requested again when somebody retries the change.
+             * @enum {string}
+             */
+            state: "wanted" | "checking" | "held" | "stored" | "failed";
+            /**
+             * @description Why the upload failed.
+             * @example instance_moved
+             */
+            code?: string;
+            /** Format: uuid */
+            assetId?: string;
+            version?: number;
         };
         /** @description A recognised credential. It never describes the value itself. */
         LoopFinding: {

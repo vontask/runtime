@@ -35,6 +35,24 @@ The action for drift is chosen separately:
 The agent keeps the policy on its machine and continues to apply it during an outage. If the server has not confirmed it
 for longer than the policy allows, only mandatory policies still restore files.
 
+## Plugins and other binaries
+
+Loop leaves binaries alone unless the policy includes them. With **Include plugins and other binaries** in the dashboard,
+or `assets: true` in the API and CLI, a changed file that you manage as an [asset](/docs/runtime/configuration/assets)
+is handled like any other change.
+
+The agent first uploads the new file to asset storage, where it is checked. Until then, the change is on hold, and your
+other changes continue. If the upload fails, the change shows the reason, and **Check again** requests the file once
+more. The agent refuses a file in which it finds a secret value of the application. It does not look inside compressed
+content, which includes most of a JAR file.
+
+Two versions of a binary cannot be merged. If the configuration received another version in the meantime, somebody has to
+choose one.
+
+A plugin update often arrives under a new name, such as `maps-1.1.jar` in place of `maps-1.0.jar`. If you remove the old
+file, Loop recognises the new one and proposes to replace one with the other. It never publishes this by itself, not even
+in direct mode.
+
 ## Applying published changes without a restart
 
 With `apply` set to `live`, a new revision reaches running instances within seconds, if it changes nothing but files. The

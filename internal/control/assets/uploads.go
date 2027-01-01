@@ -479,7 +479,11 @@ func (handler *Handler) Publish(
 		return false, err
 	}
 
-	return content == transfer.ID, satisfy(ctx, tx, transfer)
+	if err := satisfy(ctx, tx, transfer); err != nil {
+		return false, err
+	}
+
+	return content == transfer.ID, handler.inform(ctx, tx, transfer.Workspace, *transfer.Digest)
 }
 
 // chooseObject records the transfer's own object if it is finished, and returns the one that holds this content in the
@@ -605,7 +609,11 @@ func (handler *Handler) Confirm(ctx context.Context, tx pgx.Tx, transfer *transf
 		return false, fmt.Errorf("confirm asset version: %w", err)
 	}
 
-	return content == found.id, audit.Write(ctx, tx, found.describe("asset.confirmed"))
+	if err := audit.Write(ctx, tx, found.describe("asset.confirmed")); err != nil {
+		return false, err
+	}
+
+	return content == found.id, handler.inform(ctx, tx, transfer.Workspace, *transfer.Digest)
 }
 
 // Reject marks a declared version whose content is wrong or gone.

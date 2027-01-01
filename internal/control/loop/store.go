@@ -63,6 +63,9 @@ type change struct {
 
 	Content []byte `db:"content"`
 
+	// Successor is set for a missing asset that another version replaced under a different name.
+	Successor *protocol.Successor `db:"successor"`
+
 	Withheld []protocol.Withholding `db:"withheld"`
 
 	Findings []protocol.Finding `db:"findings"`
@@ -145,7 +148,7 @@ func selectChanges(content bool) string {
 	}
 
 	return `SELECT c.id, c.workspace_id, c.application_id, c.environment_id, c.instance_id, c.placement, c.release_id,
-		c.path, c.form, c.digest, c.baseline, c.size, c.executable, c.template, c.payload, ` + payload + `, c.withheld,
+		c.path, c.form, c.digest, c.baseline, c.size, c.executable, c.template, c.payload, ` + payload + `, c.successor, c.withheld,
 		c.findings, c.first_at, c.latest_at, c.count, c.received_at, c.origin_kind, c.session_id, c.actor_kind, c.actor_id,
 		c.actor_name, c.policy_id, c.policy_version, c.mode, c.drift, c.action, c.due_at, c.current, c.ancestor_id, c.state,
 		c.reason, c.message, c.violations, c.conflicts, c.result, c.draft_id, c.proposal_id, c.revision, c.published_at, c.ruling,
@@ -487,7 +490,10 @@ func provenance(changes []change, digest string) map[string]any {
 	for _, change := range changes {
 		instances = appendNew(instances, change.Instance)
 		releases = appendNew(releases, change.Release)
-		paths = appendNew(paths, change.Path)
+
+		for _, path := range change.paths() {
+			paths = appendNew(paths, path)
+		}
 	}
 
 	slices.Sort(paths)

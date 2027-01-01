@@ -235,7 +235,9 @@ func (handler *Handler) reconcileTarget(ctx context.Context, claim claim) (time.
 	}
 
 	if suspended {
-		return time.Time{}, handler.holdAll(ctx, claim, changes)
+		return time.Time{}, errors.Join(
+			handler.holdAll(ctx, claim, changes), handler.requestUploads(ctx, claim.target, plan{}),
+		)
 	}
 
 	var planned plan
@@ -275,6 +277,10 @@ func (handler *Handler) reconcileTarget(ctx context.Context, claim claim) (time.
 	})
 
 	if err != nil {
+		return time.Time{}, err
+	}
+
+	if err := handler.requestUploads(ctx, claim.target, planned); err != nil {
 		return time.Time{}, err
 	}
 
@@ -638,14 +644,11 @@ func findOwn(
 
 func (handler *Handler) entrust(ctx context.Context, target target, items []item) context.Context {
 	contributors := map[string][]uuid.UUID{}
-
-	for _, change := range listChanges(items) {
-		contributors[change.Path] = append(contributors[change.Path], change.Instance)
-	}
-
 	variables := map[string]string{}
 
 	for _, item := range items {
+		item.contribute(contributors)
+
 		for _, adopted := range item.adoptions {
 			variables[adopted.name] = item.path
 		}

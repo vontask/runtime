@@ -76,11 +76,35 @@ const ABSENCE: Readonly<Record<LoopAction, Pick<ActionText, "file" | "configurat
     retry: ACTIONS.retry,
 };
 
+/** What a decision does where another version took the place of a file under a new name. */
+const SUCCESSION: Readonly<Partial<Record<LoopAction, Pick<ActionText, "file" | "configuration">>>> = {
+    publish: {
+        file: "The files stay as they are. Other instances receive the new version with their next deployment.",
+        configuration: "A new revision removes the old file and adds the new version.",
+    },
+    propose: {
+        file: "The files stay as they are while the proposal is open.",
+        configuration: "The proposal removes the old file and adds the new version once it is published.",
+    },
+    restore: {
+        file: "The agent writes the old file again. The new one stays as an unmanaged file, so remove it if the "
+            + "application would load both.",
+        configuration: ACTIONS.restore.configuration,
+    },
+};
+
 /** Says what happens to the running file and to the configuration before anybody decides. */
 export function describeEffect(
     action: LoopAction,
     changes: readonly LiveChange[],
 ): Pick<ActionText, "file" | "configuration"> {
+    const renamed: boolean = changes.length > 0 && changes.every(({successor}) => successor !== undefined);
+    const succession = renamed ? SUCCESSION[action] : undefined;
+
+    if (succession !== undefined) {
+        return succession;
+    }
+
     const absent: boolean = changes.length > 0 && changes.every(change => change.form === "missing");
 
     if (absent) {
@@ -104,6 +128,7 @@ type Can = (permission: Permission, place: Place) => boolean;
 /** Nobody can publish past these, so the configuration or the file has to change first. */
 const BARRIERS: ReadonlySet<string> = new Set([
     "validation_failed", "unsupported_document", "invalid_change", "upload_pending", "overridden", "credential",
+    "asset_too_large", "credentials_detected",
 ]);
 
 /** What the state of a change leaves open, whoever decides. */

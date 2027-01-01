@@ -40,6 +40,11 @@ func (view *view) weigh(track *track, rule *protocol.LoopRule) judgement {
 		}
 	}
 
+	// Restoring the old version would leave both side by side while the replacement is on its way to configuration.
+	if track.Change.Successor != nil && (rule.Mode == protocol.LoopDirect || rule.Mode == protocol.LoopProposal) {
+		return judgement{action: protocol.DriftTolerate}
+	}
+
 	if rule.Mode == protocol.LoopAuthoritative {
 		return judgement{action: protocol.DriftRestore}
 	}

@@ -11,10 +11,19 @@ import {Status} from "@/ui/status";
 
 import type {LiveChange} from "./loop-text";
 
+/** Withheld content is never compared, because nobody but the machine knows it. */
+function matchesEdit({form, digest, successor}: LiveChange, other: LiveChange): boolean {
+    return form !== "withheld"
+        && other.form === form
+        && other.digest === digest
+        && other.successor?.path === successor?.path
+        && other.successor?.digest === successor?.digest;
+}
+
 /** How the same file stands on the other instances of the application. */
 export function InstanceComparison({change}: {readonly change: LiveChange}): ReactElement {
     const {id, slug} = useWorkspace();
-    const {applicationId, environmentId, instanceId, digest, form} = change;
+    const {applicationId, environmentId, instanceId} = change;
     const siblings = useQuery(siblingsQuery(id, change));
     const instances = useQuery(instancesQuery(id, {applicationId, environmentId}));
     const error: Error | null = siblings.error ?? instances.error;
@@ -54,7 +63,7 @@ export function InstanceComparison({change}: {readonly change: LiveChange}): Rea
                     const other: LiveChange | undefined = changes.get(otherId);
 
                     const agrees: boolean = change.instances?.includes(otherId) === true
-                        || (form !== "withheld" && other?.digest === digest && other?.form === form);
+                        || (other !== undefined && matchesEdit(change, other));
 
                     return (
                         <tr key={otherId}>

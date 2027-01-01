@@ -231,7 +231,8 @@ function PublicationSection({draft, problems, onChange}: FormProps): ReactElemen
                 />
                 <Checkbox
                     label="Include plugins and other binaries"
-                    note="Uploads changed binaries of managed assets and treats them like other changes."
+                    note={"Uploads a changed binary to asset storage and treats it like other changes once it has been "
+                        + "checked. Two versions are never merged, and one under a new file name is always proposed."}
                     checked={assets}
                     onChange={value => onChange({assets: value})}
                 />

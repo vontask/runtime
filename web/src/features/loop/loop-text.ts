@@ -97,6 +97,8 @@ const REASONS: Readonly<Record<string, string>> = {
     too_large: "The file is too large to compare as text.",
     asset: "The file is a managed asset, and the policy does not include assets.",
     upload_pending: "The file is still being uploaded to asset storage and checked there.",
+    asset_too_large: "The file is larger than this installation allows for an asset.",
+    credentials_detected: "The uploaded file holds credentials, which somebody has to allow in the asset first.",
     invalid_change: "The change cannot be combined with the present configuration.",
     malformed: "The file cannot be read in its own format, so its keys cannot be compared.",
     unsupported_document: "The change cannot be expressed as changed keys, for example because of a YAML anchor.",
@@ -123,13 +125,22 @@ export function explainState({state, reason, message}: Pick<LiveChange, "state" 
 }
 
 /** What the change consists of, which a list shows without the content itself. */
-export const FORMS: Readonly<Record<Schema<"LoopForm">, string>> = {
+const FORMS: Readonly<Record<Schema<"LoopForm">, string>> = {
     patch: "Some keys changed",
     content: "Text changed",
     asset: "New version of a binary",
     missing: "File is missing",
     withheld: "Content not sent",
 };
+
+/** A binary consists of a file in asset storage, including one that replaces another under a new name. */
+export function isBinary({form, successor}: Pick<LiveChange, "form" | "successor">): boolean {
+    return form === "asset" || successor !== undefined;
+}
+
+export function describeForm({form, successor}: Pick<LiveChange, "form" | "successor">): string {
+    return successor === undefined ? FORMS[form] : `Replaced by ${successor.path.split("/").at(-1) ?? successor.path}`;
+}
 
 export const MODES: Readonly<Record<Schema<"LoopMode">, {readonly label: string; readonly detail: string}>> = {
     observe: {

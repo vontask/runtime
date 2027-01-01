@@ -28,8 +28,8 @@ import {
 } from "./loop-actions";
 import {
     CHANGE_VIEWS,
+    describeForm,
     explainState,
-    FORMS,
     readView,
     STATES,
     type ChangeView,
@@ -144,7 +144,7 @@ interface RowProps {
 function ChangeRow({group, hidden, selectable, marked, onMark}: RowProps): ReactElement {
     const {slug, findEnvironment} = useWorkspace();
     const {change} = group;
-    const {id, path, form, state, dueAt, action, origin, latestAt, applicationId, environmentId} = change;
+    const {id, path, state, dueAt, action, origin, latestAt, applicationId, environmentId} = change;
     const {label, tone} = STATES[state];
 
     return (
@@ -168,7 +168,7 @@ function ChangeRow({group, hidden, selectable, marked, onMark}: RowProps): React
                             {path}
                         </Link>
                         <span className="block text-note text-ink-mute">
-                            {FORMS[form]}
+                            {describeForm(change)}
                             {!hidden.includes("instance") && <> on {nameInstances(group)}</>}
                         </span>
                     </span>

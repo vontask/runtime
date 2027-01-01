@@ -52,7 +52,7 @@ export function ChangeContent({change, operations, own, settled}: ContentProps):
     const structured: boolean = operations.length > 0;
     const view: ContentView = structured ? chosen : "source";
 
-    if (form === "missing" || form === "withheld" || (form === "asset" && after === undefined)) {
+    if (form === "missing" || form === "withheld") {
         return (
             <Section title={form === "missing" ? "What is missing" : "What changed"}>
                 <p className="mb-3 max-w-2xl text-ink-soft">{describeAbsence(change)}</p>
@@ -97,11 +97,6 @@ function describeAbsence({form, withheld = []}: LiveChange): string {
     if (form === "missing") {
         return "The release contains this file, but it is gone from the machine. You can put it back, or leave it "
             + "missing on this instance. To remove it from the application, edit the configuration.";
-    }
-
-    if (form === "asset") {
-        return "The file is a binary, so its content is not compared here. It can be published once its upload to "
-            + "asset storage has been verified.";
     }
 
     return `The content stayed on the machine${withheld.length === 0 ? "" : " for the reasons above"}, so there is `

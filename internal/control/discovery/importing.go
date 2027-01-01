@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -35,15 +33,9 @@ const (
 
 	// holder marks the uploads that discovery asked for.
 	holder = "discovery"
-
-	nameLimit = 100
 )
 
-var (
-	unsuitable = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
-
-	errUnused = errors.New("no file belongs into the draft")
-)
+var errUnused = errors.New("no file belongs into the draft")
 
 // slot is where an imported file belongs. The environment is zero for a file of every environment.
 type slot struct {
@@ -504,7 +496,7 @@ func (handler *Handler) summon(
 		errand, err = handler.uploads.RequestContent(ctx, step, assets.Wish{
 			Workspace: work.workspace, Holder: holder, Reference: file.id, Instance: file.spot.instance,
 			Placement: file.placement, Path: file.path, Digest: *file.digest, Size: file.size, Scope: scope,
-			Name: nameAsset(file.path),
+			Name: assets.DeriveName(file.path),
 		})
 
 		return err
@@ -531,17 +523,6 @@ func (handler *Handler) summon(
 	return nil, fault.Conflict(
 		codeUpload, "The file is on its way to asset storage. Import it again once it has arrived there.",
 	), nil
-}
-
-// nameAsset turns the last segment of a path into a name that an asset can have.
-func nameAsset(name string) string {
-	name = strings.TrimLeft(unsuitable.ReplaceAllString(path.Base(name), "-"), "._-")
-
-	if name == "" {
-		return "file"
-	}
-
-	return name[:min(len(name), nameLimit)]
 }
 
 func (parcel *parcel) agrees(other *parcel) bool {

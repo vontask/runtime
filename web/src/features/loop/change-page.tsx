@@ -14,6 +14,7 @@ import {Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 
+import {BinaryChange} from "./change-binary";
 import {ConflictSection} from "./change-conflict";
 import {ChangeContent} from "./change-content";
 import {ChangeFacts, ChangeOutcome, WithheldParts} from "./change-facts";
@@ -21,7 +22,7 @@ import {DecisionDialog} from "./decision-dialog";
 import {EventLog} from "./event-log";
 import {InstanceComparison} from "./instance-comparison";
 import {ACTIONS, listActions, type LoopAction} from "./loop-actions";
-import {explainState, STATES, type LiveChange} from "./loop-text";
+import {explainState, isBinary, STATES, type LiveChange} from "./loop-text";
 import {useOperations} from "./source-values";
 
 export function ChangePage(): ReactElement {
@@ -91,12 +92,16 @@ function ChangeReview({change}: {readonly change: LiveChange}): ReactElement {
                 change={change}
                 onKeep={actions.includes("keep") ? () => setOpenDecision("keep") : undefined}
             />
-            <ChangeContent
-                change={change}
-                own={findOwn(entries.data ?? [], change)}
-                operations={operations}
-                settled={operations.length === 0 || (settled && !entries.isPending)}
-            />
+            {isBinary(change)
+                ? <BinaryChange change={change} />
+                : (
+                    <ChangeContent
+                        change={change}
+                        own={findOwn(entries.data ?? [], change)}
+                        operations={operations}
+                        settled={operations.length === 0 || (settled && !entries.isPending)}
+                    />
+                )}
             <ChangeFacts change={change} />
             <InstanceComparison change={change} />
             <Section title="History">

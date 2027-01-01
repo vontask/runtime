@@ -72,6 +72,9 @@ type Options struct {
 
 	Vault Vault
 
+	// Uploads brings changed binaries into asset storage. Without it, they wait.
+	Uploads Uploads
+
 	Resolver Resolver
 
 	Logger *slog.Logger
@@ -89,6 +92,8 @@ type Handler struct {
 
 	vault Vault
 
+	uploads Uploads
+
 	resolve Resolver
 
 	logger *slog.Logger
@@ -104,6 +109,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		proposals: options.Proposals,
 		bundles:   options.Bundles,
 		vault:     options.Vault,
+		uploads:   options.Uploads,
 		resolve:   options.Resolver,
 		logger:    options.Logger,
 		wake:      make(chan struct{}, 1),
@@ -169,17 +175,22 @@ func (handler *Handler) wakeUp() {
 	}
 }
 
-// ResumeAssets makes every change that waited for the bytes of a file due again. Whoever verified an upload calls it in
-// the same transaction.
+// ResumeAssets makes every open change that needs the bytes of a file due again. Whoever verified an upload, gave up on
+// it, or decided about its content calls it in the same transaction.
 func (handler *Handler) ResumeAssets(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, digest string) error {
 	const statement = `
-		UPDATE loop_targets t SET touched = touched + 1, due_at = now()
-		WHERE t.workspace_id = $1 AND EXISTS (
-			SELECT 1 FROM loop_changes c WHERE c.application_id = t.application_id
-				AND c.environment_id = t.environment_id AND c.current AND c.reason = $3 AND c.digest = $2
-		)`
+		WITH waiting AS (
+			SELECT t.application_id, t.environment_id FROM loop_targets t
+			WHERE t.workspace_id = $1 AND EXISTS (
+				SELECT 1 FROM loop_changes c WHERE c.application_id = t.application_id
+					AND c.environment_id = t.environment_id AND c.current AND c.state = ANY ($3)
+					AND (c.digest = $2 OR c.successor->>'digest' = $2)
+			) ORDER BY t.application_id, t.environment_id FOR UPDATE
+		)
+		UPDATE loop_targets t SET touched = touched + 1, due_at = now() FROM waiting w
+		WHERE t.application_id = w.application_id AND t.environment_id = w.environment_id`
 
-	if _, err := tx.Exec(ctx, statement, workspace, digest, uploadPending); err != nil {
+	if _, err := tx.Exec(ctx, statement, workspace, digest, openStates); err != nil {
 		return fmt.Errorf("resume live changes: %w", err)
 	}
 

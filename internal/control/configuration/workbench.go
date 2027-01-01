@@ -55,6 +55,9 @@ type OwnedEntry struct {
 
 	Patch []byte
 
+	// Asset is nil unless the entry is one.
+	Asset *uuid.UUID
+
 	Include []uuid.UUID
 
 	Exclude []uuid.UUID
@@ -177,6 +180,7 @@ func (bench *Workbench) ReadEntry(
 		Executable: found.executable,
 		Template:   found.template,
 		Patch:      found.patch,
+		Asset:      found.asset.id,
 		Include:    found.include,
 		Exclude:    found.exclude,
 		Revision:   *found.revision,
@@ -293,6 +297,12 @@ func (bench *Workbench) TryChanges(
 
 		if err != nil {
 			return Trial{}, err
+		}
+
+		if parsed.asset.id != nil {
+			if err := parsed.asset.describe(ctx, source, drafted.workspace); err != nil {
+				return Trial{}, err
+			}
 		}
 
 		parsed.change = new(uuid.New())

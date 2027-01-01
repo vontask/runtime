@@ -306,7 +306,8 @@ placed using only public interfaces.
   refused. The whole path has not run with a real agent yet
 - [ ] Automatic adoption of new files where policy asks for it
 - [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works, agents offer the files that their
-  policy bundle asks for, and the import of a discovered file requests an upload. No Loop change does
+  policy bundle asks for, and both the import of a discovered file and a changed binary request an upload. A version
+  under a new file name is proposed as one replacement. Both sides are tested separately, not together
 - [ ] **Partial:** Adoption of detected credentials as secrets, with references left in the configuration. Policies with
   `credentials: adopt` do it for structured and dedicated files, from a running agent to the published revision. People
   cannot yet adopt, map, or except a single withheld credential

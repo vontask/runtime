@@ -2,7 +2,6 @@ package loop_test
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -508,13 +507,12 @@ func replace(content string, pairs ...string) string {
 	return strings.NewReplacer(pairs...).Replace(content)
 }
 
-// manage publishes a binary at a path. The first one becomes part of the release that instances run.
-func (f *fixture) manage(t *testing.T, path, content string) {
+// store uploads content as a version of an asset.
+func (f *fixture) store(t *testing.T, scope uuid.UUID, name, content string) generated.AssetVersion {
 	t.Helper()
 
-	sum := sha256.Sum256([]byte(content))
 	upload := expect[generated.Upload](t, f.root, 201, post, f.prefix+"/uploads", object{
-		"scopeId": f.app, "name": "tool.jar", "digest": hex.EncodeToString(sum[:]), "size": len(content),
+		"scopeId": scope, "name": name, "digest": digest(content), "size": len(content),
 	})
 	address := f.prefix + "/uploads/" + upload.ID.String()
 	request, err := http.NewRequestWithContext(
@@ -536,7 +534,14 @@ func (f *fixture) manage(t *testing.T, path, content string) {
 
 	_ = response.Body.Close()
 
-	stored := expect[generated.AssetVersion](t, f.root, 201, post, address+"/complete", nil)
+	return expect[generated.AssetVersion](t, f.root, 201, post, address+"/complete", nil)
+}
+
+// manage publishes a binary at a path. The first one becomes part of the release that instances run.
+func (f *fixture) manage(t *testing.T, path, content string) {
+	t.Helper()
+
+	stored := f.store(t, f.app, "tool.jar", content)
 	first := f.files(t)[path] == "" && query[int](t, f, "SELECT count(*) FROM asset_versions") == 1
 
 	f.publish(t, f.root, object{

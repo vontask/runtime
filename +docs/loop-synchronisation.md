@@ -160,7 +160,8 @@ can be compared with each other on one machine only.
 `POST /agent/v1/observations` carries, for each instance, the release it was compared with, the placement, the policy
 version, how many files are managed and missing, whether the live directory carries Runtime's identity marker, the
 changes, and the paths that agree again. A change holds digests, first and latest time, a count, its origin, and either
-a semantic patch, restored source content, or a reason for withholding.
+a semantic patch, restored source content, or a reason for withholding. A missing asset also names its successor if a
+[renamed version](#binaries) took its place.
 
 The origin is `session` with the person who edited the file through Runtime, or `unknown`. An agent never guesses an
 author.
@@ -302,16 +303,35 @@ Loop treats a binary, such as a plugin, as an asset. Content is uploaded to asse
 anything refers to it, so no draft names a file that cannot be deployed. The server asks for the upload of an exact path
 and digest. The agent refuses if the file no longer matches, a policy no longer covers it, or it holds a secret value of
 the release. An asset that storage already has is not uploaded again, and equal files of several instances are uploaded
-once.
+once. Instances that hold different versions are a `conflict`, and nothing is uploaded before somebody has chosen one.
+
+Loop requests an upload only for a change that it would publish or propose. In `observe` mode, the request follows from
+a person's decision and is made with that person's permissions. The new version belongs to the asset that the
+destination already refers to if the application owns that asset, and otherwise to one named after the file. Meanwhile,
+the change is `held`, holds back no other file, and continues by itself:
+
+| Reason | Meaning |
+| --- | --- |
+| `upload_pending` | The file is on its way to asset storage or is being examined there |
+| `upload_failed` | The agent refused or lost the file, and the message says why. `retry` requests it again |
+| `asset_too_large` | The file exceeds the limit of the installation |
+| `credentials_detected` | The stored version holds credentials that somebody has to allow first, as `sensitive-values.md` describes |
+
+An upload that Loop asked for is withdrawn when its change no longer needs it, for example because the policy changed or
+the file returned to its published content. An upload that a person asked for is not.
 
 Binaries are never merged. If the source and the live file both changed, the change is a `conflict`. An application may
 hold a binary open, so a new version is never written while the application runs, whatever `apply` says. It is reported
-as `restart_required` and applied by the next ordinary deployment. A failing upload holds back only its own file.
+as `restart_required` and applied by the next ordinary deployment.
 
 Installing a new version often leaves a new file name, for example `plugin-1.1.jar` instead of `plugin-1.0.jar`. When a
 managed asset is missing and an unmanaged file with the same name apart from its version appears in the same folder,
 Loop treats both as one replacement and always proposes it, even in `direct` mode. Restoring only the old file would
-leave two versions side by side.
+leave two versions side by side, so the agent leaves both as they are while the policy lets Loop propose the replacement.
+If several unmanaged files could be the successor, none is, and the old file counts as missing.
+
+The server accepts a successor only in the same folder, under a path that no file of the release has, and with a name
+that detection does not recognise as a credential. Permissions, protected paths, and validation apply to both paths.
 
 ## Rulings
 

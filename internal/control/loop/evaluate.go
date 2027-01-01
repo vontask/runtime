@@ -12,12 +12,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/patch"
+	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
 )
@@ -39,6 +41,9 @@ type item struct {
 
 	// adoptions are the credentials that become versions of secrets with the item.
 	adoptions []adoption
+
+	// successor is the file of another name that takes the place of the path, and must exist afterwards.
+	successor *protocol.Successor
 
 	// expected is the source that the path must have afterwards, or nil if it must have none.
 	expected *text
@@ -134,6 +139,17 @@ type evaluator struct {
 
 	// taken holds the names that other files of the same reconciliation use.
 	taken map[string]bool
+
+	// uploads is nil when nothing can bring files into asset storage.
+	uploads Uploads
+
+	// receipts holds the newest request for each change that needs an upload.
+	receipts map[uuid.UUID]assets.Receipt
+
+	// wishes are the uploads that have to be requested, and awaited all changes that wait for one.
+	wishes []assets.Wish
+
+	awaited []uuid.UUID
 }
 
 func openEvaluator(ctx context.Context, source database.Source, target target, forced bool) (*evaluator, error) {
@@ -198,7 +214,7 @@ func (evaluator *evaluator) readBase(ctx context.Context, change change, release
 		)` + selectChanges(true) + ` JOIN chain USING (id)
 		WHERE c.state = 'published' AND c.conflicts = '{}' AND c.release_id = $2`
 
-	if change.Ancestor == nil || released == nil || released.asset {
+	if change.Ancestor == nil || released == nil {
 		return released, nil
 	}
 
@@ -209,6 +225,14 @@ func (evaluator *evaluator) readBase(ctx context.Context, change change, release
 	}
 
 	former := found[0]
+
+	if released.asset {
+		if former.Form != generated.LoopFormAsset {
+			return released, nil
+		}
+
+		return &text{asset: true, digest: former.Digest, executable: former.Executable}, nil
+	}
 
 	if !former.usable() || former.Form == generated.LoopFormAsset || former.Form == generated.LoopFormMissing {
 		return released, nil
@@ -282,12 +306,16 @@ func (evaluator *evaluator) inspectChange(
 		found.item.owners = append(found.item.owners, own.Revision)
 	}
 
+	if latest.Successor != nil {
+		return evaluator.inspectSuccession(ctx, found, latest, file, exists)
+	}
+
 	if latest.Form == generated.LoopFormMissing {
 		return evaluator.inspectAbsence(ctx, found, place, own, file, exists)
 	}
 
 	if latest.Form == generated.LoopFormAsset {
-		return found.inspectAsset(latest, file, exists), nil
+		return evaluator.inspectAsset(ctx, found, latest, file, exists)
 	}
 
 	if !exists || file.Asset || released == nil || released.asset {
@@ -590,24 +618,6 @@ func selectDecided(path string, encoded []byte, present text, wanted text) (text
 	return decided, err
 }
 
-// uploadPending is the reason of a binary whose bytes are not in asset storage yet.
-const uploadPending = "upload_pending"
-
-// inspectAsset compares a binary by its digest alone, because two versions cannot be merged. Its bytes must be in asset
-// storage before anything may refer to them.
-func (found inspection) inspectAsset(change change, file configuration.SourceFile, exists bool) inspection {
-	found.item.result = change.Digest
-
-	switch {
-	case exists && file.Digest == change.Digest:
-		return found.converge(file.Revision)
-	case !exists || !file.Asset || found.released == nil || file.Digest != found.released.digest:
-		return found.conflict([]string{""}, "The source has another version of this file since the release.")
-	}
-
-	return found.hold(uploadPending, "The file has not been uploaded to asset storage yet.")
-}
-
 // combine merges the change with what was published since its release. A person who chose a change in a conflict chose
 // its side.
 func (evaluator *evaluator) combine(
@@ -759,10 +769,22 @@ func (evaluator *evaluator) chooseEntries(
 
 // reaches reports whether a trial leads to the file that an item expects.
 func reaches(trial configuration.Trial, item item) bool {
+	if item.successor != nil {
+		latter, exists := trial.ReadFile(item.successor.Path)
+
+		if !exists || latter.Digest != item.successor.Digest {
+			return false
+		}
+	}
+
 	file, exists := trial.ReadFile(item.path)
 
 	if item.expected == nil {
 		return !exists
+	}
+
+	if item.expected.asset {
+		return exists && file.Digest == item.expected.digest && file.Executable == item.expected.executable
 	}
 
 	return exists && file.Executable == item.expected.executable && file.Template == item.expected.template &&
@@ -857,6 +879,11 @@ type plan struct {
 
 	// settling is true while newer content of a path waits, which may replace what a proposal holds.
 	settling bool
+
+	// wishes are the uploads to request, and awaited all changes that wait for one.
+	wishes []assets.Wish
+
+	awaited []uuid.UUID
 }
 
 func (plan *plan) wait(until time.Time) {
@@ -891,7 +918,7 @@ func (handler *Handler) planTarget(
 			continue
 		}
 
-		if !rule.eligible() {
+		if !rule.accepts(change) {
 			planned.moves = append(planned.moves, move{change: change, verdict: verdict{state: generated.LoopObserved}})
 
 			continue
@@ -916,6 +943,10 @@ func (handler *Handler) planTarget(
 		return planned, err
 	}
 
+	if err := evaluator.readUploads(ctx, handler, changes); err != nil {
+		return planned, err
+	}
+
 	items := []item{}
 
 	for _, path := range sortedKeys(groups) {
@@ -929,6 +960,9 @@ func (handler *Handler) planTarget(
 			items = append(items, *found)
 		}
 	}
+
+	planned.wishes = evaluator.wishes
+	planned.awaited = evaluator.awaited
 
 	items, err = evaluator.assessTogether(ctx, &planned, items)
 
@@ -967,15 +1001,11 @@ func (handler *Handler) planPath(
 	rules map[uuid.UUID]rule,
 	now time.Time,
 ) (*item, error) {
-	ids := make([]uuid.UUID, len(changes))
-	instances := make([]uuid.UUID, len(changes))
+	ids := listIDs(changes)
 
 	var ready time.Time
 
-	for index, change := range changes {
-		ids[index] = change.ID
-		instances[index] = change.Instance
-
+	for _, change := range changes {
 		if settled := change.Received.Add(time.Duration(rules[change.ID].settle) * time.Second); settled.After(ready) {
 			ready = settled
 		}
@@ -1082,9 +1112,7 @@ func (handler *Handler) planPath(
 		return nil, nil
 	}
 
-	modes, err := handler.weighModes(ctx, evaluator.source, evaluator.target, []reach{{
-		path: changes[0].Path, instances: instances, everywhere: found.item.everywhere(),
-	}})
+	modes, err := handler.weighModes(ctx, evaluator.source, evaluator.target, found.item.spread())
 
 	if err != nil {
 		return nil, err
@@ -1189,7 +1217,7 @@ func (handler *Handler) readRules(
 	rules := make(map[uuid.UUID]rule, len(changes))
 
 	for _, change := range changes {
-		rules[change.ID] = chooseRule(policies[target.place(change.Instance)], change.Path)
+		rules[change.ID] = weighRule(policies[target.place(change.Instance)], change)
 	}
 
 	return rules, nil

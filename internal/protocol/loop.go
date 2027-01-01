@@ -341,6 +341,9 @@ type Change struct {
 	// otherwise be read as a reference.
 	Template bool `json:"template,omitempty"`
 
+	// Successor is the other version of a missing asset that somebody installed under another name.
+	Successor *Successor `json:"successor,omitempty"`
+
 	// Withheld lists what stayed on the machine. A patch may omit some keys while it carries others.
 	Withheld []Withholding `json:"withheld,omitempty"`
 
@@ -365,6 +368,17 @@ type Change struct {
 
 	// Due is when the follow-up of a tolerated change runs.
 	Due *time.Time `json:"due,omitempty"`
+}
+
+// Successor is a file that no release owns, and whose bytes the server may ask for.
+type Successor struct {
+	Path string `json:"path"`
+
+	Digest string `json:"digest"`
+
+	Size int64 `json:"size"`
+
+	Executable bool `json:"executable,omitempty"`
 }
 
 type Withholding struct {
