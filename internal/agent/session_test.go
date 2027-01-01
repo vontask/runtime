@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -25,10 +26,11 @@ import (
 // speaker is an engine whose applications have a console.
 type speaker struct {
 	*engine
-	mutex   sync.Mutex
-	written []protocol.Line
-	changed chan struct{}
-	heard   []string
+	mutex    sync.Mutex
+	written  []protocol.Line
+	consumed int
+	changed  chan struct{}
+	heard    []string
 }
 
 func (fake *speaker) Send(_ context.Context, _, line string) error {
@@ -62,6 +64,9 @@ func (fake *speaker) Follow(ctx context.Context, _ string, after time.Time, tell
 			}
 		}
 		index += len(lines)
+		fake.mutex.Lock()
+		fake.consumed = index
+		fake.mutex.Unlock()
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -282,19 +287,20 @@ func TestSessionConsole(t *testing.T) {
 	h.start()
 	h.connected()
 	h.speaker.say(1, "after a restart")
-	h.until("nothing is repeated after a restart", func() bool {
-		session := h.session(protocol.AccessConsoleRead)
-		session.Console = &protocol.ConsoleRequest{Tail: 100}
-		stream, err := h.current().Open(context.Background(), session)
-		if err != nil {
-			return false
-		}
-		defer stream.Close()
-		if channel.ReadMessage(stream, &output) != nil {
-			return false
-		}
-		return len(output.Lines) == 6
-	})
+	h.until("the output after a restart is recorded", func() bool { return h.stored("after a restart") })
+	session = h.session(protocol.AccessConsoleRead)
+	session.Console = &protocol.ConsoleRequest{Tail: 100}
+	stream, err := h.current().Open(context.Background(), session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	if err := channel.ReadMessage(stream, &output); err != nil {
+		t.Fatal(err)
+	}
+	if len(output.Lines) != 6 {
+		t.Fatalf("output after a restart = %+v", output)
+	}
 }
 
 // occupied returns the size of all recorded output.
@@ -322,6 +328,19 @@ func TestFollowDropsWhatExceedsTheRate(t *testing.T) {
 	go func() {
 		done <- (&Agent{clock: h.clock}).follow(ctx, h.speaker, "i1", log, func(*protocol.Line) error { return nil })
 	}()
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		h.speaker.mutex.Lock()
+		consumed := h.speaker.consumed
+		h.speaker.mutex.Unlock()
+		if consumed >= 10_000 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for the flood to be read")
+		}
+		runtime.Gosched()
+	}
 	h.until("the rate allows output again", func() bool {
 		h.speaker.say(1, "later")
 		found, err := log.Search(nil, "later", 1)
