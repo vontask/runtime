@@ -404,7 +404,9 @@ func anywherePlugin(
 			JOIN scopes activation_scope
 				ON activation_scope.workspace_id = act.workspace_id AND activation_scope.id = act.scope_id
 			WHERE act.id = $1 AND act.workspace_id = $2 AND act.state IN ('active', 'update_pending')
-				AND ap.kind = 'permission' AND ap.state = 'approved' AND ap.value = $3`
+				AND ap.kind = 'permission' AND ap.state = 'approved' AND ap.value = $3
+				AND ap.value NOT IN (` + pluginBlockedText() + `)
+				AND ap.value NOT IN ('viewer', 'developer', 'operator', 'admin', 'auditor')`
 
 	var visible, permitted bool
 

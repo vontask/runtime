@@ -143,18 +143,47 @@ func entrySources(position int) string {
 
 // readableEntry returns a condition that keeps an entry version, x of e, when the caller may read its scope or when it
 // applies to an application and environment the caller may read. An overridden entry still applies. Parameters are the
-// caller's ID and their roles, starting at first.
+// caller's ID and their roles, starting at first. A plugin also needs its approved permission at that application.
 func readableEntry(ctx context.Context, first int) string {
 	subject := "$" + strconv.Itoa(first)
 	roles := "$" + strconv.Itoa(first+1)
+	scopeClause := access.ScopedClause(ctx, "e.scope_id", "e.environment_id", first)
 
-	return `(` + access.ScopedClause(ctx, "e.scope_id", "e.environment_id", first) + ` OR EXISTS (
+	grant := `EXISTS (
 		SELECT 1 FROM grants g
 		JOIN scopes a ON a.workspace_id = g.workspace_id AND a.lineage @> ARRAY[g.scope_id, e.scope_id]
 		WHERE g.workspace_id = e.workspace_id AND g.subject_id = ` + subject + ` AND g.authority && ` + roles + `::text[]
 			AND (g.environment_id IS NULL OR e.environment_id IS NULL OR g.environment_id = e.environment_id)
 			AND a.kind = 'application' AND (cardinality(x.include) = 0 OR x.include && a.lineage)
-			AND NOT x.exclude && a.lineage))`
+			AND NOT x.exclude && a.lineage)`
+
+	principal := access.Current(ctx)
+
+	if principal.Kind != access.KindPlugin {
+		return `(` + scopeClause + ` OR ` + grant + `)`
+	}
+
+	approval := access.PluginClause(ctx, "a.id", "e.environment_id", first)
+
+	if principal.Caller == nil {
+		return `(` + scopeClause + ` OR EXISTS (
+			SELECT 1 FROM scopes a
+			WHERE a.workspace_id = e.workspace_id
+				AND a.kind = 'application' AND (cardinality(x.include) = 0 OR x.include && a.lineage)
+				AND NOT x.exclude && a.lineage
+				AND ` + approval + `))`
+	}
+
+	granted := `EXISTS (
+		SELECT 1 FROM grants g
+		JOIN scopes a ON a.workspace_id = g.workspace_id AND a.lineage @> ARRAY[g.scope_id, e.scope_id]
+		WHERE g.workspace_id = e.workspace_id AND g.subject_id = ` + subject + ` AND g.authority && ` + roles + `::text[]
+			AND (g.environment_id IS NULL OR e.environment_id IS NULL OR g.environment_id = e.environment_id)
+			AND a.kind = 'application' AND (cardinality(x.include) = 0 OR x.include && a.lineage)
+			AND NOT x.exclude && a.lineage
+			AND ` + approval + `)`
+
+	return `(` + scopeClause + ` OR ` + granted + `)`
 }
 
 func scanRecord(row pgx.CollectableRow) (record, error) {

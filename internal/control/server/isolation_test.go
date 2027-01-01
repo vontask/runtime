@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -40,7 +41,8 @@ const marker = "hidden"
 // unprotected lists the operations that need no credential. A new one must be added here on purpose.
 var unprotected = []string{
 	"answerSignInChallenge", "completeAccountReset", "completeSetup", "createSession", "finishProviderSignIn",
-	"getBuild", "getContract", "getSetup", "getSignInChallenge", "getSignInMethods", "startProviderSignIn",
+	"getActiveTheme", "getBranding", "getBrandingImage", "getBuild", "getContract", "getSetup",
+	"getSignInChallenge", "getSignInMethods", "startProviderSignIn",
 }
 
 // personal lists the operations outside a workspace that everyone may use, because they cover only the
@@ -235,9 +237,61 @@ func newEstate(t *testing.T) *estate {
 	estate.sources(t)
 	estate.intakes(t)
 	estate.updates(t)
+	estate.branding(t)
+	estate.extensions(t)
 	estate.propose()
 
 	return estate
+}
+
+// extensions adds an installed theme version so installation endpoints name a real version and accept their bodies.
+func (estate *estate) extensions(t *testing.T) {
+	t.Helper()
+
+	versionID, keyID := uuid.New(), uuid.New()
+	content := []byte("hidden fixture archive")
+	manifest := `{"api":"v0alpha1","id":"acme/fixture","name":"Fixture","version":"1.0.0","kind":"theme",` +
+		`"runtime":">=1.0.0","publisher":{"name":"Acme"},"description":"Fixture",` +
+		`"theme":{"tokens":{"light":{},"dark":{}}}}`
+
+	execute(t, estate.control, `INSERT INTO extension_packages (id, publisher, name, kind)
+		VALUES ('acme/fixture', 'acme', 'fixture', 'theme')`)
+	execute(t, estate.control, `INSERT INTO extension_package_versions (id, package_id, version, digest, manifest,
+		size_bytes, expanded_bytes, file_count, state, author_kind, author_name)
+		VALUES ($1, 'acme/fixture', '1.0.0', $2, $3::jsonb, $4, $4, 1, 'installed', 'system', 'Runtime')`,
+		versionID, strings.Repeat("d", 64), manifest, len(content))
+	execute(t, estate.control, `INSERT INTO extension_theme_versions (version_id, tokens_light, tokens_dark)
+		VALUES ($1, '{}', '{}')`, versionID)
+	execute(t, estate.control, `INSERT INTO extension_package_chunks (version_id, position, content)
+		VALUES ($1, 0, $2)`, versionID, content)
+	execute(t, estate.control, `INSERT INTO extension_publisher_keys (id, publisher, public_key, fingerprint,
+		label, author_kind, author_name)
+		VALUES ($1, 'acme', 'fixture', $2, 'Fixture', 'system', 'Runtime')`, keyID, strings.Repeat("f", 64))
+
+	estate.values["packageId"] = "acme/fixture"
+	estate.values["packageVersion"] = "1.0.0"
+	estate.hide("versionId", versionID)
+	estate.hide("publisherKeyId", keyID)
+	estate.bodies["addExtensionPublisherKey"] = []any{object{
+		"publisher": "acme", "publicKey": base64.StdEncoding.EncodeToString(make([]byte, ed25519.PublicKeySize)),
+	}}
+	estate.bodies["activateExtensionTheme"] = []any{object{"revision": 0}}
+	estate.bodies["setExtensionState"] = []any{object{"revision": 0, "enabled": false}}
+}
+
+// branding adds an uploaded image so that image paths and kinds name real values.
+func (estate *estate) branding(t *testing.T) {
+	t.Helper()
+
+	content := []byte("hidden branding image")
+	sum := sha256.Sum256(content)
+	digest := hex.EncodeToString(sum[:])
+
+	execute(t, estate.control, `INSERT INTO branding_images (kind, digest, content_type, width, height, bytes, content)
+		VALUES ('logoDark', $1, 'image/png', 1, 1, $2, $3)`, digest, len(content), content)
+
+	estate.values["kind"] = "logoDark"
+	estate.values["digest"] = digest
 }
 
 // updates records a release that was refused and a finished run, which only administrators of the installation see.
@@ -1160,6 +1214,14 @@ func (estate *estate) requests(t *testing.T, endpoint *endpoint, workspace uuid.
 func (estate *estate) value(t *testing.T, endpoint *endpoint, name string) any {
 	t.Helper()
 
+	if endpoint.id == "removeExtensionPublisherKey" && name == "keyId" {
+		return estate.values["publisherKeyId"]
+	}
+
+	if endpoint.id == "removeExtensionPackageVersion" && name == "version" {
+		return estate.values["packageVersion"]
+	}
+
 	if value, ok := estate.values["installation "+name]; ok && !endpoint.workspace() {
 		return value
 	}
@@ -1345,7 +1407,8 @@ func (estate *estate) call(
 			sent += fmt.Sprint(request.body)
 		}
 
-		if estate.asked[caller] += request.path; endpoint.id == "listAudits" {
+		if estate.asked[caller] += request.path; endpoint.id == "listAudits" || endpoint.id == "exportAudits" ||
+			endpoint.id == "listInstallationAudits" || endpoint.id == "exportInstallationAudits" {
 			sent = estate.asked[caller]
 		}
 

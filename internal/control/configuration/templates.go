@@ -24,14 +24,28 @@ import (
 
 // ReadableTemplate returns a condition that keeps a template, t, when the caller may read configuration at a scope above
 // or beneath the template's own, because that is where they can meet it. Parameters are the caller's ID and their roles,
-// starting at first.
-func ReadableTemplate(first int) string {
-	return `EXISTS (
+// starting at first. A plugin also needs its approved permission at the template's scope.
+func ReadableTemplate(ctx context.Context, first int) string {
+	grant := `EXISTS (
 		SELECT 1 FROM grants held JOIN scopes covered ON covered.id = held.scope_id
 		JOIN scopes owner ON owner.id = t.scope_id
 		WHERE held.workspace_id = t.workspace_id AND held.subject_id = $` + strconv.Itoa(first) + `
 			AND held.authority && $` + strconv.Itoa(first+1) + `::text[]
 			AND (covered.id = ANY (owner.lineage) OR owner.id = ANY (covered.lineage)))`
+
+	principal := access.Current(ctx)
+
+	if principal.Kind != access.KindPlugin {
+		return grant
+	}
+
+	approval := access.PluginClause(ctx, "t.scope_id", "NULL::uuid", first)
+
+	if principal.Caller == nil {
+		return approval
+	}
+
+	return "(" + grant + " AND " + approval + ")"
 }
 
 func refuseTemplate() error {
@@ -301,7 +315,7 @@ func pinTemplate(
 ) (generated.ChangePut, error) {
 	choose := `
 		SELECT t.latest_version FROM templates t
-		WHERE t.workspace_id = $1 AND t.id = $2 AND ` + ReadableTemplate(3)
+		WHERE t.workspace_id = $1 AND t.id = $2 AND ` + ReadableTemplate(ctx, 3)
 
 	const present = `
 		SELECT c.workload, c.mandatory, c.include, c.exclude FROM draft_changes c

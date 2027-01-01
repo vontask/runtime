@@ -45,9 +45,17 @@ func (handler *Handler) ListWorkspaces(
 		WHERE (EXISTS (SELECT 1 FROM grants g WHERE g.workspace_id = w.id AND g.subject_id = $1)
 				OR EXISTS (SELECT 1 FROM instance_grants g WHERE g.workspace_id = w.id AND g.subject_id = $1))
 			AND ($2::uuid IS NULL OR w.id > $2)
+			AND ($4::uuid IS NULL OR w.id = $4)
 		ORDER BY w.id LIMIT $3`
 
 	ctx := r.Context()
+
+	var activation *uuid.UUID
+
+	if current := access.Current(ctx); current.Kind == access.KindPlugin {
+		workspace := current.Workspace
+		activation = &workspace
+	}
 
 	after, err := httpapi.Position[uuid.UUID](params.Cursor)
 
@@ -59,7 +67,7 @@ func (handler *Handler) ListWorkspaces(
 
 	limit := httpapi.Limit(params.Limit)
 
-	rows, err := handler.pool.Query(ctx, statement, access.Subject(ctx), after, limit+1)
+	rows, err := handler.pool.Query(ctx, statement, access.Subject(ctx), after, limit+1, activation)
 
 	if err != nil {
 		httpapi.Fail(w, r, fmt.Errorf("list workspaces: %w", err))
