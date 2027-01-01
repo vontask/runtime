@@ -721,6 +721,10 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 		return nil
 	}
 
+	if err := agent.conclude(ctx, item, provider, controlled); err != nil {
+		return fmt.Errorf("finish a restore: %w", err)
+	}
+
 	if settled.Held {
 		if controlled {
 			if err := quiesce(ctx, provider, item.id); err != nil {

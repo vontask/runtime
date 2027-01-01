@@ -1673,6 +1673,11 @@ func (task *errand) remove() error {
 		return err
 	}
 
+	// What restores put aside may hold rendered secrets, and nothing could undo a restore of a removed instance.
+	if err := task.agent.dispel(task.hard, task.item, task.provider, task.controlled()); err != nil {
+		return fail(codeInternal, err)
+	}
+
 	if err := task.provider.Remove(task.hard, task.item.id); err != nil {
 		return fail(codeProvider, err)
 	}

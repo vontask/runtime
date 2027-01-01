@@ -365,14 +365,31 @@ func TestBackupBytesReserveRestoresAndReleaseFailures(t *testing.T) {
 	restore := uuid.New()
 	_, err = found.pool.Exec(t.Context(), `
 		INSERT INTO backup_restores (id, workspace_id, backup_id, instance_id, application_id, environment_id,
-			state, author_kind, author_id, author_name)
-		VALUES ($1, $2, $3, $4, $5, $6, 'staging', 'user', $7, 'Alice')`,
+			state, author_kind, author_id, author_name, size)
+		VALUES ($1, $2, $3, $4, $5, $6, 'staging', 'user', $7, 'Alice', 100)`,
 		restore, found.workspace, backup, found.instance, found.app, found.environment, found.alice)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	exceeded(t, check(alice, 0), quotas.ResourceBackupBytes, 100, 200, found.root)
+
+	// An accepted restore counts until the machine has deleted the replaced data.
+	for _, kept := range []bool{true, false} {
+		_, err = found.pool.Exec(
+			t.Context(), "UPDATE backup_restores SET state = 'accepted', kept = $2 WHERE id = $1", restore, kept,
+		)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if kept {
+			exceeded(t, check(alice, 0), quotas.ResourceBackupBytes, 100, 200, found.root)
+		} else if err := check(alice, 0); err != nil {
+			t.Fatalf("deleted data still reserved bytes: %v", err)
+		}
+	}
 
 	// A failed restore releases its reservation.
 	_, err = found.pool.Exec(t.Context(), "UPDATE backup_restores SET state = 'failed' WHERE id = $1", restore)

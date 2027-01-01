@@ -168,8 +168,9 @@ your separate copy.
 
 Request a restore from a backup to the same instance or another compatible instance. The server stages the archive on
 the target agent, stops the application when the operation needs to, verifies the archive and manifest, swaps the data
-aside, and keeps the replaced directory until a person accepts the restore. Check the restored application before
-running `runtime backup accept <restore-id>`; accepting removes the replaced data. A failed or cancelled restore before
+aside, and keeps the replaced directory. Check the restored application before running `runtime backup accept
+<restore-id>`, which starts the undo window of 7 days. `runtime backup undo <restore-id> --reason <text>` puts the
+replaced data back before acceptance or within that window. A failed or cancelled restore before
 the swap leaves the live data untouched. See [backups.md](backups.md) for the full sequence.
 
 ### Recover a failed release or lost machine

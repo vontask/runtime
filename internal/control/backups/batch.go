@@ -773,7 +773,7 @@ func (handler *Handler) refreshBatchItem(
 		}
 
 		switch restore.State {
-		case "restored", "accepted":
+		case stateRestored, stateAccepted, stateUndoing, stateUndone:
 			return handler.markItem(ctx, workspace, batch.ID, item.InstanceID, "succeeded", "", "")
 		case "failed", "cancelled":
 			return handler.markItem(ctx, workspace, batch.ID, item.InstanceID, "failed", value(restore.Code), "")

@@ -22,6 +22,9 @@ type Restore struct {
 	// Volumes lists the selected volumes of the backup. Empty means every volume named by the list.
 	Volumes []string `json:"volumes,omitempty"`
 
-	// Accept deletes the replaced data of an earlier restore instead of restoring anything.
+	// Accept deletes what an earlier restore and its undo put aside, instead of restoring anything.
 	Accept bool `json:"accept,omitempty"`
+
+	// Undo exchanges the current data for what an earlier restore replaced.
+	Undo bool `json:"undo,omitempty"`
 }

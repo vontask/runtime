@@ -150,7 +150,14 @@ func (restore *restoreRow) present() generated.BackupRestore {
 		State: generated.BackupRestoreState(restore.State), Code: restore.Code, Running: restore.Running,
 		Author: presentActor(restore.AuthorKind, restore.AuthorID, restore.AuthorName), CreatedAt: restore.CreatedAt,
 		UpdatedAt: restore.UpdatedAt, FinishedAt: restore.FinishedAt, AcceptedAt: restore.AcceptedAt,
-		AcceptedBy: restore.AcceptedBy,
+		AcceptedBy: restore.AcceptedBy, UndoneAt: restore.UndoneAt, UndoneBy: restore.UndoneBy,
+		UndoReason: restore.UndoReason, Undoable: restore.reversible(), DataKept: restore.Kept,
+		KeptUntil: restore.KeptUntil, DataDeleting: restore.Kept && restore.Deletion != nil,
+		DataDeletedAt: restore.DeletedAt,
+	}
+
+	if restore.State == stateAccepted && shown.Undoable {
+		shown.UndoUntil = restore.KeptUntil
 	}
 
 	return shown
@@ -873,6 +880,48 @@ func (handler *Handler) AcceptRestore(
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, updated.present())
+}
+
+func (handler *Handler) UndoRestore(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	restoreID openapi_types.UUID,
+) {
+	var body generated.BackupRestoreUndo
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	updated, err := handler.undoRestore(r.Context(), workspace, restoreID, body.Reason)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusAccepted, updated.present())
+}
+
+func (handler *Handler) DeleteRestoreData(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	restoreID openapi_types.UUID,
+) {
+	updated, err := handler.deleteData(r.Context(), workspace, restoreID)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusAccepted, updated.present())
 }
 
 func (handler *Handler) ListBackupBatches(

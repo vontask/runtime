@@ -1534,6 +1534,22 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "backups-undo-dialog",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "Undo", exact: true}).first().click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
+        name: "backups-kept-dialog",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "Delete kept data"}).first().click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
         name: "backups-delete-dialog",
         path: `${base}/backups`,
         act: async page => {

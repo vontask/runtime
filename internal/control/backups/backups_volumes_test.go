@@ -137,16 +137,16 @@ func TestBackupRestoreWithVolumes(t *testing.T) {
 
 	controltest.Expect[generated.BackupRestore](t, s.root, 200, "POST",
 		s.prefix+"/restores/"+restore.ID.String()+"/accept", nil)
-	s.waitRestore(restore.ID, generated.BackupRestoreStateAccepted)
+	s.deleteData(restore.ID)
 
 	for _, gone := range []string{liveReplaced, worldReplaced, empty + ".replaced-" + restore.ID.String()} {
 		if s.exists(gone) {
-			t.Fatalf("replaced data still exists after acceptance: %s", gone)
+			t.Fatalf("replaced data still exists after its deletion: %s", gone)
 		}
 	}
 
 	if !s.exists(filepath.Join(unmanagedDir, "kept.txt")) {
-		t.Fatal("acceptance removed unmanaged data")
+		t.Fatal("the deletion removed unmanaged data")
 	}
 }
 

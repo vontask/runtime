@@ -342,6 +342,7 @@ func (estate *estate) backups(t *testing.T, environment uuid.UUID) {
 		"name": "preview backup policy", "enabled": false, "retentionDays": 30, "retentionCount": 10,
 		"exclude": []string{}, "protect": false, "scopeId": estate.near,
 	}}
+	estate.bodies["undoRestore"] = []any{object{"reason": "wrong backup"}}
 	estate.bodies["createBackup"] = []any{object{"instanceId": instance}}
 	estate.bodies["createBackupBatch"] = []any{object{"action": "backup", "instanceIds": []uuid.UUID{instance}}}
 	estate.bodies["putBackupPolicySchedule"] = []any{object{

@@ -5904,9 +5904,50 @@ paths:
       operationId: acceptRestore
       x-audit: backup.restore_accepted
       tags: [backups]
-      summary: Accept a restored instance and delete the data it replaced.
+      summary: Accept a restored instance and begin the undo window of the data it replaced.
+      description: >-
+        Ends the review. The replaced data stays on the machine until `undoUntil`, when it is deleted. A restore that
+        failed but still keeps data can be accepted as well.
       responses:
         '200': {description: Restore, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/restores/{restoreId}/undo:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: restoreId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: undoRestore
+      x-audit: backup.restore_undo_requested
+      tags: [backups]
+      summary: Put back the data that a restore replaced.
+      description: >-
+        Needs `backup.restore` at the instance. The application stops while the directories are exchanged. The data that
+        the instance has now, including everything written since the restore, is kept on the machine until `keptUntil`.
+        Files that belong to a release stay those of the current release. The undo fails with `undo_expired`,
+        `undo_unavailable`, `restore_data_deleted`, `restore_moved`, `restore_superseded`, `instance_busy`,
+        `instance_moving`, `instance_held`, or `agent_unsupported` when it would be unsafe.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestoreUndo'}}}
+      responses:
+        '202': {description: The undo was queued, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/restores/{restoreId}/data:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: restoreId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: deleteRestoreData
+      x-audit: backup.restore_deletion_requested
+      tags: [backups]
+      summary: Delete the data that a restore or its undo put aside before its window ends.
+      description: >-
+        Needs `backup.restore` at the instance, and cannot be undone. The instance keeps running. A completed restore has
+        to be accepted first. `dataKept` stays true until the agent has deleted the data.
+      responses:
+        '202': {description: The deletion was queued, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestore'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/backup-batches:
@@ -12691,7 +12732,7 @@ components:
         confirmUnverified: {type: boolean, description: Confirm restoring an external backup whose panel record has no checksum.}
     BackupRestore:
       type: object
-      required: [id, workspaceId, backupId, instanceId, applicationId, environmentId, state, running, author, createdAt, updatedAt]
+      required: [id, workspaceId, backupId, instanceId, applicationId, environmentId, state, running, author, createdAt, updatedAt, dataKept, dataDeleting, undoable]
       properties:
         id: {type: string, format: uuid}
         workspaceId: {type: string, format: uuid}
@@ -12702,7 +12743,7 @@ components:
         archiveTransferId: {type: string, format: uuid}
         manifestTransferId: {type: string, format: uuid}
         operationId: {type: string, format: uuid}
-        state: {type: string, enum: [staging, manifest, queued, restoring, restored, accepting, accepted, failed, cancelled]}
+        state: {type: string, enum: [staging, manifest, queued, restoring, restored, accepting, accepted, undoing, undone, failed, cancelled]}
         code: {type: string}
         running: {type: boolean}
         author: {$ref: '#/components/schemas/Actor'}
@@ -12711,6 +12752,20 @@ components:
         finishedAt: {type: string, format: date-time}
         acceptedAt: {type: string, format: date-time}
         acceptedBy: {type: string}
+        undoable: {type: boolean, description: 'Whether the restore can be undone as far as its own record shows. The request also checks the instance and what has happened to it since.'}
+        undoUntil: {type: string, format: date-time, description: When the undo window of an accepted restore ends. Absent before acceptance because the window has not begun.}
+        undoneAt: {type: string, format: date-time}
+        undoneBy: {type: string, description: Who asked for the undo.}
+        undoReason: {type: string}
+        dataKept: {type: boolean, description: Whether the machine may still hold data that the restore or its undo put aside.}
+        keptUntil: {type: string, format: date-time, description: When that data is deleted. Absent while it is kept without a limit.}
+        dataDeleting: {type: boolean, description: Whether the deletion of that data has been queued.}
+        dataDeletedAt: {type: string, format: date-time}
+    BackupRestoreUndo:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 500, description: Why the restore is undone. It is recorded in the audit log.}
     BackupRestorePage:
       type: object
       required: [items]

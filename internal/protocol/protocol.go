@@ -125,6 +125,10 @@ const CapabilityLive Capability = "live"
 // CapabilityChangeHooks means that the agent carries out KindRunHooks.
 const CapabilityChangeHooks Capability = "change_hooks"
 
+// CapabilityRestoreUndo means that the agent asks for a permit before it replaces data, and can undo a restore. An agent
+// without it would finish a restore whose author has lost the right to it, so it never receives one.
+const CapabilityRestoreUndo Capability = "restore_undo"
+
 type Enrolment struct {
 	Token string `json:"token"`
 
@@ -347,10 +351,24 @@ type Renewal struct {
 	Placement int64 `json:"placement"`
 
 	Events []Event `json:"events,omitempty"`
+
+	// Permit asks whether the author of a restore may still change the instance. The agent asks immediately before the
+	// first step that the instance would notice, and continues only when the answer grants it.
+	Permit bool `json:"permit,omitempty"`
 }
 
 type Directive struct {
 	Cancel bool `json:"cancel"`
+
+	// Permit answers a renewal that asked for one. It is absent otherwise, and from a control plane that is too old.
+	Permit *Permit `json:"permit,omitempty"`
+}
+
+// Permit is the go-ahead for the irreversible part of one attempt. Code says why it was refused.
+type Permit struct {
+	Granted bool `json:"granted"`
+
+	Code string `json:"code,omitempty"`
 }
 
 // Event is one observable step. Sequence makes redelivery harmless.

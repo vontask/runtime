@@ -17,7 +17,6 @@ import (
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/transfers"
-	"github.com/vontask/runtime/internal/protocol"
 )
 
 // CreateBackupInput describes one manual backup.
@@ -442,7 +441,7 @@ func (handler *Handler) removeBackup(
 
 		if err := tx.QueryRow(ctx, `
 			SELECT EXISTS (SELECT 1 FROM backup_restores WHERE workspace_id = $1 AND backup_id = $2
-				AND state IN ('staging', 'manifest', 'queued', 'restoring', 'restored', 'accepting'))`,
+				AND state IN ('staging', 'manifest', 'queued', 'restoring', 'restored', 'accepting', 'undoing'))`,
 			workspace, id,
 		).Scan(&inUse); err != nil {
 			return err
@@ -626,12 +625,43 @@ type restoreRow struct {
 	AcceptedAt *time.Time
 
 	AcceptedBy *string
+
+	// PermittedAt is when the agent was last allowed to replace data, and SwappedAt when that operation ended.
+	PermittedAt *time.Time
+
+	SwappedAt *time.Time
+
+	// Agent and Placement say where the data put aside is.
+	Agent *uuid.UUID
+
+	Placement *int64
+
+	Kept bool
+
+	Undoable bool
+
+	KeptUntil *time.Time
+
+	UndoReason *string
+
+	UndoneBy *string
+
+	UndoneAt *time.Time
+
+	// Deletion is the operation that deletes the data put aside.
+	Deletion *uuid.UUID
+
+	DeletionReason *string
+
+	DeletedAt *time.Time
 }
 
 const restoreColumns = `
 	r.id, r.workspace_id, r.backup_id, r.instance_id, r.application_id, r.environment_id, r.archive_transfer_id,
 	r.manifest_transfer_id, r.operation_id, r.state, r.code, r.running, r.author_kind, r.author_id, r.author_name,
-	r.created_at, r.updated_at, r.finished_at, r.accepted_at, r.accepted_by_name`
+	r.created_at, r.updated_at, r.finished_at, r.accepted_at, r.accepted_by_name, r.permitted_at, r.swapped_at,
+	r.agent_id, r.placement, r.kept, r.undoable, r.kept_until, r.undo_reason, r.undone_by_name, r.undone_at,
+	r.deletion_id, r.deletion_reason, r.deleted_at`
 
 func scanRestore(row pgx.CollectableRow) (*restoreRow, error) {
 	found := &restoreRow{}
@@ -639,7 +669,9 @@ func scanRestore(row pgx.CollectableRow) (*restoreRow, error) {
 		&found.ID, &found.Workspace, &found.BackupID, &found.Instance, &found.Application, &found.Environment,
 		&found.ArchiveTransfer, &found.ManifestTransfer, &found.Operation, &found.State, &found.Code,
 		&found.Running, &found.AuthorKind, &found.AuthorID, &found.AuthorName, &found.CreatedAt,
-		&found.UpdatedAt, &found.FinishedAt, &found.AcceptedAt, &found.AcceptedBy,
+		&found.UpdatedAt, &found.FinishedAt, &found.AcceptedAt, &found.AcceptedBy, &found.PermittedAt,
+		&found.SwappedAt, &found.Agent, &found.Placement, &found.Kept, &found.Undoable, &found.KeptUntil,
+		&found.UndoReason, &found.UndoneBy, &found.UndoneAt, &found.Deletion, &found.DeletionReason, &found.DeletedAt,
 	)
 
 	return found, err
@@ -745,6 +777,10 @@ func (handler *Handler) createRestore(
 			return fault.Conflict("instance_unplaced", "The instance cannot receive a restore now.")
 		}
 
+		if err := fleet.CheckRestore(ctx, tx, workspace, instanceID); err != nil {
+			return err
+		}
+
 		var relocating bool
 
 		// The archive is staged on the machine that has the instance now.
@@ -763,7 +799,7 @@ func (handler *Handler) createRestore(
 
 		if err := tx.QueryRow(ctx, `
 			SELECT EXISTS (SELECT 1 FROM backup_restores WHERE workspace_id = $1 AND instance_id = $2
-				AND state IN ('staging', 'manifest', 'queued', 'restoring', 'accepting'))`,
+				AND state IN ('staging', 'manifest', 'queued', 'restoring', 'accepting', 'undoing'))`,
 			workspace, instanceID,
 		).Scan(&busy); err != nil {
 			return err
@@ -808,10 +844,10 @@ func (handler *Handler) createRestore(
 
 		_, err = tx.Exec(ctx, `
 			INSERT INTO backup_restores (id, workspace_id, backup_id, instance_id, application_id, environment_id,
-				archive_transfer_id, state, running, author_kind, author_id, author_name)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, 'staging', $8, $9, $10, $11)`,
+				archive_transfer_id, state, running, author_kind, author_id, author_name, size)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, 'staging', $8, $9, $10, $11, $12)`,
 			id, workspace, backupID, instanceID, info.Application, info.Environment, begun.ID, info.DesiredRunning,
-			author.Kind, author.ID, author.Name,
+			author.Kind, author.ID, author.Name, size+value(backup.ManifestSize),
 		)
 
 		if err != nil {
@@ -891,66 +927,4 @@ func requireRestoreRead(ctx context.Context, source database.Source, restore *re
 		Workspace: restore.Workspace, Permission: access.BackupRead, Scope: restore.Application,
 		Environment: &restore.Environment,
 	})
-}
-
-func (handler *Handler) acceptRestore(ctx context.Context, workspace, id uuid.UUID) (*restoreRow, error) {
-	if handler.queueRestore == nil {
-		return nil, fault.Unavailable("restore_unavailable", "Restores are not available.", nil)
-	}
-
-	var updated *restoreRow
-
-	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		restore, err := findRestore(ctx, tx, workspace, id, true)
-
-		if err != nil {
-			return err
-		}
-
-		if err := access.Require(ctx, tx, access.Request{
-			Workspace: workspace, Permission: access.BackupRestore, Scope: restore.Application,
-			Environment: &restore.Environment,
-		}); err != nil {
-			return err
-		}
-
-		if restore.State == "accepted" {
-			updated = restore
-
-			return nil
-		}
-
-		// A restore that failed after its swap still keeps the replaced data, which only an acceptance removes.
-		if restore.State != "restored" && (restore.State != "failed" || restore.Operation == nil) {
-			return fault.Conflict("restore_not_ready", "Only a completed restore can be accepted.")
-		}
-
-		payload := protocol.Restore{RestoreID: restore.ID.String(), Accept: true}
-
-		operation, err := handler.queueRestore(ctx, tx, workspace, restore.Instance, payload, false)
-
-		if err != nil {
-			return err
-		}
-
-		_, err = tx.Exec(ctx, `
-			UPDATE backup_restores SET state = 'accepting', operation_id = $3, updated_at = now()
-			WHERE workspace_id = $1 AND id = $2`, workspace, id, operation)
-
-		if err != nil {
-			return err
-		}
-
-		updated, err = findRestore(ctx, tx, workspace, id, false)
-
-		return err
-	})
-
-	if err != nil {
-		return nil, err
-	}
-
-	handler.wake()
-
-	return updated, nil
 }

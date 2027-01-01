@@ -70,7 +70,7 @@ its own.
 | `deploy`, `rollback` | Destructive | Roll out a release, or return to an earlier one |
 | `change_group` | Destructive | Include or remove members, or change the rule, at the version of the group that was previewed |
 | `control` | Destructive | Start or cancel a deployment, start, stop, or restart one or several instances, or restart an application within its limits |
-| `manage_backup` | Destructive | Create, restore, delete, protect or unprotect a backup, or accept a completed restore |
+| `manage_backup` | Destructive | Create, restore, delete, protect or unprotect a backup, accept or undo a completed restore, or delete the data it replaced |
 | `manage_bulk` | Destructive | Start, pause, resume, cancel, or retry a bulk operation that starts, stops, restarts, holds, or releases instances or runs their change hooks |
 | `manage_quotas` | Destructive | Create a delegated quota, change its limit, or remove it |
 | `manage_workflow` | Destructive | Start a workflow run, or cancel or retry a run |

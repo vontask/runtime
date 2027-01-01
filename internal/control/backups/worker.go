@@ -56,6 +56,10 @@ func (handler *Handler) Run(ctx context.Context) {
 			handler.logger.WarnContext(ctx, "Restores could not be advanced.", "error", err)
 		}
 
+		if err := handler.settleKept(ctx); err != nil && ctx.Err() == nil {
+			handler.logger.WarnContext(ctx, "Replaced data could not be settled.", "error", err)
+		}
+
 		if err := handler.startRestorePumps(ctx); err != nil && ctx.Err() == nil {
 			handler.logger.WarnContext(ctx, "Restores could not be staged.", "error", err)
 		}
@@ -327,7 +331,7 @@ func (handler *Handler) progressRestoreStates(ctx context.Context) error {
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		const statement = `
 			SELECT ` + restoreColumns + ` FROM backup_restores r
-			WHERE r.state IN ('queued', 'restoring', 'accepting') AND r.operation_id IS NOT NULL
+			WHERE r.state IN ('queued', 'restoring', 'accepting', 'undoing') AND r.operation_id IS NOT NULL
 			ORDER BY r.id LIMIT 50 FOR UPDATE OF r`
 
 		restores, err := collect(ctx, tx, scanRestore, statement)
@@ -357,6 +361,14 @@ func (handler *Handler) progressRestoreStates(ctx context.Context) error {
 				return err
 			}
 
+			if restore.State == stateUndoing {
+				if err := handler.settleUndo(ctx, tx, restore, state, value(code)); err != nil {
+					return err
+				}
+
+				continue
+			}
+
 			switch state {
 			case "leased":
 				if restore.State == "queued" {
@@ -374,7 +386,7 @@ func (handler *Handler) progressRestoreStates(ctx context.Context) error {
 				if restore.State == "accepting" {
 					_, err := tx.Exec(ctx, `
 						UPDATE backup_restores SET state = 'accepted', accepted_at = now(), accepted_by_name = $3,
-							operation_id = NULL, updated_at = now()
+							operation_id = NULL, kept = false, deleted_at = now(), updated_at = now()
 						WHERE workspace_id = $1 AND id = $2`, restore.Workspace, restore.ID, restore.AuthorName)
 
 					if err != nil {
@@ -389,7 +401,8 @@ func (handler *Handler) progressRestoreStates(ctx context.Context) error {
 				}
 
 				_, err := tx.Exec(ctx, `
-					UPDATE backup_restores SET state = 'restored', finished_at = now(), code = NULL, updated_at = now()
+					UPDATE backup_restores SET state = 'restored', finished_at = now(), code = NULL, updated_at = now(),
+						swapped_at = coalesce((SELECT o.finished_at FROM operations o WHERE o.id = operation_id), now())
 					WHERE workspace_id = $1 AND id = $2`, restore.Workspace, restore.ID)
 
 				if err != nil {
@@ -417,14 +430,15 @@ func (handler *Handler) failRestoreTx(ctx context.Context, tx pgx.Tx, restore *r
 
 	if _, err := tx.Exec(ctx, `
 		UPDATE backup_restores SET state = 'failed', code = $3, finished_at = now(), operation_id = NULL,
-			updated_at = now()
+			updated_at = now(), swapped_at = CASE WHEN permitted_at IS NULL THEN swapped_at
+				ELSE coalesce((SELECT o.finished_at FROM operations o WHERE o.id = operation_id), now()) END
 		WHERE workspace_id = $1 AND id = $2 AND state NOT IN ('accepted', 'failed', 'cancelled')`,
 		restore.Workspace, restore.ID, code,
 	); err != nil {
 		return err
 	}
 
-	return handler.restoreEvent(ctx, tx, restore, "backup.restore_failed", audit.Failed, code)
+	return handler.restoreEvent(ctx, tx, restore, "backup.restore_failed", refusalOutcome(code), code)
 }
 
 func (handler *Handler) restoreEvent(
@@ -1183,7 +1197,7 @@ func (handler *Handler) retainInstance(
 
 		if err := handler.pool.QueryRow(ctx, `
 			SELECT EXISTS (SELECT 1 FROM backup_restores WHERE workspace_id = $1 AND backup_id = $2
-				AND state IN ('staging', 'manifest', 'queued', 'restoring', 'restored', 'accepting'))`,
+				AND state IN ('staging', 'manifest', 'queued', 'restoring', 'restored', 'accepting', 'undoing'))`,
 			workspace, backup.ID,
 		).Scan(&inUse); err != nil {
 			return err

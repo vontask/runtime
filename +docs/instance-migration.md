@@ -216,6 +216,9 @@ quiesce or snapshot yet.
   replica count and marks the clone for removal. A clone whose deployment failed stays as a failed record and a
   stopped instance so the data and operation output can be inspected; it is not silently deleted.
 
+Data that an earlier restore replaced is not copied. It stays with the source's retained data and is deleted with it, and
+the restore can no longer be undone, as [backups.md](backups.md#accepting-and-undoing) defines.
+
 ## Failure and recovery
 
 | When it fails | What the record and instances show | What the source can do |

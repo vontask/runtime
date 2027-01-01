@@ -11,9 +11,9 @@ import {
     backupSummaryQuery,
     importSourcesQuery,
     instancesQuery,
-    restoresQuery,
 } from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {RestoreSection} from "@/features/backups/restore-section";
 import {formatBytes} from "@/features/configuration/layers";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
@@ -25,7 +25,6 @@ import {Page, Section} from "@/ui/page";
 
 type Backup = Schema<"Backup">;
 type Policy = Schema<"BackupPolicy">;
-type Restore = Schema<"BackupRestore">;
 type ImportPanel = Schema<"BackupImport">["panel"];
 
 const STATE_FILTERS = [
@@ -102,7 +101,6 @@ export function BackupsPage(): ReactElement {
     const backups = useQuery(backupsQuery(id, filter));
     const instances = useQuery(instancesQuery(id));
     const policies = useQuery(backupPoliciesQuery(id));
-    const restores = useQuery(restoresQuery(id));
     const batches = useQuery(backupBatchesQuery(id));
     const sources = useQuery({...importSourcesQuery(id), enabled: importing});
 
@@ -215,15 +213,6 @@ export function BackupsPage(): ReactElement {
 
             await refresh();
         },
-        onError: error => setActionError(error),
-    });
-
-    const acceptRestore = useMutation({
-        mutationFn: (restore: Restore) => settle(api.POST(
-            "/workspaces/{workspaceId}/restores/{restoreId}/accept",
-            {params: {path: {workspaceId: id, restoreId: restore.id}}},
-        )),
-        onSuccess: refresh,
         onError: error => setActionError(error),
     });
 
@@ -544,7 +533,8 @@ export function BackupsPage(): ReactElement {
                     >
                         <p className="text-ink-soft">
                             The instance is stopped, its data replaced with the verified archive, and its previous data
-                            is kept until you accept the restore.
+                            is kept. Accepting the restore starts its undo window. Once that window ends, the
+                            previous data is deleted.
                         </p>
                         {restoring.owner === "external" && restoring.externalChecksum === undefined && (
                             <>
@@ -607,46 +597,7 @@ export function BackupsPage(): ReactElement {
 
             <PolicySection policies={policies.data ?? []} loading={policies.isPending} error={policies.error} />
 
-            <Section title="Restores" note="The replaced data is kept until a restore is accepted.">
-                {restores.error !== null && (
-                    <Failure error={restores.error} subject="restores" retry={restores.refetch} />
-                )}
-                {restores.isPending && <Pending rows={2} />}
-                {restores.data !== undefined && restores.data.length === 0 && (
-                    <Empty title="No restores">Restore an available backup to see its progress here.</Empty>
-                )}
-                {restores.data !== undefined && restores.data.length > 0 && (
-                    <Ledger label="Restores" columns={["Instance", "State", "Started", "Finished", ""]}>
-                        {restores.data.map(restore => (
-                            <tr key={restore.id}>
-                                <Cell>{names.get(restore.instanceId) ?? restore.instanceId}</Cell>
-                                <Cell label="State">
-                                    <span className="font-medium">{restore.state}</span>
-                                    {restore.code !== undefined && (
-                                        <span className="block text-note text-ink-mute">{restore.code}</span>
-                                    )}
-                                </Cell>
-                                <Cell label="Started"><Moment at={restore.createdAt} /></Cell>
-                                <Cell label="Finished">
-                                    {restore.finishedAt === undefined ? "—" : <Moment at={restore.finishedAt} />}
-                                </Cell>
-                                <Cell>
-                                    {restore.state === "restored" && (
-                                        <Button
-                                            small
-                                            tone="primary"
-                                            busy={acceptRestore.isPending}
-                                            onClick={() => acceptRestore.mutate(restore)}
-                                        >
-                                            Accept
-                                        </Button>
-                                    )}
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Ledger>
-                )}
-            </Section>
+            <RestoreSection names={names} onError={setActionError} />
 
             <Section title="Batches" note="Fixed targets with a result for every instance.">
                 {batches.data !== undefined && batches.data.length > 0 && (

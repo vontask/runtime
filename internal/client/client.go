@@ -615,6 +615,8 @@ const (
 	BackupRestoreStateRestored  BackupRestoreState = "restored"
 	BackupRestoreStateRestoring BackupRestoreState = "restoring"
 	BackupRestoreStateStaging   BackupRestoreState = "staging"
+	BackupRestoreStateUndoing   BackupRestoreState = "undoing"
+	BackupRestoreStateUndone    BackupRestoreState = "undone"
 )
 
 // Valid indicates whether the value is a known member of the BackupRestoreState enum.
@@ -637,6 +639,10 @@ func (e BackupRestoreState) Valid() bool {
 	case BackupRestoreStateRestoring:
 		return true
 	case BackupRestoreStateStaging:
+		return true
+	case BackupRestoreStateUndoing:
+		return true
+	case BackupRestoreStateUndone:
 		return true
 	default:
 		return false
@@ -5298,20 +5304,41 @@ type BackupRestore struct {
 	ArchiveTransferID *openapi_types.UUID `json:"archiveTransferId,omitempty"`
 
 	// Author Who performed an action. The name is the one recorded at the time.
-	Author             Actor               `json:"author"`
-	BackupID           openapi_types.UUID  `json:"backupId"`
-	Code               *string             `json:"code,omitempty"`
-	CreatedAt          time.Time           `json:"createdAt"`
-	EnvironmentID      openapi_types.UUID  `json:"environmentId"`
-	FinishedAt         *time.Time          `json:"finishedAt,omitempty"`
-	ID                 openapi_types.UUID  `json:"id"`
-	InstanceID         openapi_types.UUID  `json:"instanceId"`
+	Author        Actor              `json:"author"`
+	BackupID      openapi_types.UUID `json:"backupId"`
+	Code          *string            `json:"code,omitempty"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	DataDeletedAt *time.Time         `json:"dataDeletedAt,omitempty"`
+
+	// DataDeleting Whether the deletion of that data has been queued.
+	DataDeleting bool `json:"dataDeleting"`
+
+	// DataKept Whether the machine may still hold data that the restore or its undo put aside.
+	DataKept      bool               `json:"dataKept"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	FinishedAt    *time.Time         `json:"finishedAt,omitempty"`
+	ID            openapi_types.UUID `json:"id"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+
+	// KeptUntil When that data is deleted. Absent while it is kept without a limit.
+	KeptUntil          *time.Time          `json:"keptUntil,omitempty"`
 	ManifestTransferID *openapi_types.UUID `json:"manifestTransferId,omitempty"`
 	OperationID        *openapi_types.UUID `json:"operationId,omitempty"`
 	Running            bool                `json:"running"`
 	State              BackupRestoreState  `json:"state"`
-	UpdatedAt          time.Time           `json:"updatedAt"`
-	WorkspaceID        openapi_types.UUID  `json:"workspaceId"`
+	UndoReason         *string             `json:"undoReason,omitempty"`
+
+	// UndoUntil When the undo window of an accepted restore ends. Absent before acceptance because the window has not begun.
+	UndoUntil *time.Time `json:"undoUntil,omitempty"`
+
+	// Undoable Whether the restore can be undone as far as its own record shows. The request also checks the instance and what has happened to it since.
+	Undoable bool       `json:"undoable"`
+	UndoneAt *time.Time `json:"undoneAt,omitempty"`
+
+	// UndoneBy Who asked for the undo.
+	UndoneBy    *string            `json:"undoneBy,omitempty"`
+	UpdatedAt   time.Time          `json:"updatedAt"`
+	WorkspaceID openapi_types.UUID `json:"workspaceId"`
 }
 
 // BackupRestoreState defines model for BackupRestore.State.
@@ -5329,6 +5356,12 @@ type BackupRestoreCreate struct {
 // BackupRestorePage defines model for BackupRestorePage.
 type BackupRestorePage struct {
 	Items []BackupRestore `json:"items"`
+}
+
+// BackupRestoreUndo defines model for BackupRestoreUndo.
+type BackupRestoreUndo struct {
+	// Reason Why the restore is undone. It is recorded in the audit log.
+	Reason string `json:"reason"`
 }
 
 // BackupSchedule defines model for BackupSchedule.
@@ -13840,6 +13873,9 @@ type CreateReleaseDeploymentJSONRequestBody = ReleaseDeploymentCreate
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
 
+// UndoRestoreJSONRequestBody defines body for UndoRestore for application/json ContentType.
+type UndoRestoreJSONRequestBody = BackupRestoreUndo
+
 // PutMovedDataRetentionJSONRequestBody defines body for PutMovedDataRetention for application/json ContentType.
 type PutMovedDataRetentionJSONRequestBody = MovedDataRetentionPut
 
@@ -17077,10 +17113,37 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/restores/{restoreId} (the `GetRestore` operationId).
 	GetRestore(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AcceptRestore Accept a restored instance and delete the data it replaced.
+	// AcceptRestore Accept a restored instance and begin the undo window of the data it replaced.
+	//
+	// Ends the review. The replaced data stays on the machine until `undoUntil`, when it is deleted. A restore that failed but still keeps data can be accepted as well.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/accept (the `AcceptRestore` operationId).
 	AcceptRestore(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteRestoreData Delete the data that a restore or its undo put aside before its window ends.
+	//
+	// Needs `backup.restore` at the instance, and cannot be undone. The instance keeps running. A completed restore has to be accepted first. `dataKept` stays true until the agent has deleted the data.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/restores/{restoreId}/data (the `DeleteRestoreData` operationId).
+	DeleteRestoreData(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UndoRestoreWithBody Put back the data that a restore replaced.
+	//
+	// Needs `backup.restore` at the instance. The application stops while the directories are exchanged. The data that the instance has now, including everything written since the restore, is kept on the machine until `keptUntil`. Files that belong to a release stay those of the current release. The undo fails with `undo_expired`, `undo_unavailable`, `restore_data_deleted`, `restore_moved`, `restore_superseded`, `instance_busy`, `instance_moving`, `instance_held`, or `agent_unsupported` when it would be unsafe.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/undo (the `UndoRestore` operationId).
+	UndoRestoreWithBody(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UndoRestore Put back the data that a restore replaced.
+	//
+	// Needs `backup.restore` at the instance. The application stops while the directories are exchanged. The data that the instance has now, including everything written since the restore, is kept on the machine until `keptUntil`. Files that belong to a release stay those of the current release. The undo fails with `undo_expired`, `undo_unavailable`, `restore_data_deleted`, `restore_moved`, `restore_superseded`, `instance_busy`, `instance_moving`, `instance_held`, or `agent_unsupported` when it would be unsafe.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/undo (the `UndoRestore` operationId).
+	UndoRestore(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, body UndoRestoreJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRetainedData List the data that removed instances and relocations left on their machines.
 	//
@@ -25279,11 +25342,68 @@ func (c *Client) GetRestore(ctx context.Context, workspaceID WorkspaceID, restor
 	return c.Client.Do(req)
 }
 
-// AcceptRestore Accept a restored instance and delete the data it replaced.
+// AcceptRestore Accept a restored instance and begin the undo window of the data it replaced.
+//
+// Ends the review. The replaced data stays on the machine until `undoUntil`, when it is deleted. A restore that failed but still keeps data can be accepted as well.
 //
 // Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/accept (the `AcceptRestore` operationId).
 func (c *Client) AcceptRestore(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAcceptRestoreRequest(c.Server, workspaceID, restoreID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteRestoreData Delete the data that a restore or its undo put aside before its window ends.
+//
+// Needs `backup.restore` at the instance, and cannot be undone. The instance keeps running. A completed restore has to be accepted first. `dataKept` stays true until the agent has deleted the data.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/restores/{restoreId}/data (the `DeleteRestoreData` operationId).
+func (c *Client) DeleteRestoreData(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteRestoreDataRequest(c.Server, workspaceID, restoreID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UndoRestoreWithBody Put back the data that a restore replaced.
+//
+// Needs `backup.restore` at the instance. The application stops while the directories are exchanged. The data that the instance has now, including everything written since the restore, is kept on the machine until `keptUntil`. Files that belong to a release stay those of the current release. The undo fails with `undo_expired`, `undo_unavailable`, `restore_data_deleted`, `restore_moved`, `restore_superseded`, `instance_busy`, `instance_moving`, `instance_held`, or `agent_unsupported` when it would be unsafe.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/undo (the `UndoRestore` operationId).
+func (c *Client) UndoRestoreWithBody(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUndoRestoreRequestWithBody(c.Server, workspaceID, restoreID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UndoRestore Put back the data that a restore replaced.
+//
+// Needs `backup.restore` at the instance. The application stops while the directories are exchanged. The data that the instance has now, including everything written since the restore, is kept on the machine until `keptUntil`. Files that belong to a release stay those of the current release. The undo fails with `undo_expired`, `undo_unavailable`, `restore_data_deleted`, `restore_moved`, `restore_superseded`, `instance_busy`, `instance_moving`, `instance_held`, or `agent_unsupported` when it would be unsafe.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/undo (the `UndoRestore` operationId).
+func (c *Client) UndoRestore(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, body UndoRestoreJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUndoRestoreRequest(c.Server, workspaceID, restoreID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -45697,6 +45817,101 @@ func NewAcceptRestoreRequest(server string, workspaceID WorkspaceID, restoreID o
 	return req, nil
 }
 
+// NewDeleteRestoreDataRequest constructs an http.Request for the DeleteRestoreData method
+func NewDeleteRestoreDataRequest(server string, workspaceID WorkspaceID, restoreID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "restoreId", restoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/restores/" + pathParam1 + "/data"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUndoRestoreRequest calls the generic UndoRestore builder with application/json body
+func NewUndoRestoreRequest(server string, workspaceID WorkspaceID, restoreID openapi_types.UUID, body UndoRestoreJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUndoRestoreRequestWithBody(server, workspaceID, restoreID, "application/json", bodyReader)
+}
+
+// NewUndoRestoreRequestWithBody constructs an http.Request for the UndoRestore method, with any body, and a specified content type
+func NewUndoRestoreRequestWithBody(server string, workspaceID WorkspaceID, restoreID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "restoreId", restoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/restores/" + pathParam1 + "/undo"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListRetainedDataRequest constructs an http.Request for the ListRetainedData method
 func NewListRetainedDataRequest(server string, workspaceID WorkspaceID, params *ListRetainedDataParams) (*http.Request, error) {
 	var err error
@@ -55204,12 +55419,41 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/restores/{restoreId} (the `GetRestore` operationId).
 	GetRestoreWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetRestoreResponse, error)
 
-	// AcceptRestoreWithResponse Accept a restored instance and delete the data it replaced.
+	// AcceptRestoreWithResponse Accept a restored instance and begin the undo window of the data it replaced.
+	//
+	// Ends the review. The replaced data stays on the machine until `undoUntil`, when it is deleted. A restore that failed but still keeps data can be accepted as well.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/accept (the `AcceptRestore` operationId).
 	AcceptRestoreWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*AcceptRestoreResponse, error)
+
+	// DeleteRestoreDataWithResponse Delete the data that a restore or its undo put aside before its window ends.
+	//
+	// Needs `backup.restore` at the instance, and cannot be undone. The instance keeps running. A completed restore has to be accepted first. `dataKept` stays true until the agent has deleted the data.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/restores/{restoreId}/data (the `DeleteRestoreData` operationId).
+	DeleteRestoreDataWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteRestoreDataResponse, error)
+
+	// UndoRestoreWithBodyWithResponse Put back the data that a restore replaced.
+	//
+	// Needs `backup.restore` at the instance. The application stops while the directories are exchanged. The data that the instance has now, including everything written since the restore, is kept on the machine until `keptUntil`. Files that belong to a release stay those of the current release. The undo fails with `undo_expired`, `undo_unavailable`, `restore_data_deleted`, `restore_moved`, `restore_superseded`, `instance_busy`, `instance_moving`, `instance_held`, or `agent_unsupported` when it would be unsafe.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/undo (the `UndoRestore` operationId).
+	UndoRestoreWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UndoRestoreResponse, error)
+
+	// UndoRestoreWithResponse Put back the data that a restore replaced.
+	//
+	// Needs `backup.restore` at the instance. The application stops while the directories are exchanged. The data that the instance has now, including everything written since the restore, is kept on the machine until `keptUntil`. Files that belong to a release stay those of the current release. The undo fails with `undo_expired`, `undo_unavailable`, `restore_data_deleted`, `restore_moved`, `restore_superseded`, `instance_busy`, `instance_moving`, `instance_held`, or `agent_unsupported` when it would be unsafe.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/undo (the `UndoRestore` operationId).
+	UndoRestoreWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, body UndoRestoreJSONRequestBody, reqEditors ...RequestEditorFn) (*UndoRestoreResponse, error)
 
 	// ListRetainedDataWithResponse List the data that removed instances and relocations left on their machines.
 	//
@@ -70707,6 +70951,102 @@ func (r AcceptRestoreResponse) ContentType() string {
 	return ""
 }
 
+type DeleteRestoreDataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *BackupRestore
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r DeleteRestoreDataResponse) GetJSON202() *BackupRestore {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteRestoreDataResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteRestoreDataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteRestoreDataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteRestoreDataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteRestoreDataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UndoRestoreResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *BackupRestore
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r UndoRestoreResponse) GetJSON202() *BackupRestore {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UndoRestoreResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UndoRestoreResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UndoRestoreResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UndoRestoreResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UndoRestoreResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListRetainedDataResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -81415,7 +81755,9 @@ func (c *ClientWithResponses) GetRestoreWithResponse(ctx context.Context, worksp
 	return ParseGetRestoreResponse(rsp)
 }
 
-// AcceptRestoreWithResponse Accept a restored instance and delete the data it replaced.
+// AcceptRestoreWithResponse Accept a restored instance and begin the undo window of the data it replaced.
+//
+// Ends the review. The replaced data stays on the machine until `undoUntil`, when it is deleted. A restore that failed but still keeps data can be accepted as well.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -81426,6 +81768,51 @@ func (c *ClientWithResponses) AcceptRestoreWithResponse(ctx context.Context, wor
 		return nil, err
 	}
 	return ParseAcceptRestoreResponse(rsp)
+}
+
+// DeleteRestoreDataWithResponse Delete the data that a restore or its undo put aside before its window ends.
+//
+// Needs `backup.restore` at the instance, and cannot be undone. The instance keeps running. A completed restore has to be accepted first. `dataKept` stays true until the agent has deleted the data.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/restores/{restoreId}/data (the `DeleteRestoreData` operationId).
+func (c *ClientWithResponses) DeleteRestoreDataWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteRestoreDataResponse, error) {
+	rsp, err := c.DeleteRestoreData(ctx, workspaceID, restoreID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteRestoreDataResponse(rsp)
+}
+
+// UndoRestoreWithBodyWithResponse Put back the data that a restore replaced.
+//
+// Needs `backup.restore` at the instance. The application stops while the directories are exchanged. The data that the instance has now, including everything written since the restore, is kept on the machine until `keptUntil`. Files that belong to a release stay those of the current release. The undo fails with `undo_expired`, `undo_unavailable`, `restore_data_deleted`, `restore_moved`, `restore_superseded`, `instance_busy`, `instance_moving`, `instance_held`, or `agent_unsupported` when it would be unsafe.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/undo (the `UndoRestore` operationId).
+func (c *ClientWithResponses) UndoRestoreWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UndoRestoreResponse, error) {
+	rsp, err := c.UndoRestoreWithBody(ctx, workspaceID, restoreID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUndoRestoreResponse(rsp)
+}
+
+// UndoRestoreWithResponse Put back the data that a restore replaced.
+//
+// Needs `backup.restore` at the instance. The application stops while the directories are exchanged. The data that the instance has now, including everything written since the restore, is kept on the machine until `keptUntil`. Files that belong to a release stay those of the current release. The undo fails with `undo_expired`, `undo_unavailable`, `restore_data_deleted`, `restore_moved`, `restore_superseded`, `instance_busy`, `instance_moving`, `instance_held`, or `agent_unsupported` when it would be unsafe.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/undo (the `UndoRestore` operationId).
+func (c *ClientWithResponses) UndoRestoreWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, body UndoRestoreJSONRequestBody, reqEditors ...RequestEditorFn) (*UndoRestoreResponse, error) {
+	rsp, err := c.UndoRestore(ctx, workspaceID, restoreID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUndoRestoreResponse(rsp)
 }
 
 // ListRetainedDataWithResponse List the data that removed instances and relocations left on their machines.
@@ -93331,6 +93718,72 @@ func ParseAcceptRestoreResponse(rsp *http.Response) (*AcceptRestoreResponse, err
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteRestoreDataResponse parses an HTTP response from a DeleteRestoreDataWithResponse call
+func ParseDeleteRestoreDataResponse(rsp *http.Response) (*DeleteRestoreDataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteRestoreDataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest BackupRestore
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUndoRestoreResponse parses an HTTP response from a UndoRestoreWithResponse call
+func ParseUndoRestoreResponse(rsp *http.Response) (*UndoRestoreResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UndoRestoreResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest BackupRestore
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

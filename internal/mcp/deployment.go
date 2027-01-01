@@ -144,7 +144,7 @@ func (link *bridge) follow(ctx context.Context, request *sdk.CallToolRequest, in
 			}
 
 			if input.Kind == "restore" && state == "restored" {
-				result.Next = "Restore replaced the data. Accept it with manage_backup action accept to remove the replaced data."
+				result.Next = reviewing
 			}
 
 			return result, nil

@@ -99,11 +99,17 @@ var backupExemptions = view[client.BackupExemption]{
 }
 
 var backupRestores = view[client.BackupRestore]{
-	titles: []string{"ID", "BACKUP", "INSTANCE", "STATE", "CODE", "CREATED"},
+	titles: []string{"ID", "BACKUP", "INSTANCE", "STATE", "CODE", "CREATED", "DATA KEPT", "UNDO UNTIL"},
 	row: func(item client.BackupRestore) []string {
+		deadline := ""
+
+		if item.UndoUntil != nil {
+			deadline = moment(*item.UndoUntil)
+		}
+
 		return []string{
 			item.ID.String(), item.BackupID.String(), item.InstanceID.String(), string(item.State),
-			optional(item.Code), moment(item.CreatedAt),
+			optional(item.Code), moment(item.CreatedAt), fmt.Sprint(item.DataKept), deadline,
 		}
 	},
 	name: func(item client.BackupRestore) string { return item.ID.String() },
@@ -134,7 +140,8 @@ func (cli *console) backups() *cobra.Command {
 		cli.backupList(), cli.backupShow(), cli.backupCreate(), cli.backupDelete(),
 		cli.backupProtectCommand(true), cli.backupProtectCommand(false), cli.backupRestore(),
 		cli.backupImport(), cli.backupHandover(),
-		cli.backupRestores(), cli.backupRestoreStatus(), cli.backupAccept(), cli.backupSummary(),
+		cli.backupRestores(), cli.backupRestoreStatus(), cli.backupAccept(), cli.backupUndo(),
+		cli.backupDiscard(), cli.backupSummary(),
 		cli.backupPoliciesGroup(), cli.backupBatchesGroup(),
 	)
 }
@@ -557,7 +564,7 @@ func (cli *console) backupRestoreStatus() *cobra.Command {
 }
 
 func (cli *console) backupAccept() *cobra.Command {
-	return shown(cli, "accept <restore>", "Accept a restored instance and delete the data it replaced.", 1, backupRestores,
+	return shown(cli, "accept <restore>", "Accept a restored instance and start its undo window.", 1, backupRestores,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			id, err := identifier(arguments[0])
 
@@ -573,6 +580,68 @@ func (cli *console) backupAccept() *cobra.Command {
 
 			return api.AcceptRestore(ctx, space, id)
 		})
+}
+
+func (cli *console) backupUndo() *cobra.Command {
+	var reason string
+
+	command := shown(cli, "undo <restore>", "Put back the data that a restore replaced.", 1, backupRestores,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			id, err := identifier(arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.UndoRestore(ctx, space, id, client.BackupRestoreUndo{Reason: reason})
+		})
+
+	command.Long = "Put back the data that a restore replaced, before or after the restore was accepted.\n\n" +
+		"The instance stops, and its current data is put aside. Runtime keeps that data for the length\n" +
+		"of the undo window and then deletes it."
+
+	command.Flags().StringVar(&reason, "reason", "", "why the restore is undone, for the audit log")
+
+	if err := command.MarkFlagRequired("reason"); err != nil {
+		panic(err)
+	}
+
+	return command
+}
+
+func (cli *console) backupDiscard() *cobra.Command {
+	var confirmed bool
+
+	command := shown(cli, "delete-replaced <restore>", "Delete the data a restore or its undo put aside.", 1, backupRestores,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			if !confirmed {
+				return nil, usage("This deletes the only copy of the data that was put aside. Repeat the command with --confirm.")
+			}
+
+			id, err := identifier(arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.DeleteRestoreData(ctx, space, id)
+		})
+
+	command.Flags().BoolVar(&confirmed, "confirm", false, "confirm that the data cannot be recovered afterwards")
+
+	return command
 }
 
 func (cli *console) backupSummary() *cobra.Command {

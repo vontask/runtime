@@ -4,14 +4,19 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/protocol"
 )
+
+// Permits decides whether the author of a restore operation may still change the instance.
+type Permits func(ctx context.Context, tx pgx.Tx, operation uuid.UUID) (protocol.Permit, error)
 
 // QueueRestore records a restore operation for one instance. The caller has already checked backup.restore and holds
 // the transaction. The instance is not stopped here; the agent stops it only after the archive is staged and verified.
@@ -70,6 +75,10 @@ func (handler *Handler) QueueRestore(
 		return uuid.Nil, fault.Conflict("instance_held", holdMessage)
 	}
 
+	if !payload.Accept && !slices.Contains(found.abilities, string(protocol.CapabilityRestoreUndo)) {
+		return uuid.Nil, restoreUnsupported()
+	}
+
 	id, err := uuid.NewV7()
 
 	if err != nil {
@@ -99,4 +108,26 @@ func (handler *Handler) QueueRestore(
 	}
 
 	return created, nil
+}
+
+// CheckRestore refuses a restore on an agent that would finish it even after its author lost the right to it, and that
+// could not undo it.
+func CheckRestore(ctx context.Context, source database.Source, workspace uuid.UUID, instance uuid.UUID) error {
+	found, err := findSubject(ctx, source, workspace, instance)
+
+	if err != nil {
+		return err
+	}
+
+	if !slices.Contains(found.abilities, string(protocol.CapabilityRestoreUndo)) {
+		return restoreUnsupported()
+	}
+
+	return nil
+}
+
+func restoreUnsupported() error {
+	return fault.Unprocessable(
+		"agent_unsupported", "The instance's agent is too old to restore data safely. Update it first.",
+	)
 }

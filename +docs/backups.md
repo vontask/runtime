@@ -12,7 +12,7 @@ requires.
 - [Content](#content) - **Mandatory:** What is archived, what is left out, and what the list records.
 - [Creating a backup](#creating-a-backup) - **Mandatory:** Transfers, running and stopped, verification, and failure.
 - [Scheduled backups](#scheduled-backups) - **Mandatory:** Policy schedules, occurrences, missed runs, overlap, and previews.
-- [Restoring](#restoring) - **Mandatory:** Staging, stopping, swapping, acceptance, and recovery.
+- [Restoring](#restoring) - **Mandatory:** Staging, authority, swapping, acceptance, undo, and recovery.
 - [Retention and protection](#retention-and-protection) - **Mandatory:** What may be deleted and what never is.
 - [Storage profiles](#storage-profiles) - **Mandatory:** The `backups` purpose and local storage.
 - [Fleet management](#fleet-management) - **Mandatory:** Workspace, group, instance, policies, exemptions, and bulk work.
@@ -34,7 +34,7 @@ requires.
   digests, storage location, selected volumes, whether it was taken from a running application, and whether it is
   protected. External backups have `owner: external` and are never selected by retention.
 - **Restore.** One request to put a backup on an instance. It records the backup, target instance, staged transfers, the
-  restore operation, state, and acceptance. Replaced data stays on the machine until the restore is accepted.
+  restore operation, state, acceptance, and undo. Replaced data stays on the machine until the undo window has ended.
 - **Backup batch.** A bulk backup or restore with targets fixed when the batch is created. Every target gets one item
   with its own state and result.
 
@@ -199,22 +199,98 @@ volume names, so the agent can check that a selection is present in the list. Th
 Volumes that the list does not declare, including every volume during a live-only backup restore, are left exactly as
 they are. A volume created, removed from the workload, taken over, or changed after the backup is treated as the target's
 current volume of that name when the list declares it and is replaced by the restored version; its previous contents are
-kept in the replaced directory until acceptance. Restore itself never performs a volume takeover or removal.
+kept in the replaced directory like the live data. Restore itself never performs a volume takeover or removal.
 
 The application is started again only if it was running before and the operation was queued with that intent, and only
-after all swaps. While the restore is unaccepted, the journal records the swap plan. A failure during extraction or before
-the journal removes only staging and the staged archive and list, leaving live data and volumes untouched. A failed swap
-rolls back through the journal and removes the recovered staging; an interrupted swap is resumed from the journal without
-extracting again, and a completion marker prevents a second swap. Until the restore is accepted through
-`POST /restores/{restoreId}/accept`, the replaced live directory and replaced volume directories stay on the machine.
-Accepting deletes them, the completion marker, the journal, any leftover staging for that restore, and the staged archive
-and list. If the machine lacks space while staging, the restore fails before anything is replaced; the failure is
-reported as `archive_invalid` when the archive write fails.
+after all swaps. The journal records the swap plan until the restore has been carried out. A failure during extraction or
+before the journal removes only staging and the staged archive and list, leaving live data and volumes untouched. A failed
+swap rolls back through the journal and removes the recovered staging. An interrupted swap is resumed from the journal
+without extracting again, and a completion marker prevents a second swap. The marker lists what the restore put aside and
+which of its files the release owned, and remains for as long as that data does. If the machine lacks space while
+staging, the restore fails before anything is replaced; the failure is reported as `archive_invalid` when the archive
+write fails.
 
 A restore that fails after its swap began puts the original data back and starts an application that was running. If a
 deployment created the live directory again meanwhile, the original stays in its replaced directory instead of
-overwriting it. A failed restore can be accepted as well, which removes what it left on the machine; the agent refuses
-with `restore_unfinished` while the journal still describes an unfinished swap.
+overwriting it. Accepting a failed restore that left data on the machine starts the undo window of that data. The agent
+refuses to delete or undo with `restore_unfinished` while a journal still describes an unfinished swap.
+
+### Authority at the swap
+
+Preparing a restore can take hours, so the author's rights are checked once more immediately before step 5, the first
+that the instance would notice. The agent asks for a permit in the renewal of its lease, and the server answers in the
+transaction that extends the lease:
+
+- The author's token must be usable, and the author must hold `backup.restore` at the instance and `backup.read` at the
+  backup. Otherwise the operation fails with `forbidden`, which is audited as `denied`.
+- A hold or a move that began meanwhile fails the operation with `instance_held` or `instance_moving`.
+- After a refusal the agent deletes staging and the staged archive and list. The instance keeps its data and keeps
+  running. If an earlier attempt had already stopped it, the agent starts it again.
+- Without an answer nothing is stopped or swapped. The agent asks until its lease ends and then gives the attempt up.
+  The staged files remain for the next attempt, which asks again.
+- After a permit the swap finishes or rolls back whatever happens to the author's rights. Recovery after a restart
+  completes a journal without asking, because stopping halfway would be worse than either result.
+
+The same check guards undoing a restore and deleting its replaced data, where only `backup.restore` is needed. Deletion at
+the end of the undo window belongs to the system and has no author to check. A batch creates ordinary restores and is
+therefore covered. Workflows have no restore step. An agent that cannot ask lacks the capability `restore_undo`, and the
+server refuses its restores with `agent_unsupported`. Restores that were already queued for it wait for its update.
+
+### Accepting and undoing
+
+Until a restore is accepted, the data it replaced stays on the machine without a limit. `POST
+/restores/{restoreId}/accept` ends the review and starts the undo window, which is 7 days unless the server sets
+`RUNTIME_RESTORE_RETENTION` to another time between `1h` and `8760h`. `undoUntil` shows the end of the window. It is fixed
+at acceptance, so a changed setting affects only later ones.
+
+`POST /restores/{restoreId}/undo` puts the replaced data back, both before acceptance and within the window. It needs a
+reason of 1 to 500 characters for the audit log. The undo is an operation of its own: the restore is `undoing` until it
+has ended and then `undone`. The agent asks for a permit, stops the application, writes a journal, exchanges the live
+directory and every restored volume by renames, and starts the application again if it should run. Recovery completes an
+interrupted exchange, and a failed one is rolled back, which returns the restore to its earlier state with a `code`.
+
+**Nothing written since the restore is destroyed.** The undo puts that data aside in the same places and the restore
+reports `dataKept` and `keptUntil` for a full window from the undo. Runtime does not put it back: an undone restore cannot
+be undone again. An operator can still copy it on the machine.
+
+**Files of a release stay those of the current release.** A deployment after the restore is no obstacle. Before the
+exchange, the agent replaces the release-owned files in the kept data with those of the live directory, so the instance
+runs the release that Runtime believes it runs. Only data that no release owns returns to its earlier state.
+
+Undo is refused when the exchange could be wrong:
+
+| Code | Reason |
+| --- | --- |
+| `restore_not_ready` | The restore has not finished, or never replaced anything |
+| `restore_undoing`, `restore_undone` | It is being undone, or has been |
+| `restore_data_deleted` | The replaced data has been deleted, or its deletion has been requested |
+| `undo_expired` | The undo window has ended |
+| `undo_unavailable` | The restore was carried out before Runtime could undo one |
+| `restore_moved` | The instance has moved to another machine since |
+| `restore_superseded` | A later restore that still applies, a reinstall, a volume takeover from or to the instance, or a deployment that ran an installation or upgrade procedure changed the data |
+| `instance_held`, `instance_moving`, `instance_removing`, `instance_busy` | A hold, a move, the removal, or another operation |
+| `agent_unsupported` | The agent lacks `restore_undo` |
+
+A procedure counts because it may have converted data that the current release cannot read in its earlier form. An
+application that converts its own data when it starts cannot be recognised, which the operator has to consider. Later
+restores are undone in reverse order.
+
+### Deleting replaced data
+
+At the end of the window the server queues an operation that deletes the data, with the completion marker and any leftover
+staging. `DELETE /restores/{restoreId}/data` requests the same earlier, for an accepted, undone, or failed restore. An
+unaccepted one answers `restore_not_ready`, since its only way back would disappear during the review.
+
+- The marker is deleted first, so an interrupted deletion can never be taken for data that could be put back. Repeating a
+  deletion succeeds.
+- `dataDeleting` is true from the request until the agent has confirmed the deletion, and `dataDeletedAt` records it. A
+  machine that is away deletes the data once it returns.
+- A hold, a move, or another operation postpones the deletion. The server tries again five minutes later.
+- Undo and deletion lock the same rows. Whichever comes second is refused, also on another server.
+
+Removing an instance deletes its replaced data with the rest. After a relocation the data stays with the former copy and
+is deleted together with it; the restore then reports `dataKept: false`. Until it is deleted, replaced data counts
+towards `backup_bytes` with the size of the restored archive and list, as the size of the directories is not measured.
 
 A restore and a relocation exclude each other until the relocation has switched: the one that comes second is refused
 with `instance_moving` or `instance_busy`. A backup that makes no progress for 24 hours fails with `backup_stalled`.
@@ -303,6 +379,7 @@ list or batch response records the resolved sets at the moment of the request, a
 | Create a backup, create a batch of backups | `backup.create` for each instance |
 | Import or refresh a panel backup | `backup.create` for the instance that receives the record |
 | Restore a backup, accept a restore | `backup.restore` at the target instance, and `backup.read` at the backup |
+| Undo a restore, delete the data it replaced | `backup.restore` at the instance |
 | Delete or unprotect a backup, delete an external record, hand over an external backup | `backup.delete` |
 | Protect a backup | `backup.delete` |
 | Create, change, or delete a policy or exemption, preview a policy | `schedule.manage` at the policy target, and `backup.read` there |
@@ -319,7 +396,9 @@ Audit actions: `backup.policy_created`, `backup.policy_updated`, `backup.policy_
 `backup.schedule_skipped`, `backup.schedule_failed`, `backup.created`, `backup.completed`, `backup.failed`,
 `backup.deleted`, `backup.imported`, `backup.handed_over`, `backup.protected`, `backup.unprotected`,
 `backup.restore_requested`, `backup.restore_staged`,
-`backup.restoring`, `backup.restored`, `backup.restore_failed`, `backup.restore_accepted`,
+`backup.restoring`, `backup.restored`, `backup.restore_failed`, `backup.restore_accepted`, `backup.restore_undo_requested`,
+`backup.restore_undone`, `backup.restore_undo_failed`, `backup.restore_deletion_requested`,
+`backup.restore_data_deleted`, `backup.restore_deletion_failed`,
 `backup.batch_created`, `backup.batch_retried`, `backup.batch_finished`, `backup.policy_previewed`. Failed and denied
 actions carry their code and never carry file contents or credentials. Events of the workspace announce state changes: `backup.changed`, `backup.restore_changed`.
 
@@ -341,19 +420,24 @@ Everything is below `/api/v1/workspaces/{workspaceId}`.
 | `POST /backups/{backupId}/protect` | Set or clear protection |
 | `POST /backups/{backupId}/restore` | Restore to the same or another instance |
 | `GET /restores`, `GET /restores/{restoreId}`, `POST /restores/{restoreId}/accept` | Restore records and acceptance |
+| `POST /restores/{restoreId}/undo` | Put the replaced data back |
+| `DELETE /restores/{restoreId}/data` | Delete the data that a restore or its undo put aside |
 | `GET /backup-batches`, `GET /backup-batches/{batchId}`, `POST /backup-batches/{batchId}/retry` | Bulk work and retries |
 | `POST /backups/imports` | Import or refresh an external panel backup by reference |
 | `POST /backups/{backupId}/handover` | Copy an external panel backup into Runtime backup storage |
 
 On the command line: `runtime backup policies ...` including `runtime backup policies schedule get|set|delete|next`,
-`runtime backup list|show|create|delete|protect|restore|import|handover|restores|accept`, and `runtime backup batch ...`.
+`runtime backup list|show|create|delete|protect|restore|import|handover|restores|accept|undo`,
+`runtime backup delete-replaced`, and `runtime backup batch ...`.
 `runtime backup create` accepts `--volume` repeatedly; leaving it empty includes every owned volume. Backup creation
 requests accept `volumes`, and a backup record reports the selection as `volumes`. `backup import` takes the instance,
 panel, panel backup and server identifiers, recorded name, size, checksum and completion time, and the import profile and
 archive key. `backup restore --confirm-unverified` confirms an external archive whose panel recorded no checksum. The
 dashboard has a Backups area and instance, group, and workspace views using the same records, including a policy's
 schedule and next run, the volume field when creating a backup, the selected volumes on a backup, and import and handover
-controls. The dashboard never sends one request per instance to imitate a batch.
+controls. Restores show what is kept and until when, with undo and early deletion behind a confirmation. In MCP,
+`manage_backup` has the actions `undo` and `delete-replaced`. The dashboard never sends one request per instance to
+imitate a batch.
 
 ## Panel backups
 
@@ -402,5 +486,7 @@ handed over, only its panel metadata is refreshed and Runtime ownership is kept.
   created for the files they contain.
 - `running` is known from how the archive was taken. The byte count shown during creation comes from the transfer record;
   a total of zero means nothing has been verified yet and is never presented as an empty backup.
+- Undo restores files and volumes. It does not reach datastores, and it does not reverse what the application did
+  elsewhere.
 - Storage used sums verified archive and list sizes. Unknown size, unavailable storage, and instances without a visible
   backup are reported separately by the summary rather than as zero.

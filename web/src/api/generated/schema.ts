@@ -6377,9 +6377,58 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Accept a restored instance and delete the data it replaced. */
+        /**
+         * Accept a restored instance and begin the undo window of the data it replaced.
+         * @description Ends the review. The replaced data stays on the machine until `undoUntil`, when it is deleted. A restore that failed but still keeps data can be accepted as well.
+         */
         post: operations["acceptRestore"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/restores/{restoreId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put back the data that a restore replaced.
+         * @description Needs `backup.restore` at the instance. The application stops while the directories are exchanged. The data that the instance has now, including everything written since the restore, is kept on the machine until `keptUntil`. Files that belong to a release stay those of the current release. The undo fails with `undo_expired`, `undo_unavailable`, `restore_data_deleted`, `restore_moved`, `restore_superseded`, `instance_busy`, `instance_moving`, `instance_held`, or `agent_unsupported` when it would be unsafe.
+         */
+        post: operations["undoRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/restores/{restoreId}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the data that a restore or its undo put aside before its window ends.
+         * @description Needs `backup.restore` at the instance, and cannot be undone. The instance keeps running. A completed restore has to be accepted first. `dataKept` stays true until the agent has deleted the data.
+         */
+        delete: operations["deleteRestoreData"];
         options?: never;
         head?: never;
         patch?: never;
@@ -13241,7 +13290,7 @@ export interface components {
             /** Format: uuid */
             operationId?: string;
             /** @enum {string} */
-            state: "staging" | "manifest" | "queued" | "restoring" | "restored" | "accepting" | "accepted" | "failed" | "cancelled";
+            state: "staging" | "manifest" | "queued" | "restoring" | "restored" | "accepting" | "accepted" | "undoing" | "undone" | "failed" | "cancelled";
             code?: string;
             running: boolean;
             author: components["schemas"]["Actor"];
@@ -13254,6 +13303,33 @@ export interface components {
             /** Format: date-time */
             acceptedAt?: string;
             acceptedBy?: string;
+            /** @description Whether the restore can be undone as far as its own record shows. The request also checks the instance and what has happened to it since. */
+            undoable: boolean;
+            /**
+             * Format: date-time
+             * @description When the undo window of an accepted restore ends. Absent before acceptance because the window has not begun.
+             */
+            undoUntil?: string;
+            /** Format: date-time */
+            undoneAt?: string;
+            /** @description Who asked for the undo. */
+            undoneBy?: string;
+            undoReason?: string;
+            /** @description Whether the machine may still hold data that the restore or its undo put aside. */
+            dataKept: boolean;
+            /**
+             * Format: date-time
+             * @description When that data is deleted. Absent while it is kept without a limit.
+             */
+            keptUntil?: string;
+            /** @description Whether the deletion of that data has been queued. */
+            dataDeleting: boolean;
+            /** Format: date-time */
+            dataDeletedAt?: string;
+        };
+        BackupRestoreUndo: {
+            /** @description Why the restore is undone. It is recorded in the audit log. */
+            reason: string;
         };
         BackupRestorePage: {
             items: components["schemas"]["BackupRestore"][];
@@ -23856,6 +23932,58 @@ export interface operations {
         responses: {
             /** @description Restore */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    undoRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRestoreUndo"];
+            };
+        };
+        responses: {
+            /** @description The undo was queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteRestoreData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deletion was queued */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

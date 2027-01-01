@@ -363,14 +363,18 @@ func TestBackupRestoreAndProtection(t *testing.T) {
 	accepted := controltest.Expect[generated.BackupRestore](t, s.root, 200, "POST",
 		s.prefix+"/restores/"+restore.ID.String()+"/accept", nil)
 
-	if accepted.State != generated.BackupRestoreStateAccepting && accepted.State != generated.BackupRestoreStateAccepted {
+	if accepted.State != generated.BackupRestoreStateAccepted {
 		t.Fatalf("accept returned %s", accepted.State)
 	}
 
-	s.waitRestore(restore.ID, generated.BackupRestoreStateAccepted)
+	if _, err := os.Stat(replaced); err != nil {
+		t.Fatalf("replaced data was not kept after acceptance: %v", err)
+	}
+
+	s.deleteData(restore.ID)
 
 	if _, err := os.Stat(replaced); !os.IsNotExist(err) {
-		t.Fatalf("replaced data still exists after acceptance: %v", err)
+		t.Fatalf("replaced data still exists after its deletion: %v", err)
 	}
 
 	// Unprotected backups can be deleted.

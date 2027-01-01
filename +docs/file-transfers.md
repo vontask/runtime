@@ -599,7 +599,7 @@ was read is marked in the list, and the backup is shown as taken from a running 
 
 A restore first downloads the archive, verifies its digest, and unpacks it beside the data within the limits for
 archives. Only a complete and verified tree replaces the data, while the instance is stopped. The replaced data is kept
-until somebody accepts the restore. If the machine lacks the space to store the archive as well, it is unpacked while it
+until the restore's undo window has ended. If the machine lacks the space to store the archive as well, it is unpacked while it
 arrives, still without replacing anything before it has been verified.
 
 ### Backups of a panel

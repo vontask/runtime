@@ -158,7 +158,7 @@ func (agent *Agent) attend(ctx context.Context, item *instance, followers *sync.
 		err := agent.transcribe(ctx, teller, item, current.log)
 
 		if err == nil {
-			err = agent.conclude(ctx, provider, item.id, observed.Process, current.log)
+			err = agent.exhaust(ctx, provider, item.id, observed.Process, current.log)
 		}
 
 		if err != nil && ctx.Err() == nil {
@@ -175,9 +175,9 @@ func (agent *Agent) attend(ctx context.Context, item *instance, followers *sync.
 	})
 }
 
-// conclude notes that a process was heard to its end. An engine also ends the stream when it cannot read its own log
+// exhaust notes that a process was heard to its end. An engine also ends the stream when it cannot read its own log
 // any further. The process is still running then, and what it writes next must be followed as well.
-func (agent *Agent) conclude(
+func (agent *Agent) exhaust(
 	ctx context.Context,
 	provider Provider,
 	instance, process string,

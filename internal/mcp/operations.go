@@ -10,10 +10,11 @@ import (
 )
 
 type backupInput struct {
-	Action    string `json:"action" jsonschema:"create, restore, delete, protect, or accept"`
+	Action    string `json:"action" jsonschema:"create, restore, delete, protect, accept, undo, or delete-replaced"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 	Backup    string `json:"backup,omitempty" jsonschema:"backup ID"`
 	Restore   string `json:"restore,omitempty" jsonschema:"restore ID"`
+	Reason    string `json:"reason,omitempty" jsonschema:"why a restore is undone, for the audit log"`
 	Instance  string `json:"instance,omitempty" jsonschema:"instance ID"`
 	Label     string `json:"label,omitempty" jsonschema:"label for a new backup"`
 	Protected *bool  `json:"protected,omitempty" jsonschema:"whether protect sets or clears protection"`
@@ -32,10 +33,12 @@ type workflowInput struct {
 
 func (link *bridge) operations() {
 	register(link, "manage_backup",
-		"Create, restore, delete, protect or unprotect, or accept a backup restore. The server applies the backup "+
-			"permissions, policies, auditing, and governance.",
+		"Create, restore, delete, protect or unprotect, or accept a backup restore. Accepting keeps the "+
+			"replaced data until undoUntil. Undo puts it back and keeps the data it displaces; delete-replaced "+
+			"deletes what is kept, which cannot be reversed. The server applies the backup permissions, policies, "+
+			"auditing, and governance.",
 		replaces, choices[backupInput](map[string][]string{
-			"action": {"create", "restore", "delete", "protect", "accept"},
+			"action": {"create", "restore", "delete", "protect", "accept", "undo", "delete-replaced"},
 		}), bounded(link, link.backup))
 
 	register(link, "manage_workflow",
@@ -51,7 +54,7 @@ func finished(kind, state string) bool {
 	case "backup":
 		return slices.Contains([]string{"available", "failed"}, state)
 	case "restore":
-		return slices.Contains([]string{"restored", "accepted", "failed", "cancelled"}, state)
+		return slices.Contains([]string{"restored", "accepted", "undone", "failed", "cancelled"}, state)
 	case "workflowRun":
 		return slices.Contains([]string{"succeeded", "failed", "cancelled", "skipped"}, state)
 	default:
@@ -154,15 +157,16 @@ func (link *bridge) backup(ctx context.Context, input backupInput) (report, erro
 		}
 
 		result.Record, err = record(link.api.AcceptRestore(ctx, space, id))
-		result.Next = "Call follow with kind restore to see the acceptance finish."
 
-		if err != nil {
-			result.Next = ""
+		if err == nil {
+			result.Next = "The replaced data is kept until undoUntil. Action undo puts it back until then."
 		}
 
 		return result, err
+	case "undo", "delete-replaced":
+		return link.reverse(ctx, space, input)
 	default:
-		return result, invalid("The backup action is one of create, restore, delete, protect, or accept.")
+		return result, invalid("The backup action is one of create, restore, delete, protect, accept, undo, or delete-replaced.")
 	}
 }
 

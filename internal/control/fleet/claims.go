@@ -32,10 +32,11 @@ const (
 	liveOperation = `
 		(o.kind = 'deploy' AND EXISTS (SELECT 1 FROM deployments d WHERE d.id = o.deployment_id AND d.live))`
 
-	// sustainable holds unless operation o has to keep an application running and agent a would restart it. An
-	// instance without a release has nothing running.
+	// sustainable holds unless operation o has to keep an application running and agent a would restart it, or agent a
+	// does not know how to carry it out. An instance without a release has nothing running.
 	sustainable = `
 		(o.kind <> 'run-hooks' OR 'change_hooks' = ANY (a.capabilities)) AND
+		(o.kind <> 'restore' OR o.restore ->> 'accept' = 'true' OR 'restore_undo' = ANY (a.capabilities)) AND
 		('live' = ANY (a.capabilities) OR NOT ` + liveOperation + `
 			OR NOT EXISTS (SELECT 1 FROM instance_observations seen
 				WHERE seen.instance_id = o.instance_id AND seen.agent_id = o.agent_id AND seen.release_id IS NOT NULL))`

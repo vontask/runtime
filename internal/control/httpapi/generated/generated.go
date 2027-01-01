@@ -612,6 +612,8 @@ const (
 	BackupRestoreStateRestored  BackupRestoreState = "restored"
 	BackupRestoreStateRestoring BackupRestoreState = "restoring"
 	BackupRestoreStateStaging   BackupRestoreState = "staging"
+	BackupRestoreStateUndoing   BackupRestoreState = "undoing"
+	BackupRestoreStateUndone    BackupRestoreState = "undone"
 )
 
 // Valid indicates whether the value is a known member of the BackupRestoreState enum.
@@ -634,6 +636,10 @@ func (e BackupRestoreState) Valid() bool {
 	case BackupRestoreStateRestoring:
 		return true
 	case BackupRestoreStateStaging:
+		return true
+	case BackupRestoreStateUndoing:
+		return true
+	case BackupRestoreStateUndone:
 		return true
 	default:
 		return false
@@ -5295,20 +5301,41 @@ type BackupRestore struct {
 	ArchiveTransferID *openapi_types.UUID `json:"archiveTransferId,omitempty"`
 
 	// Author Who performed an action. The name is the one recorded at the time.
-	Author             Actor               `json:"author"`
-	BackupID           openapi_types.UUID  `json:"backupId"`
-	Code               *string             `json:"code,omitempty"`
-	CreatedAt          time.Time           `json:"createdAt"`
-	EnvironmentID      openapi_types.UUID  `json:"environmentId"`
-	FinishedAt         *time.Time          `json:"finishedAt,omitempty"`
-	ID                 openapi_types.UUID  `json:"id"`
-	InstanceID         openapi_types.UUID  `json:"instanceId"`
+	Author        Actor              `json:"author"`
+	BackupID      openapi_types.UUID `json:"backupId"`
+	Code          *string            `json:"code,omitempty"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	DataDeletedAt *time.Time         `json:"dataDeletedAt,omitempty"`
+
+	// DataDeleting Whether the deletion of that data has been queued.
+	DataDeleting bool `json:"dataDeleting"`
+
+	// DataKept Whether the machine may still hold data that the restore or its undo put aside.
+	DataKept      bool               `json:"dataKept"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	FinishedAt    *time.Time         `json:"finishedAt,omitempty"`
+	ID            openapi_types.UUID `json:"id"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+
+	// KeptUntil When that data is deleted. Absent while it is kept without a limit.
+	KeptUntil          *time.Time          `json:"keptUntil,omitempty"`
 	ManifestTransferID *openapi_types.UUID `json:"manifestTransferId,omitempty"`
 	OperationID        *openapi_types.UUID `json:"operationId,omitempty"`
 	Running            bool                `json:"running"`
 	State              BackupRestoreState  `json:"state"`
-	UpdatedAt          time.Time           `json:"updatedAt"`
-	WorkspaceID        openapi_types.UUID  `json:"workspaceId"`
+	UndoReason         *string             `json:"undoReason,omitempty"`
+
+	// UndoUntil When the undo window of an accepted restore ends. Absent before acceptance because the window has not begun.
+	UndoUntil *time.Time `json:"undoUntil,omitempty"`
+
+	// Undoable Whether the restore can be undone as far as its own record shows. The request also checks the instance and what has happened to it since.
+	Undoable bool       `json:"undoable"`
+	UndoneAt *time.Time `json:"undoneAt,omitempty"`
+
+	// UndoneBy Who asked for the undo.
+	UndoneBy    *string            `json:"undoneBy,omitempty"`
+	UpdatedAt   time.Time          `json:"updatedAt"`
+	WorkspaceID openapi_types.UUID `json:"workspaceId"`
 }
 
 // BackupRestoreState defines model for BackupRestore.State.
@@ -5326,6 +5353,12 @@ type BackupRestoreCreate struct {
 // BackupRestorePage defines model for BackupRestorePage.
 type BackupRestorePage struct {
 	Items []BackupRestore `json:"items"`
+}
+
+// BackupRestoreUndo defines model for BackupRestoreUndo.
+type BackupRestoreUndo struct {
+	// Reason Why the restore is undone. It is recorded in the audit log.
+	Reason string `json:"reason"`
 }
 
 // BackupSchedule defines model for BackupSchedule.
@@ -13837,6 +13870,9 @@ type CreateReleaseDeploymentJSONRequestBody = ReleaseDeploymentCreate
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
 
+// UndoRestoreJSONRequestBody defines body for UndoRestore for application/json ContentType.
+type UndoRestoreJSONRequestBody = BackupRestoreUndo
+
 // PutMovedDataRetentionJSONRequestBody defines body for PutMovedDataRetention for application/json ContentType.
 type PutMovedDataRetentionJSONRequestBody = MovedDataRetentionPut
 
@@ -14844,9 +14880,15 @@ type ServerInterface interface {
 	// GetRestore Read one restore.
 	// (GET /workspaces/{workspaceId}/restores/{restoreId})
 	GetRestore(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, restoreID openapi_types.UUID)
-	// AcceptRestore Accept a restored instance and delete the data it replaced.
+	// AcceptRestore Accept a restored instance and begin the undo window of the data it replaced.
 	// (POST /workspaces/{workspaceId}/restores/{restoreId}/accept)
 	AcceptRestore(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, restoreID openapi_types.UUID)
+	// DeleteRestoreData Delete the data that a restore or its undo put aside before its window ends.
+	// (DELETE /workspaces/{workspaceId}/restores/{restoreId}/data)
+	DeleteRestoreData(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, restoreID openapi_types.UUID)
+	// UndoRestore Put back the data that a restore replaced.
+	// (POST /workspaces/{workspaceId}/restores/{restoreId}/undo)
+	UndoRestore(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, restoreID openapi_types.UUID)
 	// ListRetainedData List the data that removed instances and relocations left on their machines.
 	// (GET /workspaces/{workspaceId}/retained-data)
 	ListRetainedData(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListRetainedDataParams)
@@ -29021,6 +29063,76 @@ func (siw *ServerInterfaceWrapper) AcceptRestore(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteRestoreData operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRestoreData(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "restoreId" -------------
+	var restoreID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "restoreId", r.PathValue("restoreId"), &restoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "restoreId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRestoreData(w, r, workspaceID, restoreID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoRestore operation middleware
+func (siw *ServerInterfaceWrapper) UndoRestore(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "restoreId" -------------
+	var restoreID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "restoreId", r.PathValue("restoreId"), &restoreID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "restoreId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoRestore(w, r, workspaceID, restoreID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRetainedData operation middleware
 func (siw *ServerInterfaceWrapper) ListRetainedData(w http.ResponseWriter, r *http.Request) {
 
@@ -34260,6 +34372,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/restores", wrapper.ListRestores)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/restores/{restoreId}", wrapper.GetRestore)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/restores/{restoreId}/accept", wrapper.AcceptRestore)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/restores/{restoreId}/undo", wrapper.UndoRestore)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/restores/{restoreId}/data", wrapper.DeleteRestoreData)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-batches", wrapper.ListBackupBatches)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-batches", wrapper.CreateBackupBatch)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-batches/{batchId}", wrapper.GetBackupBatch)

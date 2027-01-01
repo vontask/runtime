@@ -22,7 +22,7 @@ While an instance is held:
 
 - starts, restarts, reinstalls, deployments, restores, and any operation that would run the application fail with `instance_held`;
 - console and file session requests fail with `instance_held`, and an open session ends with that reason;
-- manual backups and backup restores fail with `instance_held`; a backup schedule records its occurrence as `skipped` with code `instance_held`;
+- manual backups and backup restores fail with `instance_held`, including one that was waiting to replace data when the hold began; undoing a restore is refused, and deleting the data a restore replaced waits for the release; a backup schedule records its occurrence as `skipped` with code `instance_held`;
 - workflow power, command, backup, and deploy steps fail for that instance with `instance_held`;
 - volume takeovers fail with `instance_held` when either the receiving instance or the removed one that left the volume is held, and a queued takeover is cancelled when a hold is applied;
 - bulk start, restart, and reinstall results record `skipped` with `instance_held` for each held instance.
@@ -64,7 +64,7 @@ Each quota names one resource and one unit. The unit is fixed by the resource.
 | --- | --- | --- |
 | `instances` | count | Desired replicas of targets in the scope, at least the non-removed instances that exist |
 | `backups` | count | Backup records that are not failed |
-| `backup_bytes` | bytes | Archive and manifest objects of available and unfinished backups, plus open restore reservations |
+| `backup_bytes` | bytes | Archive and manifest objects of available and unfinished backups, open restore reservations, and data that a restore or its undo keeps on the machine |
 | `applications` | count | Application scopes whose home is in the scope |
 | `groups` | count | Group scopes whose home is in the scope |
 | `environments` | count | Environments of the workspace, counted only by a quota on the workspace root |

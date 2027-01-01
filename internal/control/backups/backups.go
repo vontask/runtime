@@ -109,6 +109,10 @@ type Options struct {
 
 	// PollInterval is how often backups check for work. It defaults to one second.
 	PollInterval time.Duration
+
+	// UndoWindow is how long the data replaced by an accepted restore, or displaced by an undo, stays on the machine.
+	// Defaults to seven days.
+	UndoWindow time.Duration
 }
 
 // Handler serves backups, policies, restores, and batches, and runs their background work.
@@ -138,6 +142,8 @@ type Handler struct {
 	scheduleGrace time.Duration
 
 	pollInterval time.Duration
+
+	undoWindow time.Duration
 }
 
 func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
@@ -153,6 +159,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		pool: pool, shelf: options.Shelf, sources: options.Sources, core: options.Transfers, logger: options.Logger,
 		queueRestore: options.QueueRestore, resolver: GroupResolver{}, entries: options.Entries, bytes: options.Bytes,
 		now: options.Now, scheduleGrace: options.ScheduleGrace, pollInterval: options.PollInterval,
+		undoWindow: options.UndoWindow,
 	}
 
 	if handler.now == nil {
@@ -165,6 +172,10 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 
 	if handler.pollInterval <= 0 {
 		handler.pollInterval = defaultPollInterval
+	}
+
+	if handler.undoWindow <= 0 {
+		handler.undoWindow = defaultUndoWindow
 	}
 
 	if handler.logger == nil {

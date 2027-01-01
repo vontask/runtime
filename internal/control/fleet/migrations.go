@@ -259,7 +259,7 @@ func (handler *Handler) CreateInstanceMigration(
 
 		if err := tx.QueryRow(ctx, `
 			SELECT EXISTS (SELECT 1 FROM backup_restores WHERE workspace_id = $1 AND instance_id = $2
-				AND state IN ('staging', 'manifest', 'queued', 'restoring', 'accepting'))`,
+				AND state IN ('staging', 'manifest', 'queued', 'restoring', 'accepting', 'undoing'))`,
 			workspaceID, body.InstanceID,
 		).Scan(&restoring); err != nil {
 			return fmt.Errorf("read unfinished restores: %w", err)

@@ -119,6 +119,9 @@ type Options struct {
 	// Settling bounds the final incremental pass of a relocation. Zero uses 30 minutes.
 	Settling time.Duration
 
+	// Permits answers agents that ask before they replace the data of an instance. Without it they never go ahead.
+	Permits Permits
+
 	// Policy judges administrative changes such as the retention rule for moved data.
 	Policy access.Gate
 	// Settle decides about an instance that a change of its labels brought within reach of a grant on a group.
@@ -171,6 +174,8 @@ type Handler struct {
 
 	settling time.Duration
 
+	permits Permits
+
 	policy access.Gate
 	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
@@ -213,6 +218,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		policies:      options.Policies,
 		obligations:   options.Obligations,
 		settling:      options.Settling,
+		permits:       options.Permits,
 		policy:        options.Policy,
 		refuse:        options.Refuse,
 		verify:        options.Verify,

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -375,19 +376,36 @@ func (task *errand) restoreBackup() error {
 		return fail(codeInvalid, errors.New("the restore operation has no payload"))
 	}
 
-	item := task.item
-	restores := filepath.Join(item.directory, "restores")
-
-	if payload.Accept {
-		return task.acceptRestore(payload, item, restores)
+	// The identifier becomes part of local paths.
+	if !identifier.MatchString(payload.RestoreID) {
+		return fail(codeInvalid, errors.New("the restore operation has an invalid identifier"))
 	}
 
-	marker := filepath.Join(restores, payload.RestoreID+".done")
+	item := task.item
+	paths := locateRestore(filepath.Join(item.directory, restoresDirectory), payload.RestoreID)
+
+	switch {
+	case payload.Accept:
+		return task.acceptRestore(payload, item, paths)
+	case payload.Undo:
+		return task.relinquish(paths, paths.undone, task.undoRestore(item, paths))
+	default:
+		return task.relinquish(paths, paths.marker, task.replaceData(payload, item, paths))
+	}
+}
+
+// replaceData unpacks a staged backup beside the live data and swaps them.
+func (task *errand) replaceData(payload *protocol.Restore, item *instance, paths restorePaths) error {
+	restores := filepath.Dir(paths.marker)
+	marker := paths.marker
 	archive := filepath.Join(restores, payload.ArchiveTransferID+".archive")
 	manifest := filepath.Join(restores, payload.ManifestTransferID+".manifest")
-	journal := filepath.Join(restores, payload.RestoreID+".journal")
+	journal := paths.journal
 
 	if _, err := os.Stat(marker); err == nil {
+		_ = os.Remove(archive)
+		_ = os.Remove(manifest)
+
 		task.journey.record("restore", "The restore had already been swapped.")
 
 		// The agent may have stopped between the swap and the start.
@@ -405,43 +423,9 @@ func (task *errand) restoreBackup() error {
 		return fail(codeProvider, err)
 	}
 
+	// Recovery finishes every interrupted swap that can be finished, so what is left needs attention first.
 	if _, err := os.Stat(journal); err == nil {
-		var plan restorePlan
-
-		if err := readRecord(journal, &plan); err != nil {
-			return fail(codeInternal, err)
-		}
-
-		if plan.RestoreID != payload.RestoreID {
-			return fail(codeInternal, errors.New("the restore journal belongs to another restore"))
-		}
-
-		if plan.Aborting {
-			if err := rollbackRestore(plan); err != nil {
-				return fail(codeInternal, err)
-			}
-
-			_ = os.Remove(journal)
-			_ = os.Remove(archive)
-			_ = os.Remove(manifest)
-
-			return fail(codeInternal, errors.Join(
-				errors.New("the interrupted restore was rolled back"), task.startRestored(item),
-			))
-		}
-
-		if err := task.stopForRestore(item); err != nil {
-			return err
-		}
-
-		if err := swapRestore(&plan, journal); err != nil {
-			_ = os.Remove(archive)
-			_ = os.Remove(manifest)
-
-			return task.giveUpRestore(item, journal, err)
-		}
-
-		return task.finishRestore(item, marker, journal, archive, manifest)
+		return fail(codeUnfinished, errors.New("the interrupted restore could neither be finished nor rolled back"))
 	}
 
 	if err := verifyStaged(archive, payload.ArchiveDigest, payload.ArchiveSize); err != nil {
@@ -525,7 +509,32 @@ func (task *errand) restoreBackup() error {
 		return fail(codeInternal, err)
 	}
 
-	if err := task.stopForRestore(item); err != nil {
+	managed, err := deploy.Claims(item.directory)
+
+	if err != nil {
+		abandon()
+
+		return fail(codeInternal, err)
+	}
+
+	if err := task.askPermit(); err != nil {
+		// The next attempt can use the archive again when this one only lost its lease.
+		if errors.Is(err, errUnpermitted) || errors.Is(err, errCancelled) {
+			abandon()
+		} else {
+			removeStaging()
+		}
+
+		return err
+	}
+
+	if err := task.begin(); err != nil {
+		removeStaging()
+
+		return err
+	}
+
+	if err := task.stopForRestore(item, paths.halted); err != nil {
 		abandon()
 
 		return err
@@ -556,7 +565,9 @@ func (task *errand) restoreBackup() error {
 		}
 	}
 
-	plan := restorePlan{RestoreID: payload.RestoreID, Entries: entries}
+	plan := restorePlan{
+		RestoreID: payload.RestoreID, Entries: entries, Managed: slices.Sorted(maps.Keys(managed)),
+	}
 
 	if err := writeRecord(journal, plan); err != nil {
 		abandon()
@@ -568,14 +579,24 @@ func (task *errand) restoreBackup() error {
 		_ = os.Remove(archive)
 		_ = os.Remove(manifest)
 
-		return task.giveUpRestore(item, journal, err)
+		return fail(codeInternal, err)
 	}
 
-	return task.finishRestore(item, marker, journal, archive, manifest)
+	if err := sealRestore(plan, paths); err != nil {
+		return fail(codeInternal, err)
+	}
+
+	_ = os.Remove(archive)
+	_ = os.Remove(manifest)
+
+	task.journey.record("restore", "Replaced the live data with the verified backup.")
+
+	return task.startRestored(item)
 }
 
-// stopForRestore stops a controlled application before its data is swapped.
-func (task *errand) stopForRestore(item *instance) error {
+// stopForRestore stops a controlled application before its data is swapped. It first records that it did, so that a
+// later attempt which may not continue starts the application again.
+func (task *errand) stopForRestore(item *instance, halted string) error {
 	if !task.controlled() {
 		return nil
 	}
@@ -583,6 +604,10 @@ func (task *errand) stopForRestore(item *instance) error {
 	observation, err := task.provider.Observe(task.hard, item.id)
 
 	if err == nil && observation.running() {
+		if err := writeRecord(halted, task.operation.ID); err != nil {
+			return fail(codeInternal, err)
+		}
+
 		if err := item.rest(); err != nil {
 			return fail(codeInternal, err)
 		}
@@ -595,26 +620,6 @@ func (task *errand) stopForRestore(item *instance) error {
 	}
 
 	return nil
-}
-
-func (task *errand) finishRestore(
-	item *instance,
-	marker string,
-	journal string,
-	archive string,
-	manifest string,
-) error {
-	if err := os.WriteFile(marker, []byte(time.Now().UTC().Format(time.RFC3339Nano)), 0o600); err != nil {
-		return fail(codeInternal, err)
-	}
-
-	_ = os.Remove(journal)
-	_ = os.Remove(archive)
-	_ = os.Remove(manifest)
-
-	task.journey.record("restore", "Replaced the live data with the verified backup.")
-
-	return task.startRestored(item)
 }
 
 // startRestored starts the application that the restore stopped, when it should run.
@@ -634,59 +639,40 @@ func (task *errand) startRestored(item *instance) error {
 	return task.start(engine, false)
 }
 
-// giveUpRestore starts the application again with its original data. Data that could not be put back keeps its journal
-// and the application stays stopped.
-func (task *errand) giveUpRestore(item *instance, journal string, cause error) error {
-	if _, err := os.Stat(journal); err == nil {
-		return fail(codeInternal, cause)
-	}
-
-	return fail(codeInternal, errors.Join(cause, task.startRestored(item)))
-}
-
-// acceptRestore removes the replaced data and staging of an accepted restore, including replaced volumes.
-func (task *errand) acceptRestore(payload *protocol.Restore, item *instance, restores string) error {
+// acceptRestore deletes what a restore and its undo put aside, including volumes.
+func (task *errand) acceptRestore(payload *protocol.Restore, item *instance, paths restorePaths) error {
 	// An unfinished journal means that the replaced data may be the only original.
-	if _, err := os.Stat(filepath.Join(restores, payload.RestoreID+".journal")); err == nil {
-		return fail("restore_unfinished", errors.New("the restore has not put its data in place or back"))
-	}
-
-	location, err := task.agent.location(item, "")
-
-	if err != nil {
-		return fail(codeProvider, err)
-	}
-
-	replaced := []string{
-		location + ".replaced-" + payload.RestoreID, location + ".restore-" + payload.RestoreID,
-	}
-	volumeBase := task.agent.storage(item.id)
-	entries, err := os.ReadDir(volumeBase)
-
-	if err == nil {
-		replacedSuffix := ".replaced-" + payload.RestoreID
-		stagingSuffix := ".restore-" + payload.RestoreID
-
-		for _, entry := range entries {
-			if strings.HasSuffix(entry.Name(), replacedSuffix) || strings.HasSuffix(entry.Name(), stagingSuffix) {
-				replaced = append(replaced, filepath.Join(volumeBase, entry.Name()))
-			}
+	for _, journal := range []string{paths.journal, paths.undo} {
+		if unfinished, err := pathExists(journal); err != nil || unfinished {
+			return fail(codeUnfinished, errors.Join(err, errors.New("the restore has not put its data in place or back")))
 		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	}
+
+	if err := task.askPermit(); err != nil {
+		return err
+	}
+
+	if err := task.begin(); err != nil {
+		return err
+	}
+
+	// Without the marker, nothing can be undone with data that is only partly there.
+	if err := os.Remove(paths.marker); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fail(codeInternal, err)
 	}
 
-	for _, path := range replaced {
-		if err := os.RemoveAll(path); err != nil {
-			return fail(codeInternal, err)
-		}
+	if err := task.agent.trip("restore:forgotten"); err != nil {
+		return fail(codeInternal, err)
 	}
 
-	_ = os.Remove(filepath.Join(restores, payload.RestoreID+".done"))
-	_ = os.Remove(filepath.Join(restores, payload.ArchiveTransferID+".archive"))
-	_ = os.Remove(filepath.Join(restores, payload.ManifestTransferID+".manifest"))
+	if err := task.agent.scrap(item, payload.RestoreID); err != nil {
+		return fail(codeInternal, err)
+	}
 
-	task.journey.record("restore", "Accepted the restored data and removed the replaced copies.")
+	_ = os.Remove(paths.undone)
+	_ = os.Remove(paths.halted)
+
+	task.journey.record("restore", "Deleted the data that the restore had replaced.")
 
 	return nil
 }
@@ -709,6 +695,9 @@ type restorePlan struct {
 	Aborting bool `json:"aborting,omitempty"`
 
 	Entries []swapEntry `json:"entries"`
+
+	// Managed lists the files of the live directory that belonged to a release when it was replaced.
+	Managed []string `json:"managed,omitempty"`
 }
 
 // swapRestore swaps every entry and journals an abort if anything fails.

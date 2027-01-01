@@ -214,6 +214,10 @@ type plane struct {
 	signals     *progress
 	active      atomic.Int32
 	inflight    map[string]bool
+
+	// refusal is the code with which permits are refused, and mute answers such a question with an error.
+	refusal string
+	mute    bool
 }
 
 func newPlane(t *testing.T) *plane {
@@ -391,7 +395,16 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 
 			return
 		}
-		_ = json.NewEncoder(writer).Encode(protocol.Directive{Cancel: fake.cancel[parts[1]]})
+		directive := protocol.Directive{Cancel: fake.cancel[parts[1]]}
+		if fake.mute {
+			refuse(writer, http.StatusServiceUnavailable, "unavailable")
+
+			return
+		}
+		if renewal.Permit {
+			directive.Permit = &protocol.Permit{Granted: fake.refusal == "", Code: fake.refusal}
+		}
+		_ = json.NewEncoder(writer).Encode(directive)
 	case parts[0] == "operations" && parts[2] == "results":
 		var result protocol.Result
 		_ = json.NewDecoder(request.Body).Decode(&result)

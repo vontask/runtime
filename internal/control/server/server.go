@@ -195,6 +195,7 @@ func New(
 
 	// The fleet's gateway hands observations over, and Loop publishes through handlers that need the fleet.
 	var live *loop.Handler
+	var archives *backups.Handler
 
 	mandates := bundles.NewHandler(pool, ring)
 
@@ -246,13 +247,17 @@ func New(
 		},
 		Obligations: governance.ResolveObligations,
 		Settling:    settings.Settling,
-		Policy:      gate,
-		Verify:      verify,
+		Permits: func(ctx context.Context, tx pgx.Tx, operation uuid.UUID) (protocol.Permit, error) {
+			return archives.Permit(ctx, tx, operation)
+		},
+		Policy: gate,
+		Verify: verify,
 	})
 
-	archives := backups.NewHandler(pool, backups.Options{
+	archives = backups.NewHandler(pool, backups.Options{
 		Shelf: depot.Shelf(asset.PurposeBackups), Sources: catalogue,
 		Transfers: carrier, Entries: settings.Archives.Entries, Bytes: settings.Archives.Bytes, Logger: logger,
+		UndoWindow: settings.UndoWindow,
 		QueueRestore: func(
 			ctx context.Context, tx pgx.Tx, workspace, instance uuid.UUID, payload protocol.Restore, running bool,
 		) (uuid.UUID, error) {

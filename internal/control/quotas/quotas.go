@@ -354,12 +354,12 @@ func usageStatement(resource Resource) string {
 						AND ` + principalCondition("b.author_kind", "b.author_id") + `
 				), 0)
 				+ coalesce((
-					SELECT sum(coalesce(b.archive_size, 0) + coalesce(b.manifest_size, 0))
+					SELECT sum(r.size)
 					FROM backup_restores r
-					JOIN backups b ON b.workspace_id = r.workspace_id AND b.id = r.backup_id
 					JOIN scopes s ON s.id = r.application_id AND s.workspace_id = r.workspace_id
 					WHERE r.workspace_id = $1 AND $2::uuid = ANY (s.lineage)
-						AND r.state IN ('staging', 'manifest', 'queued', 'restoring', 'restored', 'accepting')
+						AND (r.state IN ('staging', 'manifest', 'queued', 'restoring', 'restored', 'accepting', 'undoing')
+							OR (r.state IN ('accepted', 'undone') AND r.kept))
 						AND ` + principalCondition("r.author_kind", "r.author_id") + `
 				), 0)`
 	case ResourceApplications:

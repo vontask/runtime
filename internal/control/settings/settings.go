@@ -78,6 +78,9 @@ type Settings struct {
 
 	WebhooksPollInterval time.Duration
 
+	// UndoWindow is how long the data that a restore replaced stays on the machine after acceptance, 7 days by default.
+	UndoWindow time.Duration
+
 	// SFTP configures the optional SFTP listener. An empty Listen disables it.
 	SFTP sftp.Config
 
@@ -175,6 +178,18 @@ func Load(lookup func(string) string) (Settings, error) {
 		}
 
 		settings.Settling = settling
+	}
+
+	settings.UndoWindow = 7 * 24 * time.Hour
+
+	if text := lookup("RUNTIME_RESTORE_RETENTION"); text != "" {
+		window, err := time.ParseDuration(text)
+
+		if err != nil || window < time.Hour || window > 365*24*time.Hour {
+			problems = append(problems, errors.New("RUNTIME_RESTORE_RETENTION must be a time from 1h to 8760h, such as 168h"))
+		}
+
+		settings.UndoWindow = window
 	}
 
 	settings.SFTP = sftp.Config{

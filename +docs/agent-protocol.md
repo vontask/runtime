@@ -76,6 +76,12 @@ lease duration, and may not begin changing the instance after that. A repeated r
 returns success. A renewal response may ask the agent to cancel. Cancellation is honoured until the application is
 stopped or promotion begins, and also during a drain hook. After that the operation runs to completion.
 
+Some steps need the author's rights at the moment they happen, not only when the operation was queued. The agent then
+sends `permit: true` with a renewal and waits. The server decides in the transaction that extends the lease and answers
+with `permit`, which is either granted or carries the `code` of the refusal. The agent asks again after an error and may
+not take the step without an answer. Restores use this before they stop the instance, as
+[backups.md](backups.md#authority-at-the-swap) defines.
+
 The agent writes a finished result to disk before sending it and retries until the server accepts or rejects it.
 
 ## Placement generations
@@ -192,6 +198,10 @@ bundle.
 
 The capability `change_hooks` says that the agent runs change hooks. Without it `run-hooks` is refused, and a release
 with change hooks has a manifest format that the agent does not accept.
+
+The capability `restore_undo` says that the agent asks for a permit before a restore replaces data, keeps the replaced
+data after acceptance, and can undo a restore. Without it the server refuses restores with `agent_unsupported` and keeps
+queued ones until the agent is updated.
 
 The capability `loop` says that the agent acts on `loop` policies. It sends the live changes that it finds to
 `POST /agent/v1/observations`, in bounded requests:

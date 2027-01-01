@@ -101,6 +101,16 @@ func (handler *Handler) renewLease(
 
 		directive.Cancel = current.cancelling
 
+		if renewal.Permit && handler.permits != nil {
+			permit, err := handler.permits(ctx, tx, operation)
+
+			if err != nil {
+				return err
+			}
+
+			directive.Permit = &permit
+		}
+
 		added, err := storeEvents(ctx, tx, caller.workspace, operation, renewal.Attempt, renewal.Events)
 
 		if err != nil || !added {

@@ -314,6 +314,14 @@ back with the configuration that they reload, and they reuse the limits of lifec
 a reload that is skipped must not skip a check. A failed reload leaves the files in place, because most applications keep
 running on what they had loaded, and returning files for one plugin would undo the changes of all others.
 
+**A restore asks for permission again at the swap, and never afterwards.** Preparing an archive can take hours, so the
+rights of its author may have ended. The agent asks within the lease, where a lost connection already means that nothing
+may begin. Once data has been swapped, finishing or rolling back is safer than stopping for a withdrawn permission.
+
+**Undoing a restore keeps the files of the current release.** The alternative was to refuse an undo after any deployment,
+which would end most undo windows early. Procedures are the exception, because they may convert data in a way that files
+alone do not show.
+
 ## Open questions
 
 - How an operator's declaration that a machine is lost is confirmed, and what happens if that machine returns.
