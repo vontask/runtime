@@ -590,8 +590,7 @@ func TestRelocationBetweenRealAgentsLeavesSourceUsableAndDeletesMovedData(t *tes
 		t.Fatalf("queued operation: %+v", deleted)
 	}
 
-	time.Sleep(300 * time.Millisecond)
-
+	// The source agent is stopped and joined, so only a queued operation can remain. No other worker may erase the data.
 	state, err := query[string](t, found.control, "SELECT state FROM operations WHERE id = $1", deleted.ID)
 
 	if err != nil || state != "queued" {

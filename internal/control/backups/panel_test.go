@@ -503,8 +503,22 @@ func TestExternalBackupsIgnoreRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	probe := uuid.New()
+
+	if _, err := s.Pool.Exec(s.Context(), `
+		INSERT INTO backups (id, workspace_id, instance_id, application_id, environment_id, source, owner, state,
+			author_kind, author_id, author_name, created_at, updated_at)
+		SELECT $1, workspace_id, instance_id, application_id, environment_id, 'manual', 'runtime', 'failed',
+			author_kind, author_id, author_name, now() - interval '60 days', now() - interval '60 days'
+		FROM backups WHERE id = $2`, probe, imported.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	_ = controltest.Join(t, s.Control)
-	time.Sleep(1500 * time.Millisecond)
+
+	s.waitFor("the retention sweep to remove an expired runtime backup", 10*time.Second, func() bool {
+		return s.scalar("SELECT count(*) FROM backups WHERE id = $1", probe) == 0
+	})
 
 	if response := s.root.Send(t, "GET", s.prefix+"/backups/"+imported.ID.String(), nil); response.Status != 200 {
 		t.Fatalf("retention removed an external backup: %d %s", response.Status, response.Body)

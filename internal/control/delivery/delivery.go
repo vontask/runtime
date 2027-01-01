@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	pumpInterval = 2 * time.Second
+	defaultPollInterval = 2 * time.Second
 
 	announceInterval = time.Minute
 
@@ -73,6 +73,9 @@ type Options struct {
 
 	// Roots verifies endpoints instead of the system's certificates when it is set.
 	Roots *x509.CertPool
+
+	// PollInterval is how often records are sent. It defaults to two seconds.
+	PollInterval time.Duration
 }
 
 // Pump delivers records. Every server replica runs one, and leases divide the work.
@@ -86,16 +89,25 @@ type Pump struct {
 	client *http.Client
 
 	stream string
+
+	pollInterval time.Duration
 }
 
 func NewPump(pool *pgxpool.Pool, vault *secrets.Vault, options Options, logger *slog.Logger) *Pump {
-	return &Pump{
-		pool:   pool,
-		vault:  vault,
-		logger: logger,
-		client: NewClient(options.Networks, options.Roots),
-		stream: options.Stream,
+	pump := &Pump{
+		pool:         pool,
+		vault:        vault,
+		logger:       logger,
+		client:       NewClient(options.Networks, options.Roots),
+		stream:       options.Stream,
+		pollInterval: options.PollInterval,
 	}
+
+	if pump.pollInterval <= 0 {
+		pump.pollInterval = defaultPollInterval
+	}
+
+	return pump
 }
 
 // Run delivers until the context ends.
@@ -104,7 +116,7 @@ func (pump *Pump) Run(ctx context.Context) {
 
 	for range workers {
 		tasks.Go(func() {
-			pump.repeat(ctx, pumpInterval, func() error {
+			pump.repeat(ctx, pump.pollInterval, func() error {
 				return pump.Drain(ctx, kindHTTPS)
 			})
 		})
@@ -119,7 +131,7 @@ func (pump *Pump) Run(ctx context.Context) {
 
 		// A full pipe blocks standard output, so the stream has its own worker.
 		tasks.Go(func() {
-			pump.repeat(ctx, pumpInterval, func() error {
+			pump.repeat(ctx, pump.pollInterval, func() error {
 				return pump.Drain(ctx, kindStream)
 			})
 		})

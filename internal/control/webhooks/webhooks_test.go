@@ -393,7 +393,8 @@ func TestOnlyChangesOfThisDatabaseHoldBackMessages(t *testing.T) {
 	estate := open(t, target)
 	other := databasetest.Open(t)
 
-	estate.create(t, "drafts", target, "draft.*")
+	created := estate.create(t, "drafts", target, "draft.*")
+	estate.execute(t, "UPDATE webhooks SET next_at = now() + interval '1 hour' WHERE id = $1", created.Webhook.ID)
 
 	begin := func(pool *pgxpool.Pool) pgx.Tx {
 		tx, err := pool.Begin(t.Context())
@@ -413,22 +414,22 @@ func TestOnlyChangesOfThisDatabaseHoldBackMessages(t *testing.T) {
 
 	defer func() { _ = foreign.Rollback(t.Context()) }()
 
-	estate.draft(t, "First")
-
-	eventually(t, "a message beside another database's transaction", func() bool {
-		seen, _ := target.drafts()
-
-		return len(seen) == 1
-	})
+	first := estate.draft(t, "First")
 
 	own := begin(estate.control.Pool)
 
 	defer func() { _ = own.Rollback(t.Context()) }()
 
-	estate.draft(t, "Second")
-	time.Sleep(5 * time.Second)
+	second := estate.draft(t, "Second")
+	estate.execute(t, "UPDATE webhooks SET next_at = now() WHERE id = $1", created.Webhook.ID)
 
-	if seen, _ := target.drafts(); len(seen) != 1 {
+	eventually(t, "the earlier message beside another database's transaction", func() bool {
+		seen, _ := target.drafts()
+
+		return seen[first] == 1
+	})
+
+	if seen, _ := target.drafts(); len(seen) != 1 || seen[second] != 0 {
 		t.Fatal("a message was sent while an older change could still commit")
 	}
 
@@ -439,7 +440,7 @@ func TestOnlyChangesOfThisDatabaseHoldBackMessages(t *testing.T) {
 	eventually(t, "the message that was held back", func() bool {
 		seen, _ := target.drafts()
 
-		return len(seen) == 2
+		return len(seen) == 2 && seen[second] == 1
 	})
 }
 

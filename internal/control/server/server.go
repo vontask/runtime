@@ -126,9 +126,14 @@ func New(
 
 	sealer := audit.NewSealer(pool, ring, logger)
 
-	outward := delivery.Options{Networks: settings.Networks, Stream: settings.Stream, Roots: settings.Roots}
+	outward := delivery.Options{
+		Networks: settings.Networks, Stream: settings.Stream, Roots: settings.Roots,
+		PollInterval: settings.DeliveryPollInterval,
+	}
 	pump := delivery.NewPump(pool, vault, outward, logger)
-	courier := webhooks.NewCourier(pool, vault, outward, logger)
+	courier := webhooks.NewCourier(pool, vault, webhooks.Options{
+		Networks: settings.Networks, Roots: settings.Roots, PollInterval: settings.WebhooksPollInterval,
+	}, logger)
 
 	ring.Adopt(
 		secrets.RecordRetirement,
@@ -253,6 +258,7 @@ func New(
 		) (uuid.UUID, error) {
 			return agents.QueueRestore(ctx, tx, workspace, instance, payload, running)
 		},
+		PollInterval: settings.BackupsPollInterval,
 	})
 
 	scopes := workspace.NewHandler(pool, gate, agents)
@@ -268,6 +274,7 @@ func New(
 	live = loop.NewHandler(pool, loop.Options{
 		Drafts: drafts, Proposals: rulers, Bundles: mandates, Vault: vault, Uploads: content,
 		Inventories: inventories, Resolver: governance.ResolveLoop, Logger: logger,
+		PollInterval: settings.LoopPollInterval,
 	})
 
 	mandates.Register(live)

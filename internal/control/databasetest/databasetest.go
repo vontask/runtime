@@ -140,7 +140,7 @@ func migrate(ctx context.Context, address string) error {
 		"DROP DATABASE IF EXISTS " + unfinished + " WITH (FORCE)",
 		"CREATE DATABASE " + unfinished,
 	} {
-		if err := execute(ctx, address, statement); err != nil {
+		if err := run(ctx, server, statement); err != nil {
 			return err
 		}
 	}
@@ -160,7 +160,7 @@ func migrate(ctx context.Context, address string) error {
 		return err
 	}
 
-	return execute(ctx, address, "ALTER DATABASE "+unfinished+" RENAME TO "+template)
+	return run(ctx, server, "ALTER DATABASE "+unfinished+" RENAME TO "+template)
 }
 
 // Open returns a pool on a new database that is dropped when the test ends. It skips the test in short mode.
@@ -215,16 +215,52 @@ func Connect(t testing.TB, address string) *pgxpool.Pool {
 	return pool
 }
 
+var (
+	adminMutex   sync.Mutex
+	adminPool    *pgxpool.Pool
+	adminAddress string
+)
+
+func adminConnection(address string) (*pgxpool.Pool, error) {
+	adminMutex.Lock()
+
+	defer adminMutex.Unlock()
+
+	if adminPool != nil {
+		if adminAddress != address {
+			return nil, errors.New("the database test admin connection changed address")
+		}
+
+		return adminPool, nil
+	}
+
+	limited, cancel := context.WithTimeout(context.Background(), timeout)
+
+	defer cancel()
+
+	pool, err := database.Open(limited, address)
+
+	if err != nil {
+		return nil, err
+	}
+
+	adminPool, adminAddress = pool, address
+
+	return pool, nil
+}
+
 func execute(ctx context.Context, address string, statement string) error {
-	pool, err := database.Open(ctx, address)
+	pool, err := adminConnection(address)
 
 	if err != nil {
 		return err
 	}
 
-	defer pool.Close()
+	return run(ctx, pool, statement)
+}
 
-	if _, err := pool.Exec(ctx, statement); err != nil {
+func run(ctx context.Context, source database.Source, statement string) error {
+	if _, err := source.Exec(ctx, statement); err != nil {
 		return fmt.Errorf("run %q: %w", statement, err)
 	}
 

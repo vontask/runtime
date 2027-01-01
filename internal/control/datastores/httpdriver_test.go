@@ -1,6 +1,7 @@
 package datastores_test
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -72,7 +73,7 @@ type driverRecorder struct {
 
 	calls []driverCall
 
-	responder func(call driverCall, index int) (int, string)
+	responder func(ctx context.Context, call driverCall, index int) (int, string)
 
 	location string
 
@@ -142,7 +143,7 @@ func (recorder *driverRecorder) start(t *testing.T) *httptest.Server {
 			responder = defaultDriverAnswer
 		}
 
-		status, answer := responder(call, index)
+		status, answer := responder(r.Context(), call, index)
 
 		if status >= 300 && status < 400 && location != "" {
 			w.Header().Set("Location", location)
@@ -158,7 +159,9 @@ func (recorder *driverRecorder) start(t *testing.T) *httptest.Server {
 	return server
 }
 
-func (recorder *driverRecorder) setResponder(responder func(call driverCall, index int) (int, string)) {
+func (recorder *driverRecorder) setResponder(
+	responder func(ctx context.Context, call driverCall, index int) (int, string),
+) {
 	recorder.mutex.Lock()
 	defer recorder.mutex.Unlock()
 
@@ -206,7 +209,7 @@ func validTimestamp(text string) bool {
 	return delta > -time.Minute && delta < time.Minute
 }
 
-func defaultDriverAnswer(call driverCall, _ int) (int, string) {
+func defaultDriverAnswer(_ context.Context, call driverCall, _ int) (int, string) {
 	states := map[string]string{
 		"create": "created", "adopt": "adopted", "archive": "archived", "remove": "removed",
 		"rotate_credential": "rotated", "retire_credential": "retired",
@@ -350,7 +353,7 @@ func TestExternalHTTPDriverLifecycleAndValidation(t *testing.T) {
 		otherPrefix+"/datastores/"+created.ID.String()+"/operations", nil)
 
 	// A valid non-2xx driver error becomes driver_failed without copying the endpoint message verbatim.
-	recorder.setResponder(func(call driverCall, _ int) (int, string) {
+	recorder.setResponder(func(_ context.Context, call driverCall, _ int) (int, string) {
 		return http.StatusBadRequest, `{"error":{"code":"database_exists","message":"the database already exists"}}`
 	})
 
@@ -363,14 +366,14 @@ func TestExternalHTTPDriverLifecycleAndValidation(t *testing.T) {
 	}
 
 	// Malformed answers are rejected.
-	recorder.setResponder(func(call driverCall, _ int) (int, string) {
+	recorder.setResponder(func(_ context.Context, call driverCall, _ int) (int, string) {
 		return http.StatusOK, `{"database":`
 	})
 	controltest.Refuse(t, f.root, "driver_invalid_response", "POST", operationsPath, object{
 		"action": "create", "database": "otherdb",
 	})
 
-	recorder.setResponder(func(call driverCall, _ int) (int, string) {
+	recorder.setResponder(func(_ context.Context, call driverCall, _ int) (int, string) {
 		return http.StatusOK, `{"database":"otherdb","account":"","state":"removed","details":{}}`
 	})
 	controltest.Refuse(t, f.root, "driver_invalid_response", "POST", operationsPath, object{
@@ -378,7 +381,7 @@ func TestExternalHTTPDriverLifecycleAndValidation(t *testing.T) {
 	})
 
 	// A response that repeats a password or names a credential field is rejected and never stored.
-	recorder.setResponder(func(call driverCall, _ int) (int, string) {
+	recorder.setResponder(func(_ context.Context, call driverCall, _ int) (int, string) {
 		encoded, _ := json.Marshal(object{
 			"database": "appdb", "account": "appuser", "state": "rotated",
 			"details": object{"password": rotatedValue},
@@ -390,7 +393,7 @@ func TestExternalHTTPDriverLifecycleAndValidation(t *testing.T) {
 		"action": "rotate_credential", "database": "appdb", "account": "appuser", "password": rotatedValue,
 	})
 
-	recorder.setResponder(func(call driverCall, _ int) (int, string) {
+	recorder.setResponder(func(_ context.Context, call driverCall, _ int) (int, string) {
 		return http.StatusBadRequest,
 			`{"error":{"code":"bad_request","message":"password ` + rotatedValue + ` was rejected"}}`
 	})
@@ -454,12 +457,12 @@ func TestExternalHTTPDriverRetriesTimeoutsAndRedirects(t *testing.T) {
 	created := f.datastore(t, f.root, httpDatastoreBody(f.base, "retry-db"))
 	path := f.prefix + "/datastores/" + created.ID.String() + "/operations"
 
-	recorder.setResponder(func(call driverCall, index int) (int, string) {
+	recorder.setResponder(func(ctx context.Context, call driverCall, index int) (int, string) {
 		if index == 1 {
 			return http.StatusServiceUnavailable, `{"error":{"code":"unavailable","message":"try later"}}`
 		}
 
-		return defaultDriverAnswer(call, index)
+		return defaultDriverAnswer(ctx, call, index)
 	})
 
 	operation := controltest.Expect[generated.DatastoreOperation](t, f.root, 201, "POST", path, object{
@@ -479,10 +482,13 @@ func TestExternalHTTPDriverRetriesTimeoutsAndRedirects(t *testing.T) {
 	// A permanent timeout is reported as driver_timeout and recorded as failed.
 	slowRecorder := newDriverRecorder(driverSecret)
 	slowServer := slowRecorder.start(t)
-	slowRecorder.setResponder(func(call driverCall, _ int) (int, string) {
-		time.Sleep(250 * time.Millisecond)
+	slowRecorder.setResponder(func(ctx context.Context, call driverCall, _ int) (int, string) {
+		select {
+		case <-time.After(250 * time.Millisecond):
+		case <-ctx.Done():
+		}
 
-		return defaultDriverAnswer(call, 0)
+		return defaultDriverAnswer(ctx, call, 0)
 	})
 
 	slow := driverService("slow", slowServer.URL, loopbackNetworks())
@@ -510,7 +516,7 @@ func TestExternalHTTPDriverRetriesTimeoutsAndRedirects(t *testing.T) {
 	}
 
 	// Redirects are refused and the target is never contacted.
-	recorder.setResponder(func(call driverCall, _ int) (int, string) {
+	recorder.setResponder(func(_ context.Context, call driverCall, _ int) (int, string) {
 		return http.StatusFound, ``
 	})
 	recorder.setLocation(server.URL + "/redirected")
@@ -523,10 +529,13 @@ func TestExternalHTTPDriverRetriesTimeoutsAndRedirects(t *testing.T) {
 	}
 
 	// Redirecting endpoint is never contacted.
-	slowRecorder.setResponder(func(call driverCall, _ int) (int, string) {
-		time.Sleep(250 * time.Millisecond)
+	slowRecorder.setResponder(func(ctx context.Context, call driverCall, _ int) (int, string) {
+		select {
+		case <-time.After(250 * time.Millisecond):
+		case <-ctx.Done():
+		}
 
-		return defaultDriverAnswer(call, 0)
+		return defaultDriverAnswer(ctx, call, 0)
 	})
 }
 

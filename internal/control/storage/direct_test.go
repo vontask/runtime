@@ -680,7 +680,7 @@ func TestExpiredAddressIsReplaced(t *testing.T) {
 		}, s3.WithPresignExpires(time.Second))
 		check(t, err)
 
-		time.Sleep(2500 * time.Millisecond)
+		time.Sleep(1100 * time.Millisecond)
 
 		expired := generated.TransferAddress{
 			URL: signed.URL, Headers: map[string]string{"Content-MD5": base64.StdEncoding.EncodeToString(sum[:])},

@@ -82,6 +82,9 @@ type Options struct {
 
 	Resolver Resolver
 
+	// PollInterval is how often Loop looks for work. It defaults to two seconds.
+	PollInterval time.Duration
+
 	Logger *slog.Logger
 }
 
@@ -103,6 +106,8 @@ type Handler struct {
 
 	resolve Resolver
 
+	pollInterval time.Duration
+
 	logger *slog.Logger
 
 	// wake starts a reconciliation without waiting for the next look at the database.
@@ -110,22 +115,29 @@ type Handler struct {
 }
 
 func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
-	return &Handler{
-		pool:        pool,
-		drafts:      options.Drafts,
-		proposals:   options.Proposals,
-		bundles:     options.Bundles,
-		vault:       options.Vault,
-		uploads:     options.Uploads,
-		inventories: options.Inventories,
-		resolve:     options.Resolver,
-		logger:      options.Logger,
-		wake:        make(chan struct{}, 1),
+	handler := &Handler{
+		pool:         pool,
+		drafts:       options.Drafts,
+		proposals:    options.Proposals,
+		bundles:      options.Bundles,
+		vault:        options.Vault,
+		uploads:      options.Uploads,
+		inventories:  options.Inventories,
+		resolve:      options.Resolver,
+		pollInterval: options.PollInterval,
+		logger:       options.Logger,
+		wake:         make(chan struct{}, 1),
 	}
+
+	if handler.pollInterval <= 0 {
+		handler.pollInterval = defaultPollInterval
+	}
+
+	return handler
 }
 
 const (
-	pollInterval = 2 * time.Second
+	defaultPollInterval = 2 * time.Second
 
 	reviewInterval = 30 * time.Second
 
@@ -134,7 +146,7 @@ const (
 
 // Run reconciles until the context ends. Any number of servers may run it.
 func (handler *Handler) Run(ctx context.Context) {
-	poll := time.NewTicker(pollInterval)
+	poll := time.NewTicker(handler.pollInterval)
 
 	defer poll.Stop()
 

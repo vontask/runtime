@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,12 +18,23 @@ import (
 // Shorter values, such as "first", also occur where they are not secret.
 const shortest = 8
 
+const scanWorkers = 8
+
+// scanTimeout bounds a cleanup scan so a stuck database fails the test instead of hanging the whole package.
+const scanTimeout = 30 * time.Second
+
+type secret struct {
+	plain []byte
+
+	quoted []byte
+}
+
 // Seeds are the secret values that a test sent or received. Every test that uses Start fails when one appears in a
 // response, a log, or any table, which includes errors, events, and audit records.
 type Seeds struct {
-	mutex sync.Mutex
+	mutex sync.RWMutex
 
-	values map[string]struct{}
+	values map[string]secret
 }
 
 // Add marks a value as secret.
@@ -31,15 +43,17 @@ func (seeds *Seeds) Add(value string) {
 		return
 	}
 
+	quoted, _ := json.Marshal(value)
+
 	seeds.mutex.Lock()
 
 	defer seeds.mutex.Unlock()
 
 	if seeds.values == nil {
-		seeds.values = map[string]struct{}{}
+		seeds.values = map[string]secret{}
 	}
 
-	seeds.values[value] = struct{}{}
+	seeds.values[value] = secret{plain: []byte(value), quoted: quoted[1 : len(quoted)-1]}
 }
 
 // Find returns the first secret value in the content, in plain text or as JSON writes it.
@@ -48,19 +62,29 @@ func (seeds *Seeds) Find(content []byte) (string, bool) {
 		return "", false
 	}
 
-	seeds.mutex.Lock()
+	seeds.mutex.RLock()
 
-	defer seeds.mutex.Unlock()
+	defer seeds.mutex.RUnlock()
 
-	for value := range seeds.values {
-		quoted, _ := json.Marshal(value)
-
-		if bytes.Contains(content, []byte(value)) || bytes.Contains(content, quoted[1:len(quoted)-1]) {
+	for value, encoded := range seeds.values {
+		if bytes.Contains(content, encoded.plain) || bytes.Contains(content, encoded.quoted) {
 			return value, true
 		}
 	}
 
 	return "", false
+}
+
+func (seeds *Seeds) empty() bool {
+	if seeds == nil {
+		return true
+	}
+
+	seeds.mutex.RLock()
+
+	defer seeds.mutex.RUnlock()
+
+	return len(seeds.values) == 0
 }
 
 // Seeds returns the values that must stay secret in this control plane.
@@ -143,12 +167,19 @@ func (seeds *Seeds) collect(body []byte, names []string) {
 func (seeds *Seeds) search(t testing.TB, pool *pgxpool.Pool, logs *Journal) {
 	t.Helper()
 
+	if seeds.empty() {
+		return
+	}
+
 	if value, found := seeds.Find([]byte(logs.String())); found {
 		t.Errorf("the log holds the secret value %q", value)
 	}
 
 	// The context of the test ends before its cleanup.
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), scanTimeout)
+
+	defer cancel()
+
 	rows, err := pool.Query(ctx, `
 		SELECT format('%I.%I', schemaname, tablename) FROM pg_tables
 		WHERE schemaname NOT IN ('pg_catalog', 'information_schema')`)
@@ -167,8 +198,29 @@ func (seeds *Seeds) search(t testing.TB, pool *pgxpool.Pool, logs *Journal) {
 		return
 	}
 
-	for _, table := range tables {
-		if err := seeds.scan(ctx, pool, table); err != nil {
+	results := make([]error, len(tables))
+	jobs := make(chan int, len(tables))
+
+	for index := range tables {
+		jobs <- index
+	}
+
+	close(jobs)
+
+	var workers sync.WaitGroup
+
+	for range min(scanWorkers, len(tables)) {
+		workers.Go(func() {
+			for index := range jobs {
+				results[index] = seeds.scan(ctx, pool, tables[index])
+			}
+		})
+	}
+
+	workers.Wait()
+
+	for index, table := range tables {
+		if err := results[index]; err != nil {
 			t.Errorf("table %s: %v", table, err)
 		}
 	}
@@ -204,6 +256,10 @@ func (seeds *Seeds) scan(ctx context.Context, pool *pgxpool.Pool, table string) 
 
 // decode searches binary columns, which JSON shows as hexadecimal text after \x.
 func (seeds *Seeds) decode(content string) (string, bool) {
+	if !strings.Contains(content, `"\\x`) {
+		return "", false
+	}
+
 	parts := strings.Split(content, `"\\x`)
 
 	for _, part := range parts[1:] {

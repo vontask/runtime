@@ -222,6 +222,20 @@ func TestLongPollWakesForWork(t *testing.T) {
 		cancel()
 		<-done
 	}()
+	blocker, err := world.pool.Begin(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() {
+		_ = blocker.Rollback(context.Background())
+	}()
+
+	if _, err := blocker.Exec(t.Context(), "LOCK TABLE operations IN ACCESS EXCLUSIVE MODE"); err != nil {
+		t.Fatal(err)
+	}
+
 	received := make(chan time.Duration, 1)
 	began := time.Now()
 	go func() {
@@ -231,9 +245,33 @@ func TestLongPollWakesForWork(t *testing.T) {
 		}
 		received <- time.Since(began)
 	}()
-	time.Sleep(500 * time.Millisecond)
-	if used := world.pool.Stat().AcquiredConns(); used > 1 {
-		t.Errorf("%d connections are held while an agent waits", used)
+	const blockedClaim = `
+		SELECT count(*) FROM pg_stat_activity
+		WHERE datname = current_database() AND wait_event_type = 'Lock'
+			AND query LIKE '%FROM operations o JOIN agents a%'`
+	waitFor := func(what string, done func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for !done() {
+			if time.Now().After(deadline) {
+				t.Fatal("timed out waiting for " + what)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	waitFor("the claim request to reach the database", func() bool {
+		return query[int](t, world, blockedClaim) > 0
+	})
+	if err := blocker.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	waitFor("the claim request to release its connection while waiting", func() bool {
+		return query[int](t, world, blockedClaim) == 0 && world.pool.Stat().AcquiredConns() <= 1
+	})
+	select {
+	case waited := <-received:
+		t.Fatalf("the long poll returned after %s before work existed", waited)
+	default:
 	}
 	main.deploy(t, release)
 	if waited := <-received; waited > 4*time.Second {

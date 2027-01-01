@@ -38,7 +38,7 @@ const (
 
 	defaultRetentionCount = 10
 
-	pollInterval = time.Second
+	defaultPollInterval = time.Second
 
 	retentionInterval = time.Hour
 
@@ -106,6 +106,9 @@ type Options struct {
 
 	// ScheduleGrace is how late a scheduled occurrence may be noticed and still run normally. Defaults to a minute.
 	ScheduleGrace time.Duration
+
+	// PollInterval is how often backups check for work. It defaults to one second.
+	PollInterval time.Duration
 }
 
 // Handler serves backups, policies, restores, and batches, and runs their background work.
@@ -133,6 +136,8 @@ type Handler struct {
 	now func() time.Time
 
 	scheduleGrace time.Duration
+
+	pollInterval time.Duration
 }
 
 func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
@@ -147,7 +152,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	handler := &Handler{
 		pool: pool, shelf: options.Shelf, sources: options.Sources, core: options.Transfers, logger: options.Logger,
 		queueRestore: options.QueueRestore, resolver: GroupResolver{}, entries: options.Entries, bytes: options.Bytes,
-		now: options.Now, scheduleGrace: options.ScheduleGrace,
+		now: options.Now, scheduleGrace: options.ScheduleGrace, pollInterval: options.PollInterval,
 	}
 
 	if handler.now == nil {
@@ -156,6 +161,10 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 
 	if handler.scheduleGrace <= 0 {
 		handler.scheduleGrace = defaultScheduleGrace
+	}
+
+	if handler.pollInterval <= 0 {
+		handler.pollInterval = defaultPollInterval
 	}
 
 	if handler.logger == nil {

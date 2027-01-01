@@ -4,11 +4,13 @@ package webhooks
 
 import (
 	"context"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"sync"
 	"time"
@@ -27,7 +29,7 @@ import (
 )
 
 const (
-	drainInterval = 2 * time.Second
+	defaultPollInterval = 2 * time.Second
 
 	pruneInterval = time.Hour
 
@@ -66,6 +68,18 @@ var Secrets = secrets.Shelf{
 	Present:  "true",
 }
 
+// Options configures the courier for one server.
+type Options struct {
+	// Networks lists private or reserved networks that endpoints may be in.
+	Networks []netip.Prefix
+
+	// Roots verifies endpoints instead of the system's certificates when it is set.
+	Roots *x509.CertPool
+
+	// PollInterval is how often messages are sent. It defaults to two seconds.
+	PollInterval time.Duration
+}
+
 // Courier sends messages. Every server replica runs one, and leases divide the work.
 type Courier struct {
 	pool *pgxpool.Pool
@@ -75,17 +89,26 @@ type Courier struct {
 	logger *slog.Logger
 
 	client *http.Client
+
+	pollInterval time.Duration
 }
 
 func NewCourier(
 	pool *pgxpool.Pool,
 	vault *secrets.Vault,
-	options delivery.Options,
+	options Options,
 	logger *slog.Logger,
 ) *Courier {
-	return &Courier{
+	courier := &Courier{
 		pool: pool, vault: vault, logger: logger, client: delivery.NewClient(options.Networks, options.Roots),
+		pollInterval: options.PollInterval,
 	}
+
+	if courier.pollInterval <= 0 {
+		courier.pollInterval = defaultPollInterval
+	}
+
+	return courier
 }
 
 // Run sends until the context ends.
@@ -94,7 +117,7 @@ func (courier *Courier) Run(ctx context.Context) {
 
 	for range workers {
 		tasks.Go(func() {
-			courier.repeat(ctx, drainInterval, courier.Drain)
+			courier.repeat(ctx, courier.pollInterval, courier.Drain)
 		})
 	}
 

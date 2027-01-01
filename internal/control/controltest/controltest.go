@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -27,6 +28,8 @@ const (
 	SetupToken = "setup-token-for-tests"
 
 	Password = "correct horse battery"
+
+	testPollInterval = 20 * time.Millisecond
 )
 
 // Control is a running server with its own database.
@@ -139,6 +142,11 @@ func serve(t testing.TB, pool *pgxpool.Pool, seeds *Seeds, options ...func(*sett
 		},
 		Assets:    settings.Assets{Directory: t.TempDir(), Limit: 1 << 30},
 		Transfers: transfers.Defaults(),
+
+		LoopPollInterval:     testPollInterval,
+		BackupsPollInterval:  testPollInterval,
+		DeliveryPollInterval: testPollInterval,
+		WebhooksPollInterval: testPollInterval,
 	}
 
 	for _, option := range options {

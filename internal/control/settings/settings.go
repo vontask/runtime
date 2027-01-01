@@ -69,6 +69,15 @@ type Settings struct {
 	// Settling bounds the incremental final pass of a relocation, 30 minutes by default.
 	Settling time.Duration
 
+	// PollInterval fields override how often background workers look for work. Zero keeps each worker's default.
+	LoopPollInterval time.Duration
+
+	BackupsPollInterval time.Duration
+
+	DeliveryPollInterval time.Duration
+
+	WebhooksPollInterval time.Duration
+
 	// SFTP configures the optional SFTP listener. An empty Listen disables it.
 	SFTP sftp.Config
 

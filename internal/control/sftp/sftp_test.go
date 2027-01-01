@@ -1,6 +1,7 @@
 package sftp_test
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/ed25519"
@@ -870,9 +871,14 @@ func TestSftpGateway(t *testing.T) {
 				t.Fatalf("raw connection %d: %v", len(raw)+1, err)
 			}
 			raw = append(raw, connection)
-		}
 
-		time.Sleep(250 * time.Millisecond)
+			_ = connection.SetReadDeadline(time.Now().Add(5 * time.Second))
+
+			banner, err := bufio.NewReader(connection).ReadString('\n')
+			if err != nil || !strings.HasPrefix(banner, "SSH-") {
+				t.Fatalf("raw connection %d did not begin its handshake: %q, %v", len(raw), banner, err)
+			}
+		}
 
 		if connection, client, err := e.connect("olive@example.com", ssh.Password(controltest.Password)); err == nil {
 			closeClient(connection, client)
@@ -883,13 +889,23 @@ func TestSftpGateway(t *testing.T) {
 			_ = connection.Close()
 		}
 		raw = nil
-		time.Sleep(250 * time.Millisecond)
 
-		connection, client, err := e.connect("olive@example.com", ssh.Password(controltest.Password))
-		if err != nil {
-			t.Fatalf("after releasing handshakes: %v", err)
+		deadline := time.Now().Add(5 * time.Second)
+
+		for {
+			connection, client, err := e.connect("olive@example.com", ssh.Password(controltest.Password))
+			if err == nil {
+				closeClient(connection, client)
+
+				break
+			}
+
+			if time.Now().After(deadline) {
+				t.Fatalf("after releasing handshakes: %v", err)
+			}
+
+			time.Sleep(10 * time.Millisecond)
 		}
-		closeClient(connection, client)
 	})
 }
 

@@ -41,7 +41,7 @@ func (handler *Handler) wake() {
 
 // Run advances backups, restores, batches, and retention until the context ends. Several servers may run it.
 func (handler *Handler) Run(ctx context.Context) {
-	ticker := time.NewTicker(pollInterval)
+	ticker := time.NewTicker(handler.pollInterval)
 
 	defer ticker.Stop()
 

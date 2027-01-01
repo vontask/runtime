@@ -292,6 +292,20 @@ func TestEventsNeverSkipALateCommit(t *testing.T) {
 
 	opened.next(t)
 
+	prior, err := control.Pool.Begin(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() {
+		_ = prior.Rollback(context.Background())
+	}()
+
+	if err := events.Append(t.Context(), prior, events.Event{Workspace: workspace.ID, Type: "prior"}); err != nil {
+		t.Fatal(err)
+	}
+
 	slow, err := control.Pool.Begin(t.Context())
 
 	if err != nil {
@@ -314,20 +328,20 @@ func TestEventsNeverSkipALateCommit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Long enough for the stream to react to the notification of the later transaction.
-	time.Sleep(time.Second)
+	// Committing the older transaction proves that the stream reacted to the later notification while slow was open.
+	if err := prior.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if first := opened.next(t).Type; first != "prior" {
+		t.Fatalf("received %s before the older transactions ended", first)
+	}
 
 	if err := slow.Commit(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
 	first := opened.next(t).Type
-
-	// Events committed just before the stream opened may arrive first.
-	for first != "slow" && first != "fast" {
-		first = opened.next(t).Type
-	}
-
 	second := opened.next(t).Type
 
 	if first != "slow" || second != "fast" {
