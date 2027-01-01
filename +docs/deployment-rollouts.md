@@ -216,7 +216,7 @@ way cannot be recognised, so hooks should not print them.
 
 ## Change hooks
 
-**Status: contract.** `ROADMAP.md` says what is implemented.
+`ROADMAP.md` says what is implemented and what has run.
 
 A change hook tells a running application that particular files were replaced, for example to reload one plugin. It is a
 [lifecycle hook](#lifecycle-hooks) with paths. Kinds, identity, limits, permissions, evidence, and redaction are the same,
