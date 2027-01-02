@@ -6,10 +6,10 @@ import {api, settle, unwrap, type Schema} from "@/api/client";
 import {importProfilesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
+import {DataTable} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox, Field, Input} from "@/ui/field";
-import {Cell, Ledger} from "@/ui/ledger";
-import {Item, Menu} from "@/ui/menu";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending, Refusal} from "@/ui/notice";
 import {Section} from "@/ui/page";
@@ -66,54 +66,58 @@ export function ImportPanel(): ReactElement {
             )}
             {profiles.length > 0 && (
                 <Section
-                    title="Import profiles"
+                    title="Storage Runtime can read"
                     note={"Anyone who may import in this workspace can read what these profiles reach. Runtime never "
                         + "writes to this storage."}
                     actions={create}
                 >
-                    <Ledger label="Import profiles" columns={["Name", "Location", "Last test", "Changed", ""]}>
-                        {profiles.map(profile => (
-                            <tr key={profile.id}>
-                                <Cell><span className="font-semibold break-all">{profile.name}</span></Cell>
-                                <Cell label="Location">
-                                    <span className="font-mono text-code break-all">
-                                        {profile.prefix === "" ? profile.bucket : `${profile.bucket}/${profile.prefix}`}
-                                    </span>
-                                    <span className="block text-note break-all text-ink-mute">
-                                        {profile.endpoint ?? `Amazon S3, ${profile.region}`}
-                                    </span>
-                                </Cell>
-                                <Cell label="Last test"><LastTest profile={profile} /></Cell>
-                                <Cell label="Changed"><Moment at={profile.updatedAt} /></Cell>
-                                <Cell>
-                                    <Menu
-                                        trigger={(
-                                            <Button
-                                                small
-                                                tone="quiet"
-                                                icon="more"
-                                                aria-label={`Actions for ${profile.name}`}
-                                            />
-                                        )}
-                                    >
-                                        <Item icon="check" onSelect={() => setIntent({kind: "test", profile})}>
-                                            Test
-                                        </Item>
-                                        <Item icon="settings" onSelect={() => setIntent({kind: "change", profile})}>
-                                            Change
-                                        </Item>
-                                        <Item
-                                            danger
-                                            icon="remove"
-                                            onSelect={() => setIntent({kind: "delete", profile})}
-                                        >
-                                            Delete
-                                        </Item>
-                                    </Menu>
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Ledger>
+                    <DataTable
+                        label="Import profiles"
+                        rows={profiles}
+                        identify={profile => profile.id}
+                        describe={profile => profile.name}
+                        order="name"
+                        columns={[
+                            {
+                                key: "name",
+                                label: "Name",
+                                sort: profile => profile.name,
+                                render: profile => <span className="font-medium break-all">{profile.name}</span>,
+                            },
+                            {
+                                key: "location",
+                                label: "Location",
+                                render: ({prefix, bucket, endpoint, region}) => (
+                                    <>
+                                        <span className="break-all">
+                                            {prefix === "" ? bucket : `${bucket}/${prefix}`}
+                                        </span>
+                                        <span className="block text-note break-all text-ink-mute">
+                                            {endpoint ?? `Amazon S3, ${region}`}
+                                        </span>
+                                    </>
+                                ),
+                            },
+                            {key: "test", label: "Last test", render: profile => <LastTest profile={profile} />},
+                            {
+                                key: "changed",
+                                label: "Changed",
+                                sort: profile => profile.updatedAt,
+                                render: profile => <Moment at={profile.updatedAt} />,
+                            },
+                        ]}
+                        menu={profile => (
+                            <>
+                                <Item icon="check" onSelect={() => setIntent({kind: "test", profile})}>Test</Item>
+                                <Item icon="settings" onSelect={() => setIntent({kind: "change", profile})}>
+                                    Change
+                                </Item>
+                                <Item danger icon="remove" onSelect={() => setIntent({kind: "delete", profile})}>
+                                    Delete
+                                </Item>
+                            </>
+                        )}
+                    />
                 </Section>
             )}
             {intent?.kind === "create" && <ProfileDialog profile={undefined} onClose={close} />}

@@ -26,8 +26,8 @@ export function PolicyPanel(): ReactElement {
             )}
             {data !== undefined && data.length > 0 && (
                 <Section
-                    title="Policies"
-                    note="The closest policy of a kind decides, with every mandatory one above it."
+                    title="In force"
+                    note="The closest policy of a kind decides, together with every mandatory one above it."
                     actions={create}
                 >
                     <PolicyTable policies={data} />

@@ -6,10 +6,10 @@ import {api, settle, unwrap, type Schema} from "@/api/client";
 import {registriesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
+import {DataTable} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input} from "@/ui/field";
-import {Cell, Ledger} from "@/ui/ledger";
-import {Item, Menu} from "@/ui/menu";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
@@ -55,52 +55,60 @@ export function RegistryPanel(): ReactElement {
             )}
             {registries.length > 0 && (
                 <Section
-                    title="Image registries"
-                    note="Agents sign in with these when they pull an image whose reference begins with the host."
+                    title="Saved sign-ins"
+                    note="Machines use these to pull images whose names start with the host."
                     actions={create}
                 >
-                    <Ledger label="Image registries" columns={["Host", "User name", "Credentials changed", ""]}>
-                        {registries.map(registry => (
-                            <tr key={registry.host}>
-                                <Cell>
-                                    <span className="font-mono text-code font-semibold break-all">{registry.host}</span>
-                                    {registry.host === "docker.io" && (
-                                        <span className="block text-note text-ink-mute">Docker Hub</span>
-                                    )}
-                                </Cell>
-                                <Cell label="User name"><span className="break-all">{registry.username}</span></Cell>
-                                <Cell label="Credentials changed"><Moment at={registry.updatedAt} /></Cell>
-                                <Cell>
-                                    {writable && (
-                                        <Menu
-                                            trigger={(
-                                                <Button
-                                                    small
-                                                    tone="quiet"
-                                                    icon="more"
-                                                    aria-label={`Actions for ${registry.host}`}
-                                                />
-                                            )}
-                                        >
-                                            <Item
-                                                icon="secret"
-                                                onSelect={() => setDialogIntent({kind: "replace", registry})}
-                                            >
-                                                Replace credentials
-                                            </Item>
-                                            <Item
-                                                danger
-                                                icon="remove"
-                                                onSelect={() => setDialogIntent({kind: "delete", registry})}
-                                            >
-                                                Delete
-                                            </Item>
-                                        </Menu>
-                                    )}
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Ledger>
+                    <DataTable
+                        label="Image registries"
+                        rows={registries}
+                        identify={registry => registry.host}
+                        describe={registry => registry.host}
+                        order="host"
+                        columns={[
+                            {
+                                key: "host",
+                                label: "Host",
+                                sort: registry => registry.host,
+                                render: ({host}) => (
+                                    <>
+                                        <span className="font-medium break-all">{host}</span>
+                                        {host === "docker.io" && (
+                                            <span className="block text-note text-ink-mute">Docker Hub</span>
+                                        )}
+                                    </>
+                                ),
+                            },
+                            {
+                                key: "user",
+                                label: "User name",
+                                sort: registry => registry.username,
+                                render: registry => <span className="break-all">{registry.username}</span>,
+                            },
+                            {
+                                key: "changed",
+                                label: "Credentials changed",
+                                sort: registry => registry.updatedAt,
+                                render: registry => <Moment at={registry.updatedAt} />,
+                            },
+                        ]}
+                        {...(writable && {
+                            menu: (registry: Registry) => (
+                                <>
+                                    <Item icon="secret" onSelect={() => setDialogIntent({kind: "replace", registry})}>
+                                        Replace credentials
+                                    </Item>
+                                    <Item
+                                        danger
+                                        icon="remove"
+                                        onSelect={() => setDialogIntent({kind: "delete", registry})}
+                                    >
+                                        Delete
+                                    </Item>
+                                </>
+                            ),
+                        })}
+                    />
                 </Section>
             )}
             {intent?.kind === "create" && (

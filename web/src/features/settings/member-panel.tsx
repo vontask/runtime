@@ -8,10 +8,13 @@ import {useWorkspace} from "@/app/workspace";
 import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
+import {DataTable} from "@/ui/data-table";
 import {Checkbox, Field, Input} from "@/ui/field";
+import {Item} from "@/ui/menu";
 import {Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {GrantDialog, type GrantSubject} from "./grant-dialog";
 import {GrantList} from "./grant-list";
@@ -27,6 +30,7 @@ export function MemberPanel(): ReactElement {
     const [adding, setMemberOpen] = useState(false);
     const [granting, setGrantSubject] = useState<GrantSubject>();
     const [removing, setRemovedMember] = useState<Member>();
+    const [search, setSearchText] = useState("");
     const failure: Error | null = members.error ?? grants.error;
 
     if (failure !== null) {
@@ -46,54 +50,66 @@ export function MemberPanel(): ReactElement {
     return (
         <>
             <RequestSection />
-            <Section
-                title="Members"
-                note="A grant gives a role on one scope and everything below it, in every environment or in one."
-                actions={can("access.manage") && (
-                    <Button tone="primary" icon="add" onClick={() => setMemberOpen(true)}>Add member</Button>
-                )}
-            >
-                <ul className="border-t border-edge">
-                    {members.data.map(member => (
-                        <li
-                            key={member.userId}
-                            className="grid gap-x-8 gap-y-2 border-b border-rule py-3.5 lg:grid-cols-[16rem_minmax(0,1fr)_auto]"
-                        >
-                            <div className="min-w-0">
-                                <p className="font-semibold">
-                                    {member.name}
-                                    {member.userId === principal.id && <span className="font-normal text-ink-mute"> (you)</span>}
-                                </p>
-                                <p className="truncate text-note text-ink-mute">{member.email}</p>
-                            </div>
-                            <GrantList
-                                grants={grants.data.filter(({subject}) => subject.kind === "user"
-                                    && subject.id === member.userId)}
-                            />
-                            <div className="flex items-start gap-1 lg:min-w-36">
-                                <Button
-                                    small
-                                    onClick={() => setGrantSubject({
-                                        kind: "user",
-                                        id: member.userId,
-                                        name: member.name,
-                                    })}
-                                >
-                                    Grant access
-                                </Button>
-                                {can("access.manage") && member.userId !== principal.id && (
-                                    <Button
-                                        small
-                                        tone="quiet"
-                                        icon="remove"
-                                        aria-label={`Remove ${member.name}`}
-                                        onClick={() => setRemovedMember(member)}
-                                    />
-                                )}
-                            </div>
-                        </li>
-                    ))}
-                </ul>
+            <Section title="Members" note="A role applies to one application or group and everything inside it.">
+                <Toolbar
+                    label="Members"
+                    actions={can("access.manage") && (
+                        <Button tone="primary" icon="add" onClick={() => setMemberOpen(true)}>Add member</Button>
+                    )}
+                >
+                    <SearchField
+                        label="Find a member"
+                        placeholder="Name or email"
+                        value={search}
+                        onChange={setSearchText}
+                    />
+                </Toolbar>
+                <DataTable
+                    label="Members"
+                    rows={members.data.filter(({name, email}) =>
+                        `${name} ${email}`.toLowerCase().includes(search.trim().toLowerCase()))}
+                    identify={member => member.userId}
+                    describe={member => member.name}
+                    order="person"
+                    columns={[
+                        {
+                            key: "person",
+                            label: "Person",
+                            sort: member => member.name,
+                            render: member => (
+                                <>
+                                    <span className="font-medium">{member.name}</span>
+                                    {member.userId === principal.id && <span className="text-ink-mute"> (you)</span>}
+                                    <span className="block text-note break-all text-ink-mute">{member.email}</span>
+                                </>
+                            ),
+                        },
+                        {
+                            key: "access",
+                            label: "Access",
+                            render: member => (
+                                <GrantList
+                                    grants={grants.data.filter(({subject}) => subject.kind === "user"
+                                        && subject.id === member.userId)}
+                                />
+                            ),
+                        },
+                    ]}
+                    menu={member => (
+                        <>
+                            <Item
+                                onSelect={() => setGrantSubject({kind: "user", id: member.userId, name: member.name})}
+                            >
+                                Give access
+                            </Item>
+                            {can("access.manage") && member.userId !== principal.id && (
+                                <Item danger icon="remove" onSelect={() => setRemovedMember(member)}>
+                                    Remove from workspace
+                                </Item>
+                            )}
+                        </>
+                    )}
+                />
                 {adding && (
                     <MemberDialog
                         onClose={() => setMemberOpen(false)}
@@ -251,7 +267,8 @@ function RemovalDialog({member, onClose}: RemovalProps): ReactElement {
                 onCancel={onClose}
             >
                 <p>
-                    They lose every grant in {name}. Their account remains, and the activity log keeps what they did.
+                    They lose all their access to {name}. Their account remains, and the activity log keeps what
+                    they did.
                 </p>
             </Form>
         </Dialog>

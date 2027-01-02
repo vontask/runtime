@@ -7,8 +7,10 @@ import {providersQuery, securityQuery} from "@/api/queries";
 import {Renewal} from "@/features/identity/renewal";
 import {Button} from "@/ui/button";
 import {Snippet} from "@/ui/copy";
+import {DataTable} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox, Field, Input} from "@/ui/field";
+import {Item} from "@/ui/menu";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {Status} from "@/ui/status";
@@ -52,22 +54,77 @@ export function ProviderPanel(): ReactElement {
             )}
             {providers.data !== undefined && providers.data.items.length > 0 && (
                 <Section
-                    title="Identity providers"
-                    note="These apply to the whole installation. Access in a workspace still comes from its own grants
-                        and group mappings."
+                    title="For the whole installation"
+                    note="Workspace access is still given in each workspace."
                     actions={add}
                 >
-                    <ul className="border-t border-edge">
-                        {providers.data.items.map(provider => (
-                            <ProviderRow
-                                key={provider.id}
-                                provider={provider}
-                                stale={stale}
-                                onEdit={() => setEditedProvider(provider)}
-                                onTask={action => setPendingTask({action, provider})}
-                            />
-                        ))}
-                    </ul>
+                    <DataTable
+                        label="Identity providers"
+                        rows={providers.data.items}
+                        identify={provider => provider.id}
+                        describe={provider => provider.name}
+                        order="provider"
+                        columns={[
+                            {
+                                key: "provider",
+                                label: "Provider",
+                                sort: provider => provider.name,
+                                render: ({name, issuer, clientId, clientSecretSet}) => (
+                                    <>
+                                        <span className="font-medium break-words">{name}</span>
+                                        <span className="block text-note break-all text-ink-mute">
+                                            {issuer}, client {clientId},{" "}
+                                            {clientSecretSet ? "secret stored" : "no client secret"}
+                                        </span>
+                                    </>
+                                ),
+                            },
+                            {
+                                key: "state",
+                                label: "State",
+                                sort: provider => provider.enabled ? 0 : 1,
+                                render: ({enabled}) => (
+                                    <Status tone={enabled ? "settled" : "idle"}>
+                                        {enabled ? "Enabled" : "Disabled"}
+                                    </Status>
+                                ),
+                            },
+                            {
+                                key: "accounts",
+                                label: "New people",
+                                render: ({provision}) => provision ? "Get an account" : "Must link it first",
+                            },
+                            {
+                                key: "redirect",
+                                label: "Redirect address",
+                                render: ({name, callbackUrl}) => (
+                                    <Snippet value={callbackUrl} label={`Copy the redirect address for ${name}`} />
+                                ),
+                            },
+                        ]}
+                        menu={provider => (
+                            <>
+                                <Item disabled={stale} onSelect={() => setEditedProvider(provider)}>Edit</Item>
+                                <Item
+                                    disabled={stale}
+                                    onSelect={() => setPendingTask({
+                                        action: provider.enabled ? "disable" : "enable",
+                                        provider,
+                                    })}
+                                >
+                                    {provider.enabled ? "Disable" : "Enable"}
+                                </Item>
+                                <Item
+                                    danger
+                                    icon="remove"
+                                    disabled={stale}
+                                    onSelect={() => setPendingTask({action: "delete", provider})}
+                                >
+                                    Delete
+                                </Item>
+                            </>
+                        )}
+                    />
                 </Section>
             )}
             {editing !== undefined && (
@@ -98,60 +155,6 @@ export function ProviderPanel(): ReactElement {
             )}
             {pending !== undefined && <TaskDialog task={pending} onClose={() => setPendingTask(undefined)} />}
         </>
-    );
-}
-
-interface RowProps {
-    readonly provider: Provider;
-    readonly stale: boolean;
-    readonly onEdit: () => void;
-    readonly onTask: (action: Action) => void;
-}
-
-function ProviderRow({provider, stale, onEdit, onTask}: RowProps): ReactElement {
-    const {name, issuer, clientId, clientSecretSet, enabled, provision, callbackUrl} = provider;
-
-    return (
-        <li className="grid gap-x-8 gap-y-2 border-b border-rule py-3.5 lg:grid-cols-[minmax(0,1fr)_auto]">
-            <div className="min-w-0">
-                <p className="flex flex-wrap items-center gap-x-3">
-                    <span className="font-semibold break-words">{name}</span>
-                    <Status tone={enabled ? "settled" : "idle"}>{enabled ? "Enabled" : "Disabled"}</Status>
-                </p>
-                <p className="text-note break-all text-ink-mute">
-                    {issuer}, client {clientId}, {clientSecretSet ? "secret stored" : "no client secret"}
-                </p>
-                <p className="text-note text-ink-mute">
-                    {provision
-                        ? "New people with a verified address get an account."
-                        : "Only people who have linked it can sign in."}
-                </p>
-                <div className="mt-2 max-w-2xl">
-                    <Snippet value={callbackUrl} label={`Copy the redirect address for ${name}`} />
-                </div>
-            </div>
-            <div className="flex flex-wrap items-start gap-1">
-                <Button small disabled={stale} aria-label={`Edit ${name}`} onClick={onEdit}>Edit</Button>
-                <Button
-                    small
-                    tone="quiet"
-                    disabled={stale}
-                    aria-label={`${enabled ? "Disable" : "Enable"} ${name}`}
-                    onClick={() => onTask(enabled ? "disable" : "enable")}
-                >
-                    {enabled ? "Disable" : "Enable"}
-                </Button>
-                <Button
-                    small
-                    tone="quiet"
-                    disabled={stale}
-                    aria-label={`Delete ${name}`}
-                    onClick={() => onTask("delete")}
-                >
-                    Delete
-                </Button>
-            </div>
-        </li>
     );
 }
 

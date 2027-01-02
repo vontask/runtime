@@ -440,7 +440,8 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/settings/members`,
         overrides: MIXED,
         act: async page => {
-            await page.getByRole("button", {name: "Grant access"}).nth(1).click();
+            await page.getByRole("button", {name: /^Actions for /}).nth(1).click();
+            await page.getByRole("menuitem", {name: "Give access"}).click();
             await page.getByLabel("Scope").selectOption("Winter event");
             await expect(page.getByText("Lives in Winter event")).toBeVisible();
         },
@@ -1872,7 +1873,8 @@ const SCREENS: readonly Screen[] = [
             [`DELETE quotas/${uuid("quota/groups")}`]: refuse(403, "approval_required", "A policy requires approval."),
         },
         act: async page => {
-            await page.getByRole("button", {name: "Delete Groups quota"}).click();
+            await page.getByRole("button", {name: "Actions for Groups quota"}).click();
+            await page.getByRole("menuitem", {name: "Delete"}).click();
             await page.getByRole("button", {name: "Remove quota"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
@@ -1925,7 +1927,8 @@ const SCREENS: readonly Screen[] = [
         name: "role-edit",
         path: `${base}/settings/roles`,
         act: async page => {
-            await page.getByRole("button", {name: "Edit Release manager"}).click();
+            await page.getByRole("button", {name: "Actions for Release manager"}).click();
+            await page.getByRole("menuitem", {name: "Edit"}).click();
             await expect(page.getByLabel("Deploy and roll back")).toBeChecked();
         },
     },
@@ -2269,8 +2272,9 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/settings/members`,
         overrides: {...GOVERNED, "POST grants": NEEDS_APPROVAL},
         act: async page => {
-            await page.getByRole("button", {name: "Grant access"}).first().click();
-            await page.getByRole("dialog").getByRole("button", {name: "Grant access"}).click();
+            await page.getByRole("button", {name: /^Actions for /}).first().click();
+            await page.getByRole("menuitem", {name: "Give access"}).click();
+            await page.getByRole("dialog").getByRole("button", {name: "Give access"}).click();
             await expect(page.getByRole("dialog", {name: "This needs approval"})).toBeVisible();
         },
     },
@@ -2378,7 +2382,8 @@ const SCREENS: readonly Screen[] = [
         name: "provider-edit",
         path: `${base}/settings/providers`,
         act: async page => {
-            await page.getByRole("button", {name: "Edit Tidewater Directory"}).click();
+            await page.getByRole("button", {name: "Actions for Tidewater Directory"}).click();
+            await page.getByRole("menuitem", {name: "Edit"}).click();
             await expect(page.getByLabel("New client secret (optional)")).toHaveValue("");
         },
     },
@@ -2389,7 +2394,8 @@ const SCREENS: readonly Screen[] = [
             [`DELETE identity-providers/${uuid("directory")}`]: refuse(409, "provider_in_use", "A workspace uses it."),
         },
         act: async page => {
-            await page.getByRole("button", {name: "Delete Tidewater Directory"}).click();
+            await page.getByRole("button", {name: "Actions for Tidewater Directory"}).click();
+            await page.getByRole("menuitem", {name: "Delete"}).click();
             await page.getByRole("button", {name: "Delete provider"}).click();
             await expect(page.getByRole("alert")).toContainText("A workspace uses it.");
         },
@@ -2405,7 +2411,8 @@ const SCREENS: readonly Screen[] = [
             }),
         },
         act: async page => {
-            await page.getByRole("button", {name: "Issue a reset code for Jonas Lindqvist"}).click();
+            await page.getByRole("button", {name: "Actions for Jonas Lindqvist"}).click();
+            await page.getByRole("menuitem", {name: "Issue a reset code"}).click();
             await expect(page.getByRole("dialog").getByText("survive a reset")).toBeVisible();
             await page.getByRole("button", {name: "Issue reset code"}).click();
             await expect(page.getByText("vtx_EXAMPLE_ONLY_7Q2M9KD4")).toBeVisible();
@@ -2540,7 +2547,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/access`,
         overrides: {"POST access/bulk/preview": accessBulkPreview},
         act: async page => {
-            await page.getByRole("button", {name: "Bulk change"}).click();
+            await page.getByRole("button", {name: "Change access"}).click();
 
             const dialog = page.getByRole("dialog", {name: "Change access in bulk"});
 
@@ -2559,7 +2566,7 @@ const SCREENS: readonly Screen[] = [
             "POST access/bulk/preview": {...accessBulkPreview, approvalsRequired: true},
         },
         act: async page => {
-            await page.getByRole("button", {name: "Bulk change"}).click();
+            await page.getByRole("button", {name: "Change access"}).click();
 
             const dialog = page.getByRole("dialog", {name: "Change access in bulk"});
 

@@ -43,7 +43,7 @@ export function AddPolicy({place, primary = false}: AddProps): ReactElement {
                 <Item note="Publishing, deploying, or administration" onSelect={() => setCreatorKind("publication")}>
                     Approval
                 </Item>
-                <Item note="How changes on running instances are handled" onSelect={() => open("loop")}>Loop</Item>
+                <Item note="How changes on running instances are handled" onSelect={() => open("loop")}>Live changes</Item>
                 <Item note="What counts as a credential" onSelect={() => open("detection")}>Detection</Item>
                 <Item note="Live files that only some people may open" onSelect={() => setCreatorKind("protected")}>
                     Protected path

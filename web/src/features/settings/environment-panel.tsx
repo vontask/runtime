@@ -56,7 +56,7 @@ export function EnvironmentPanel(): ReactElement {
                     </Empty>
                 )
                 : (
-                    <Section title="In use" actions={create}>
+                    <Section title="In use" actions={create} note="Every deployment goes to exactly one environment.">
                         <Ledger label="Environments" columns={["Name", "Slug", "Created", ""]}>
                             {environments.map(environment => (
                                 <tr key={environment.id}>

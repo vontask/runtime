@@ -27,7 +27,7 @@ export const POLICY_KINDS: Readonly<Record<Schema<"PolicyKind">, KindText>> = {
         carrier: "apply it",
     },
     loop: {
-        label: "Loop",
+        label: "Live changes",
         detail: "a file changes on a running instance",
         carrier: "publish it",
     },

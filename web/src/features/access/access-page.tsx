@@ -80,7 +80,7 @@ export function AccessPage(): ReactElement {
 
     return (
         <Page
-            title="Access"
+            title="Access review"
             tabs={tabs}
             summary={self
                 ? "What you can do in this workspace, where, and why. Group names you cannot read stay hidden."

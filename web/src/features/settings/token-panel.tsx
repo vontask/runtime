@@ -8,11 +8,13 @@ import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
 import {Snippet} from "@/ui/copy";
 import {Dialog, Form} from "@/ui/dialog";
+import {DataTable} from "@/ui/data-table";
 import {Field, Input, Select, Textarea} from "@/ui/field";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {GrantDialog, type GrantSubject} from "./grant-dialog";
 import {GrantList} from "./grant-list";
@@ -36,6 +38,8 @@ export function TokenPanel(): ReactElement {
     const [granting, setGrantSubject] = useState<GrantSubject>();
     const [revoking, setRevokedToken] = useState<Token>();
 
+    const [search, setSearchText] = useState("");
+
     const create: ReactElement = (
         <Button tone="primary" icon="add" onClick={() => setCreatorOpen(true)}>New token</Button>
     );
@@ -47,62 +51,88 @@ export function TokenPanel(): ReactElement {
             {tokens.data?.length === 0 && (
                 <Empty title="No API tokens" action={create}>
                     A token lets a script or pipeline use Runtime without a person signing in. It has only the access
-                    you grant it.
+                    you give it.
                 </Empty>
             )}
             {tokens.data !== undefined && tokens.data.length > 0 && (
-                <Section title="API tokens" actions={create}>
-                    <ul className="border-t border-edge">
-                        {tokens.data.map(token => (
-                            <li
-                                key={token.id}
-                                className="grid gap-x-8 gap-y-2 border-b border-rule py-3.5 lg:grid-cols-[16rem_minmax(0,1fr)_auto]"
-                            >
-                                <div>
-                                    <p className="font-semibold">{token.name}</p>
-                                    <p className="text-note text-ink-mute">
-                                        {token.lastUsedAt === undefined
-                                            ? "Never used"
-                                            : <>Used <Moment at={token.lastUsedAt} /></>}
-                                        , acts for {token.ownerName}
-                                        {token.expiresAt !== undefined
-                                            && <>, expires <Moment at={token.expiresAt} /></>}
-                                    </p>
-                                    {token.networks !== undefined && (
-                                        <p className="text-note break-words text-ink-mute">
-                                            Only from
-                                            {" "}
-                                            <span className="font-mono">{token.networks.join(", ")}</span>
-                                        </p>
-                                    )}
-                                </div>
-                                {grants.data === undefined
-                                    ? <span />
-                                    : (
-                                        <GrantList
-                                            grants={grants.data.filter(({subject}) => subject.kind === "token"
-                                                && subject.id === token.id)}
-                                        />
-                                    )}
-                                <div className="flex items-start gap-1">
-                                    {holds("access.manage") && (
-                                        <Button
-                                            small
-                                            onClick={() => setGrantSubject({
-                                                kind: "token",
-                                                id: token.id,
-                                                name: token.name,
-                                            })}
-                                        >
-                                            Grant access
-                                        </Button>
-                                    )}
-                                    <Button small tone="quiet" onClick={() => setRevokedToken(token)}>Revoke</Button>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                </Section>
+                <>
+                    <Toolbar label="API tokens" actions={create}>
+                        <SearchField
+                            label="Find a token"
+                            placeholder="Token or owner"
+                            value={search}
+                            onChange={setSearchText}
+                        />
+                    </Toolbar>
+                    <DataTable
+                        label="API tokens"
+                        rows={tokens.data.filter(({name, ownerName}) =>
+                            `${name} ${ownerName}`.toLowerCase().includes(search.trim().toLowerCase()))}
+                        identify={token => token.id}
+                        describe={token => token.name}
+                        order="token"
+                        columns={[
+                            {
+                                key: "token",
+                                label: "Token",
+                                sort: token => token.name,
+                                render: token => (
+                                    <>
+                                        <span className="font-medium break-words">{token.name}</span>
+                                        <span className="block text-note text-ink-mute">Acts for {token.ownerName}</span>
+                                        {token.networks !== undefined && (
+                                            <span className="block text-note break-words text-ink-mute">
+                                                Only from {token.networks.join(", ")}
+                                            </span>
+                                        )}
+                                    </>
+                                ),
+                            },
+                            {
+                                key: "access",
+                                label: "Access",
+                                render: token => grants.data !== undefined && (
+                                    <GrantList
+                                        grants={grants.data.filter(({subject}) => subject.kind === "token"
+                                            && subject.id === token.id)}
+                                    />
+                                ),
+                            },
+                            {
+                                key: "used",
+                                label: "Last used",
+                                sort: token => token.lastUsedAt,
+                                render: token => token.lastUsedAt === undefined
+                                    ? "Never"
+                                    : <Moment at={token.lastUsedAt} />,
+                            },
+                            {
+                                key: "expires",
+                                label: "Expires",
+                                sort: token => token.expiresAt,
+                                render: token => token.expiresAt === undefined
+                                    ? "Never"
+                                    : <Moment at={token.expiresAt} />,
+                            },
+                        ]}
+                        menu={token => (
+                            <>
+                                {holds("access.manage") && (
+                                    <Item
+                                        onSelect={() => setGrantSubject({
+                                            kind: "token",
+                                            id: token.id,
+                                            name: token.name,
+                                        })}
+                                    >
+                                        Give access
+                                    </Item>
+                                )}
+                                <Item danger icon="remove" onSelect={() => setRevokedToken(token)}>Revoke</Item>
+                            </>
+                        )}
+                    />
+                </>
             )}
             {creating && (
                 <CreateDialog
@@ -154,13 +184,13 @@ function CreateDialog({onClose, onGrant}: CreateProps): ReactElement {
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto px-5 pt-1 pb-5">
                     <Snippet value={created.value} label="Copy token" />
                     <p className="text-ink-soft">
-                        Copy it now, because it is not shown again. It can do nothing until you grant it access.
+                        Copy it now, because it is not shown again. It can do nothing until you give it access.
                     </p>
                 </div>
                 <footer className="flex justify-end gap-2 border-t border-rule px-5 py-3">
                     <Button tone="quiet" onClick={onClose}>Done</Button>
                     {holds("access.manage") && (
-                        <Button tone="primary" onClick={() => onGrant(created.token)}>Grant access</Button>
+                        <Button tone="primary" onClick={() => onGrant(created.token)}>Give access</Button>
                     )}
                 </footer>
             </Dialog>

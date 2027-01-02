@@ -5,8 +5,11 @@ import type {ReactElement} from "react";
 import {api, settle, type Schema} from "@/api/client";
 import {rolesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {countNoun} from "@/features/groups/group-text";
 import {Button} from "@/ui/button";
+import {DataTable} from "@/ui/data-table";
 import {Dialog, Form} from "@/ui/dialog";
+import {Item} from "@/ui/menu";
 import {Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
@@ -50,45 +53,55 @@ export function RolePanel(): ReactElement {
                         </p>
                     )
                     : (
-                        <ul className="border-t border-edge">
-                            {custom.map(role => (
-                                <li
-                                    key={role.id}
-                                    className="grid gap-x-8 gap-y-2 border-b border-rule py-3.5 lg:grid-cols-[16rem_minmax(0,1fr)_auto]"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="font-semibold break-words">{role.name}</p>
-                                        {role.description !== undefined && role.description !== "" && (
-                                            <p className="text-note break-words text-ink-mute">{role.description}</p>
-                                        )}
-                                    </div>
-                                    <div>
-                                        <p className="text-ink-soft">{role.permissions.map(labelPermission).join(", ")}</p>
-                                        {role.warnings?.map(({permission, message}) => (
-                                            <p key={permission} className="text-note">{message}</p>
-                                        ))}
-                                    </div>
-                                    {manageable && (
-                                        <div className="flex items-start gap-1">
-                                            <Button
-                                                small
-                                                aria-label={`Edit ${role.name}`}
-                                                onClick={() => setEditedRole(role)}
-                                            >
-                                                Edit
-                                            </Button>
-                                            <Button
-                                                small
-                                                tone="quiet"
-                                                icon="remove"
-                                                aria-label={`Delete ${role.name}`}
-                                                onClick={() => setRemovedRole(role)}
-                                            />
-                                        </div>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
+                        <DataTable
+                            label="Custom roles"
+                            rows={custom}
+                            identify={role => role.id ?? role.name}
+                            describe={role => role.name}
+                            order="role"
+                            columns={[
+                                {
+                                    key: "role",
+                                    label: "Role",
+                                    sort: role => role.name,
+                                    render: role => (
+                                        <>
+                                            <span className="font-medium break-words">{role.name}</span>
+                                            <span className="block text-note break-words text-ink-mute">
+                                                {role.description}
+                                            </span>
+                                        </>
+                                    ),
+                                },
+                                {
+                                    key: "allows",
+                                    label: "Allows",
+                                    render: role => (
+                                        <>
+                                            <details>
+                                                <summary className="cursor-pointer">
+                                                    {countNoun(role.permissions.length, "permission")}
+                                                </summary>
+                                                <span className="text-ink-soft">
+                                                    {role.permissions.map(labelPermission).join(", ")}
+                                                </span>
+                                            </details>
+                                            {role.warnings?.map(({permission, message}) => (
+                                                <p key={permission} className="text-note">{message}</p>
+                                            ))}
+                                        </>
+                                    ),
+                                },
+                            ]}
+                            {...(manageable && {
+                                menu: (role: Definition) => (
+                                    <>
+                                        <Item onSelect={() => setEditedRole(role)}>Edit</Item>
+                                        <Item danger icon="remove" onSelect={() => setRemovedRole(role)}>Delete</Item>
+                                    </>
+                                ),
+                            })}
+                        />
                     )}
             </Section>
             <Section title="Built-in roles">
