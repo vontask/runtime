@@ -11,7 +11,6 @@ import {Field, Textarea} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {formatExact, Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
 
 type Restore = Schema<"BackupRestore">;
 
@@ -51,7 +50,8 @@ export function RestoreSection({names, onError}: SectionProps): ReactElement {
     }
 
     return (
-        <Section title="Restores" note={SECTION_NOTE}>
+        <>
+            <p className="mb-3 max-w-2xl text-ink-mute">{SECTION_NOTE}</p>
             {restores.error !== null && (
                 <Failure error={restores.error} subject="restores" retry={restores.refetch} />
             )}
@@ -125,7 +125,7 @@ export function RestoreSection({names, onError}: SectionProps): ReactElement {
                     onClose={() => setDeleting(undefined)}
                 />
             )}
-        </Section>
+        </>
     );
 }
 
