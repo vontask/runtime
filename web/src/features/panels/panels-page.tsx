@@ -445,7 +445,8 @@ function ImportDialog({connections, scopes, environments, workspaceName, onClose
                 </div>
                 {!dryRun && (
                     <Callout tone="warning">
-                        This creates groups, applications, templates, deployment targets, instances, releases, secrets, and
+                        This creates groups, applications, templates, deployment targets, instances, releases,
+                        secrets, and
                         access. It cannot be undone in one step, and needs a recent sign-in.
                     </Callout>
                 )}

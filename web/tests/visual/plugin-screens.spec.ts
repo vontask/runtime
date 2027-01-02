@@ -344,6 +344,7 @@ test("updates, rolls back, deactivates, reactivates and removes with data confir
         request.method() === "POST" && request.url().endsWith("/update"));
 
     await page.getByRole("button", {name: "Update to 1.2.0"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Update plugin"}).click();
 
     const updateBody: unknown = (await updateRequest).postDataJSON();
 
@@ -354,6 +355,7 @@ test("updates, rolls back, deactivates, reactivates and removes with data confir
         request.method() === "POST" && request.url().endsWith("/rollback"));
 
     await page.getByRole("button", {name: "Roll back to 1.1.0"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Roll back"}).click();
 
     const rollbackBody: unknown = (await rollbackRequest).postDataJSON();
 
@@ -361,6 +363,7 @@ test("updates, rolls back, deactivates, reactivates and removes with data confir
     await expect(page.getByText("v1.1.0").first()).toBeVisible();
 
     await page.getByRole("button", {name: "Deactivate"}).click();
+    await page.getByRole("dialog").getByRole("button", {name: "Deactivate plugin"}).click();
     await expect(page.getByRole("button", {name: "Activate again"})).toBeVisible();
     await expect(page.getByText("Inactive").first()).toBeVisible();
 
