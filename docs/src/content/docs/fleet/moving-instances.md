@@ -44,7 +44,15 @@ nobody accepted is never deleted automatically.
 
 ```cli
 runtime data moved
+```
+
+Preview what a period of 14 days would delete, and then set it:
+
+```cli
 runtime data retention preview 14
+```
+
+```cli
 runtime data retention set 14
 ```
 
