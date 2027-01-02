@@ -461,12 +461,41 @@
         @media (max-width: 40rem) {
             display: block;
 
-            thead {
+            thead:not(:has(.select-cell)),
+            thead th:not(.select-cell) {
                 position: absolute;
                 width: 1px;
                 height: 1px;
                 overflow: hidden;
                 clip-path: inset(50%);
+            }
+
+            /* Selecting everything has to stay possible without the rest of the header. */
+            thead:has(.select-cell) {
+                display: block;
+            }
+
+            thead tr:has(> .select-cell) {
+                min-height: 2.5rem;
+                border-bottom: 0;
+            }
+
+            th.select-cell {
+                position: absolute;
+                top: 0.5rem;
+                left: 0;
+                display: flex;
+                align-items: center;
+                width: auto;
+                height: auto;
+                padding: 0;
+                border: 0;
+            }
+
+            th.select-cell::after {
+                content: "Select all" / "";
+                margin-left: 0.5rem;
+                white-space: nowrap;
             }
 
             tbody {

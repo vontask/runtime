@@ -54,14 +54,14 @@ test("sends a command, sees what it does, and finds it again", async ({ada}) => 
 
     await expect(ada.getByRole("status").filter({hasText: "Live"})).toBeVisible();
 
-    await ada.getByLabel("Command").fill("lower the gangway");
+    await ada.getByLabel("Command", {exact: true}).fill("lower the gangway");
     await ada.keyboard.press("Enter");
 
     await expect(log.getByText("heard lower the gangway", {exact: true})).toBeVisible();
     await capture(ada, "console");
 
-    await ada.getByLabel("Command").press("ArrowUp");
-    await expect(ada.getByLabel("Command")).toHaveValue("lower the gangway");
+    await ada.getByLabel("Command", {exact: true}).press("ArrowUp");
+    await expect(ada.getByLabel("Command", {exact: true})).toHaveValue("lower the gangway");
 
     await ada.reload();
     await expect(log.getByText("heard lower the gangway", {exact: true})).toBeVisible();

@@ -387,7 +387,7 @@ test("recalls earlier commands, announces what follows one, and stores none", as
     await serve(page, {[`POST instances/${uuid("instance/north/production/1")}/console/commands`]: {}});
     await page.goto(`${peer}/console`);
 
-    const command = page.getByLabel("Command");
+    const command = page.getByLabel("Command", {exact: true});
 
     await command.fill("say secret-greeting");
     await page.keyboard.press("Enter");
