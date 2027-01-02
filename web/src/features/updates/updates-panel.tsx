@@ -10,7 +10,7 @@ import {DataTable, type Column} from "@/ui/data-table";
 import {Cell, Ledger, More} from "@/ui/ledger";
 import {formatExact, Moment} from "@/ui/moment";
 import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {PageActions, PageSummary, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 import {SearchField, Toolbar} from "@/ui/toolbar";
@@ -104,9 +104,6 @@ export function UpdatesPanel(): ReactElement {
         <>
             <ReloadOffer serverVersion={data.version} />
             {isReplacing(error) && <div className="mb-6"><Replacing /></div>}
-            <p className="mb-6 max-w-2xl text-ink-soft">
-                Updates replace the Runtime server and the agents on its machines. Your applications keep running.
-            </p>
             <VersionSection overview={data} />
             <AgentSection overview={data} />
             <SettingsSection />
@@ -132,24 +129,39 @@ function VersionSection({overview}: {readonly overview: Overview}): ReactElement
     });
 
     const idle: boolean = activeRun === undefined && !overview.development;
+    const updatable: boolean = idle && available?.state === "applicable";
+
+    const broken: boolean = activeRun === undefined && lastRun !== undefined
+        && (lastRun.state === "failed" || lastRun.server?.state === "restored");
 
     return (
-        <Section
-            title="Version"
-            actions={(
-                <>
-                    <Button busy={check.isPending} onClick={() => check.mutate()}>Check now</Button>
-                    {idle && agents.behind > 0 && (
-                        <Button onClick={() => setStarting("agents")}>Update machines</Button>
-                    )}
-                    {idle && available?.state === "applicable" && (
-                        <Button tone="primary" onClick={() => setStarting("all")}>Update</Button>
-                    )}
-                </>
-            )}
-        >
+        <Section title="Version">
+            <PageSummary>
+                <p className="font-medium text-ink">{describeStanding(overview)}</p>
+                <p>Updates replace the Runtime server and the agents on its machines. Applications keep running.</p>
+            </PageSummary>
+            <PageActions>
+                <Button busy={check.isPending} onClick={() => check.mutate()}>Check now</Button>
+                {idle && agents.behind > 0 && (
+                    <Button onClick={() => setStarting("agents")}>Update machines</Button>
+                )}
+                {updatable && <Button tone="primary" onClick={() => setStarting("all")}>Update</Button>}
+            </PageActions>
             <div className="mb-3 grid gap-2 empty:hidden">
                 <Refusal error={check.error} />
+                {broken && lastRun !== undefined && (
+                    <Callout tone="warning">
+                        The update from {lastRun.fromVersion} to {lastRun.toVersion} failed.
+                        {lastRun.server?.state === "restored" && " The previous version is running."}
+                        <Link
+                            to="/$workspace/updates/$runId"
+                            params={{workspace: slug, runId: lastRun.id}}
+                            className={`${buttonClass("plain", true)} ml-3`}
+                        >
+                            See the update
+                        </Link>
+                    </Callout>
+                )}
                 {activeRun !== undefined && (
                     <Callout>
                         <Status tone={RUN_STATES[activeRun.state].tone}>
@@ -171,12 +183,8 @@ function VersionSection({overview}: {readonly overview: Overview}): ReactElement
                 <Fact label="Installed version">
                     {version}
                     {overview.development && ", a development build, which is never updated"}
-                    {overview.installedChannel !== undefined
+                    {overview.installedChannel !== undefined && overview.installedChannel !== overview.channel
                         && `, ${CHANNELS[overview.installedChannel].toLowerCase()}`}
-                </Fact>
-                <Fact label="Channel">
-                    {CHANNELS[overview.channel]}
-                    {overview.pin !== undefined && `, pinned to ${overview.pin.version}`}
                 </Fact>
                 <Fact label="Updater">
                     {UPDATERS[updater.state]}
@@ -194,7 +202,7 @@ function VersionSection({overview}: {readonly overview: Overview}): ReactElement
                         <span className="block text-warn">{overview.checkFailure.message}</span>
                     )}
                 </Fact>
-                {activeRun === undefined && lastRun !== undefined && (
+                {activeRun === undefined && !broken && lastRun !== undefined && (
                     <Fact label="Last update">
                         <Link
                             to="/$workspace/updates/$runId"
@@ -204,9 +212,6 @@ function VersionSection({overview}: {readonly overview: Overview}): ReactElement
                             {lastRun.fromVersion} to {lastRun.toVersion}
                         </Link>
                         <Status tone={RUN_STATES[lastRun.state].tone}>{RUN_STATES[lastRun.state].text}</Status>
-                        {lastRun.server?.state === "restored" && (
-                            <span className="block text-warn">The update failed. The previous version is running.</span>
-                        )}
                     </Fact>
                 )}
             </dl>
@@ -219,6 +224,20 @@ function VersionSection({overview}: {readonly overview: Overview}): ReactElement
             )}
         </Section>
     );
+}
+
+function describeStanding({activeRun, available, version, development}: Overview): string {
+    if (activeRun !== undefined) {
+        return `Updating to ${activeRun.toVersion}`;
+    }
+
+    if (development) {
+        return `Development build ${version}`;
+    }
+
+    return available === undefined
+        ? `Up to date on ${version}`
+        : `${available.version} is available. ${version} is installed.`;
 }
 
 function Release({release}: {readonly release: Schema<"UpdateRelease">}): ReactElement {
@@ -259,9 +278,20 @@ function Release({release}: {readonly release: Schema<"UpdateRelease">}): ReactE
     );
 }
 
+/** Leaves out every count that is zero, because it says nothing. */
+function describeFleet({total, current, behind, offline, unmanaged, incompatible}: Overview["agents"]): string {
+    const others: string = [
+        [behind, "behind"],
+        [offline, "offline"],
+        [incompatible, "incompatible"],
+        [unmanaged, "without a working updater"],
+    ].filter(([count]) => count !== 0).map(([count, text]) => `${count} ${text}`).join(", ");
+
+    return `${current} of ${total} run the server's version.${others === "" ? "" : ` ${others}.`}`;
+}
+
 function AgentSection({overview}: {readonly overview: Overview}): ReactElement {
     const {data, error, refetch} = useQuery(agentsQuery);
-    const {total, current, behind, offline, unmanaged, incompatible} = overview.agents;
     const [search, setSearch] = useState("");
     const needle: string = search.trim().toLowerCase();
 
@@ -269,11 +299,7 @@ function AgentSection({overview}: {readonly overview: Overview}): ReactElement {
         `${agent.name} ${agent.workspaceName}`.toLowerCase().includes(needle));
 
     return (
-        <Section
-            title="Machines"
-            note={`${current} of ${total} run the server's version. ${behind} behind, ${offline} offline, `
-                + `${incompatible} incompatible, ${unmanaged} without a working updater.`}
-        >
+        <Section title="Machines" note={describeFleet(overview.agents)}>
             {data === undefined && error !== null && !isReplacing(error) && (
                 <Failure error={error} subject="the machines" retry={refetch} />
             )}

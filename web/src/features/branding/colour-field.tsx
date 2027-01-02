@@ -15,7 +15,7 @@ import {
 interface ColourFieldProps {
     readonly scheme: ColourScheme;
     readonly label: string;
-    readonly hint: string;
+    readonly hint?: string;
     readonly value: string;
     readonly custom: boolean;
     readonly derived: DerivedScheme | undefined;

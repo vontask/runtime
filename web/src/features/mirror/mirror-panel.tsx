@@ -10,9 +10,10 @@ import {Renewal} from "@/features/identity/renewal";
 import {Button} from "@/ui/button";
 import {Snippet} from "@/ui/copy";
 import {Dialog, Form} from "@/ui/dialog";
+import {Divider, Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending, Refusal} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {PageActions, PageSummary, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
@@ -136,26 +137,34 @@ function Overview(props: OverviewProps): ReactElement {
     });
 
     const actions: ReactNode = manages && (
-        <div className="flex flex-wrap gap-2">
-            <Button busy={test.isPending} onClick={() => test.mutate()}>Test</Button>
-            {mirror.enabled && (
-                <Button icon="restart" busy={sync.isPending} onClick={() => sync.mutate()}>Sync now</Button>
-            )}
-            <Button disabled={stale} onClick={() => onIntent("edit")}>Change</Button>
-            <Button
-                tone={mirror.enabled ? "plain" : "primary"}
-                disabled={stale}
-                busy={toggle.isPending}
-                onClick={() => mirror.enabled ? onIntent("disable") : toggle.mutate(true)}
-            >
-                {mirror.enabled ? "Disable" : "Enable"}
-            </Button>
-            <Button tone="quiet" icon="remove" disabled={stale} onClick={() => onIntent("delete")}>Delete</Button>
-        </div>
+        <>
+            {mirror.enabled
+                ? (
+                    <Button tone="primary" icon="restart" busy={sync.isPending} onClick={() => sync.mutate()}>
+                        Sync now
+                    </Button>
+                )
+                : (
+                    <Button tone="primary" disabled={stale} busy={toggle.isPending} onClick={() => toggle.mutate(true)}>
+                        Enable
+                    </Button>
+                )}
+            <Menu trigger={<Button icon="more" aria-label="Mirror actions" busy={test.isPending} />}>
+                <Item onSelect={() => test.mutate()}>Test connection</Item>
+                <Item disabled={stale} onSelect={() => onIntent("edit")}>Change</Item>
+                {mirror.enabled && <Item disabled={stale} onSelect={() => onIntent("disable")}>Disable</Item>}
+                <Divider />
+                <Item danger icon="remove" disabled={stale} onSelect={() => onIntent("delete")}>Delete</Item>
+            </Menu>
+        </>
     );
 
     return (
-        <Section title="Repository" actions={actions}>
+        <Section title="Repository">
+            <PageActions>{actions}</PageActions>
+            <PageSummary>
+                <Status tone={stateTone(mirror.state)}>{stateLabel(mirror.state)}</Status>
+            </PageSummary>
             <p className="font-mono text-code break-all">{mirror.url}</p>
             <p className="mb-3 text-ink-mute">Branch {mirror.branch}</p>
             {confirming && (
@@ -201,7 +210,7 @@ function Overview(props: OverviewProps): ReactElement {
                                         ? "settled"
                                         : step.outcome === "failed" ? "failed" : "idle"}
                                 >
-                                    {step.outcome}
+                                    <span className="capitalize">{step.outcome}</span>
                                 </Status>
                                 {step.code !== undefined && (
                                     <span className="text-ink-soft">{step.message}</span>
@@ -278,22 +287,21 @@ function Overview(props: OverviewProps): ReactElement {
                 </div>
             )}
             <dl className="grid gap-4 border-y border-rule py-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Fact label="State"><Status tone={stateTone(mirror.state)}>{stateLabel(mirror.state)}</Status></Fact>
                 <Fact label="Revisions">{mirror.mirroredRevision} of {mirror.publishedRevision} mirrored</Fact>
-                <Fact label="Waiting">
-                    {mirror.pendingRevisions === 0
-                        ? "None"
-                        : `${mirror.pendingRevisions} revision${mirror.pendingRevisions === 1 ? "" : "s"}`}
-                </Fact>
-                <Fact label="Behind since">
-                    {mirror.behindSince === undefined ? "Not behind" : <Moment at={mirror.behindSince} />}
-                </Fact>
+                {mirror.pendingRevisions > 0 && (
+                    <Fact label="Waiting">
+                        {`${mirror.pendingRevisions} revision${mirror.pendingRevisions === 1 ? "" : "s"}`}
+                    </Fact>
+                )}
+                {mirror.behindSince !== undefined && (
+                    <Fact label="Behind since"><Moment at={mirror.behindSince} /></Fact>
+                )}
                 <Fact label="Last accepted">
                     {mirror.mirroredAt === undefined ? "Nothing yet" : <Moment at={mirror.mirroredAt} />}
                 </Fact>
-                <Fact label="Next attempt">
-                    {mirror.nextAttemptAt === undefined ? "None scheduled" : <Moment at={mirror.nextAttemptAt} />}
-                </Fact>
+                {mirror.nextAttemptAt !== undefined && (
+                    <Fact label="Next attempt"><Moment at={mirror.nextAttemptAt} /></Fact>
+                )}
                 <Fact label="Commit">
                     <span className="font-mono text-code">{mirror.commit?.slice(0, 12) ?? "None"}</span>
                 </Fact>

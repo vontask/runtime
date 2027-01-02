@@ -8,6 +8,7 @@ import {DataTable, type Column} from "@/ui/data-table";
 import {Choice} from "@/ui/field";
 import {Divider, Item} from "@/ui/menu";
 import {Empty, Failure, Pending} from "@/ui/notice";
+import {PageActions} from "@/ui/page";
 import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {extensionPackagesQuery, packageQuery} from "./extension-queries";
@@ -151,13 +152,14 @@ export function PackagesPanel(): ReactElement {
     return (
         <section aria-label="Installed packages">
             <h3 className="sr-only">Installed packages</h3>
+            <PageActions>{all.length > 0 && install}</PageActions>
             {all.length === 0 && (
                 <Empty title="No packages are installed" action={install}>
                     Install a theme to change how the dashboard looks, or a plugin to add pages and integrations.
                 </Empty>
             )}
             {all.length > 0 && (
-                <Toolbar label="Packages" actions={install}>
+                <Toolbar label="Packages">
                     <SearchField label="Search packages" value={search} onChange={setSearch} />
                     <Choice label="Kind" value={kind} options={KINDS} onChange={setKind} />
                 </Toolbar>

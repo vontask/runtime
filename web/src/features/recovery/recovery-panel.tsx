@@ -5,6 +5,7 @@ import type {ReactElement, ReactNode} from "react";
 import {api, unwrap, type Schema} from "@/api/client";
 import {formatBytes} from "@/features/configuration/layers";
 import {Fact, Notices} from "@/features/updates/update-parts";
+import {describeCron} from "@/features/workflows/workflow-text";
 import {Button} from "@/ui/button";
 import {Snippet} from "@/ui/copy";
 import {DataTable, type Column} from "@/ui/data-table";
@@ -12,13 +13,23 @@ import {Select} from "@/ui/field";
 import {Cell, Ledger, More} from "@/ui/ledger";
 import {formatExact, Moment} from "@/ui/moment";
 import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {PageActions, PageSummary, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {historyQuery, overviewQuery} from "./recovery-queries";
-import {assessBackups, assessCopy, CAUSES, isActive, MODES, PLACES, STATES} from "./recovery-state";
+import {
+    assessBackups,
+    assessCopy,
+    CAUSES,
+    describeHours,
+    explainNotices,
+    isActive,
+    MODES,
+    PLACES,
+    STATES,
+} from "./recovery-state";
 import {SettingsDialog} from "./settings-dialog";
 
 type Overview = Schema<"RecoveryOverview">;
@@ -35,10 +46,10 @@ export function RecoveryPanel(): ReactElement {
 
     return (
         <>
-            <p className="mb-4 max-w-2xl text-ink-soft">
-                Backups of Runtime itself: database, settings, encryption keys, extensions, and stored assets. Instance
-                data is backed up in each workspace.
-            </p>
+            <PageSummary>
+                Backups of Runtime itself: database, settings, encryption keys, extensions, and stored assets.
+                Instance data is backed up in each workspace.
+            </PageSummary>
             <StatusSection overview={data} />
             <DestinationSection overview={data} now={dataUpdatedAt} />
             <HistorySection />
@@ -60,7 +71,7 @@ function describeNext({mode, nextRunAt}: Overview["settings"]): string {
 function StatusSection({overview}: {readonly overview: Overview}): ReactElement {
     const client = useQueryClient();
     const announce = useToast();
-    const {settings, recipients, destinations, notices} = overview;
+    const {settings, recipients, destinations} = overview;
 
     const start = useMutation({
         mutationFn: () => unwrap(api.POST("/recovery/backups")),
@@ -74,15 +85,15 @@ function StatusSection({overview}: {readonly overview: Overview}): ReactElement 
     const health = assessBackups(overview);
 
     return (
-        <Section
-            title="Status"
-            actions={startable && (
-                <Button tone="primary" busy={start.isPending} onClick={() => start.mutate()}>Back up now</Button>
-            )}
-        >
+        <Section title="Status">
+            <PageActions>
+                {startable && (
+                    <Button tone="primary" busy={start.isPending} onClick={() => start.mutate()}>Back up now</Button>
+                )}
+            </PageActions>
             <div className="mb-3 grid gap-2 empty:hidden">
                 <Refusal error={start.error} />
-                <Notices items={notices} />
+                <Notices items={explainNotices(overview)} />
             </div>
             <dl className="grid gap-px overflow-hidden rounded-sm bg-edge inset-ring inset-ring-edge sm:grid-cols-3">
                 <Figure label="Health"><Status tone={health.tone}>{health.text}</Status></Figure>
@@ -116,14 +127,17 @@ function ScheduleSection({overview: {settings}, onEdit}: ScheduleProps): ReactEl
                 <Fact label="Backups">{MODES[settings.mode]}</Fact>
                 {settings.mode === "managed" && (
                     <>
-                        <Fact label="Runs at">
-                            <code className="font-mono text-code">{settings.schedule}</code> in {settings.timeZone}
+                        <Fact label="Runs">
+                            {describeCron(settings.schedule) ?? (
+                                <code className="font-mono text-code">{settings.schedule}</code>
+                            )}
+                            <span className="text-ink-mute"> ({settings.timeZone})</span>
                         </Fact>
                         <Fact label="Kept at each destination">{settings.keep}</Fact>
                     </>
                 )}
                 {settings.mode !== "disabled" && (
-                    <Fact label="Overdue after">{settings.overdueHours} hours without a success</Fact>
+                    <Fact label="Overdue after">{describeHours(settings.overdueHours)} without a success</Fact>
                 )}
                 {settings.changedAt !== undefined && (
                     <Fact label="Last changed">

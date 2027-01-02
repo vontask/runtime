@@ -2,6 +2,7 @@ import type {Page, Route} from "@playwright/test";
 
 import {accessOverview, accessSelf, accessSummary} from "./access-fixtures";
 import * as ext from "./extension-fixtures";
+import * as plugin from "./plugin-fixtures";
 import * as data from "./fixtures";
 import {uuid} from "./fixtures";
 import {importProfiles, importSources, importTest} from "./import-fixtures";
@@ -85,6 +86,7 @@ const INSTALLATION: Readonly<Record<string, unknown>> = {
     "extensions/themes": page([]),
     "extensions/publisher-keys": page([]),
     "extensions/state": ext.EXTENSION_STATE,
+    "extensions/available": page([plugin.AVAILABLE_PLUGIN]),
     ...RECOVERY_ENDPOINTS,
     ...UPDATE_ENDPOINTS,
 };

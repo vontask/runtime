@@ -207,7 +207,7 @@ export function PanelImportPage(): ReactElement {
                     >
                         {visible.map(item => (
                             <tr key={item.id}>
-                                <Cell>{item.kind}</Cell>
+                                <Cell><span className="capitalize">{item.kind}</span></Cell>
                                 <Cell>
                                     <span className="font-medium break-words">{item.sourceName || item.sourceId}</span>
                                     <span className="block font-mono text-note text-ink-mute break-all">
@@ -223,7 +223,7 @@ export function PanelImportPage(): ReactElement {
                                         </details>
                                     )}
                                 </Cell>
-                                <Cell label="Action">{item.action}</Cell>
+                                <Cell label="Action"><span className="capitalize">{item.action}</span></Cell>
                                 <Cell label="Status">
                                     <Status tone={itemTone(item.status)}><span className="capitalize">{item.status}</span></Status>
                                 </Cell>

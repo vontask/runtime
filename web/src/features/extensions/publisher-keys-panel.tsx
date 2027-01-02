@@ -9,7 +9,7 @@ import {Field, Input, Textarea} from "@/ui/field";
 import {DataTable, type Column} from "@/ui/data-table";
 import {Item} from "@/ui/menu";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
-import {Section} from "@/ui/page";
+import {PageActions, Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 
 import {extensionKeysQuery, useExtensionRefresh} from "./extension-queries";
@@ -130,10 +130,12 @@ export function PublisherKeysPanel(): ReactElement {
 
     return (
         <div>
+            <PageActions>
+                {items.length > 0 && <Button tone="primary" icon="lock" onClick={openAdd}>Trust a key</Button>}
+            </PageActions>
             <Section
                 title="Publisher keys"
                 note="Packages signed with a trusted key install without an extra confirmation."
-                actions={<Button tone="primary" icon="lock" onClick={openAdd}>Trust a key</Button>}
             >
                 {items.length === 0 ? (
                     <Empty

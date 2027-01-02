@@ -51,7 +51,7 @@ export function RecoveryList({enabled}: {readonly enabled: boolean}): ReactEleme
                             </Cell>
                             <Cell label="Kind">{recovery.dryRun ? "Plan" : "Recovery"}</Cell>
                             <Cell label="State">
-                                <Status tone={recoveryTone(recovery.state)}>{recovery.state}</Status>
+                                <Status tone={recoveryTone(recovery.state)}><span className="capitalize">{recovery.state}</span></Status>
                             </Cell>
                         </tr>
                     ))}

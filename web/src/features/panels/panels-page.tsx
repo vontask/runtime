@@ -11,6 +11,7 @@ import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox, Field, Input, Select} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
+import {Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
@@ -29,6 +30,19 @@ function stateTone(state: PanelImport["state"]): "settled" | "moving" | "failed"
         default:
             return "moving";
     }
+}
+
+/** Names only the counts that are not zero. */
+function describeTotals({total, planned, applied, skipped, unsupported, failed}: PanelImport): string {
+    const counts: string = [
+        [planned, "to create"],
+        [applied, "created"],
+        [skipped, "skipped"],
+        [unsupported, "not supported"],
+        [failed, "failed"],
+    ].filter(([count]) => count !== 0).map(([count, text]) => `${count} ${text}`).join(", ");
+
+    return counts === "" ? `${total} items` : counts;
 }
 
 export function PanelsPage(): ReactElement {
@@ -124,14 +138,18 @@ export function PanelsPage(): ReactElement {
                                             : <Moment at={connection.verifiedAt} />}
                                     </Cell>
                                     <Cell>
-                                        <Button
-                                            small
-                                            tone="quiet"
-                                            aria-label={`Remove ${connection.name}`}
-                                            onClick={() => setRemoving(connection)}
+                                        <Menu
+                                            trigger={(
+                                                <Button
+                                                    small
+                                                    tone="quiet"
+                                                    icon="more"
+                                                    aria-label={`Actions for ${connection.name}`}
+                                                />
+                                            )}
                                         >
-                                            Remove
-                                        </Button>
+                                            <Item danger onSelect={() => setRemoving(connection)}>Remove</Item>
+                                        </Menu>
                                     </Cell>
                                 </tr>
                             ))}
@@ -172,16 +190,14 @@ export function PanelsPage(): ReactElement {
                                     </Link>
                                 </Cell>
                                 <Cell label="State">
-                                    <Status tone={stateTone(plan.state)}>{plan.state}</Status>
+                                    <Status tone={stateTone(plan.state)}>
+                                        <span className="capitalize">{plan.state}</span>
+                                    </Status>
                                 </Cell>
                                 <Cell label="Kind">{plan.dryRun ? "Preview" : "Import"}</Cell>
                                 <Cell label="Runs with"><span className="capitalize">{plan.provider}</span></Cell>
                                 <Cell label="Totals">
-                                    <span className="text-ink-soft">
-                                        {plan.total} items: {plan.planned} planned, {plan.applied} applied,
-                                        {" "}{plan.skipped} skipped, {plan.unsupported} unsupported,
-                                        {" "}{plan.failed} failed
-                                    </span>
+                                    <span className="text-ink-soft">{describeTotals(plan)}</span>
                                 </Cell>
                             </tr>
                         ))}

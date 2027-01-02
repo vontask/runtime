@@ -133,3 +133,33 @@ export function assessBackups(overview: Schema<"RecoveryOverview">): Label {
         ? {tone: "settled", text: "Healthy"}
         : {tone: "warning", text: "No backup yet"};
 }
+
+export function describeHours(hours: number): string {
+    const days: number = hours / 24;
+
+    if (Number.isInteger(days)) {
+        return days === 1 ? "1 day" : `${days} days`;
+    }
+
+    return hours === 1 ? "1 hour" : `${hours} hours`;
+}
+
+const TARGETS: Readonly<Record<Run["destination"], string>> = {
+    local: "the directory",
+    s3: "the bucket",
+    command: "the command line",
+    external: "the other tool",
+};
+
+/** Says which destination failed and why, in place of the server's general notice. */
+export function explainNotices(overview: Schema<"RecoveryOverview">): Schema<"RecoveryOverview">["notices"] {
+    const failures: string = overview.destinations
+        .flatMap(({name, lastRun}) => lastRun?.state === "failed"
+            ? [`The last backup to ${TARGETS[name]} failed. ${lastRun.message ?? ""}`.trim()]
+            : [])
+        .join(" ");
+
+    return overview.notices.map(notice => notice.code === "backup_failed" && failures !== ""
+        ? {...notice, message: failures}
+        : notice);
+}

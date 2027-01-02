@@ -1,6 +1,7 @@
 import {expect, type Page} from "@playwright/test";
 
 import * as ext from "./extension-fixtures";
+import * as plugin from "./plugin-fixtures";
 import type {Screen} from "./screen";
 import type {Overrides} from "./serve";
 
@@ -22,6 +23,15 @@ async function chooseArchive(page: Page): Promise<void> {
 }
 
 export const EXTENSION_SCREENS: readonly Screen[] = [
+    {
+        name: "plugins",
+        path: `${base}/extensions`,
+        overrides: {
+            "extensions/state": plugin.EXTENSION_STATE_ENABLED,
+            "extensions/activations": plugin.activationPage([plugin.activation()]),
+        },
+        act: page => expect(page.getByRole("heading", {name: "Available plugins"})).toBeVisible(),
+    },
     {
         name: "extensions-packages",
         path: `${extensions}?show=packages`,

@@ -1,5 +1,5 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
+import {useParams} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -32,7 +32,7 @@ type Run = Schema<"UpdateRun">;
 type Action = "pause" | "resume" | "cancel";
 
 export function RunPage(): ReactElement {
-    const {slug, principal} = useWorkspace();
+    const {principal} = useWorkspace();
     const {runId = ""} = useParams({strict: false});
     const administrator: boolean = principal.user?.administrator === true;
     const {data, error, refetch} = useQuery({...runQuery(runId), enabled: administrator});
@@ -60,11 +60,7 @@ export function RunPage(): ReactElement {
     return (
         <Page
             title={`Update to ${data.toVersion}`}
-            trail={(
-                <Link to="/$workspace/settings/$section" params={{workspace: slug, section: "updates"}}>
-                    Updates
-                </Link>
-            )}
+            crumbs={[]}
             summary="Managed applications keep running while Runtime is updated."
         >
             <ReloadOffer replaced={wasReplacedSince(data, performance.timeOrigin)} />

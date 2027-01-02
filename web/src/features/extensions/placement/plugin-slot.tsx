@@ -253,15 +253,7 @@ export function PluginPageRoute(): ReactElement {
     return (
         <Page
             title={found.point.title}
-            trail={(
-                <Link
-                    to="/$workspace/extensions"
-                    params={{workspace: slug}}
-                    className="hover:text-ink hover:underline"
-                >
-                    Plugins
-                </Link>
-            )}
+            crumbs={[]}
         >
             <PluginPart placement={found} location={location} />
         </Page>

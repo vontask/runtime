@@ -31,7 +31,6 @@ export function Notices({items}: {readonly items: readonly Schema<"UpdateNotice"
                         {message}
                         {count !== undefined
                             && ` (${count.toLocaleString("en-AU")} ${count === 1 ? "machine" : "machines"})`}
-                        {" "}<code className="font-mono text-note">{code}</code>
                     </Callout>
                 </li>
             ))}

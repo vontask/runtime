@@ -96,16 +96,7 @@ export function RecoveryPage(): ReactElement {
     return (
         <Page
             title={recovery.dryRun ? "Recovery plan" : "Recovery"}
-            trail={(
-                <Link
-                    to="/$workspace/settings/$section"
-                    params={{workspace: slug, section: "mirror"}}
-                    search={previous => ({env: previous.env})}
-                    className="hover:text-ink hover:underline"
-                >
-                    Git mirror
-                </Link>
-            )}
+            crumbs={[]}
             summary={(
                 <>
                     <span className="mr-2"><Status tone={recoveryTone(recovery.state)}><span className="capitalize">{recovery.state}</span></Status></span>
