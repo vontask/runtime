@@ -63,7 +63,6 @@ export function useEnvironment(): (environment: Environment | undefined) => void
         void navigate({
             to: ".",
             search: previous => ({...previous, env: environment?.slug}),
-            replace: true,
         });
     }, [navigate]);
 }

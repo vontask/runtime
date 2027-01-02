@@ -18,7 +18,6 @@ import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
 import {AgentLink} from "./instance-table";
-import {InstanceTabs} from "./instance-tabs";
 import {ScopeLink} from "./scope-link";
 import {TakeoverDialog} from "./takeover-dialog";
 
@@ -89,9 +88,8 @@ export function RetainedPage(): ReactElement {
 
     return (
         <Page
-            title="Instances"
+            title="Retained data"
             summary="Volumes outlive their instance and stay on its machine. Another instance there can take them over."
-            tabs={<InstanceTabs current="retained" />}
         >
             {error !== null && data === undefined && (
                 <Failure error={error} subject="the data that was kept" retry={refetch} />

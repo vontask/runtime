@@ -1,20 +1,33 @@
+import {useQuery} from "@tanstack/react-query";
 import {useNavigate} from "@tanstack/react-router";
 import {Command} from "cmdk";
 import {Dialog as Primitive} from "radix-ui";
+import {useState} from "react";
 import type {ReactElement, ReactNode} from "react";
 
+import {instancesQuery} from "@/api/queries";
 import {useReturnFocus} from "@/ui/dialog";
 import {Icon, type IconName} from "@/ui/icon";
 
-import {AREAS} from "./areas";
+import {listAreas} from "./areas";
+import {listSettings} from "./settings-map";
 import {THEMES, useTheme} from "./theme";
 import {useEnvironment, useWorkspace} from "./workspace";
 
 const LOOP_PAGES = [
-    {view: "applications", label: "Applications watched by Loop"},
-    {view: "files", label: "Unmanaged files"},
-    {view: "searches", label: "Searches for unmanaged files"},
+    {view: "applications", label: "Applications watched for live changes"},
+    {view: "files", label: "Files outside the configuration"},
+    {view: "searches", label: "Searches for files outside the configuration"},
 ] as const;
+
+const INSTANCE_PAGES = [
+    {view: "overview", label: undefined, icon: "instance"},
+    {view: "console", label: "Console", icon: "console"},
+    {view: "files", label: "Files", icon: "folder"},
+] as const;
+
+/** Before anything is typed, a few names show what can be found without hiding the pages below them. */
+const SAMPLE = 6;
 
 interface EntryProps {
     readonly value: string;
@@ -29,7 +42,7 @@ function Entry({value, icon, note, children, onSelect}: EntryProps): ReactElemen
         <Command.Item
             value={value}
             onSelect={onSelect}
-            className="flex h-9 cursor-pointer items-center gap-2.5 rounded-sm px-2.5 data-[selected=true]:bg-hover pointer-coarse:h-11"
+            className="flex h-8 cursor-default items-center gap-2.5 rounded-sm px-2.5 data-[selected=true]:bg-hover pointer-coarse:h-11"
         >
             <Icon name={icon} className="text-ink-mute" />
             <span className="min-w-0 truncate">{children}</span>
@@ -67,7 +80,12 @@ export function CommandPalette({open, onChange}: PaletteProps): ReactElement {
 }
 
 function PaletteBody({close}: {readonly close: () => void}): ReactElement {
-    const {slug, tree, environments, environment, principal, holds} = useWorkspace();
+    const workspace = useWorkspace();
+    const {id, slug, tree, environments, environment, principal, holds, findScope} = workspace;
+    const [text, setSearchText] = useState("");
+    const instances = useQuery({...instancesQuery(id), enabled: holds("instance.read")});
+    const searching: boolean = text.trim() !== "";
+    const scopes = [...tree.nodes.values()].filter(node => node.scope.kind !== "root");
     const selectEnvironment = useEnvironment();
     const [, setThemeChoice] = useTheme();
     const navigate = useNavigate();
@@ -85,15 +103,37 @@ function PaletteBody({close}: {readonly close: () => void}): ReactElement {
             <div className="flex items-center gap-2.5 border-b border-rule px-4">
                 <Icon name="search" className="text-ink-mute" />
                 <Command.Input
-                    placeholder="Go to an application, page, or environment"
-                    className="h-12 min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-mute"
+                    value={text}
+                    onValueChange={setSearchText}
+                    placeholder="Go to an instance, application, or page"
+                    className="h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-mute"
                 />
-                <kbd className="font-mono text-tiny text-ink-mute">Esc</kbd>
+                <kbd className="font-sans text-tiny text-ink-mute">Esc</kbd>
             </div>
             <Command.List className="max-h-[min(26rem,60dvh)] overflow-y-auto p-1.5">
                 <Command.Empty className="px-2.5 py-6 text-ink-mute">Nothing matches.</Command.Empty>
+                {(instances.data?.length ?? 0) > 0 && (
+                    <Command.Group heading="Instances" className={GROUP}>
+                        {(searching ? instances.data : instances.data?.slice(0, SAMPLE))?.flatMap(instance =>
+                            (searching ? INSTANCE_PAGES : INSTANCE_PAGES.slice(0, 1)).map(({view, label, icon}) => (
+                                <Entry
+                                    key={`${instance.id} ${view}`}
+                                    value={`${instance.name} ${label ?? ""} ${instance.id}`}
+                                    icon={icon}
+                                    note={findScope(instance.applicationId)?.scope.name ?? ""}
+                                    onSelect={run(() => navigate({
+                                        to: "/$workspace/instances/$instanceId/$view",
+                                        params: {workspace: slug, instanceId: instance.id, view},
+                                        search: previous => ({env: previous.env}),
+                                    }))}
+                                >
+                                    {label === undefined ? instance.name : `${instance.name}: ${label}`}
+                                </Entry>
+                            )))}
+                    </Command.Group>
+                )}
                 <Command.Group heading="Applications and groups" className={GROUP}>
-                    {[...tree.nodes.values()].filter(node => node.scope.kind !== "root").map(({scope}) => (
+                    {(searching ? scopes : scopes.slice(0, SAMPLE)).map(({scope}) => (
                         <Entry
                             key={scope.id}
                             value={`${scope.name} ${scope.path} ${scope.id}`}
@@ -131,26 +171,42 @@ function PaletteBody({close}: {readonly close: () => void}): ReactElement {
                     ))}
                 </Command.Group>
                 <Command.Group heading="Pages" className={GROUP}>
-                    {AREAS.filter(area => area.needs === undefined || holds(area.needs)).map(area => (
+                    {listAreas(workspace).flatMap(({label: area, icon, sections}) => sections.map(section => (
                         <Entry
-                            key={area.to}
-                            value={`page ${area.label}`}
-                            icon={area.icon}
+                            key={section.to}
+                            value={`page ${area} ${section.label}`}
+                            icon={icon}
+                            {...(section.label === area ? {} : {note: area})}
                             onSelect={run(() => navigate({
-                                to: area.to,
+                                to: section.to,
                                 params: {workspace: slug},
                                 search: previous => ({env: previous.env}),
                             }))}
                         >
-                            {area.label}
+                            {section.label}
+                        </Entry>
+                    )))}
+                    {listSettings(workspace).flatMap(({topics}) => topics).map(({key, label, to}) => (
+                        <Entry
+                            key={`settings ${key}`}
+                            value={`settings ${label}`}
+                            icon="settings"
+                            note="Settings"
+                            onSelect={run(() => navigate({
+                                to: to ?? "/$workspace/settings/$section",
+                                params: {workspace: slug, section: key},
+                                search: previous => ({env: previous.env}),
+                            }))}
+                        >
+                            {label}
                         </Entry>
                     ))}
                     {holds("config.read") && LOOP_PAGES.map(({view, label}) => (
                         <Entry
                             key={view}
-                            value={`page loop ${label}`}
+                            value={`page live changes ${label}`}
                             icon="loop"
-                            note="Loop"
+                            note="Changes"
                             onSelect={run(() => navigate({
                                 to: "/$workspace/loop/$view",
                                 params: {workspace: slug, view},
@@ -162,16 +218,16 @@ function PaletteBody({close}: {readonly close: () => void}): ReactElement {
                     ))}
                     {holds("policy.manage") && (
                         <Entry
-                            value="page add loop policy"
+                            value="page add live change policy"
                             icon="loop"
-                            note="Loop"
+                            note="Changes"
                             onSelect={run(() => navigate({
                                 to: "/$workspace/policies/$policyId",
                                 params: {workspace: slug, policyId: "new"},
                                 search: previous => ({env: previous.env}),
                             }))}
                         >
-                            Add Loop policy
+                            Add live change policy
                         </Entry>
                     )}
                 </Command.Group>

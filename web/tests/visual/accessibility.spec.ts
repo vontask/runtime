@@ -172,7 +172,8 @@ test("opens search from the keyboard and returns focus afterwards", async ({page
 });
 
 test("moves through the application tree with arrow keys", async ({page}) => {
-    await visit(page, base);
+    await visit(page, `${base}/applications`);
+    await page.waitForURL("**/scopes/**");
 
     const tree = page.getByRole("tree", {name: "Applications"});
 

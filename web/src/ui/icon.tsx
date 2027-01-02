@@ -38,6 +38,7 @@ const PATHS = {
     right: "M6 4l4 4-4 4",
     left: "M10 4 6 8l4 4",
     dash: "M3.500 8h9",
+    tree: "M3 2.500v9.500h4M3 6.500h4M9 5h4.500v3H9zM9 10.500h4.500v3H9z",
     panel: "M2.500 3h11v10h-11zM6.500 3v10",
     plugin: "M6 2.500v3M10 2.500v3M4 5.500h8v3a4 4 0 0 1-8 0zM8 12.500v2",
     console: "M2.500 3h11v10h-11zM5 6l2 2-2 2M8.500 10.500h2.500",

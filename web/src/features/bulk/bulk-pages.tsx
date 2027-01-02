@@ -6,7 +6,6 @@ import type {ReactElement} from "react";
 import {api, createKey, unwrap, type Schema} from "@/api/client";
 import {bulkOperationQuery, bulkOperationsQuery, bulkResultsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
-import {InstanceTabs} from "@/features/fleet/instance-tabs";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {countNoun} from "@/features/groups/group-text";
 import {Button} from "@/ui/button";
@@ -53,7 +52,7 @@ export function BulksPage(): ReactElement {
     const items: readonly Operation[] = operations.data?.pages.flatMap(page => page.items) ?? [];
 
     return (
-        <Page title="Instances" tabs={<InstanceTabs current="bulk" />}>
+        <Page title="Bulk actions">
             {operations.error !== null && (
                 <Failure error={operations.error} subject="bulk operations" retry={operations.refetch} />
             )}

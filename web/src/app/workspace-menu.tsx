@@ -2,13 +2,21 @@ import {useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
+import {BrandMark} from "@/features/branding/brand-image";
+import {useBranding} from "@/features/branding/branding";
 import {WorkspaceDialog} from "@/features/settings/workspace-dialog";
 import {Icon} from "@/ui/icon";
 import {Divider, Heading, Item, Menu} from "@/ui/menu";
 
 import {useWorkspace} from "./workspace";
 
-export function WorkspaceMenu(): ReactElement {
+interface MenuProps {
+    /** Shows the mark alone. */
+    readonly compact?: boolean;
+}
+
+export function WorkspaceMenu({compact = false}: MenuProps): ReactElement {
+    const {applicationName} = useBranding();
     const {id, name, principal} = useWorkspace();
     const [creating, setCreatorOpen] = useState(false);
     const navigate = useNavigate();
@@ -20,10 +28,14 @@ export function WorkspaceMenu(): ReactElement {
                 trigger={(
                     <button
                         type="button"
-                        className="flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-sm px-3.5 text-lead font-semibold tracking-[-0.01em] hover:bg-hover"
+                        className={`flex h-9 min-w-0 items-center gap-2 rounded-sm text-left hover:bg-rail-lift ${compact ? "w-8 justify-center" : "w-full px-1.5"}`}
                     >
-                        <span className="truncate">{name}</span>
-                        <Icon name="down" className="text-ink-mute" />
+                        <BrandMark size={20} />
+                        <span className={compact ? "sr-only" : "min-w-0 flex-1"}>
+                            <span className="block truncate leading-4 font-semibold">{name}</span>
+                            <span className="block truncate text-tiny leading-3.5 text-rail-mute">{applicationName}</span>
+                        </span>
+                        {!compact && <Icon name="down" size={12} className="text-rail-mute" />}
                         <span className="sr-only">Switch workspace</span>
                     </button>
                 )}

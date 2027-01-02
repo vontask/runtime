@@ -39,7 +39,7 @@ export function AccountMenu(): ReactElement {
     });
 
     return (
-        <Menu trigger={<Button tone="quiet" icon="member" aria-label={`Account: ${principal.name}`} />}>
+        <Menu trigger={<Button small tone="quiet" icon="member" aria-label={`Account: ${principal.name}`} />}>
             <div className="px-2 pt-1.5 pb-2">
                 <p className="font-semibold">{principal.name}</p>
                 {principal.user !== undefined && <p className="truncate text-note text-ink-mute">{principal.user.email}</p>}
