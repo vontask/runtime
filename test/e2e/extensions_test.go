@@ -779,7 +779,8 @@ func TestExtensions(t *testing.T) {
 		return stack.psql("SELECT count(*) FROM extension_schedules WHERE activation_id = '"+operationsID+"'") == "1", nil
 	})
 
-	stack.psql("UPDATE extension_schedules SET cron = '0 0 1 1 *', next_run_at = date_trunc('minute', now()) - interval '5 seconds', enabled = true WHERE activation_id = '" + operationsID + "'")
+	// An occurrence more than a minute late is skipped, so the due time must not depend on the clock's second.
+	stack.psql("UPDATE extension_schedules SET cron = '0 0 1 1 *', next_run_at = now() - interval '5 seconds', enabled = true WHERE activation_id = '" + operationsID + "'")
 
 	stack.wait("the schedule to run the backend", func() (bool, error) {
 		raw := stack.psql("SELECT convert_from(value, 'UTF8') FROM extension_storage WHERE package_id = 'examples/operations' AND key = 'ops/counters'")

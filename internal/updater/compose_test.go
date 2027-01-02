@@ -111,7 +111,7 @@ func assemble(t *testing.T, image, name, version string, files map[string]string
 	binary := t.TempDir()
 	dashboard := t.TempDir()
 
-	for _, directory := range []string{"assets", "updates/requests", "updates/status", "requests", "status"} {
+	for _, directory := range []string{"assets", "recovery", "updates/requests", "updates/status", "requests", "status"} {
 		if err := os.MkdirAll(filepath.Join(binary, "out", filepath.FromSlash(directory)), 0o755); err != nil {
 			t.Fatal(err)
 		}

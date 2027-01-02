@@ -13,6 +13,7 @@ import (
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/recoveries"
 )
 
 const (
@@ -419,7 +420,8 @@ func retireObjects(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) (int, er
 	return len(locked), nil
 }
 
-// deleteObjects removes bytes before the row that remembers them, so a crash in between only repeats the deletion.
+// deleteObjects removes bytes before the row that remembers them, so a crash in between only repeats the deletion. While
+// a backup of the control plane runs, its copy of the database may still refer to them, so they wait for the next pass.
 func (handler *Handler) deleteObjects(ctx context.Context, workspace uuid.UUID) error {
 	const list = `
 		SELECT id, size, profile, key FROM asset_objects
@@ -436,6 +438,13 @@ func (handler *Handler) deleteObjects(ctx context.Context, workspace uuid.UUID) 
 	discarded, err := collect(ctx, handler.pool, scan, list, workspace)
 
 	if err != nil {
+		return err
+	}
+
+	// The order matters: a backup that begins after this question already sees the objects as discarded.
+	held, err := recoveries.Holds(ctx, handler.pool)
+
+	if err != nil || held {
 		return err
 	}
 

@@ -99,22 +99,49 @@ There are two different backups to protect:
 
 ### Back up the control plane
 
-Stop the server briefly to get a consistent set, or use PostgreSQL's online backup tools if you understand their
-consistency requirements. For a small self-hosted installation, a stopped copy is simple and easy to verify.
+Runtime backs itself up while it runs, as [control-recovery.md](control-recovery.md) defines. Create a recovery key on a
+machine other than the server, and keep the file in at least two safe places. **Without it, no backup can be restored.**
 
 ```sh
-docker compose -f deploy/compose.yaml stop server agent
-docker compose -f deploy/compose.yaml exec -T postgres \
-  pg_dump -U runtime -Fc runtime > runtime-control-$(date +%Y%m%dT%H%M%S).dump
-docker run --rm -v vontask-runtime_assets:/source:ro -v "$PWD":/backup alpine \
-  tar -czf /backup/runtime-assets-$(date +%Y%m%dT%H%M%S).tar.gz -C /source .
-cp master.key runtime-master-$(date +%Y%m%dT%H%M%S).key
-docker compose -f deploy/compose.yaml start server agent
+docker run --rm ghcr.io/vontask/runtime-server:$RUNTIME_VERSION recovery keygen > recovery.key
 ```
 
-Keep the key file separate from the database dump, for example in a password manager or offline encrypted storage.
-The Compose project name is `vontask-runtime`; adjust the volume name if you set a different project name. If you use an
-S3-compatible asset profile or a backups storage profile, back up the bucket and its credentials with the same care.
+The command shows the public key, which starts with `age1`, and the file holds it as well. On the server, choose a
+directory on another disk or a mounted share, and let the server's user write to it:
+
+```sh
+install -d -m 0700 -o 65532 -g 65532 /mnt/backup/runtime
+```
+
+Add the public key and the directory to `.env`, and recreate the server:
+
+```sh
+RUNTIME_RECOVERY_RECIPIENTS=age1...
+RUNTIME_RECOVERY_PATH=/mnt/backup/runtime
+```
+
+Then switch the schedule on, and make the first backup at once:
+
+```sh
+runtime recovery set --mode managed --cron '0 3 * * 0' --time-zone Australia/Sydney --keep 3 --overdue-hours 192
+runtime recovery start
+runtime recovery status
+```
+
+Note the signer that the dashboard shows under Settings, Runtime backups, and keep it with the recovery key.
+
+An S3-compatible bucket is an alternative or an addition. Set `RUNTIME_RECOVERY_S3_BUCKET`, `_ENDPOINT`, `_REGION`,
+`_PREFIX`, `_ACCESS_KEY_ID`, `_SECRET_KEY_FILE`, and `_PATH_STYLE` in an override file, and mount the secret key as a
+file. They mean the same as the `RUNTIME_ASSET_S3_` settings of [asset-storage.md](asset-storage.md). Use another
+account or at least another bucket than for the assets.
+
+For other tools, `recovery create` writes the same encrypted backup to standard output, and `recovery report` records the
+outcome, so that a missing backup still causes a warning in the mode `external`:
+
+```sh
+docker compose -f deploy/compose.yaml exec -T server runtime-server recovery create --to - > runtime.tar
+docker compose -f deploy/compose.yaml exec -T server runtime-server recovery report --outcome succeeded
+```
 
 ### Back up an instance
 
@@ -136,33 +163,38 @@ is in [backups.md](backups.md).
 
 ### Recover the control plane
 
-The order matters because the server validates references between rows and objects. On a replacement host:
+Recovery needs the image of the same or a newer version, a backup, and the private recovery key. No running control
+plane is involved. Stop the original server first if it still exists, because two servers must never control the same
+agents.
 
-1. Stop the server and any agents that should not act while the control plane is down.
-2. Restore PostgreSQL into a fresh database before starting the server.
-
-   ```sh
-   docker compose -f deploy/compose.yaml up --detach postgres
-   docker compose -f deploy/compose.yaml exec -T postgres \
-     pg_restore -U runtime -d runtime --clean --if-exists < runtime-control-....dump
-   ```
-
-3. Restore the asset directory into the assets volume, or point the server at the S3-compatible profile that still
-   holds the objects.
+1. Put `compose.yaml` and the backup on the new host. Check the backup, and write out its settings and master key:
 
    ```sh
-   docker run --rm -v vontask-runtime_assets:/target -v "$PWD":/backup alpine \
-     tar -xzf /backup/runtime-assets-....tar.gz -C /target
+   mkdir recovered
+   docker run --rm --interactive --user 0:0 --volume /mnt/backup/runtime:/backup:ro --volume "$PWD/recovered:/out" \
+     ghcr.io/vontask/runtime-server:$RUNTIME_VERSION recovery extract --from /backup --identity-file - \
+     --signer <signer> --output /out < recovery.key
+   install -m 0444 recovered/master.key master.key
    ```
 
-4. Put the same master key at `RUNTIME_MASTER_KEY_PATH` and set the same `RUNTIME_PUBLIC_URL`. A different URL changes
-   links and sign-in behaviour; review [account-access.md](account-access.md) before changing it.
-5. Start the server, sign in, and check audit verification, storage checks, agents, and a release before allowing
-   agents to act. If storage moved, use `runtime storage accept` only after confirming the move is the one you intend.
+2. Write `.env` with the values from `recovered/environment`, above all `RUNTIME_PUBLIC_URL`, and with a new
+   `RUNTIME_DATABASE_PASSWORD`. Set `RUNTIME_RECOVERY_PATH` to the directory of the backup, which user 65532 must be able
+   to read.
+3. Restore into the empty database and the empty assets volume. Compose starts PostgreSQL for this:
 
-Agents may keep running when the control plane is unavailable; reconnect them after recovery and check their reports
-before starting new operations. Loss of the master key is not recoverable from the database: restore the key from
-your separate copy.
+   ```sh
+   docker compose -f deploy/compose.yaml run --rm --no-TTY server recovery restore \
+     --from /var/lib/runtime/recovery --identity-file - --signer <signer> < recovery.key
+   ```
+
+   The command refuses a database or storage that is in use. Repeat it if it was interrupted. `--force` deletes what is
+   there.
+4. Start the server, sign in again, and follow what the command printed about agents, revoked access, and deployments.
+5. Check `runtime instance list`, `runtime master-key list`, and `runtime audit health`. Then switch the backups of
+   Runtime on again, and delete `recovered`, which contains secrets.
+
+Use `--from s3` with the settings of the bucket, or `--from` with a tar file, for backups in another place. Without a
+recovery key, only a separate copy of the database, the assets, and the master key can help.
 
 ### Restore an instance
 
@@ -182,7 +214,7 @@ keep the old agent's credentials revoked.
 
 ## Upgrade
 
-Before upgrading, take a control-plane backup and confirm the master key and asset store are recoverable.
+Before upgrading, run `runtime recovery start` and wait until the backup has succeeded.
 
 ### With an updater
 
@@ -234,9 +266,9 @@ kept a table locked. Stop other servers, and wait for a running backup of the da
 
 ## Operator checklist
 
-- Keep `master.key` separate from database and asset backups.
+- Keep the private recovery key and the signer away from the server and from its backups.
 - Put TLS in front of the server and set trusted proxies.
-- Back up database, assets, and storage credentials on a schedule, and test a restore.
+- Back up the control plane on a schedule to another machine or provider, and rehearse a recovery.
 - Use backup policies and protection for important instances, and verify a restore on a non-critical instance.
 - Restrict the Docker socket and agent data directory to trusted administrators.
 - Configure audit delivery if records must survive loss of the server.

@@ -124,6 +124,13 @@ func Join(t testing.TB, control *Control, options ...func(*settings.Settings)) *
 	return serve(t, control.Pool, control.seeds, append([]func(*settings.Settings){share}, options...)...)
 }
 
+// Serve serves a control plane on a database that a test has prepared, such as a restored one.
+func Serve(t testing.TB, pool *pgxpool.Pool, options ...func(*settings.Settings)) *Control {
+	t.Helper()
+
+	return serve(t, pool, &Seeds{}, options...)
+}
+
 func serve(t testing.TB, pool *pgxpool.Pool, seeds *Seeds, options ...func(*settings.Settings)) *Control {
 	t.Helper()
 

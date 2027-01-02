@@ -37,6 +37,9 @@ type patience struct {
 	attempts int
 }
 
+// patient are the limits of a server that starts.
+var patient = patience{wait: 5 * time.Second, pause: 3 * time.Second, attempts: 10}
+
 // Source runs statements on a pool or inside a transaction.
 type Source interface {
 	Exec(ctx context.Context, statement string, arguments ...any) (pgconn.CommandTag, error)
@@ -73,14 +76,19 @@ func Open(ctx context.Context, address string) (*pgxpool.Pool, error) {
 // Migrate applies pending migrations, and refuses a database that a newer version has changed. An advisory lock lets
 // several servers start at once. A table that another session keeps locked ends it with ErrSchemaBusy.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
-	return migrate(ctx, pool, patience{wait: 5 * time.Second, pause: 3 * time.Second, attempts: 10})
+	return migrate(ctx, pool, patient)
 }
 
-func migrate(ctx context.Context, pool *pgxpool.Pool, limits patience) (failure error) {
+func migrate(ctx context.Context, pool *pgxpool.Pool, limits patience) error {
 	if err := CheckSchema(ctx, pool); err != nil {
 		return err
 	}
 
+	return apply(ctx, pool, limits, nil)
+}
+
+// apply runs the pending migrations except those that are excluded.
+func apply(ctx context.Context, pool *pgxpool.Pool, limits patience, excluded []int64) (failure error) {
 	files, err := fs.Sub(migrations, "migrations")
 
 	if err != nil {
@@ -113,6 +121,7 @@ func migrate(ctx context.Context, pool *pgxpool.Pool, limits patience) (failure 
 		files,
 		goose.WithSessionLocker(locker),
 		goose.WithAllowOutofOrder(true),
+		goose.WithExcludeVersions(excluded),
 	)
 
 	if err != nil {

@@ -40,6 +40,21 @@ func NewLocal(directory string) (*Local, error) {
 	return &Local{directory: directory}, nil
 }
 
+// OpenLocal reads an existing directory and creates nothing in it.
+func OpenLocal(directory string) (*Local, error) {
+	info, err := os.Stat(filepath.Join(directory, objectsPath))
+
+	if err != nil {
+		return nil, fmt.Errorf("open object directory: %w", err)
+	}
+
+	if !info.IsDir() {
+		return nil, fmt.Errorf("open object directory: %w", fs.ErrInvalid)
+	}
+
+	return &Local{directory: directory}, nil
+}
+
 // Begin needs no session, because the key names the staging file.
 func (store *Local) Begin(context.Context, string) (string, error) {
 	return "local", nil

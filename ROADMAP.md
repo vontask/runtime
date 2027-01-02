@@ -369,6 +369,14 @@ and Loop use, and the reference implementation is no longer needed for them.
 **Alpha**
 
 - [ ] Milestones 2 to 8 complete for the Docker and file providers
+- [x] Encrypted backups of the control plane to a directory and an S3-compatible bucket, on a schedule or by hand, with
+  incremental assets, verification, retention, warnings, and reports of other tools, as
+  [control-recovery.md](+docs/control-recovery.md) defines. **Verified:** executed tests with PostgreSQL and the
+  S3-compatible fake back up twice, destroy the original, and restore it through `runtime-server recovery` alone, after
+  which a secret decrypts, a plugin backend runs, and the assets match. They also cover damaged and missing objects, a
+  wrong key, interruption, failures beside retention, and overdue warnings
+  (`internal/control/server/recovery_test.go`, `internal/recovery/recovery_test.go`)
+- [ ] Control-plane backups tested against Amazon S3 and Cloudflare R2, and with a database of several gigabytes
 - [ ] **Implemented:** [Self-hosted installation, backup, and recovery](+docs/installation.md) documents Compose
   installation, agent enrolment, control-plane and instance backups, restore order, and upgrade limits. Not yet
   exercised end to end on a clean host

@@ -4012,6 +4012,117 @@ func (e ReadinessKind) Valid() bool {
 	}
 }
 
+// Defines values for RecoveryMode.
+const (
+	RecoveryDisabled RecoveryMode = "disabled"
+	RecoveryExternal RecoveryMode = "external"
+	RecoveryManaged  RecoveryMode = "managed"
+)
+
+// Valid indicates whether the value is a known member of the RecoveryMode enum.
+func (e RecoveryMode) Valid() bool {
+	switch e {
+	case RecoveryDisabled:
+		return true
+	case RecoveryExternal:
+		return true
+	case RecoveryManaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecoveryPlace.
+const (
+	RecoveryPlaceCommand  RecoveryPlace = "command"
+	RecoveryPlaceExternal RecoveryPlace = "external"
+	RecoveryPlaceLocal    RecoveryPlace = "local"
+	RecoveryPlaceRemote   RecoveryPlace = "s3"
+)
+
+// Valid indicates whether the value is a known member of the RecoveryPlace enum.
+func (e RecoveryPlace) Valid() bool {
+	switch e {
+	case RecoveryPlaceCommand:
+		return true
+	case RecoveryPlaceExternal:
+		return true
+	case RecoveryPlaceLocal:
+		return true
+	case RecoveryPlaceRemote:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecoveryReportOutcome.
+const (
+	RecoveryReportFailed    RecoveryReportOutcome = "failed"
+	RecoveryReportSucceeded RecoveryReportOutcome = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the RecoveryReportOutcome enum.
+func (e RecoveryReportOutcome) Valid() bool {
+	switch e {
+	case RecoveryReportFailed:
+		return true
+	case RecoveryReportSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecoveryRunCause.
+const (
+	RecoveryCauseCommand  RecoveryRunCause = "command"
+	RecoveryCauseManual   RecoveryRunCause = "manual"
+	RecoveryCauseReport   RecoveryRunCause = "report"
+	RecoveryCauseSchedule RecoveryRunCause = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the RecoveryRunCause enum.
+func (e RecoveryRunCause) Valid() bool {
+	switch e {
+	case RecoveryCauseCommand:
+		return true
+	case RecoveryCauseManual:
+		return true
+	case RecoveryCauseReport:
+		return true
+	case RecoveryCauseSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecoveryRunState.
+const (
+	RecoveryRunFailed    RecoveryRunState = "failed"
+	RecoveryRunQueued    RecoveryRunState = "queued"
+	RecoveryRunRunning   RecoveryRunState = "running"
+	RecoveryRunSucceeded RecoveryRunState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the RecoveryRunState enum.
+func (e RecoveryRunState) Valid() bool {
+	switch e {
+	case RecoveryRunFailed:
+		return true
+	case RecoveryRunQueued:
+		return true
+	case RecoveryRunRunning:
+		return true
+	case RecoveryRunSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RevertMode.
 const (
 	RevertModeRestore RevertMode = "restore"
@@ -11112,7 +11223,7 @@ type MasterKeyUsage struct {
 	// AuditChains Audit logs whose newest signatures need the key.
 	AuditChains int64 `json:"auditChains"`
 
-	// Credentials Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks, and the collected text of discovered files.
+	// Credentials Credentials of audit destinations, image registries, and Git mirrors, signing secrets of webhooks and of the backups of Runtime, and the collected text of discovered files.
 	Credentials    int64 `json:"credentials"`
 	SecretVersions int64 `json:"secretVersions"`
 
@@ -12523,6 +12634,173 @@ type ReadinessKind string
 type RecoveryCodes struct {
 	// Codes Empty when the account keeps the codes it has.
 	Codes []string `json:"codes"`
+}
+
+// RecoveryDestination defines model for RecoveryDestination.
+type RecoveryDestination struct {
+	LastRun       *RecoveryRun `json:"lastRun,omitempty"`
+	LastSuccessAt *time.Time   `json:"lastSuccessAt,omitempty"`
+
+	// Location The directory or bucket. It never contains a credential.
+	Location string `json:"location"`
+
+	// Name `local` and `s3` are the destinations of the server. `command` stands for a backup that `runtime-server recovery create` wrote elsewhere, and `external` for the report of another tool.
+	Name RecoveryPlace `json:"name"`
+}
+
+// RecoveryMode `managed` makes backups on a schedule. `external` leaves that to other tools and only watches for their reports. `disabled` does neither.
+type RecoveryMode string
+
+// RecoveryNotice Something that puts the backups at risk.
+type RecoveryNotice struct {
+	// Code Stable, for example `recovery_recipient_missing`, `backup_overdue`, or `backup_failed`.
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// RecoveryOverview defines model for RecoveryOverview.
+type RecoveryOverview struct {
+	Destinations []RecoveryDestination `json:"destinations"`
+	Notices      []RecoveryNotice      `json:"notices"`
+	Overdue      bool                  `json:"overdue"`
+	OverdueSince *time.Time            `json:"overdueSince,omitempty"`
+
+	// Recipients The public recovery keys. Only the private key that belongs to one of them opens a backup. Runtime never has it, so nobody can restore a backup once that key is lost.
+	Recipients []string `json:"recipients"`
+
+	// RestoredAt When this installation was restored from a backup. Absent once the settings have been changed since.
+	RestoredAt *time.Time       `json:"restoredAt,omitempty"`
+	Settings   RecoverySettings `json:"settings"`
+
+	// Signer The public key that proves the origin of a backup. Keep it with the private recovery key and compare it before you restore. Absent before the first backup.
+	Signer *string `json:"signer,omitempty"`
+}
+
+// RecoveryPlace `local` and `s3` are the destinations of the server. `command` stands for a backup that `runtime-server recovery create` wrote elsewhere, and `external` for the report of another tool.
+type RecoveryPlace string
+
+// RecoveryReport defines model for RecoveryReport.
+type RecoveryReport struct {
+	// FinishedAt When the backup ended. The time of the report by default.
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+
+	// Message Why it failed. Never include a secret.
+	Message *string               `json:"message,omitempty"`
+	Outcome RecoveryReportOutcome `json:"outcome"`
+
+	// Reference What the tool calls the backup, for example the name of an archive.
+	Reference *string `json:"reference,omitempty"`
+	SizeBytes *int64  `json:"sizeBytes,omitempty"`
+}
+
+// RecoveryReportOutcome defines model for RecoveryReport.Outcome.
+type RecoveryReportOutcome string
+
+// RecoveryRun defines model for RecoveryRun.
+type RecoveryRun struct {
+	// Assets Different files in the backup.
+	Assets *int `json:"assets,omitempty"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// BackupID The backup at the destination. A repeated attempt makes another one.
+	BackupID *openapi_types.UUID `json:"backupId,omitempty"`
+	Cause    RecoveryRunCause    `json:"cause"`
+
+	// Code Why it failed. After a success, `retention_incomplete` says that old backups could not be removed.
+	Code      *string   `json:"code,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Destination `local` and `s3` are the destinations of the server. `command` stands for a backup that `runtime-server recovery create` wrote elsewhere, and `external` for the report of another tool.
+	Destination RecoveryPlace      `json:"destination"`
+	FinishedAt  *time.Time         `json:"finishedAt,omitempty"`
+	ID          openapi_types.UUID `json:"id"`
+	Message     *string            `json:"message,omitempty"`
+
+	// Reference What another tool calls its backup.
+	Reference *string `json:"reference,omitempty"`
+
+	// RepairedAssets Files that were missing or damaged at the destination, and were sent again.
+	RepairedAssets *int `json:"repairedAssets,omitempty"`
+
+	// SentAssets Files that the destination did not have yet.
+	SentAssets *int `json:"sentAssets,omitempty"`
+
+	// SentBytes What had to be transferred.
+	SentBytes *int64           `json:"sentBytes,omitempty"`
+	StartedAt *time.Time       `json:"startedAt,omitempty"`
+	State     RecoveryRunState `json:"state"`
+
+	// TotalBytes Size of the whole backup, including what it shares with others.
+	TotalBytes *int64 `json:"totalBytes,omitempty"`
+
+	// Version The version of Runtime that the backup needs at least.
+	Version *string `json:"version,omitempty"`
+}
+
+// RecoveryRunCause defines model for RecoveryRun.Cause.
+type RecoveryRunCause string
+
+// RecoveryRunState defines model for RecoveryRun.State.
+type RecoveryRunState string
+
+// RecoveryRunList defines model for RecoveryRunList.
+type RecoveryRunList struct {
+	Items []RecoveryRun `json:"items"`
+}
+
+// RecoveryRunPage defines model for RecoveryRunPage.
+type RecoveryRunPage struct {
+	Items      []RecoveryRun `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// RecoverySettings defines model for RecoverySettings.
+type RecoverySettings struct {
+	ChangedAt *time.Time `json:"changedAt,omitempty"`
+
+	// ChangedBy Who performed an action. The name is the one recorded at the time.
+	ChangedBy *Actor `json:"changedBy,omitempty"`
+
+	// Keep How many successful backups stay at each destination.
+	Keep int `json:"keep"`
+
+	// Mode `managed` makes backups on a schedule. `external` leaves that to other tools and only watches for their reports. `disabled` does neither.
+	Mode RecoveryMode `json:"mode"`
+
+	// NextRunAt When the next scheduled backup begins.
+	NextRunAt *time.Time `json:"nextRunAt,omitempty"`
+
+	// OverdueHours Hours after the last success when the next one counts as overdue.
+	OverdueHours int   `json:"overdueHours"`
+	Revision     int64 `json:"revision"`
+
+	// Schedule A cron expression with five fields. Only `managed` uses it.
+	//
+	// Example: 0 3 * * 0
+	Schedule string `json:"schedule"`
+
+	// TimeZone The IANA time zone of the schedule.
+	//
+	// Example: Australia/Sydney
+	TimeZone string `json:"timeZone"`
+}
+
+// RecoverySettingsPut defines model for RecoverySettingsPut.
+type RecoverySettingsPut struct {
+	Keep int `json:"keep"`
+
+	// Mode `managed` makes backups on a schedule. `external` leaves that to other tools and only watches for their reports. `disabled` does neither.
+	Mode         RecoveryMode `json:"mode"`
+	OverdueHours int          `json:"overdueHours"`
+	Revision     int64        `json:"revision"`
+
+	// Schedule Example: 0 3 * * 0
+	Schedule string `json:"schedule"`
+
+	// TimeZone Example: Australia/Sydney
+	TimeZone string `json:"timeZone"`
 }
 
 // Registry defines model for Registry.
@@ -15290,6 +15568,14 @@ type DeactivateExtensionThemeParams struct {
 	Revision int64 `form:"revision" json:"revision"`
 }
 
+// ListRecoveryBackupsParams defines parameters for ListRecoveryBackups.
+type ListRecoveryBackupsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // FinishProviderSignInParams defines parameters for FinishProviderSignIn.
 type FinishProviderSignInParams struct {
 	State *string `form:"state,omitempty" json:"state,omitempty"`
@@ -16845,6 +17131,12 @@ type ConfirmSecondFactorJSONRequestBody = SecondFactorConfirm
 // CreateSSHKeyJSONRequestBody defines body for CreateSSHKey for application/json ContentType.
 type CreateSSHKeyJSONRequestBody = SSHKeyCreate
 
+// ReportRecoveryBackupJSONRequestBody defines body for ReportRecoveryBackup for application/json ContentType.
+type ReportRecoveryBackupJSONRequestBody = RecoveryReport
+
+// SetRecoverySettingsJSONRequestBody defines body for SetRecoverySettings for application/json ContentType.
+type SetRecoverySettingsJSONRequestBody = RecoverySettingsPut
+
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = SessionCreate
 
@@ -18017,6 +18309,63 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /openapi.yaml (the `GetContract` operationId).
 	GetContract(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRecovery Read the backups of the control plane and whether one is overdue.
+	//
+	// Shows the settings, the destinations that the operator of the server configured, the last results, and everything that puts the backups at risk. Requires an installation administrator.
+	//
+	// Corresponds with GET /recovery (the `GetRecovery` operationId).
+	GetRecovery(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRecoveryBackups List attempts to back up the control plane, newest first.
+	//
+	// Lists what this installation recorded. `runtime-server recovery list` shows what a destination really holds. Requires an installation administrator.
+	//
+	// Corresponds with GET /recovery/backups (the `ListRecoveryBackups` operationId).
+	ListRecoveryBackups(ctx context.Context, params *ListRecoveryBackupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartRecoveryBackup Back up the control plane now.
+	//
+	// Queues one backup for each configured destination that has none waiting or running, and fails with `recovery_active` when every one has. It needs a public recovery key and a destination, and works in every mode. Requires an installation administrator.
+	//
+	// Corresponds with POST /recovery/backups (the `StartRecoveryBackup` operationId).
+	StartRecoveryBackup(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportRecoveryBackupWithBody Report the outcome of a backup that other tools made.
+	//
+	// Runtime records the report as it is and cannot verify it. In the mode `external`, the last reported success decides whether a backup is overdue. Requires an installation administrator. Scripts on the server use `runtime-server recovery report`, which needs no account.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /recovery/reports (the `ReportRecoveryBackup` operationId).
+	ReportRecoveryBackupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReportRecoveryBackup Report the outcome of a backup that other tools made.
+	//
+	// Runtime records the report as it is and cannot verify it. In the mode `external`, the last reported success decides whether a backup is overdue. Requires an installation administrator. Scripts on the server use `runtime-server recovery report`, which needs no account.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /recovery/reports (the `ReportRecoveryBackup` operationId).
+	ReportRecoveryBackup(ctx context.Context, body ReportRecoveryBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetRecoverySettingsWithBody Replace the settings for backups of the control plane.
+	//
+	// Fails with `recovery_settings_changed` when the revision is not current. `managed` fails with `recovery_recipient_missing` while the server has no public recovery key, and with `recovery_destination_missing` while it has no destination. The operator of the server sets both, because a backup contains the master key. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /recovery/settings (the `SetRecoverySettings` operationId).
+	SetRecoverySettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetRecoverySettings Replace the settings for backups of the control plane.
+	//
+	// Fails with `recovery_settings_changed` when the revision is not current. `managed` fails with `recovery_recipient_missing` while the server has no public recovery key, and with `recovery_destination_missing` while it has no destination. The operator of the server sets both, because a backup contains the master key. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /recovery/settings (the `SetRecoverySettings` operationId).
+	SetRecoverySettings(ctx context.Context, body SetRecoverySettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSessionWithBody Sign in with an email address and password.
 	//
@@ -23813,6 +24162,133 @@ func (c *Client) DeleteSSHKey(ctx context.Context, sshKeyID openapi_types.UUID, 
 // Corresponds with GET /openapi.yaml (the `GetContract` operationId).
 func (c *Client) GetContract(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetContractRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRecovery Read the backups of the control plane and whether one is overdue.
+//
+// Shows the settings, the destinations that the operator of the server configured, the last results, and everything that puts the backups at risk. Requires an installation administrator.
+//
+// Corresponds with GET /recovery (the `GetRecovery` operationId).
+func (c *Client) GetRecovery(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRecoveryRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListRecoveryBackups List attempts to back up the control plane, newest first.
+//
+// Lists what this installation recorded. `runtime-server recovery list` shows what a destination really holds. Requires an installation administrator.
+//
+// Corresponds with GET /recovery/backups (the `ListRecoveryBackups` operationId).
+func (c *Client) ListRecoveryBackups(ctx context.Context, params *ListRecoveryBackupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRecoveryBackupsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartRecoveryBackup Back up the control plane now.
+//
+// Queues one backup for each configured destination that has none waiting or running, and fails with `recovery_active` when every one has. It needs a public recovery key and a destination, and works in every mode. Requires an installation administrator.
+//
+// Corresponds with POST /recovery/backups (the `StartRecoveryBackup` operationId).
+func (c *Client) StartRecoveryBackup(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartRecoveryBackupRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportRecoveryBackupWithBody Report the outcome of a backup that other tools made.
+//
+// Runtime records the report as it is and cannot verify it. In the mode `external`, the last reported success decides whether a backup is overdue. Requires an installation administrator. Scripts on the server use `runtime-server recovery report`, which needs no account.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /recovery/reports (the `ReportRecoveryBackup` operationId).
+func (c *Client) ReportRecoveryBackupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportRecoveryBackupRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReportRecoveryBackup Report the outcome of a backup that other tools made.
+//
+// Runtime records the report as it is and cannot verify it. In the mode `external`, the last reported success decides whether a backup is overdue. Requires an installation administrator. Scripts on the server use `runtime-server recovery report`, which needs no account.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /recovery/reports (the `ReportRecoveryBackup` operationId).
+func (c *Client) ReportRecoveryBackup(ctx context.Context, body ReportRecoveryBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportRecoveryBackupRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetRecoverySettingsWithBody Replace the settings for backups of the control plane.
+//
+// Fails with `recovery_settings_changed` when the revision is not current. `managed` fails with `recovery_recipient_missing` while the server has no public recovery key, and with `recovery_destination_missing` while it has no destination. The operator of the server sets both, because a backup contains the master key. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /recovery/settings (the `SetRecoverySettings` operationId).
+func (c *Client) SetRecoverySettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetRecoverySettingsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetRecoverySettings Replace the settings for backups of the control plane.
+//
+// Fails with `recovery_settings_changed` when the revision is not current. `managed` fails with `recovery_recipient_missing` while the server has no public recovery key, and with `recovery_destination_missing` while it has no destination. The operator of the server sets both, because a backup contains the master key. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /recovery/settings (the `SetRecoverySettings` operationId).
+func (c *Client) SetRecoverySettings(ctx context.Context, body SetRecoverySettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetRecoverySettingsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -36564,6 +37040,206 @@ func NewGetContractRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetRecoveryRequest constructs an http.Request for the GetRecovery method
+func NewGetRecoveryRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/recovery"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListRecoveryBackupsRequest constructs an http.Request for the ListRecoveryBackups method
+func NewListRecoveryBackupsRequest(server string, params *ListRecoveryBackupsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/recovery/backups"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartRecoveryBackupRequest constructs an http.Request for the StartRecoveryBackup method
+func NewStartRecoveryBackupRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/recovery/backups"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReportRecoveryBackupRequest calls the generic ReportRecoveryBackup builder with application/json body
+func NewReportRecoveryBackupRequest(server string, body ReportRecoveryBackupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReportRecoveryBackupRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReportRecoveryBackupRequestWithBody constructs an http.Request for the ReportRecoveryBackup method, with any body, and a specified content type
+func NewReportRecoveryBackupRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/recovery/reports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetRecoverySettingsRequest calls the generic SetRecoverySettings builder with application/json body
+func NewSetRecoverySettingsRequest(server string, body SetRecoverySettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetRecoverySettingsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetRecoverySettingsRequestWithBody constructs an http.Request for the SetRecoverySettings method, with any body, and a specified content type
+func NewSetRecoverySettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/recovery/settings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -63365,6 +64041,69 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /openapi.yaml (the `GetContract` operationId).
 	GetContractWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContractResponse, error)
 
+	// GetRecoveryWithResponse Read the backups of the control plane and whether one is overdue.
+	//
+	// Shows the settings, the destinations that the operator of the server configured, the last results, and everything that puts the backups at risk. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /recovery (the `GetRecovery` operationId).
+	GetRecoveryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRecoveryResponse, error)
+
+	// ListRecoveryBackupsWithResponse List attempts to back up the control plane, newest first.
+	//
+	// Lists what this installation recorded. `runtime-server recovery list` shows what a destination really holds. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /recovery/backups (the `ListRecoveryBackups` operationId).
+	ListRecoveryBackupsWithResponse(ctx context.Context, params *ListRecoveryBackupsParams, reqEditors ...RequestEditorFn) (*ListRecoveryBackupsResponse, error)
+
+	// StartRecoveryBackupWithResponse Back up the control plane now.
+	//
+	// Queues one backup for each configured destination that has none waiting or running, and fails with `recovery_active` when every one has. It needs a public recovery key and a destination, and works in every mode. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /recovery/backups (the `StartRecoveryBackup` operationId).
+	StartRecoveryBackupWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartRecoveryBackupResponse, error)
+
+	// ReportRecoveryBackupWithBodyWithResponse Report the outcome of a backup that other tools made.
+	//
+	// Runtime records the report as it is and cannot verify it. In the mode `external`, the last reported success decides whether a backup is overdue. Requires an installation administrator. Scripts on the server use `runtime-server recovery report`, which needs no account.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /recovery/reports (the `ReportRecoveryBackup` operationId).
+	ReportRecoveryBackupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportRecoveryBackupResponse, error)
+
+	// ReportRecoveryBackupWithResponse Report the outcome of a backup that other tools made.
+	//
+	// Runtime records the report as it is and cannot verify it. In the mode `external`, the last reported success decides whether a backup is overdue. Requires an installation administrator. Scripts on the server use `runtime-server recovery report`, which needs no account.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /recovery/reports (the `ReportRecoveryBackup` operationId).
+	ReportRecoveryBackupWithResponse(ctx context.Context, body ReportRecoveryBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportRecoveryBackupResponse, error)
+
+	// SetRecoverySettingsWithBodyWithResponse Replace the settings for backups of the control plane.
+	//
+	// Fails with `recovery_settings_changed` when the revision is not current. `managed` fails with `recovery_recipient_missing` while the server has no public recovery key, and with `recovery_destination_missing` while it has no destination. The operator of the server sets both, because a backup contains the master key. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /recovery/settings (the `SetRecoverySettings` operationId).
+	SetRecoverySettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetRecoverySettingsResponse, error)
+
+	// SetRecoverySettingsWithResponse Replace the settings for backups of the control plane.
+	//
+	// Fails with `recovery_settings_changed` when the revision is not current. `managed` fails with `recovery_recipient_missing` while the server has no public recovery key, and with `recovery_destination_missing` while it has no destination. The operator of the server sets both, because a backup contains the master key. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /recovery/settings (the `SetRecoverySettings` operationId).
+	SetRecoverySettingsWithResponse(ctx context.Context, body SetRecoverySettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetRecoverySettingsResponse, error)
+
 	// CreateSessionWithBodyWithResponse Sign in with an email address and password.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -71073,6 +71812,246 @@ func (r GetContractResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetContractResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRecoveryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecoveryOverview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRecoveryResponse) GetJSON200() *RecoveryOverview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetRecoveryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRecoveryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRecoveryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRecoveryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRecoveryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListRecoveryBackupsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecoveryRunPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRecoveryBackupsResponse) GetJSON200() *RecoveryRunPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListRecoveryBackupsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRecoveryBackupsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRecoveryBackupsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRecoveryBackupsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRecoveryBackupsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartRecoveryBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *RecoveryRunList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartRecoveryBackupResponse) GetJSON202() *RecoveryRunList {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StartRecoveryBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartRecoveryBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartRecoveryBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartRecoveryBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartRecoveryBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReportRecoveryBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RecoveryRun
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ReportRecoveryBackupResponse) GetJSON201() *RecoveryRun {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReportRecoveryBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReportRecoveryBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReportRecoveryBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReportRecoveryBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReportRecoveryBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetRecoverySettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecoveryOverview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetRecoverySettingsResponse) GetJSON200() *RecoveryOverview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetRecoverySettingsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetRecoverySettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetRecoverySettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetRecoverySettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetRecoverySettingsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -92681,6 +93660,111 @@ func (c *ClientWithResponses) GetContractWithResponse(ctx context.Context, reqEd
 	return ParseGetContractResponse(rsp)
 }
 
+// GetRecoveryWithResponse Read the backups of the control plane and whether one is overdue.
+//
+// Shows the settings, the destinations that the operator of the server configured, the last results, and everything that puts the backups at risk. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /recovery (the `GetRecovery` operationId).
+func (c *ClientWithResponses) GetRecoveryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRecoveryResponse, error) {
+	rsp, err := c.GetRecovery(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRecoveryResponse(rsp)
+}
+
+// ListRecoveryBackupsWithResponse List attempts to back up the control plane, newest first.
+//
+// Lists what this installation recorded. `runtime-server recovery list` shows what a destination really holds. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /recovery/backups (the `ListRecoveryBackups` operationId).
+func (c *ClientWithResponses) ListRecoveryBackupsWithResponse(ctx context.Context, params *ListRecoveryBackupsParams, reqEditors ...RequestEditorFn) (*ListRecoveryBackupsResponse, error) {
+	rsp, err := c.ListRecoveryBackups(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRecoveryBackupsResponse(rsp)
+}
+
+// StartRecoveryBackupWithResponse Back up the control plane now.
+//
+// Queues one backup for each configured destination that has none waiting or running, and fails with `recovery_active` when every one has. It needs a public recovery key and a destination, and works in every mode. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /recovery/backups (the `StartRecoveryBackup` operationId).
+func (c *ClientWithResponses) StartRecoveryBackupWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartRecoveryBackupResponse, error) {
+	rsp, err := c.StartRecoveryBackup(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartRecoveryBackupResponse(rsp)
+}
+
+// ReportRecoveryBackupWithBodyWithResponse Report the outcome of a backup that other tools made.
+//
+// Runtime records the report as it is and cannot verify it. In the mode `external`, the last reported success decides whether a backup is overdue. Requires an installation administrator. Scripts on the server use `runtime-server recovery report`, which needs no account.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /recovery/reports (the `ReportRecoveryBackup` operationId).
+func (c *ClientWithResponses) ReportRecoveryBackupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportRecoveryBackupResponse, error) {
+	rsp, err := c.ReportRecoveryBackupWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportRecoveryBackupResponse(rsp)
+}
+
+// ReportRecoveryBackupWithResponse Report the outcome of a backup that other tools made.
+//
+// Runtime records the report as it is and cannot verify it. In the mode `external`, the last reported success decides whether a backup is overdue. Requires an installation administrator. Scripts on the server use `runtime-server recovery report`, which needs no account.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /recovery/reports (the `ReportRecoveryBackup` operationId).
+func (c *ClientWithResponses) ReportRecoveryBackupWithResponse(ctx context.Context, body ReportRecoveryBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportRecoveryBackupResponse, error) {
+	rsp, err := c.ReportRecoveryBackup(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReportRecoveryBackupResponse(rsp)
+}
+
+// SetRecoverySettingsWithBodyWithResponse Replace the settings for backups of the control plane.
+//
+// Fails with `recovery_settings_changed` when the revision is not current. `managed` fails with `recovery_recipient_missing` while the server has no public recovery key, and with `recovery_destination_missing` while it has no destination. The operator of the server sets both, because a backup contains the master key. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /recovery/settings (the `SetRecoverySettings` operationId).
+func (c *ClientWithResponses) SetRecoverySettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetRecoverySettingsResponse, error) {
+	rsp, err := c.SetRecoverySettingsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetRecoverySettingsResponse(rsp)
+}
+
+// SetRecoverySettingsWithResponse Replace the settings for backups of the control plane.
+//
+// Fails with `recovery_settings_changed` when the revision is not current. `managed` fails with `recovery_recipient_missing` while the server has no public recovery key, and with `recovery_destination_missing` while it has no destination. The operator of the server sets both, because a backup contains the master key. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /recovery/settings (the `SetRecoverySettings` operationId).
+func (c *ClientWithResponses) SetRecoverySettingsWithResponse(ctx context.Context, body SetRecoverySettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetRecoverySettingsResponse, error) {
+	rsp, err := c.SetRecoverySettings(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetRecoverySettingsResponse(rsp)
+}
+
 // CreateSessionWithBodyWithResponse Sign in with an email address and password.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -103090,6 +104174,171 @@ func ParseGetContractResponse(rsp *http.Response) (*GetContractResponse, error) 
 			headers.ETag = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetRecoveryResponse parses an HTTP response from a GetRecoveryWithResponse call
+func ParseGetRecoveryResponse(rsp *http.Response) (*GetRecoveryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRecoveryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecoveryOverview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListRecoveryBackupsResponse parses an HTTP response from a ListRecoveryBackupsWithResponse call
+func ParseListRecoveryBackupsResponse(rsp *http.Response) (*ListRecoveryBackupsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRecoveryBackupsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecoveryRunPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartRecoveryBackupResponse parses an HTTP response from a StartRecoveryBackupWithResponse call
+func ParseStartRecoveryBackupResponse(rsp *http.Response) (*StartRecoveryBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartRecoveryBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest RecoveryRunList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReportRecoveryBackupResponse parses an HTTP response from a ReportRecoveryBackupWithResponse call
+func ParseReportRecoveryBackupResponse(rsp *http.Response) (*ReportRecoveryBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReportRecoveryBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RecoveryRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetRecoverySettingsResponse parses an HTTP response from a SetRecoverySettingsWithResponse call
+func ParseSetRecoverySettingsResponse(rsp *http.Response) (*SetRecoverySettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetRecoverySettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecoveryOverview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
 	}
 
 	return response, nil

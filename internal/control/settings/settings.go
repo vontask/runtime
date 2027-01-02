@@ -66,6 +66,9 @@ type Settings struct {
 
 	Storage Storage
 
+	// Recovery is where backups of the control plane go and who can read them.
+	Recovery Recovery
+
 	// Drivers configures optional external HTTP datastore driver services by name. Empty leaves only the built-in
 	// deterministic fake driver and the by-hand external mode.
 	Drivers map[string]Driver
@@ -91,6 +94,8 @@ type Settings struct {
 	WebhooksPollInterval time.Duration
 
 	MirrorsPollInterval time.Duration
+
+	RecoveriesPollInterval time.Duration
 
 	// UndoWindow is how long the data that a restore replaced stays on the machine after acceptance, 7 days by default.
 	UndoWindow time.Duration
@@ -257,6 +262,11 @@ func Load(lookup func(string) string) (Settings, error) {
 	if err != nil {
 		problems = append(problems, err)
 	}
+
+	settings.Recovery, failures = LoadRecovery(lookup)
+
+	problems = append(problems, failures...)
+	problems = append(problems, settings.Recovery.overlap(assets, storage, path)...)
 
 	settings.Assets = assets
 	settings.Storage = storage

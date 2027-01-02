@@ -28,6 +28,9 @@ type Driver struct {
 	// Secret signs every request with HMAC-SHA256. Never log it.
 	Secret []byte
 
+	// File is where Secret was read from.
+	File string
+
 	Timeout time.Duration
 
 	Attempts int
@@ -144,7 +147,7 @@ func convertDriver(name string, file driverFile) (Driver, []error) {
 	var problems []error
 
 	configured := Driver{Name: name, Endpoint: strings.TrimRight(file.Endpoint, "/"), Timeout: defaultDriverTimeout,
-		Attempts: defaultDriverAttempts, AllowHTTP: file.AllowHTTP}
+		Attempts: defaultDriverAttempts, AllowHTTP: file.AllowHTTP, File: file.SecretFile}
 
 	if !validDriverEndpoint(configured.Endpoint, file.AllowHTTP) {
 		problems = append(problems, errors.New("endpoint must be an https address without a user, query, or fragment"))

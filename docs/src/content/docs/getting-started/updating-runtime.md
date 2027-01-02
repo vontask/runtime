@@ -97,7 +97,7 @@ missing, the preview names them and you can choose the external backup instead. 
 removes it after 7 days unless you change that setting.
 
 The automatic copy is not a backup, because it is on the same disk as the database. Keep
-[real backups](/docs/runtime/getting-started/backup-and-upgrade#make-a-backup) of the database, the stored files, and the
+[real backups](/docs/runtime/getting-started/backup-and-upgrade#set-up-weekly-backups) of the database, the stored files, and the
 master key.
 
 Extension packages, themes, activations, plugin storage, schedules and event deliveries are kept in PostgreSQL, so

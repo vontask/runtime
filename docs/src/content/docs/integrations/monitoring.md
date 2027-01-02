@@ -46,6 +46,7 @@ not necessarily have access to every workspace.
 | `max(runtime_agents{state="offline"}) > 0` | A machine has no connection. Its applications continue, but cannot be changed |
 | `max(runtime_unplaced_instances) > 0`, for 10 minutes | No machine fits an instance |
 | `max(runtime_audit_destinations_failing) > 0` | The audit log does not reach one of its destinations |
+| `max(runtime_recovery_overdue) > 0` | Runtime itself has had no successful backup for too long |
 | `max(runtime_webhooks{state="failing"}) > 0` | The receiver of a webhook does not accept messages |
 | `runtime_agent_provider_available == 0` | An agent cannot reach Docker or the panel |
 | `rate(runtime_http_requests_total{status="5xx"}[5m]) > 0` | Requests are failing in the server |

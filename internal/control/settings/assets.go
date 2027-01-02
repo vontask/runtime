@@ -39,9 +39,7 @@ func loadAssets(lookup func(string) string) (Assets, []error) {
 		assets.Limit = limit
 	}
 
-	bucket := lookup(prefix + "BUCKET")
-
-	if bucket == "" {
+	if lookup(prefix+"BUCKET") == "" {
 		return assets, problems
 	}
 
@@ -49,8 +47,18 @@ func loadAssets(lookup func(string) string) (Assets, []error) {
 		problems = append(problems, errors.New("set RUNTIME_ASSET_DIRECTORY or RUNTIME_ASSET_S3_BUCKET, not both"))
 	}
 
+	remote, failures := loadAccess(lookup, prefix)
+	assets.Remote = remote
+
+	return assets, append(problems, failures...)
+}
+
+// loadAccess reads the access to a bucket from the variables with a prefix.
+func loadAccess(lookup func(string) string, prefix string) (*asset.Access, []error) {
+	var problems []error
+
 	remote := &asset.Access{
-		Bucket:     bucket,
+		Bucket:     lookup(prefix + "BUCKET"),
 		Endpoint:   lookup(prefix + "ENDPOINT"),
 		Public:     lookup(prefix + "PUBLIC_ENDPOINT"),
 		Region:     lookup(prefix + "REGION"),
@@ -95,9 +103,8 @@ func loadAssets(lookup func(string) string) (Assets, []error) {
 	}
 
 	remote.Secret = secret
-	assets.Remote = remote
 
-	return assets, problems
+	return remote, problems
 }
 
 func isAddress(address string) bool {

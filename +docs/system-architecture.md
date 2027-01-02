@@ -59,6 +59,7 @@ internal/release     manifest format shared by server and agent
 internal/protocol    agent wire format, and the channel that carries sessions
 internal/ledger      audit chain, signatures, and export format, no I/O beyond streams
 internal/asset       storage of large files on a filesystem or in S3-compatible storage
+internal/recovery    encrypted backups of the control plane: format, database copy, retention, and destinations
 internal/patch       semantic patches, no I/O
 internal/resolve     inheritance, provenance, and substitution, no I/O
 internal/capture     live changes in terms of their template, without secrets, no I/O
@@ -78,6 +79,7 @@ internal/control     control-plane domains and their PostgreSQL stores. storage 
   transfers          transfer records, claims, parts, and the relay
   replica            signed requests from one control-plane server to another
   branding           installation identity store and endpoints
+  recoveries         schedule, leases, and records of backups of the control plane, and their restoration
   extensions         package store, installation, themes, activations, approvals, dispatch, events, schedules
 internal/client      generated public API client of the CLI and the MCP server
 internal/contract    comparison of the API contract with the last published one, no I/O

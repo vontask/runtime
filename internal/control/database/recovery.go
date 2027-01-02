@@ -88,12 +88,17 @@ func Applied(ctx context.Context, source Source) ([]int64, error) {
 	return applied, nil
 }
 
-// CheckSchema returns ErrSchemaNewer when the database has a migration that this build does not know.
+// CheckSchema returns ErrSchemaNewer when the database has a migration that this build does not know, and
+// ErrSchemaRestoring while it holds an unfinished restoration.
 func CheckSchema(ctx context.Context, source Source) error {
-	known, err := Numbers()
+	restoring, err := FindRestoration(ctx, source)
 
 	if err != nil {
 		return err
+	}
+
+	if restoring != nil {
+		return ErrSchemaRestoring
 	}
 
 	applied, err := Applied(ctx, source)
@@ -102,13 +107,7 @@ func CheckSchema(ctx context.Context, source Source) error {
 		return err
 	}
 
-	for _, number := range applied {
-		if _, found := slices.BinarySearch(known, number); !found {
-			return fmt.Errorf("%w (unknown migration %d)", ErrSchemaNewer, number)
-		}
-	}
-
-	return nil
+	return CheckVersions(applied)
 }
 
 // Inspection is what an update has to know about the database.

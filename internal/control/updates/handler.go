@@ -124,27 +124,7 @@ func readClock(ctx context.Context, source database.Source) (time.Time, error) {
 
 // announce sends an event without details to every workspace.
 func announce(ctx context.Context, tx pgx.Tx, kind string, resource uuid.UUID) error {
-	rows, err := tx.Query(ctx, "SELECT id FROM workspaces ORDER BY id")
-
-	if err != nil {
-		return fmt.Errorf("list workspaces: %w", err)
-	}
-
-	workspaces, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-
-	if err != nil {
-		return fmt.Errorf("list workspaces: %w", err)
-	}
-
-	for _, workspace := range workspaces {
-		err := events.Append(ctx, tx, events.Event{Workspace: workspace, Type: kind, Resource: resource})
-
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return events.Broadcast(ctx, tx, kind, resource)
 }
 
 // record writes to the log of the installation, which no workspace can read.

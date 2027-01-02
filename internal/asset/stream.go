@@ -23,8 +23,10 @@ import (
 // streamBuffer bounds what one part holds in memory.
 const streamBuffer = 256 << 10
 
-// keyPattern is the shape of the keys below the segment of a purpose. Other uploads in a shared bucket are left alone.
-var keyPattern = regexp.MustCompile(`^[0-9a-f-]{36}/[0-9a-f]{2}/[0-9a-f]{64}/[0-9a-f-]{36}$`)
+// keyPattern is the shape of the keys below the segment of a purpose, and of those that backups of the control plane have
+// below the ID of their installation. Other uploads in a shared bucket are left alone.
+var keyPattern = regexp.MustCompile(`^(?:[0-9a-f-]{36}/[0-9a-f]{2}/[0-9a-f]{64}/[0-9a-f-]{36}` +
+	`|backups/[0-9a-f-]{36}\.(?:database|contents)\.age|assets/[0-9a-f]{2}/[0-9a-f]{64}\.[0-9a-f-]{36})$`)
 
 // Stream makes one part durable while it is read. Writing the same part again replaces it.
 func (store *Local) Stream(_ context.Context, part Part, size int64, _ string, source io.Reader) (string, error) {

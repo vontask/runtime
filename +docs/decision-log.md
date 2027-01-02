@@ -394,6 +394,19 @@ permissions cannot be requested.
 invisible to other servers. Chunked archives in the database travel with a backup and a restored update, at the cost of
 database space and read amplification for large archives.
 
+**Backups of the control plane are encrypted for a key that the server does not have.** Encrypting them with the master key
+would need no further key to keep, but a backup has to contain the master key, and whoever took over the server could
+read every backup of the past. The cost is that an operator who loses the private recovery key loses all backups. Only
+the environment of the server names recipients and destinations, since an administrator of the dashboard could otherwise
+send the master key to themselves.
+
+**A copy of the database without `pg_dump`.** The server image has no PostgreSQL programs, whose version would also have
+to match the database server. Runtime owns every migration, so it can recreate the schema and only has to copy rows. The
+cost is a format of its own, which nothing but `runtime-server` restores.
+
+**Every asset is read back in each backup.** Trusting the size and name of an object would save the transfer, and would
+find a damaged one only during a recovery. The cost is reading the whole set once for each backup.
+
 ## Open questions
 
 - How an operator's declaration that a machine is lost is confirmed, and what happens if that machine returns.

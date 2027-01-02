@@ -518,3 +518,33 @@ func TestCollectionRacingPublication(t *testing.T) {
 
 	t.Logf("%v, collected %d", outcomes, collected)
 }
+
+// A backup of the control plane may have copied the database just before an asset was discarded.
+func TestCollectionWaitsForABackupOfTheControlPlane(t *testing.T) {
+	f := newFixture(t)
+	version := f.upload(t, f.left, "plugin.jar", generate(1, 1000))
+
+	_, err := f.control.Pool.Exec(t.Context(), `
+		INSERT INTO recovery_runs (id, destination, cause, state, backup_id, lease_id, leased_until, author_kind, author_name)
+		VALUES ($1, 'command', 'command', 'running', $1, $1, now() + interval '1 hour', 'system', 'test')`, version.AssetID)
+	check(t, err)
+
+	_, err = f.control.Pool.Exec(t.Context(), "TRUNCATE asset_uploads, asset_versions CASCADE")
+	check(t, err)
+
+	_, err = f.control.Pool.Exec(t.Context(), "UPDATE asset_objects SET discarded_at = now()")
+	check(t, err)
+	check(t, f.handler.CollectAssets(t.Context()))
+
+	if objects := f.count(t, "SELECT count(*) FROM asset_objects"); objects != 1 {
+		t.Fatal("an asset was deleted during a backup")
+	}
+
+	_, err = f.control.Pool.Exec(t.Context(), "UPDATE recovery_runs SET leased_until = now() - interval '1 second'")
+	check(t, err)
+	check(t, f.handler.CollectAssets(t.Context()))
+
+	if objects := f.count(t, "SELECT count(*) FROM asset_objects"); objects != 0 {
+		t.Fatal("an abandoned backup must not keep assets")
+	}
+}

@@ -53,6 +53,8 @@ and someone who trusted the old public key can follow an export to the new one.
 Credentials that Loop has staged for a publication move to the new key as well and count as secret versions.
 
 Keep the old key for as long as you keep any database backup made before it retired. Restoring such a backup needs it.
+Backups that Runtime makes of itself contain the keys of their time, as [control-recovery.md](control-recovery.md)
+explains.
 
 ## Lost master keys
 

@@ -253,6 +253,9 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"panel", "imports", "apply", id, "--scope", id, "--env", id},
 		{"panel", "imports", "execute", id},
 		{"panel", "imports", "retry", id},
+		{"recovery", "status"}, {"recovery", "list"}, {"recovery", "start"},
+		{"recovery", "report", "failed", "--reference", "nightly", "--message", "full", "--size", "5"},
+		{"recovery", "set", "--mode", "managed", "--cron", "0 3 * * 0", "--time-zone", "UTC", "--keep", "3"},
 		{"update", "status"}, {"update", "check"}, {"update", "releases", "--channel", "beta"}, {"update", "release", "1.2.3"},
 		{"update", "agents", "--standing", "behind", "--only-workspace"},
 		{"update", "preview", "--version", "1.2.3", "--only", "agents", "--agent", id, "--snapshot", "external"},
@@ -358,8 +361,9 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 
 	for path, item := range document.Paths.Map() {
 		for method, operation := range item.Operations() {
-			if (slices.Contains(operation.Tags, "updates") || slices.Contains(operation.Tags, "branding")) &&
-				!used[operation.OperationID] {
+			if slices.ContainsFunc([]string{"updates", "branding", "recovery"}, func(tag string) bool {
+				return slices.Contains(operation.Tags, tag)
+			}) && !used[operation.OperationID] {
 				test.Errorf("no command uses %s %s", method, path)
 			}
 		}

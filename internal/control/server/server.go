@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"os"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -53,6 +54,7 @@ import (
 	"github.com/vontask/runtime/internal/control/panelimports"
 	"github.com/vontask/runtime/internal/control/protections"
 	"github.com/vontask/runtime/internal/control/quotas"
+	"github.com/vontask/runtime/internal/control/recoveries"
 	"github.com/vontask/runtime/internal/control/registries"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
@@ -67,6 +69,7 @@ import (
 	"github.com/vontask/runtime/internal/control/workflows"
 	"github.com/vontask/runtime/internal/control/workspace"
 	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/recovery"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/telemetry"
 )
@@ -171,6 +174,7 @@ func New(
 		vault.Holding(pool, panelimports.CredentialShelf, logger),
 		vault.Holding(pool, storage.ImportCredentials, logger),
 		vault.Holding(pool, extensions.ActivationSettings, logger),
+		vault.Holding(pool, recoveries.Signers, logger),
 		sealer.Holding(),
 	)
 	sealer.Protect(delivery.Guard)
@@ -239,6 +243,15 @@ func New(
 		Version: cmp.Or(settings.Updates.Version, build.Version()), Source: settings.Updates.Source,
 		Verifier: settings.Updates.Verifier, Mailbox: settings.Mailbox, Discard: database.RecoveryFor(pool).Discard,
 		Interval: settings.Updates.Interval, Logger: logger,
+	})
+
+	keeper := recoveries.NewHandler(pool, recoveries.Options{
+		Creator: recoveries.Creator{
+			Pool: pool, Vault: vault, Shelf: depot.Shelf(asset.PurposeAssets), Recipients: settings.Recovery.Recipients,
+			Version: cmp.Or(settings.Updates.Version, build.Version()),
+			Capture: func() (recovery.Contents, error) { return settings.Capture(os.Environ()) },
+		},
+		Settings: settings.Recovery, Interval: settings.RecoveriesPollInterval, Logger: logger,
 	})
 
 	reached := settings.Origin
@@ -393,6 +406,7 @@ func New(
 		templatesHandler:    templateHandler,
 		storageHandler:      storage.NewHandler(depot),
 		updatesHandler:      software,
+		recoveriesHandler:   keeper,
 		catalogueHandler:    catalogue,
 		sessionsHandler:     sessionHandler,
 		transfersHandler:    carrier,
@@ -474,6 +488,7 @@ func New(
 		hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, agents.RunLive, content.Run, prune,
 		exchange.Run, sessionHandler.RunJobs, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run,
 		archives.Run, panelImports.Run, copies.Run, live.Run, inventories.Run, software.Run, extensionDispatch.Run,
+		keeper.Run,
 	}
 
 	var gateway *sftp.Server

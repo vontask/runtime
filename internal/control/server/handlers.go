@@ -25,6 +25,7 @@ import (
 	"github.com/vontask/runtime/internal/control/panelimports"
 	"github.com/vontask/runtime/internal/control/protections"
 	"github.com/vontask/runtime/internal/control/quotas"
+	"github.com/vontask/runtime/internal/control/recoveries"
 	"github.com/vontask/runtime/internal/control/registries"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
@@ -74,6 +75,7 @@ type (
 	loopHandler         = loop.Handler
 	protectionsHandler  = protections.Handler
 	updatesHandler      = updates.Handler
+	recoveriesHandler   = recoveries.Handler
 	brandingHandler     = branding.Handler
 )
 
@@ -114,6 +116,7 @@ type handlers struct {
 	*quotasHandler
 	*protectionsHandler
 	*updatesHandler
+	*recoveriesHandler
 	*brandingHandler
 }
 

@@ -61,7 +61,8 @@ profile is on its first use. If the directory, endpoint, bucket, or prefix chang
 
 The local store writes each part to a staging file and flushes it. Finishing truncates bytes that a crash left after the
 last recorded part, flushes the file, and renames it into place. Back up the directory or bucket together with the
-database. A database restored without it refers to content that is gone.
+database, as [control-recovery.md](control-recovery.md) does. A database restored without it refers to content that is
+gone.
 
 ## Uploads
 
