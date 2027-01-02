@@ -65,12 +65,22 @@ export function Breadcrumbs({segment, compact, slot}: TrailProps): ReactElement 
                     {grouped && (
                         <>
                             <span className="contents max-sm:hidden"><Slash /></span>
-                            {/* A narrow window has room for the name of the page alone. */}
+                            {/* A narrow window has room for the name of the page alone, and a way back to its list. */}
+                            <Link
+                                to={place.section.to}
+                                params={{workspace: workspace.slug}}
+                                search={previous => ({env: previous.env})}
+                                aria-label={`Back to ${place.section.label}`}
+                                className={"hidden size-8 shrink-0 place-items-center rounded-sm text-ink-soft hover:bg-hover "
+                                    + "hover:text-ink max-sm:in-[nav:has([data-page-crumb])]:grid"}
+                            >
+                                <Icon name="left" />
+                            </Link>
                             <span className="flex min-w-0 max-sm:in-[nav:has([data-page-crumb])]:hidden">
                                 <SectionCrumb to={place.section.to} label={place.section.label} />
                             </span>
                             {siblings.length > 1 && (
-                                <span className={compact ? "" : "md:hidden"}>
+                                <span className={`max-sm:in-[nav:has([data-page-crumb])]:hidden ${compact ? "" : "md:hidden"}`}>
                                     <Menu
                                         align="start"
                                         trigger={(

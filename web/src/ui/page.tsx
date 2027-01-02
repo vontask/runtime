@@ -29,7 +29,7 @@ export function Crumbs({title, crumbs}: CrumbProps): ReactElement | null {
                     <span className="min-w-0 truncate text-ink-soft max-sm:hidden">{crumb}</span>
                 </Fragment>
             ))}
-            <span aria-hidden="true" className="text-edge">/</span>
+            <span aria-hidden="true" className="text-edge max-sm:hidden">/</span>
             <span data-page-crumb aria-current="page" className="min-w-0 truncate font-medium">{title}</span>
         </>,
         slot,

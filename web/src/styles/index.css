@@ -540,7 +540,9 @@
                 width: auto;
             }
 
-            td:not([data-label]):empty {
+            /* A label without a value says nothing in a stacked row. */
+            td:empty,
+            td[data-label]:empty {
                 display: none;
             }
 
