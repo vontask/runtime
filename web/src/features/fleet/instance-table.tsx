@@ -34,11 +34,13 @@ interface TableProps {
     /** The latest measurement of each instance. Without it the list has no columns for usage. */
     readonly usage?: ReadonlyMap<string, Usage> | undefined;
     readonly group?: ((instance: Instance) => RowGroup) | undefined;
+    /** Columns that only one page needs, before the revision. */
+    readonly extra?: readonly Column<Instance>[];
     readonly empty: ReactNode;
 }
 
 /** Instances with their state, usage, and actions, for every page that lists them. */
-export function InstanceTable({query, hidden = [], usage, group, empty}: TableProps): ReactElement {
+export function InstanceTable({query, hidden = [], usage, group, extra = [], empty}: TableProps): ReactElement {
     const {id, findScope, findEnvironment, holds} = useWorkspace();
     const {data, error, refetch} = query;
     const [marked, setMarkedIds] = useState<ReadonlySet<string>>(new Set());
@@ -133,6 +135,7 @@ export function InstanceTable({query, hidden = [], usage, group, empty}: TablePr
         },
         ...measures,
         ...places.filter(({key}) => !hidden.some(name => name === key)),
+        ...extra,
         {
             key: "release",
             label: "Revision",
