@@ -1,5 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
-import {Link, useParams, useSearch} from "@tanstack/react-router";
+import {Link, useNavigate, useParams, useSearch} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -10,7 +10,8 @@ import {ScopeLink} from "@/features/fleet/scope-link";
 import {Button, buttonClass} from "@/ui/button";
 import {CodeView} from "@/ui/code";
 import {Digest} from "@/ui/copy";
-import {Cell, Ledger} from "@/ui/ledger";
+import {DataTable, type Column} from "@/ui/data-table";
+import {Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
@@ -19,10 +20,13 @@ import {ViewTabs} from "@/ui/view-tabs";
 import {DefinitionView} from "./definition-view";
 import {FindingList} from "./finding-list";
 import {useParents} from "./scope-field";
+import {useCrumbs} from "./template-crumbs";
 import {TemplateMenu} from "./template-menu";
 import {UpgradeDialog, type UpgradePlace} from "./upgrade-dialog";
 
 type Template = Schema<"Template">;
+type Version = Schema<"TemplateVersion">;
+type Use = Schema<"TemplateUse">;
 
 const VIEWS = [["definition", "Definition"], ["versions", "Versions"], ["uses", "Used by"]] as const;
 
@@ -53,21 +57,13 @@ function TemplateContent({template}: ViewProps): ReactElement {
     const {view: segment} = useParams({strict: false});
     const {name, description, scopeId, archivedAt, id: templateId} = template;
     const view: TemplateView = VIEWS.find(([key]) => key === segment)?.[0] ?? "definition";
+    const crumbs: readonly ReactElement[] = useCrumbs(undefined);
     const usable: boolean = useParents(scopeId).length > 0 && archivedAt === undefined;
 
     return (
         <Page
             title={name}
-            trail={(
-                <Link
-                    to="/$workspace/templates"
-                    params={{workspace: slug}}
-                    search={previous => ({env: previous.env})}
-                    className="hover:text-ink hover:underline"
-                >
-                    Templates
-                </Link>
-            )}
+            crumbs={crumbs}
             summary={(
                 <>
                     {description !== "" && <p className="break-words whitespace-pre-line">{description}</p>}
@@ -180,6 +176,7 @@ function VersionView({template: {id: templateId, latestVersion}}: ViewProps): Re
 function VersionList({template: {id: templateId, latestVersion}}: ViewProps): ReactElement {
     const {id, slug} = useWorkspace();
     const {data, error, refetch} = useQuery(templateVersionsQuery(id, templateId));
+    const navigate = useNavigate();
 
     if (error !== null && data === undefined) {
         return <Failure error={error} subject="the versions" retry={refetch} />;
@@ -189,39 +186,72 @@ function VersionList({template: {id: templateId, latestVersion}}: ViewProps): Re
         return <Pending label="Loading versions" />;
     }
 
+    const columns: readonly Column<Version>[] = [
+        {
+            key: "version",
+            label: "Version",
+            sort: item => item.version,
+            render: ({version}) => (
+                <>
+                    <Link
+                        to="/$workspace/templates/$templateId/$view"
+                        params={{workspace: slug, templateId, view: "definition"}}
+                        search={previous => ({env: previous.env, version})}
+                        data-resource
+                        className="font-medium decoration-edge underline-offset-3 hover:underline"
+                    >
+                        v{version}
+                    </Link>
+                    {version === latestVersion && <span className="ml-2 text-note text-ink-mute">Newest</span>}
+                </>
+            ),
+        },
+        {
+            key: "note",
+            label: "What changed",
+            render: ({note = "", origin}) => note !== ""
+                ? <span className="break-words">{note}</span>
+                : (
+                    <span className="text-ink-mute">
+                        {origin === undefined ? "No note" : `Imported from an Egg (${origin})`}
+                    </span>
+                ),
+        },
+        {
+            key: "published",
+            label: "Published",
+            sort: item => item.createdAt,
+            render: ({createdAt, author}) => <><Moment at={createdAt} /> by {author.name}</>,
+        },
+        {key: "digest", label: "Digest", above: "lg", render: ({digest}) => <Digest value={digest} />},
+    ];
+
     return (
-        <Ledger label="Versions" columns={["Version", "What changed", "Published", "Digest"]}>
-            {data.map(({version, note = "", origin, author, createdAt, digest}) => (
-                <tr key={version}>
-                    <Cell>
-                        <Link
-                            to="/$workspace/templates/$templateId/$view"
-                            params={{workspace: slug, templateId, view: "definition"}}
-                            search={previous => ({env: previous.env, version})}
-                            className="font-mono text-code font-semibold decoration-edge underline-offset-3 hover:underline"
-                        >
-                            v{version}
-                        </Link>
-                        {version === latestVersion && <span className="ml-2 text-note text-ink-mute">Newest</span>}
-                    </Cell>
-                    <Cell label="What changed">
-                        {note !== "" && <span className="break-words">{note}</span>}
-                        {note === "" && (
-                            <span className="text-ink-mute">
-                                {origin === undefined ? "No note" : `Imported from an Egg (${origin})`}
-                            </span>
-                        )}
-                    </Cell>
-                    <Cell label="Published"><Moment at={createdAt} /> by {author.name}</Cell>
-                    <Cell label="Digest"><Digest value={digest} /></Cell>
-                </tr>
-            ))}
-        </Ledger>
+        <DataTable
+            label="Versions"
+            rows={data}
+            columns={columns}
+            identify={item => String(item.version)}
+            describe={item => `version ${item.version}`}
+            order="-version"
+            menu={({version}) => (
+                <Item
+                    icon="right"
+                    onSelect={() => void navigate({
+                        to: "/$workspace/templates/$templateId/$view",
+                        params: {workspace: slug, templateId, view: "definition"},
+                        search: previous => ({env: previous.env, version}),
+                    })}
+                >
+                    Show definition
+                </Item>
+            )}
+        />
     );
 }
 
 function UseList({template}: ViewProps): ReactElement {
-    const {id, can, findEnvironment} = useWorkspace();
+    const {id, can, findEnvironment, findScope} = useWorkspace();
     const {id: templateId, latestVersion, name} = template;
     const {data, error, refetch} = useQuery(templateUsesQuery(id, templateId));
     const [chosen, setChosenPlace] = useState<UpgradePlace>();
@@ -242,41 +272,67 @@ function UseList({template}: ViewProps): ReactElement {
         );
     }
 
+    function mayChange({scopeId, environmentId}: Use): boolean {
+        return latestVersion > 1 && can("config.write", {scopeId, environmentId});
+    }
+
+    const columns: readonly Column<Use>[] = [
+        {
+            key: "place",
+            label: "Application or group",
+            render: ({scopeId, environmentId}) => <ScopeLink scopeId={scopeId} environmentId={environmentId} />,
+        },
+        {
+            key: "environment",
+            label: "Environment",
+            render: ({environmentId}) => environmentId === undefined
+                ? "All environments"
+                : findEnvironment(environmentId)?.name ?? "A removed environment",
+        },
+        {
+            key: "version",
+            label: "Version",
+            sort: use => use.version,
+            render: ({version}) => (
+                <>
+                    v{version}
+                    {version < latestVersion && (
+                        <span className="ml-2 text-ink-soft">v{latestVersion} is available</span>
+                    )}
+                </>
+            ),
+        },
+        {
+            key: "change",
+            label: "",
+            render: use => mayChange(use) && (
+                <Button small tone={use.version < latestVersion ? "plain" : "quiet"} onClick={() => choose(use)}>
+                    {use.version < latestVersion ? "Upgrade" : "Change version"}
+                </Button>
+            ),
+        },
+    ];
+
+    function choose({scopeId, environmentId, version}: Use): void {
+        setChosenPlace({scopeId, environmentId, version});
+    }
+
     return (
         <>
             <p className="mb-3 max-w-2xl text-ink-soft">
                 A new version changes nothing by itself. Each application and group keeps the version it uses until
                 somebody publishes a change to another one.
             </p>
-            <Ledger label="Used by" columns={["Application or group", "Environment", "Version", ""]}>
-                {data.map(({entryId, scopeId, environmentId, version}) => (
-                    <tr key={entryId}>
-                        <Cell><ScopeLink scopeId={scopeId} environmentId={environmentId} /></Cell>
-                        <Cell label="Environment">
-                            {environmentId === undefined
-                                ? "All environments"
-                                : findEnvironment(environmentId)?.name ?? "A removed environment"}
-                        </Cell>
-                        <Cell label="Version">
-                            <span className="font-mono text-code">v{version}</span>
-                            {version < latestVersion && (
-                                <span className="ml-2 text-ink-soft">v{latestVersion} is available</span>
-                            )}
-                        </Cell>
-                        <Cell>
-                            {latestVersion > 1 && can("config.write", {scopeId, environmentId}) && (
-                                <Button
-                                    small
-                                    tone={version < latestVersion ? "plain" : "quiet"}
-                                    onClick={() => setChosenPlace({scopeId, environmentId, version})}
-                                >
-                                    {version < latestVersion ? "Upgrade" : "Change version"}
-                                </Button>
-                            )}
-                        </Cell>
-                    </tr>
-                ))}
-            </Ledger>
+            <DataTable
+                label="Used by"
+                rows={data}
+                columns={columns}
+                identify={use => use.entryId}
+                describe={use => findScope(use.scopeId)?.scope.name ?? "this place"}
+                menu={use => mayChange(use) && (
+                    <Item icon="draft" onSelect={() => choose(use)}>Change version</Item>
+                )}
+            />
             {chosen !== undefined && (
                 <UpgradeDialog template={template} place={chosen} onClose={() => setChosenPlace(undefined)} />
             )}

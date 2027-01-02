@@ -54,6 +54,7 @@ export function BackupsPage(): ReactElement {
 
     return (
         <Page
+            fill={view === "backups"}
             title="Backups"
             summary={summary.data !== undefined && describeSummary(summary.data).join(" · ")}
             actions={(

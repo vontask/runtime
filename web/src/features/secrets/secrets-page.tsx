@@ -10,6 +10,7 @@ import {PlaceField, type PlaceValue} from "@/features/scopes/place-field";
 import {Button} from "@/ui/button";
 import {Snippet} from "@/ui/copy";
 import {DataTable, type Column} from "@/ui/data-table";
+import {DetailPane, ListDetail} from "@/ui/detail-pane";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input, Textarea} from "@/ui/field";
 import {Item} from "@/ui/menu";
@@ -89,59 +90,75 @@ export function SecretsPage(): ReactElement {
 
     return (
         <Page
+            fill
             title="Secrets"
             actions={secrets.length > 0 && create}
         >
-            {error !== null && <Failure error={error} subject="secrets" retry={refetch} />}
-            {data === undefined && error === null && <Pending />}
-            {data !== undefined && secrets.length === 0 && (
-                <Empty
-                    title={environment === undefined ? "No secrets" : `No secrets for ${environment.name}`}
-                    action={create}
-                >
-                    Store passwords, tokens, and keys here, then refer to them from a variable.
-                </Empty>
-            )}
-            {secrets.length > 0 && (
-                <>
-                    <Toolbar label="Find secrets">
-                        <SearchField label="Search secrets" placeholder="Name" value={search} onChange={setSearch} />
-                    </Toolbar>
-                    {shown.length === 0
-                        ? (
-                            <Empty
-                                title="No secrets match"
-                                action={<Button onClick={() => setSearch("")}>Clear filters</Button>}
+            <ListDetail
+                name="secrets"
+                label="Secret details"
+                detail={selected === undefined
+                    ? undefined
+                    : <SecretDetail key={selected.id} secret={selected} onClose={() => setOpenedId(undefined)} />}
+                onClose={() => setOpenedId(undefined)}
+            >
+                {error !== null && <Failure error={error} subject="secrets" retry={refetch} />}
+                {data === undefined && error === null && <Pending />}
+                {data !== undefined && secrets.length === 0 && (
+                    <Empty
+                        title={environment === undefined ? "No secrets" : `No secrets for ${environment.name}`}
+                        action={create}
+                    >
+                        Store passwords, tokens, and keys here, then refer to them from a variable.
+                    </Empty>
+                )}
+                {secrets.length > 0 && (
+                    <>
+                        <Toolbar label="Find secrets">
+                            <SearchField
+                                label="Search secrets"
+                                placeholder="Name"
+                                value={search}
+                                onChange={setSearch}
                             />
-                        )
-                        : (
-                            <DataTable
-                                label="Secrets"
-                                rows={shown}
-                                columns={columns}
-                                identify={secret => secret.id}
-                                describe={secret => secret.name}
-                                order="name"
-                                menu={secret => (
-                                    <>
-                                        <Item icon="secret" onSelect={() => setOpenedId(secret.id)}>Show versions</Item>
-                                        {can(EXPOSURE_PERMISSION, secret) && (
-                                            <Item
-                                                icon="reveal"
-                                                note="In every variable that refers to it"
-                                                onSelect={() => setExposedSecret(secret)}
-                                            >
-                                                Turn into plaintext
+                        </Toolbar>
+                        {shown.length === 0
+                            ? (
+                                <Empty
+                                    title="No secrets match"
+                                    action={<Button onClick={() => setSearch("")}>Clear filters</Button>}
+                                />
+                            )
+                            : (
+                                <DataTable
+                                    label="Secrets"
+                                    rows={shown}
+                                    columns={columns}
+                                    identify={secret => secret.id}
+                                    describe={secret => secret.name}
+                                    order="name"
+                                    menu={secret => (
+                                        <>
+                                            <Item icon="secret" onSelect={() => setOpenedId(secret.id)}>
+                                                Show versions
                                             </Item>
-                                        )}
-                                    </>
-                                )}
-                            />
-                        )}
-                </>
-            )}
+                                            {can(EXPOSURE_PERMISSION, secret) && (
+                                                <Item
+                                                    icon="reveal"
+                                                    note="In every variable that refers to it"
+                                                    onSelect={() => setExposedSecret(secret)}
+                                                >
+                                                    Turn into plaintext
+                                                </Item>
+                                            )}
+                                        </>
+                                    )}
+                                />
+                            )}
+                    </>
+                )}
+            </ListDetail>
             {creating && <CreateDialog onClose={() => setCreatorOpen(false)} />}
-            {selected !== undefined && <SecretDialog secret={selected} onClose={() => setOpenedId(undefined)} />}
             {exposed !== undefined && <ExposureDialog secret={exposed} onClose={() => setExposedSecret(undefined)} />}
         </Page>
     );
@@ -252,7 +269,7 @@ interface SecretProps {
 
 const REVEAL_PERIOD = 30_000;
 
-function SecretDialog({secret, onClose}: SecretProps): ReactElement {
+function SecretDetail({secret, onClose}: SecretProps): ReactElement {
     const {id, can} = useWorkspace();
     const {scopeId, environmentId, name} = secret;
     const versions = useQuery(versionsQuery(id, secret.id));
@@ -296,16 +313,65 @@ function SecretDialog({secret, onClose}: SecretProps): ReactElement {
         return () => clearTimeout(timer);
     }, [revealed, conceal]);
 
-    if (replacing) {
-        return (
-            <Dialog open title={`New version of ${name}`} onClose={onClose}>
+    function abandon(): void {
+        setReplacementOpen(false);
+        setReplacementValue("");
+
+        replacement.reset();
+    }
+
+    return (
+        <DetailPane
+            title={name}
+            summary={<>Lives in <ScopeLink scopeId={scopeId} /></>}
+            footer={can("secret.write", {scopeId, environmentId}) && (
+                <Button tone="primary" icon="add" onClick={() => setReplacementOpen(true)}>New version</Button>
+            )}
+            onClose={onClose}
+        >
+            {versions.error !== null
+                && <Failure error={versions.error} subject="versions" retry={versions.refetch} />}
+            {versions.isPending && <Pending rows={2} />}
+            <ul className="border-t border-edge">
+                {versions.data?.map(({version, author, createdAt}) => (
+                    <li key={version} className="border-b border-rule py-2">
+                        <div className="flex min-h-7 items-center gap-3">
+                            <span className="font-mono text-code font-semibold">v{version}</span>
+                            <span className="min-w-0 flex-1 text-ink-soft">
+                                <Moment at={createdAt} /> by {author.name}
+                            </span>
+                            {can("secret.reveal", {scopeId, environmentId}) && (
+                                <Button
+                                    small
+                                    tone="quiet"
+                                    icon="reveal"
+                                    disabled={revealing}
+                                    onClick={() => revealed?.version === version ? conceal() : reveal(version)}
+                                >
+                                    {revealed?.version === version ? "Hide" : "Reveal"}
+                                </Button>
+                            )}
+                        </div>
+                        {revealed?.version === version && (
+                            <div className="mt-2"><Snippet value={revealed.value} label="Copy value" /></div>
+                        )}
+                    </li>
+                ))}
+            </ul>
+            <Refusal error={refusal} />
+            {can("secret.reveal", {scopeId, environmentId}) && (
+                <p className="text-note text-ink-mute">
+                    Revealing a value is recorded in the activity log. It hides again after 30 seconds.
+                </p>
+            )}
+            <Dialog open={replacing} title={`New version of ${name}`} onClose={abandon}>
                 <Form
                     action="Save version"
                     busy={replacement.isPending}
                     blocked={value === ""}
                     error={replacement.error}
                     onSubmit={() => replacement.mutate()}
-                    onCancel={() => setReplacementOpen(false)}
+                    onCancel={abandon}
                 >
                     <ValueField value={value} onChange={setReplacementValue} />
                     <p className="text-ink-soft">
@@ -313,58 +379,6 @@ function SecretDialog({secret, onClose}: SecretProps): ReactElement {
                     </p>
                 </Form>
             </Dialog>
-        );
-    }
-
-    return (
-        <Dialog
-            open
-            title={name}
-            summary={<>Lives in <ScopeLink scopeId={scopeId} /></>}
-            onClose={onClose}
-        >
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto px-5 pt-1 pb-5">
-                {versions.error !== null
-                    && <Failure error={versions.error} subject="versions" retry={versions.refetch} />}
-                {versions.isPending && <Pending rows={2} />}
-                <ul className="border-t border-edge">
-                    {versions.data?.map(({version, author, createdAt}) => (
-                        <li key={version} className="border-b border-rule py-2">
-                            <div className="flex min-h-7 items-center gap-3">
-                                <span className="font-mono text-code font-semibold">v{version}</span>
-                                <span className="min-w-0 flex-1 text-ink-soft">
-                                    <Moment at={createdAt} /> by {author.name}
-                                </span>
-                                {can("secret.reveal", {scopeId, environmentId}) && (
-                                    <Button
-                                        small
-                                        tone="quiet"
-                                        icon="reveal"
-                                        disabled={revealing}
-                                        onClick={() => revealed?.version === version ? conceal() : reveal(version)}
-                                    >
-                                        {revealed?.version === version ? "Hide" : "Reveal"}
-                                    </Button>
-                                )}
-                            </div>
-                            {revealed?.version === version && (
-                                <div className="mt-2"><Snippet value={revealed.value} label="Copy value" /></div>
-                            )}
-                        </li>
-                    ))}
-                </ul>
-                <Refusal error={refusal} />
-                {can("secret.reveal", {scopeId, environmentId}) && (
-                    <p className="text-note text-ink-mute">
-                        Revealing a value is recorded in the activity log. It hides again after 30 seconds.
-                    </p>
-                )}
-            </div>
-            {can("secret.write", {scopeId, environmentId}) && (
-                <footer className="flex justify-end border-t border-rule px-5 py-3">
-                    <Button tone="primary" icon="add" onClick={() => setReplacementOpen(true)}>New version</Button>
-                </footer>
-            )}
-        </Dialog>
+        </DetailPane>
     );
 }

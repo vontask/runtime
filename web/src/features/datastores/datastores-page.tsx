@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
 import {DataTable, type Column} from "@/ui/data-table";
+import {ListDetail} from "@/ui/detail-pane";
 import {Select} from "@/ui/field";
 import {Divider, Item} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
@@ -12,7 +13,7 @@ import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page} from "@/ui/page";
 import {SearchField, Toolbar} from "@/ui/toolbar";
 
-import {DetailDialog} from "./datastore-detail";
+import {DatastoreDetail} from "./datastore-detail";
 import {CreateDialog, DeleteDialog} from "./datastore-dialogs";
 import {datastoresQuery, type Datastore} from "./datastore-queries";
 
@@ -112,69 +113,81 @@ export function DatastoresPage(): ReactElement {
     );
 
     return (
-        <Page title="Databases" actions={items.length > 0 && create}>
-            {error !== null && <Failure error={error} subject="databases" retry={refetch} />}
-            {data === undefined && error === null && <Pending />}
-            {data !== undefined && items.length === 0 && (
-                <Empty title="No databases" action={create}>
-                    Add a database or cache that already exists, so applications can be given its address and
-                    credentials. Runtime doesn&apos;t have to host it.
-                </Empty>
-            )}
-            {items.length > 0 && (
-                <>
-                    <Toolbar label="Find databases">
-                        <SearchField
-                            label="Search databases"
-                            placeholder="Name, owner, or address"
-                            value={search}
-                            onChange={setSearch}
+        <Page fill title="Databases" actions={items.length > 0 && create}>
+            <ListDetail
+                name="datastores"
+                label="Database details"
+                detail={intent?.kind === "open"
+                    ? (
+                        <DatastoreDetail
+                            key={intent.datastore.id}
+                            datastore={intent.datastore}
+                            onClose={() => setIntent(undefined)}
                         />
-                        <Select
-                            aria-label="Engine"
-                            value={engine}
-                            className="max-w-48"
-                            onChange={event => setEngine(event.target.value)}
-                        >
-                            <option value="">Every engine</option>
-                            {engines.map(name => <option key={name} value={name}>{name}</option>)}
-                        </Select>
-                    </Toolbar>
-                    {shown.length === 0
-                        ? (
-                            <Empty
-                                title="No databases match"
-                                action={(
-                                    <Button
-                                        onClick={() => {
-                                            setSearch("");
-                                            setEngine("");
-                                        }}
-                                    >
-                                        Clear filters
-                                    </Button>
-                                )}
+                    )
+                    : undefined}
+                onClose={() => setIntent(undefined)}
+            >
+                {error !== null && <Failure error={error} subject="databases" retry={refetch} />}
+                {data === undefined && error === null && <Pending />}
+                {data !== undefined && items.length === 0 && (
+                    <Empty title="No databases" action={create}>
+                        Add a database or cache that already exists, so applications can be given its address and
+                        credentials. Runtime doesn&apos;t have to host it.
+                    </Empty>
+                )}
+                {items.length > 0 && (
+                    <>
+                        <Toolbar label="Find databases">
+                            <SearchField
+                                label="Search databases"
+                                placeholder="Name, owner, or address"
+                                value={search}
+                                onChange={setSearch}
                             />
-                        )
-                        : (
-                            <DataTable
-                                label="Databases"
-                                rows={shown}
-                                columns={describeColumns(datastore => setIntent({kind: "open", datastore}))}
-                                identify={datastore => datastore.id}
-                                describe={datastore => datastore.name}
-                                order="name"
-                                menu={drawMenu}
-                            />
-                        )}
-                </>
-            )}
+                            <Select
+                                aria-label="Engine"
+                                value={engine}
+                                className="max-w-48"
+                                onChange={event => setEngine(event.target.value)}
+                            >
+                                <option value="">Every engine</option>
+                                {engines.map(name => <option key={name} value={name}>{name}</option>)}
+                            </Select>
+                        </Toolbar>
+                        {shown.length === 0
+                            ? (
+                                <Empty
+                                    title="No databases match"
+                                    action={(
+                                        <Button
+                                            onClick={() => {
+                                                setSearch("");
+                                                setEngine("");
+                                            }}
+                                        >
+                                            Clear filters
+                                        </Button>
+                                    )}
+                                />
+                            )
+                            : (
+                                <DataTable
+                                    label="Databases"
+                                    rows={shown}
+                                    columns={describeColumns(datastore => setIntent({kind: "open", datastore}))}
+                                    identify={datastore => datastore.id}
+                                    describe={datastore => datastore.name}
+                                    order="name"
+                                    menu={drawMenu}
+                                />
+                            )}
+                    </>
+                )}
+            </ListDetail>
             {intent?.kind === "create" && <CreateDialog onClose={() => setIntent(undefined)} />}
             {intent?.kind === "delete" && (
                 <DeleteDialog datastore={intent.datastore} onClose={() => setIntent(undefined)} />
-            )}
-            {intent?.kind === "open" && (
-                <DetailDialog datastore={intent.datastore} onClose={() => setIntent(undefined)} />
             )}
         </Page>
     );

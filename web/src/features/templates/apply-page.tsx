@@ -15,8 +15,8 @@ import {Callout, Empty, Failure, Pending, Refusal} from "@/ui/notice";
 import {Page} from "@/ui/page";
 import {createSlug} from "@/ui/slug";
 
-import {TemplateTrail} from "./edit-page";
 import {useParents} from "./scope-field";
+import {useCrumbs} from "./template-crumbs";
 import {VariableForm} from "./variable-form";
 import {writeValues, type ValueDrafts, type WrittenValues} from "./variable-values";
 
@@ -53,6 +53,7 @@ function ApplyForm({template}: {readonly template: Template}): ReactElement {
     const pin = usePin();
     const client = useQueryClient();
     const navigate = useNavigate();
+    const crumbs: readonly ReactElement[] = useCrumbs(template);
     const versions = useQuery(templateVersionsQuery(id, templateId));
     const pinned = useQuery(templateVersionQuery(id, templateId, version));
     const variables = pinned.data?.definition?.variables ?? [];
@@ -88,7 +89,7 @@ function ApplyForm({template}: {readonly template: Template}): ReactElement {
 
     if (archivedAt !== undefined || parents.length === 0) {
         return (
-            <Page title={`Create an application from ${template.name}`} trail={<TemplateTrail template={template} />}>
+            <Page title="Create application" crumbs={crumbs}>
                 <Empty
                     title={archivedAt === undefined
                         ? "You cannot create an application here"
@@ -105,12 +106,13 @@ function ApplyForm({template}: {readonly template: Template}): ReactElement {
 
     return (
         <Page
-            title={`Create an application from ${template.name}`}
-            trail={<TemplateTrail template={template} />}
-            summary="The application is created at once. How it runs goes into a draft for you to review."
+            title="Create application"
+            crumbs={crumbs}
+            summary={`From ${template.name}. The application is created at once, and how it runs goes into a draft `
+                + "for you to review."}
         >
             <form
-                className="grid max-w-4xl gap-8"
+                className="grid max-w-2xl gap-8"
                 onSubmit={event => {
                     event.preventDefault();
 

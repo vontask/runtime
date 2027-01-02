@@ -6,8 +6,8 @@ import {api, settle, unwrap} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {Button} from "@/ui/button";
+import {DetailPane} from "@/ui/detail-pane";
 import {Dialog, Form} from "@/ui/dialog";
-import {Cell, Ledger} from "@/ui/ledger";
 import {Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Failure, Pending} from "@/ui/notice";
@@ -23,7 +23,7 @@ type DetailIntent =
     | {readonly kind: "bind"}
     | {readonly kind: "operate"};
 
-export function DetailDialog(
+export function DatastoreDetail(
     {datastore, onClose}: {readonly datastore: Datastore; readonly onClose: () => void},
 ): ReactElement {
     const {id, can} = useWorkspace();
@@ -59,160 +59,145 @@ export function DetailDialog(
     });
 
     return (
-        <Dialog
-            open
-            wide
-            title={datastore.name}
-            summary={`${datastore.engine} · ${datastore.driver}`}
-            onClose={onClose}
-        >
-            <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto px-5 pt-1 pb-5">
-                <p className="text-ink-soft">
-                    Owned by {datastore.ownerName}. Endpoint{" "}
-                    <span className="font-mono text-code">
-                        {datastore.endpoint.host ?? "not recorded"}
-                        {datastore.endpoint.port !== undefined && `:${datastore.endpoint.port}`}
-                        {datastore.endpoint.database !== undefined && `/${datastore.endpoint.database}`}
-                    </span>
-                    .
-                </p>
+        <DetailPane title={datastore.name} summary={`${datastore.engine} · ${datastore.driver}`} onClose={onClose}>
+            <p className="text-ink-soft">
+                Owned by {datastore.ownerName}. Endpoint{" "}
+                <span className="font-mono text-code">
+                    {datastore.endpoint.host ?? "not recorded"}
+                    {datastore.endpoint.port !== undefined && `:${datastore.endpoint.port}`}
+                    {datastore.endpoint.database !== undefined && `/${datastore.endpoint.database}`}
+                </span>
+                .
+            </p>
 
-                <Section
-                    title="Outputs"
-                    note="The values applications need to connect."
-                    actions={writable && (
-                        <Button small icon="add" onClick={() => setIntent({kind: "output"})}>Add output</Button>
-                    )}
-                >
-                    {outputs.isPending && <Pending rows={2} />}
-                    {outputs.error !== null && <Failure error={outputs.error} subject="outputs" />}
-                    {outputs.data !== undefined && outputs.data.length === 0 && (
-                        <p className="text-ink-mute">
-                            No outputs yet. Add the host, port, user, and password an application needs.
-                        </p>
-                    )}
-                    {outputs.data !== undefined && outputs.data.length > 0 && (
-                        <Ledger label="Outputs" columns={["Name", "Kind", "Version", "Value", ""]}>
-                            {outputs.data.map(output => (
-                                <tr key={output.name}>
-                                    <Cell>
+            <Section
+                title="Outputs"
+                note="The values applications need to connect."
+                actions={writable && (
+                    <Button small icon="add" onClick={() => setIntent({kind: "output"})}>Add output</Button>
+                )}
+            >
+                {outputs.isPending && <Pending rows={2} />}
+                {outputs.error !== null && <Failure error={outputs.error} subject="outputs" />}
+                {outputs.data !== undefined && outputs.data.length === 0 && (
+                    <p className="text-ink-mute">
+                        No outputs yet. Add the host, port, user, and password an application needs.
+                    </p>
+                )}
+                {outputs.data !== undefined && outputs.data.length > 0 && (
+                    <ul aria-label="Outputs" className="border-t border-edge">
+                        {outputs.data.map(output => (
+                            <li key={output.name} className="flex items-start gap-3 border-b border-rule py-2">
+                                <div className="min-w-0 flex-1">
+                                    <p>
                                         <span className="font-mono text-code font-semibold">{output.name}</span>
-                                    </Cell>
-                                    <Cell label="Kind">{output.secret ? "Secret" : "Public"}</Cell>
-                                    <Cell label="Version">v{output.latestVersion}</Cell>
-                                    <Cell label="Value">
+                                        <span className="ml-2 text-note text-ink-mute">
+                                            {output.secret ? "Secret" : "Public"} · v{output.latestVersion}
+                                        </span>
+                                    </p>
+                                    <p className="break-all text-ink-soft">
                                         {revealed?.name === output.name
-                                            ? <code className="font-mono text-code break-all">{revealed.value}</code>
+                                            ? <code className="font-mono text-code">{revealed.value}</code>
                                             : output.value ?? "Hidden"}
-                                    </Cell>
-                                    <Cell>
-                                        <Menu trigger={
-                                            <Button
-                                                tone="quiet"
-                                                icon="more"
-                                                aria-label={`Actions for ${output.name}`}
-                                            />
-                                        }>
-                                            {revealable && (
-                                                <Item icon="reveal" onSelect={() => reveal.mutate(output.name)}>
-                                                    Reveal value
-                                                </Item>
-                                            )}
-                                            {writable && (
-                                                <Item icon="draft" onSelect={() => setIntent({kind: "output", output})}>
-                                                    Replace value
-                                                </Item>
-                                            )}
-                                            {writable && (
-                                                <Item
-                                                    icon="restart"
-                                                    onSelect={() => setIntent({kind: "rotate", output})}
-                                                >
-                                                    Rotate
-                                                </Item>
-                                            )}
-                                        </Menu>
-                                    </Cell>
-                                </tr>
-                            ))}
-                        </Ledger>
-                    )}
-                    {reveal.error !== null && <p className="mt-2 text-fail">{reveal.error.message}</p>}
-                </Section>
+                                    </p>
+                                </div>
+                                <Menu trigger={
+                                    <Button tone="quiet" icon="more" aria-label={`Actions for ${output.name}`} />
+                                }>
+                                    {revealable && (
+                                        <Item icon="reveal" onSelect={() => reveal.mutate(output.name)}>
+                                            Reveal value
+                                        </Item>
+                                    )}
+                                    {writable && (
+                                        <Item icon="draft" onSelect={() => setIntent({kind: "output", output})}>
+                                            Replace value
+                                        </Item>
+                                    )}
+                                    {writable && (
+                                        <Item icon="restart" onSelect={() => setIntent({kind: "rotate", output})}>
+                                            Rotate
+                                        </Item>
+                                    )}
+                                </Menu>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {reveal.error !== null && <p className="mt-2 text-fail">{reveal.error.message}</p>}
+            </Section>
 
-                <Section
-                    title="Used by"
-                    note="Each application keeps the versions it was given."
-                    actions={writable && (
-                        <Button small icon="add" onClick={() => setIntent({kind: "bind"})}>Give access</Button>
-                    )}
-                >
-                    {bindings.isPending && <Pending rows={2} />}
-                    {bindings.error !== null && <Failure error={bindings.error} subject="who uses it" />}
-                    {bindings.data !== undefined && bindings.data.length === 0 && (
-                        <p className="text-ink-mute">Nothing uses this database yet.</p>
-                    )}
-                    {bindings.data !== undefined && bindings.data.length > 0 && (
-                        <Ledger label="Used by" columns={["Application or group", "Environment", "Receives", ""]}>
-                            {bindings.data.map(binding => (
-                                <tr key={binding.id}>
-                                    <Cell><ScopeLink scopeId={binding.scopeId} /></Cell>
-                                    <Cell label="Environment">
-                                        {binding.environmentId === undefined ? "Every environment" : "One environment"}
-                                    </Cell>
-                                    <Cell label="Receives">
-                                        {binding.items.map(item => (
-                                            <span
-                                                key={`${item.kind}-${item.path}`}
-                                                className="block font-mono text-code"
-                                            >
-                                                {item.output} → {item.kind} {item.path} @v{item.pinnedVersion}
-                                            </span>
-                                        ))}
-                                    </Cell>
-                                    <Cell>
-                                        {writable && (
-                                            <Button
-                                                small
-                                                tone="quiet"
-                                                icon="remove"
-                                                aria-label="Remove access"
-                                                onClick={() => setUnbinding(binding.id)}
-                                            />
-                                        )}
-                                    </Cell>
-                                </tr>
-                            ))}
-                        </Ledger>
-                    )}
-                </Section>
+            <Section
+                title="Used by"
+                note="Each application keeps the versions it was given."
+                actions={writable && (
+                    <Button small icon="add" onClick={() => setIntent({kind: "bind"})}>Give access</Button>
+                )}
+            >
+                {bindings.isPending && <Pending rows={2} />}
+                {bindings.error !== null && <Failure error={bindings.error} subject="who uses it" />}
+                {bindings.data !== undefined && bindings.data.length === 0 && (
+                    <p className="text-ink-mute">Nothing uses this database yet.</p>
+                )}
+                {bindings.data !== undefined && bindings.data.length > 0 && (
+                    <ul aria-label="Used by" className="border-t border-edge">
+                        {bindings.data.map(binding => (
+                            <li key={binding.id} className="flex items-start gap-3 border-b border-rule py-2">
+                                <div className="min-w-0 flex-1">
+                                    <p><ScopeLink scopeId={binding.scopeId} /></p>
+                                    <p className="text-note text-ink-mute">
+                                        {binding.environmentId === undefined
+                                            ? "Every environment"
+                                            : "One environment"}
+                                    </p>
+                                    {binding.items.map(item => (
+                                        <p
+                                            key={`${item.kind}-${item.path}`}
+                                            className="font-mono text-code break-all"
+                                        >
+                                            {item.output} → {item.kind} {item.path} @v{item.pinnedVersion}
+                                        </p>
+                                    ))}
+                                </div>
+                                {writable && (
+                                    <Button
+                                        small
+                                        tone="quiet"
+                                        icon="remove"
+                                        aria-label="Remove access"
+                                        onClick={() => setUnbinding(binding.id)}
+                                    />
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </Section>
 
-                <Section
-                    title="Driver operations"
-                    note="Create, archive, or rotate databases and accounts through the driver."
-                    actions={writable && (
-                        <Button small icon="start" onClick={() => setIntent({kind: "operate"})}>Run operation</Button>
-                    )}
-                >
-                    {operations.error !== null && <Failure error={operations.error} subject="operations" />}
-                    {operations.data !== undefined && operations.data.length > 0 && (
-                        <Ledger label="Operations" columns={["Action", "Database", "Account", "State", "When"]}>
-                            {operations.data.map(operation => (
-                                <tr key={operation.id}>
-                                    <Cell>{operation.action}</Cell>
-                                    <Cell label="Database">{operation.database}</Cell>
-                                    <Cell label="Account">{operation.account}</Cell>
-                                    <Cell label="State">{operation.state}</Cell>
-                                    <Cell label="When"><Moment at={operation.createdAt} /></Cell>
-                                </tr>
-                            ))}
-                        </Ledger>
-                    )}
-                    {operations.data !== undefined && operations.data.length === 0 && (
-                        <p className="text-ink-mute">No driver operations have run.</p>
-                    )}
-                </Section>
-            </div>
+            <Section
+                title="Driver operations"
+                note="Create, archive, or rotate databases and accounts through the driver."
+                actions={writable && (
+                    <Button small icon="start" onClick={() => setIntent({kind: "operate"})}>Run operation</Button>
+                )}
+            >
+                {operations.error !== null && <Failure error={operations.error} subject="operations" />}
+                {operations.data !== undefined && operations.data.length > 0 && (
+                    <ul aria-label="Operations" className="border-t border-edge">
+                        {operations.data.map(operation => (
+                            <li key={operation.id} className="border-b border-rule py-2">
+                                <p>{operation.action} · {operation.state}</p>
+                                <p className="text-note break-words text-ink-mute">
+                                    {operation.database} · {operation.account} · <Moment at={operation.createdAt} />
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {operations.data !== undefined && operations.data.length === 0 && (
+                    <p className="text-ink-mute">No driver operations have run.</p>
+                )}
+            </Section>
 
             <Dialog open={unbinding !== undefined} title="Remove access?" onClose={() => setUnbinding(undefined)}>
                 <Form
@@ -253,6 +238,6 @@ export function DetailDialog(
             {intent?.kind === "operate" && (
                 <OperateDialog datastoreId={datastore.id} onClose={() => setIntent(undefined)} />
             )}
-        </Dialog>
+        </DetailPane>
     );
 }

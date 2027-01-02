@@ -77,7 +77,7 @@ export function AgentPage(): ReactElement {
     );
 }
 
-function AgentFacts({agent}: {readonly agent: Agent}): ReactElement {
+export function AgentFacts({agent}: {readonly agent: Agent}): ReactElement {
     const {id} = useWorkspace();
     const {data} = useQuery(capacityQuery(id));
     const room = data?.agents.find(entry => entry.agentId === agent.id);
@@ -85,54 +85,56 @@ function AgentFacts({agent}: {readonly agent: Agent}): ReactElement {
     const labels: readonly (readonly [string, string])[] = Object.entries(agent.labels);
 
     return (
-        <dl className="grid gap-x-10 border-t border-edge sm:grid-cols-2 [&>div]:grid [&>div]:grid-cols-[7rem_minmax(0,1fr)] [&>div]:gap-3 [&>div]:border-b [&>div]:border-rule [&>div]:py-2.5 [&_dt]:text-ink-mute">
-            <div>
-                <dt>Memory</dt>
-                <dd>
-                    <CapacityBar
-                        label="Memory"
-                        total={total.memoryBytes}
-                        reserved={room?.reserved.memoryBytes}
-                        format={formatMemory}
-                    />
-                </dd>
-            </div>
-            <div>
-                <dt>CPU</dt>
-                <dd>
-                    <CapacityBar
-                        label="CPU"
-                        total={total.cpuMillis}
-                        reserved={room?.reserved.cpuMillis}
-                        format={formatCores}
-                    />
-                </dd>
-            </div>
-            <div><dt>Platform</dt><dd>{agent.platform ?? "Unknown"}</dd></div>
-            <div><dt>Agent version</dt><dd className="font-mono text-code">{agent.build ?? "Unknown"}</dd></div>
-            <div>
-                <dt>Labels</dt>
-                <dd className="font-mono text-code break-all">
-                    {labels.length === 0
-                        ? <span className="font-sans text-base text-ink-mute">None</span>
-                        : labels.map(([key, value]) => <span key={key} className="block">{key}={value}</span>)}
-                </dd>
-            </div>
-            <div>
-                <dt>Runs with</dt>
-                <dd>
-                    {agent.providers.length === 0 && <span className="text-ink-mute">None reported</span>}
-                    {agent.providers.map(({name, available, message}) => (
-                        <div key={name}>
-                            <Status tone={available ? "settled" : "warning"}>
-                                {name}{!available && ", unavailable"}
-                            </Status>
-                            {message !== undefined && message !== "" && <p className="text-note text-ink-soft">{message}</p>}
-                        </div>
-                    ))}
-                </dd>
-            </div>
-        </dl>
+        <div className="@container">
+            <dl className="grid gap-x-10 border-t border-edge @xl:grid-cols-2 [&>div]:grid [&>div]:grid-cols-[7rem_minmax(0,1fr)] [&>div]:gap-3 [&>div]:border-b [&>div]:border-rule [&>div]:py-2.5 [&_dt]:text-ink-mute">
+                <div>
+                    <dt>Memory</dt>
+                    <dd>
+                        <CapacityBar
+                            label="Memory"
+                            total={total.memoryBytes}
+                            reserved={room?.reserved.memoryBytes}
+                            format={formatMemory}
+                        />
+                    </dd>
+                </div>
+                <div>
+                    <dt>CPU</dt>
+                    <dd>
+                        <CapacityBar
+                            label="CPU"
+                            total={total.cpuMillis}
+                            reserved={room?.reserved.cpuMillis}
+                            format={formatCores}
+                        />
+                    </dd>
+                </div>
+                <div><dt>Platform</dt><dd>{agent.platform ?? "Unknown"}</dd></div>
+                <div><dt>Agent version</dt><dd className="font-mono text-code">{agent.build ?? "Unknown"}</dd></div>
+                <div>
+                    <dt>Labels</dt>
+                    <dd className="font-mono text-code break-all">
+                        {labels.length === 0
+                            ? <span className="font-sans text-base text-ink-mute">None</span>
+                            : labels.map(([key, value]) => <span key={key} className="block">{key}={value}</span>)}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Runs with</dt>
+                    <dd>
+                        {agent.providers.length === 0 && <span className="text-ink-mute">None reported</span>}
+                        {agent.providers.map(({name, available, message}) => (
+                            <div key={name}>
+                                <Status tone={available ? "settled" : "warning"}>
+                                    {name}{!available && ", unavailable"}
+                                </Status>
+                                {message !== undefined && message !== "" && <p className="text-note text-ink-soft">{message}</p>}
+                            </div>
+                        ))}
+                    </dd>
+                </div>
+            </dl>
+        </div>
     );
 }
 

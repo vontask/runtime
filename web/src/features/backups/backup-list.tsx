@@ -1,4 +1,5 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {Link} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -7,9 +8,10 @@ import {backupsQuery} from "@/api/queries";
 import {formatBytes} from "@/features/configuration/layers";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
+import {DetailPane, ListDetail} from "@/ui/detail-pane";
 import {DataTable, type Column} from "@/ui/data-table";
 import {Choice} from "@/ui/field";
-import {Divider, Item} from "@/ui/menu";
+import {Divider, Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Status, type StatusTone} from "@/ui/status";
@@ -55,6 +57,7 @@ function capitalise(word: string): string {
 function describeColumns(
     nameOf: (backup: Backup) => string,
     onRestore: (backup: Backup) => void,
+    onOpen: (backup: Backup) => void,
 ): readonly Column<Backup>[] {
     return [
         {
@@ -63,7 +66,13 @@ function describeColumns(
             sort: nameOf,
             render: backup => (
                 <>
-                    <span className="font-medium">{nameOf(backup)}</span>
+                    <button
+                        type="button"
+                        onClick={() => onOpen(backup)}
+                        className="text-left font-medium decoration-edge underline-offset-3 hover:underline"
+                    >
+                        {nameOf(backup)}
+                    </button>
                     {backup.protected && <span className="ml-2 text-note text-ink-mute">Protected</span>}
                     {backup.label !== undefined && (
                         <span className="block text-note text-ink-mute">{backup.label}</span>
@@ -132,6 +141,62 @@ function describeColumns(
     ];
 }
 
+interface DetailProps {
+    readonly backup: Backup;
+    readonly instance: string;
+    readonly menu: ReactElement;
+    readonly onRestore: () => void;
+    readonly onClose: () => void;
+}
+
+function BackupDetail({backup, instance, menu, onRestore, onClose}: DetailProps): ReactElement {
+    const {slug} = useWorkspace();
+    const {state, code, owner, archiveSize, manifestSize = 0, createdAt, volumes = [], label} = backup;
+
+    return (
+        <DetailPane
+            title={instance}
+            summary={label}
+            footer={(
+                <>
+                    <Menu trigger={<Button icon="more" aria-label="Backup actions">Actions</Button>}>{menu}</Menu>
+                    {state === "available" && <Button tone="primary" onClick={onRestore}>Restore</Button>}
+                </>
+            )}
+            onClose={onClose}
+        >
+            <dl className="border-t border-edge [&>div]:grid [&>div]:grid-cols-[7rem_minmax(0,1fr)] [&>div]:gap-3 [&>div]:border-b [&>div]:border-rule [&>div]:py-2.5 [&_dt]:text-ink-mute">
+                <div>
+                    <dt>State</dt>
+                    <dd>
+                        <Status tone={toneOf(state)}>{capitalise(state)}</Status>
+                        {code !== undefined && <span className="block text-note text-ink-mute">{code}</span>}
+                    </dd>
+                </div>
+                <div>
+                    <dt>Held by</dt>
+                    <dd>{owner === "external" ? capitalise(backup.externalPanel ?? "panel") : "Runtime"}</dd>
+                </div>
+                <div>
+                    <dt>Size</dt>
+                    <dd>{archiveSize === undefined ? "Unknown" : formatBytes(archiveSize + manifestSize)}</dd>
+                </div>
+                <div><dt>Created</dt><dd><Moment at={createdAt} /></dd></div>
+                <div><dt>Volumes</dt><dd>{volumes.length === 0 ? "Live directory" : volumes.join(", ")}</dd></div>
+                <div><dt>Protected</dt><dd>{backup.protected ? "Yes, it cannot be deleted" : "No"}</dd></div>
+            </dl>
+            <Link
+                to="/$workspace/instances/$instanceId"
+                params={{workspace: slug, instanceId: backup.instanceId}}
+                search={previous => ({env: previous.env})}
+                className="w-fit underline decoration-edge underline-offset-3"
+            >
+                Open the instance
+            </Link>
+        </DetailPane>
+    );
+}
+
 export function BackupList({names}: {readonly names: ReadonlyMap<string, string>}): ReactElement {
     const {id, can} = useWorkspace();
     const client = useQueryClient();
@@ -140,6 +205,7 @@ export function BackupList({names}: {readonly names: ReadonlyMap<string, string>
     const [search, setSearch] = useState("");
     const [intent, setIntent] = useState<Intent>();
     const backups = useQuery(backupsQuery(id, state === "all" ? {} : {state}));
+    const [opened, setOpenedId] = useState<string>();
     const deletable: boolean = can("backup.delete") || can("backup.delete", {scopeId: ""});
 
     const protection = useMutation({
@@ -189,6 +255,7 @@ export function BackupList({names}: {readonly names: ReadonlyMap<string, string>
         );
     }
 
+    const chosen: Backup | undefined = all.find(backup => backup.id === opened);
     const Selected = intent === undefined ? undefined : DIALOGS[intent.kind];
 
     return (
@@ -202,38 +269,57 @@ export function BackupList({names}: {readonly names: ReadonlyMap<string, string>
                 />
                 <Choice label="State" value={state} options={STATE_FILTERS} onChange={setState} />
             </Toolbar>
-            {backups.error !== null && all.length === 0
-                && <Failure error={backups.error} subject="backups" retry={backups.refetch} />}
-            {backups.isPending && <Pending />}
-            {backups.isSuccess && all.length === 0 && state === "all" && (
-                <Empty title="No backups yet">Back up an instance to keep a verified copy of its data.</Empty>
-            )}
-            {backups.isSuccess && list.length === 0 && (all.length > 0 || state !== "all") && (
-                <Empty
-                    title="No backups match"
-                    action={(
-                        <Button
-                            onClick={() => {
-                                setSearch("");
-                                setState("all");
-                            }}
-                        >
-                            Clear filters
-                        </Button>
-                    )}
-                />
-            )}
-            {list.length > 0 && (
-                <DataTable
-                    label="Backups"
-                    rows={list}
-                    columns={describeColumns(nameOf, backup => setIntent({kind: "restore", backup}))}
-                    identify={backup => backup.id}
-                    describe={backup => `the backup of ${nameOf(backup)}`}
-                    order="-created"
-                    menu={drawMenu}
-                />
-            )}
+            <ListDetail
+                name="backups"
+                label="Backup details"
+                detail={chosen === undefined ? undefined : (
+                    <BackupDetail
+                        backup={chosen}
+                        instance={nameOf(chosen)}
+                        menu={drawMenu(chosen)}
+                        onRestore={() => setIntent({kind: "restore", backup: chosen})}
+                        onClose={() => setOpenedId(undefined)}
+                    />
+                )}
+                onClose={() => setOpenedId(undefined)}
+            >
+                {backups.error !== null && all.length === 0
+                    && <Failure error={backups.error} subject="backups" retry={backups.refetch} />}
+                {backups.isPending && <Pending />}
+                {backups.isSuccess && all.length === 0 && state === "all" && (
+                    <Empty title="No backups yet">Back up an instance to keep a verified copy of its data.</Empty>
+                )}
+                {backups.isSuccess && list.length === 0 && (all.length > 0 || state !== "all") && (
+                    <Empty
+                        title="No backups match"
+                        action={(
+                            <Button
+                                onClick={() => {
+                                    setSearch("");
+                                    setState("all");
+                                }}
+                            >
+                                Clear filters
+                            </Button>
+                        )}
+                    />
+                )}
+                {list.length > 0 && (
+                    <DataTable
+                        label="Backups"
+                        rows={list}
+                        columns={describeColumns(
+                            nameOf,
+                            backup => setIntent({kind: "restore", backup}),
+                            backup => setOpenedId(backup.id),
+                        )}
+                        identify={backup => backup.id}
+                        describe={backup => `the backup of ${nameOf(backup)}`}
+                        order="-created"
+                        menu={drawMenu}
+                    />
+                )}
+            </ListDetail>
             {intent !== undefined && Selected !== undefined && (
                 <Selected
                     backup={intent.backup}
