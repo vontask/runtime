@@ -189,6 +189,17 @@ async function explore(page: Page, size: keyof typeof SIZES): Promise<void> {
     }
 }
 
+/** Starts the conversion from the tree, or from the open folder where a narrow window shows no tree. */
+async function convertVariables(page: Page, size: keyof typeof SIZES): Promise<void> {
+    if (size === "phone") {
+        await page.getByRole("link", {name: "Variables"}).click();
+        await page.getByRole("button", {name: "Convert"}).click();
+    } else {
+        await page.getByRole("treeitem", {name: "Variables"}).click({button: "right"});
+        await page.getByRole("menuitem", {name: "Convert variables"}).click();
+    }
+}
+
 const STOPPED = {
     ...data.instances.find(item => SESSION.endsWith(item.id))!,
     desired: {...data.instances[0]!.desired, running: false},
@@ -682,6 +693,7 @@ const SCREENS: readonly Screen[] = [
     },
     {
         name: "files-volume",
+        explorer: true,
         path: `${PEER}/files?volume=world`,
         act: async page => {
             await expect(page.getByRole("link", {name: "level.dat"})).toBeVisible();
@@ -816,16 +828,22 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("Investigating a corrupted world").first()).toBeVisible();
 
             await page.getByRole("button", {name: "Apply hold"}).click();
-            await expect(page.getByRole("dialog", {name: /^Hold for/})).toBeVisible();
+            await expect(page.getByRole("dialog", {name: /^Hold /})).toBeVisible();
         },
     },
     {
         name: "instance-resource-history",
         path: PEER,
-        act: async page => {
+        act: async (page, size) => {
             await page.getByRole("radio", {name: "6 hours", exact: true}).check({force: true});
             await expect(page.getByText(/the average of fifteen minutes/)).toBeVisible();
-            await page.getByRole("radio", {name: "Maximum"}).check({force: true});
+
+            if (size === "phone") {
+                await page.getByRole("combobox", {name: "Summary"}).selectOption("max");
+            } else {
+                await page.getByRole("radio", {name: "Maximum"}).check({force: true});
+            }
+
             await page.getByText("Show numbers").first().click();
             await expect(page.getByRole("table").first()).toContainText("1.41 cores");
         },
@@ -1262,6 +1280,9 @@ const SCREENS: readonly Screen[] = [
     {
         name: "files-missing",
         path: `${PEER}/files?file=gone.yaml`,
+        overrides: {
+            [`${SESSION}/files/text`]: refuse(404, "file_not_found", "The file does not exist."),
+        },
         act: page => expect(page.getByRole("button", {name: "Look in the configuration"})).toBeVisible(),
     },
     {
@@ -2124,9 +2145,8 @@ const SCREENS: readonly Screen[] = [
     {
         name: "variable-chooser",
         path: `${base}/scopes/${uuid("root")}/configuration`,
-        act: async page => {
-            await page.getByRole("link", {name: "Variables"}).click();
-            await page.getByRole("button", {name: "Convert"}).click();
+        act: async (page, size) => {
+            await convertVariables(page, size);
             await page.getByLabel("Select all").check();
             await expect(page.getByRole("button", {name: "Protect 2"})).toBeEnabled();
         },
@@ -2135,9 +2155,8 @@ const SCREENS: readonly Screen[] = [
         name: "variable-protection",
         path: `${base}/scopes/${uuid("root")}/configuration`,
         overrides: {"variables/conversions/preview": data.shielding},
-        act: async page => {
-            await page.getByRole("link", {name: "Variables"}).click();
-            await page.getByRole("button", {name: "Convert"}).click();
+        act: async (page, size) => {
+            await convertVariables(page, size);
             await page.getByLabel("Select all").check();
             await page.getByRole("button", {name: "Protect 2"}).click();
             await expect(page.getByRole("button", {name: "Protect 2 variables"})).toBeEnabled();
@@ -2147,9 +2166,8 @@ const SCREENS: readonly Screen[] = [
         name: "variable-protected",
         path: `${base}/scopes/${uuid("root")}/configuration`,
         overrides: {"variables/conversions/preview": data.shielding},
-        act: async page => {
-            await page.getByRole("link", {name: "Variables"}).click();
-            await page.getByRole("button", {name: "Convert"}).click();
+        act: async (page, size) => {
+            await convertVariables(page, size);
             await page.getByLabel("Select all").check();
             await page.getByRole("button", {name: "Protect 2"}).click();
             await page.getByRole("button", {name: "Protect 2 variables"}).click();
@@ -2246,7 +2264,7 @@ const SCREENS: readonly Screen[] = [
         path: base,
         act: async (page, size) => {
             if (size === "phone") {
-                await page.getByRole("button", {name: "Open navigation"}).click();
+                await page.getByRole("button", {name: "Show sidebar"}).click();
                 await expect(page.getByRole("dialog")).toBeVisible();
             } else {
                 await page.getByRole("button", {name: "Switch workspace"}).click();

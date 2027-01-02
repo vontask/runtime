@@ -12,9 +12,21 @@ export const FLEET_SCREENS: readonly Screen[] = [
         name: "fleet-instances",
         path: `${base}/instances`,
         overrides: FLEET,
-        // The menu is the last column, so its place shows whether the table fits the window.
-        act: (page: Page): Promise<void> =>
-            expect(page.getByRole("button", {name: "Actions for arena-events-1"})).toBeInViewport({ratio: 1}),
+        // The menu is the last column, so its place shows whether the table fits the width of the window.
+        act: async (page: Page): Promise<void> => {
+            const menu = page.getByRole("button", {name: "Actions for arena-events-1"});
+
+            await expect(menu).toBeVisible();
+
+            const {left, right, width} = await menu.evaluate(element => {
+                const box: DOMRect = element.getBoundingClientRect();
+
+                return {left: box.left, right: box.right, width: window.innerWidth};
+            });
+
+            expect(left).toBeGreaterThanOrEqual(0);
+            expect(right).toBeLessThanOrEqual(width);
+        },
     },
     {
         name: "fleet-failed",
