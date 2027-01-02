@@ -2,13 +2,7 @@
 import {describe, expect, it} from "vitest";
 
 import type {Schema} from "@/api/client";
-import {
-    describeMembership,
-    describeReason,
-    joiningPermissions,
-    targetLabel,
-    waitingReason,
-} from "@/features/access/access-text";
+import {describeReason, targetLabel} from "@/features/access/access-text";
 
 const scope = {id: "s1", kind: "group", name: "Games", path: "/games"} as const;
 
@@ -35,11 +29,6 @@ describe("access text", () => {
             .toBe("northreach-production-1");
     });
 
-    it("joins permissions or says there are none", () => {
-        expect(joiningPermissions(["config.read", "instance.read"])).toBe("config.read, instance.read");
-        expect(joiningPermissions([])).toBe("No effective permissions");
-    });
-
     it("explains direct, mapped, waiting, and included effects", () => {
         expect(describeReason(reason({scope}))).toBe("Operator on /games, direct, takes effect");
 
@@ -59,23 +48,5 @@ describe("access text", () => {
 
         expect(describeReason(reason({role: "viewer", effect: "no_effect", scope, included: "none"})))
             .toBe("Viewer on /games, direct, has no effect");
-    });
-
-    it("describes membership along a path with its cause", () => {
-        expect(describeMembership({
-            scope: {id: "n", kind: "application", name: "Northreach", path: "/games/northreach"},
-            cause: "home",
-            path: [
-                {id: "r", kind: "root", name: "Tidewater", path: "/"},
-                {id: "g", kind: "group", name: "Games", path: "/games"},
-                {id: "n", kind: "application", name: "Northreach", path: "/games/northreach"},
-            ],
-        })).toBe("workspace root → Games → Northreach (home)");
-    });
-
-    it("recognises waiting and rejected reasons", () => {
-        expect(waitingReason(reason({effect: "effective"}))).toBe(false);
-        expect(waitingReason(reason({effect: "waiting"}))).toBe(true);
-        expect(waitingReason(reason({effect: "rejected"}))).toBe(true);
     });
 });

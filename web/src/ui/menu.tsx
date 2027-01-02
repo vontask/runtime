@@ -110,29 +110,6 @@ export function Item(props: ItemProps): ReactElement {
     );
 }
 
-interface SubmenuProps {
-    readonly icon?: IconName;
-    readonly label: string;
-    readonly children: ReactNode;
-}
-
-export function Submenu({icon, label, children}: SubmenuProps): ReactElement {
-    const Parts = useParts();
-
-    return (
-        <Parts.Sub>
-            <Parts.SubTrigger className={`${ENTRY} data-[state=open]:bg-hover`}>
-                {icon !== undefined && <Icon name={icon} className="mt-0.5 text-ink-mute" />}
-                <span className="min-w-0 flex-1">{label}</span>
-                <Icon name="right" className="mt-0.5 text-ink-mute" />
-            </Parts.SubTrigger>
-            <Parts.Portal>
-                <Parts.SubContent sideOffset={2} collisionPadding={8} className={SURFACE}>{children}</Parts.SubContent>
-            </Parts.Portal>
-        </Parts.Sub>
-    );
-}
-
 export function Heading({children}: {readonly children: ReactNode}): ReactElement {
     const Parts = useParts();
 

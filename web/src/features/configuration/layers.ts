@@ -1,7 +1,6 @@
 import {traceLineage, type ScopeNode} from "@/api/access";
 import type {Schema} from "@/api/client";
 import type {Environment} from "@/app/workspace";
-import type {Stratum} from "@/ui/strata";
 
 export type EntryKind = Schema<"EntryKind">;
 export type Provenance = Schema<"Provenance">;
@@ -35,24 +34,6 @@ export function nameLayer({node, environment}: Layer, root: string): string {
     const name: string = node.scope.kind === "root" ? root : node.scope.name;
 
     return environment === undefined ? name : `${name} in ${environment.name}`;
-}
-
-/** Marks the layers that contributed. The last one decided the result. */
-export function drawStrata(
-    layers: readonly Layer[],
-    provenance: readonly Provenance[],
-    root: string,
-): readonly Stratum[] {
-    const contributors: readonly string[] = provenance.map(item => createKey(item.scopeId, item.environmentId));
-    const winner: string | undefined = contributors.at(-1);
-
-    return layers.map(layer => ({
-        key: layer.key,
-        label: nameLayer(layer, root),
-        environment: layer.environment !== undefined,
-        here: layer.here,
-        state: layer.key === winner ? "wins" : contributors.includes(layer.key) ? "adds" : "absent",
-    }));
 }
 
 export type ItemKind = "file" | "variable" | "workload";

@@ -206,10 +206,6 @@ function plural(count: number, noun: string): string {
     return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-export function hasBackend(manifest: Schema<"ExtensionManifest">): boolean {
-    return manifest.backend !== undefined && manifest.backend !== "";
-}
-
 export function dashboardSummary(manifest: Schema<"ExtensionManifest">): string {
     const points = manifest.dashboard?.extensionPoints ?? [];
 
