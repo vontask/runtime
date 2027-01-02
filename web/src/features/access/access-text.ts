@@ -1,5 +1,5 @@
 import type {Schema} from "@/api/client";
-import {labelRole} from "@/features/settings/roles";
+import {labelPermission, labelRole} from "@/features/settings/roles";
 
 type AccessTarget = Schema<"AccessTarget">;
 type AccessReason = Schema<"AccessReason">;
@@ -13,6 +13,11 @@ export function targetLabel(target: AccessTarget): string {
 
 export function joiningPermissions(permissions: readonly Permission[]): string {
     return permissions.length === 0 ? "No effective permissions" : permissions.join(", ");
+}
+
+/** The same permissions in the words the role editor uses. */
+export function summarisePermissions(permissions: readonly Permission[]): string {
+    return permissions.length === 0 ? "Nothing" : permissions.map(labelPermission).join(", ");
 }
 
 /** One line that names the grant behind a reason, its origin, and whether it takes effect. */

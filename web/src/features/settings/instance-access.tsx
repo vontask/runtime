@@ -152,6 +152,7 @@ export function InstanceSection(): ReactElement | null {
     const grants = useInfiniteQuery({...instanceGrantsQuery(id), enabled: holds("access.manage")});
     const client = useQueryClient();
     const announce = useToast();
+    const [revoked, setRevokedGrant] = useState<Schema<"InstanceGrant">>();
     const items: readonly Schema<"InstanceGrant">[] = grants.data?.pages.flatMap(page => page.items) ?? [];
 
     const removal = useMutation({
@@ -159,6 +160,7 @@ export function InstanceSection(): ReactElement | null {
             "/workspaces/{workspaceId}/instance-grants/{instanceGrantId}",
             {params: {path: {workspaceId: id, instanceGrantId}}},
         )),
+        onSuccess: () => setRevokedGrant(undefined),
         onError: error => !needsApproval(error) && announce(error.message, true),
         onSettled: () => client.invalidateQueries({queryKey: [id, "instance_grant"]}),
     });
@@ -173,41 +175,66 @@ export function InstanceSection(): ReactElement | null {
             note="What a role allows on one instance, without the settings of its application."
         >
             <Ledger label="Access to single instances" columns={["Who", "Role", "Instance", ""]}>
-                {items.map(({id: grantId, subject, role, roleName, instance, warnings}) => (
-                    <tr key={grantId}>
-                        <Cell><span className="font-medium">{subject.name}</span></Cell>
-                        <Cell label="Role">
-                            {labelRole(role, roleName)}
-                            {warnings?.map(({permission, message}) => <p key={permission}>{message}</p>)}
-                        </Cell>
-                        <Cell label="Instance">
-                            <Link
-                                to="/$workspace/instances/$instanceId"
-                                params={{workspace: slug, instanceId: instance.instanceId}}
-                                className="font-mono text-code decoration-edge underline-offset-3 hover:underline"
-                            >
-                                {instance.name}
-                            </Link>
-                        </Cell>
-                        <Cell>
-                            <Button
-                                small
-                                tone="quiet"
-                                icon="close"
-                                aria-label={`Remove the access of ${subject.name} to ${instance.name}`}
-                                disabled={removal.isPending}
-                                onClick={() => removal.mutate(grantId)}
-                            />
-                        </Cell>
-                    </tr>
-                ))}
+                {items.map(item => {
+                    const {id: grantId, subject, role, roleName, instance, warnings} = item;
+
+                    return (
+                        <tr key={grantId}>
+                            <Cell><span className="font-medium">{subject.name}</span></Cell>
+                            <Cell label="Role">
+                                {labelRole(role, roleName)}
+                                {warnings?.map(({permission, message}) => <p key={permission}>{message}</p>)}
+                            </Cell>
+                            <Cell label="Instance">
+                                <Link
+                                    to="/$workspace/instances/$instanceId"
+                                    params={{workspace: slug, instanceId: instance.instanceId}}
+                                    className="decoration-edge underline-offset-3 hover:underline"
+                                >
+                                    {instance.name}
+                                </Link>
+                            </Cell>
+                            <Cell>
+                                <Button
+                                    small
+                                    tone="quiet"
+                                    icon="close"
+                                    aria-label={`Remove the access of ${subject.name} to ${instance.name}`}
+                                    disabled={removal.isPending}
+                                    onClick={() => setRevokedGrant(item)}
+                                />
+                            </Cell>
+                        </tr>
+                    );
+                })}
             </Ledger>
             <More query={grants} label="Load more" />
+            {revoked !== undefined && !needsApproval(removal.error) && (
+                <Dialog
+                    open
+                    title={`Remove ${revoked.subject.name} from ${revoked.instance.name}?`}
+                    onClose={() => setRevokedGrant(undefined)}
+                >
+                    <Form
+                        action="Remove access"
+                        tone="danger"
+                        busy={removal.isPending}
+                        error={removal.error}
+                        onSubmit={() => removal.mutate(revoked.id)}
+                        onCancel={() => setRevokedGrant(undefined)}
+                    >
+                        <p>They can no longer use this instance through this role. Other roles still apply.</p>
+                    </Form>
+                </Dialog>
+            )}
             {needsApproval(removal.error) && removal.variables !== undefined && (
                 <ProposeDialog
                     subject={{kind: "change", change: {action: "instance_grant.delete", resourceId: removal.variables}}}
                     refusal={removal.error}
-                    onClose={() => removal.reset()}
+                    onClose={() => {
+                        removal.reset();
+                        setRevokedGrant(undefined);
+                    }}
                 />
             )}
         </Section>

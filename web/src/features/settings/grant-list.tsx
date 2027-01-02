@@ -9,6 +9,7 @@ import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog
 import {countNoun} from "@/features/groups/group-text";
 import {describePath} from "@/features/scopes/place-field";
 import {Button} from "@/ui/button";
+import {Dialog, Form} from "@/ui/dialog";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
@@ -21,11 +22,13 @@ export function GrantList({grants}: {readonly grants: readonly Grant[]}): ReactE
     const {id, name, findScope, findEnvironment, can} = useWorkspace();
     const client = useQueryClient();
     const announce = useToast();
+    const [revoked, setRevokedGrant] = useState<Grant>();
 
     const removal = useMutation({
         mutationFn: (grantId: string) => settle(api.DELETE("/workspaces/{workspaceId}/grants/{grantId}", {
             params: {path: {workspaceId: id, grantId}},
         })),
+        onSuccess: () => setRevokedGrant(undefined),
         onError: error => {
             if (!needsApproval(error)) {
                 announce(error.message, true);
@@ -35,7 +38,7 @@ export function GrantList({grants}: {readonly grants: readonly Grant[]}): ReactE
     });
 
     if (grants.length === 0) {
-        return <p className="text-warn">No access until someone grants it</p>;
+        return <p className="text-warn">No access yet</p>;
     }
 
     return (
@@ -56,7 +59,7 @@ export function GrantList({grants}: {readonly grants: readonly Grant[]}): ReactE
                                 <span className="font-medium">{label}</span>
                                 <span className="text-ink-soft">
                                     {node === undefined
-                                        ? "on a scope you cannot see"
+                                        ? "on something you cannot see"
                                         : `on ${describePath(node, name).replace(/^All/, "all")}`}
                                     {environmentId !== undefined
                                         && `, ${findEnvironment(environmentId)?.name ?? "one environment"} only`}
@@ -67,9 +70,9 @@ export function GrantList({grants}: {readonly grants: readonly Grant[]}): ReactE
                                         small
                                         tone="quiet"
                                         icon="close"
-                                        aria-label={`Remove the ${label} grant`}
+                                        aria-label={`Remove the ${label} role`}
                                         disabled={removal.isPending}
-                                        onClick={() => removal.mutate(grantId)}
+                                        onClick={() => setRevokedGrant(grant)}
                                     />
                                 )}
                             </div>
@@ -80,11 +83,35 @@ export function GrantList({grants}: {readonly grants: readonly Grant[]}): ReactE
                     );
                 })}
             </ul>
+            {revoked !== undefined && !needsApproval(removal.error) && (
+                <Dialog
+                    open
+                    title={`Remove ${labelRole(revoked.role, revoked.roleName)} from ${revoked.subject.name}?`}
+                    onClose={() => setRevokedGrant(undefined)}
+                >
+                    <Form
+                        action="Remove access"
+                        tone="danger"
+                        busy={removal.isPending}
+                        error={removal.error}
+                        onSubmit={() => removal.mutate(revoked.id)}
+                        onCancel={() => setRevokedGrant(undefined)}
+                    >
+                        <p>
+                            What this role allowed stops at once. Other roles they hold still apply, and you can give
+                            it again later.
+                        </p>
+                    </Form>
+                </Dialog>
+            )}
             {needsApproval(removal.error) && removal.variables !== undefined && (
                 <ProposeDialog
                     subject={{kind: "change", change: {action: "grant.delete", resourceId: removal.variables}}}
                     refusal={removal.error}
-                    onClose={() => removal.reset()}
+                    onClose={() => {
+                        removal.reset();
+                        setRevokedGrant(undefined);
+                    }}
                 />
             )}
         </>
