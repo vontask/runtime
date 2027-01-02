@@ -6,6 +6,7 @@ import type {ReactElement} from "react";
 import {isCode, type Schema} from "@/api/client";
 import {instanceTransfersQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {FileStrip} from "@/features/files/file-strip";
 import {awaitContent, beginDownload, buildContent, type DownloadSource} from "@/features/transfers/transfer-flow";
 import {TransferControls, TransferProgress, TransferStatus} from "@/features/transfers/transfer-parts";
 import {isFinished, isMoving, nameTransfer} from "@/features/transfers/transfer-text";
@@ -99,29 +100,32 @@ export function DownloadList({instanceId, downloads}: ListProps): ReactElement |
     const active: number = items.filter(item => !isFinished(item)).length;
 
     return (
-        <section aria-label="Downloads" className="mb-5 rounded-sm bg-sunk px-3 pt-2 pb-1">
-            <div className="flex min-h-7 flex-wrap items-center gap-x-3">
-                <p role="status" className="mr-auto font-medium">
-                    {active > 0 ? `Downloading, ${active} of ${items.length} left` : "Downloads finished"}
-                </p>
-                <Link
-                    to="/$workspace/transfers"
-                    params={{workspace: slug}}
-                    search={previous => ({env: previous.env})}
-                    className="text-note text-ink-soft underline decoration-edge underline-offset-3 hover:text-ink"
-                >
-                    All transfers
-                </Link>
-                {active < items.length && <Button small tone="quiet" onClick={clear}>Clear finished</Button>}
-            </div>
-            <ul className="max-h-80 divide-y divide-rule overflow-y-auto">
+        <FileStrip
+            label="Downloads"
+            summary={active > 0 ? `Downloading, ${active} of ${items.length} left` : "Downloads finished"}
+            urgent={items.some(({state}) => state === "failed")}
+            actions={(
+                <>
+                    <Link
+                        to="/$workspace/transfers"
+                        params={{workspace: slug}}
+                        search={previous => ({env: previous.env})}
+                        className="text-note text-ink-soft underline decoration-edge underline-offset-3 hover:text-ink"
+                    >
+                        All transfers
+                    </Link>
+                    {active < items.length && <Button small tone="quiet" onClick={clear}>Clear finished</Button>}
+                </>
+            )}
+        >
+            <ul className="divide-y divide-rule">
                 {items.map(item => (
                     <li key={item.id} className="py-2">
                         <DownloadRow transfer={item} start={start} />
                     </li>
                 ))}
             </ul>
-        </section>
+        </FileStrip>
     );
 }
 

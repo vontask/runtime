@@ -106,7 +106,9 @@ export function ReleasePage(): ReactElement {
             {manifest.isPending && <Pending rows={6} />}
             {manifest.data !== undefined && (
                 <>
-                    <Section title="How it runs"><WorkloadSummary workload={{...manifest.data.workload}} /></Section>
+                    <Section title="Container and resources">
+                        <WorkloadSummary workload={{...manifest.data.workload}} />
+                    </Section>
                     <Section title="Files">
                         {manifest.data.files.length > 0 && (
                             <Toolbar label="File search">

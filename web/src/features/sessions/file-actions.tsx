@@ -123,7 +123,7 @@ export function FileItems({place, entry, onAct, onOpen, onConfigure}: ItemsProps
                 <>
                     <Divider />
                     <Item icon="draft" onSelect={() => onAct("move")}>Rename or move</Item>
-                    <Item icon="copy" onSelect={() => onAct("copy")}>Copy</Item>
+                    <Item icon="copy" onSelect={() => onAct("copy")}>Make a copy</Item>
                     <Item icon="settings" onSelect={() => onAct("mode")}>Change mode</Item>
                     <Item icon="archive" onSelect={() => onAct("compress")}>Compress</Item>
                     {kind === "file" && checkArchive(name) && (

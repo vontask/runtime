@@ -45,7 +45,7 @@ export function ChangeReview({draftId, changes}: ReviewProps): ReactElement {
                                 <Icon name={open ? "down" : "right"} className="text-ink-mute" />
                                 <Icon name={KIND_ICONS[kind]} className="text-ink-mute" />
                                 <span className={`min-w-0 font-medium break-all ${change.delete ? "line-through" : ""}`}>
-                                    {kind === "workload" ? "How it runs" : path}
+                                    {kind === "workload" ? "Container and resources" : path}
                                 </span>
                                 <span className="shrink-0 text-ink-soft">{describeKind(change)}</span>
                             </button>

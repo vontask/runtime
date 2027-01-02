@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 import {api, unwrap} from "@/api/client";
 import {fileJobsQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
+import {FileStrip} from "@/features/files/file-strip";
 import {ProgressBar} from "@/features/transfers/transfer-parts";
 import {Button} from "@/ui/button";
 import {Moment} from "@/ui/moment";
@@ -81,31 +82,34 @@ export function JobList({instanceId, access}: ListProps): ReactElement | null {
     }
 
     return (
-        <section aria-label="File jobs" className="mb-5 rounded-sm bg-sunk px-3 pt-2 pb-1">
-            <div className="flex min-h-7 flex-wrap items-center gap-x-3">
-                <p role="status" className="mr-auto font-medium">{summarise(active)}</p>
-                {toggle}
-                {!earlier && active < items.length && (
-                    <Button small tone="quiet" onClick={() => setSince(Date.now())}>Clear finished</Button>
-                )}
-            </div>
-            <ul className="max-h-80 divide-y divide-rule overflow-y-auto">
+        <FileStrip
+            label="File jobs"
+            summary={summarise(active, items.filter(({state}) => state === "failed").length)}
+            urgent={earlier}
+            actions={!earlier && active < items.length && (
+                <Button small tone="quiet" onClick={() => setSince(Date.now())}>Clear finished</Button>
+            )}
+        >
+            <ul className="divide-y divide-rule">
                 {items.map(job => (
                     <li key={job.id} className="py-2"><JobRow job={job} access={access} /></li>
                 ))}
             </ul>
-        </section>
+            {toggle}
+        </FileStrip>
     );
 }
 
-function summarise(active: number): string {
+function summarise(active: number, failed: number): string {
+    const outcome: string = failed === 0 ? "" : ` ${failed} failed.`;
+
     if (active === 0) {
-        return "No file job is running";
+        return `No file job is running.${outcome}`;
     }
 
     return active === 1
-        ? "1 file job is running. It goes on when you leave this page."
-        : `${active} file jobs are running. They go on when you leave this page.`;
+        ? `1 file job is running. It goes on when you leave this page.${outcome}`
+        : `${active} file jobs are running. They go on when you leave this page.${outcome}`;
 }
 
 interface RowProps {

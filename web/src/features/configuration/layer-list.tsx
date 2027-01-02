@@ -22,7 +22,7 @@ function describeRole(kind: EntryKind, first: boolean): string {
         case "variable":
             return "Sets the value";
         case "workload":
-            return first ? "Describes how it runs" : "Changes how it runs";
+            return first ? "Sets the container and resources" : "Changes the container or resources";
     }
 }
 

@@ -171,8 +171,8 @@ function SuspensionItem({target}: {readonly target: LoopTarget}): ReactElement |
             <span className="block text-ink-soft">
                 {code === "loss"
                     ? `${missing} of ${countNoun(managed, "configured file")} went missing on one instance. `
-                    : "The live directory of an instance lost the mark that Runtime left in it, as if it had been "
-                        + "replaced. "}
+                    : "The folder with the server files of an instance lost the mark that Runtime left in it, as if it "
+                        + "had been replaced. "}
                 Paused <Moment at={since} />.
             </span>
             <span className="flex flex-wrap gap-x-4">

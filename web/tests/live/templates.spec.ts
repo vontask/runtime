@@ -55,7 +55,7 @@ async function openApplication(page: Page): Promise<void> {
     await chooseEnvironment(page, "Harbour trial");
 }
 
-async function openFiles(page: Page, directory: "Live directory" | "Volume hold"): Promise<void> {
+async function openFiles(page: Page, directory: "Server files" | "Volume hold"): Promise<void> {
     await preferExplorer(page);
     await page.goto("/tidewater/instances");
     await findInstance(page).getByRole("link", {name: /^dinghy-/}).click();
@@ -123,8 +123,8 @@ test("imports an Egg, creates an application from it, and deploys it", async ({a
     // BusyBox does not read STARTUP, and the report says that such an image needs a command.
     await openApplication(ada);
     await ada.getByRole("navigation", {name: "Dinghy pages"}).getByRole("link", {name: "Configuration"}).click();
-    await ada.getByRole("searchbox", {name: "Find a file"}).fill("how it runs");
-    await ada.getByRole("treeitem", {name: /How it runs/}).click();
+    await ada.getByRole("searchbox", {name: "Find a file"}).fill("container");
+    await ada.getByRole("treeitem", {name: /Container and resources/}).click();
 
     await ada.getByRole("region", {name: "Layers"}).getByRole("listitem").filter({hasText: /^Dinghy(?! in)/})
         .getByRole("button", {name: "Edit", exact: true}).click();
@@ -168,7 +168,7 @@ test("imports an Egg, creates an application from it, and deploys it", async ({a
 });
 
 test("reinstalls an instance, and replaces only what the installation produced", async ({ada}) => {
-    await openFiles(ada, "Live directory");
+    await openFiles(ada, "Server files");
     await ada.getByRole("link", {name: "hull.txt"}).click();
     await expect(ada.locator(".cm-content")).toContainText("as delivered");
     await ada.locator(".cm-content").click();
@@ -177,7 +177,7 @@ test("reinstalls an instance, and replaces only what the installation produced",
     await ada.getByRole("button", {name: "Save"}).click();
     await expect(ada.getByText("Unsaved changes")).toBeHidden();
 
-    await openFiles(ada, "Live directory");
+    await openFiles(ada, "Server files");
     await createFile(ada, "crew.txt", "Two hands");
     await openFiles(ada, "Volume hold");
     await createFile(ada, "cargo.txt", "Nine crates of rope");
@@ -197,7 +197,7 @@ test("reinstalls an instance, and replaces only what the installation produced",
     await expect(ada.getByRole("status").getByText("Done", {exact: true})).toBeVisible({timeout: 60_000});
     await capture(ada, "reinstalled");
 
-    await openFiles(ada, "Live directory");
+    await openFiles(ada, "Server files");
     await expect(ada.getByRole("link", {name: "crew.txt"})).toBeVisible();
     await ada.getByRole("link", {name: "hull.txt"}).click();
     await expect(ada.locator(".cm-content")).toHaveText("as delivered");

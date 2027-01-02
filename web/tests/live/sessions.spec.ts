@@ -130,6 +130,7 @@ test("uploads a file and explains a managed one", async ({ada}) => {
 
     expect(chart.suggestedFilename()).toBe("chart.bin");
     expect((await readFile(await chart.path())).equals(Buffer.alloc(300_000, 7))).toBe(true);
+    await ada.getByRole("button", {name: "Show downloads"}).click();
     await expect(ada.getByRole("region", {name: "Downloads"}).getByText("chart.bin")).toBeVisible();
 
     await ada.getByRole("button", {name: "Actions for index.txt"}).click();
@@ -250,7 +251,7 @@ test("copies a folder in the background, finds the job after a reload, and cance
 
     await ada.reload();
 
-    await openMenu(ada, "Actions for hold", "Copy");
+    await openMenu(ada, "Actions for hold", "Make a copy");
     await ada.getByRole("dialog").getByLabel("Name").fill("lighter");
     await ada.getByRole("dialog").getByRole("button", {name: "Copy"}).click();
 
@@ -258,6 +259,7 @@ test("copies a folder in the background, finds the job after a reload, and cance
     await expect(ada.getByRole("dialog")).toBeHidden();
     await ada.reload();
     await expect(jobs.getByText("1 file job is running. It goes on when you leave this page.")).toBeVisible();
+    await jobs.getByRole("button", {name: "Show file jobs"}).click();
     await expect(jobs.getByRole("progressbar", {name: "Progress: Copy hold to lighter"})).toBeVisible();
     await expect(jobs.getByText("1 of 301 entries")).toBeVisible();
 

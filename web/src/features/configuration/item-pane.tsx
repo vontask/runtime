@@ -35,7 +35,7 @@ import {EntryItems, findHeld, useEntryActions} from "./entry-actions";
 import {EntryEditor} from "./entry-editor";
 import {parseKey} from "./item-address";
 import {ItemBadges} from "./item-badges";
-import {identifyNode, VARIABLES} from "./item-nodes";
+import {identifyNode, VARIABLES, WORKLOAD_NAME} from "./item-nodes";
 import {assessItem, describeOrigin, type DeployedFiles, type ItemState} from "./item-state";
 import type {Item} from "./items";
 import {LayerList} from "./layer-list";
@@ -81,7 +81,7 @@ export function nameOwned(scopeId: string, environmentId: string | undefined, ke
 export function nameOwnedItem(owner: string): string {
     const {kind, path} = parseKey(owner.split("\n").at(-1)) ?? {kind: "file", path: owner};
 
-    return kind === "workload" ? "How it runs" : path;
+    return kind === "workload" ? WORKLOAD_NAME : path;
 }
 
 /** Lists where an item lies, from the top of the configuration. */
@@ -101,7 +101,7 @@ function listPlaces({kind, path}: Item): readonly CrumbStep[] {
 function nameEntry({kind, path}: Item): string {
     switch (kind) {
         case "workload":
-            return "How it runs";
+            return WORKLOAD_NAME;
         case "variable":
             return path;
         case "file":
@@ -171,6 +171,10 @@ export function ItemPane(props: PaneProps): ReactElement {
         setEditSession({kind: next, environment: target});
     }
 
+    const entries: ReactNode = editable && (held !== undefined || kind === "file") && (
+        <EntryItems item={item} held={held} actions={actions} onEdit={next => begin(next, place)} />
+    );
+
     const crumbs: ReactElement = (
         <FileCrumbs steps={listPlaces(item)} name={nameEntry(item)} place={identifyNode(item)} />
     );
@@ -236,7 +240,7 @@ export function ItemPane(props: PaneProps): ReactElement {
                     {editable && held === undefined && kind !== "file" && (
                         <Button small onClick={() => begin(kind, place)}>Set here</Button>
                     )}
-                    {editable && (held !== undefined || kind === "file") && (
+                    {entries !== false && (
                         <Menu
                             trigger={held === undefined
                                 ? <Button small>Override</Button>
@@ -249,12 +253,7 @@ export function ItemPane(props: PaneProps): ReactElement {
                                     />
                                 )}
                         >
-                            <EntryItems
-                                item={item}
-                                held={held}
-                                actions={actions}
-                                onEdit={next => begin(next, place)}
-                            />
+                            {entries}
                         </Menu>
                     )}
                 </span>
@@ -294,7 +293,7 @@ export function ItemPane(props: PaneProps): ReactElement {
             )}
             <div className="min-h-0 flex-1">
                 {chosen === undefined
-                    ? <ResultView node={node} item={item} effective={effective} />
+                    ? <ResultView node={node} item={item} effective={effective} menu={entries} />
                     : <SourceView item={item} source={chosen} />}
             </div>
             {actions.dialog}
@@ -409,9 +408,11 @@ interface ResultProps {
     readonly node: ScopeNode;
     readonly item: Item;
     readonly effective: Schema<"Effective"> | undefined;
+    /** What can be done to the item, for the menu of its text. */
+    readonly menu: ReactNode;
 }
 
-function ResultView({node, item, effective}: ResultProps): ReactElement | null {
+function ResultView({node, item, effective, menu}: ResultProps): ReactElement | null {
     const {kind, path, provenance, file, variable} = item;
     const {draft, changes} = useDraft();
     const keep: FileKeep = useKeep();
@@ -431,6 +432,7 @@ function ResultView({node, item, effective}: ResultProps): ReactElement | null {
                     fill
                     position={keepPlace(keep, path)}
                     path={path}
+                    menu={menu}
                     source={{
                         kind: "effective",
                         path,
@@ -586,9 +588,11 @@ interface ContentProps {
     /** Takes the height of the pane that it is in. */
     readonly fill?: boolean;
     readonly position?: PlaceStore;
+    /** What can be done to the file, for the menu of its text. */
+    readonly menu?: ReactNode;
 }
 
-export function ContentView({path, source, fill = false, position}: ContentProps): ReactElement {
+export function ContentView({path, source, fill = false, position, menu}: ContentProps): ReactElement {
     const {id} = useWorkspace();
     const {data, error, refetch} = useQuery(contentQuery(id, source));
     const text: string | undefined = error === null ? data?.text : undefined;
@@ -615,5 +619,14 @@ export function ContentView({path, source, fill = false, position}: ContentProps
         return fill ? <Padded>{explain()}</Padded> : explain();
     }
 
-    return <CodeView label={`Contents of ${path}`} path={path} value={text} fill={fill} position={position} />;
+    return (
+        <CodeView
+            label={`Contents of ${path}`}
+            path={path}
+            value={text}
+            fill={fill}
+            position={position}
+            items={menu}
+        />
+    );
 }

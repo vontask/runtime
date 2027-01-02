@@ -158,7 +158,7 @@ export function FilesView({instance, access, provider}: ViewProps): ReactElement
                 >
                     {places.map(item => (
                         <option key={item ?? ""} value={item ?? ""}>
-                            {item === undefined ? "Live directory" : `Volume ${item}`}
+                            {item === undefined ? "Server files" : `Volume ${item}`}
                         </option>
                     ))}
                 </Select>

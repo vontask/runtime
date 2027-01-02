@@ -13,6 +13,9 @@ export const VARIABLES = "//variables";
 
 const WORKLOAD = "//workload";
 
+/** What the page calls the workload, which has no path. */
+export const WORKLOAD_NAME = "Container and resources";
+
 /** The place of an item among the files, where the variables share a folder of their own. */
 export function identifyNode({kind, path}: Item): string {
     switch (kind) {
@@ -27,7 +30,7 @@ export function identifyNode({kind, path}: Item): string {
 
 /** How somebody would search for an item, by the words on the screen. */
 function nameItem({kind, path}: Item): string {
-    return kind === "workload" ? "how it runs workload" : path;
+    return kind === "workload" ? `${WORKLOAD_NAME} workload how it runs` : path;
 }
 
 export interface ItemNodes {
@@ -50,7 +53,7 @@ export function layItems(items: readonly Item[], filter: string): ItemNodes {
         .map(item => draw(item, item.path));
 
     const top: readonly FileNode<Item>[] = [
-        ...shown.filter(({kind}) => kind === "workload").map(item => draw(item, "How it runs")),
+        ...shown.filter(({kind}) => kind === "workload").map(item => draw(item, WORKLOAD_NAME)),
         ...(variables.length === 0
             ? []
             : [{path: VARIABLES, name: "Variables", kind: "folder" as const, value: undefined}]),

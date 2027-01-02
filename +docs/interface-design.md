@@ -278,10 +278,14 @@ text, links, and images. Fields and editors keep theirs. An element that is mean
 the same action in its menu. Dropping files works as usual.
 
 **Context menus.** Right-clicking empty space or chrome does nothing. The browser's own menu opens on selected text,
-readable text, links, fields, editors, images, and anything inside `data-native-menu`. `ContextMenu` gives a resource its
+readable text, links, fields, images, and anything inside `data-native-menu`. `ContextMenu` gives a resource its
 own menu everywhere except on selected text, links, fields, and `data-native-menu` inside it. A link
 that is the resource itself, such as the name of a file or instance, carries `data-resource` and opens the resource's menu.
-Shift and right-click always opens the browser's menu. Everything in a context menu is also in a visible menu.
+Shift and right-click always opens the browser's menu. Everything in a context menu is also in a visible menu or has a
+shortcut.
+
+The text of a code editor has a menu as well. `CodeView` adds cut, copy, paste, select all, and find, and its `items`
+add the actions of the open file. On a touch screen, the system's own commands for selected text stay.
 
 **Keyboard.** `Ctrl K` or `⌘K` opens search, `Ctrl B` or `⌘B` the sidebar. Shortcuts need a modifier, because single
 letters fire during dictation. Trees and menus are one tab stop with arrow keys, Home, End, and first-letter search. Focus
@@ -308,7 +312,8 @@ continuously. Reduced motion removes all of it.
 ## Feature rules
 
 - **Saving and publishing.** Saving configuration adds to a draft and changes nothing that runs. The draft bar stays
-  visible until the draft is published or discarded.
+  visible until the draft is published or discarded. The deployment dialog counts the draft changes that the deployment
+  leaves out and links to them, and “Deploy” is a plain button while there are any.
 - **Live files.** A change takes effect at once on one instance, and the next deployment may replace it. Say so before the
   first edit of a file that the configuration manages, and offer to edit the configuration instead. Request a file that
   may hold secrets only after the person asks for its content.
@@ -318,8 +323,11 @@ continuously. Reduced motion removes all of it.
 - **One tree at a time.** A page with a tree of files replaces the tree of applications with `ScopeSwitch`. While no file
   is open, the area beside the tree shows what deserves attention, such as unsaved text, draft changes, overrides, and
   recent files, instead of repeating the tree.
-- **Unsaved text.** Only the person's own choice discards it. Moving between files keeps it, and leaving the page asks. If a file changed in the meantime, keep the text, show the
-  difference, and replace exactly the version that was shown.
+- **Room for the file.** Uploads, downloads, and file jobs each take one line above the files and open on request.
+  Uploads and downloads open by themselves after a failure. A search replaces the list of the folder that it covers. In a
+  narrow window, an open file leaves only the tabs of its page above the editor.
+- **Unsaved text.** Only the person's own choice discards it. Moving between files keeps it, and leaving the page asks. If
+  a file changed in the meantime, keep the text, show the difference, and replace exactly the version that was shown.
 - **Consequences.** Before a deployment, removal, or revocation, say what will stop and what can be undone.
 - **Permanent deletion.** List each item with its size and ask for the name of what it belonged to. A total that omits
   an unmeasured size says “at least”.

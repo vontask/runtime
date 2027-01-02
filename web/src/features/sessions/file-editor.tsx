@@ -90,15 +90,17 @@ export function FilePage({place, name, actions, onConfigure}: PageProps): ReactE
         </>
     );
 
+    const items: ReactNode = entry !== undefined && (
+        <FileItems
+            place={place}
+            entry={entry}
+            onAct={action => actions.begin(action, [entry], place)}
+            onConfigure={onConfigure}
+        />
+    );
+
     const menu: ReactNode = entry !== undefined && (
-        <Menu trigger={<Button small tone="quiet" icon="more" aria-label={`Actions for ${name}`} />}>
-            <FileItems
-                place={place}
-                entry={entry}
-                onAct={action => actions.begin(action, [entry], place)}
-                onConfigure={onConfigure}
-            />
-        </Menu>
+        <Menu trigger={<Button small tone="quiet" icon="more" aria-label={`Actions for ${name}`} />}>{items}</Menu>
     );
 
     function frame(content: ReactNode): ReactElement {
@@ -119,6 +121,7 @@ export function FilePage({place, name, actions, onConfigure}: PageProps): ReactE
                 opened={text.data}
                 crumbs={crumbs}
                 menu={menu}
+                items={items}
             />
         );
     }
@@ -198,9 +201,11 @@ interface EditorProps {
     readonly opened: Schema<"FileText">;
     readonly crumbs: ReactNode;
     readonly menu: ReactNode;
+    /** The entries of that menu, which the editor offers as well. */
+    readonly items: ReactNode;
 }
 
-function FileEditor({place, owner, path, opened, crumbs, menu}: EditorProps): ReactElement {
+function FileEditor({place, owner, path, opened, crumbs, menu, items}: EditorProps): ReactElement {
     const {instance, access, volume} = place;
     const {id} = useWorkspace();
     const {managed, drifted} = opened.entry;
@@ -387,6 +392,7 @@ function FileEditor({place, owner, path, opened, crumbs, menu}: EditorProps): Re
                     key={`${edition}:${String(writable)}`}
                     fill
                     label={`Content of ${path}`}
+                    items={items}
                     path={path}
                     exact={ending === "mixed"}
                     position={keepPlace(keep, path)}
@@ -425,6 +431,8 @@ interface SourceProps {
 function SourceLine(props: SourceProps): ReactElement {
     const {instance, access, volume, path, owned, drifted, consented, onConsent} = props;
     const offered: boolean = owned && access.write && access.configure && !consented;
+    // A narrow window leaves the height to the text when there is nothing to decide or to be careful about.
+    const quiet: boolean = !owned && !drifted && access.write;
 
     function explain(): string {
         if (volume !== undefined) {
@@ -446,7 +454,7 @@ function SourceLine(props: SourceProps): ReactElement {
 
     return (
         <div
-            className={`flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule px-3 py-1 text-note ${owned && access.write ? "bg-warn-wash" : "text-ink-soft"}`}
+            className={`flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule px-3 py-1 text-note ${owned && access.write ? "bg-warn-wash" : "text-ink-soft"} ${quiet ? "max-md:hidden" : ""}`}
         >
             {drifted && <Status tone="warning">Edited on the machine</Status>}
             <span className="min-w-0 flex-1 basis-64">

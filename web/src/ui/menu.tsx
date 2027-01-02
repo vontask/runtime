@@ -43,19 +43,21 @@ export function Menu({trigger, align = "end", children}: MenuProps): ReactElemen
 }
 
 interface ContextProps {
-    /** The entries, which are also in a visible menu of the same resource. */
+    /** The entries, which a visible menu of the same resource or the keyboard also offers. */
     readonly items: ReactNode;
     readonly disabled?: boolean;
     readonly onOpen?: () => void;
+    /** Runs once the menu is gone. Preventing the event keeps the focus from returning to where it was. */
+    readonly onClose?: (event: Event) => void;
     /** One element that accepts a ref, such as a table row. */
     readonly children: ReactElement;
 }
 
 /**
  * Gives a resource a menu of its own. Selected text, links, and fields inside it keep the browser's menu, except for a
- * link marked with `data-resource`, which stands for the resource itself.
+ * link marked with `data-resource`, which stands for the resource itself, and for the text of a code editor.
  */
-export function ContextMenu({items, disabled = false, onOpen, children}: ContextProps): ReactElement {
+export function ContextMenu({items, disabled = false, onOpen, onClose, children}: ContextProps): ReactElement {
     function yieldNative(event: MouseEvent): void {
         if (prefersNative(event.nativeEvent)) {
             event.stopPropagation();
@@ -70,6 +72,7 @@ export function ContextMenu({items, disabled = false, onOpen, children}: Context
             <ContextPrimitive.Portal>
                 <ContextPrimitive.Content
                     collisionPadding={8}
+                    onCloseAutoFocus={event => onClose?.(event)}
                     className={`${SURFACE} max-h-(--radix-context-menu-content-available-height)`}
                 >
                     <ContextualMenu value>{items}</ContextualMenu>

@@ -18,7 +18,7 @@ function describeImpact(item: Schema<"PreviewItem">): string {
         ...(changedFiles > 0 ? [`${changedFiles} changed`] : []),
         ...(removedFiles > 0 ? [`${removedFiles} removed`] : []),
         ...(changedVariables > 0 ? [changedVariables === 1 ? "1 variable" : `${changedVariables} variables`] : []),
-        ...(workloadChanged ? ["how it runs"] : []),
+        ...(workloadChanged ? ["container and resources"] : []),
     ];
 
     return parts.length === 0 ? "No difference in the result" : parts.join(", ");
@@ -163,9 +163,9 @@ function Difference({source, request}: DifferenceProps): ReactElement {
                 </DifferenceEntry>
             ))}
             {workloadChanged && (
-                <DifferenceEntry name="How it runs" status="changed">
+                <DifferenceEntry name="Container and resources" status="changed">
                     <CodeView
-                        label="Changes to how it runs"
+                        label="Changes to the container and resources"
                         path="workload.json"
                         value={JSON.stringify(afterWorkload ?? {}, null, 2)}
                         original={JSON.stringify(beforeWorkload ?? {}, null, 2)}

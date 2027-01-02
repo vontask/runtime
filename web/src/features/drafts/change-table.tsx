@@ -55,7 +55,7 @@ export function ChangeTable({draftId, changes, conflicts, editable}: ChangeProps
                                     })}
                                     className={`font-medium break-all decoration-edge underline-offset-3 hover:underline ${change.delete ? "line-through" : ""}`}
                                 >
-                                    {kind === "workload" ? "How it runs" : path}
+                                    {kind === "workload" ? "Container and resources" : path}
                                 </Link>
                             </span>
                             {conflicts.has(change.id) && <span className="ml-2 text-note text-warn">Conflict</span>}

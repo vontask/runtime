@@ -183,7 +183,7 @@ function BackupDetail({backup, instance, menu, onRestore, onClose}: DetailProps)
                     <dd>{archiveSize === undefined ? "Unknown" : formatBytes(archiveSize + manifestSize)}</dd>
                 </div>
                 <div><dt>Created</dt><dd><Moment at={createdAt} /></dd></div>
-                <div><dt>Volumes</dt><dd>{volumes.length === 0 ? "Live directory" : volumes.join(", ")}</dd></div>
+                <div><dt>Volumes</dt><dd>{volumes.length === 0 ? "Server files" : volumes.join(", ")}</dd></div>
                 <div><dt>Protected</dt><dd>{backup.protected ? "Yes, it cannot be deleted" : "No"}</dd></div>
             </dl>
             <Link

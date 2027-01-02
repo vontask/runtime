@@ -2,6 +2,9 @@ import {useEffect} from "react";
 
 const EDITABLE = "input, textarea, [contenteditable=\"true\"]";
 
+/** The text of a code editor, whose menu holds what the browser's menu would. Its search fields are ordinary fields. */
+const CODE = "[data-code-pane] .cm-scroller";
+
 const NATIVE = `${EDITABLE}, img, video, [data-native-menu]`;
 
 function findElement(target: EventTarget | null): Element | null {
@@ -19,6 +22,11 @@ export function prefersNative(event: MouseEvent): boolean {
     // The context menu key reports no button, and Shift+F10 must still open the application's menu.
     if (element === null || (event.shiftKey && event.button === 2)) {
         return true;
+    }
+
+    if (element.closest(CODE) !== null) {
+        // On a touch screen, holding selects text, and the system shows its own commands beside it.
+        return "pointerType" in event && event.pointerType === "touch";
     }
 
     if (element.closest(NATIVE) !== null) {

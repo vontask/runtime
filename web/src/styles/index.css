@@ -232,6 +232,16 @@
         text-wrap: balance;
     }
 
+    /*
+     * Hidden labels are positioned absolutely. Without this, those inside a scrolling area are placed against the page,
+     * which then scrolls as well and can move the whole area out of view.
+     */
+    .overflow-auto,
+    .overflow-x-auto,
+    .overflow-y-auto {
+        position: relative;
+    }
+
     :focus-visible {
         outline: 2px solid var(--here);
         outline-offset: 2px;

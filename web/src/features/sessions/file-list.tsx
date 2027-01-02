@@ -14,7 +14,7 @@ import {SelectionBar} from "@/ui/toolbar";
 
 import type {FileAction} from "./file-actions";
 import {SELECTION_LIMIT, type FilePlace} from "./file-dialogs";
-import {formatMode, joinPath} from "./file-path";
+import {containsPath, formatMode, joinPath} from "./file-path";
 import type {Entry} from "./live-tree";
 
 /** Drawing thousands of rows at once makes the page slow, so a large folder is shown in parts. */
@@ -41,7 +41,7 @@ interface ListProps {
 /** One live folder with where each entry comes from, and what can be done to several of them. */
 export function FileList(props: ListProps): ReactElement {
     const {place, entries, truncated, filter, unsaved, menu, onAct} = props;
-    const {access, folder, volume} = place;
+    const {instance: {observed: {drifted}}, access, folder, volume} = place;
     const [limit, setRowLimit] = useState(CHUNK_SIZE);
     const [marked, setMarkedNames] = useState<ReadonlySet<string>>(new Set());
     const needle: string = filter.trim().toLowerCase();
@@ -67,7 +67,17 @@ export function FileList(props: ListProps): ReactElement {
             key: "source",
             label: "Source",
             sort: entry => nameSource(entry),
-            render: entry => <EntrySource entry={entry} unsaved={unsaved(joinPath(folder, entry.name))} />,
+            render: entry => {
+                const path: string = joinPath(folder, entry.name);
+
+                return (
+                    <EntrySource
+                        entry={entry}
+                        unsaved={unsaved(path)}
+                        edited={entry.kind === "folder" && containsPath(path, drifted)}
+                    />
+                );
+            },
         } satisfies Column<Entry>]),
         {
             key: "size",
@@ -91,7 +101,7 @@ export function FileList(props: ListProps): ReactElement {
             sort: ({mode}) => mode,
             render: ({mode}) => <span className="text-ink-soft">{formatMode(mode)}</span>,
         },
-    ], [folder, volume, unsaved]);
+    ], [folder, volume, unsaved, drifted]);
 
     if (entries.length === 0) {
         return (
@@ -200,16 +210,19 @@ export function nameSource({kind, managed}: Entry): string {
 interface SourceProps {
     readonly entry: Entry;
     readonly unsaved: boolean;
+    /** Whether the entry is a folder with a file inside it that was edited on the machine. */
+    readonly edited: boolean;
 }
 
-function EntrySource({entry, unsaved}: SourceProps): ReactElement {
+function EntrySource({entry, unsaved, edited}: SourceProps): ReactElement {
     const {managed, drifted, rendered, protected: guarded} = entry;
 
     return (
         <span className="flex flex-wrap items-center gap-x-2">
             <span className={managed ? "" : "text-ink-mute"}>{nameSource(entry)}</span>
             {unsaved && <span className="text-note text-warn">Unsaved</span>}
-            {drifted && <span className="text-note text-warn">Edited on the machine</span>}
+            {drifted && !edited && <span className="text-note text-warn">Edited on the machine</span>}
+            {edited && <span className="text-note text-warn">Contains edited files</span>}
             {guarded && <span className="text-note text-warn">Protected</span>}
             {rendered && <span className="text-note text-ink-mute">May contain secrets</span>}
         </span>

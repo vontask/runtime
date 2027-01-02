@@ -26,7 +26,7 @@ import {EntryItems, findHeld, useEntryActions} from "./entry-actions";
 import {parseKey, readPlace, writeFolder, writeItem, type AddressStyle} from "./item-address";
 import {nameState} from "./item-badges";
 import {ItemList, pickShape} from "./item-list";
-import {identifyNode, layItems, VARIABLES, type ItemNodes} from "./item-nodes";
+import {identifyNode, layItems, VARIABLES, WORKLOAD_NAME, type ItemNodes} from "./item-nodes";
 import {ItemPane, nameOwned, type EditSession} from "./item-pane";
 import {assessItem, describeOrigin, type DeployedFiles, type ItemState} from "./item-state";
 import type {Item} from "./items";
@@ -180,7 +180,9 @@ export function ConfigurationBrowser(props: BrowserProps): ReactElement {
                     </MenuItem>
                 )}
                 {inside === "" && !workload && (
-                    <MenuItem icon="workload" onSelect={() => openItem("workload:workload")}>How it runs</MenuItem>
+                    <MenuItem icon="workload" onSelect={() => openItem("workload:workload")}>
+                        {WORKLOAD_NAME}
+                    </MenuItem>
                 )}
             </>
         );
@@ -307,12 +309,13 @@ export function ConfigurationBrowser(props: BrowserProps): ReactElement {
                         name={name}
                         place={folder}
                     />
-                    <span className="ml-auto flex items-center gap-2">
+                    <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
                         {mode === "explorer" && (
                             <SearchField
                                 label="Find a file"
                                 placeholder="Find a file"
                                 value={filter}
+                                className="w-60 max-sm:w-44"
                                 onChange={setFilterText}
                             />
                         )}
@@ -359,7 +362,7 @@ export function ConfigurationBrowser(props: BrowserProps): ReactElement {
         function write(key: string, detail?: string): OverviewEntry {
             const {kind, path} = parseKey(key) ?? {kind: "file", path: key};
             const item: Item | undefined = items.find(entry => entry.key === key);
-            const label: string = kind === "workload" ? "How it runs" : path;
+            const label: string = kind === "workload" ? WORKLOAD_NAME : path;
             const entry: FileNode<Item> = {path, name: label, kind: "file", value: item};
 
             return {
@@ -456,8 +459,9 @@ export function ConfigurationBrowser(props: BrowserProps): ReactElement {
         return (
             <Empty title={`Nothing is set in ${subject}`}>
                 {scope.kind === "application"
-                    ? "Add how it runs, its files, and its variables. What applications share belongs in a group."
-                    : `Anything added here applies to every application that lives in ${subject}.`}
+                    ? "Add its container and resources, its files, and its variables. What applications share belongs "
+                        + "in a group."
+                    : `Anything added here applies to every application in ${subject}.`}
             </Empty>
         );
     }
@@ -466,6 +470,7 @@ export function ConfigurationBrowser(props: BrowserProps): ReactElement {
         <FileFrame
             lead={lead}
             note={note}
+            brief={current !== undefined}
             panel={panel}
             tree={(
                 <>

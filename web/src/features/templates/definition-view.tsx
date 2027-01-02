@@ -29,7 +29,7 @@ export function DefinitionView({definition}: {readonly definition: Definition}):
                             >
                                 <span className="font-mono text-code font-semibold break-all">
                                     {pattern.volume === undefined || pattern.volume === ""
-                                        ? "Live directory"
+                                        ? "Server files"
                                         : pattern.volume === "*"
                                             ? "Every place"
                                             : `Volume ${pattern.volume}`}
@@ -48,7 +48,10 @@ export function DefinitionView({definition}: {readonly definition: Definition}):
                     ? <p className="py-2 text-ink-mute">This version has no variables.</p>
                     : <VariableTable variables={variables} />}
             </Section>
-            <Section title="How it runs" note="Every application starts from this and can replace any part of it.">
+            <Section
+                title="Container and resources"
+                note="Every application starts from this and can replace any part of it."
+            >
                 <div className="mt-2"><WorkloadSummary workload={workload} /></div>
             </Section>
             {files.length > 0 && (

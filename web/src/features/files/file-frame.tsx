@@ -27,6 +27,8 @@ interface FrameProps {
     readonly lead?: ReactNode;
     /** Says in one line what a change here does. */
     readonly note: ReactNode;
+    /** Leaves the note out of a narrow window, where an open file needs the height. */
+    readonly brief?: boolean;
     /** A narrow window moves them into a menu, together with the choice of a view. */
     readonly actions?: readonly FrameAction[];
     readonly panel: PanelState;
@@ -40,7 +42,8 @@ export function useTreePanel(): PanelState {
 }
 
 /** The bar and the areas that live files and configuration have in common, so switching moves nothing. */
-export function FileFrame({lead, note, actions = [], panel, tree, children}: FrameProps): ReactElement {
+export function FileFrame(props: FrameProps): ReactElement {
+    const {lead, note, brief = false, actions = [], panel, tree, children} = props;
     const [mode, selectMode] = useMode();
 
     return (
@@ -48,7 +51,9 @@ export function FileFrame({lead, note, actions = [], panel, tree, children}: Fra
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-rule bg-ground px-3 py-1.5">
                 {mode === "tree" && <PanelToggle label="project tree" panel={panel} />}
                 {lead}
-                <div className="min-w-0 flex-1 basis-64 text-note text-ink-soft max-md:order-2 max-md:basis-48">
+                <div
+                    className={`min-w-0 flex-1 basis-64 text-note text-ink-soft max-md:order-2 max-md:basis-48 ${brief ? "max-md:hidden" : ""}`}
+                >
                     {note}
                 </div>
                 <span className="flex items-center gap-3 max-md:hidden">

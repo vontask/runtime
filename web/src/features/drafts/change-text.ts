@@ -18,7 +18,7 @@ const KIND_VERBS: Readonly<Record<Schema<"EntryKind">, string>> = {
     patch: "Override",
     exclusion: "Excluded",
     variable: "Variable",
-    workload: "How it runs",
+    workload: "Container and resources",
 };
 
 /** Says what a change does to its entry, in a word or two. */

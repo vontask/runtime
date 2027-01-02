@@ -24,8 +24,8 @@ import {FileItems, useFileActions} from "./file-actions";
 import {CreateDialog, FetchDialog, type FilePlace} from "./file-dialogs";
 import type {StartDownload} from "./file-download";
 import {FilePage, nameLive} from "./file-editor";
-import {FileList, nameSource} from "./file-list";
-import {joinPath, splitPath} from "./file-path";
+import {FileList} from "./file-list";
+import {containsPath, joinPath, splitPath} from "./file-path";
 import {FileSearch} from "./file-search";
 import type {UploadQueue} from "./file-upload";
 import {useLiveTree, type Entry, type LiveTree} from "./live-tree";
@@ -70,6 +70,8 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
     const target = useRef(folder);
     const actions = useFileActions(() => setChangeRound(round + 1));
     const open: string | undefined = file === undefined ? undefined : joinPath(folder, file);
+    /** Takes the place of the list, in the folder that is searched. Another folder is listed as usual. */
+    const searching: boolean = searched === folder;
 
     const memory: string = volume === undefined ? instance.applicationId : `${instance.applicationId}.${volume}`;
     const {opened, toggle, collapse} = useFolders(memory, open);
@@ -195,11 +197,17 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
     }
 
     function look({name, path, kind, value}: FileNode<Entry>, unfolded: boolean): NodeLook {
+        const foreign: boolean = volume === undefined && value?.managed === false;
+        const edited: boolean = volume === undefined
+            && kind === "folder"
+            && containsPath(path, instance.observed.drifted);
+
         const marks: readonly (string | undefined)[] = value === undefined
             ? []
             : [
-                volume === undefined ? nameSource(value) : undefined,
-                value.drifted ? "Edited on the machine" : undefined,
+                volume === undefined ? describeSource(value) : undefined,
+                edited ? "Contains files that were edited on the machine" : undefined,
+                value.drifted && !edited ? "Edited on the machine" : undefined,
                 value.protected === true ? "Protected" : undefined,
                 value.rendered ? "May contain secrets" : undefined,
                 kind === "link" ? "Link, which cannot be opened here" : undefined,
@@ -208,15 +216,15 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
         return {
             icon: pickIcon(name, kind, unfolded),
             // What the application wrote by itself steps back behind what somebody decided.
-            label: (
-                <span className={volume !== undefined || value?.managed !== false ? "" : "text-ink-soft"}>{name}</span>
-            ),
+            label: <span className={foreign ? "text-ink-soft" : ""}>{name}</span>,
             title: marks.filter(Boolean).join(". "),
             marks: (
                 <span className="flex items-center gap-1.5 text-note text-ink-mute">
                     {(value?.rendered === true || value?.protected === true) && <Icon name="lock" size={12} />}
                     {unsaved(path) && <span className="text-warn">Unsaved</span>}
-                    {value?.drifted === true && kind === "file" && <span className="text-warn">Edited</span>}
+                    {(edited || (value?.drifted === true && kind === "file")) && (
+                        <span className="text-warn">Edited</span>
+                    )}
                 </span>
             ),
         };
@@ -238,7 +246,13 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
 
         return (
             <FileOverview
-                summary={`These are the files on the machine of ${instance.name}. Choose one in the tree to open it.`}
+                summary={(
+                    <>
+                        These are the files on the machine of {instance.name}. Choose one in the tree to open it.
+                        {volume === undefined && " Names in grey are not part of the configuration, so deployments "
+                            + "leave them alone."}
+                    </>
+                )}
                 groups={[
                     {
                         title: "Not saved",
@@ -270,6 +284,7 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
         <FileFrame
             lead={lead}
             note={access.write ? note : "You can read these files. Your role does not allow you to change them."}
+            brief={file !== undefined}
             actions={shielded
                 ? [{label: "Protected paths", icon: "lock", onSelect: () => setShieldsOpen(true)}]
                 : []}
@@ -338,29 +353,29 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
                 />
             )}
             <div hidden={file !== undefined} className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-                {searched !== undefined && (
-                    <div className="pt-3">
-                        <FileSearch
-                            key={searched}
-                            place={locate(searched)}
-                            onClose={() => setSearchFolder(undefined)}
-                        />
-                    </div>
-                )}
                 {file === undefined && (
                     <FolderPage
                         key={`${volume ?? ""}:${folder}:${round}`}
                         place={locate(folder)}
                         filtered={mode === "explorer"}
                         overview={mode === "tree" && panel.open && folder === "" ? drawOverview() : undefined}
-                        searching={searched !== undefined}
+                        searching={searching}
                         additions={access.write && drawAdditions(folder)}
                         unsaved={unsaved}
                         menu={entry => drawEntry(entry, folder, true)}
                         onAct={(action, entries) => actions.begin(action, entries, locate(folder))}
-                        onSearch={() => setSearchFolder(searched === undefined ? folder : undefined)}
+                        onSearch={() => setSearchFolder(searching ? undefined : folder)}
                         onUpload={files => void upload(files, folder)}
                     />
+                )}
+                {searched !== undefined && (
+                    <div hidden={!searching} className="pt-2">
+                        <FileSearch
+                            key={searched}
+                            place={locate(searched)}
+                            onClose={() => setSearchFolder(undefined)}
+                        />
+                    </div>
                 )}
             </div>
             {actions.dialog}
@@ -380,12 +395,22 @@ export function LiveBrowser(props: BrowserProps): ReactElement {
     );
 }
 
+/** Says what the colour of a name in the tree means. */
+function describeSource({managed, kind}: Entry): string {
+    if (!managed) {
+        return "Not part of the configuration";
+    }
+
+    return kind === "folder" ? "Contains files from the configuration" : "From the configuration";
+}
+
 interface FolderProps {
     readonly place: FilePlace;
     /** Offers a filter here, where no tree has one. */
     readonly filtered: boolean;
     /** Replaces the list in a wide window, where a tree beside it lists the same entries. */
     readonly overview: ReactNode;
+    /** Whether a search is shown instead of the list. */
     readonly searching: boolean;
     readonly additions: ReactNode;
     readonly unsaved: (path: string) => boolean;
@@ -402,6 +427,7 @@ function FolderPage(props: FolderProps): ReactElement {
     const [filter, setFilterText] = useState("");
     const [hovered, setDropHovered] = useState(false);
     const query = useQuery(listingQuery(id, instance.id, {path: folder, volume}));
+    const listed: boolean = !searching && query.error === null;
 
     function hover(event: DragEvent): void {
         if (access.write && event.dataTransfer.types.includes("Files")) {
@@ -426,7 +452,10 @@ function FolderPage(props: FolderProps): ReactElement {
             onDragOver={hover}
             onDragLeave={() => setDropHovered(false)}
             onDrop={drop}
-            className={`min-h-full ${hovered ? "rounded-sm outline-2 -outline-offset-2 outline-here" : ""}`}
+            className={[
+                searching ? "" : "min-h-full",
+                hovered ? "rounded-sm outline-2 -outline-offset-2 outline-here" : "",
+            ].join(" ")}
         >
             <div className="sticky top-0 z-10 flex min-h-11 flex-wrap items-center gap-2 bg-sheet py-1.5">
                 <FileCrumbs
@@ -436,7 +465,7 @@ function FolderPage(props: FolderProps): ReactElement {
                     place={folder}
                 />
                 <span className="ml-auto flex flex-wrap items-center gap-2">
-                    {filtered && (
+                    {filtered && !searching && (
                         <SearchField
                             label="Filter by name"
                             placeholder="Filter by name"
@@ -468,10 +497,10 @@ function FolderPage(props: FolderProps): ReactElement {
                     {additions !== false && <Menu trigger={<Button small icon="add">Add</Button>}>{additions}</Menu>}
                 </span>
             </div>
-            {query.error !== null && <SessionRefusal error={query.error} retry={query.refetch} />}
-            {query.error === null && query.data === undefined && <Pending rows={6} label="Loading the folder" />}
-            {query.error === null && overview !== undefined && <div className="max-md:hidden">{overview}</div>}
-            {query.error === null && query.data !== undefined && (
+            {!searching && query.error !== null && <SessionRefusal error={query.error} retry={query.refetch} />}
+            {listed && query.data === undefined && <Pending rows={6} label="Loading the folder" />}
+            {listed && overview !== undefined && <div className="max-md:hidden">{overview}</div>}
+            {listed && query.data !== undefined && (
                 <div className={overview === undefined ? "" : "md:hidden"}>
                     <FileList
                         place={place}

@@ -128,8 +128,8 @@ test("limits an application, gives it a volume, and shows both on its instance",
     const volume = ada.getByRole("group", {name: "Volume 1"});
 
     await openConfiguration(ada);
-    await ada.getByRole("searchbox", {name: "Find a file"}).fill("how it runs");
-    await ada.getByRole("treeitem", {name: /How it runs/}).click();
+    await ada.getByRole("searchbox", {name: "Find a file"}).fill("container");
+    await ada.getByRole("treeitem", {name: /Container and resources/}).click();
     await findLayer(ada, /^web(?! in)/).getByRole("button", {name: "Edit"}).click();
 
     await limits.getByLabel("Memory", {exact: true}).fill("64");

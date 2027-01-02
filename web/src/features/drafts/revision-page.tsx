@@ -143,7 +143,7 @@ function WrittenEntry({entry, revision}: EntryProps): ReactElement {
                     onClick={() => setExpansion(!open)}
                 />
                 <span className={`font-medium break-all ${deleted ? "line-through" : ""}`}>
-                    {kind === "workload" ? "How it runs" : path}
+                    {kind === "workload" ? "Container and resources" : path}
                 </span>
                 <span className="text-ink-soft">
                     {deleted ? "removed" : kind === "exclusion" ? "excluded" : describeKind(kind)} in{" "}

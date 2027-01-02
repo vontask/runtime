@@ -93,9 +93,9 @@ export function ProtectedPaths({instance, onClose}: Props): ReactElement {
 
     function describe(item: Protection): string {
         const place: string = item.volume === ""
-            ? "Live directory"
+            ? "Server files"
             : item.volume === "*"
-                ? "Live directory and volumes"
+                ? "Server files and volumes"
                 : `Volume ${item.volume}`;
 
         return `${place}: ${namePath(item)}`;

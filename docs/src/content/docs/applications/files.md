@@ -38,6 +38,9 @@ files are what this instance has now, and a change to them affects only this ins
 instance receives at its next deployment, and a change to it goes to your draft first. The open file, your place in it,
 and text that you have not saved remain when you switch.
 
+Names in grey belong to files that are not part of the configuration. **Edited** marks a file that was changed on the
+machine, and every folder that contains one.
+
 If the open file exists on only one side, the other one says so. A file that only the instance has can be added to the
 configuration with its present content, unless Runtime has inserted variables into it.
 

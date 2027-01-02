@@ -924,7 +924,7 @@ const SCREENS: readonly Screen[] = [
     {
         name: "edit-workload-volumes",
         path: WORKLOAD,
-        act: async page => {
+        act: async (page, size) => {
             await editWorkload(page);
             await page.getByLabel("Memory", {exact: true}).fill("6 GiB");
             await expect(page.getByText("reserves 8 GiB")).toBeVisible();
@@ -933,6 +933,16 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByText("already covers this path")).toBeVisible();
             await page.getByText("Limit restarts").click();
             await page.getByText("After a crash", {exact: true}).last().scrollIntoViewIfNeeded();
+
+            // Only the form scrolls. The page has nothing below its own content, or it could move the editor away.
+            const excess: number = await page.locator("main").evaluate(main => main.scrollHeight
+                - Math.max(main.clientHeight, main.firstElementChild?.getBoundingClientRect().height ?? 0));
+
+            expect(excess, "height below the page").toBeLessThanOrEqual(1);
+
+            if (size === "desktop") {
+                expect(await page.locator("main").evaluate(main => main.scrollTop), "scroll of the page").toBe(0);
+            }
         },
     },
     {
@@ -1220,6 +1230,10 @@ const SCREENS: readonly Screen[] = [
         act: async (page, size) => {
             await expect(page.getByRole("link", {name: size === "phone" ? "notes.txt" : "config/server.yaml"}).first())
                 .toBeVisible();
+
+            await expect(size === "phone"
+                ? page.getByText("Contains edited files").first()
+                : page.getByRole("treeitem", {name: "config"})).toContainText(/edited/i);
         },
     },
     {
@@ -1263,9 +1277,11 @@ const SCREENS: readonly Screen[] = [
     {
         name: "files-configuration",
         path: `${PEER}/files?path=config&file=server.yaml`,
-        act: async page => {
+        act: async (page, size) => {
             await page.getByText("Configuration", {exact: true}).first().click();
-            await expect(page.getByText(/Edits go to your draft/)).toBeVisible();
+
+            // A phone leaves the height to the open file.
+            await expect(page.getByText(/Edits go to your draft/)).toBeVisible({visible: size !== "phone"});
             await expect(page.getByRole("heading", {level: 2, name: "server.yaml"})).toBeVisible();
         },
     },
@@ -1338,8 +1354,12 @@ const SCREENS: readonly Screen[] = [
                 {name: "season-4.tar.gz", mimeType: "application/gzip", buffer: Buffer.alloc(180_000)},
             ]);
 
-            await expect(page.getByRole("button", {name: "Resume season-4.tar.gz"})).toBeVisible();
+            await expect(page.getByText("1 of 1 paused")).toBeVisible();
             await expect(page.getByRole("region", {name: "Downloads"})).toBeVisible();
+            await expect(page.getByRole("button", {name: "Resume season-4.tar.gz"})).toBeHidden();
+
+            await page.getByRole("button", {name: "Show uploads"}).click();
+            await expect(page.getByRole("button", {name: "Resume season-4.tar.gz"})).toBeVisible();
         },
     },
     {
@@ -1350,6 +1370,7 @@ const SCREENS: readonly Screen[] = [
             const jobs = page.getByRole("region", {name: "File jobs"});
 
             await expect(jobs.getByRole("status").first()).toContainText("3 file jobs are running");
+            await jobs.getByRole("button", {name: "Show file jobs"}).click();
 
             await expect(jobs.getByRole("button", {name: "Cancel: Compress world into world-season-4.tar.gz"}))
                 .toBeVisible();
@@ -1368,7 +1389,7 @@ const SCREENS: readonly Screen[] = [
         path: `${PEER}/files`,
         act: async page => {
             await page.getByRole("button", {name: "Actions for notes.txt"}).click();
-            await page.getByRole("menuitem", {name: "Copy", exact: true}).click();
+            await page.getByRole("menuitem", {name: "Make a copy"}).click();
 
             const dialog = page.getByRole("dialog");
 
@@ -1636,6 +1657,11 @@ const SCREENS: readonly Screen[] = [
             await explore(page, size);
             await page.getByRole("link", {name: "Variables"}).click();
             await expect(page.getByRole("link", {name: "DATABASE_PASSWORD"})).toBeVisible();
+
+            const box = await page.getByRole("button", {name: "Add", exact: true}).boundingBox();
+            const right: number = (box?.x ?? Infinity) + (box?.width ?? 0);
+
+            expect(right, "right edge of the button").toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
         },
     },
     {name: "configuration-group", path: `${base}/scopes/${uuid("survival")}/configuration`},
@@ -1647,6 +1673,21 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "Deploy to Production"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
+        name: "deploy-draft",
+        path: `${base}/scopes/${north}/state?env=production`,
+        working: true,
+        act: async page => {
+            await page.getByRole("button", {name: "Deploy to Production"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog.getByText("3 draft changes are not included")).toBeVisible();
+
+            await expect(dialog.getByRole("link", {name: "Review and publish the draft"}))
+                .toHaveAttribute("href", new RegExp(`/drafts/${uuid("draft")}`));
         },
     },
     {
@@ -2107,6 +2148,9 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "Edit"}).first().click();
             await expect(page.getByRole("button", {name: "Save to draft"}).first()).toBeVisible();
+
+            await expect(page.getByLabel("Condition 1", {exact: true}))
+                .toHaveAccessibleDescription(/Applies whatever the file holds|With any other value|With a value/);
         },
     },
     {
@@ -2776,7 +2820,7 @@ async function settle(page: Page): Promise<void> {
     await page.waitForFunction(() => {
         const panes = document.querySelectorAll("[data-code-pane]").length;
 
-        return document.querySelectorAll("[data-code-pane] > pre").length === 0
+        return document.querySelectorAll("[data-code-pane] pre").length === 0
             && document.querySelectorAll(".cm-editor").length === panes;
     });
 

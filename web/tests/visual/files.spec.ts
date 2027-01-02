@@ -1,7 +1,7 @@
 /** What the two views of an instance's files and the two sides of each file have to keep while somebody switches. */
 import {expect, test, type Page} from "@playwright/test";
 
-import {instances, uuid} from "./fixtures";
+import {fileText, instances, uuid} from "./fixtures";
 import {serve, type Overrides} from "./serve";
 
 const files = `/tidewater/instances/${uuid("instance/north/production/1")}/files`;
@@ -41,6 +41,76 @@ test("keeps the file, its unsaved text, and the cursor across live files and con
     await editor.focus();
     await page.keyboard.type("2");
     await expect(editor).toContainText("view-distance: 1042");
+});
+
+test("keeps the scroll position across live files and configuration", async ({page}) => {
+    const keys: readonly string[] = Array.from({length: 300}, (_, index) => `  region-${index + 1}: ${index * 16}`);
+    const text = `regions:\n${keys.join("\n")}\n`;
+    const source = files.slice(files.indexOf("instances/"));
+
+    await visit(page, `${files}?path=config&file=server.yaml`, {
+        [`${source}/text`]: fileText("config/server.yaml", text),
+    });
+
+    await page.route(address => address.pathname.endsWith("/content"), route => route.fulfill({
+        contentType: "application/octet-stream",
+        body: text,
+    }));
+
+    const scroller = page.locator(".cm-scroller");
+    const goal = 2400;
+
+    /** Each side draws its own editor, which has to arrive at the same line as the one before. */
+    async function expectPlace(): Promise<void> {
+        await expect.poll(async () => Math.abs(await scroller.evaluate(element => element.scrollTop) - goal))
+            .toBeLessThan(24);
+    }
+
+    await expect(scroller).toContainText("region-1:");
+
+    await scroller.evaluate((element, top) => {
+        element.scrollTop = top;
+    }, goal);
+
+    await expect(scroller).not.toContainText("region-1:");
+    await expectPlace();
+
+    await page.getByRole("radio", {name: "Configuration"}).check({force: true});
+    await expect(page.getByText(/Edits go to your draft/)).toBeVisible();
+    await expectPlace();
+
+    await page.getByRole("radio", {name: "Live files"}).check({force: true});
+    await expect(page.getByText(/Changes take effect at once/)).toBeVisible();
+    await expectPlace();
+});
+
+test("offers the commands of the editor and of its file with the right mouse button", async ({page, context}) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await visit(page, `${files}?file=notes.txt`);
+
+    const editor = page.locator(".cm-content");
+    const sentence = "Ask Jonas about the market feed.";
+
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await editor.getByText(sentence).click({button: "right", position: {x: 20, y: 8}});
+    await expect(page.getByRole("menuitem", {name: "Rename or move"})).toBeVisible();
+    await page.getByRole("menuitem", {name: /^Cut/}).click();
+    await expect(editor).not.toContainText(sentence);
+    await expect(editor).toBeFocused();
+
+    await editor.click({button: "right"});
+    await expect(page.getByRole("menuitem", {name: /^Copy (Ctrl|⌘)/})).toBeDisabled();
+    await page.getByRole("menuitem", {name: /^Paste/}).click();
+    await expect(editor).toContainText(sentence);
+
+    await editor.click({button: "right"});
+    await page.getByRole("menuitem", {name: /^Find/}).click();
+    await expect(page.locator(".cm-search [main-field]")).toBeFocused();
+
+    // The browser's own menu is not part of the page, so nothing opens here.
+    await editor.click({button: "right", modifiers: ["Shift"]});
+    await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
 test("keeps the open folder and file when the view changes, and remembers the view", async ({page}) => {

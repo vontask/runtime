@@ -1,5 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
-import {Link, useParams} from "@tanstack/react-router";
+import {Link, useParams, useSearch} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -62,6 +62,7 @@ export function InstancePage(): ReactElement {
 function InstanceSession({instance}: {readonly instance: Instance}): ReactElement {
     const {id, slug, can, holds, findScope, findEnvironment} = useWorkspace();
     const {view: requested} = useParams({strict: false});
+    const {file} = useSearch({strict: false});
     const agents = useQuery({...agentsQuery(id), enabled: holds("agent.read")});
 
     /** Kept here so that they survive a look at the files, and nowhere else, because they may hold secrets. */
@@ -96,6 +97,7 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
     return (
         <Page
             fill={view === "console" || view === "files"}
+            brief={view === "files" && file !== undefined}
             title={name}
             crumbs={[]}
             actions={(

@@ -60,7 +60,9 @@ interface AreaProps {
 export function EditorArea({bar, fill = false, children}: AreaProps): ReactElement {
     return (
         <>
-            <div className={fill ? "flex min-h-0 flex-1 flex-col" : "min-h-0 flex-1 overflow-y-auto px-4 py-3"}>
+            <div
+                className={fill ? "flex min-h-0 flex-1 flex-col" : "relative min-h-0 flex-1 overflow-y-auto px-4 py-3"}
+            >
                 {children}
             </div>
             {bar}

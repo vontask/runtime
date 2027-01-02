@@ -12,6 +12,11 @@ export function splitPath(path: string): PathParts {
     return {folder: path.slice(0, Math.max(0, slash)), name: path.slice(slash + 1)};
 }
 
+/** Whether one of the paths lies inside a folder, at any depth. */
+export function containsPath(folder: string, paths: readonly string[]): boolean {
+    return paths.some(path => path.startsWith(`${folder}/`));
+}
+
 export function joinPath(folder: string, name: string): string {
     return folder === "" ? name : `${folder}/${name}`;
 }

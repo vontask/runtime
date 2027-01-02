@@ -178,8 +178,8 @@ export function PolicyDialog({policy, type = "publication", initial, onClose}: D
                                         label="Where the path is"
                                         value={reach}
                                         options={[
-                                            {value: "everywhere", label: "Live directory and volumes"},
-                                            {value: "live", label: "Live directory"},
+                                            {value: "everywhere", label: "Server files and volumes"},
+                                            {value: "live", label: "Server files"},
                                             {value: "volume", label: "One volume"},
                                         ]}
                                         onChange={setReach}
