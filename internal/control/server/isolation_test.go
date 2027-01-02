@@ -441,6 +441,9 @@ func (estate *estate) backups(t *testing.T, environment uuid.UUID) {
 	}
 	estate.bodies["createBackupPolicy"] = []any{policyBody}
 	estate.bodies["putBackupPolicySchedule"] = []any{object{"cron": "0 3 * * *", "timeZone": "UTC"}}
+	estate.bodies["setRecoverySettings"] = []any{object{
+		"revision": 0, "mode": "disabled", "schedule": "0 3 * * 0", "timeZone": "UTC", "keep": 3, "overdueHours": 192,
+	}}
 	estate.bodies["updateBackupPolicy"] = []any{object{
 		"name": "updated backup policy", "enabled": false, "retentionDays": 30, "retentionCount": 10,
 		"exclude": []string{}, "protect": false, "scopeId": estate.near,
