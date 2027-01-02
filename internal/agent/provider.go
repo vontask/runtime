@@ -13,7 +13,7 @@ import (
 
 var (
 	// ErrUnsupported reports an action outside a provider's capabilities.
-	ErrUnsupported = errors.New("the provider does not support this action")
+	ErrUnsupported = errors.New("what the instance runs with does not support this action")
 
 	// ErrWorkload reports a workload the provider can never run as defined.
 	ErrWorkload = errors.New("invalid workload")
@@ -22,7 +22,7 @@ var (
 	ErrForeign = errors.New("another owner holds the instance and must be replaced by adoption")
 
 	// ErrAbsent reports an instance whose object no longer exists, so that its files are gone too.
-	ErrAbsent = errors.New("the provider no longer has the instance")
+	ErrAbsent = errors.New("what the instance runs with no longer has the instance")
 )
 
 // Provider runs instances. Every method is safe to repeat and safe for concurrent use on different instances. A

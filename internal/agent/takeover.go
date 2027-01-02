@@ -73,7 +73,7 @@ func (task *errand) takeover(engine *deploy.Engine) error {
 	}
 
 	if observation.running() || task.item.settlement().Running {
-		return fail(codeRunning, errors.New("the instance has to be stopped before it can take over a volume"))
+		return fail(codeRunning, errors.New("the instance has to be stopped before it can use data from a removed instance"))
 	}
 
 	// Nothing may erase the volume or deploy to its former owner meanwhile.

@@ -182,7 +182,7 @@ func (service *Service) repeat(ctx context.Context, interval time.Duration, work
 			return
 		case <-ticker.C:
 			if err := work(ctx); err != nil && ctx.Err() == nil {
-				service.logger.WarnContext(ctx, "Extension background work failed.", "error", err)
+				service.logger.WarnContext(ctx, "Plugin background work failed.", "error", err)
 			}
 		}
 	}

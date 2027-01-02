@@ -23,7 +23,7 @@ type readInput struct {
 
 func (link *bridge) configuration() {
 	register(link, "read_configuration",
-		"Show an application's effective configuration in one environment with the scope each value comes from. "+
+		"Show an application's configuration in one environment as it results after inheritance, with where each value is inherited from or set in. "+
 			"Name a path to read one file. Secret values are never included.",
 		reads, nil, bounded(link, link.read))
 }

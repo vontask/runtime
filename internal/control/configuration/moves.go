@@ -135,7 +135,7 @@ func CompareMove(
 	}
 
 	if !slices.Contains(loaded.former[application].lineage, relocation.Scope) {
-		return generated.Diff{}, fault.Missing("application beneath this scope")
+		return generated.Diff{}, fault.Missing("application beneath this application or group")
 	}
 
 	chosen := target{scope: application, environment: environment}
@@ -190,7 +190,7 @@ func (movement Movement) Publish(ctx context.Context, tx pgx.Tx, name string) er
 	id, err := insertRevision(ctx, tx, edition{
 		workspace: movement.Workspace,
 		number:    number,
-		message:   "Change the home of " + name,
+		message:   "Move " + name,
 		origin:    OriginUser,
 	})
 
@@ -372,11 +372,11 @@ func listStranded(
 
 		found.Path = &path
 		found.Code = "template_unavailable"
-		found.Message = "The workload uses a template of a scope that would not contain it."
+		found.Message = "The workload uses a template from an application, group, or workspace that would not contain it."
 
 		if sealed {
 			found.Code = "secret_unavailable"
-			found.Message = "The variable uses a secret of a scope that would not contain it."
+			found.Message = "The variable uses a secret from an application, group, or workspace that would not contain it."
 		}
 
 		return found, err

@@ -442,7 +442,7 @@ func readParent(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, parent uuid
 	}
 
 	if record.Kind == generated.ScopeKindApplication {
-		return scopeRecord{}, fault.Unprocessable("invalid_parent", "An application cannot contain other scopes.")
+		return scopeRecord{}, fault.Unprocessable("invalid_parent", "An application cannot contain other groups or applications.")
 	}
 
 	if record.ArchivedAt != nil {

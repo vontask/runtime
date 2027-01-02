@@ -565,7 +565,7 @@ func (pursuit *pursuit) dispatch(ctx context.Context, agents []result) error {
 	// A newer server could not vouch for an older agent, and an older one might refuse a newer agent.
 	if pursuit.handler.options.Version != pursuit.run.ToVersion {
 		return pursuit.finish(
-			ctx, generated.UpdateRunFailed, "version_changed", "The control plane no longer runs the version of this run.",
+			ctx, generated.UpdateRunFailed, "version_changed", "The Runtime server no longer runs the version of this run.",
 		)
 	}
 

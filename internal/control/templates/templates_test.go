@@ -356,7 +356,7 @@ func TestImportReportsWildcardTargetsAndUnsupportedFormats(t *testing.T) {
 		}
 	}
 
-	if reason := found["config.files.notes.txt"].Message; !strings.Contains(reason, "no semantic patch") ||
+	if reason := found["config.files.notes.txt"].Message; !strings.Contains(reason, "cannot override") ||
 		!strings.Contains(reason, "whole file") {
 		t.Errorf("unsupported reason: %s", reason)
 	}

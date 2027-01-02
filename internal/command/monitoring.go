@@ -362,7 +362,7 @@ func (cli *console) monitoringCommand() *cobra.Command {
 	overview.Flags().StringVar(&scope, "scope", "", "group or application path or ID; absent means the workspace")
 	overview.Flags().StringVar(&app, "app", "", "only instances of this application")
 	overview.Flags().StringVar(&env, "env", "", "only instances in this environment")
-	overview.Flags().StringVar(&provider, "provider", "", "only instances on this provider")
+	overview.Flags().StringVar(&provider, "provider", "", "only instances that run with this")
 	overview.Flags().StringVar(&label, "label", "", "only instances with this label, as name=value")
 	overview.Flags().IntVar(&limit, "limit", 0, "most members to return (default all)")
 	overview.Flags().StringVar(&cursor, "cursor", "", "continue after this page cursor")

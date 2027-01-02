@@ -234,7 +234,7 @@ func (handler *Handler) create(
 
 	if name == "" || hasControls(name) || strings.TrimSpace(body.Engine) == "" || hasControls(body.Engine) ||
 		hasControls(description) {
-		return generated.Datastore{}, fault.Invalid("A datastore needs a name and an engine, without control characters.")
+		return generated.Datastore{}, fault.Invalid("A database needs a name and an engine, without control characters.")
 	}
 
 	endpoint, options, err := cleanEndpoint(body.Endpoint)
@@ -309,7 +309,7 @@ func (handler *Handler) create(
 
 	if err != nil {
 		if strings.Contains(err.Error(), "datastores_name") {
-			return generated.Datastore{}, fault.Conflict("datastore_exists", "This workspace already has a datastore with that name.")
+			return generated.Datastore{}, fault.Conflict("datastore_exists", "This workspace already has a database with that name.")
 		}
 
 		return generated.Datastore{}, fmt.Errorf("insert datastore: %w", err)
@@ -399,7 +399,7 @@ func (handler *Handler) UpdateDatastore(
 			name = strings.TrimSpace(*body.Name)
 
 			if name == "" || hasControls(name) {
-				return fault.Invalid("A datastore needs a name without control characters.")
+				return fault.Invalid("A database needs a name without control characters.")
 			}
 		}
 
@@ -438,7 +438,7 @@ func (handler *Handler) UpdateDatastore(
 			scopes = *body.ScopeIds
 
 			if len(scopes) == 0 {
-				return fault.Invalid("A datastore needs at least one scope that may use it.")
+				return fault.Invalid("A database needs at least one application, group, or workspace that may use it.")
 			}
 
 			if err := checkScopes(ctx, tx, space, scopes); err != nil {
@@ -466,7 +466,7 @@ func (handler *Handler) UpdateDatastore(
 
 		if err != nil {
 			if strings.Contains(err.Error(), "datastores_name") {
-				return fault.Conflict("datastore_exists", "This workspace already has a datastore with that name.")
+				return fault.Conflict("datastore_exists", "This workspace already has a database with that name.")
 			}
 
 			return fmt.Errorf("update datastore: %w", err)
@@ -530,7 +530,7 @@ func (handler *Handler) DeleteDatastore(
 		}
 
 		if used > 0 {
-			return fault.Conflict("datastore_in_use", "Remove every binding before you remove this datastore.")
+			return fault.Conflict("datastore_in_use", "Remove every binding before you remove this database.")
 		}
 
 		if err := handler.gate.AdmitChange(ctx, tx, access.Change{
@@ -679,7 +679,7 @@ func (handler *Handler) RotateDatastoreOutput(
 		}
 
 		if current.ArchivedAt != nil {
-			return fault.Conflict("datastore_archived", "Restore the datastore before rotating its outputs.")
+			return fault.Conflict("datastore_archived", "Restore the database before rotating its outputs.")
 		}
 
 		if strings.TrimSpace(body.Value) == "" {
@@ -695,7 +695,7 @@ func (handler *Handler) RotateDatastoreOutput(
 			space, datastoreID, outputName).Scan(&secretFlag, &description)
 
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fault.Missing("datastore output")
+			return fault.Missing("database output")
 		}
 
 		if err != nil {
@@ -773,7 +773,7 @@ func (handler *Handler) RevealDatastoreOutput(
 			space, datastoreID, outputName).Scan(&secretFlag, &value, &secretID, &version)
 
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fault.Missing("datastore output")
+			return fault.Missing("database output")
 		}
 
 		if err != nil {
@@ -946,7 +946,7 @@ func (handler *Handler) updateOutputValue(
 			workspace, datastoreID, name).Scan(&secretID, &version)
 
 		if errors.Is(err, pgx.ErrNoRows) {
-			return generated.DatastoreOutput{}, fault.Missing("datastore output")
+			return generated.DatastoreOutput{}, fault.Missing("database output")
 		}
 
 		if err != nil {
@@ -976,7 +976,7 @@ func (handler *Handler) updateOutputValue(
 			workspace, datastoreID, name, value, description).Scan(&version)
 
 		if errors.Is(err, pgx.ErrNoRows) {
-			return generated.DatastoreOutput{}, fault.Missing("datastore output")
+			return generated.DatastoreOutput{}, fault.Missing("database output")
 		}
 
 		if err != nil {
@@ -1162,7 +1162,7 @@ func readOutput(
 	found, err := pgx.CollectExactlyOneRow(rows, scanOutput)
 
 	if errors.Is(err, pgx.ErrNoRows) {
-		return generated.DatastoreOutput{}, fault.Missing("datastore output")
+		return generated.DatastoreOutput{}, fault.Missing("database output")
 	}
 
 	return found, err
@@ -1265,7 +1265,7 @@ func cleanEndpoint(endpoint generated.DatastoreEndpoint) (generated.DatastoreEnd
 	}
 
 	if len(options) > 50 {
-		return cleaned, nil, fault.Invalid("A datastore endpoint has at most 50 options.")
+		return cleaned, nil, fault.Invalid("A database endpoint has at most 50 options.")
 	}
 
 	for _, text := range []string{host, database} {
@@ -1291,7 +1291,7 @@ func cleanEndpoint(endpoint generated.DatastoreEndpoint) (generated.DatastoreEnd
 
 func checkScopes(ctx context.Context, source database.Source, workspace uuid.UUID, scopes []uuid.UUID) error {
 	if len(scopes) == 0 || len(scopes) > 100 {
-		return fault.Invalid("Name between one and 100 scopes that may use the datastore.")
+		return fault.Invalid("Name between one and 100 applications, groups, or workspaces that may use the database.")
 	}
 
 	var count int
@@ -1303,7 +1303,7 @@ func checkScopes(ctx context.Context, source database.Source, workspace uuid.UUI
 	}
 
 	if count != len(uniqueScopes(scopes)) {
-		return fault.Invalid("Every scope that may use the datastore must belong to this workspace.")
+		return fault.Invalid("Every application, group, or workspace that may use the database must belong to this workspace.")
 	}
 
 	return nil

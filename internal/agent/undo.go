@@ -34,7 +34,7 @@ const (
 )
 
 // errUnpermitted marks an answer of the control plane, as opposed to work that ended before one arrived.
-var errUnpermitted = errors.New("the control plane did not permit the change")
+var errUnpermitted = errors.New("the Runtime server did not permit the change")
 
 // restorePaths names the records of one restore on the machine.
 type restorePaths struct {

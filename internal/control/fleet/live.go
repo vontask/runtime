@@ -260,7 +260,7 @@ func (handler *Handler) followWorkspace(ctx context.Context, workspace uuid.UUID
 			}
 
 			slog.ErrorContext(
-				ctx, "Published configuration could not be applied to a target.", "target", item.target, "error", err,
+				ctx, "Published configuration could not be applied to a deployment target.", "target", item.target, "error", err,
 			)
 		}
 	}
@@ -464,7 +464,7 @@ func (review *review) decide(ctx context.Context) (verdict, error) {
 	if suspended {
 		return found.turn(
 			"blocked", "loop_suspended",
-			"Loop is suspended for this application and environment, so only an ordinary deployment applies changes.",
+			"Live changes are suspended for this application and environment, so only an ordinary deployment applies changes.",
 		), nil
 	}
 

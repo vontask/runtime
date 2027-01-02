@@ -780,7 +780,7 @@ func (agent *Agent) reopen(ctx context.Context, item *instance) error {
 	provider := agent.providers[settled.Provider]
 
 	if provider == nil {
-		return fmt.Errorf("this agent has no provider named %q", settled.Provider)
+		return fmt.Errorf("this agent cannot run instances with %q", settled.Provider)
 	}
 
 	engine, err := agent.open(item)

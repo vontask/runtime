@@ -142,7 +142,7 @@ func Delegate(held []Permission, permissions []Permission) error {
 
 	for _, permission := range permissions {
 		if !slices.Contains(held, permission) {
-			return fault.Forbidden("You cannot grant " + string(permission) + " because you do not hold it here.")
+			return fault.Forbidden("You cannot give " + string(permission) + " because you do not hold it here.")
 		}
 	}
 

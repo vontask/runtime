@@ -356,7 +356,7 @@ func restrainPath(past history, churn generated.LoopChurn, result string, now ti
 		return verdict{
 			state: generated.LoopSuppressed, reason: "oscillation",
 			message: fmt.Sprintf(
-				"This path keeps returning to content that Loop used before. Two programs may be writing to it. Loop "+
+				"This path keeps returning to content that Runtime used before. Two programs may be writing to it. Runtime "+
 					"continues once it has not changed for %d minutes.", churn.QuietMinutes,
 			),
 		}, quiet, true
@@ -366,7 +366,7 @@ func restrainPath(past history, churn generated.LoopChurn, result string, now ti
 		return verdict{
 			state: generated.LoopPending, reason: "slowed",
 			message: fmt.Sprintf(
-				"This path changed %d times within %d minutes. Loop uses its latest content once every %d minutes.",
+				"This path changed %d times within %d minutes. Runtime uses its latest content once every %d minutes.",
 				past.frequent, churn.WindowMinutes, churn.QuietMinutes,
 			),
 		}, next, true

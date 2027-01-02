@@ -368,7 +368,7 @@ func (handler *Handler) DeleteRole(
 
 		switch database.Constraint(err) {
 		case "grants_custom", "group_mappings_role", "instance_grants_role":
-			return fault.Conflict("role_in_use", "Remove every grant and group mapping of this role first.")
+			return fault.Conflict("role_in_use", "Remove every access entry and group mapping of this role first.")
 		}
 
 		if err != nil {

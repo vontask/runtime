@@ -247,7 +247,7 @@ func encodeValue(value *node, path []string) (jsontext.Value, error) {
 	}
 
 	if value.marked() {
-		return nil, newError(CodeDocument, path, "a patch cannot express this type of value")
+		return nil, newError(CodeDocument, path, "an override cannot express this type of value")
 	}
 
 	var writer jsonWriter

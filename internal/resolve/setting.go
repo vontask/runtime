@@ -42,7 +42,7 @@ func checkSettingRules(settings []release.Setting) []string {
 		changes, err := patch.ParsePatch(setting.Patch)
 
 		if err != nil || len(changes.Operations) == 0 {
-			report("needs a valid patch with at least one operation")
+			report("needs a valid override with at least one operation")
 
 			continue
 		}
@@ -91,7 +91,7 @@ func (resolver *resolver) adjust(paths []string, workload release.Workload, refe
 			if release.SettingPathsOverlap(setting.Path, path) {
 				resolver.report(Violation{
 					Code: CodeCollision, Path: setting.Path, Paths: []string{path, setting.Path},
-					Message: "This file belongs to the release, so change it with a patch entry instead of a setting.",
+					Message: "This file belongs to the release, so change it with an override entry instead of a setting.",
 				})
 
 				break

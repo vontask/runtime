@@ -86,7 +86,7 @@ func (link *bridge) scope(ctx context.Context, space uuid.UUID, reference string
 	}
 
 	if reference == "" {
-		return uuid.Nil, invalid("A scope or application path or ID is required.")
+		return uuid.Nil, invalid("A path or ID of an application, group, or workspace is required.")
 	}
 
 	items, err := drain[client.Scope](func(limit *int, cursor *string) (*http.Response, error) {

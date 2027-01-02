@@ -150,7 +150,7 @@ func (agent *Agent) seek(ctx context.Context) {
 			}
 
 			if err := agent.consider(ctx, item, seekers); err != nil && ctx.Err() == nil {
-				agent.logger.Warn("Searching for unmanaged files failed and will be retried.",
+				agent.logger.Warn("Searching for files outside the configuration failed and will be retried.",
 					"instance", item.id, "error", err)
 			}
 		}
@@ -493,7 +493,7 @@ func (agent *Agent) tender(ctx context.Context, inventory protocol.Inventory) er
 		}
 
 		if !isTransient(err) {
-			agent.logger.Warn("The control plane rejected the list of unmanaged files.",
+			agent.logger.Warn("The Runtime server rejected the list of files outside the configuration.",
 				"instance", inventory.InstanceID, "error", err)
 
 			return nil

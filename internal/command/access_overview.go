@@ -141,8 +141,8 @@ func (options *accessOptions) bind(cmd *cobra.Command, allowSubject bool) {
 
 	cmd.Flags().StringVar(&options.role, "role", "", "built-in role or custom role name or ID")
 	cmd.Flags().StringVar(&options.permission, "permission", "", "effective permission the finding must include")
-	cmd.Flags().StringVar(&options.scope, "scope", "", "only this scope and everything beneath it")
-	cmd.Flags().StringVar(&options.group, "group", "", "only targets that this group contains")
+	cmd.Flags().StringVar(&options.scope, "scope", "", "only this application, group, or workspace and everything beneath it")
+	cmd.Flags().StringVar(&options.group, "group", "", "only access in applications, groups, and instances that this group contains")
 	cmd.Flags().StringVar(&options.instance, "instance", "", "only findings about this instance")
 	cmd.Flags().StringVar(&options.origin, "origin", "", "direct or mapped")
 	cmd.Flags().StringVar(&options.env, "env", "", "only access that applies in this environment")
@@ -418,7 +418,7 @@ func (cli *console) access() *cobra.Command {
 	export.Flags().StringVar(&exportFormat, "format", "json", "csv or json")
 	options.bind(export, true)
 
-	previewBulk := shown(cli, "preview <file>", "Preview adding, changing, and removing many grants.", 1,
+	previewBulk := shown(cli, "preview <file>", "Preview adding, changing, and removing many access entries at once.", 1,
 		accessBulkPreviewView, func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -486,7 +486,7 @@ func (cli *console) access() *cobra.Command {
 
 	applyBulk.Flags().StringVar(&key, "idempotency-key", "", "repeat safely across invocations")
 
-	bulk := group("bulk", "Change many grants at once.", previewBulk, applyBulk)
+	bulk := group("bulk", "Change many access entries at once.", previewBulk, applyBulk)
 
 	return group("access", "Inspect access and change it in bulk.", overview, self, summary, export, bulk)
 }

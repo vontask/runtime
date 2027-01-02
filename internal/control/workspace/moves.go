@@ -128,7 +128,7 @@ func (handler *Handler) MoveScope(ctx context.Context, workspace uuid.UUID, scop
 		}
 
 		if movement == nil {
-			return fault.Unprocessable("nothing_to_change", "The scope already belongs to this parent.")
+			return fault.Unprocessable("nothing_to_change", "The group or application already belongs to this parent.")
 		}
 
 		return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
@@ -254,5 +254,5 @@ func requireScope(
 }
 
 func refuseRoot() error {
-	return fault.Conflict("root_scope", "The root scope cannot be renamed or moved.")
+	return fault.Conflict("root_scope", "The workspace cannot be renamed or moved.")
 }

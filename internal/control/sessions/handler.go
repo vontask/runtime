@@ -185,7 +185,7 @@ func (handler *Handler) admit(
 	}
 
 	if admitted.agent == uuid.Nil {
-		return visit{}, fault.Conflict("instance_unplaced", "The instance has not been placed on an agent yet.")
+		return visit{}, fault.Conflict("instance_unplaced", "The instance has not been placed on a machine yet.")
 	}
 
 	if admitted.files() {

@@ -225,7 +225,7 @@ func TestSemanticFormatsWildcardTargetsAndUnsupportedFiles(t *testing.T) {
 	}
 
 	for field, fragment := range map[string]string{
-		"config.files.notes.txt":             "no semantic patch",
+		"config.files.notes.txt":             "cannot override",
 		"config.files.mystery.conf":          "YAML, JSON, TOML, and properties",
 		"config.files.unparsed.yml":          "names no parser",
 		"config.files.**/*.json":             "wildcard path",

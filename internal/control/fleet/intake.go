@@ -341,7 +341,7 @@ func (handler *Handler) openIntake(
 
 	if isUniqueViolation(err) {
 		return intakeRecord{}, fault.Conflict(
-			"import_active", "An import into an earlier placement of the instance is unfinished. Cancel it first.",
+			"import_active", "An import into a machine the instance previously ran on is unfinished. Cancel it first.",
 		)
 	}
 
@@ -465,7 +465,7 @@ func (handler *Handler) checkIdle(
 
 	if !held {
 		return fault.Conflict(
-			"instance_started", "The instance has run before. Place it on administrative hold to import data into it.",
+			"instance_started", "The instance has run before. Place it on hold to import data into it.",
 		)
 	}
 

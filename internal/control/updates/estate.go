@@ -337,7 +337,7 @@ func (estate *estate) notices() []generated.UpdateNotice {
 	if summary.Incompatible > 0 {
 		notices = append(notices, generated.UpdateNotice{
 			Code: "agents_incompatible", Count: new(summary.Incompatible),
-			Message: "The control plane refuses the protocol of these agents until they are updated.",
+			Message: "The Runtime server refuses the protocol of these agents until they are updated.",
 		})
 	}
 
@@ -381,7 +381,7 @@ func (estate *estate) rejected() *generated.UpdateNotice {
 		return &generated.UpdateNotice{
 			Code: "release_refused",
 			Message: "Version " + version + " is not offered. " + *release.refusal +
-				" Nothing was changed. Do not install it by hand. The log of the control plane names the failed check.",
+				" Nothing was changed. Do not install it by hand. The log of the Runtime server names the failed check.",
 		}
 	}
 
@@ -390,7 +390,7 @@ func (estate *estate) rejected() *generated.UpdateNotice {
 
 func severalServers() generated.UpdateNotice {
 	return generated.UpdateNotice{
-		Code: "several_servers", Message: "More than one control-plane server runs, and they have to be updated by hand.",
+		Code: "several_servers", Message: "More than one Runtime server runs, and they have to be updated by hand.",
 	}
 }
 
@@ -399,11 +399,11 @@ func (estate *estate) unattended() *generated.UpdateNotice {
 	switch estate.updater.State {
 	case generated.UpdaterMissing:
 		return &generated.UpdateNotice{
-			Code: "updater_missing", Message: "The control plane was installed without an updater.",
+			Code: "updater_missing", Message: "The Runtime server was installed without an updater.",
 		}
 	case generated.UpdaterSilent:
 		return &generated.UpdateNotice{
-			Code: "updater_missing", Message: "The updater of the control plane has stopped reporting.",
+			Code: "updater_missing", Message: "The updater of the Runtime server has stopped reporting.",
 		}
 	default:
 		return nil

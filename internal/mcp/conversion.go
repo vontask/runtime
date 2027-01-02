@@ -13,9 +13,9 @@ import (
 // conversionInput chooses the variables of a conversion. Both tools take it, so that a preview can be repeated exactly.
 type conversionInput struct {
 	To          string   `json:"to" jsonschema:"secret protects plaintext, plaintext exposes the values of secrets"`
-	Variables   []string `json:"variables,omitempty" jsonschema:"variable names at the scope, or entry IDs"`
+	Variables   []string `json:"variables,omitempty" jsonschema:"variable names at the application, group, or workspace, or entry IDs"`
 	Secret      string   `json:"secret,omitempty" jsonschema:"every variable that refers to this secret name or ID"`
-	Scope       string   `json:"scope,omitempty" jsonschema:"path or ID of the scope that defines the named variables"`
+	Scope       string   `json:"scope,omitempty" jsonschema:"path or ID of the application, group, or workspace that defines the named variables"`
 	Environment string   `json:"environment,omitempty" jsonschema:"take the named definitions for this environment"`
 	Draft       string   `json:"draft,omitempty" jsonschema:"add to this open draft instead of publishing"`
 	Workspace   string   `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
@@ -223,8 +223,8 @@ func (link *bridge) definitions(ctx context.Context, space uuid.UUID, input conv
 
 		if !ok {
 			return nil, &refusal{
-				Code: "not_found", Message: fmt.Sprintf("The scope defines no variable named %q there.", name),
-				Next: "Use read_configuration to see which scope and environment define the variable.",
+				Code: "not_found", Message: fmt.Sprintf("No application, group, or workspace defines a variable named %q there.", name),
+				Next: "Use read_configuration to see which application, group, or workspace and which environment define the variable.",
 			}
 		}
 

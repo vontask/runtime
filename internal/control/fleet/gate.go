@@ -162,7 +162,7 @@ func (handler *Handler) createDeployment(
 
 	if target == nil {
 		return uuid.Nil, uuid.Nil, fault.Conflict(
-			"target_missing", "Set the application's replicas and provider in this environment before deploying.",
+			"target_missing", "Set the application's number of instances and what they run with in this environment before deploying.",
 		)
 	}
 
@@ -186,7 +186,7 @@ func (handler *Handler) createDeployment(
 		return uuid.Nil, uuid.Nil, err
 	}
 	if held {
-		return uuid.Nil, uuid.Nil, fault.Conflict("instance_held", "An instance of this target is on administrative hold.")
+		return uuid.Nil, uuid.Nil, fault.Conflict("instance_held", "An instance of this deployment target is on hold.")
 	}
 
 	if err := handler.checkImage(ctx, tx, owner, release); err != nil {
@@ -376,7 +376,7 @@ func (handler *Handler) StartDeployment(ctx context.Context, tx pgx.Tx, workspac
 		return err
 	}
 	if held {
-		return fault.Conflict("instance_held", "An instance of this target is on administrative hold.")
+		return fault.Conflict("instance_held", "An instance of this deployment target is on hold.")
 	}
 
 	ruling, err := handler.judgeCandidate(ctx, tx, candidate)
@@ -588,7 +588,7 @@ func checkCandidate(candidate Candidate, owner *target, state string) error {
 	if !candidate.Settings.equals(owner.settings()) {
 		return fault.Conflict(
 			"deployment_outdated",
-			"The target's rollout settings changed after this deployment was requested. Create another deployment.",
+			"The deployment target's rollout settings changed after this deployment was requested. Create another deployment.",
 		)
 	}
 

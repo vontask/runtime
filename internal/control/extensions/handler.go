@@ -103,7 +103,7 @@ type stateRecord struct {
 
 func requireAdministrator(ctx context.Context) error {
 	if !access.Current(ctx).Administrator {
-		return fault.Forbidden("Only an installation administrator can manage extensions.")
+		return fault.Forbidden("Only an installation administrator can manage plugins and themes.")
 	}
 
 	return nil
@@ -233,7 +233,7 @@ func (handler *Handler) SetExtensionState(w http.ResponseWriter, r *http.Request
 		if current.Revision != body.Revision {
 			return fault.Conflict(
 				"extension_state_changed",
-				"The extension settings changed since you read them. Read them again.",
+				"The plugin and theme settings changed since you read them. Read them again.",
 			)
 		}
 

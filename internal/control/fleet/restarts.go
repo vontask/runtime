@@ -142,7 +142,7 @@ func (handler *Handler) createRestart(
 		return uuid.Nil, uuid.Nil, err
 	}
 	if held {
-		return uuid.Nil, uuid.Nil, fault.Conflict("instance_held", "An instance of this target is on administrative hold.")
+		return uuid.Nil, uuid.Nil, fault.Conflict("instance_held", "An instance of this deployment target is on hold.")
 	}
 
 	if owner.active == nil {
@@ -190,7 +190,7 @@ func (handler *Handler) createRestart(
 
 	if len(steps) == 0 {
 		return uuid.Nil, uuid.Nil, fault.Conflict(
-			"nothing_to_restart", "No instance is meant to be running on an agent whose provider can restart it.",
+			"nothing_to_restart", "No instance is meant to be running on a machine that can restart it.",
 		)
 	}
 

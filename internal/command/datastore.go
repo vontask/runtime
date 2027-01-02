@@ -119,7 +119,7 @@ func (cli *console) datastoresCommand() *cobra.Command {
 		return api, space, found, err
 	}
 
-	list := listed(cli, "list", "List the datastores the caller may use.", 0, datastores,
+	list := listed(cli, "list", "List the databases the caller may use.", 0, datastores,
 		func(ctx context.Context, _ []string) (pager, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -132,7 +132,7 @@ func (cli *console) datastoresCommand() *cobra.Command {
 			}, nil
 		})
 
-	get := shown(cli, "get <datastore>", "Show a datastore's registry entry.", 1, datastores,
+	get := shown(cli, "get <datastore>", "Show a database's registry entry.", 1, datastores,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, found, err := namedDatastore(ctx, arguments[0])
 
@@ -143,7 +143,7 @@ func (cli *console) datastoresCommand() *cobra.Command {
 			return api.GetDatastore(ctx, space, found)
 		})
 
-	create := shown(cli, "create <name>", "Register a datastore without provisioning it.", 1, datastores,
+	create := shown(cli, "create <name>", "Register a database without provisioning it.", 1, datastores,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			if engine == "" {
 				return nil, usage("--engine is required.")
@@ -206,21 +206,21 @@ func (cli *console) datastoresCommand() *cobra.Command {
 			return api.CreateDatastore(ctx, space, body)
 		})
 
-	create.Flags().StringVar(&scopeRef, "scope", ".", "scope that owns the registry entry")
+	create.Flags().StringVar(&scopeRef, "scope", ".", "application, group, or workspace that owns the registry entry")
 	create.Flags().StringVar(&engine, "engine", "", "engine name, such as postgres or mongodb")
 	create.Flags().StringVar(&host, "host", "", "endpoint host")
 	create.Flags().IntVar(&port, "port", 0, "endpoint port")
 	create.Flags().StringVar(&database, "database", "", "endpoint database name")
 	create.Flags().StringVar(&driver, "driver", "", "driver name (default external)")
-	create.Flags().StringVar(&description, "description", "", "what the datastore holds")
-	create.Flags().StringArrayVar(&available, "available-scope", nil, "scope whose applications may bind it (repeatable)")
+	create.Flags().StringVar(&description, "description", "", "what the database holds")
+	create.Flags().StringArrayVar(&available, "available-scope", nil, "application, group, or workspace whose applications may bind it (repeatable)")
 	create.Example = "  runtime datastore create main-db --engine postgres --host db.internal --port 5432 --driver fake"
 
 	var updateName, updateDescription, updateDriver, updateHost, updateDatabase string
 	var updatePort int
 	var updateAvailable []string
 
-	update := shown(cli, "update <datastore>", "Change a datastore's registry entry.", 1, datastores,
+	update := shown(cli, "update <datastore>", "Change a database's registry entry.", 1, datastores,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, found, err := namedDatastore(ctx, arguments[0])
 
@@ -285,9 +285,9 @@ func (cli *console) datastoresCommand() *cobra.Command {
 	update.Flags().StringVar(&updateHost, "host", "", "new endpoint host")
 	update.Flags().IntVar(&updatePort, "port", 0, "new endpoint port")
 	update.Flags().StringVar(&updateDatabase, "database", "", "new endpoint database")
-	update.Flags().StringArrayVar(&updateAvailable, "available-scope", nil, "replace the scopes that may bind it")
+	update.Flags().StringArrayVar(&updateAvailable, "available-scope", nil, "replace the applications, groups, and workspaces that may bind it")
 
-	remove := removal("delete <datastore>", "Remove a datastore that nothing binds.", 1,
+	remove := removal("delete <datastore>", "Remove a database that nothing binds.", 1,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, found, err := namedDatastore(ctx, arguments[0])
 
@@ -298,7 +298,7 @@ func (cli *console) datastoresCommand() *cobra.Command {
 			return api.DeleteDatastore(ctx, space, found)
 		})
 
-	outputs := listed(cli, "outputs <datastore>", "List the named outputs of a datastore.", 1, datastoreOutputs,
+	outputs := listed(cli, "outputs <datastore>", "List the named outputs of a database.", 1, datastoreOutputs,
 		func(ctx context.Context, arguments []string) (pager, error) {
 			api, space, found, err := namedDatastore(ctx, arguments[0])
 
@@ -383,7 +383,7 @@ func (cli *console) datastoresCommand() *cobra.Command {
 			return err
 		})
 
-	usageCmd := leaf("usage <datastore>", "List the bindings that use a datastore.", 1,
+	usageCmd := leaf("usage <datastore>", "List the bindings that use a database.", 1,
 		func(ctx context.Context, arguments []string) error {
 			api, space, found, err := namedDatastore(ctx, arguments[0])
 
@@ -410,7 +410,7 @@ func (cli *console) datastoresCommand() *cobra.Command {
 			return cli.table(cli.streams.Output, datastoreBindings.titles, rows)
 		})
 
-	bindings := listed(cli, "bindings <datastore>", "List a datastore's bindings.", 1, datastoreBindings,
+	bindings := listed(cli, "bindings <datastore>", "List a database's bindings.", 1, datastoreBindings,
 		func(ctx context.Context, arguments []string) (pager, error) {
 			api, space, found, err := namedDatastore(ctx, arguments[0])
 
@@ -427,7 +427,7 @@ func (cli *console) datastoresCommand() *cobra.Command {
 	var bindingScope, bindingEnv string
 	var bindingItems []string
 
-	bind := shown(cli, "bind <datastore>", "Bind outputs to variables or files at a scope.", 1, datastoreBindings,
+	bind := shown(cli, "bind <datastore>", "Bind outputs to variables or files in an application, group, or workspace.", 1, datastoreBindings,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			if bindingScope == "" {
 				return nil, usage("--scope is required.")
@@ -466,7 +466,7 @@ func (cli *console) datastoresCommand() *cobra.Command {
 			return api.CreateDatastoreBinding(ctx, space, found, body)
 		})
 
-	bind.Flags().StringVar(&bindingScope, "scope", "", "scope that receives the binding")
+	bind.Flags().StringVar(&bindingScope, "scope", "", "application, group, or workspace that receives the binding")
 	bind.Flags().StringVar(&bindingEnv, "env", "", "limit the binding to one environment")
 	bind.Flags().StringArrayVar(&bindingItems, "item", nil, "output:variable:name or output:file:path (repeatable)")
 	bind.Example = "  runtime datastore bind main-db --scope bukkit/lobby --item host:variable:db.host --item password:variable:db.password"
@@ -530,7 +530,7 @@ func (cli *console) datastoresCommand() *cobra.Command {
 	var operationAccount, operationPasswordFile string
 
 	operate := shown(cli, "operate <datastore> <action> <database>",
-		"Ask the datastore's driver to manage a database or a credential.", 3, datastoreOperations,
+		"Ask the driver of this entry to manage a database or a credential.", 3, datastoreOperations,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			action := client.DatastoreOperationCreateAction(arguments[1])
 
@@ -568,7 +568,7 @@ func (cli *console) datastoresCommand() *cobra.Command {
 	operate.Flags().StringVar(&operationAccount, "account", "", "account the action applies to")
 	operate.Flags().StringVar(&operationPasswordFile, "password-file", "", "file holding an account password, taken exactly")
 
-	return group("datastore", "Manage datastores, their outputs, bindings, and drivers.",
+	return group("datastore", "Manage databases, their outputs, bindings, and drivers.",
 		list, get, create, update, remove, outputs, setOutput, rotate, reveal, usageCmd, bindings, bind, rebind, unbind,
 		operations, operate)
 }

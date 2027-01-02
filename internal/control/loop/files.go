@@ -368,7 +368,7 @@ func (evaluator *evaluator) screenOffers(
 
 		planned.adopt(offers, inventories.Adoption{
 			State: generated.AdoptionWaiting, Code: "settling",
-			Message: "The file changed just before the search. Loop waits until it stays the same.",
+			Message: "The file changed just before the search. Runtime waits until it stays the same.",
 		})
 
 		return true
@@ -397,7 +397,7 @@ func (offer offer) screen() (inventories.Adoption, bool) {
 	case offer.Withheld != "" && offer.Withheld != discovery.Binary && offer.Withheld != discovery.TooLarge:
 		return detain("content_withheld", describeWithheld(offer.Withheld)), true
 	case !offer.rule.eligible():
-		return detain("policy_mode", "The Loop mode for this path neither publishes nor proposes anything."), true
+		return detain("policy_mode", "The live change policy for this path neither publishes anything nor opens a change request."), true
 	case offer.crowded:
 		return detain(inventories.CodeMany, fmt.Sprintf(
 			"One search found more than %d new files. Somebody has to confirm that they belong here.", arrivalLimit,
@@ -546,7 +546,7 @@ func (handler *Handler) planAdoption(
 
 	if modes[0] != generated.LoopDirect && modes[0] != generated.LoopProposal {
 		planned.adopt(offers, detain(
-			"policy_mode", "The file would reach an environment whose Loop mode neither publishes nor proposes anything.",
+			"policy_mode", "The file would reach an environment whose live change policy neither publishes anything nor opens a change request.",
 		))
 
 		return nil, nil

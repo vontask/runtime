@@ -233,7 +233,7 @@ func TestHeldInstanceIsNotStoppedAgainAtOnce(t *testing.T) {
 	move := newMove(t)
 	move.main.createHold(t, object{"instanceId": move.source, "reason": "investigation"})
 
-	move.one.fail(t, move.one.must(t), "provider_failed", "The provider did not answer.")
+	move.one.fail(t, move.one.must(t), "provider_failed", "What the instance runs with did not answer.")
 	move.reconcile(t)
 
 	if operation := move.one.claim(t); operation != nil {

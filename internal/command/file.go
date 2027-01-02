@@ -69,7 +69,7 @@ func (cli *console) files() *cobra.Command {
 
 	parent.Long = "Work with the files in an instance's live directory.\n\n" +
 		"Files that the active release owns are marked as managed. Changing one takes --managed and the config.write\n" +
-		"permission, counts as drift, and lasts until the next deployment replaces it.\n\n" +
+		"permission, counts as a difference from the configuration, and lasts until the next deployment replaces it.\n\n" +
 		"Deleting, copying, compressing, extracting, and fetching run as jobs on the instance's machine. The command\n" +
 		"waits and shows progress. Interrupting it leaves the job running. Cancel one with runtime file job cancel."
 
@@ -391,7 +391,7 @@ func (cli *console) fileMove(find located, volume *string) *cobra.Command {
 			})
 		})
 
-	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the target")
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the destination")
 
 	allowManaged(cmd, &managed)
 
@@ -431,7 +431,7 @@ func (cli *console) fileCompress(find located, volume *string) *cobra.Command {
 
 	cmd.Example = "  runtime file compress lobby-1 backups/world.tar.gz world"
 
-	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the target")
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the destination")
 
 	return cmd
 }
@@ -465,7 +465,7 @@ func (cli *console) fileCopy(find located, volume *string) *cobra.Command {
 			}
 		})
 
-	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the target")
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the destination")
 	allowManaged(cmd, &managed)
 
 	return cmd
@@ -659,7 +659,7 @@ func (cli *console) fileSearch(find located, volume *string) *cobra.Command {
 	cmd.Flags().StringVar(&before, "modified-before", "", "only entries modified at or before this RFC 3339 time")
 	cmd.Flags().BoolVar(&managed, "managed", false, "only entries that the active release owns, or does not with =false")
 	cmd.Flags().BoolVar(&rendered, "rendered", false, "only entries that may hold secrets, or may not with =false")
-	cmd.Flags().BoolVar(&drifted, "drifted", false, "only entries that have drifted, or have not with =false")
+	cmd.Flags().BoolVar(&drifted, "drifted", false, "only entries that differ from the configuration, or do not with =false")
 	cmd.Flags().BoolVar(&nameRegex, "name-regex", false, "read --name as a regular expression")
 	cmd.Flags().BoolVar(&contentRegex, "content-regex", false, "read --content as a regular expression for one line")
 	cmd.Flags().BoolVar(&caseSensitive, "case-sensitive", false, "tell capital from small letters")

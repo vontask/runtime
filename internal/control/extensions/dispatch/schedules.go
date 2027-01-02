@@ -272,7 +272,7 @@ func (service *Service) runSchedules(ctx context.Context) error {
 
 		if err := service.runOccurrence(ctx, row); err != nil {
 			service.logger.WarnContext(
-				ctx, "Extension schedule occurrence failed.", "occurrence", row.id, "error", err,
+				ctx, "Plugin schedule occurrence failed.", "occurrence", row.id, "error", err,
 			)
 		}
 	}

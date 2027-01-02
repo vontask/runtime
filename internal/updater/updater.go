@@ -728,7 +728,7 @@ func (updater *Updater) conclude(
 
 		remedy.Instructions = []update.Instruction{
 			{Text: "Read the log of the " + string(updater.options.Component) + " on its machine."},
-			{Text: "Check that it can reach everything that it needs, such as the database or the control plane."},
+			{Text: "Check that it can reach everything that it needs, such as the database or the Runtime server."},
 		}
 	}
 

@@ -89,7 +89,7 @@ func (patch *Patch) UnmarshalJSON(content []byte) error {
 // ParsePatch rejects unknown fields, duplicate keys, and operations that could never apply.
 func ParsePatch(content []byte) (Patch, error) {
 	if len(content) > MaxSize {
-		return Patch{}, newError(CodeSize, nil, "the patch exceeds 1 MiB")
+		return Patch{}, newError(CodeSize, nil, "the override exceeds 1 MiB")
 	}
 
 	root, err := decodeJSON(content)
@@ -105,7 +105,7 @@ func ParsePatch(content []byte) (Patch, error) {
 	}
 
 	if root.kind != kindMapping {
-		return Patch{}, patchError(nil, "a patch must be an object")
+		return Patch{}, patchError(nil, "an override must be an object")
 	}
 
 	if err := checkNames(root, nil, "operations"); err != nil {
@@ -115,7 +115,7 @@ func ParsePatch(content []byte) (Patch, error) {
 	operations := root.lookup("operations")
 
 	if operations == nil || operations.kind != kindList {
-		return Patch{}, patchError(nil, "a patch needs a list of operations")
+		return Patch{}, patchError(nil, "an override needs a list of operations")
 	}
 
 	patch := Patch{Operations: make([]Operation, 0, len(operations.items))}
@@ -261,7 +261,7 @@ type step struct {
 
 func compilePatch(patch Patch) ([]command, error) {
 	if len(patch.Operations) > MaxOperations {
-		return nil, newError(CodeSize, nil, "the patch has more than 10,000 operations")
+		return nil, newError(CodeSize, nil, "the override has more than 10,000 operations")
 	}
 
 	commands := make([]command, 0, len(patch.Operations))

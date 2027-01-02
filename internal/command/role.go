@@ -257,7 +257,7 @@ func (cli *console) mappings() *cobra.Command {
 	create.Flags().StringVar(&provider, "provider", "", "identity provider name or ID")
 	create.Flags().StringVar(&name, "group", "", "group exactly as the provider names it")
 	create.Flags().StringVar(&role, "role", "", "built-in role, or a custom role's name or ID")
-	create.Flags().StringVar(&scope, "scope", "", "scope the role covers, \".\" for the whole workspace")
+	create.Flags().StringVar(&scope, "scope", "", "application, group, or workspace the role covers, \".\" for the whole workspace")
 	create.Flags().StringVar(&env, "env", "", "limit the role to one environment")
 
 	remove := removal("delete <mapping-id>", "Delete a group mapping and the access it gave.", 1,

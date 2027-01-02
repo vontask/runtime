@@ -1,4 +1,4 @@
-// Command runtime-agent carries out operations on one machine for a Vontask Runtime control plane.
+// Command runtime-agent carries out operations on one machine for a Vontask Runtime server.
 package main
 
 import (
@@ -26,14 +26,14 @@ import (
 const usage = `Usage: runtime-agent <command> [flags]
 
 Commands:
-  run      Connect to the control plane and carry out operations
+  run      Connect to the Runtime server and carry out operations
   orphans  List containers and panel servers that another agent left on this machine
   adopt    Take over one of them for an instance of this agent
   version  Print the build version
 
 Run "runtime-agent <command> -help" for a command's flags.
 
-The pterodactyl and pelican providers read their settings only from the environment. With the prefix
+The pterodactyl and pelican integrations read their settings only from the environment. With the prefix
 RUNTIME_PTERODACTYL_ or RUNTIME_PELICAN_, these are URL, APPLICATION_KEY or APPLICATION_KEY_FILE,
 CLIENT_KEY or CLIENT_KEY_FILE, NODE, USER, EGG, VOLUMES, CREATE, and INSTALL_LIMIT.
 `
@@ -114,7 +114,7 @@ func run(arguments []string) error {
 	}
 
 	if strings.HasPrefix(settings.Address, "http://") {
-		logger.Warn("The control plane address uses HTTP, so credentials and secrets are sent without encryption.")
+		logger.Warn("The Runtime server address uses HTTP, so credentials and secrets are sent without encryption.")
 	}
 
 	process, err := agent.New(settings)
@@ -189,15 +189,15 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 
 	hostname, _ := os.Hostname()
 
-	text(&settings.Address, "server", "RUNTIME_SERVER_URL", "", "Control plane address")
+	text(&settings.Address, "server", "RUNTIME_SERVER_URL", "", "Runtime server address")
 	text(&settings.Directory, "data", "RUNTIME_DATA_DIRECTORY", defaultDirectory(), "Directory for instances and state")
-	text(&settings.Name, "name", "RUNTIME_AGENT_NAME", hostname, "Name shown for this agent")
+	text(&settings.Name, "name", "RUNTIME_AGENT_NAME", hostname, "Name shown for this machine")
 	text(&labels, "labels", "RUNTIME_AGENT_LABELS", "", "Placement labels, such as region=au,disk=ssd")
 	text(&settings.Location, "address", "RUNTIME_MACHINE_ADDRESS", "", "Address of this machine, or empty to detect")
 	text(&ports, "ports", "RUNTIME_PORT_RANGE", "20000-29999", "Host ports for workload ports that name none")
 	text(&networks, "networks", "RUNTIME_NETWORK_RANGES", networkRanges,
 		"Private ranges to divide into one Docker network for each instance")
-	text(&providers, "providers", "RUNTIME_PROVIDERS", "docker,files", "Providers to enable")
+	text(&providers, "providers", "RUNTIME_PROVIDERS", "docker,files", "What instances may run with")
 	text(&chosen.probe, "probe-address", "RUNTIME_PROBE_ADDRESS", "", probeUsage)
 	text(&retention, "retention", "RUNTIME_RETENTION", "720h", "Time to keep a removed instance's files, or never")
 	text(&exposure, "secret-retention", "RUNTIME_SECRET_RETENTION", "168h",
@@ -236,7 +236,7 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 	}
 
 	if settings.Address == "" {
-		failures = append(failures, errors.New("set the control plane address with -server or RUNTIME_SERVER_URL"))
+		failures = append(failures, errors.New("set the Runtime server address with -server or RUNTIME_SERVER_URL"))
 	}
 
 	if min(settings.Capacity.MemoryBytes, settings.Capacity.CPUMillis) < 0 ||

@@ -142,7 +142,7 @@ func (cli *console) scope(ctx context.Context, space uuid.UUID, reference string
 	}
 
 	if reference == "" {
-		return uuid.Nil, usage("A scope path or ID is required.")
+		return uuid.Nil, usage("A path or ID of an application, group, or workspace is required.")
 	}
 
 	items, err := cli.branches(ctx, space, false)

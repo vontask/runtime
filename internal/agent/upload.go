@@ -196,7 +196,7 @@ func (agent *Agent) offerFile(ctx context.Context, key wanted) {
 		entry.failures++
 		entry.due = agent.clock.Now().Add(span/2 + rand.N(span/2+1))
 
-		agent.logger.Warn("A file that the control plane wants could not be offered.", "path", key.file.Path, "error", err)
+		agent.logger.Warn("A file that the Runtime server wants could not be offered.", "path", key.file.Path, "error", err)
 	default:
 		delay := max(time.Duration(answer.RetrySeconds)*time.Second, 5*time.Second)
 

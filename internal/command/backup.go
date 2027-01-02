@@ -205,7 +205,7 @@ func (cli *console) backupList() *cobra.Command {
 	})
 
 	list.Flags().StringVar(&instance, "instance", "", "only backups of this instance")
-	list.Flags().StringVar(&scope, "scope", "", "only backups of instances in this scope")
+	list.Flags().StringVar(&scope, "scope", "", "only backups of instances in this application, group, or workspace")
 	list.Flags().StringVar(&state, "state", "", "only backups in this state")
 	list.Flags().BoolVar(&protected, "protected", false, "only protected backups")
 	list.PreRun = func(*cobra.Command, []string) {
@@ -709,7 +709,7 @@ func (cli *console) backupSummary() *cobra.Command {
 	})
 
 	summary.Flags().StringVar(&instance, "instance", "", "summarise one instance")
-	summary.Flags().StringVar(&scope, "scope", "", "summarise instances in this scope")
+	summary.Flags().StringVar(&scope, "scope", "", "summarise instances in this application, group, or workspace")
 
 	return summary
 }
@@ -925,7 +925,7 @@ func (flags *policyFlags) add(cmd *cobra.Command) {
 	cmd.Flags().IntVar(&flags.count, "count", 10, "keep at least this many newest backups")
 	cmd.Flags().StringSliceVar(&flags.exclude, "exclude", nil, "path patterns to leave out of backups")
 	cmd.Flags().BoolVar(&flags.protect, "protect", false, "protect backups this policy creates")
-	cmd.Flags().StringVar(&flags.scope, "scope", "", "scope the policy applies to, or . for the workspace")
+	cmd.Flags().StringVar(&flags.scope, "scope", "", "application, group, or workspace the policy applies to, or . for the whole workspace")
 	cmd.Flags().StringVar(&flags.instance, "instance", "", "one instance the policy applies to")
 }
 
@@ -1243,7 +1243,7 @@ func (cli *console) backupExemptionRemove() *cobra.Command {
 }
 
 func (cli *console) backupBatchesGroup() *cobra.Command {
-	return group("batch", "Back up or restore many instances with fixed targets.",
+	return group("batch", "Back up or restore many instances with a fixed selection.",
 		cli.backupBatchCreate(client.BackupBatchCreateActionBackup),
 		cli.backupBatchCreate(client.BackupBatchCreateActionRestore),
 		cli.backupBatchList(), cli.backupBatchShow(), cli.backupBatchRetry(),
@@ -1319,8 +1319,8 @@ func (cli *console) backupBatchCreate(action client.BackupBatchCreateAction) *co
 		return api.CreateBackupBatch(ctx, space, body)
 	})
 
-	create.Flags().StringVar(&scope, "scope", "", "also target every instance in this scope")
-	create.Flags().BoolVar(&allOrNothing, "all-or-nothing", false, "refuse the whole batch if any target fails preflight")
+	create.Flags().StringVar(&scope, "scope", "", "also include every instance in this application, group, or workspace")
+	create.Flags().BoolVar(&allOrNothing, "all-or-nothing", false, "refuse the whole batch if any instance fails preflight")
 
 	if action == client.BackupBatchCreateActionRestore {
 		create.Flags().StringVar(&backup, "backup", "", "the backup to restore")

@@ -218,7 +218,7 @@ func (agent *Agent) synchronise(ctx context.Context) bool {
 
 func (agent *Agent) complain(ctx context.Context, err error) {
 	if ctx.Err() == nil {
-		agent.logger.Warn("Synchronising with the control plane failed and will be retried.", "error", err)
+		agent.logger.Warn("Synchronising with the Runtime server failed and will be retried.", "error", err)
 	}
 }
 
@@ -294,7 +294,7 @@ func (agent *Agent) testify(ctx context.Context) (bool, error) {
 	}
 
 	if !progress {
-		return false, fmt.Errorf("%w: the control plane acknowledged none of it", errStalled)
+		return false, fmt.Errorf("%w: the Runtime server acknowledged none of it", errStalled)
 	}
 
 	return true, nil

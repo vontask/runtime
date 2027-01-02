@@ -340,7 +340,7 @@ func (cli *console) memberList() *cobra.Command {
 		})
 
 	cmd.Flags().BoolVar(&home, "home", false, "only what lives in the group and uses its settings")
-	cmd.Flags().BoolVar(&included, "included", false, "only what is included and keeps the settings of its own home")
+	cmd.Flags().BoolVar(&included, "included", false, "only what the group also contains and what keeps the settings where it lives")
 	cmd.Flags().StringVar(&search, "search", "", "only members whose name has this")
 
 	return cmd

@@ -417,7 +417,7 @@ func checkSuperseded(ctx context.Context, tx pgx.Tx, restore *restoreRow) error 
 	if superseded {
 		return fault.Conflict(
 			"restore_superseded",
-			"A later restore, takeover, installation, or upgrade has changed the same data, so the undo would be wrong.",
+			"A later restore, reuse of the data by a new instance, installation, or upgrade has changed the same data, so the undo would be wrong.",
 		)
 	}
 

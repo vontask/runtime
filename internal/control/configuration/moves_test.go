@@ -122,7 +122,7 @@ func TestAMoveIsARevision(t *testing.T) {
 
 	if found.Move == nil || found.Move.ScopeID != f.app || *found.Move.FormerParentID != f.left ||
 		*found.Move.ParentID != f.right || found.ChangeCount != 0 || found.DraftID != nil ||
-		found.Author.Name == "" || found.Message != "Change the home of app" {
+		found.Author.Name == "" || found.Message != "Move app" {
 		t.Fatalf("got %+v", found)
 	}
 

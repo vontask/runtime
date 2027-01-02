@@ -334,7 +334,7 @@ func cover(
 		picked, complete := choose(body.Members.ApplicationIds, body.Members.InstanceIds).pick(members)
 
 		if !complete {
-			return nil, fault.Conflict("members_changed", "A chosen member is not included in this group. Read it again.")
+			return nil, fault.Conflict("members_changed", "A chosen member is not also in this group. Read it again.")
 		}
 
 		members = picked
@@ -619,7 +619,7 @@ func Award(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, grant generated.
 	).Scan(&grant.CreatedAt)
 
 	if database.Constraint(err) == "grants_unique" {
-		return generated.Grant{}, fault.Conflict("grant_exists", "This grant already exists.")
+		return generated.Grant{}, fault.Conflict("grant_exists", "This access already exists.")
 	}
 
 	if err != nil {
@@ -763,7 +763,7 @@ func (handler *Handler) removeGrant(
 
 func mappedGrant() error {
 	return fault.Conflict(
-		"grant_mapped", "This grant comes from an identity provider's group. Delete the group mapping instead.",
+		"grant_mapped", "This access comes from an identity provider's group. Delete the group mapping instead.",
 	)
 }
 

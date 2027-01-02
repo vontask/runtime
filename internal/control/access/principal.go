@@ -62,7 +62,7 @@ var System = Principal{Kind: KindSystem, Name: "Runtime"}
 
 // Loop is the principal of deployments that apply published configuration. It holds no grants and fails every
 // permission check. Its only authority is the policy that the fleet reads again in each transaction it acts in.
-var Loop = Principal{Kind: KindSystem, Name: "Runtime Loop"}
+var Loop = Principal{Kind: KindSystem, Name: "Live changes"}
 
 // Unknown is the principal of an action nobody can be identified for. Never guess an author instead.
 var Unknown = Principal{Kind: KindUnknown, Name: "Unknown"}

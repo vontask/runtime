@@ -146,7 +146,7 @@ func (cli *console) templates() *cobra.Command {
 			return api.GetTemplateVersion(ctx, space, found, chosen)
 		})
 
-	usages := listed(cli, "uses <template>", "List the scopes that pin a template, with the version.", 1, templateUses,
+	usages := listed(cli, "uses <template>", "List the applications, groups, and workspaces that pin a template, with the version.", 1, templateUses,
 		func(ctx context.Context, arguments []string) (pager, error) {
 			api, space, found, err := named(ctx, arguments[0])
 
@@ -242,7 +242,7 @@ func (cli *console) templates() *cobra.Command {
 	for _, cmd := range []*cobra.Command{
 		list, get, history, version, usages, update, archive, restore, add, create, convert,
 	} {
-		cmd.Flags().StringVar(&scope, "scope", "", "scope that holds the template")
+		cmd.Flags().StringVar(&scope, "scope", "", "application, group, or workspace that holds the template")
 	}
 
 	return group("template", "Describe applications once and reuse them.",

@@ -180,7 +180,7 @@ func (handler *Handler) Run(ctx context.Context) {
 		case <-poll.C:
 		case <-review.C:
 			if err := handler.ReviewConditions(ctx); err != nil && ctx.Err() == nil {
-				handler.logger.WarnContext(ctx, "Problems of Loop could not be reviewed.", "error", err)
+				handler.logger.WarnContext(ctx, "Live change issues could not be reviewed.", "error", err)
 			}
 		case <-prune.C:
 			if err := handler.PruneChanges(ctx); err != nil && ctx.Err() == nil {

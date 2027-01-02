@@ -34,11 +34,11 @@ func (task *errand) qualify(workload release.Workload) error {
 	// Whatever runs the application would otherwise start it without its files.
 	if (workload.Install != nil || workload.Upgrade != nil) &&
 		!hasCapability(task.provider, protocol.CapabilityProcedures) {
-		return fail(codeUnsupported, fmt.Errorf("%w: this provider runs no procedures", ErrUnsupported))
+		return fail(codeUnsupported, fmt.Errorf("%w: what the instance runs with runs no procedures", ErrUnsupported))
 	}
 
 	if len(workload.Settings) > 0 && !hasCapability(task.provider, protocol.CapabilitySettings) {
-		return fail(codeUnsupported, fmt.Errorf("%w: this provider changes no settings", ErrUnsupported))
+		return fail(codeUnsupported, fmt.Errorf("%w: what the instance runs with changes no settings", ErrUnsupported))
 	}
 
 	if !task.controlled() {
@@ -76,7 +76,7 @@ func (task *errand) provision() error {
 		return nil
 	}
 
-	task.journey.record("provision", "Waiting until the instance exists at its provider.")
+	task.journey.record("provision", "Waiting until the instance has been created.")
 
 	ports, err := supplier.Provision(task.soft, task.item.id, task.operation.Name, source.Manifest)
 

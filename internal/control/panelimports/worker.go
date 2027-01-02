@@ -450,7 +450,7 @@ func (handler *Handler) importNodes(
 		record(itemSpec{
 			Kind: generated.PanelImportItemKindNode, SourceID: sourceID, SourceName: node.Name, Action: action,
 			Status: status, TargetKind: "label",
-			Message: "Nodes become target labels and allocation ports; enrol a machine separately.",
+			Message: "Nodes become target labels and allocation ports; add a machine separately.",
 			Details: details,
 		})
 
@@ -806,7 +806,7 @@ func (handler *Handler) importServer(
 			record(itemSpec{
 				Kind: generated.PanelImportItemKindTarget, SourceID: appSource, SourceName: server.Name,
 				Action: generated.PanelImportItemActionUpdate, Status: generated.PanelImportItemStatusFailed,
-				TargetKind: "target", Message: "The target could not be configured: " + faultMessage(err),
+				TargetKind: "target", Message: "The deployment target could not be configured: " + faultMessage(err),
 			})
 
 			return true
@@ -920,7 +920,7 @@ func (handler *Handler) importServer(
 		Action:     serverAction(targetMapped, unchanged, targetID != nil),
 		Status:     serverStatus(unchanged, found.DryRun, targetID != nil),
 		TargetKind: "target", TargetID: targetID,
-		Message: itemMessage(serverStatus(unchanged, found.DryRun, targetID != nil), "The target uses the server's node and allocation labels."),
+		Message: itemMessage(serverStatus(unchanged, found.DryRun, targetID != nil), "The deployment target uses the server's node and allocation labels."),
 		Details: map[string]any{
 			"provider": found.Provider, "replicas": 1, "environmentId": found.Environment, "labels": targetLabels,
 			"memoryMiB": server.Memory, "swapMiB": server.Swap, "cpuPercent": server.CPULimit, "diskMiB": server.Disk,
@@ -1557,7 +1557,7 @@ func (handler *Handler) importPermissions(
 		record(itemSpec{
 			Kind: generated.PanelImportItemKindPermission, SourceID: appSource + ":owner", SourceName: "Panel owner",
 			Action: generated.PanelImportItemActionUnsupported, Status: generated.PanelImportItemStatusUnsupported,
-			TargetKind: "grant", Message: "The panel owner could not be read, so no grant was matched.",
+			TargetKind: "grant", Message: "The panel owner could not be read, so no access entry was matched.",
 		})
 	} else {
 		handler.importPermission(ctx, found, appSource+":owner:"+strconv.Itoa(server.UserID), owner.Email, "operator",
@@ -1620,7 +1620,7 @@ func (handler *Handler) importPermission(
 		record(itemSpec{
 			Kind: generated.PanelImportItemKindPermission, SourceID: sourceID, SourceName: email,
 			Action: generated.PanelImportItemActionUnsupported, Status: generated.PanelImportItemStatusUnsupported,
-			TargetKind: "grant", Message: "No Runtime member has this email address; invite the person and grant access by hand.",
+			TargetKind: "grant", Message: "No Runtime member has this email address; invite the person and give them access by hand.",
 			Details: map[string]any{"email": email, "role": role},
 		})
 
@@ -1659,7 +1659,7 @@ func (handler *Handler) importPermission(
 			record(itemSpec{
 				Kind: generated.PanelImportItemKindPermission, SourceID: sourceID, SourceName: email,
 				Action: action, Status: generated.PanelImportItemStatusFailed, TargetKind: "grant",
-				Message: "The application is missing, so the grant could not be added.", Details: details,
+				Message: "The application is missing, so the access could not be added.", Details: details,
 			})
 
 			return
@@ -1692,7 +1692,7 @@ func (handler *Handler) importPermission(
 			record(itemSpec{
 				Kind: generated.PanelImportItemKindPermission, SourceID: sourceID, SourceName: email,
 				Action: action, Status: generated.PanelImportItemStatusFailed, TargetKind: "grant",
-				Message: "The grant could not be added: " + faultMessage(err), Details: details,
+				Message: "The access could not be added: " + faultMessage(err), Details: details,
 			})
 
 			return
@@ -1747,7 +1747,7 @@ func (handler *Handler) recordUnsupported(
 			SourceName: database.Name,
 			Action:     generated.PanelImportItemActionUnsupported, Status: generated.PanelImportItemStatusUnsupported,
 			TargetKind: "datastore",
-			Message:    "Panel databases are not imported. Register a datastore and bind its outputs instead.",
+			Message:    "Panel databases are not imported. Register a database and bind its outputs instead.",
 			Details:    map[string]any{"name": database.Name},
 		})
 	}

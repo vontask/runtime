@@ -169,7 +169,7 @@ func TestBurstBecomesOneLiveDeployment(t *testing.T) {
 	}
 	group.Wait()
 	made := stage.deployments(t)
-	if len(made) != 2 || !made[0].Live || made[1].Live || made[0].Author.Name != "Runtime Loop" ||
+	if len(made) != 2 || !made[0].Live || made[1].Live || made[0].Author.Name != "Live changes" ||
 		made[0].Author.Kind != "system" {
 		t.Fatalf("unexpected deployments %+v", made)
 	}

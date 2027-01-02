@@ -311,7 +311,7 @@ func createOperation(
 
 	if digest(found.items) != body.Digest {
 		return uuid.Nil, fault.Conflict(
-			"targets_changed", "The chosen instances have changed. Read the targets again and confirm them.",
+			"targets_changed", "The chosen instances have changed. Read the selection again and confirm it.",
 		)
 	}
 
@@ -412,7 +412,7 @@ func repeatOperation(
 	}
 
 	if previous.FinishedAt == nil {
-		return uuid.Nil, fault.Conflict("bulk_active", "Wait until the bulk operation has ended, or cancel it first.")
+		return uuid.Nil, fault.Conflict("bulk_active", "Wait until the bulk action has ended, or cancel it first.")
 	}
 
 	found := targets{summary: previous.Selection, incomplete: previous.Incomplete}
@@ -603,7 +603,7 @@ func lockOperation(
 	}
 
 	if len(found) == 0 {
-		return generated.BulkOperation{}, fault.Missing("bulk operation")
+		return generated.BulkOperation{}, fault.Missing("bulk action")
 	}
 
 	return found[0], nil
@@ -677,7 +677,7 @@ func (handler *Handler) respondOperation(
 	found, err := readOperations(ctx, handler.pool, workspace, "b.id = $4", id)
 
 	if err == nil && len(found) == 0 {
-		err = fault.Missing("bulk operation")
+		err = fault.Missing("bulk action")
 	}
 
 	if err == nil {
@@ -770,7 +770,7 @@ func (handler *Handler) ListBulkResults(
 	found, err := readOperations(ctx, handler.pool, workspace, "b.id = $4", id)
 
 	if err == nil && len(found) == 0 {
-		err = fault.Missing("bulk operation")
+		err = fault.Missing("bulk action")
 	}
 
 	if err != nil {
@@ -913,7 +913,7 @@ func (handler *Handler) control(
 		}
 
 		if current.FinishedAt != nil || current.State == generated.BulkCancelled {
-			return fault.Conflict("bulk_ended", "The bulk operation has ended.")
+			return fault.Conflict("bulk_ended", "The bulk action has ended.")
 		}
 
 		if expected != "" && current.State != expected {

@@ -84,7 +84,7 @@ var gauges = []counted{
 	},
 	{
 		name: "runtime_live_targets",
-		help: "Targets to which published configuration is applied by itself, by state.", label: "state",
+		help: "Deployment targets to which published configuration is applied by itself, by state.", label: "state",
 		values: []string{"current", "applying", "waiting", "paused", "blocked"},
 		query:  "SELECT state, count(*) FROM live_applications GROUP BY 1",
 	},
@@ -124,7 +124,7 @@ var gauges = []counted{
 			('observed', 'pending', 'held', 'conflict', 'proposed', 'withheld', 'suppressed') GROUP BY 1`,
 	},
 	{
-		name: "runtime_loop_targets", help: "Applications in an environment that Loop cannot handle, by state.",
+		name: "runtime_loop_targets", help: "Applications in an environment that live changes cannot handle, by state.",
 		label: "state", values: []string{"suspended", "failing"},
 		query: `SELECT CASE WHEN suspended_at IS NOT NULL THEN 'suspended' ELSE 'failing' END, count(*)
 			FROM loop_targets WHERE suspended_at IS NOT NULL OR attempts > 0 GROUP BY 1`,

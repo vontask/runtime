@@ -139,7 +139,7 @@ func (handler *Handler) CreateDatastoreBinding(
 		}
 
 		if current.ArchivedAt != nil {
-			return fault.Conflict("datastore_archived", "Restore the datastore before binding it.")
+			return fault.Conflict("datastore_archived", "Restore the database before binding it.")
 		}
 
 		if err := requireBindingAccess(ctx, tx, space, datastoreID, body.ScopeID, body.EnvironmentID); err != nil {
@@ -178,7 +178,7 @@ func (handler *Handler) CreateDatastoreBinding(
 
 		if err != nil {
 			if strings.Contains(err.Error(), "datastore_bindings") && strings.Contains(err.Error(), "duplicate key") {
-				return fault.Conflict("binding_exists", "This scope already has a binding for this datastore and environment.")
+				return fault.Conflict("binding_exists", "This application, group, or workspace already has a binding for this database and environment.")
 			}
 
 			return fmt.Errorf("insert datastore binding: %w", err)
@@ -239,7 +239,7 @@ func (handler *Handler) UpdateDatastoreBinding(
 		}
 
 		if current.ArchivedAt != nil {
-			return fault.Conflict("datastore_archived", "Restore the datastore before changing its bindings.")
+			return fault.Conflict("datastore_archived", "Restore the database before changing its bindings.")
 		}
 
 		var scope uuid.UUID
@@ -421,7 +421,7 @@ func requireBindingAccess(
 	environment *uuid.UUID,
 ) error {
 	if scope == uuid.Nil {
-		return fault.Invalid("Give the scope that receives the binding.")
+		return fault.Invalid("Give the application, group, or workspace that receives the binding.")
 	}
 
 	if err := access.Require(ctx, source, access.Request{
@@ -444,7 +444,7 @@ func requireBindingAccess(
 	}
 
 	if !available {
-		return fault.Forbidden("This datastore is not available to that scope.")
+		return fault.Forbidden("This database is not available to that application, group, or workspace.")
 	}
 
 	return nil
@@ -501,7 +501,7 @@ func buildItems(
 			workspace, datastoreID, put.Output).Scan(&secretFlag, &value, &secretID, &version)
 
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fault.Invalid("The datastore has no output called " + put.Output + ".")
+			return nil, fault.Invalid("The database has no output called " + put.Output + ".")
 		}
 
 		if err != nil {

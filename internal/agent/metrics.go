@@ -55,7 +55,7 @@ func (tally *tally) mark(provider string, available bool) {
 
 var (
 	describeConnected = prometheus.NewDesc(
-		"runtime_agent_connected", "Whether the control plane answers this agent.", nil, nil,
+		"runtime_agent_connected", "Whether the Runtime server answers this agent.", nil, nil,
 	)
 
 	describeOperations = prometheus.NewDesc(
@@ -63,15 +63,15 @@ var (
 	)
 
 	describeInstances = prometheus.NewDesc(
-		"runtime_agent_instances", "Instances on this agent by the state last observed.", []string{"state"}, nil,
+		"runtime_agent_instances", "Instances on this agent by their last reported state.", []string{"state"}, nil,
 	)
 
 	describeProvider = prometheus.NewDesc(
-		"runtime_agent_provider_available", "Whether the provider answered the latest report.", []string{"provider"}, nil,
+		"runtime_agent_provider_available", "Whether what the instance runs with answered the latest report.", []string{"provider"}, nil,
 	)
 
 	describePolicy = prometheus.NewDesc(
-		"runtime_agent_policy_age_seconds", "Time since the control plane last confirmed the policy bundle.", nil, nil,
+		"runtime_agent_policy_age_seconds", "Time since the Runtime server last confirmed the policy bundle.", nil, nil,
 	)
 
 	describeChanges = prometheus.NewDesc(

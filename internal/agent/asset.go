@@ -111,7 +111,7 @@ func (client *Client) open(
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 
 	if err != nil {
-		return nil, errors.New("the control plane supplied an invalid asset address")
+		return nil, errors.New("the Runtime server supplied an invalid asset address")
 	}
 
 	if offset > 0 {

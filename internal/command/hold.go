@@ -44,7 +44,7 @@ func (cli *console) holds() *cobra.Command {
 	var scope, instance string
 	var active bool
 
-	list := listed(cli, "list", "List administrative holds, newest first.", 0, holds,
+	list := listed(cli, "list", "List holds, newest first.", 0, holds,
 		func(ctx context.Context, _ []string) (pager, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -86,15 +86,15 @@ func (cli *console) holds() *cobra.Command {
 			}, nil
 		})
 
-	list.Flags().StringVar(&scope, "scope", "", "only holds on this scope")
+	list.Flags().StringVar(&scope, "scope", "", "only holds on this application, group, or workspace")
 	list.Flags().StringVar(&instance, "instance", "", "only holds on this instance")
 	list.Flags().BoolVar(&active, "active", false, "only active holds")
 
 	var applyScope, applyInstance, reason, expiresAt string
 
-	apply := leaf("apply", "Apply a hold to a scope or one instance.", 0, func(ctx context.Context, _ []string) error {
+	apply := leaf("apply", "Apply a hold to an application, group, or workspace, or to one instance.", 0, func(ctx context.Context, _ []string) error {
 		if (applyScope == "") == (applyInstance == "") {
-			return usage("Choose a scope with --scope or one instance with --instance.")
+			return usage("Choose an application, group, or workspace with --scope, or one instance with --instance.")
 		}
 
 		if strings.TrimSpace(reason) == "" {
@@ -146,7 +146,7 @@ func (cli *console) holds() *cobra.Command {
 		return show(cli, holds, item)
 	})
 
-	apply.Flags().StringVar(&applyScope, "scope", "", "scope to hold: the workspace root \".\", a group, or an application")
+	apply.Flags().StringVar(&applyScope, "scope", "", "application or group to hold, or \".\" for the whole workspace")
 	apply.Flags().StringVar(&applyInstance, "instance", "", "one instance to hold, by name or ID")
 	apply.Flags().StringVar(&reason, "reason", "", "why the hold is applied")
 	apply.Flags().StringVar(&expiresAt, "expires-at", "", "when the hold ends on its own, as RFC 3339")
@@ -155,7 +155,7 @@ func (cli *console) holds() *cobra.Command {
 
 	var releaseCommand *cobra.Command
 
-	releaseCommand = shown(cli, "release <hold-id>", "Release an administrative hold.", 1, holds,
+	releaseCommand = shown(cli, "release <hold-id>", "Release a hold.", 1, holds,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			found, err := identifier(arguments[0])
 
@@ -176,5 +176,5 @@ func (cli *console) holds() *cobra.Command {
 
 	releaseCommand.Flags().StringVar(&releaseReason, "reason", "", "why the hold is released")
 
-	return group("hold", "Apply and release administrative holds on scopes and instances.", list, apply, releaseCommand)
+	return group("hold", "Apply and release holds on applications, groups, workspaces, and instances.", list, apply, releaseCommand)
 }

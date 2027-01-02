@@ -48,7 +48,7 @@ Vontask Runtime writes this branch. It is a one-way copy of the published config
 when the installation itself is lost. Runtime never reads configuration back from here, so a change made in this
 repository has no effect there and stops the mirror until somebody has looked at it.
 
-- Each published revision is one commit, and ` + "`git log`" + ` on a directory shows the history of a scope.
+- Each published revision is one commit, and ` + "`git log`" + ` on a directory shows the history of an application, group, or workspace.
 - ` + "`scopes/`" + ` holds groups and applications as they are nested. ` + "`general/`" + ` applies to every environment.
 - Secrets appear by name and version only, and assets by digest. Their content is not here.
 - An entry with ` + "`withheld`" + ` in ` + "`entries.json`" + ` holds a credential, so its content is left out.

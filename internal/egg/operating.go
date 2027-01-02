@@ -268,11 +268,11 @@ func unchangedFormat(format string) string {
 	case "":
 		return "The Egg names no parser for this file, so Runtime does not know how to change it."
 	case "file":
-		return "The Egg changes this file by replacing text fragments, which Runtime has no semantic patch for, and " +
+		return "The Egg changes this file by replacing text fragments, which Runtime cannot override semantically, and " +
 			"the Egg does not contain the whole file, so it cannot become a managed file either. Add a template file " +
-			"or patch when you know its complete content."
+			"or an override when you know its complete content."
 	default:
-		return "Runtime changes only YAML, JSON, TOML, and properties files and has no semantic patch for " +
+		return "Runtime changes only YAML, JSON, TOML, and properties files and cannot override files of " +
 			"the type " + strconv.Quote(clip(format, 80)) + ". The Egg gives no whole file content, so the file is " +
 			"left alone."
 	}

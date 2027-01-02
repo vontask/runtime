@@ -16,7 +16,7 @@ type searchInput struct {
 	Outcome   string `json:"outcome,omitempty" jsonschema:"succeeded, denied, or failed"`
 	Principal string `json:"principal,omitempty" jsonschema:"ID of who acted"`
 	Resource  string `json:"resource,omitempty" jsonschema:"ID of what was acted on"`
-	Scope     string `json:"scope,omitempty" jsonschema:"scope path or ID"`
+	Scope     string `json:"scope,omitempty" jsonschema:"application, group, or workspace path or ID"`
 	Group     string `json:"group,omitempty" jsonschema:"group path or ID, for everything that concerns it or a member"`
 	Instance  string `json:"instance,omitempty" jsonschema:"instance ID, for it and its operations"`
 	From      string `json:"from,omitempty" jsonschema:"earliest time, RFC 3339"`

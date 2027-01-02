@@ -18,7 +18,7 @@ var quotaResources = []string{
 }
 
 const quotaApproval = "Where an administration policy asks for approval, this fails with approval_required. " +
-	"Propose the change with runtime proposal request -f - --reason <reason>, and publish the proposal once it is " +
+	"Open a change request with runtime proposal request -f - --reason <reason>, and publish the change request once it is " +
 	"approved. The request looks like this:"
 
 var quotas = view[client.Quota]{
@@ -105,7 +105,7 @@ func (cli *console) quotas() *cobra.Command {
 			}, nil
 		})
 
-	list.Flags().StringVar(&listScope, "scope", "", "only quotas at this scope")
+	list.Flags().StringVar(&listScope, "scope", "", "only quotas at this application, group, or workspace")
 	list.Flags().StringVar(&listKind, "principal-kind", "", "only quotas for this principal kind: user or token")
 	list.Flags().StringVar(&listID, "principal-id", "", "only quotas for this user or token ID")
 	list.Flags().StringVar(&listResource, "resource", "", "only quotas for this resource")
@@ -173,7 +173,7 @@ func (cli *console) quotas() *cobra.Command {
 			return show(cli, quotas, item)
 		})
 
-	set.Flags().StringVar(&setScope, "scope", "", "scope to hold the quota: the workspace root \".\", a group, or an application")
+	set.Flags().StringVar(&setScope, "scope", "", "application or group to hold the quota, or \".\" for the whole workspace")
 	set.Flags().StringVar(&setResource, "resource", "", "resource to limit: "+joinQuotaResources())
 	set.Flags().Int64Var(&setLimit, "limit", 0, "limit, in the resource's unit")
 	set.Flags().StringVar(&setKind, "principal-kind", "", "limit only this principal kind: user or token")
@@ -311,13 +311,13 @@ func (cli *console) quotas() *cobra.Command {
 			}
 
 			if len(rows) == 0 {
-				cli.note("No quotas apply at this scope.")
+				cli.note("No quotas apply at this application, group, or workspace.")
 			}
 
 			return cli.table(cli.streams.Output, titles, rows)
 		})
 
-	preview.Flags().StringVar(&previewScope, "scope", "", "scope to preview (default the workspace root)")
+	preview.Flags().StringVar(&previewScope, "scope", "", "application, group, or workspace to preview (default the whole workspace)")
 	preview.Flags().StringVar(&previewKind, "principal-kind", "", "preview this principal kind: user or token")
 	preview.Flags().StringVar(&previewID, "principal-id", "", "preview this user or token ID")
 

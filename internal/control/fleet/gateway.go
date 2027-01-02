@@ -369,7 +369,7 @@ func (handler *Handler) enrolAgent(ctx context.Context, body protocol.Enrolment)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !usable) {
 			return fault.New(
 				http.StatusUnauthorized, "enrolment_invalid",
-				"The enrolment token is unknown, used, revoked, or expired.",
+				"The setup token is unknown, used, revoked, or expired.",
 			)
 		}
 
@@ -399,7 +399,7 @@ func (handler *Handler) enrolAgent(ctx context.Context, body protocol.Enrolment)
 		}
 
 		if tag.RowsAffected() == 0 {
-			return fault.Conflict("credential_used", "The credential belongs to an agent that has already enrolled.")
+			return fault.Conflict("credential_used", "The credential belongs to a machine that has already been added.")
 		}
 
 		if err := runStatement(ctx, tx, "use enrolment", use, enrolment, now, id); err != nil {

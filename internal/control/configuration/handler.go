@@ -122,7 +122,7 @@ func RequireApplication(
 	}
 
 	if !application {
-		return fault.Unprocessable("not_an_application", "This scope is not an application.")
+		return fault.Unprocessable("not_an_application", "This is not an application.")
 	}
 
 	return nil

@@ -143,7 +143,7 @@ func governGroup(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UU
 
 	switch scope.Kind {
 	case generated.ScopeKindRoot:
-		return viewer, fault.Unprocessable("root_scope", "The root already contains the whole workspace.")
+		return viewer, fault.Unprocessable("root_scope", "The workspace already contains everything.")
 	case generated.ScopeKindApplication:
 		return viewer, requireGroup(scope)
 	}
@@ -452,7 +452,7 @@ func includeScopes(
 		}
 
 		if kind == generated.ScopeKindRoot {
-			return graph, fault.Unprocessable("root_scope", "The root is the whole workspace and cannot be included.")
+			return graph, fault.Unprocessable("root_scope", "The workspace cannot be included in a group.")
 		}
 
 		if len(member.Environments) > 0 {

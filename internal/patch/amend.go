@@ -57,7 +57,7 @@ func AmendPatch(format Format, inherited []byte, existing Patch, before []byte, 
 	wanted := merger.combine(former.tree(), present, latter.tree(), nil)
 
 	if len(merger.conflicts) > 0 {
-		return Patch{}, newError(CodeConflict, merger.conflicts[0].Path, "another layer decides this value")
+		return Patch{}, newError(CodeConflict, merger.conflicts[0].Path, "another entry in the configuration decides this value")
 	}
 
 	for range maxPasses {
@@ -79,7 +79,7 @@ func AmendPatch(format Format, inherited []byte, existing Patch, before []byte, 
 	amended := amender.patch()
 
 	if len(amended.Operations) > MaxOperations {
-		return Patch{}, newError(CodeSize, nil, "the patch has more than 10,000 operations")
+		return Patch{}, newError(CodeSize, nil, "the override has more than 10,000 operations")
 	}
 
 	result, err := ApplyPatch(format, inherited, amended)

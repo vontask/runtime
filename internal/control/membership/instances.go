@@ -247,7 +247,7 @@ func (handler *Handler) addInstanceGrant(
 	_, err = tx.Exec(ctx, insert, id, workspace, body.InstanceID, user, token, body.Role, body.RoleID)
 
 	if database.Constraint(err) == "instance_grants_unique" {
-		return none, held, fault.Conflict("grant_exists", "This grant already exists.")
+		return none, held, fault.Conflict("grant_exists", "This access already exists.")
 	}
 
 	if err != nil {

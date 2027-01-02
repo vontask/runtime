@@ -293,7 +293,7 @@ func New(settings Settings) (*Agent, error) {
 		name := provider.Name()
 
 		if _, exists := agent.providers[name]; exists {
-			return nil, fmt.Errorf("duplicate provider %q", name)
+			return nil, fmt.Errorf("duplicate option %q for what instances run with", name)
 		}
 
 		agent.providers[name] = provider
@@ -304,7 +304,7 @@ func New(settings Settings) (*Agent, error) {
 	}
 
 	if len(agent.providers) == 0 {
-		return nil, errors.New("at least one provider is required")
+		return nil, errors.New("at least one way to run instances is required")
 	}
 
 	return agent, nil
@@ -525,7 +525,7 @@ func (agent *Agent) enrol(ctx context.Context) error {
 
 	if stored.Identity.AgentID != "" {
 		if stored.Address != agent.client.address {
-			return fmt.Errorf("this data directory is enrolled with %s, not %s", stored.Address, agent.client.address)
+			return fmt.Errorf("this data directory is set up for %s, not %s", stored.Address, agent.client.address)
 		}
 
 		agent.adopt(stored)
@@ -534,7 +534,7 @@ func (agent *Agent) enrol(ctx context.Context) error {
 	}
 
 	if agent.settings.Token == "" {
-		return errors.New("an enrolment token is required because this agent has not enrolled")
+		return errors.New("a setup token is required because this machine has not been added yet")
 	}
 
 	token := release.HashContent([]byte(agent.settings.Token))
@@ -574,7 +574,7 @@ func (agent *Agent) enrol(ctx context.Context) error {
 
 			agent.adopt(stored)
 
-			agent.logger.Info("Enrolled.", "agent", identity.AgentID)
+			agent.logger.Info("Added this machine.", "agent", identity.AgentID)
 
 			return nil
 		}
@@ -586,7 +586,7 @@ func (agent *Agent) enrol(ctx context.Context) error {
 			return fmt.Errorf("enrol: %w", err)
 		}
 
-		agent.logger.Warn("Enrolment failed and will be retried.", "error", err)
+		agent.logger.Warn("Adding this machine failed and will be retried.", "error", err)
 
 		if !pause(ctx, agent.clock, delay.next()) {
 			return ctx.Err()
@@ -721,7 +721,7 @@ func (agent *Agent) flush(ctx context.Context) bool {
 		}
 
 		if err != nil {
-			logger.Warn("The control plane rejected a result.", "error", err)
+			logger.Warn("The Runtime server rejected a result.", "error", err)
 		}
 
 		if err := agent.outbox.Drop(item); err != nil {

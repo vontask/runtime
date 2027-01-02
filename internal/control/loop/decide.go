@@ -247,13 +247,13 @@ func checkDecision(change change, action generated.LoopDecisionAction, own bool)
 		change.State == generated.LoopSuperseded:
 		return "change_closed", "This change is already settled, or the file has newer content."
 	case change.State == generated.LoopProposed && (carried || !own):
-		return "in_proposal", "This change is part of an open proposal. Decide about the proposal."
+		return "in_proposal", "This change is part of an open change request. Decide about the change request."
 	case change.Form == generated.LoopFormWithheld && !physical:
 		return "content_withheld", "The content of this change never left the machine. Restore or keep it."
 	case change.Purged != nil && !physical:
 		return "content_expired", "The content of this change is no longer stored."
 	case change.Draft != nil && change.State != generated.LoopProposed && change.open():
-		return "loop_busy", "Loop is publishing this change at the moment. Try again."
+		return "loop_busy", "Runtime is publishing this change at the moment. Try again."
 	}
 
 	return "", ""
@@ -424,7 +424,7 @@ func (handler *Handler) awaitClaim(ctx context.Context, target target) (*claim, 
 
 		if time.Now().After(deadline) {
 			return nil, fault.Conflict(
-				"loop_busy", "Loop works on this application and environment at the moment. Try again.",
+				"loop_busy", "Runtime is working on this application and environment at the moment. Try again.",
 			)
 		}
 
@@ -696,7 +696,7 @@ func refuseSuspended(ctx context.Context, source database.Source, target target)
 	}
 
 	if suspended {
-		return fault.Conflict("loop_suspended", "Loop is suspended here. End the suspension first.")
+		return fault.Conflict("loop_suspended", "Live changes are suspended here. End the suspension first.")
 	}
 
 	return nil
@@ -932,7 +932,7 @@ func (handler *Handler) releaseTarget(ctx context.Context, target target, body g
 		}
 
 		if !suspended {
-			return fault.Conflict("not_suspended", "Loop is not suspended here.")
+			return fault.Conflict("not_suspended", "Live changes are not suspended here.")
 		}
 
 		reason := "once"

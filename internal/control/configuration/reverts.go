@@ -33,7 +33,7 @@ var skipReasons = map[string]string{
 	"enforcement":          "This entry is or was mandatory, so changing it needs the config.enforce permission.",
 	"environment_archived": "The environment of this entry is archived.",
 	"scope_archived":       "The application or group that holds this entry is archived or deleted.",
-	"invalid_selector":     "A scope that this entry selected is no longer beneath it.",
+	"invalid_selector":     "An application, group, or workspace that this entry selected is no longer beneath it.",
 	"secret_unavailable":   "The secret or version is not available to you here.",
 	"asset_unavailable":    "The content of this asset version was deleted, or is not available to you.",
 	"template_unavailable": "The template version is not available here.",
@@ -192,7 +192,7 @@ func admitRevert(
 
 	if revision.Move != nil {
 		return span{}, fault.Unprocessable(
-			"revision_moved", "This revision moved a scope and wrote no entries. Move the scope back instead.",
+			"revision_moved", "This revision moved an application or group and wrote no entries. Move it back instead.",
 		)
 	}
 

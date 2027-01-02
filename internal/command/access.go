@@ -120,7 +120,7 @@ func (cli *console) members() *cobra.Command {
 	add.Flags().BoolVar(&account, "create", false, "create the account, reading its password from standard input")
 	add.Flags().StringVar(&name, "name", "", "display name for a new account")
 
-	remove := removal("remove <member>", "Remove a member and their grants.", 1,
+	remove := removal("remove <member>", "Remove a member and their access.", 1,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -144,7 +144,7 @@ func (cli *console) grants() *cobra.Command {
 	var role, scope, env, member, token, included string
 	var covered choice
 
-	list := listed(cli, "list", "List grants.", 0, grants, func(ctx context.Context, _ []string) (pager, error) {
+	list := listed(cli, "list", "List access.", 0, grants, func(ctx context.Context, _ []string) (pager, error) {
 		api, space, err := cli.scoped(ctx)
 
 		if err != nil {
@@ -168,9 +168,9 @@ func (cli *console) grants() *cobra.Command {
 		}, nil
 	})
 
-	list.Flags().StringVar(&scope, "scope", "", "only grants held at exactly this scope")
+	list.Flags().StringVar(&scope, "scope", "", "only access held at exactly this application, group, or workspace")
 
-	create := shown(cli, "create", "Grant a role to a member or API token.", 0, grants,
+	create := shown(cli, "create", "Give a member or API token a role.", 0, grants,
 		func(ctx context.Context, _ []string) (*http.Response, error) {
 			if role == "" || scope == "" || (member == "") == (token == "") {
 				return nil, usage("--role, --scope, and one of --member or --api-token are required.")
@@ -225,8 +225,8 @@ func (cli *console) grants() *cobra.Command {
 		})
 
 	create.Flags().StringVar(&role, "role", "", "built-in role, or a custom role's name or ID")
-	create.Flags().StringVar(&scope, "scope", "", "scope the grant covers, \".\" for the whole workspace")
-	create.Flags().StringVar(&env, "env", "", "limit the grant to one environment")
+	create.Flags().StringVar(&scope, "scope", "", "application, group, or workspace the access covers, \".\" for the whole workspace")
+	create.Flags().StringVar(&env, "env", "", "limit the access to one environment")
 	create.Flags().StringVar(&member, "member", "", "member email or user ID")
 	create.Flags().StringVar(&token, "api-token", "", "API token name or ID, never its value")
 
@@ -235,11 +235,11 @@ func (cli *console) grants() *cobra.Command {
 	create.Flags().StringSliceVar(&covered.apps, "cover-app", nil,
 		"included application to cover now, while members not named wait, repeatable")
 	create.Flags().StringSliceVar(&covered.instances, "cover-instance", nil,
-		"included instance to cover now, while members not named wait, repeatable")
+		"instance the group also contains to cover now, while members not named wait, repeatable")
 
 	create.Example = "  runtime grant create --role operator --scope bukkit --member ada@example.com"
 
-	update := shown(cli, "update <grant>", "Change what a grant on a group does with included members.", 1, grants,
+	update := shown(cli, "update <grant>", "Change what access on a group does with included members.", 1, grants,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			if included == "" {
 				return nil, usage("--included is required.")
@@ -262,7 +262,7 @@ func (cli *console) grants() *cobra.Command {
 
 	update.Flags().StringVar(&included, "included", "", "none, approval, or automatic")
 
-	remove := removal("delete <grant>", "Delete a grant.", 1,
+	remove := removal("delete <grant>", "Delete an access entry.", 1,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			found, err := identifier(arguments[0])
 
@@ -279,7 +279,7 @@ func (cli *console) grants() *cobra.Command {
 			return api.DeleteGrant(ctx, space, found)
 		})
 
-	return group("grant", "Manage role grants.", list, create, update, remove)
+	return group("grant", "Manage access.", list, create, update, remove)
 }
 
 func (cli *console) tokens() *cobra.Command {

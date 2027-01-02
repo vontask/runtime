@@ -30,14 +30,14 @@ type reaction struct {
 func (choice *reaction) bind(cmd *cobra.Command) {
 	flags := cmd.Flags()
 
-	flags.StringVar(&choice.file, "loop", "", "file with loop settings as JSON or YAML, - for standard input")
+	flags.StringVar(&choice.file, "loop", "", "file with live change settings as JSON or YAML, - for standard input")
 	flags.StringVar(&choice.mode, "mode", "", "direct, proposal, observe, authoritative, or disabled")
 	flags.StringVar(&choice.drift, "drift", "", "tolerate, restore, or escalate a live change")
 	flags.IntVar(&choice.tolerance, "tolerance", 0, "minutes a tolerated change may stay, 0 for no limit")
 	flags.StringVar(&choice.follow, "follow-up", "", "restore or escalate once the tolerance ends")
 	flags.StringVar(&choice.destination, "destination", "", "publish for the environment or the whole application")
 	flags.StringVar(&choice.apply, "apply", "", "apply published changes to running instances: manual or live")
-	flags.StringVar(&choice.representation, "representation", "", "record changed keys as a patch, or the whole file")
+	flags.StringVar(&choice.representation, "representation", "", "record changed keys as an override, or the whole file")
 	flags.StringVar(&choice.credentials, "credentials", "", "protect credentials, or adopt them as secrets")
 	flags.BoolVar(&choice.assets, "assets", false, "handle changed binaries of managed assets as well")
 	flags.IntVar(&choice.settle, "settle", 0, "seconds a file must stay the same before it is read")
@@ -54,7 +54,7 @@ func (choice *reaction) bind(cmd *cobra.Command) {
 	flags.IntVar(&choice.grace, "noncompliance-after", 0, "minutes of noncompliance before the response")
 	flags.StringArrayVar(
 		&choice.discover, "discover", nil,
-		"list unmanaged files that match, or leave them out with a leading !, repeatable, the last match decides",
+		"list files outside the configuration that match, or leave them out with a leading !, repeatable, the last match decides",
 	)
 	flags.BoolVar(&choice.content, "discover-content", false, "collect the content of small text files as well")
 	flags.BoolVar(&choice.adopt, "discover-adopt", false, "import new matching files without a person")

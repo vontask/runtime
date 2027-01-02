@@ -454,7 +454,7 @@ func nameFrequent(
 			continue
 		}
 
-		message := "This file changes often, so Loop publishes its latest content only now and then."
+		message := "This file changes often, so Runtime publishes its latest content only now and then."
 
 		if len(keys) > 0 {
 			message += " Keys that change most: " + strings.Join(rankKeys(keys), ", ") + "."

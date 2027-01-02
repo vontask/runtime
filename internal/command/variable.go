@@ -97,7 +97,7 @@ func (cli *console) adjustment(verb, short string, target client.ConversionTarge
 
 	flags := cmd.Flags()
 
-	flags.StringVar(&input.scope, "scope", "", "scope that holds the variables, needed when they are given by name")
+	flags.StringVar(&input.scope, "scope", "", "application, group, or workspace that holds the variables, needed when they are given by name")
 	flags.StringVar(&input.env, "env", "", "choose the definitions for this environment")
 	flags.StringVar(&input.draft, "draft", "", "add the conversions to this open draft instead of publishing them")
 	flags.StringVarP(&input.message, "message", "m", "", "revision message")
@@ -265,7 +265,7 @@ func (cli *console) definitions(
 		if !ok {
 			return nil, &failure{
 				Code: "not_found", exit: exitMissing,
-				Message: fmt.Sprintf("The scope defines no variable named %q for %s.", name,
+				Message: fmt.Sprintf("No application, group, or workspace defines a variable named %q for %s.", name,
 					first(input.env, "every environment")),
 			}
 		}

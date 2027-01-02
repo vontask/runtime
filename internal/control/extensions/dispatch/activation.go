@@ -258,9 +258,9 @@ func (service *Service) reconcileAPICompatibility(ctx context.Context) {
 			AND coalesce(v.manifest->>'api', '') = $1`, extension.APIVersion)
 
 	if err != nil && ctx.Err() == nil {
-		service.logger.WarnContext(ctx, "Incompatible extension degradations could not be lifted.", "error", err)
+		service.logger.WarnContext(ctx, "Incompatible plugin degradations could not be lifted.", "error", err)
 	} else if lifted.RowsAffected() > 0 {
-		service.logger.InfoContext(ctx, "Lifted extension activations degraded by an incompatible API version.",
+		service.logger.InfoContext(ctx, "Lifted plugin activations degraded by an incompatible API version.",
 			"count", lifted.RowsAffected())
 	}
 
@@ -275,9 +275,9 @@ func (service *Service) reconcileAPICompatibility(ctx context.Context) {
 			AND coalesce(v.manifest->>'api', '') <> $1`, extension.APIVersion)
 
 	if err != nil && ctx.Err() == nil {
-		service.logger.WarnContext(ctx, "Incompatible extension activations could not be degraded.", "error", err)
+		service.logger.WarnContext(ctx, "Incompatible plugin activations could not be degraded.", "error", err)
 	} else if degraded.RowsAffected() > 0 {
-		service.logger.InfoContext(ctx, "Degraded extension activations for an incompatible API version.",
+		service.logger.InfoContext(ctx, "Degraded plugin activations for an incompatible API version.",
 			"count", degraded.RowsAffected())
 	}
 }
@@ -294,7 +294,7 @@ func degradedError(act activation) error {
 			retry = wait
 		}
 
-		reason = "The plugin backend is degraded. Try again later or retry it from the extension settings."
+		reason = "The plugin backend is degraded. Try again later or retry it from the plugin settings."
 	}
 
 	failure := fault.New(http.StatusServiceUnavailable, "extension_degraded", reason)
@@ -489,7 +489,7 @@ func (service *Service) recordFailure(ctx context.Context, act activation, kind,
 		WHERE id = $1 AND state IN ('active', 'update_pending')`,
 		act.ID, cooldown.Seconds(), reason)
 	if err != nil {
-		service.logger.WarnContext(ctx, "Extension circuit could not open.", "activation", act.ID, "error", err)
+		service.logger.WarnContext(ctx, "Plugin circuit could not open.", "activation", act.ID, "error", err)
 	}
 }
 

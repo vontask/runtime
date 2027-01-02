@@ -120,7 +120,7 @@ func (handler *Handler) CreateDatastoreOperation(
 		}
 
 		if current.ArchivedAt != nil {
-			return fault.Conflict("datastore_archived", "Restore the datastore before it can do more work.")
+			return fault.Conflict("datastore_archived", "Restore the database before it can do more work.")
 		}
 
 		driver, found := handler.drivers.Find(current.Driver)
@@ -316,7 +316,7 @@ func readOperation(
 	found, err := pgx.CollectExactlyOneRow(rows, scanOperation)
 
 	if errors.Is(err, pgx.ErrNoRows) {
-		return generated.DatastoreOperation{}, fault.Missing("datastore operation")
+		return generated.DatastoreOperation{}, fault.Missing("database operation")
 	}
 
 	if err != nil {

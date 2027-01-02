@@ -46,11 +46,11 @@ func (handler *Handler) QueueRestore(
 	}
 
 	if found.agent == nil {
-		return uuid.Nil, fault.Conflict("instance_pending", "The instance has no agent yet.")
+		return uuid.Nil, fault.Conflict("instance_pending", "The instance has not been placed on a machine yet.")
 	}
 
 	if found.severed {
-		return uuid.Nil, fault.Conflict("agent_revoked", "The instance's agent was revoked, so nothing can reach it.")
+		return uuid.Nil, fault.Conflict("agent_revoked", "The machine's agent was revoked, so nothing can reach it.")
 	}
 
 	if _, err := lockTarget(ctx, tx, found.target, false); err != nil {

@@ -458,7 +458,7 @@ func (cli *console) extensionThemes() *cobra.Command {
 }
 
 func (cli *console) extensionState() (*cobra.Command, *cobra.Command, *cobra.Command) {
-	status := shown(cli, "status", "Show whether extensions are enabled and which theme is active.", 0,
+	status := shown(cli, "status", "Show whether plugins and themes are enabled and which theme is active.", 0,
 		extensionStateView,
 		func(ctx context.Context, _ []string) (*http.Response, error) {
 			api, err := cli.connect()
@@ -494,6 +494,6 @@ func (cli *console) extensionState() (*cobra.Command, *cobra.Command, *cobra.Com
 	}
 
 	return status,
-		change("enable", "Enable extensions for the installation.", true),
-		change("disable", "Disable extensions for the installation.", false)
+		change("enable", "Enable plugins and themes for the installation.", true),
+		change("disable", "Disable plugins and themes for the installation.", false)
 }

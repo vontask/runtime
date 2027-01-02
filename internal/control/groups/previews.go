@@ -187,7 +187,7 @@ func governMove(
 	}
 
 	if scope.Kind == generated.ScopeKindRoot {
-		return viewer, uuid.Nil, fault.Conflict("root_scope", "The root scope cannot be renamed or moved.")
+		return viewer, uuid.Nil, fault.Conflict("root_scope", "The workspace cannot be renamed or moved.")
 	}
 
 	target, err := findScope(ctx, tx, workspace, viewer, parent)
@@ -197,7 +197,7 @@ func governMove(
 	}
 
 	if target.Kind == generated.ScopeKindApplication {
-		return viewer, uuid.Nil, fault.Unprocessable("invalid_parent", "An application cannot contain other scopes.")
+		return viewer, uuid.Nil, fault.Unprocessable("invalid_parent", "An application cannot contain other groups or applications.")
 	}
 
 	var home uuid.UUID

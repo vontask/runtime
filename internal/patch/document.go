@@ -53,7 +53,7 @@ func DetectFormat(name string) (Format, error) {
 		return FormatProperties, nil
 	}
 
-	return "", &Error{Code: CodeFormat, Reason: "only YAML, JSON, TOML, and properties files can be patched"}
+	return "", &Error{Code: CodeFormat, Reason: "only YAML, JSON, TOML, and properties files can be overridden"}
 }
 
 // TrimMark removes a leading UTF-8 byte order mark. Call it only for structured text, never for binary content.

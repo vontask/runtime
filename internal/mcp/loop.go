@@ -19,7 +19,7 @@ type driftInput struct {
 	Limit     int      `json:"limit,omitempty" jsonschema:"page size, default 25, at most 100"`
 	Cursor    string   `json:"cursor,omitempty" jsonschema:"nextCursor of the previous page"`
 
-	Scope       string `json:"scope,omitempty" jsonschema:"scope path or ID to filter by, an application for events"`
+	Scope       string `json:"scope,omitempty" jsonschema:"application, group, or workspace path or ID to filter by; an application for events"`
 	Environment string `json:"environment,omitempty" jsonschema:"environment slug or ID to filter by"`
 }
 
@@ -39,15 +39,15 @@ type keepInput struct {
 	Reason      string   `json:"reason" jsonschema:"why, for the audit log"`
 	Secret      string   `json:"secret,omitempty" jsonschema:"for map: secret name or ID"`
 	Name        string   `json:"name,omitempty" jsonschema:"name of the new secret, or of the variable to map"`
-	Scope       string   `json:"scope,omitempty" jsonschema:"for adopt: the application or a scope above it that holds the secret"`
-	Environment string   `json:"environment,omitempty" jsonschema:"for adopt with scope: only this environment"`
+	Scope       string   `json:"scope,omitempty" jsonschema:"for adopt: the application or a group or workspace above it that holds the secret"`
+	Environment string   `json:"environment,omitempty" jsonschema:"for adopt with a scope: only this environment"`
 	Workspace   string   `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 }
 
 func (link *bridge) drift() {
 	register(link, "read_live_changes",
-		"List live edits of managed files and what Loop did with them, the state of Loop for each application, or its "+
-			"history. With a change ID, the view changes shows its patch, conflicts, and content, and the view "+
+		"List live edits of managed files and what Runtime did with them, the state of live changes for each application, or its "+
+			"history. With a change ID, the view changes shows its override, conflicts, and content, and the view "+
 			"credentials shows what can be decided about credentials that stayed on the machine. Their values are never shown.",
 		reads, choices[driftInput](map[string][]string{"view": {"changes", "credentials", "targets", "events"}}),
 		bounded(link, link.readChanges))
@@ -249,7 +249,7 @@ func (link *bridge) decideCredential(ctx context.Context, input keepInput) (repo
 
 	if input.Environment != "" {
 		if item.Place == nil {
-			return result, invalid("An environment needs a scope.")
+			return result, invalid("An environment needs an application or group.")
 		}
 
 		stage, err := link.environment(ctx, space, input.Environment)

@@ -86,7 +86,7 @@ func readReach(ctx context.Context, source database.Source, workspace, group uui
 	}
 
 	if kind != "group" {
-		return nil, fault.Invalid("Choose a group. For anything else, filter by its scope.")
+		return nil, fault.Invalid("Choose a group. For anything else, filter by its application, group, or workspace.")
 	}
 
 	found := &reach{home: &group}

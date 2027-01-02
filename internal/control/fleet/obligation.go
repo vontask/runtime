@@ -85,7 +85,7 @@ func (host *machine) enforces(name string, owed Obligation) *reason {
 	}
 
 	message := fmt.Sprintf(
-		"A loop policy asks for %s after prolonged noncompliance, which the %s provider cannot do without %s.",
+		"A live change policy asks for %s after prolonged noncompliance, which running with %s cannot do without %s.",
 		owed.Action, name, strings.Join(missing, ", "),
 	)
 

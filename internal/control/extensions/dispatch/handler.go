@@ -64,7 +64,7 @@ func (service *Service) CreateExtensionActivationRequest(
 	}
 
 	if !enabled {
-		httpapi.Fail(w, r, fault.New(http.StatusServiceUnavailable, "extension_disabled", "Extensions are disabled."))
+		httpapi.Fail(w, r, fault.New(http.StatusServiceUnavailable, "extension_disabled", "Plugins and themes are disabled."))
 
 		return
 	}

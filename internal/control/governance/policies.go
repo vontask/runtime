@@ -396,7 +396,7 @@ func (handler *Handler) addPolicy(
 
 	if created.instance != nil {
 		if created.kind != generated.PolicyLoop && created.kind != generated.PolicyProtected {
-			return generated.Policy{}, fault.Invalid("Only loop and protected policies can be limited to an instance.")
+			return generated.Policy{}, fault.Invalid("Only live change and protected policies can be limited to an instance.")
 		}
 
 		if !known {
@@ -414,7 +414,7 @@ func (handler *Handler) addPolicy(
 		created.path = *body.Path
 
 		if created.kind != generated.PolicyPublication && created.kind != generated.PolicyLoop {
-			return generated.Policy{}, fault.Invalid("Only a publication or loop policy can be limited to a path.")
+			return generated.Policy{}, fault.Invalid("Only a publication or live change policy can be limited to a path.")
 		}
 
 		if err := checkPattern(created.path); err != nil {
@@ -712,7 +712,7 @@ func checkSettings(
 	}
 
 	if kind != generated.PolicyLoop && body.Loop != nil {
-		return settings{}, fault.Invalid("Only a loop policy can have settings in loop.")
+		return settings{}, fault.Invalid("Only a live change policy can have live change settings.")
 	}
 
 	if kind != generated.PolicyDetection && body.Detection != nil {
@@ -732,7 +732,7 @@ func checkSettings(
 
 	if kind == generated.PolicyLoop {
 		if body.Loop == nil {
-			return settings{}, fault.Invalid("A loop policy needs its settings in loop.")
+			return settings{}, fault.Invalid("A live change policy needs its live change settings.")
 		}
 
 		completed, err := completeLoop(*body.Loop)

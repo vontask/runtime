@@ -235,7 +235,7 @@ func (cli *console) instances() *cobra.Command {
 
 	list.Flags().StringVar(&agent, "agent", "", "only instances on this agent")
 
-	get := shown(cli, "get <instance>", "Show an instance's desired and observed state.", 1, instances,
+	get := shown(cli, "get <instance>", "Show an instance's configured and running state.", 1, instances,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -550,7 +550,7 @@ func (cli *console) agents() *cobra.Command {
 	var name string
 	var revoked, cordon, uncordon bool
 
-	list := listed(cli, "list", "List agents.", 0, agents, func(ctx context.Context, _ []string) (pager, error) {
+	list := listed(cli, "list", "List machines.", 0, agents, func(ctx context.Context, _ []string) (pager, error) {
 		api, space, err := cli.scoped(ctx)
 
 		if err != nil {
@@ -562,7 +562,7 @@ func (cli *console) agents() *cobra.Command {
 		}, nil
 	})
 
-	list.Flags().BoolVar(&revoked, "revoked", false, "include revoked agents")
+	list.Flags().BoolVar(&revoked, "revoked", false, "include revoked machines")
 
 	// named resolves the agent argument shared by the commands that act on one agent.
 	named := func(ctx context.Context, reference string) (*client.Client, uuid.UUID, uuid.UUID, error) {
@@ -577,7 +577,7 @@ func (cli *console) agents() *cobra.Command {
 		return api, space, found, err
 	}
 
-	get := shown(cli, "get <agent>", "Show an agent.", 1, agents,
+	get := shown(cli, "get <agent>", "Show a machine.", 1, agents,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, found, err := named(ctx, arguments[0])
 
@@ -590,7 +590,7 @@ func (cli *console) agents() *cobra.Command {
 
 	var update *cobra.Command
 
-	update = shown(cli, "update <agent>", "Rename or cordon an agent.", 1, agents,
+	update = shown(cli, "update <agent>", "Rename a machine or pause new instances on it.", 1, agents,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			if cordon && uncordon {
 				return nil, usage("--cordon and --uncordon cannot be combined")
@@ -612,10 +612,10 @@ func (cli *console) agents() *cobra.Command {
 		})
 
 	update.Flags().StringVar(&name, "name", "", "new name")
-	update.Flags().BoolVar(&cordon, "cordon", false, "keep new instances off this agent")
-	update.Flags().BoolVar(&uncordon, "uncordon", false, "allow new instances again")
+	update.Flags().BoolVar(&cordon, "cordon", false, "pause new instances on this machine")
+	update.Flags().BoolVar(&uncordon, "uncordon", false, "resume new instances on this machine")
 
-	revoke := removal("revoke <agent>", "Revoke an agent's credential. Its applications keep running.", 1,
+	revoke := removal("revoke <agent>", "Revoke a machine's credential. Its applications keep running.", 1,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, found, err := named(ctx, arguments[0])
 
@@ -626,7 +626,7 @@ func (cli *console) agents() *cobra.Command {
 			return api.RevokeAgent(ctx, space, found)
 		})
 
-	used := shown(cli, "usage <agent>", "Show what an agent's machine uses now.", 1, usageShape,
+	used := shown(cli, "usage <agent>", "Show what this machine uses now.", 1, usageShape,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, found, err := named(ctx, arguments[0])
 
@@ -637,14 +637,14 @@ func (cli *console) agents() *cobra.Command {
 			return api.GetAgentUsage(ctx, space, found)
 		})
 
-	return group("agent", "Manage agents.", list, get, update, revoke, used)
+	return group("agent", "Manage machines.", list, get, update, revoke, used)
 }
 
 func (cli *console) enrolments() *cobra.Command {
 	var name string
 	var minutes int
 
-	list := listed(cli, "list", "List unused enrolment tokens.", 0, enrolments,
+	list := listed(cli, "list", "List unused setup tokens.", 0, enrolments,
 		func(ctx context.Context, _ []string) (pager, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -659,7 +659,7 @@ func (cli *console) enrolments() *cobra.Command {
 
 	var create *cobra.Command
 
-	create = shown(cli, "create", "Create a single-use agent enrolment token.", 0, enrolled,
+	create = shown(cli, "create", "Create a single-use setup token for a machine.", 0, enrolled,
 		func(ctx context.Context, _ []string) (*http.Response, error) {
 			api, space, err := cli.scoped(ctx)
 
@@ -673,10 +673,10 @@ func (cli *console) enrolments() *cobra.Command {
 			})
 		})
 
-	create.Flags().StringVar(&name, "name", "", "name for the agent")
+	create.Flags().StringVar(&name, "name", "", "name for the machine")
 	create.Flags().IntVar(&minutes, "lifetime-minutes", 60, "how long the token stays valid")
 
-	revoke := removal("revoke <enrolment-id>", "Revoke an unused enrolment token.", 1,
+	revoke := removal("revoke <enrolment-id>", "Revoke an unused setup token.", 1,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			found, err := identifier(arguments[0])
 
@@ -693,7 +693,7 @@ func (cli *console) enrolments() *cobra.Command {
 			return api.RevokeEnrolment(ctx, space, found)
 		})
 
-	return group("enrolment", "Manage agent enrolment.", list, create, revoke)
+	return group("enrolment", "Manage setup tokens.", list, create, revoke)
 }
 
 func (cli *console) operations() *cobra.Command {
@@ -807,7 +807,7 @@ func (cli *console) operations() *cobra.Command {
 }
 
 func (cli *console) capacity() *cobra.Command {
-	return leaf("capacity", "Show agent capacity and instances that cannot be placed.", 0,
+	return leaf("capacity", "Show machine capacity and instances that cannot be placed.", 0,
 		func(ctx context.Context, _ []string) error {
 			api, space, err := cli.scoped(ctx)
 

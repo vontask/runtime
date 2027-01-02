@@ -363,8 +363,8 @@ func (cli *console) panelImports() *cobra.Command {
 			})
 
 		cmd.Flags().StringVar(&scope, "scope", "", "destination group or workspace root that receives applications")
-		cmd.Flags().StringVar(&env, "env", "", "environment of the created targets and instances")
-		cmd.Flags().StringVar(&provider, "provider", "", "provider for targets and instances: docker, pterodactyl, or pelican")
+		cmd.Flags().StringVar(&env, "env", "", "environment of the created deployment targets and instances")
+		cmd.Flags().StringVar(&provider, "provider", "", "what deployment targets and instances run with: docker, pterodactyl, or pelican")
 
 		return cmd
 	}

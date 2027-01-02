@@ -510,7 +510,7 @@ func (agent *Agent) recite(
 	provider := agent.providers[item.settlement().Provider]
 
 	if _, able := provider.(Teller); !able || !hasCapability(provider, protocol.CapabilityOutput) {
-		return &files.Refusal{Code: codeUnsupported, Message: "The instance's provider has no console output."}
+		return &files.Refusal{Code: codeUnsupported, Message: "What the instance runs with has no console output."}
 	}
 
 	current, err := agent.audience.open(agent.recordings(item.id), item.id)
@@ -558,7 +558,7 @@ func (agent *Agent) command(ctx context.Context, stream *channel.Stream, item *i
 	speaker, able := provider.(Console)
 
 	if !able || !hasCapability(provider, protocol.CapabilityConsole) {
-		return &files.Refusal{Code: codeUnsupported, Message: "The instance's provider accepts no console commands."}
+		return &files.Refusal{Code: codeUnsupported, Message: "What the instance runs with accepts no console commands."}
 	}
 
 	if line == "" || len(line) > utterance || strings.ContainsAny(line, "\r\n\x00") {
