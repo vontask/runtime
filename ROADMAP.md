@@ -63,8 +63,7 @@ Milestones are ordered by what later work relies on. Work may overlap where the 
 - [x] Separate fast, integration, and end-to-end suites with isolated, cleaned-up resources
 - [x] Continuous integration for Go, web, generated code, and container builds
 - [x] Distinguishable development build versions
-- [ ] Tag-driven draft pre-releases with checksums, SBOM, and provenance. **Implemented:** never run, because no tag
-  exists
+- [x] Tag-driven draft pre-releases with checksums, SBOM, and provenance
 - [ ] Deterministic simulation of agents, clocks, providers, and injected failures
 
 **Complete when** a new contributor can go from a clean checkout to a deployed test application using only documented
