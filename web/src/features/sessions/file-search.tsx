@@ -7,8 +7,10 @@ import type {Schema} from "@/api/client";
 import {fileSearchQuery, searchFilesQuery, type FileSearchFilter} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {formatBytes} from "@/features/configuration/layers";
-import {buttonClass} from "@/ui/button";
+import {pickIcon} from "@/features/files/file-icon";
+import {Button, buttonClass} from "@/ui/button";
 import {Field, Input, Select} from "@/ui/field";
+import {Icon} from "@/ui/icon";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Pending} from "@/ui/notice";
 
@@ -31,10 +33,11 @@ type FileMatch = Schema<"FileMatch">;
 
 interface SearchProps {
     readonly place: FilePlace;
+    readonly onClose: () => void;
 }
 
 /** Searches names, content, and metadata on the agent, which bounds what it examines and returns. */
-export function FileSearch({place}: SearchProps): ReactElement {
+export function FileSearch({place, onClose}: SearchProps): ReactElement {
     const {instance, folder, volume} = place;
     const {id} = useWorkspace();
     const [name, setName] = useState("");
@@ -92,7 +95,13 @@ export function FileSearch({place}: SearchProps): ReactElement {
     const result = query.data;
 
     return (
-        <section aria-label="Search files" className="mb-5 rounded-sm bg-sunk p-3">
+        <section aria-label="Search files" className="mb-4 rounded-sm bg-sunk p-3">
+            <div className="mb-2 flex items-center justify-between gap-3">
+                <p className="font-medium">
+                    Search in {folder === "" ? volume ?? "all files" : folder}
+                </p>
+                <Button small tone="quiet" icon="close" aria-label="Close the search" onClick={onClose} />
+            </div>
             <form onSubmit={submit} className="grid gap-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                     <Field label={draft.nameRegex ? "Name matches" : "Name contains"}>
@@ -212,7 +221,8 @@ function SearchMatch({place, match}: MatchProps): ReactElement {
 
     const name: ReactElement = (
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="font-mono text-code break-all">{entry.name}{entry.kind === "folder" && "/"}</span>
+            <Icon name={pickIcon(entry.name, entry.kind)} className="text-ink-mute" />
+            <span className="break-all">{match.path}</span>
             {entry.managed && <span className="text-note text-ink-mute">Configuration</span>}
             {entry.drifted && <span className="text-note text-warn">Edited on the machine</span>}
             {entry.rendered && <span className="text-note text-ink-mute">May contain secrets</span>}

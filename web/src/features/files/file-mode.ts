@@ -14,7 +14,7 @@ export function useMode(): readonly [FileMode, (mode: FileMode) => void] {
 }
 
 /** More folders than this are forgotten from the oldest on, so the preference stays small. */
-const MEMORY_LIMIT = 200;
+const MEMORY_LIMIT = 60;
 
 export interface OpenFolders {
     readonly opened: ReadonlySet<string>;

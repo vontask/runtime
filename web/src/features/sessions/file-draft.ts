@@ -58,6 +58,18 @@ export function raiseConflict(draft: FileDraft, theirs: FileVersion | undefined)
     return theirs?.content === draft.text ? acceptSave(draft, theirs) : {...draft, rival: {version: theirs}};
 }
 
+/**
+ * Takes up text that was left unsaved. The machine may hold another version by now, which saving must not hide. Text
+ * without changes gives way to what was just read.
+ */
+export function resumeDraft(draft: FileDraft, opened: FileVersion): FileDraft {
+    if (!isDirty(draft)) {
+        return openDraft(opened);
+    }
+
+    return draft.base?.digest === opened.digest ? draft : raiseConflict(draft, opened);
+}
+
 /** Keeps the text and lets it replace the other version. A third change in the meantime is still detected. */
 export function keepText({text, rival}: FileDraft): FileDraft {
     return {base: rival?.version, text, rival: undefined};

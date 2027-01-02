@@ -107,8 +107,9 @@ export function FileTree<T>(props: TreeProps<T>): ReactElement {
                                     small
                                     tone="quiet"
                                     icon="more"
+                                    // The keyboard and assistive technology open the menu of the row itself.
                                     tabIndex={-1}
-                                    aria-label={`Actions for ${node.name}`}
+                                    aria-hidden="true"
                                     className="-mr-1.5 h-6! max-md:opacity-100 md:opacity-0 md:group-hover/row:opacity-100 md:group-focus-visible/row:opacity-100"
                                     onClick={openMenu}
                                 />

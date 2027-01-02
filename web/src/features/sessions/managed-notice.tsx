@@ -5,8 +5,12 @@ import type {Schema} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
 import {buttonClass} from "@/ui/button";
 
+import {splitPath, writeSearch} from "./file-path";
 import type {SessionAccess} from "./session-access";
 import {SessionNotice} from "./session-notice";
+
+/** The value of `show` that opens the configuration in the place of the live files. */
+export const CONFIGURATION = "configuration";
 
 interface LinkProps {
     readonly instance: Schema<"Instance">;
@@ -14,19 +18,26 @@ interface LinkProps {
     readonly path?: string | undefined;
 }
 
-export function ConfigurationLink({instance, path}: LinkProps): ReactElement {
-    const {slug, findEnvironment} = useWorkspace();
-    const {applicationId, environmentId} = instance;
-    const environment: string | undefined = findEnvironment(environmentId)?.slug;
+/** Shows the configuration in the place of the live files, which keeps what is open and unsaved there. */
+export function ConfigurationLink({instance, path}: LinkProps): ReactElement | null {
+    const {slug, can} = useWorkspace();
+    const {id: instanceId, applicationId: scopeId, environmentId} = instance;
+
+    if (!can("config.read", {scopeId, environmentId})) {
+        return null;
+    }
+
+    const {folder, name} = splitPath(path ?? "");
 
     return (
         <Link
-            to="/$workspace/scopes/$scopeId/$view"
-            params={{workspace: slug, scopeId: applicationId, view: "configuration"}}
-            search={{
-                ...(environment === undefined ? {} : {env: environment}),
-                ...(path === undefined ? {} : {item: `file:${path}`}),
-            }}
+            to="/$workspace/instances/$instanceId/$view"
+            params={{workspace: slug, instanceId, view: "files"}}
+            search={previous => ({
+                ...(previous.env === undefined ? {} : {env: previous.env}),
+                show: CONFIGURATION,
+                ...(path === undefined ? {} : writeSearch({path: folder}, name)),
+            })}
             className={buttonClass("plain", true)}
         >
             Change the configuration

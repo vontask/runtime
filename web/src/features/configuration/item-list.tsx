@@ -72,7 +72,7 @@ export function ItemList(props: ListProps): ReactElement {
                 key: "name",
                 label: "Name",
                 // Folders and what is not a file stay together at one end, in either direction.
-                sort: node => `${node.kind === "folder" ? 0 : 1}${found ? node.path : node.name}`,
+                sort: node => `${node.kind === "folder" ? 0 : 1} ${found ? node.path : node.name}`,
                 render: node => {
                     const {path, name, kind, value} = node;
                     const state: ItemState | undefined = assess(node);
@@ -142,7 +142,7 @@ export function ItemList(props: ListProps): ReactElement {
                     </span>
                 ),
             },
-            {
+            ...(nodes.every(({value}) => value?.file === undefined) ? [] : [{
                 key: "size",
                 label: "Size",
                 numeric: true,
@@ -151,9 +151,9 @@ export function ItemList(props: ListProps): ReactElement {
                 render: ({value}) => value?.file !== undefined && (
                     <span className="whitespace-nowrap text-ink-soft">{formatBytes(value.file.size)}</span>
                 ),
-            },
+            } satisfies Column<FileNode<Item>>]),
         ];
-    }, [scopeId, files, layers, root, style, found, unsaved]);
+    }, [nodes, scopeId, files, layers, root, style, found, unsaved]);
 
     return (
         <>

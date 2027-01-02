@@ -480,7 +480,7 @@ export function DeleteDialog({place, entries, onDone, onClose}: SelectionProps):
                 Runtime keeps no copy, so this cannot be undone.
             </p>
             {entries.length > 1 && (
-                <ul className="max-h-40 overflow-y-auto rounded-sm bg-sunk px-3 py-2 font-mono text-code break-all">
+                <ul className="max-h-40 overflow-y-auto rounded-sm bg-sunk px-3 py-2 break-all">
                     {entries.map(entry => <li key={entry.name}>{entry.name}{entry.kind === "folder" && "/"}</li>)}
                 </ul>
             )}

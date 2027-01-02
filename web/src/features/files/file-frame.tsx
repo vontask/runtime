@@ -29,7 +29,7 @@ export function FileFrame({lead, note, actions, panel, tree, children}: FramePro
     const [mode, selectMode] = useMode();
 
     return (
-        <div className="-mx-4 flex min-h-120 flex-1 flex-col border-t border-rule sm:-mx-6">
+        <div className="-mx-4 -mb-4 flex min-h-100 flex-1 flex-col border-t border-rule sm:-mx-6">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-rule bg-ground px-3 py-1.5">
                 {mode === "tree" && <PanelToggle label="project tree" panel={panel} />}
                 {lead}

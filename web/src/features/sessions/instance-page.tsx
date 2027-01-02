@@ -95,7 +95,7 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
 
     return (
         <Page
-            fill={view === "console"}
+            fill={view === "console" || view === "files"}
             title={name}
             crumbs={[]}
             actions={(

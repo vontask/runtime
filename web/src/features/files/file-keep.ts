@@ -85,15 +85,25 @@ type Update<T> = (next: T | ((current: T) => T)) => void;
 
 /**
  * Works like `useState`, except that the value is still there when the component returns. An answer that arrives after
- * the component has left, such as that of a save, still updates what is kept.
+ * the component has left, such as that of a save, still updates what is kept. `resume` adapts a kept value to what has
+ * changed since.
  */
-export function useKept<T>(owner: string, slot: string, initial: () => T): readonly [T, Update<T>] {
+export function useKept<T>(
+    owner: string,
+    slot: string,
+    initial: () => T,
+    resume?: (kept: T) => T,
+): readonly [T, Update<T>] {
     const keep: FileKeep = useKeep();
 
     const [first] = useState<T>(() => {
         const stored: unknown = keep.read(owner, slot);
 
-        return stored === undefined ? initial() : stored as T;
+        if (stored === undefined) {
+            return initial();
+        }
+
+        return resume === undefined ? stored as T : resume(stored as T);
     });
 
     const [value, setKeptValue] = useState<T>(first);

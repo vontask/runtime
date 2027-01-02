@@ -137,7 +137,7 @@ function DownloadRow({transfer, start}: RowProps): ReactElement {
     return (
         <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
             <div className="min-w-0 flex-1 basis-40">
-                <span className="font-mono text-code break-all">{name}</span>
+                <span className="break-all">{name}</span>
                 {volume !== undefined && (
                     <span className="ml-2 text-note break-all text-ink-mute">in the volume {volume}</span>
                 )}

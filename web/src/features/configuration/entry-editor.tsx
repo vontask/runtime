@@ -114,7 +114,7 @@ export function EntryEditor(props: EditorProps): ReactElement {
                     <Select
                         id={reference}
                         aria-label="Applies to"
-                        className="w-48"
+                        className="w-44! [&>select]:h-7"
                         value={place}
                         onChange={event => choosePlace(event.target.value)}
                     >

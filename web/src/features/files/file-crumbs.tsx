@@ -1,8 +1,11 @@
 import {Link} from "@tanstack/react-router";
-import {useEffect, useRef} from "react";
+import {useEffect} from "react";
 import type {ReactElement} from "react";
 
+import {useKeep, type FileKeep} from "./file-keep";
 import {listParents} from "./file-nodes";
+
+const TRAIL = "trail";
 
 export interface CrumbStep {
     readonly name: string;
@@ -35,17 +38,19 @@ interface CrumbProps {
 
 /** The way to an open folder or file. Every folder in it can be opened. */
 export function FileCrumbs({steps, name, place, folder = false}: CrumbProps): ReactElement {
-    const shown = useRef(place);
+    const keep: FileKeep = useKeep();
 
     // The link that was followed is gone. Going back returns to the entry that was opened, and otherwise the new place
     // takes over the focus and is read out.
     useEffect(() => {
-        const previous: string = shown.current;
+        // Folders and files are different components, so the previous place outlives both of them.
+        const previous: unknown = keep.read(TRAIL, "place");
+        const active: Element | null = document.activeElement;
 
-        shown.current = place;
+        keep.write(TRAIL, "place", place);
 
         // A tree keeps the focus while somebody moves through it with the keyboard.
-        if (previous === place || document.activeElement?.closest("[role=tree]") !== null) {
+        if (typeof previous !== "string" || previous === place || active?.closest("[role=tree]")) {
             return;
         }
 
@@ -61,7 +66,7 @@ export function FileCrumbs({steps, name, place, folder = false}: CrumbProps): Re
         } else {
             link.focus();
         }
-    }, [place, folder]);
+    }, [keep, place, folder]);
 
     return (
         <nav aria-label="Folder" className="min-w-0">

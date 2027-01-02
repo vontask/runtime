@@ -1177,7 +1177,9 @@ const SCREENS: readonly Screen[] = [
             [`${SESSION}/protected-paths`]: data.protectedPaths,
         },
         act: async page => {
-            const panel = page.getByRole("region", {name: "Protected paths"});
+            await page.getByRole("button", {name: "Protected paths"}).click();
+
+            const panel = page.getByRole("dialog", {name: "Protected paths"});
 
             await expect(panel).toBeVisible();
             await expect(panel.getByText("secret/config.yml")).toBeVisible();
@@ -1191,12 +1193,42 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "files-explorer",
+        path: `${PEER}/files`,
+        act: async page => {
+            await page.getByText("Explorer", {exact: true}).click();
+            await expect(page.getByRole("searchbox", {name: "Filter by name"})).toBeVisible();
+        },
+    },
+    {
+        name: "files-configuration",
+        path: `${PEER}/files?path=config&file=server.yaml`,
+        act: async page => {
+            await page.getByText("Configuration", {exact: true}).first().click();
+            await expect(page.getByText(/Changes go to your draft/)).toBeVisible();
+            await expect(page.getByRole("heading", {level: 2, name: "server.yaml"})).toBeVisible();
+        },
+    },
+    {
+        name: "files-configuration-missing",
+        path: `${PEER}/files?file=notes.txt&show=configuration`,
+        act: async page => {
+            await expect(page.getByText("This file isn’t in the configuration")).toBeVisible();
+            await expect(page.getByRole("button", {name: "Add it with its live content"})).toBeVisible();
+        },
+    },
+    {
+        name: "files-missing",
+        path: `${PEER}/files?file=gone.yaml`,
+        act: page => expect(page.getByRole("button", {name: "Look in the configuration"})).toBeVisible(),
+    },
+    {
         name: "files-selected",
         path: `${PEER}/files`,
         act: async page => {
             await page.getByRole("checkbox", {name: "Select notes.txt"}).check();
             await page.getByRole("checkbox", {name: "Select logs"}).check();
-            await expect(page.getByText("2 selected")).toBeVisible();
+            await expect(page.getByText("2 entries selected")).toBeVisible();
         },
     },
     {
@@ -1269,7 +1301,7 @@ const SCREENS: readonly Screen[] = [
         path: `${PEER}/files`,
         act: async page => {
             await page.getByRole("button", {name: "Actions for notes.txt"}).click();
-            await page.getByRole("menuitem", {name: "Copy"}).click();
+            await page.getByRole("menuitem", {name: "Copy", exact: true}).click();
 
             const dialog = page.getByRole("dialog");
 
@@ -1281,7 +1313,8 @@ const SCREENS: readonly Screen[] = [
         name: "files-fetch",
         path: `${PEER}/files`,
         act: async page => {
-            await page.getByRole("button", {name: "Fetch from URL"}).click();
+            await page.getByRole("button", {name: "Add", exact: true}).click();
+            await page.getByRole("menuitem", {name: "Fetch from URL"}).click();
 
             const dialog = page.getByRole("dialog");
 
@@ -1504,6 +1537,30 @@ const SCREENS: readonly Screen[] = [
         name: "configuration-file",
         path: `${base}/scopes/${north}/configuration?env=production&item=file:config/server.yaml`,
         working: true,
+    },
+    {
+        name: "configuration-tree",
+        path: `${base}/scopes/${north}/configuration?env=production`,
+        act: async (page, size) => {
+            if (size === "phone") {
+                await page.getByRole("button", {name: "Show project tree"}).click();
+            }
+
+            const tree = page.getByRole("tree", {name: "Configuration"});
+
+            await tree.getByRole("treeitem", {name: "config"}).click();
+            await tree.getByRole("treeitem", {name: "Variables"}).click();
+            await expect(tree.getByRole("treeitem", {name: /DATABASE_PASSWORD/})).toBeVisible();
+        },
+    },
+    {
+        name: "configuration-explorer",
+        path: `${base}/scopes/${north}/configuration?env=production`,
+        act: async page => {
+            await page.getByText("Explorer", {exact: true}).click();
+            await page.getByRole("link", {name: "Variables"}).click();
+            await expect(page.getByRole("link", {name: "DATABASE_PASSWORD"})).toBeVisible();
+        },
     },
     {name: "configuration-group", path: `${base}/scopes/${uuid("survival")}/configuration`},
     {name: "releases", path: `${base}/scopes/${north}/releases?env=production`},
@@ -1953,7 +2010,7 @@ const SCREENS: readonly Screen[] = [
         working: true,
         act: async page => {
             await page.getByRole("button", {name: "Edit"}).first().click();
-            await expect(page.getByRole("button", {name: "Add to draft"}).first()).toBeVisible();
+            await expect(page.getByRole("button", {name: "Save to draft"}).first()).toBeVisible();
         },
     },
     {
@@ -1969,7 +2026,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/scopes/${north}/configuration?env=production&item=variable:DATABASE_PASSWORD`,
         act: async page => {
             await page.getByRole("button", {name: "Edit"}).first().click();
-            await expect(page.getByRole("button", {name: "Add to draft"}).first()).toBeVisible();
+            await expect(page.getByRole("button", {name: "Save to draft"}).first()).toBeVisible();
         },
     },
     {
@@ -1993,6 +2050,7 @@ const SCREENS: readonly Screen[] = [
         name: "variable-chooser",
         path: `${base}/scopes/${uuid("root")}/configuration`,
         act: async page => {
+            await page.getByRole("link", {name: "Variables"}).click();
             await page.getByRole("button", {name: "Convert"}).click();
             await page.getByLabel("Select all").check();
             await expect(page.getByRole("button", {name: "Protect 2"})).toBeEnabled();
@@ -2003,6 +2061,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/scopes/${uuid("root")}/configuration`,
         overrides: {"variables/conversions/preview": data.shielding},
         act: async page => {
+            await page.getByRole("link", {name: "Variables"}).click();
             await page.getByRole("button", {name: "Convert"}).click();
             await page.getByLabel("Select all").check();
             await page.getByRole("button", {name: "Protect 2"}).click();
@@ -2014,6 +2073,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/scopes/${uuid("root")}/configuration`,
         overrides: {"variables/conversions/preview": data.shielding},
         act: async page => {
+            await page.getByRole("link", {name: "Variables"}).click();
             await page.getByRole("button", {name: "Convert"}).click();
             await page.getByLabel("Select all").check();
             await page.getByRole("button", {name: "Protect 2"}).click();

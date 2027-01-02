@@ -1762,7 +1762,22 @@ export const listings: Readonly<Record<string, Schema<"FileListing">>> = {
             liveEntry("world-2026-11-29.tar.gz", {size: 734_003_200, modifiedAt: ago(60 * 31)}),
         ],
     },
-    config: {path: "config", truncated: false, entries: [liveEntry("market.yaml", {managed: true})]},
+    config: {
+        path: "config",
+        truncated: false,
+        entries: [
+            liveEntry("market.yaml", {managed: true}),
+            liveEntry("server.yaml", {size: 264, managed: true, drifted: true, modifiedAt: ago(42)}),
+        ],
+    },
+    logs: {
+        path: "logs",
+        truncated: false,
+        entries: [
+            liveEntry("latest.log", {size: 1_204_224, modifiedAt: ago(1)}),
+            liveEntry("2027-01-01.log.gz", {size: 388_120, modifiedAt: ago(60 * 19)}),
+        ],
+    },
     empty: {path: "empty", truncated: false, entries: []},
 };
 
@@ -1770,10 +1785,14 @@ export const texts: Readonly<Record<string, string>> = {
     "notes.txt": NOTES,
     "server.properties": "max-players=120\nmotd=Welcome to Northreach\nview-distance=12\n",
     "credentials.yaml": "market:\n  token: example\n",
+    "config/server.yaml": SERVER_YAML.replace("120", "140"),
 };
 
 export function fileText(path: string, content = texts[path] ?? ""): Schema<"FileText"> {
-    const found = listings[""]!.entries.find(item => item.name === path);
+    const slash: number = path.lastIndexOf("/");
+
+    const found = listings[path.slice(0, Math.max(0, slash))]?.entries
+        .find(item => item.name === path.slice(slash + 1));
 
     return {path, content, digest: content.length.toString(16).padStart(64, "0"), entry: found ?? liveEntry(path)};
 }

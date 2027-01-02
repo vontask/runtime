@@ -300,7 +300,10 @@ continuously. Reduced motion removes all of it.
 - **Live files.** A change takes effect at once on one instance, and the next deployment may replace it. Say so before the
   first edit of a file that the configuration manages, and offer to edit the configuration instead. Request a file that
   may hold secrets only after the person asks for its content.
-- **Unsaved text.** Only the person's own choice discards it. If a file changed in the meantime, keep the text, show the
+- **Live files and configuration side by side.** An instance's files switch between the two in place. The open path, the
+  open folders, and the place in the text are shared. Each side keeps its own unsaved text, and a file that is missing on
+  one side is explained there.
+- **Unsaved text.** Only the person's own choice discards it. Moving between files keeps it, and leaving the page asks. If a file changed in the meantime, keep the text, show the
   difference, and replace exactly the version that was shown.
 - **Consequences.** Before a deployment, removal, or revocation, say what will stop and what can be undone.
 - **Permanent deletion.** List each item with its size and ask for the name of what it belonged to. A total that omits

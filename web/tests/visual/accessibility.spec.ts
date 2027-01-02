@@ -212,9 +212,11 @@ test("publishes a draft from the keyboard", async ({page}) => {
 test("keeps focus in the configuration editor and brings it back", async ({page}) => {
     await visit(page, configuration);
 
-    const row = page.getByRole("button", {name: /DATABASE_PASSWORD/});
+    const row = page.getByRole("link", {name: "DATABASE_PASSWORD"});
     const heading = page.getByRole("heading", {level: 2, name: "DATABASE_PASSWORD"});
 
+    await tabTo(page, page.getByRole("link", {name: "Variables"}));
+    await page.keyboard.press("Enter");
     await tabTo(page, row);
     await page.keyboard.press("Enter");
     await tabTo(page, page.getByRole("button", {name: /^(Edit|Set here)$/}).first());
@@ -231,17 +233,19 @@ test("keeps focus in the configuration editor and brings it back", async ({page}
 test.describe("on a narrow screen", () => {
     test.use({viewport: {width: 390, height: 844}});
 
-    test("moves focus with the pane that replaces the list", async ({page}) => {
+    test("moves focus with the entry that replaces the list", async ({page}) => {
         await visit(page, configuration);
 
-        const row = page.getByRole("button", {name: /DATABASE_PASSWORD/});
+        const row = page.getByRole("link", {name: "DATABASE_PASSWORD"});
 
+        await tabTo(page, page.getByRole("link", {name: "Variables"}));
+        await page.keyboard.press("Enter");
         await tabTo(page, row);
         await page.keyboard.press("Enter");
 
         await expect(page.getByRole("heading", {level: 2, name: "DATABASE_PASSWORD"})).toBeFocused();
 
-        await page.getByRole("button", {name: "All items"}).press("Enter");
+        await page.getByRole("navigation", {name: "Folder"}).getByRole("link", {name: "Variables"}).press("Enter");
 
         await expect(row).toBeFocused();
     });
@@ -281,9 +285,12 @@ test.describe("with forced colours", () => {
         await expect(tab).toHaveCSS("outline-style", "solid");
         await expect(page.getByRole("navigation", {name: "Environment"}).locator("[aria-current]")).toHaveCount(1);
 
-        await page.getByRole("button", {name: /DATABASE_PASSWORD/}).click();
+        const secret = page.getByRole("treeitem", {name: /DATABASE_PASSWORD/});
 
-        await expect(page.getByRole("button", {name: /DATABASE_PASSWORD/})).toHaveCSS("outline-style", "solid");
+        await page.getByRole("treeitem", {name: "Variables"}).click();
+        await secret.click();
+
+        await expect(secret).toHaveCSS("outline-style", "solid");
 
         await page.screenshot({animations: "disabled", path: "../.data/screenshots/forced-colours.png"});
     });
@@ -413,13 +420,22 @@ test("warns before unsaved text is lost, and moves focus with the folder", async
     await page.locator(".cm-content").click();
     await page.keyboard.type("Mine. ");
     await page.getByRole("navigation", {name: "Folder"}).getByRole("link", {name: "All files"}).click();
-    await expect(page.getByRole("dialog", {name: "Leave without saving?"})).toBeVisible();
+    await expect(link).toBeFocused();
+
+    // The text waits for its file, and only leaving all of the files gives it up.
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".cm-content")).toContainText("Mine. ");
+
+    const overview = page.getByRole("navigation", {name: "Instance"}).getByRole("link", {name: "Overview"});
+
+    await overview.click();
+    await expect(page.getByRole("dialog", {name: "Leave without saving?"})).toContainText("notes.txt");
     await page.getByRole("button", {name: "Keep editing"}).click();
     await expect(page.locator(".cm-content")).toContainText("Mine. ");
 
-    await page.getByRole("navigation", {name: "Folder"}).getByRole("link", {name: "All files"}).click();
+    await overview.click();
     await page.getByRole("button", {name: "Leave", exact: true}).click();
-    await expect(link).toBeFocused();
+    await expect(page).toHaveURL(/\/overview/);
 });
 
 test("keeps focus in the volumes when one is added and removed again", async ({page}) => {

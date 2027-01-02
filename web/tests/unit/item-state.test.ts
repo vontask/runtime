@@ -44,9 +44,13 @@ describe("the state of a configuration item", () => {
     it("tells what is inherited from what is set or overridden here", () => {
         expect(assessItem(build([origin("games")]), "north").standing).toBe("inherited");
         expect(assessItem(build([origin("north")]), "north").standing).toBe("own");
-        expect(assessItem(build([origin("games"), origin("north", {kind: "patch"})]), "north").standing).toBe("override");
+
+        expect(assessItem(build([origin("games"), origin("north", {kind: "patch"})]), "north").standing)
+            .toBe("override");
+
         expect(assessItem(build([origin("games"), origin("north", {kind: "exclusion"})]), "north").standing)
             .toBe("excluded");
+
         expect(assessItem(build([]), "north").standing).toBeUndefined();
     });
 
@@ -54,7 +58,10 @@ describe("the state of a configuration item", () => {
         expect(assessItem(build([origin("north")]), "north").draft).toBeUndefined();
         expect(assessItem(build([origin("north")], [hold({change})]), "north").draft).toBe("added");
         expect(assessItem(build([origin("north")], [hold({entry, change})]), "north").draft).toBe("changed");
-        expect(assessItem(build([], [hold({entry, change: {...change, delete: true}})]), "north").draft).toBe("removed");
+
+        expect(assessItem(build([], [hold({entry, change: {...change, delete: true}})]), "north").draft)
+            .toBe("removed");
+
         expect(assessItem(build([origin("games", {changeId: "change"})]), "north").draft).toBe("changed");
     });
 
@@ -84,7 +91,9 @@ it("describes in one line where an item comes from", () => {
 
     expect(describeOrigin([origin("games"), origin("north", {kind: "patch"})], layers, "Tidewater"))
         .toBe("Set in Game servers, then changed in Northreach");
+
     expect(describeOrigin([origin("games"), origin("north")], layers, "Tidewater"))
         .toBe("Set in Game servers, then replaced in Northreach");
+
     expect(describeOrigin([], layers, "Tidewater")).toBe("Not set anywhere yet");
 });
