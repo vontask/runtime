@@ -6,12 +6,14 @@ import type {ReactElement} from "react";
 import {api, unwrap, type Schema} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
 import {Button, buttonClass} from "@/ui/button";
+import {DataTable, type Column} from "@/ui/data-table";
 import {Cell, Ledger, More} from "@/ui/ledger";
 import {formatExact, Moment} from "@/ui/moment";
 import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
+import {SearchField, Toolbar} from "@/ui/toolbar";
 
 import {SettingsSection} from "./settings-section";
 import {StartDialog} from "./start-dialog";
@@ -30,8 +32,8 @@ const UPDATERS: Readonly<Record<Schema<"Updater">["state"], string>> = {
 
 const STANDINGS: Readonly<Record<Schema<"UpdateStanding">, string>> = {
     current: "",
-    behind: "Behind the control plane",
-    ahead: "Ahead of the control plane",
+    behind: "Behind the server",
+    ahead: "Ahead of the server",
     unknown: "Cannot be compared",
 };
 
@@ -41,6 +43,51 @@ const CONNECTIONS: Readonly<Record<Schema<"AgentState">, string>> = {
     revoked: "Revoked",
     incompatible: "Incompatible",
 };
+
+const AGENT_COLUMNS: readonly Column<Schema<"UpdateAgent">>[] = [
+    {
+        key: "name",
+        label: "Machine",
+        sort: agent => agent.name,
+        render: agent => (
+            <span>
+                <span className="font-medium">{agent.name}</span>
+                <span className="ml-2 text-note text-ink-mute">{agent.workspaceName}</span>
+            </span>
+        ),
+    },
+    {
+        key: "version",
+        label: "Version",
+        sort: agent => agent.version,
+        render: agent => (
+            <span>
+                {agent.version ?? "Not reported"}
+                {agent.standing !== "current" && (
+                    <span className="ml-2 text-note text-warn">{STANDINGS[agent.standing]}</span>
+                )}
+            </span>
+        ),
+    },
+    {
+        key: "connection",
+        label: "Connection",
+        sort: agent => agent.state,
+        render: agent => (
+            <Status tone={agent.state === "online" ? "settled" : "unknown"}>{CONNECTIONS[agent.state]}</Status>
+        ),
+    },
+    {key: "updater", label: "Updater", above: "lg", render: agent => UPDATERS[agent.updater.state]},
+    {
+        key: "result",
+        label: "Last update",
+        render: agent => agent.lastResult === undefined ? "None" : (
+            <Status tone={RESULT_STATES[agent.lastResult.state].tone}>
+                {RESULT_STATES[agent.lastResult.state].text}
+            </Status>
+        ),
+    },
+];
 
 export function UpdatesPanel(): ReactElement {
     const {data, error, refetch} = useQuery(overviewQuery);
@@ -58,7 +105,7 @@ export function UpdatesPanel(): ReactElement {
             <ReloadOffer serverVersion={data.version} />
             {isReplacing(error) && <div className="mb-6"><Replacing /></div>}
             <p className="mb-6 max-w-2xl text-ink-soft">
-                Updates replace the control plane and its agents. Managed applications keep running while they happen.
+                Updates replace the Runtime server and the agents on its machines. Your applications keep running.
             </p>
             <VersionSection overview={data} />
             <AgentSection overview={data} />
@@ -93,7 +140,7 @@ function VersionSection({overview}: {readonly overview: Overview}): ReactElement
                 <>
                     <Button busy={check.isPending} onClick={() => check.mutate()}>Check now</Button>
                     {idle && agents.behind > 0 && (
-                        <Button onClick={() => setStarting("agents")}>Update agents</Button>
+                        <Button onClick={() => setStarting("agents")}>Update machines</Button>
                     )}
                     {idle && available?.state === "applicable" && (
                         <Button tone="primary" onClick={() => setStarting("all")}>Update</Button>
@@ -215,48 +262,43 @@ function Release({release}: {readonly release: Schema<"UpdateRelease">}): ReactE
 function AgentSection({overview}: {readonly overview: Overview}): ReactElement {
     const {data, error, refetch} = useQuery(agentsQuery);
     const {total, current, behind, offline, unmanaged, incompatible} = overview.agents;
+    const [search, setSearch] = useState("");
+    const needle: string = search.trim().toLowerCase();
+
+    const shown = (data ?? []).filter(agent =>
+        `${agent.name} ${agent.workspaceName}`.toLowerCase().includes(needle));
 
     return (
         <Section
-            title="Agents"
-            note={`${current} of ${total} run the version of the control plane. ${behind} behind, ${offline} offline, `
+            title="Machines"
+            note={`${current} of ${total} run the server's version. ${behind} behind, ${offline} offline, `
                 + `${incompatible} incompatible, ${unmanaged} without a working updater.`}
         >
             {data === undefined && error !== null && !isReplacing(error) && (
-                <Failure error={error} subject="the agents" retry={refetch} />
+                <Failure error={error} subject="the machines" retry={refetch} />
             )}
             {data === undefined && error === null && <Pending rows={3} />}
-            {data !== undefined && data.length === 0 && <p className="py-2 text-ink-mute">No agent is enrolled.</p>}
+            {data !== undefined && data.length === 0 && <p className="py-2 text-ink-mute">No machine is added.</p>}
             {data !== undefined && data.length > 0 && (
-                <Ledger label="Agent versions" columns={["Agent", "Version", "Connection", "Updater", "Last update"]}>
-                    {data.map(agent => (
-                        <tr key={agent.agentId}>
-                            <Cell>
-                                <span className="font-medium">{agent.name}</span>
-                                <p className="text-note text-ink-mute">{agent.workspaceName}</p>
-                            </Cell>
-                            <Cell label="Version">
-                                {agent.version ?? "Not reported"}
-                                {agent.standing !== "current" && (
-                                    <p className="text-note text-warn">{STANDINGS[agent.standing]}</p>
-                                )}
-                            </Cell>
-                            <Cell label="Connection">
-                                <Status tone={agent.state === "online" ? "settled" : "unknown"}>
-                                    {CONNECTIONS[agent.state]}
-                                </Status>
-                            </Cell>
-                            <Cell label="Updater">{UPDATERS[agent.updater.state]}</Cell>
-                            <Cell label="Last update">
-                                {agent.lastResult === undefined ? "None" : (
-                                    <Status tone={RESULT_STATES[agent.lastResult.state].tone}>
-                                        {RESULT_STATES[agent.lastResult.state].text}
-                                    </Status>
-                                )}
-                            </Cell>
-                        </tr>
-                    ))}
-                </Ledger>
+                <>
+                    {data.length > 5 && (
+                        <Toolbar label="Machines">
+                            <SearchField label="Search machines" value={search} onChange={setSearch} />
+                        </Toolbar>
+                    )}
+                    {shown.length === 0
+                        ? <p className="py-2 text-ink-mute">No machine matches.</p>
+                        : (
+                            <DataTable
+                                label="Machine versions"
+                                rows={shown}
+                                columns={AGENT_COLUMNS}
+                                order="name"
+                                identify={agent => agent.agentId}
+                                describe={agent => agent.name}
+                            />
+                        )}
+                </>
             )}
         </Section>
     );

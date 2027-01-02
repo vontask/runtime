@@ -71,10 +71,10 @@ function Summary({settings}: {readonly settings: Settings}): ReactElement {
                     </ul>
                 )}
             </Fact>
-            <Fact label="Agent batches">
+            <Fact label="Batches">
                 Up to {settings.batchSize} at a time, each healthy for {settings.settleSeconds} s before the next
             </Fact>
-            <Fact label="Failure limit">Failed agents that stop a run: {settings.failureLimit}</Fact>
+            <Fact label="Failure limit">Failed machines that stop an update: {settings.failureLimit}</Fact>
             <Fact label="Database copy">Days kept after a successful update: {settings.snapshotDays}</Fact>
             {changedAt !== undefined && (
                 <Fact label="Last changed">
@@ -91,8 +91,8 @@ interface DialogProps {
 }
 
 const NUMBERS = [
-    {key: "batchSize", label: "Agents in a batch"},
-    {key: "failureLimit", label: "Failed agents that stop a run"},
+    {key: "batchSize", label: "Machines in a batch"},
+    {key: "failureLimit", label: "Failed machines that stop an update"},
     {key: "settleSeconds", label: "Seconds a batch must stay healthy"},
     {key: "snapshotDays", label: "Days to keep the database copy"},
 ] as const;

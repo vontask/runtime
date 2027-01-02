@@ -30,7 +30,7 @@ export function Notices({items}: {readonly items: readonly Schema<"UpdateNotice"
                     <Callout tone="warning">
                         {message}
                         {count !== undefined
-                            && ` (${count.toLocaleString("en-AU")} ${count === 1 ? "agent" : "agents"})`}
+                            && ` (${count.toLocaleString("en-AU")} ${count === 1 ? "machine" : "machines"})`}
                         {" "}<code className="font-mono text-note">{code}</code>
                     </Callout>
                 </li>
@@ -66,8 +66,8 @@ export function Replacing(): ReactElement {
     return (
         <div role="status">
             <Callout>
-                The control plane does not answer for the moment, which is expected while it is replaced. This page
-                keeps asking and continues when it answers. Managed applications keep running.
+                The Runtime server isn't answering, which is expected while it is replaced. This page keeps asking
+                and continues when it answers. Your applications keep running.
             </Callout>
         </div>
     );

@@ -42,7 +42,7 @@ export const STAGES: Readonly<Record<Schema<"UpdateStage">, string>> = {
     checking: "Checking the new version",
     committed: "New version in place",
     restoring: "Restoring the previous version",
-    agents: "Updating agents",
+    agents: "Updating machines",
     ended: "Finished",
 };
 
@@ -51,9 +51,9 @@ export const WEEKDAYS: readonly Weekday[] = [
 ];
 
 export const SELECTIONS: Readonly<Record<Schema<"UpdateSelection">, string>> = {
-    all: "Control plane and agents",
-    server: "Control plane only",
-    agents: "Agents only",
+    all: "Runtime server and machines",
+    server: "Runtime server only",
+    agents: "Machines only",
 };
 
 export const CHANNELS: Readonly<Record<Schema<"UpdateChannel">, string>> = {
@@ -217,7 +217,7 @@ export function findProblem(draft: SettingsDraft): string | undefined {
 
     return bounded
         ? undefined
-        : "Use 1 to 100 agents a batch, 1 to 1,000 failures, 0 to 3,600 seconds, and 1 to 90 days.";
+        : "Use 1 to 100 machines a batch, 1 to 1,000 failures, 0 to 3,600 seconds, and 1 to 90 days.";
 }
 
 export function buildSettings(draft: SettingsDraft): Schema<"UpdateSettingsPut"> {

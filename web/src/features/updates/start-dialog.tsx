@@ -185,9 +185,9 @@ function PlanView({plan}: {readonly plan: Plan}): ReactElement {
             <p>
                 <span className="font-semibold">{plan.fromVersion} to {plan.toVersion}.</span>
                 {plan.serverChanges
-                    ? " The control plane is replaced and stops answering for a short time."
-                    : " The control plane is not replaced."}
-                {` Agents to update: ${plan.agents}, in batches: ${plan.batches}, left out: ${plan.skippedAgents}.`}
+                    ? " The Runtime server is replaced and stops answering for a short time."
+                    : " The Runtime server is not replaced."}
+                {` Machines to update: ${plan.agents}, in batches: ${plan.batches}, left out: ${plan.skippedAgents}.`}
                 {` Database migrations to run: ${plan.pendingMigrations}.`}
                 {plan.databaseBytes !== undefined && ` The copy needs ${describeSize(plan.databaseBytes)}.`}
                 {" "}Managed applications keep running.
