@@ -79,6 +79,21 @@ instance. Each level lists only the pages that apply to it.
 | Installation | Branding, Extension packages, Identity providers, User accounts, Encryption keys, Runtime backups, Updates |
 | You | Account |
 
+**One home for each subject.** A subject has one entry in the navigation. Where the same information is useful elsewhere, it
+appears as a tab that is limited to the thing being viewed, and never as a second entry:
+
+| Subject | Home | Also shown |
+| --- | --- | --- |
+| Live changes | Changes, Live changes | A tab of a group, application, or instance that a policy covers |
+| Activity | Activity | A tab of a group, application, or instance |
+| Monitoring | Instances, Monitoring | A tab of a group or application, and the overview of an instance |
+| Drafts, change requests, and revisions | Changes, Drafts and history | The draft bar while a draft is open |
+| Account | Settings, Account | The account menu links to it. `/-/account` only receives people returning from an identity provider |
+
+**One row of tabs.** A page has at most one horizontal row of tabs, for the pages of one subject. Sections of an area are
+in the sidebar, settings are in `SettingsLayout`, and the environment is a control in the top bar, so none of them adds a
+second row. Within a page, switch between lists with a `Choice` in the toolbar.
+
 **The top bar** holds breadcrumbs, the environment, search, and the account. The last breadcrumb of a section opens a
 menu of its siblings, which replaces the sections when the sidebar is collapsed. The environment is part of the address
 as `?env=<slug>` and survives navigation. It appears only on pages that it changes.
@@ -92,12 +107,18 @@ permission keys don't change. Where a term is Runtime's own, introduce it once o
 
 | Old or internal word | Use | Notes |
 | --- | --- | --- |
+| Control plane | Runtime server | |
+| Enrol, enrolment token | Add a machine, setup token | |
+| Cordon, uncordon | Pause new instances, resume new instances | The status reads “No new instances”. What already runs there keeps running |
+| Desired state, desired count | Configured, configured instances | |
 | Agent, when it means the computer | Machine | “Agent” is the service that runs on a machine, as in “The agent on syd-02 is offline” |
 | Scope | Application, group, or workspace | Name the actual kind. For several kinds, write “applications and groups” |
 | Root scope, root | Workspace | |
-| Loop | Live changes | “Loop” may appear as the feature's name in documentation: “Live changes (Loop)” |
+| Loop | Live changes | Edits found on running instances. Documentation may write “Live changes (Loop)” once |
+| Loop policy | Live change policy | |
+| Extensions | Plugins and themes | “Extension package” is the file that contains them |
 | Deviation, drift | Differs from configuration | “3 files differ from the configuration” |
-| Desired state, wants | Configured | |
+| Wants | Configured | |
 | Observed state, has | Running | “Configured 1.21.4, running 1.21.3” |
 | Layer, strata | Inherited from, set in | “Inherited from Game servers”, “Set in this application” |
 | Patch, semantic patch | Override | |
@@ -115,7 +136,7 @@ permission keys don't change. Where a term is Runtime's own, introduce it once o
 | Administrative hold | Hold | |
 | Proposal | Change request | Draft → change request → published revision |
 | Release | Release | The exact files and settings built for deployment. Explain it once per page |
-| Revision | Revision | A published version of the configuration, written `r48` |
+| Revision | Revision | A published version of the configuration, “Revision 48” in sentences and headings, and `r48` only in a column or badge that is headed “Revision” |
 | Live files, deployment files | Live files, configuration | “Live files” affect one instance now. “Configuration” affects instances at their next deployment |
 
 Actions are verbs: **Start**, **Stop**, **Restart**, **Deploy**, **Save to draft**, **Publish**, **Discard**. Write “All
@@ -239,7 +260,7 @@ the same action in its menu. Dropping files works as usual.
 
 **Context menus.** Right-clicking empty space or chrome does nothing. The browser's own menu opens on selected text,
 readable text, links, fields, editors, images, and anything inside `data-native-menu`. `ContextMenu` gives a resource its
-own menu, and follows the same exceptions, so the browser's menu still opens on a selection or a link inside it. A link
+own menu everywhere except on selected text, links, fields, and `data-native-menu` inside it. A link
 that is the resource itself, such as the name of a file or instance, carries `data-resource` and opens the resource's menu.
 Shift and right-click always opens the browser's menu. Everything in a context menu is also in a visible menu.
 
