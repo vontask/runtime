@@ -2,7 +2,7 @@
 import {expect, test, type Page} from "@playwright/test";
 
 import {uuid} from "./fixtures";
-import {FLEET} from "./fleet-fixtures";
+import {FLEET, fleetInstances} from "./fleet-fixtures";
 import {serve, type Overrides} from "./serve";
 
 const base = "/tidewater";
@@ -154,4 +154,22 @@ test.describe("in a narrow window", () => {
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveURL(/activity/);
     });
+});
+
+test("starts the search at the first entry, even when the instances arrive late", async ({page}) => {
+    await serve(page, {
+        ...FLEET,
+        instances: async () => {
+            await new Promise(resolve => setTimeout(resolve, 1500));
+
+            return {items: fleetInstances};
+        },
+    });
+
+    await page.goto(`${base}/settings/environments`);
+    await expect(page.getByRole("heading", {level: 1})).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("option", {name: /northreach-production-1/})).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("option", {name: /northreach-production-2/})).toHaveAttribute("aria-selected", "true");
 });

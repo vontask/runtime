@@ -184,7 +184,7 @@ test("issues a token that works only with its grant and until it is revoked", as
     expect((await request.get(scopes, {headers})).status()).toBe(401);
 });
 
-test("restarts an instance, and renames, cordons, and enrols agents", async ({ada}) => {
+test("restarts an instance, and renames, pauses, and adds machines", async ({ada}) => {
     const dialog = ada.getByRole("dialog");
 
     await ada.goto("/tidewater/instances");
@@ -196,29 +196,33 @@ test("restarts an instance, and renames, cordons, and enrols agents", async ({ad
 
     await ada.goto("/tidewater/agents");
     await ada.getByRole("link", {name: "harbour-1"}).click();
-    await openMenu(ada, "Agent actions", "Rename");
+    await openMenu(ada, "Machine actions", "Rename");
     await dialog.getByLabel("Name").fill("harbour-one");
     await dialog.getByRole("button", {name: "Rename"}).click();
 
     await expect(ada.getByRole("heading", {name: "harbour-one"})).toBeVisible();
 
-    await ada.getByRole("button", {name: "Cordon", exact: true}).click();
-    await ada.getByRole("button", {name: "Uncordon"}).click();
+    await openMenu(ada, "Machine actions", "Pause new instances");
 
-    await expect(ada.getByRole("button", {name: "Cordon", exact: true})).toBeVisible();
+    await expect(ada.getByText("No new instances").first()).toBeVisible();
+
+    await openMenu(ada, "Machine actions", "Resume new instances");
+
+    await expect(ada.getByText("No new instances")).toHaveCount(0);
 
     await ada.goto("/tidewater/agents");
-    await ada.getByRole("button", {name: "Enrol an agent"}).click();
-    await dialog.getByLabel("Agent name").fill("harbour-2");
-    await dialog.getByRole("button", {name: "Create token"}).click();
+    await ada.getByRole("button", {name: "Add a machine"}).click();
+    await dialog.getByLabel("Machine name").fill("harbour-2");
+    await dialog.getByRole("button", {name: "Create setup token"}).click();
 
     await expect(dialog.getByText("RUNTIME_ENROLMENT_TOKEN")).toBeVisible();
 
     await dialog.getByRole("button", {name: "Done"}).click();
 
-    const enrolment = ada.getByRole("table", {name: "Unused enrolment tokens"}).getByRole("row", {name: /harbour-2/});
+    const enrolment = ada.getByRole("table", {name: "Unused setup tokens"}).getByRole("row", {name: /harbour-2/});
 
-    await enrolment.getByRole("button", {name: "Withdraw"}).click();
+    await openMenu(ada, "Actions for harbour-2", "Withdraw");
+    await dialog.getByRole("button", {name: "Withdraw"}).click();
 
     await expect(enrolment).toBeHidden();
 });

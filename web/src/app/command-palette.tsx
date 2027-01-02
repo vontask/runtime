@@ -5,6 +5,7 @@ import {Dialog as Primitive} from "radix-ui";
 import {useState} from "react";
 import type {ReactElement, ReactNode} from "react";
 
+import type {Schema} from "@/api/client";
 import {instancesQuery} from "@/api/queries";
 import {useReturnFocus} from "@/ui/dialog";
 import {Icon, type IconName} from "@/ui/icon";
@@ -35,6 +36,11 @@ interface EntryProps {
     readonly note?: string;
     readonly children: ReactNode;
     readonly onSelect: () => void;
+}
+
+/** Identifies an entry, and holds the words that find it. */
+function nameEntry({id, name}: Schema<"Instance">, page = ""): string {
+    return `${name} ${page} ${id}`;
 }
 
 function Entry({value, icon, note, children, onSelect}: EntryProps): ReactElement {
@@ -83,8 +89,14 @@ function PaletteBody({close}: {readonly close: () => void}): ReactElement {
     const workspace = useWorkspace();
     const {id, slug, tree, environments, environment, principal, holds, findScope} = workspace;
     const [text, setSearchText] = useState("");
+    const [current, setCurrentEntry] = useState("");
+    const [moved, setMoved] = useState(false);
     const instances = useQuery({...instancesQuery(id), enabled: holds("instance.read")});
     const searching: boolean = text.trim() !== "";
+    const [first] = instances.data ?? [];
+
+    // The list would otherwise keep what was first before the instances arrived, and start half way down.
+    const marked: string = searching || moved || first === undefined ? current : nameEntry(first);
     const scopes = [...tree.nodes.values()].filter(node => node.scope.kind !== "root");
     const selectEnvironment = useEnvironment();
     const [, setThemeChoice] = useTheme();
@@ -99,7 +111,14 @@ function PaletteBody({close}: {readonly close: () => void}): ReactElement {
     }
 
     return (
-        <Command loop label="Search">
+        <Command
+            loop
+            label="Search"
+            value={marked}
+            onValueChange={setCurrentEntry}
+            onPointerMove={() => setMoved(true)}
+            onKeyDown={() => setMoved(true)}
+        >
             <div className="flex items-center gap-2.5 border-b border-rule px-4">
                 <Icon name="search" className="text-ink-mute" />
                 <Command.Input
@@ -118,7 +137,7 @@ function PaletteBody({close}: {readonly close: () => void}): ReactElement {
                             (searching ? INSTANCE_PAGES : INSTANCE_PAGES.slice(0, 1)).map(({view, label, icon}) => (
                                 <Entry
                                     key={`${instance.id} ${view}`}
-                                    value={`${instance.name} ${label ?? ""} ${instance.id}`}
+                                    value={nameEntry(instance, label)}
                                     icon={icon}
                                     note={findScope(instance.applicationId)?.scope.name ?? ""}
                                     onSelect={run(() => navigate({

@@ -9,7 +9,7 @@ test("revokes an agent", async ({ada}) => {
 
     await ada.goto("/tidewater/agents");
     await ada.getByRole("link", {name: "harbour-1"}).click();
-    await openMenu(ada, "Agent actions", "Revoke");
+    await openMenu(ada, "Machine actions", "Revoke access");
 
     await expect(dialog).toContainText("Its credential stops working.");
 
