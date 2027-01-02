@@ -550,7 +550,8 @@ func admitChange(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, change rec
 	}
 
 	if !holds {
-		return fault.Unprocessable("invalid_selector", "Every selected application, group, or workspace must be the entry's or beneath it.")
+		return fault.Unprocessable("invalid_selector", "Every selected application or group must be the one that "+
+			"holds the entry, or beneath it.")
 	}
 
 	if err := checkTemplates(ctx, tx, workspace, []record{change}); err != nil {

@@ -223,7 +223,8 @@ func (link *bridge) definitions(ctx context.Context, space uuid.UUID, input conv
 
 		if !ok {
 			return nil, &refusal{
-				Code: "not_found", Message: fmt.Sprintf("No application, group, or workspace defines a variable named %q there.", name),
+				Code: "not_found", Message: fmt.Sprintf("That application, group, or workspace defines no variable "+
+					"named %q.", name),
 				Next: "Use read_configuration to see which application, group, or workspace and which environment define the variable.",
 			}
 		}

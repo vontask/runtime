@@ -86,7 +86,8 @@ func planBulk(change generated.AccessBulkChange) (bulkPlan, error) {
 
 	for _, block := range adds {
 		if len(block.Subjects) == 0 || len(block.Targets) == 0 {
-			return plan, fault.Invalid("Each added access entry needs at least one person or token and one application, group, or workspace.")
+			return plan, fault.Invalid("Each added access entry needs at least one person or token and one " +
+				"application, group, workspace, or instance.")
 		}
 
 		for _, subject := range block.Subjects {

@@ -47,9 +47,12 @@ type inspectInput struct {
 
 func (link *bridge) catalogue() {
 	register(link, "find",
-		"List workspaces, groups, applications, environments, instances, machines, secret names, drafts, revisions, "+
-			"releases, deployments, operations, change requests, assets, backups, backup policies, workflows, workflow runs, "+
-			"databases, instance migrations, bulk actions, or import sources, whose reference an import takes as its "+
+		"List workspaces, groups and applications (scope), applications, environments, instances, machines (agent), "+
+			"secret names, drafts, revisions, "+
+			"releases, deployments, operations, change requests (proposal), assets, backups, backup policies, "+
+			"workflows, workflow runs, "+
+			"databases (datastore), instance migrations, bulk actions, or import sources, whose reference an import "+
+			"takes as its "+
 			"profile. A discovered_file is a file on a machine that no "+
 			"release owns, and its adoption says whether and why Runtime holds it back. An inventory is the latest search "+
 			"of an instance for them. For metrics, summarise what applications publish about themselves over the "+

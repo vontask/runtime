@@ -244,7 +244,7 @@ func (cli *console) scopeGroups() *cobra.Command {
 func (cli *console) scopeMove() *cobra.Command {
 	var preview bool
 
-	cmd := leaf("move <scope> <home>", "Change where a group or application lives, whose settings it then uses.", 2,
+	cmd := leaf("move <scope> <home>", "Move a group or application to live elsewhere and use the settings there.", 2,
 		func(ctx context.Context, arguments []string) error {
 			api, space, found, err := cli.placed(ctx, arguments[0])
 

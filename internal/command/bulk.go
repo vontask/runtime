@@ -268,7 +268,7 @@ func (cli *console) weigh(item client.BulkPreview) {
 		item.Total, len(item.Applications), item.Refused)
 
 	if item.Incomplete {
-		cli.note("The selection has other instances that you cannot see. They are not selected.")
+		cli.note("The selection matches other instances that you cannot see. They are left out.")
 	}
 }
 

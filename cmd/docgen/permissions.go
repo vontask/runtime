@@ -45,7 +45,7 @@ var purposes = []struct {
 	{access.GroupManage, "Create groups and change what they include"},
 	{access.EnvironmentManage, "Create, rename, and archive environments"},
 	{access.AgentRead, "Read machines and their capacity"},
-	{access.AgentManage, "Add machines, pause or resume new instances, rename them, and revoke them"},
+	{access.AgentManage, "Add, rename, and revoke machines, and pause or resume new instances on them"},
 	{access.WorkspaceManage, "Rename the workspace, and manage its panel connections and import profiles"},
 	{access.BackupRead, "Read backups, restores, and backup policies"},
 	{access.BackupCreate, "Back up instances and import backups"},

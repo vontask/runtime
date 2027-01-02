@@ -563,7 +563,8 @@ func (engine *Engine) survey(id string, change *transition, before State) ([]Ado
 		}
 
 		if current.kind == link {
-			return nil, fmt.Errorf("%w: %q is a symbolic link outside the configuration", ErrObstructed, entry.Path)
+			return nil, fmt.Errorf("%w: %q is a symbolic link that the configuration does not manage "+
+				"", ErrObstructed, entry.Path)
 		}
 
 		adopted = append(adopted, Adoption{

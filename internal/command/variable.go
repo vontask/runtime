@@ -265,7 +265,8 @@ func (cli *console) definitions(
 		if !ok {
 			return nil, &failure{
 				Code: "not_found", exit: exitMissing,
-				Message: fmt.Sprintf("No application, group, or workspace defines a variable named %q for %s.", name,
+				Message: fmt.Sprintf("The chosen application, group, or workspace defines no variable named %q for "+
+					"%s.", name,
 					first(input.env, "every environment")),
 			}
 		}

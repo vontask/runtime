@@ -371,7 +371,7 @@ func (cli *console) scopes() *cobra.Command {
 
 	update.Flags().StringVar(&name, "name", "", "new display name")
 	update.Flags().StringVar(&slug, "slug", "", "new slug")
-	update.Flags().StringVar(&parent, "parent", "", "new parent it lives in, whose settings it then uses")
+	update.Flags().StringVar(&parent, "parent", "", "new group or workspace to live in and take settings from")
 
 	list, create := cli.scopeListing(""), cli.scopeCreation("")
 

@@ -249,7 +249,7 @@ func (link *bridge) decideCredential(ctx context.Context, input keepInput) (repo
 
 	if input.Environment != "" {
 		if item.Place == nil {
-			return result, invalid("An environment needs an application or group.")
+			return result, invalid("An environment needs an application, group, or workspace.")
 		}
 
 		stage, err := link.environment(ctx, space, input.Environment)

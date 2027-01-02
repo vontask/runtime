@@ -439,15 +439,15 @@ func checkDrift(chosen generated.LoopSettings) error {
 
 	switch {
 	case mode == generated.LoopAuthoritative && drift != generated.DriftRestore:
-		return fault.Invalid("The authoritative mode always restores. Set the change action to restore, or leave it out.")
+		return fault.Invalid("The authoritative mode always restores. Set drift to restore, or leave it out.")
 	case mode == generated.LoopDisabled && drift != generated.DriftTolerate:
-		return fault.Invalid("The disabled mode detects nothing, so the change action can only be tolerate.")
+		return fault.Invalid("The disabled mode detects nothing, so drift can only be tolerate.")
 	case chosen.ToleranceMinutes == nil:
 		return nil
 	case mode == generated.LoopDisabled:
 		return fault.Invalid("The disabled mode detects nothing, so it cannot have toleranceMinutes.")
 	case drift != generated.DriftTolerate:
-		return fault.Invalid("Only the tolerate change action can have a limit in toleranceMinutes.")
+		return fault.Invalid("Only drift tolerate can have a limit in toleranceMinutes.")
 	case chosen.FollowUp == nil:
 		return fault.Invalid("A limit in toleranceMinutes needs a followUp, which is restore or escalate.")
 	default:

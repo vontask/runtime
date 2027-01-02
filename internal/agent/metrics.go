@@ -67,7 +67,8 @@ var (
 	)
 
 	describeProvider = prometheus.NewDesc(
-		"runtime_agent_provider_available", "Whether what the instance runs with answered the latest report.", []string{"provider"}, nil,
+		"runtime_agent_provider_available", "Whether what instances run with answered the latest report. "+
+			"", []string{"provider"}, nil,
 	)
 
 	describePolicy = prometheus.NewDesc(
