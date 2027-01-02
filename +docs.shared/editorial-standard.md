@@ -187,6 +187,9 @@ every pixel survives conversion. Never invent guarantees, measurements, endorsem
 
 ## Interfaces and instructions
 
+This section concerns the words in an interface. [Interface Design](interface-design.md) covers layout, behaviour,
+and visual states.
+
 “Choose PNG to keep the background transparent” connects a specific choice to its purpose. For someone
 implementing an encoder, details of the alpha channel may be essential.
 Keep terms such as SHA-256, EXIF, OKLCH, and UUID v4 when the distinction matters.

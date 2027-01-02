@@ -46,6 +46,7 @@ The mandatory `execution-discipline.md`, `agent-workflow.md`, `code-style.md`, `
   Complete the [editorial review](editorial-standard.md#editorial-review) for new or substantially revised prose.
   [Editorial Research](editorial-research.md) discusses the supporting evidence.
   [Editorial Cases](editorial-cases.md) illustrates how to review a complete product page.
+* **INTERFACES:** `interface-design.md`, in full, before designing, building, restyling or reviewing anything a person operates or reads on a screen, in any language or framework. This covers layout, navigation, components, styling, themes, interaction behaviour and visual states in applications, dashboards, websites and documentation sites. Also read `editorial-standard.md` for interface text, and the repository's own design or branding guide, which decides the product's visual direction.
 * **COMMITS:** `commit-messages.md`, in full, before creating a commit or writing or proposing any commit message. Every completed checkpoint handback must include a ready-to-use commit message, even when no commit was requested or created, so this applies to every task.
 * **UNATTENDED:** When the user requests unattended work or indicates they will be unavailable while work continues, load the `unattended` skill where the harness provides it in addition to `execution-discipline.md` and `harness-execution.md`.
 * **TOOLS:** `tool-selection.md` for selecting and using tools during investigation, implementation, documentation or verification.
