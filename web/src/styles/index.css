@@ -425,6 +425,19 @@
             padding-right: 0.5rem;
         }
 
+        .group-row th {
+            padding-top: 0.875rem;
+            border-color: var(--rule);
+            color: var(--ink);
+            font-size: var(--text-base);
+            line-height: var(--text-base--line-height);
+            font-weight: 600;
+        }
+
+        tbody .group-row:hover {
+            background: none;
+        }
+
         @media (max-width: 40rem) {
             display: block;
 
@@ -466,8 +479,14 @@
                 color: var(--ink-mute);
             }
 
+            tr:has(> .select-cell) {
+                padding-left: 2.25rem;
+            }
+
             td.select-cell {
-                float: left;
+                position: absolute;
+                top: 0.5rem;
+                left: 0;
                 width: 2rem;
             }
 

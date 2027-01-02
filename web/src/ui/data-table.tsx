@@ -22,6 +22,11 @@ export interface Column<Row> {
     readonly above?: "md" | "lg" | "xl";
 }
 
+export interface RowGroup {
+    readonly key: string;
+    readonly label: string;
+}
+
 interface TableProps<Row> {
     readonly label: string;
     readonly rows: readonly Row[];
@@ -37,11 +42,33 @@ interface TableProps<Row> {
     readonly limit?: number;
     readonly selected?: ReadonlySet<string>;
     readonly onSelect?: (selected: ReadonlySet<string>) => void;
+    /** Whether a row can be selected. Without it every row can. */
+    readonly selectable?: (row: Row) => boolean;
+    /** Puts rows under headings, which are in the order of their labels. */
+    readonly group?: ((row: Row) => RowGroup) | undefined;
     /** The entries of a row's menu, shown behind its button and on a right click. */
     readonly menu?: (row: Row) => ReactNode;
 }
 
 const COLLATOR = new Intl.Collator("en-AU", {numeric: true, sensitivity: "base"});
+
+interface Cluster<Row> extends RowGroup {
+    readonly rows: readonly Row[];
+}
+
+function clusterRows<Row>(rows: readonly Row[], group: (row: Row) => RowGroup): readonly Cluster<Row>[] {
+    const clusters = new Map<string, {readonly key: string; readonly label: string; readonly rows: Row[]}>();
+
+    for (const row of rows) {
+        const {key, label} = group(row);
+        const cluster = clusters.get(key) ?? {key, label, rows: []};
+
+        cluster.rows.push(row);
+        clusters.set(key, cluster);
+    }
+
+    return [...clusters.values()].sort((left, right) => COLLATOR.compare(left.label, right.label));
+}
 
 const ABOVE = {md: "max-md:hidden", lg: "max-lg:hidden", xl: "max-xl:hidden"} as const;
 
@@ -62,6 +89,7 @@ function classCell<Row>({numeric = false, above}: Column<Row>): string {
 /** A list with columns that sorts, selects, and offers each row's actions. On a phone each row becomes a block. */
 export function DataTable<Row>(props: TableProps<Row>): ReactElement {
     const {label, rows, columns, identify, describe, order = "", memory, limit, selected, onSelect, menu} = props;
+    const {selectable, group} = props;
     const [stored, storeOrder] = usePreference(`order.${memory ?? label}`);
     const anchor = useRef<string>(undefined);
     const current: string = stored ?? order;
@@ -78,7 +106,16 @@ export function DataTable<Row>(props: TableProps<Row>): ReactElement {
         return limit === undefined ? ordered : ordered.slice(0, limit);
     }, [rows, columns, sorting, falling, limit]);
 
-    const keys: readonly string[] = sorted.map(identify);
+    const clusters: readonly Cluster<Row>[] = group === undefined
+        ? [{key: "", label: "", rows: sorted}]
+        : clusterRows(sorted, group);
+
+    // Ranges follow the order on screen, which groups change.
+    const keys: readonly string[] = clusters.flatMap(cluster => cluster.rows)
+        .filter(row => selectable?.(row) !== false)
+        .map(identify);
+
+    const width: number = columns.length + Number(onSelect !== undefined) + Number(menu !== undefined);
     const count: number = keys.filter(key => selected?.has(key) === true).length;
 
     function choose(key: string, chosen: boolean, extend: boolean): void {
@@ -146,11 +183,13 @@ export function DataTable<Row>(props: TableProps<Row>): ReactElement {
             <tr key={key} data-selected={chosen || undefined} className="group/row">
                 {onSelect !== undefined && (
                     <td className="select-cell">
-                        <Tick
-                            label={`Select ${name}`}
-                            checked={chosen}
-                            onChange={(next, extend) => choose(key, next, extend)}
-                        />
+                        {selectable?.(row) !== false && (
+                            <Tick
+                                label={`Select ${name}`}
+                                checked={chosen}
+                                onChange={(next, extend) => choose(key, next, extend)}
+                            />
+                        )}
                     </td>
                 )}
                 {columns.map((column, index) => (
@@ -198,7 +237,19 @@ export function DataTable<Row>(props: TableProps<Row>): ReactElement {
                         {menu !== undefined && <th scope="col"><span className="sr-only">Actions</span></th>}
                     </tr>
                 </thead>
-                <tbody>{sorted.map(drawRow)}</tbody>
+                {clusters.map(cluster => (
+                    <tbody key={cluster.key}>
+                        {group !== undefined && (
+                            <tr className="group-row">
+                                <th scope="rowgroup" colSpan={width}>
+                                    {cluster.label}
+                                    <span className="ml-2 font-normal text-ink-mute">{cluster.rows.length}</span>
+                                </th>
+                            </tr>
+                        )}
+                        {cluster.rows.map(drawRow)}
+                    </tbody>
+                ))}
             </table>
         </div>
     );
