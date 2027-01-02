@@ -3,7 +3,7 @@
 export const steps = [
     {
         title: "Install the server",
-        text: "Build Runtime from source, start it with PostgreSQL behind a proxy, and enrol the first machine.",
+        text: "Build Runtime from source, start it with PostgreSQL behind a proxy, and add the first machine.",
         link: "getting-started/installation",
         label: "Installation",
     },
@@ -24,22 +24,22 @@ export const steps = [
 export const directory = [
     {
         section: "deployment",
-        label: "Deployment",
+        label: "Deployments",
         text: "Build a release, roll it out in batches, and return to the previous one if it does not become ready.",
     },
     {
         section: "applications",
-        label: "Applications",
-        text: "Set limits, ports, and volumes for running instances, open their consoles, and work with their files.",
+        label: "Running instances",
+        text: "Set limits, ports, and volumes for instances, open their consoles, and work with their files.",
     },
     {
         section: "fleet",
-        label: "Fleet",
-        text: "Place instances on machines and act on many of them at once.",
+        label: "Machines and operations",
+        text: "Choose the machines that run your instances and act on many of them at once.",
     },
     {
         section: "security",
-        label: "Security",
+        label: "Access and security",
         text: "Decide who may change what, require approval, and verify the audit log.",
     },
     {
@@ -49,7 +49,7 @@ export const directory = [
     },
     {
         section: "loop",
-        label: "Loop",
+        label: "Live changes (Loop)",
         text: "Keep the files on a running instance and its published configuration in agreement.",
     },
     {

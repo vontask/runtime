@@ -5,19 +5,34 @@ import YAML from "yaml";
 
 const docsRoot = fileURLToPath(new URL("./content/docs", import.meta.url));
 
-/** Sections in reading order, matching the Structure table of +docs/public-documentation.md. */
+/**
+ * Groups in reading order, each with the directory of its pages. A group may also take single pages from other
+ * directories, so that the sidebar can follow what readers look for while every address stays as it is.
+ */
 export const sections = [
     { directory: "getting-started", label: "Getting started" },
     { directory: "concepts", label: "Concepts" },
+    { directory: "applications", label: "Running instances" },
     { directory: "configuration", label: "Configuration" },
-    { directory: "loop", label: "Loop" },
-    { directory: "deployment", label: "Deployment" },
-    { directory: "applications", label: "Applications" },
-    { directory: "fleet", label: "Fleet" },
-    { directory: "security", label: "Security" },
+    { directory: "deployment", label: "Deployments" },
+    { directory: "loop", label: "Live changes (Loop)" },
+    { directory: "fleet", label: "Machines and operations" },
+    { directory: "security", label: "Access and security" },
     { directory: "integrations", label: "Integrations" },
+    {
+        label: "Plugins and themes",
+        pages: [
+            "security/plugins",
+            "security/themes",
+            "security/branding",
+            "reference/extension-packages",
+            "reference/extension-sdks",
+        ],
+    },
     { directory: "reference", label: "Reference" },
 ];
+
+const movedPages = new Set(sections.flatMap((section) => section.pages ?? []));
 
 const statusLabels = { experimental: "Experimental", planned: "Planned" };
 
@@ -75,19 +90,24 @@ function scanDirectory(directory) {
         const page = readPage(full);
         const slug = relative(docsRoot, full).replaceAll("\\", "/").replace(/\.(md|mdx)$/, "").replace(/\/index$/, "");
 
+        if (movedPages.has(slug)) {
+            continue;
+        }
+
         pages.push({ page, slug, order: entry.name.startsWith("index.") ? -1 : page.order, isIndex: entry.name.startsWith("index.") });
     }
 
     const sorted = [...pages].sort((left, right) => left.order - right.order || left.page.title.localeCompare(right.page.title));
 
-    return [
-        ...sorted.map(({ page, slug, isIndex }) => ({
-            label: page.sidebar?.label ?? (isIndex ? "Overview" : page.title),
-            slug: slug === "index" ? "" : slug,
-            badge: statusBadge(page.status),
-        })),
-        ...groups,
-    ];
+    return [...sorted.map(toLink), ...groups];
+}
+
+function toLink({ page, slug, isIndex }) {
+    return {
+        label: page.sidebar?.label ?? (isIndex ? "Overview" : page.title),
+        slug: slug === "index" ? "" : slug,
+        badge: statusBadge(page.status),
+    };
 }
 
 function groupLabel(name) {
@@ -100,6 +120,12 @@ function groupLabel(name) {
 /** Sidebar groups built from the pages that exist, so a status badge cannot drift from the page's frontmatter. */
 export function buildSidebar(apiGroup) {
     return sections.map((section) => {
+        if (section.pages) {
+            const items = section.pages.map((slug) => toLink({ page: readPage(join(docsRoot, `${slug}.md`)), slug }));
+
+            return { label: section.label, collapsed: true, items };
+        }
+
         const directory = join(docsRoot, section.directory);
 
         if (!existsSync(directory)) {
