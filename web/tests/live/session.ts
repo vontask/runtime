@@ -1,6 +1,20 @@
 import {join} from "node:path";
 
-import {expect, test as base, type Browser, type BrowserContext, type Page} from "@playwright/test";
+import {
+    expect,
+    test as base,
+    type Browser,
+    type BrowserContext,
+    type Page,
+    type Request,
+    type Response,
+} from "@playwright/test";
+
+/** What the browser reports for a request it ended because the machine gained or lost a network. */
+const NETWORK_CHANGED = "net::ERR_NETWORK_CHANGED";
+
+/** How often one navigation may be made before its failure counts. */
+const LOAD_ATTEMPTS = 4;
 
 export function readSetting(name: string): string {
     const value: string | undefined = process.env[name];
@@ -26,6 +40,51 @@ export async function openMenu(page: Page, trigger: string, item: string | RegEx
 /** Pages whose test expects a policy to refuse something. */
 export const refusals = new WeakSet<Page>();
 
+/**
+ * Repeats a navigation for which the browser lost the document, a script, or a style sheet to a network change.
+ *
+ * Other stacks start and stop containers on the same machine while a page loads. The dashboard repeats the requests it
+ * makes itself, but the browser never repeats a lost script, so the page would stay blank until the test timed out.
+ */
+function persist(page: Page): void {
+    const goto = page.goto.bind(page);
+    const reload = page.reload.bind(page);
+
+    async function settle(navigate: () => Promise<Response | null>): Promise<Response | null> {
+        for (let attempt = 1; ; attempt++) {
+            const last: boolean = attempt === LOAD_ATTEMPTS;
+
+            let lost = false;
+
+            const notice = (request: Request): void => {
+                lost ||= ["script", "stylesheet"].includes(request.resourceType())
+                    && request.failure()?.errorText === NETWORK_CHANGED;
+            };
+
+            page.on("requestfailed", notice);
+
+            try {
+                const response: Response | null = await navigate();
+
+                if (!lost || last) {
+                    return response;
+                }
+            } catch (error) {
+                if (last || !(error instanceof Error) || !error.message.includes(NETWORK_CHANGED)) {
+                    throw error;
+                }
+            } finally {
+                page.off("requestfailed", notice);
+            }
+
+            console.log(`The network changed while ${page.url()} loaded, so it is loaded again.`);
+        }
+    }
+
+    page.goto = (address, options) => settle(() => goto(address, options));
+    page.reload = options => settle(() => reload(options));
+}
+
 /** Fails a test whose page reported an error, which includes content blocked by the server's own policy. */
 async function watch(page: Page, run: (page: Page) => Promise<void>): Promise<void> {
     const problems: string[] = [];
@@ -36,7 +95,7 @@ async function watch(page: Page, run: (page: Page) => Promise<void>): Promise<vo
         // The browser logs every refused request, and being signed out is a normal answer. It also ends requests when
         // the machine gains or loses a network, which starting a container does, and the dashboard repeats those.
         const expected: boolean = message.text().includes("status of 401")
-            || message.text().includes("net::ERR_NETWORK_CHANGED")
+            || message.text().includes(NETWORK_CHANGED)
             || (refusals.has(page) && /status of (403|409)/.test(message.text()));
 
         if (message.type() === "error" && !expected) {
@@ -72,6 +131,8 @@ async function admit(
     const known = signedIn.get(prefix);
     const context = await browser.newContext(known === undefined ? {} : {storageState: known});
 
+    context.on("page", persist);
+
     try {
         await watch(await context.newPage(), async page => {
             if (known === undefined) {
@@ -96,7 +157,11 @@ interface People {
 }
 
 export const test = base.extend<People>({
-    page: ({page}, run) => watch(page, run),
+    page: ({page}, run) => {
+        persist(page);
+
+        return watch(page, run);
+    },
     ada: ({browser}, run) => admit(browser, "LIVE", run),
     ben: ({browser}, run) => admit(browser, "LIVE_REVIEWER", run),
 });

@@ -31,8 +31,31 @@ jobs:
 
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
-  verify:
+  # Looks for a complete run of continuous integration on main for exactly this commit. See +docs/release-management.md.
+  proof:
     needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      verified: ${{ steps.search.outputs.verified }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: search
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: node .github/scripts/proof.mjs search
+
+  # Runs unless the search found proof, so it also runs when the search itself fails.
+  verify:
+    needs: [validate, proof]
+    if: ${{ !cancelled() && needs.validate.result == 'success' && needs.proof.outputs.verified != 'true' }}
     permissions:
       contents: read
       actions: read
@@ -40,8 +63,27 @@ jobs:
     with:
       full: true
 
+  # Nothing is published unless this job succeeds. A job after a skipped one is skipped as well, however many jobs lie
+  # between them, so every later job states the results it needs.
+  gate:
+    needs: [validate, proof, verify]
+    if: ${{ !cancelled() && needs.validate.result == 'success' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          SEARCH: ${{ needs.proof.result }}
+          VERIFIED: ${{ needs.proof.outputs.verified }}
+          VERIFICATION: ${{ needs.verify.result }}
+        run: node .github/scripts/proof.mjs gate
+
   binaries:
-    needs: [validate, verify]
+    needs: [validate, gate]
+    if: ${{ !cancelled() && needs.gate.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -117,7 +159,8 @@ jobs:
           if-no-files-found: error
 
   images:
-    needs: [validate, verify]
+    needs: [validate, gate]
+    if: ${{ !cancelled() && needs.gate.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -174,6 +217,7 @@ jobs:
   # Updaters trust a release only through this one attested file. See +docs/runtime-updates.md.
   manifest:
     needs: [validate, binaries, images]
+    if: ${{ !cancelled() && needs.binaries.result == 'success' && needs.images.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -223,6 +267,7 @@ jobs:
 
   draft:
     needs: [validate, manifest]
+    if: ${{ !cancelled() && needs.manifest.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write

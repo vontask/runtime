@@ -58,7 +58,7 @@ instance is recorded as refused and does not stop other instances except through
 | `command` | `command`: one line of at most 4,096 bytes | `console.write` | The agent acknowledges the console write |
 | `backup` | optional `label` | `backup.create` | The backup implementation reports completion |
 | `deploy` | `releaseId` | `deployment.create` | The ordinary deployment reaches a terminal state |
-| `wait` | `seconds` from 1 to 86,400 | none | The wait duration elapses |
+| `wait` | `seconds` from 1 to 86,400 | none | The wait duration elapses. A wait as long as the step's time limit succeeds, and a longer one fails with `timeout` at the limit |
 
 A command is sent through the existing console command mechanism and is audited as `console.command_sent`; its text is
 never written to the audit log, event, error, or log. It is stored in the definition and in the run snapshot because

@@ -314,6 +314,27 @@ func TestWorkflowRetriesAndTimeout(t *testing.T) {
 		}
 	})
 
+	t.Run("a wait longer than its limit fails", func(t *testing.T) {
+		pool := databasetest.Open(t)
+		tenant := seedTenant(t, pool)
+		handler, _ := startHandler(t, pool, newFakeActions(), nil)
+		server := serveHTTP(t, pool, handler)
+		workflow := createWorkflow(t, server, tenant, map[string]any{
+			"scopeId": tenant.appTwo, "name": "long wait",
+			"steps":   []any{map[string]any{"kind": "wait", "seconds": 60, "timeoutSeconds": 1}},
+			"targets": []any{map[string]any{"kind": "scope", "id": tenant.appTwo}},
+		})
+
+		run := createRun(t, server, tenant, workflow, map[string]any{})
+		waitRun(t, pool, run, "failed")
+
+		result := (*readRun(t, server, tenant, run).Results)[0]
+
+		if result.Code == nil || *result.Code != "timeout" {
+			t.Errorf("code = %v, want timeout", result.Code)
+		}
+	})
+
 	t.Run("cancel stops a running wait", func(t *testing.T) {
 		pool := databasetest.Open(t)
 		tenant := seedTenant(t, pool)

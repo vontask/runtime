@@ -12,7 +12,7 @@ export const HISTORY_DEPTH = 100;
 
 export const CODE_JOBS = [
     "lint",
-    "examples",
+    "examples (ubuntu-24.04)",
     "integration",
     "e2e",
     "web",
@@ -51,10 +51,13 @@ export function pathCategories(paths) {
     return categories;
 }
 
+// A push to main that changes code runs every job. The documentation includes a reference generated from the code, and
+// a release relies on the run only when no job was skipped.
 export function classifyPaths(paths, eventName) {
     const categories = pathCategories(paths);
 
     if (eventName === "push" && categories.code) {
+        categories.docs = true;
         categories.windows = true;
     }
 
@@ -145,6 +148,7 @@ export function classifyFromBases(bases, { eventName, changedPaths }) {
     }
 
     if (eventName === "push" && categories.code) {
+        categories.docs = true;
         categories.windows = true;
     }
 

@@ -63,10 +63,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Whichever job finishes first saves the Go cache under its key. If this job shared its key with the quick ones, they
+      # would save a cache without the compiled linter and most dependencies. Taskfile.yml holds the linter's version.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: "**/go.sum"
+          cache-dependency-path: |
+            **/go.sum
+            Taskfile.yml
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
@@ -76,6 +80,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: $TASK setup
+      - run: node --test ".github/scripts/*.test.mjs"
       - run: $TASK lint
       - run: $TASK generate:check
 
@@ -119,10 +124,16 @@ jobs:
       - run: $TASK examples:build
       - run: $TASK examples:test
 
-  integration:
+  # The matrix alone decides how many parts there are. cmd/testintegration divides every package among them.
+  integration-parts:
+    name: integration (${{ matrix.part }}/${{ strategy.job-total }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.verified != 'true' && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -130,7 +141,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: "**/go.sum"
+          cache-dependency-path: |
+            **/go.sum
+            Taskfile.yml
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
@@ -140,7 +153,21 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: $TASK setup
-      - run: $TASK test:integration
+      - run: $TASK test:integration -- -part ${{ matrix.part }}/${{ strategy.job-total }}
+
+  # Keeps one result under the name that other checks rely on. It also runs after a cancellation, because a skipped
+  # check would count as a passed one.
+  integration:
+    needs: [changes, integration-parts]
+    if: ${{ always() && needs.changes.outputs.verified != 'true' && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every part
+        env:
+          RESULT: ${{ needs.integration-parts.result }}
+        run: |
+          echo "The integration tests ended with: $RESULT"
+          [[ "$RESULT" == success ]]
 
   e2e:
     needs: changes
@@ -153,7 +180,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          cache-dependency-path: "**/go.sum"
+          cache-dependency-path: |
+            **/go.sum
+            Taskfile.yml
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
