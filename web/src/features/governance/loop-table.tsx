@@ -22,7 +22,7 @@ const LABELS: Readonly<Record<SettingName, string>> = {
     volatile: "Keys that change by themselves",
     churn: "Files that never settle",
     loss: "Sudden loss of files",
-    freshnessHours: "Agents without a connection",
+    freshnessHours: "Machines without a connection",
     noncompliance: "Instances that do not comply",
 };
 
@@ -99,7 +99,7 @@ export function LoopTable({effective}: {readonly effective: Schema<"EffectivePol
     const holders = sources.filter(({policy}) => (policy.settings.loop?.discovery?.rules.length ?? 0) > 0);
 
     return (
-        <Ledger label="Loop settings in effect" columns={["Setting", "Value", "Decided by"]}>
+        <Ledger label="Live change settings in effect" columns={["Setting", "Value", "Decided by"]}>
             {traceSettings(effective).map(({name, policy, mandatory}) => (
                 <tr key={name}>
                     <Cell><span className="font-medium">{LABELS[name]}</span></Cell>
@@ -111,7 +111,7 @@ export function LoopTable({effective}: {readonly effective: Schema<"EffectivePol
                 </tr>
             ))}
             <tr>
-                <Cell><span className="font-medium">Unmanaged files</span></Cell>
+                <Cell><span className="font-medium">Files outside the configuration</span></Cell>
                 <Cell label="Value">{rules === 0 ? "Not searched" : countNoun(rules, "rule")}</Cell>
                 <Cell label="Decided by">
                     {holders.map(({policy}) => <span key={policy.id} className="block"><PolicyPlace policy={policy} /></span>)}

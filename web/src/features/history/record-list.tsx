@@ -24,7 +24,7 @@ type ActorKind = Schema<"ActorKind">;
 const ACTORS: Readonly<Record<ActorKind, string>> = {
     user: "People",
     token: "API tokens",
-    agent: "Agents",
+    agent: "Machines",
     integration: "Integrations",
     plugin: "Plugins",
     system: "Runtime itself",
@@ -34,7 +34,7 @@ const ACTORS: Readonly<Record<ActorKind, string>> = {
 /** Marks beside a name. A person needs none. */
 const ACTOR_NOTES: Readonly<Partial<Record<ActorKind, string>>> = {
     token: "API token",
-    agent: "Agent",
+    agent: "Machine",
     integration: "Integration",
     plugin: "Plugin",
     system: "Runtime",
@@ -188,7 +188,7 @@ function FilterBar({chain, place, criteria, actions, onChange, onExport}: BarPro
                 >
                     {hidden === 0 ? "Filters" : `Filters (${hidden})`}
                 </Button>
-                {count > 0 && <Button tone="quiet" onClick={() => onChange(NO_CRITERIA)}>Clear</Button>}
+                {count > 0 && <Button tone="quiet" onClick={() => onChange(NO_CRITERIA)}>Clear filters</Button>}
                 <Button className="ml-auto" onClick={onExport}>Export</Button>
             </div>
             {expanded && (
@@ -253,7 +253,7 @@ function FilterFields({chain, place, criteria, actions, onChange}: FieldsProps):
                 onChange={action => onChange({...criteria, action})}
             />
             {placed && place === undefined && (
-                <Field label="Scope" hint="Includes everything below it.">
+                <Field label="Group or application" hint="Includes everything inside it.">
                     {links => (
                         <Select
                             {...links}

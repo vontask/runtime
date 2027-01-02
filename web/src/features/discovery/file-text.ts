@@ -14,7 +14,7 @@ interface StateText {
 }
 
 export const FILE_STATES: Readonly<Record<FoundState, StateText>> = {
-    candidate: {label: "Unmanaged", tone: "waiting"},
+    candidate: {label: "Not in the configuration", tone: "waiting"},
     imported: {label: "Imported", tone: "moving"},
     dismissed: {label: "Dismissed", tone: "idle"},
     managed: {label: "Managed", tone: "settled"},
@@ -35,7 +35,7 @@ export const FILE_VIEWS: Readonly<Record<FileView, ViewText>> = {
     candidate: {
         label: "Undecided",
         states: ["candidate"],
-        empty: "No unmanaged file waits for a decision here.",
+        empty: "No file outside the configuration is waiting for a decision.",
     },
     held: {
         label: "Held back",
@@ -84,7 +84,7 @@ export function explainWithheld({withheld, content}: Pick<FoundFile, "withheld" 
 }
 
 const UPLOADS: Readonly<Record<Schema<"DiscoveredUpload">["state"], string>> = {
-    wanted: "The agent uploads the file as an asset. It can be imported afterwards.",
+    wanted: "The machine uploads the file as an asset. It can be imported afterwards.",
     stored: "The file has been uploaded as an asset and can be imported now.",
     failed: "The upload as an asset failed. Importing the file requests it again.",
 };
@@ -97,9 +97,9 @@ export function explainFile(file: Pick<FoundFile, "withheld" | "content" | "uplo
 const ADOPTIONS: Readonly<Record<AdoptionState, string>> = {
     waiting: "A policy imports this file automatically.",
     held: "A policy would import this file automatically, but it was held back.",
-    proposed: "A policy imported this file automatically, and the proposal awaits a review.",
+    proposed: "A policy imported this file automatically, and its change request awaits a review.",
     published: "A policy imported this file automatically.",
-    rejected: "The proposal with this file was rejected. Other content will be proposed again.",
+    rejected: "The change request with this file was rejected. If its content changes, a new one is opened.",
 };
 
 /** What became of an automatic import, for a file that a policy asks for. */

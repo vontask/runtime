@@ -107,7 +107,7 @@ describe("a binary under a new name", () => {
 
     it("says that both files change, and that restoring leaves the new one", () => {
         expect(describeEffect("propose", [upgraded]).configuration).toContain("adds the new version");
-        expect(describeEffect("restore", [upgraded]).file).toContain("stays as an unmanaged file");
+        expect(describeEffect("restore", [upgraded]).file).toContain("stays outside the configuration");
     });
 });
 
@@ -242,11 +242,11 @@ describe("the words for live changes", () => {
     it("fall back to the message for an unknown reason, and to the state without one", () => {
         expect(explainState({state: "held", reason: "churn", message: "x"})).toContain("changed so often");
         expect(explainState({state: "held", reason: "later", message: "Later."})).toBe("Later.");
-        expect(explainState({state: "conflict"})).toContain("never picks a winner");
+        expect(explainState({state: "conflict"})).toContain("a person has to choose one");
     });
 
     it("cover events of an application and states that a newer server adds", () => {
-        expect(describeEvent({state: "suspended", at: ""} as never).label).toBe("Loop suspended");
+        expect(describeEvent({state: "suspended", at: ""} as never).label).toBe("Live changes paused");
         expect(describeEvent({state: "future", at: ""} as never)).toMatchObject({label: "future", detail: ""});
     });
 

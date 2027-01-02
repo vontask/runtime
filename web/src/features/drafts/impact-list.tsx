@@ -21,7 +21,7 @@ function describeImpact(item: Schema<"PreviewItem">): string {
         ...(workloadChanged ? ["how it runs"] : []),
     ];
 
-    return parts.length === 0 ? "No effective change" : parts.join(", ");
+    return parts.length === 0 ? "No difference in the result" : parts.join(", ");
 }
 
 /** What a comparison is about: a draft that is not published, or a move that has not happened. */
@@ -97,7 +97,7 @@ function DifferenceEntry({name, status, children}: EntryProps): ReactElement {
     return (
         <div>
             <h3 className="mb-1.5 flex items-baseline gap-3">
-                <span className="font-mono text-code font-semibold break-all">{name}</span>
+                <span className="font-medium break-all">{name}</span>
                 <span className={`text-note ${colour}`}>{label}</span>
             </h3>
             {children}

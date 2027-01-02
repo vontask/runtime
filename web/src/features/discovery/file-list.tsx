@@ -106,13 +106,13 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
                     onChange={value => updateAddress({state: value === "candidate" ? undefined : value})}
                 />
             </FilterBar>
-            {query.error !== null && <Failure error={query.error} subject="unmanaged files" retry={query.refetch} />}
+            {query.error !== null && <Failure error={query.error} subject="files outside the configuration" retry={query.refetch} />}
             {query.isPending && <Pending rows={6} />}
             {query.isSuccess && files.length === 0 && (
                 <p className="max-w-2xl py-2 text-ink-mute">
                     {limited ? "No file matches these filters." : empty}
                     {!limited && view !== "dismissed" && view !== "held" && (
-                        " Discovery only searches where a Loop policy has rules for it."
+                        " Runtime only searches where a live change policy has rules for it."
                     )}
                 </p>
             )}
@@ -142,7 +142,7 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
             )}
             {files.length > 0 && (
                 <Ledger
-                    label="Unmanaged files"
+                    label="Files outside the configuration"
                     columns={["File", "State", ...(hidden.includes("application") ? [] : ["Application"]), "Changed"]}
                 >
                     {files.map(file => (

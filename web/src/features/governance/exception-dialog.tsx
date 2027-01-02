@@ -137,7 +137,7 @@ export function ExceptionDialog({subject, onClose}: DialogProps): ReactElement {
                 </Callout>
                 <p>
                     The exception covers exactly this {key.length === 0 ? "file" : "key"} of the application in this
-                    environment. It joins the detection policy there. The next report of the agent takes it into
+                    environment. It joins the detection policy there. The next report of the machine takes it into
                     account.
                 </p>
                 <Field label="Reason">

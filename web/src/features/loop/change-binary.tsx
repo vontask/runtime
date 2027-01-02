@@ -20,9 +20,9 @@ interface ProgressText {
 
 const PROGRESS: Readonly<Record<Upload["state"], ProgressText>> = {
     wanted: {
-        label: "Waiting for the agent",
+        label: "Waiting for the machine",
         tone: "moving",
-        detail: "The agent sends the file with one of its next reports. The change then continues by itself.",
+        detail: "The machine sends the file with one of its next reports. The change then continues by itself.",
     },
     checking: {
         label: "Being checked",
@@ -58,7 +58,7 @@ export function BinaryChange({change}: {readonly change: LiveChange}): ReactElem
             note={successor === undefined
                 ? "The file is a binary, so two versions of it are never merged. Publishing replaces the whole file."
                 : "Another version was installed under a different name. Both files change together, and always "
-                    + "through a proposal."}
+                    + "through a change request."}
         >
             <dl className="border-t border-edge">
                 {successor !== undefined && (

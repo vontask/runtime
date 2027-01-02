@@ -56,7 +56,7 @@ export function DecisionDialog({changes, action, onDone, onClose}: DialogProps):
 
             // A single decision that led nowhere else needs no report of its own.
             if (items.length === 1 && only?.accepted === true && only.proposalId === undefined) {
-                announce(only.revision === undefined ? `${label} accepted` : `Published as r${only.revision}`);
+                announce(only.revision === undefined ? `${label} accepted` : `Published as revision ${only.revision}`);
 
                 onClose();
                 onDone?.();
@@ -176,7 +176,7 @@ function VerdictRow({verdict, change, onLeave}: RowProps): ReactElement {
     return (
         <li className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 border-b border-rule py-2">
             <span className="min-w-0">
-                <span className="font-mono text-code font-semibold break-all">{change?.path}</span>
+                <span className="font-medium break-all">{change?.path}</span>
                 <span className="block text-note text-ink-mute">{change?.instanceName}</span>
             </span>
             {accepted
@@ -192,7 +192,7 @@ function VerdictRow({verdict, change, onLeave}: RowProps): ReactElement {
                                 onClick={onLeave}
                                 className="underline decoration-edge underline-offset-3"
                             >
-                                Open the proposal
+                                Open the change request
                             </Link>
                         )}
                         {revision !== undefined && (
@@ -200,9 +200,9 @@ function VerdictRow({verdict, change, onLeave}: RowProps): ReactElement {
                                 to="/$workspace/revisions/$number"
                                 params={{workspace: slug, number: String(revision)}}
                                 onClick={onLeave}
-                                className="font-mono text-code underline decoration-edge underline-offset-3"
+                                className="underline decoration-edge underline-offset-3"
                             >
-                                r{revision}
+                                Revision {revision}
                             </Link>
                         )}
                     </span>

@@ -160,7 +160,7 @@ interface StateText {
 }
 
 const STATES: Readonly<Record<Schema<"LoopCredentialState">, StateText>> = {
-    waiting: {label: "Waiting for the agent", tone: "moving"},
+    waiting: {label: "Waiting for the machine", tone: "moving"},
     done: {label: "Carried out", tone: "settled"},
     refused: {label: "Not carried out", tone: "warning"},
 };
@@ -183,7 +183,7 @@ function LatestDecision({latest}: {readonly latest: Schema<"LoopCredentialOutcom
                     params={{workspace: slug, proposalId}}
                     className="underline decoration-edge underline-offset-3"
                 >
-                    Open the proposal
+                    Open the change request
                 </Link>
             )}
         </span>

@@ -66,17 +66,17 @@ const OBSTACLES: Readonly<Record<string, Obstacle>> = {
         step: DEPLOY,
     },
     loop_suspended: {
-        reason: "Loop is suspended for this application and environment.",
-        advice: "End the suspension once the missing files are explained, or deploy the revision.",
+        reason: "Live changes are paused for this application and environment.",
+        advice: "Resume them once the missing files are explained, or deploy the revision.",
         step: {page: "applications", label: "See what went missing"},
     },
     agent_unsupported: {
-        reason: "An agent is too old to replace files without restarting the application.",
+        reason: "The agent on a machine is too old to replace files without restarting the application.",
         advice: "Update the agent, or deploy the revision when a restart is acceptable.",
-        step: {page: "agents", label: "Open the agents"},
+        step: {page: "agents", label: "Open the machines"},
     },
     release_invalid: {
-        reason: "The configuration of the newest revision does not resolve.",
+        reason: "The configuration of the newest revision is not valid.",
         advice: "Correct the configuration and publish it.",
         step: {page: "configuration", label: "Open the configuration"},
     },
@@ -113,7 +113,7 @@ export function describeLive({state, code, message}: LiveApplication): LiveText 
 
     return {
         ...known,
-        ...(code === "loop_suspended" ? {label: "Suspended"} : {}),
+        ...(code === "loop_suspended" ? {label: "Paused after files went missing"} : {}),
         ...(code === "release_invalid" ? {label: "Configuration is invalid"} : {}),
         ...(code === "agent_unsupported" ? {label: "Agent is too old"} : {}),
         ...obstacle,

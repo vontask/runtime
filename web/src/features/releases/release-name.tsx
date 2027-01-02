@@ -23,11 +23,11 @@ export function ReleaseName({releaseId}: NameProps): ReactElement {
             to="/$workspace/releases/$releaseId"
             params={{workspace: slug, releaseId}}
             search={previous => ({env: previous.env})}
-            className="font-mono text-code whitespace-nowrap decoration-edge underline-offset-3 hover:underline"
+            className="whitespace-nowrap decoration-edge underline-offset-3 hover:underline"
         >
             {data === undefined
                 ? releaseId.slice(0, 8)
-                : <>r{data.revision}<span className="ml-1.5 text-ink-mute">{data.digest.slice(0, 7)}</span></>}
+                : <>Revision {data.revision}<span className="ml-1.5 font-mono text-note text-ink-mute">{data.digest.slice(0, 7)}</span></>}
         </Link>
     );
 }

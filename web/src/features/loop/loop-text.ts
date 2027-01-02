@@ -19,24 +19,24 @@ export const STATES: Readonly<Record<LiveState, StateText>> = {
         detail: "The policy records this change and asks for nothing else.",
     },
     pending: {
-        label: "Settling",
+        label: "Collecting edits",
         tone: "moving",
-        detail: "Loop waits for the other changes of the application before it uses this one.",
+        detail: "Runtime waits a moment for other edits to the application, so that they can be handled together.",
     },
     held: {
         label: "On hold",
         tone: "warning",
-        detail: "Loop cannot use this change yet. It checks again when something relevant changes.",
+        detail: "Runtime cannot use this edit yet. It checks again when something relevant changes.",
     },
     conflict: {
         label: "Conflict",
         tone: "warning",
-        detail: "Two sides changed the same place, and Loop never picks a winner by itself.",
+        detail: "Two sides changed the same place, so a person has to choose one.",
     },
     proposed: {
-        label: "In a proposal",
+        label: "In a change request",
         tone: "waiting",
-        detail: "The change is part of an open proposal and follows its outcome.",
+        detail: "The edit is part of an open change request and follows its outcome.",
     },
     published: {
         label: "Published",
@@ -46,7 +46,7 @@ export const STATES: Readonly<Record<LiveState, StateText>> = {
     restored: {
         label: "Restored",
         tone: "settled",
-        detail: "The agent backed up the file and put the published content back.",
+        detail: "The edited file was backed up and the published content put back.",
     },
     rejected: {
         label: "Rejected",
@@ -54,22 +54,22 @@ export const STATES: Readonly<Record<LiveState, StateText>> = {
         detail: "The change was turned down and is not part of the configuration.",
     },
     kept: {
-        label: "Kept",
+        label: "Kept on the instance",
         tone: "idle",
         detail: "Somebody chose to leave the running file as it is, without publishing it.",
     },
     withheld: {
-        label: "Withheld",
+        label: "Content not sent",
         tone: "warning",
         detail: "The file changed, but its content stayed on the machine.",
     },
     suppressed: {
         label: "Changing too often",
         tone: "warning",
-        detail: "The file keeps changing, so Loop waits until it has been quiet.",
+        detail: "The file keeps changing, so Runtime waits until it has been quiet.",
     },
     superseded: {
-        label: "Replaced",
+        label: "Out of date",
         tone: "idle",
         detail: "Newer content took its place, or the file matches the configuration again.",
     },
@@ -81,11 +81,11 @@ const REASONS: Readonly<Record<string, string>> = {
     mandatory_configuration: "A group above fixes this part of the configuration, so the application cannot change it.",
     validation_failed: "The configuration would no longer be valid with this change.",
     destructive: "The change removes more than half of the file, so somebody has to confirm it.",
-    missing_file: "A managed file is gone. Loop never publishes a deletion by itself.",
+    missing_file: "A configured file is gone. Runtime never publishes a deletion by itself.",
     instances_diverge: "Instances of the application hold different content for this file.",
     source_changed: "The configuration changed the same place since the release was made.",
-    churn: "The file changed so often that Loop slowed it down.",
-    slowed: "The file changes often, so Loop uses only its latest content, once in a while.",
+    churn: "The file changed so often that Runtime now checks it less frequently.",
+    slowed: "The file changes often, so only its latest content is used, at longer intervals.",
     oscillation: "The file keeps returning to earlier content, as if two programs were writing to it.",
     credential: "The change holds what looks like a credential, so the value stayed on the machine.",
     partly_withheld: "Some keys hold credentials and stayed on the machine. The other keys are used without them.",
@@ -95,24 +95,24 @@ const REASONS: Readonly<Record<string, string>> = {
     secret_present: "The content holds the value of a secret.",
     binary: "The file is not text.",
     too_large: "The file is too large to compare as text.",
-    asset: "The file is a managed asset, and the policy does not include assets.",
+    asset: "The file is stored as an asset, and the policy does not include assets.",
     upload_pending: "The file is still being uploaded to asset storage and checked there.",
     asset_too_large: "The file is larger than this installation allows for an asset.",
     credentials_detected: "The uploaded file holds credentials, which somebody has to allow in the asset first.",
     invalid_change: "The change cannot be combined with the present configuration.",
     malformed: "The file cannot be read in its own format, so its keys cannot be compared.",
     unsupported_document: "The change cannot be expressed as changed keys, for example because of a YAML anchor.",
-    state_invalid: "The agent has to rebuild its record of this instance first.",
+    state_invalid: "The agent on the machine has to rebuild its record of this instance first.",
     restart_required: "The new content takes effect with the next ordinary deployment.",
     policy_changed: "The policy changed, so the file is compared again.",
-    suspended: "Loop is suspended for this application and environment.",
+    suspended: "Live changes are paused for this application and environment.",
     approval_required: "A publication policy asks for approval.",
-    proposal_rejected: "The proposal that held this change was rejected.",
-    restore_requested: "Somebody asked for the published content. The agent replaces the file with its next report.",
+    proposal_rejected: "The change request with this edit was rejected.",
+    restore_requested: "Somebody asked for the published content. The file is replaced when the machine next reports.",
     instance_moved: "The instance moved to another machine, whose files are compared instead.",
     settled: "The running file matches the configuration again.",
     escalated: "The change reached the limit of its policy.",
-    reconciliation_failed: "The change could not be processed. Loop tries again.",
+    reconciliation_failed: "The edit could not be processed. Runtime tries again.",
     secret_shared: "The secret behind this value is used elsewhere too, so a person has to choose what happens to it.",
 };
 
@@ -144,24 +144,24 @@ export function describeForm({form, successor}: Pick<LiveChange, "form" | "succe
 
 export const MODES: Readonly<Record<Schema<"LoopMode">, {readonly label: string; readonly detail: string}>> = {
     observe: {
-        label: "Observe",
+        label: "Record only",
         detail: "Records every change for people to look at. Nothing is published or replaced.",
     },
     proposal: {
-        label: "Propose",
-        detail: "Opens a proposal with the changes, and somebody decides whether they are published.",
+        label: "Ask for approval",
+        detail: "Opens a change request with the edits, and somebody decides whether they are published.",
     },
     direct: {
-        label: "Publish",
-        detail: "Publishes changes at once. Where a publication policy asks for approval, it opens a proposal instead.",
+        label: "Publish automatically",
+        detail: "Publishes edits at once. Where a publication policy asks for approval, a change request is opened instead.",
     },
     authoritative: {
-        label: "Restore",
-        detail: "Records the change, then replaces the running file with the published content.",
+        label: "Undo automatically",
+        detail: "Records the edit, then replaces the running file with the published content.",
     },
     disabled: {
         label: "Off",
-        detail: "Changes to managed files are not detected at all.",
+        detail: "Edits to configured files are not detected at all.",
     },
 };
 
@@ -172,11 +172,11 @@ export const DRIFTS: Readonly<Record<Schema<"LoopDrift">, {readonly label: strin
     },
     restore: {
         label: "Put the published content back",
-        detail: "The agent backs up the file and replaces it. The change is still recorded and can still be published.",
+        detail: "The file is backed up and replaced. The edit is still recorded and can still be published.",
     },
     escalate: {
         label: "Leave it and raise an alert",
-        detail: "The file stays as it is, and an attention event reaches the overview and webhooks.",
+        detail: "The file stays as it is, and an alert appears on the overview and is sent to webhooks.",
     },
 };
 
@@ -193,13 +193,13 @@ interface ViewText {
 }
 
 export const CHANGE_VIEWS: Readonly<Record<ChangeView, ViewText>> = {
-    decide: {label: "Needs a decision", states: DECISION_STATES, empty: "No change needs a decision."},
-    moving: {label: "Under way", states: ["pending", "proposed"], empty: "No change is on its way."},
-    recorded: {label: "Recorded", states: ["observed"], empty: "No change has only been recorded."},
+    decide: {label: "Needs a decision", states: DECISION_STATES, empty: "No edit is waiting for a decision."},
+    moving: {label: "In progress", states: ["pending", "proposed"], empty: "No edit is on its way into the configuration."},
+    recorded: {label: "Recorded only", states: ["observed"], empty: "No edit has only been recorded."},
     settled: {
         label: "Decided",
         states: ["published", "restored", "rejected", "kept", "superseded"],
-        empty: "No change has been decided yet.",
+        empty: "No edit has been decided.",
     },
     all: {label: "All", states: undefined, empty: "No running file differs from the configuration."},
 };
@@ -210,7 +210,7 @@ export function readView(text: string | undefined): ChangeView {
 
 /** Problems of a whole application and environment that its agents report. */
 const DIAGNOSTICS: Readonly<Record<string, string>> = {
-    state_invalid: "The agent is rebuilding its record of this instance and restores nothing until then.",
+    state_invalid: "The agent on the machine is rebuilding its record of this instance and restores nothing until then.",
 };
 
 export function explainDiagnostic({code, message}: Schema<"LoopDiagnostic">): string {
@@ -219,10 +219,10 @@ export function explainDiagnostic({code, message}: Schema<"LoopDiagnostic">): st
 
 /** What a list of events calls something that is not a state of a change. */
 const TARGET_EVENTS: Readonly<Record<string, StateText>> = {
-    suspended: {label: "Loop suspended", tone: "failed", detail: "Loop stopped to protect the configuration."},
-    released: {label: "Suspension ended", tone: "settled", detail: "Loop continued."},
-    alarmed: {label: "Attention raised", tone: "warning", detail: "Loop asked for a person."},
-    recovered: {label: "Attention resolved", tone: "settled", detail: "The problem no longer exists."},
+    suspended: {label: "Live changes paused", tone: "failed", detail: "Runtime stopped to protect the configuration."},
+    released: {label: "Live changes resumed", tone: "settled", detail: "Edits are handled again."},
+    alarmed: {label: "Alert raised", tone: "warning", detail: "A person has to look at this."},
+    recovered: {label: "Alert resolved", tone: "settled", detail: "The problem no longer exists."},
 };
 
 export function describeEvent({state, reason, message}: Schema<"LoopEvent">): StateText {

@@ -48,7 +48,7 @@ export function OutcomeList({files, outcomes}: ListProps): ReactElement {
                             <>
                                 <Status tone="moving">Uploading</Status>
                                 <span className="block text-note text-ink-soft">
-                                    The agent uploads the file as an asset first. Import it again once that is done.
+                                    The machine uploads the file as an asset first. Import it again once that is done.
                                 </span>
                             </>
                         )}

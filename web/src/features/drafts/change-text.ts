@@ -15,10 +15,10 @@ export const KIND_ICONS: Readonly<Record<Schema<"EntryKind">, IconName>> = {
 const KIND_VERBS: Readonly<Record<Schema<"EntryKind">, string>> = {
     file: "File",
     asset: "Asset",
-    patch: "Patch",
+    patch: "Override",
     exclusion: "Excluded",
     variable: "Variable",
-    workload: "Workload",
+    workload: "How it runs",
 };
 
 /** Says what a change does to its entry, in a word or two. */

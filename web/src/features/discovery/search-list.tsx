@@ -129,7 +129,7 @@ export function SearchList({place, general = false, single = false}: ListProps):
             {query.isPending && <Pending rows={single ? 1 : 5} />}
             {query.isSuccess && inventories.length === 0 && (
                 <p className="max-w-2xl py-2 text-ink-mute">
-                    No instance here is searched for unmanaged files. Discovery needs rules in a Loop policy.
+                    No instance here is searched for other files. Add search rules to a live change policy.
                 </p>
             )}
             {inventories.length > 0 && (

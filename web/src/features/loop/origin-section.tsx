@@ -35,7 +35,7 @@ export function OriginSection({place, path, states, matches}: OriginProps): Reac
     }
 
     return (
-        <Section title="Where it came from" note="Loop took these changes from running instances.">
+        <Section title="Where it came from" note="These edits were made on running instances.">
             <ul className="border-t border-edge">
                 {groups.map(group => (
                     <li key={group.change.id} className="flex flex-wrap gap-x-4 border-b border-rule py-2">
@@ -43,7 +43,7 @@ export function OriginSection({place, path, states, matches}: OriginProps): Reac
                             to="/$workspace/loop/changes/$changeId"
                             params={{workspace: slug, changeId: group.change.id}}
                             search={previous => ({env: previous.env})}
-                            className="font-mono text-code font-semibold break-all decoration-edge underline-offset-3 hover:underline"
+                            className="font-medium break-all decoration-edge underline-offset-3 hover:underline"
                         >
                             {group.change.path}
                         </Link>

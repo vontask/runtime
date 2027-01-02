@@ -18,32 +18,32 @@ interface ActionText {
 
 export const ACTIONS: Readonly<Record<LoopAction, ActionText>> = {
     publish: {
-        label: "Publish",
+        label: "Publish to configuration",
         icon: "check",
         done: "published",
         file: "The running file stays as it is. Other instances receive the content with their next deployment.",
         configuration: "The change becomes part of the configuration in a new revision.",
     },
     propose: {
-        label: "Propose",
+        label: "Ask for approval",
         icon: "draft",
-        done: "proposed",
-        file: "The running file stays as it is while the proposal is open.",
-        configuration: "Nothing changes until somebody has approved and published the proposal.",
+        done: "sent for approval",
+        file: "The running file stays as it is while the change request is open.",
+        configuration: "Nothing changes until the change request has been approved and published.",
     },
     restore: {
-        label: "Restore published content",
+        label: "Undo on the instance",
         icon: "revert",
-        done: "rejected",
-        file: "The agent backs up the running file and replaces it with the published content. An application that "
+        done: "undone",
+        file: "The running file is backed up and replaced with the published content. An application that "
             + "reads the file only on start notices this after a restart.",
         configuration: "The configuration stays as it is.",
     },
     keep: {
-        label: "Keep on the machine",
+        label: "Keep on this instance",
         icon: "lock",
         done: "kept",
-        file: "The running file stays as it is, and Loop accepts exactly this content. A new edit is a new change.",
+        file: "The running file stays as it is. If it is edited again, the new content is listed as another live change.",
         configuration: "The configuration stays as it is, so the next deployment replaces the file.",
     },
     retry: {
@@ -51,7 +51,7 @@ export const ACTIONS: Readonly<Record<LoopAction, ActionText>> = {
         icon: "restart",
         done: "checked again",
         file: "The running file stays as it is.",
-        configuration: "Loop compares the change with the current configuration and applies the policy again.",
+        configuration: "Runtime compares the edit with the current configuration and applies the policy again.",
     },
 };
 
@@ -62,11 +62,11 @@ const ABSENCE: Readonly<Record<LoopAction, Pick<ActionText, "file" | "configurat
         configuration: "A new revision takes the file out of the application’s configuration.",
     },
     propose: {
-        file: "The file stays away while the proposal is open.",
-        configuration: "The proposal takes the file out of the application’s configuration once it is published.",
+        file: "The file stays away while the change request is open.",
+        configuration: "The change request takes the file out of the application’s configuration once it is published.",
     },
     restore: {
-        file: "The agent writes the published file again.",
+        file: "The published file is written again.",
         configuration: ACTIONS.restore.configuration,
     },
     keep: {
@@ -83,11 +83,11 @@ const SUCCESSION: Readonly<Partial<Record<LoopAction, Pick<ActionText, "file" | 
         configuration: "A new revision removes the old file and adds the new version.",
     },
     propose: {
-        file: "The files stay as they are while the proposal is open.",
-        configuration: "The proposal removes the old file and adds the new version once it is published.",
+        file: "The files stay as they are while the change request is open.",
+        configuration: "The change request removes the old file and adds the new version once it is published.",
     },
     restore: {
-        file: "The agent writes the old file again. The new one stays as an unmanaged file, so remove it if the "
+        file: "The old file is written again. The new one stays outside the configuration, so remove it if the "
             + "application would load both.",
         configuration: ACTIONS.restore.configuration,
     },

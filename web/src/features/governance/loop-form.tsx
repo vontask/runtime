@@ -85,7 +85,7 @@ function HandlingSection({draft, problems, sources, ownId, onChange}: FormProps)
                 {mode === "direct" && (
                     <Callout tone="warning">
                         Whoever can write to a running instance can then change the configuration without a review by
-                        another person. Loop still refuses anything that validation or a mandatory policy forbids.
+                        another person. Runtime still refuses anything that validation or a mandatory policy forbids.
                     </Callout>
                 )}
             </SettingRow>
@@ -149,7 +149,7 @@ function PublicationSection({draft, problems, onChange}: FormProps): ReactElemen
     }
 
     return (
-        <Section title="Publication" note="What Loop writes into the configuration, and what follows from it.">
+        <Section title="Publication" note="What is written into the configuration, and what follows from it.">
             <SettingRow title="Destination" note="Always the application’s own configuration, never that of a group.">
                 <Choice
                     label="Destination"
@@ -208,7 +208,7 @@ function PublicationSection({draft, problems, onChange}: FormProps): ReactElemen
                 />
                 {apply === "live" && (
                     <Callout>
-                        Agents write changed files while the application runs. The application only notices them if it
+                        Changed files are written while the application runs. The application only notices them if it
                         watches its files, so check that before you rely on this.
                     </Callout>
                 )}
@@ -216,7 +216,7 @@ function PublicationSection({draft, problems, onChange}: FormProps): ReactElemen
             <SettingRow
                 title="Form of a change"
                 note={representation === "patch"
-                    ? "Every other key keeps following the scopes above. Files without a known structure are always "
+                    ? "Every other key keeps following the groups above. Files without a known structure are always "
                         + "taken whole."
                     : "The application stops inheriting the file, so later changes above no longer reach it."}
             >
@@ -232,7 +232,7 @@ function PublicationSection({draft, problems, onChange}: FormProps): ReactElemen
                 <Checkbox
                     label="Include plugins and other binaries"
                     note={"Uploads a changed binary to asset storage and treats it like other changes once it has been "
-                        + "checked. Two versions are never merged, and one under a new file name is always proposed."}
+                        + "checked. Two versions are never merged, and one under a new file name always needs approval."}
                     checked={assets}
                     onChange={value => onChange({assets: value})}
                 />
@@ -325,7 +325,7 @@ function DiscoverySection({draft, problems, place, sources, ownId, onChange}: Fo
     return (
         <Section
             title="Files that Runtime does not manage"
-            note="Agents list files on instances that match these rules. The last rule that matches decides."
+            note="Files on instances that match these rules are listed. The last rule that matches decides."
         >
             {limited && <p className="py-2 text-ink-mute">A policy limited to a path cannot have discovery rules.</p>}
             {!limited && (

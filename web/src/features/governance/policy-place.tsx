@@ -17,7 +17,7 @@ export function PolicyPlace({policy}: {readonly policy: Held}): ReactElement {
     return (
         <span className="break-words">
             {node === undefined
-                ? <span>a scope you cannot see</span>
+                ? <span>a place you cannot see</span>
                 : (
                     <Link
                         to="/$workspace/scopes/$scopeId/$view"

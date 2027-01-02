@@ -70,7 +70,7 @@ export function RecordDialog({record, onFilter, onClose}: DialogProps): ReactEle
                         </Fact>
                     )}
                     {revision !== undefined && (
-                        <Fact label="Revision"><span className="font-mono text-code">r{revision}</span></Fact>
+                        <Fact label="Revision">{revision}</Fact>
                     )}
                     {policies.length > 0 && (
                         <Fact label="Decided by"><PolicyList policies={policies} /></Fact>

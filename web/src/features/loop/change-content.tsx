@@ -67,13 +67,13 @@ export function ChangeContent({change, operations, own, settled}: ContentProps):
         <Section
             title="What changed"
             note={view === "keys"
-                ? "Compared with the release that the instance runs."
+                ? "Each setting as it was deployed, beside what the instance has now."
                 : `The source text, where references such as \${name} stay as they are.${running}`}
             actions={structured && (
                 <Choice
                     label="How to show the change"
                     value={view}
-                    options={[{value: "keys", label: "Changed keys"}, {value: "source", label: "Source text"}]}
+                    options={[{value: "keys", label: "Changed settings"}, {value: "source", label: "Whole file"}]}
                     onChange={setContentView}
                 />
             )}
@@ -95,7 +95,7 @@ export function ChangeContent({change, operations, own, settled}: ContentProps):
 
 function describeAbsence({form, withheld = []}: LiveChange): string {
     if (form === "missing") {
-        return "The release contains this file, but it is gone from the machine. You can put it back, or leave it "
+        return "The release contains this file, but it is gone from the instance. You can put it back, or leave it "
             + "missing on this instance. To remove it from the application, edit the configuration.";
     }
 
@@ -134,14 +134,14 @@ function KeyTable({operations, own}: TableProps): ReactElement {
             )}
             <Ledger
                 label="Changed keys"
-                columns={["Key", ...(detached ? [] : ["Inherited"]), "Released", "On the machine", "What it does"]}
+                columns={["Key", ...(detached ? [] : ["Inherited"]), "Deployed", "On the instance", "What it does"]}
             >
                 {keys.map((key, index) => (
                     <tr key={index}>
                         <Cell><KeyName name={key.path} /></Cell>
                         {!detached && <Cell label="Inherited"><ValueMark value={key.inherited} /></Cell>}
-                        <Cell label="Released"><ValueMark value={key.former} /></Cell>
-                        <Cell label="On the machine"><ValueMark value={key.current} strong /></Cell>
+                        <Cell label="Deployed"><ValueMark value={key.former} /></Cell>
+                        <Cell label="On the instance"><ValueMark value={key.current} strong /></Cell>
                         <Cell label="What it does"><EffectMark effect={key.effect} detached={detached} /></Cell>
                     </tr>
                 ))}

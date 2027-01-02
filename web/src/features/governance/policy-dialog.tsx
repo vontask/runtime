@@ -214,7 +214,7 @@ export function PolicyDialog({policy, type = "publication", initial, onClose}: D
                 )}
                 {restricted ? (
                     <Callout>
-                        Access requires permission to reveal secrets at this scope. The rule also covers everything
+                        Access requires permission to reveal secrets there. The rule also covers everything
                         inside a protected folder. Removing it requires permission to declassify secrets.
                     </Callout>
                 ) : (

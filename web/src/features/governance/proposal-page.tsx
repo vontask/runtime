@@ -71,7 +71,7 @@ export function ProposalPage(): ReactElement {
             <div className="px-4 pt-4 sm:px-8">
                 <Failure
                     error={failure}
-                    subject="this proposal"
+                    subject="this change request"
                     retry={() => Promise.all([proposal.refetch(), decisions.refetch()])}
                 />
             </div>
@@ -144,7 +144,7 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
             params: {path: {workspaceId: id, proposalId}},
         })),
         onSuccess: async done => {
-            announce(done.revision === undefined ? "Applied" : `Published as r${done.revision}`);
+            announce(done.revision === undefined ? "Applied" : `Published as revision ${done.revision}`);
 
             if (done.revision !== undefined) {
                 await navigate({
@@ -177,12 +177,12 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
                     Changes
                 </Link>
             )}
-            summary={<>Proposed <Moment at={createdAt} /> by {submitter.name}</>}
+            summary={<>Submitted <Moment at={createdAt} /> by {submitter.name}</>}
             actions={open && (
                 <>
                     {(owner || overridable) && (
-                        <Menu trigger={<Button icon="more" aria-label="Proposal actions" />}>
-                            {owner && <Item onSelect={() => setQuestion("cancel")}>Cancel proposal</Item>}
+                        <Menu trigger={<Button icon="more" aria-label="Change request actions" />}>
+                            {owner && <Item onSelect={() => setQuestion("cancel")}>Cancel change request</Item>}
                             {overridable && (
                                 <Item icon="warning" danger onSelect={() => setQuestion("override")}>
                                     Emergency override
@@ -207,7 +207,7 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
                 {closedAt !== undefined && <span className="text-ink-soft"><Moment at={closedAt} /></span>}
                 {ready && !carrier && (
                     <span className="text-ink-soft">
-                        Somebody with access to {publication ? "publish" : "make this change"} has to carry it out.
+                        Someone with permission to {publication ? "publish" : "make this change"} can now finish it.
                     </span>
                 )}
                 <Outcome proposal={proposal} revision={revision} />
@@ -232,7 +232,7 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
                         />
                     )}
                     {demands.length === 0 && blockers.length === 0 && (
-                        <p className="text-ink-soft">No policy asks for approval of this.</p>
+                        <p className="text-ink-soft">No policy requires approval for this.</p>
                     )}
                     <BarrierNote barrier={barrier} />
                 </Section>
@@ -245,7 +245,7 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
             {open && change?.resourceId !== undefined && change.parentId !== undefined && (
                 <Section
                     title="Affected applications"
-                    note="What would differ once the scope has moved and each application is deployed."
+                    note="What would differ once the move is published and each application is deployed."
                 >
                     <MoveImpact scopeId={change.resourceId} parentId={change.parentId} />
                 </Section>
@@ -300,7 +300,7 @@ function Outcome({proposal: {state, draftId}, revision}: OutcomeProps): ReactEle
                 search={previous => ({env: previous.env})}
                 className={buttonClass("plain", true)}
             >
-                Open r{revision}
+                Open revision {revision}
             </Link>
         );
     }
@@ -361,8 +361,8 @@ function BlockerList({blockers, publication}: BlockerProps): ReactElement {
                 </ul>
                 <p className="mt-1">
                     {publication
-                        ? "Whoever submitted it can cancel the proposal, correct the draft, and submit it again."
-                        : "Whoever submitted it can cancel the proposal and propose the change again."}
+                        ? "The person who submitted it can cancel it, correct the draft, and submit it again."
+                        : "The person who submitted it can cancel it and request the change again."}
                 </p>
             </Callout>
         </div>
@@ -462,7 +462,7 @@ function CancelDialog({proposal: {id: proposalId, draftId}, onClose}: CancelProp
             params: {path: {workspaceId: id, proposalId}},
         })),
         onSuccess: () => {
-            announce("Proposal cancelled");
+            announce("Change request cancelled");
 
             onClose();
         },
@@ -470,9 +470,9 @@ function CancelDialog({proposal: {id: proposalId, draftId}, onClose}: CancelProp
     });
 
     return (
-        <Dialog open title="Cancel this proposal?" onClose={onClose}>
+        <Dialog open title="Cancel this change request?" onClose={onClose}>
             <Form
-                action="Cancel proposal"
+                action="Cancel change request"
                 tone="danger"
                 dismissal="Keep it open"
                 busy={mutation.isPending}

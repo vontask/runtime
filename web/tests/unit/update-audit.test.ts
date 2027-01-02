@@ -60,7 +60,7 @@ describe("update records", () => {
         const restored = {action: "agent.update_finished", code: "update_failed", details: {state: "restored"}};
 
         expect(describeAudit(restored).title)
-            .toBe("Could not update an agent, so its previous version was restored: the new version is not in place");
+            .toBe("Could not update the agent on a machine, so its previous version was restored: the new version is not in place");
 
         expect(describeAudit({action: "update.settings_changed"}).title).toBe("Changed the update settings");
     });

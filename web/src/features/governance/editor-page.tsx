@@ -141,7 +141,7 @@ function PolicyEditor({kind, policy}: EditorProps): ReactElement {
         {
             permission: "config.publish",
             needed: written.loop !== undefined && publishesAlone(written.loop),
-            text: "Letting Loop publish by itself needs your permission to publish there.",
+            text: "Publishing automatically requires permission to publish there.",
         },
         {
             permission: "secret.write",
