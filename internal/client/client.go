@@ -12745,6 +12745,11 @@ type RecoveryRunCause string
 // RecoveryRunState defines model for RecoveryRun.State.
 type RecoveryRunState string
 
+// RecoveryRunList defines model for RecoveryRunList.
+type RecoveryRunList struct {
+	Items []RecoveryRun `json:"items"`
+}
+
 // RecoveryRunPage defines model for RecoveryRunPage.
 type RecoveryRunPage struct {
 	Items      []RecoveryRun `json:"items"`
@@ -71913,13 +71918,13 @@ type StartRecoveryBackupResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON202 the response for an HTTP 202 `application/json` response
-	JSON202 *RecoveryRunPage
+	JSON202 *RecoveryRunList
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *Error
 }
 
 // GetJSON202 returns the response for an HTTP 202 `application/json` response
-func (r StartRecoveryBackupResponse) GetJSON202() *RecoveryRunPage {
+func (r StartRecoveryBackupResponse) GetJSON202() *RecoveryRunList {
 	return r.JSON202
 }
 
@@ -104255,7 +104260,7 @@ func ParseStartRecoveryBackupResponse(rsp *http.Response) (*StartRecoveryBackupR
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
-		var dest RecoveryRunPage
+		var dest RecoveryRunList
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -137,9 +137,9 @@ func (handler *Handler) ListRecoveryBackups(
 
 // StartRecoveryBackup queues a backup to every destination.
 func (handler *Handler) StartRecoveryBackup(w http.ResponseWriter, r *http.Request) {
-	administer(w, r, http.StatusAccepted, func(ctx context.Context) (generated.RecoveryRunPage, error) {
+	administer(w, r, http.StatusAccepted, func(ctx context.Context) (generated.RecoveryRunList, error) {
 		if err := handler.ready(); err != nil {
-			return generated.RecoveryRunPage{}, err
+			return generated.RecoveryRunList{}, err
 		}
 
 		var queued []uuid.UUID
@@ -159,14 +159,14 @@ func (handler *Handler) StartRecoveryBackup(w http.ResponseWriter, r *http.Reque
 		})
 
 		if err != nil {
-			return generated.RecoveryRunPage{}, err
+			return generated.RecoveryRunList{}, err
 		}
 
 		handler.stir()
 
 		runs, err := listRuns(ctx, handler.pool, "WHERE id = ANY ($1) ORDER BY created_at DESC, id DESC", queued)
 
-		return generated.RecoveryRunPage{Items: runs}, err
+		return generated.RecoveryRunList{Items: runs}, err
 	})
 }
 

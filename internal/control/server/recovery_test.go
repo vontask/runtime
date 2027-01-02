@@ -124,7 +124,7 @@ func (site *vaulted) upload(t *testing.T, name string, content []byte) generated
 func (site *vaulted) backUp(t *testing.T) []generated.RecoveryRun {
 	t.Helper()
 
-	started := controltest.Expect[generated.RecoveryRunPage](
+	started := controltest.Expect[generated.RecoveryRunList](
 		t, site.root, http.StatusAccepted, post, "/recovery/backups", nil,
 	)
 

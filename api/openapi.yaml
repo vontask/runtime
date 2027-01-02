@@ -5975,7 +5975,7 @@ paths:
         `recovery_active` when every one has. It needs a public recovery key and a destination, and works in every mode.
         Requires an installation administrator.
       responses:
-        '202': {description: Queued backups, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryRunPage'}}}}
+        '202': {description: Queued backups, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryRunList'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /recovery/reports:
@@ -14336,6 +14336,12 @@ components:
         createdAt: {type: string, format: date-time}
         startedAt: {type: string, format: date-time}
         finishedAt: {type: string, format: date-time}
+    RecoveryRunList:
+      type: object
+      x-bounded: One entry for each configured destination, a directory and an S3 bucket at most.
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RecoveryRun'}}
     RecoveryRunPage:
       type: object
       required: [items]

@@ -12742,6 +12742,11 @@ type RecoveryRunCause string
 // RecoveryRunState defines model for RecoveryRun.State.
 type RecoveryRunState string
 
+// RecoveryRunList defines model for RecoveryRunList.
+type RecoveryRunList struct {
+	Items []RecoveryRun `json:"items"`
+}
+
 // RecoveryRunPage defines model for RecoveryRunPage.
 type RecoveryRunPage struct {
 	Items      []RecoveryRun `json:"items"`

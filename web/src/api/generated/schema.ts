@@ -15038,6 +15038,9 @@ export interface components {
             /** Format: date-time */
             finishedAt?: string;
         };
+        RecoveryRunList: {
+            items: components["schemas"]["RecoveryRun"][];
+        };
         RecoveryRunPage: {
             items: components["schemas"]["RecoveryRun"][];
             nextCursor?: string;
@@ -27270,7 +27273,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RecoveryRunPage"];
+                    "application/json": components["schemas"]["RecoveryRunList"];
                 };
             };
             default: components["responses"]["Error"];
