@@ -93,6 +93,8 @@ One verification owner runs heavy checks. Subagents run narrow tests only, and o
 
 `VISUAL_PORT` defaults to `4173`, and an unset `VISUAL_WORKERS` leaves Playwright to choose the worker count.
 
+The `web` job of continuous integration runs only the frame isolation spec from the visual suite. To run the whole suite on GitHub, put the label `visual` on the pull request, or start the **Visual** workflow (`.github/workflows/visual.yml`) by hand once it is on `main`. It divides the tests among six runners and keeps every screenshot in the artifact `screenshots`, and the page snapshots of failed tests in `failures-part-<n>`. While the label is set, each push to the pull request runs the suite again. No other workflow waits for it.
+
 ## Development environment
 
 `task dev` runs PostgreSQL in Compose, and the server, dashboard, and one agent as host processes. Output is prefixed

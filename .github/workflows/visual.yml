@@ -1,0 +1,79 @@
+name: Visual
+
+# The complete visual suite takes about half an hour of runner time, so it runs only on request: start it by hand, or
+# put the label "visual" on a pull request. While the label is set, each push to that pull request runs it again.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-${{ github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name != 'visual' && github.run_id || 'suite' }}
+  cancel-in-progress: true
+
+jobs:
+  visual:
+    name: visual (${{ matrix.shard }}/${{ strategy.job-total }})
+    if: >-
+      ${{
+        github.event_name == 'workflow_dispatch' ||
+        (contains(github.event.pull_request.labels.*.name, 'visual') &&
+        (github.event.action != 'labeled' || github.event.label.name == 'visual'))
+      }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm -C web install --frozen-lockfile
+      - run: pnpm -C web exec playwright install --with-deps chromium
+      - run: pnpm -C web test:visual --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          VISUAL_WORKERS: "2"
+      - name: Upload the screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots-part-${{ matrix.shard }}
+          path: .data/screenshots
+          retention-days: 7
+          include-hidden-files: true
+          if-no-files-found: ignore
+      - name: Upload the failures
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failures-part-${{ matrix.shard }}
+          path: .data/playwright
+          retention-days: 7
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  # Puts the screenshots of all shards into one download.
+  screenshots:
+    needs: visual
+    if: ${{ !cancelled() && needs.visual.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          pattern: screenshots-part-*
+          delete-merged: true
+          retention-days: 14
