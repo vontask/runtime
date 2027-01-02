@@ -1,5 +1,5 @@
 ---
-title: Extension Packages
+title: Extension packages
 description: The package archive, manifest, signing, scaffolding, and worked examples for extension authors.
 status: experimental
 sidebar:
