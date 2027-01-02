@@ -51,8 +51,9 @@ how to run them without installing Task. For a single-host evaluation installati
 
 ## Releases
 
-Nothing has been released. A release will always be a version tag with published artifacts, described in
-[Release Management](+docs/release-management.md). Do not treat `main` as one.
+[Alpha releases](https://github.com/vontask/runtime/releases) are available for evaluation. Any of them may change or
+remove what an earlier one offered, and no stable version exists yet. A release is always a version tag with published
+artifacts, as [Release Management](+docs/release-management.md) describes. Do not treat `main` as one.
 
 ## Licence
 

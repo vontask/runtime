@@ -36,8 +36,7 @@ The tag runs the whole of continuous integration first. It then produces:
 Images are pushed before anyone reviews the draft. Publishing the draft is a manual step after its contents and
 [roadmap](../ROADMAP.md) claims have been checked for that exact commit. The release notes repeat the breaking changes
 from `api/breaking.yaml` and name what is deprecated. Installations see nothing before that, and an automatic policy can
-install the release as soon as it is published. No release has been made with this workflow yet, so its manifest and
-attestation have been verified only with releases that tests sign themselves.
+install the release as soon as it is published.
 
 After publishing, run `task contract:accept` on `main` and commit the result, so that later changes to the API are
 compared with this version. `api-compatibility.md` explains the check. Changes that reached `main` after the tag have to

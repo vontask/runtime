@@ -91,11 +91,11 @@ An upgrade builds newer images and starts them. The server changes its tables by
 unavailable for a few seconds. Applications are not restarted.
 
 These are the steps for an installation built from source. [Update Runtime](/docs/runtime/getting-started/updating-runtime)
-describes how releases are to be installed once there are any.
+describes how releases are installed.
 
 1. Read what changed since your version in the
-   [commit history](https://github.com/vontask/runtime/commits/main/). Until there are releases, there are no release
-   notes.
+   [commit history](https://github.com/vontask/runtime/commits/main/). Notes exist only for
+   [releases](https://github.com/vontask/runtime/releases).
 2. [Make a backup](#make-a-backup). Runtime cannot return an upgraded database to an older version, so the backup is the
    only way back.
 3. Update the source and build the images and the client again, with a new `VERSION`:
